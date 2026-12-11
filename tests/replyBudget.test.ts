@@ -11,7 +11,7 @@ import { inDecision } from './helpers/pricing';
 /**
  * Untangle U1d (brief netrunner-ai/untangle/briefs/u1d-reply-budget.md rev 1, items 2 and 4, bar 3): the reply budget is
  * the one owner of the samples the Corp planner's lines get. Today's policy: one round, every line from sample 0, the
- * per-line count read when the decision builds it (REPLY.samples, set at run time by head-to-head's REPLY_SAMPLES;
+ * per-line count read when the decision builds it (REPLY.samples, set at run time by the batch switch REPLY_SAMPLES;
  * THINK.samples under plan.oracle.think).
  */
 
@@ -22,7 +22,7 @@ afterEach(() => {
   tuning.plan.oracle = structuredClone(saved.oracle);
 });
 
-const line = () => ({ sum: 0, n: 0, values: [], work: 0 });
+const line = () => ({ sum: 0, n: 0, values: [] as number[], work: 0, bonus: 0 });
 
 /**
  * Untangle U1w (sample-major): the samples each line got, read off one decision's reply calls (each 1 sample). Lines
@@ -127,7 +127,7 @@ describe('the reply budget (untangle U1d)', () => {
     r.add(b, leaf);
     const got = r.close();
     expect(calls).toEqual([1]);
-    expect(got[0]).toEqual({ sum: 2, n: 2, values: [1, 1], work: 3 });
+    expect(got[0]).toEqual({ sum: 2, n: 2, values: [1, 1], work: 3, bonus: 0 });
     expect(got[1].n).toBe(0);
     // A policy that never stops but asks for nothing does not loop
     const nothing: ReplyBudget = { next: () => [{ line: 0, from: 0, count: 0 }] };

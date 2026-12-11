@@ -50,8 +50,8 @@ async function logModule(): Promise<typeof import('./lossLog')> {
 const { playLogged } = await logModule();
 // PLAN_OFF switches reach only the new AI: the old one has its own copy of tuning
 applyPlanOff(process.env.PLAN_OFF ?? '');
-// REPLY_SAMPLES: Runner turns the Corp's planner plays out per candidate (plan.runnerReply)
-if (process.env.REPLY_SAMPLES) (await import('../src/ai/runnerReply')).REPLY.samples = Number(process.env.REPLY_SAMPLES);
+// The batch reply switches (REPLY_SAMPLES), on the new tree only (reply-env.ts)
+(await import('./reply-env')).applyReplyEnv();
 const newSide = mode === 'corp' ? 'corp' : mode === 'runner' ? 'runner' : null;
 // R-109's safety net, on each tree's own module (B4c part 4): the Runner's deals redone without its knowledge
 const { dealFallbacks } = await import('../src/ai/runnerReply');

@@ -54,8 +54,11 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  */
 export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
 
-/** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
-export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
+/**
+ * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
+ * outside the reply (playLine's run worth), which planTurn adds once to the samples' mean; `sum` and `values` leave it out.
+ */
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number }
 
 /** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
 export interface ReplyAsk { line: number; from: number; count: number }
@@ -71,16 +74,21 @@ export interface ReplyAsk { line: number; from: number; count: number }
  * `over`: the work cap, the policy's rule: once it is true for the decision's meter no further sample is
  * played, a sample under way stops at its next step, and the decision is capped (turnPlanner.ts planTurn). A policy
  * without it never caps.
+ * `pickable`: asked once every line is in and the budget is done, with every line's samples: the lines (indices) the
+ * planner's pick may come from among the replied lines, or null for all of them. A policy that gives some lines more
+ * samples names them, so a line on fewer samples cannot win by a lucky draw (winner's curse). A policy without it
+ * leaves every line pickable. Lines with no reply (a game end, a failed first action) are not the budget's.
  */
 export interface ReplyBudget {
   next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number): ReplyAsk[] | null;
   over?(meter: number): boolean;
+  pickable?(lines: readonly ReplyLine[]): readonly number[] | null;
 }
 
 /**
  * Today's budget (Jeff's rule: 2 a line until the level-ups): every line `perLine`
  * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
- * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ * (set at run time by the batch switch REPLY_SAMPLES, scripts/reply-env.ts), THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
  * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
  * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap.corp) is its `over`.
