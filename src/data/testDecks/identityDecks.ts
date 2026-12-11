@@ -348,7 +348,7 @@ export const IDENTITY_TEST_DECKS: DeckList[] = [
   {
     id: "nrdb-gimme-that-pin",
     name: "Gimme that pin (3-1* AUS Capital Megacity)",
-    side: 'runner',
+    side: 'corp',
     identity: "Ampère: Cybernetics For Anyone",
     source: 'netrunnerdb',
     format: 'standard',

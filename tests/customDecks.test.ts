@@ -34,6 +34,11 @@ describe('custom decks', () => {
     expect(getDeck('custom-1', loadCustomDecks()).name).toBe('My Weyland');
   });
 
+  it('takes the side from the identity, not the saved side field', () => {
+    fakeStorage({ 'netrunner.customDecks.v1': JSON.stringify([{ ...deck, side: 'runner' }]) });
+    expect(loadCustomDecks()).toEqual([deck]);
+  });
+
   it('drops malformed entries and decks with unknown cards', () => {
     fakeStorage({
       'netrunner.customDecks.v1': JSON.stringify([deck, { ...deck, id: 'x', cards: { 'Not A Card': 1 } }, { nope: true }, 5]),

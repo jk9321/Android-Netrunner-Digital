@@ -1,4 +1,4 @@
-import { DeckList, deckCodes } from './decks';
+import { DeckList, deckCodes, identitySide } from './decks';
 import { isFormatId } from '../core/formats';
 import { readStorageJson, writeStorageJson } from '../ui/storage';
 
@@ -33,6 +33,7 @@ export function loadCustomDecks(): DeckList[] {
     // A format this version doesn't know falls back to casual
     .map(d => ({
       ...d,
+      side: identitySide(d), // the identity decides the side, so a bad saved field can't list it under the other side
       format: isFormatId(d.format) ? d.format : undefined,
       missing: Array.isArray(d.missing) && d.missing.every(m => typeof m?.title === 'string' && Number.isInteger(m.count)) && d.missing.length > 0 ? d.missing : undefined,
       source: 'custom' as const,
