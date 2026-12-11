@@ -10,3 +10,10 @@ export const FEATURE_NAMES: string[] = [
   'vRunCredits', 'vRunHand', 'vRunPoints', 'vRunTags', 'vRunCore', 'vRunClock', 'vRunRig',
   ...SLOTS.flatMap(s => PER_SLOT.map(p => `${s}.${p}`)),
 ];
+
+/** Run 2: the walk's run prices per server slot (collect.ts walkFeatures, same order), then the pooled remotes and the best runs. */
+const WALK_PER_SLOT = ['none', 'refused', 'worth', 'reaches', 'win', 'breach', 'money', 'damage', 'clicks', 'credits', 'tags'];
+export const WALK_NAMES: string[] = [
+  ...SLOTS.slice(0, 6).flatMap(s => WALK_PER_SLOT.map(p => `w.${s}.${p}`)),
+  'w.rRest.maxWorth', 'w.rRest.reaches', 'w.rRest.maxBreach', 'w.bestWorth', 'w.secondWorth', 'w.asked',
+];
