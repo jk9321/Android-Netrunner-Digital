@@ -10,8 +10,8 @@
  * H2H=corp: new Corp vs old Runner. runner: old Corp vs new Runner. old: old vs old.
  * Same seeds as corp-losses.ts, so new vs new is the ordinary self-play batch.
  */
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, normalize, resolve } from 'node:path';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from './nsg-sample-decks';
@@ -45,7 +45,20 @@ async function logModule(): Promise<typeof import('./lossLog')> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   cpSync('src', join(dir, 'src'), { recursive: true });
-  for (const f of ['lossLog.ts', 'alarms.ts', 'spend-audit.ts', 'opening-audit.ts', 'search-audit.ts']) cpSync(join('scripts', f), join(dir, 'scripts', f));
+  // Every scripts/ file the logger reaches by relative import, so a new helper module is copied without editing a list
+  const todo = ['lossLog.ts', 'spend-audit.ts', 'opening-audit.ts', 'search-audit.ts'];
+  for (const seen = new Set<string>(); todo.length;) {
+    const f = todo.pop()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    mkdirSync(join(dir, 'scripts', dirname(f)), { recursive: true });
+    cpSync(join('scripts', f), join(dir, 'scripts', f));
+    for (const [, spec] of readFileSync(join('scripts', f), 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
+      const to = normalize(join(dirname(f), spec)).replace(/\\/g, '/');
+      if (to.startsWith('..')) continue; // src/ is copied whole above
+      todo.push(...['', '.ts', '/index.ts'].map(x => to + x).filter(c => /\.ts$/.test(c) && existsSync(join('scripts', c))).slice(0, 1));
+    }
+  }
   // The graph's entry first, as the scratch trees load it (a circular graph entered from lossLog's imports fails to settle)
   await import(/* @vite-ignore */ join(dir, 'src', 'ai', 'index.ts'));
   return (await import(/* @vite-ignore */ join(dir, 'scripts', 'lossLog.ts'))) as typeof import('./lossLog');
