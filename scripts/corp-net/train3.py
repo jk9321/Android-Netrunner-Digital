@@ -152,7 +152,7 @@ for x in raw:
         dec_lines.setdefault((x[0], x[1]), []).append(x)
 VARIANTS = ['leaf only', 'reply 1 sample', 'reply 2 (today)', 'reply 4 samples', 'hybrid (1 sample + net)']
 res = {v: {'regret': [], 'differs': [], 'ms': 0.0} for v in VARIANTS}
-pool_of, heldmask, self_regret = [], [], []
+pool_of, heldmask, self_regret, game_of = [], [], [], []
 ms_r2 = 0.0
 left_out = 0
 for (g, dec), xs in dec_lines.items():
@@ -199,6 +199,7 @@ for (g, dec), xs in dec_lines.items():
         res[v]['differs'].append(pick != today and est['reply 2 (today)'][pick] != est['reply 2 (today)'][today])
         res[v]['ms'] += cost[v]
     pool_of.append('batch' if g >= 100000 else 'std')
+    game_of.append(g)
     heldmask.append(is_held(g))
     if all(l['y8b'] is not None for l in lines):
         Yb = np.array([l['y8b'] + l['b'] for l in lines])
@@ -228,6 +229,21 @@ for name, m in [('std pool', pool_of == 'std'), ('batch pool', pool_of == 'batch
     P(f'## {name} ({int(m.sum())} decisions)')
     for v in VARIANTS:
         P(row(v, m))
+P('')
+P('## Paired against today (variant regret minus today\'s on the same decisions; +- 1 SE clustered by game)')
+ga = np.array(game_of)
+base_r = np.array(res['reply 2 (today)']['regret'])
+for v in VARIANTS:
+    if v == 'reply 2 (today)':
+        continue
+    d = np.array(res[v]['regret']) - base_r
+    per = {}
+    for g_, x_ in zip(ga, d):
+        per.setdefault(g_, []).append(x_)
+    sums = np.array([sum(t) for t in per.values()]); cnt = np.array([len(t) for t in per.values()])
+    mean = sums.sum() / cnt.sum()
+    se = np.sqrt(((sums - mean * cnt) ** 2).sum()) / cnt.sum()
+    P(f'{v:<26} {mean:+5.2f} +- {se:4.2f}   ({len(per)} games)')
 P('')
 sr = np.array(self_regret)
 P(f'## Yardstick self-regret: an 8-sample pick scored against a second 8 fresh deals (both ways): {sr.mean():.2f} +- {sr.std() / np.sqrt(max(1, len(sr))):.2f} ({len(sr) // 2} decisions)')
