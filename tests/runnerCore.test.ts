@@ -529,7 +529,9 @@ const RECORDED: Record<string, unknown> = {
   // F229: the same answer; the reply Runners remember fewer boards (136 -> 103, frozen 234 -> 193)
   // Learned round 2 (triage V): the reply Runners read the Runner's round 2 table: rank, start and played 49 to 50,
   // remember 122 to 127, frozen 215 to 221; the answer is the same
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":221,"byRole":{"reply.plannerOff":{"instances":10,"remember":127,"rank":50,"start":50,"played":50}}},
+  // Level-up 4a (top 3 + 3 reply budget, Jeff 12-11): 1 sample on every line and 3 more on the top 3, so more reply Runners
+  // (instances 10 to 14, rank, start and played 50 to 70, remember 127 to 163, frozen 221 to 289); the answer is the same
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":289,"byRole":{"reply.plannerOff":{"instances":14,"remember":163,"rank":70,"start":70,"played":70}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -548,7 +550,10 @@ const RECORDED: Record<string, unknown> = {
   // Doctor goes to a new remote; the oracle is still asked (counts within one of the base's)
   // Learned round 2 (triage V): the oracle's playout Runners read the Runner's round 2 table: plannerOff instances 17 to
   // 16, rank and start 105 to 102, remember 130 to 132, plannerOn remember 31 to 33, live 55 to 57, frozen 265 to 264; the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":57,"frozen":264,"byRole":{"nested.plannerOff":{"instances":16,"remember":132,"rank":102,"start":102,"played":50},"nested.plannerOn":{"instances":3,"remember":33,"rank":15,"start":15,"played":15}}},
+  // Level-up 4a (top 3 + 3 reply budget): the reply plays more samples (plannerOff played 50 to 70, instances 16 to 18,
+  // remember 132 to 179, rank and start 102 to 106) and the oracle's planner-on playout Runner is asked on one fewer line
+  // (instances 3 to 2; live 57 to 41, frozen 264 to 323); the answer is the same
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":41,"frozen":323,"byRole":{"nested.plannerOff":{"instances":18,"remember":179,"rank":106,"start":106,"played":70},"nested.plannerOn":{"instances":2,"remember":24,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

@@ -10,7 +10,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, guessHidden, guessRunnerView, replyBudget, runnerReply, sampledReply } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -421,10 +421,10 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
     }
   };
   return {
-    /** Adds a played line (its index is its order of adding) and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>): number {
+    /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
       lines.push({ state, leaf, redeal });
-      acc.push({ sum: 0, n: 0, values: [], work: 0 });
+      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus });
       drain(true);
       return lines.length - 1;
     },
@@ -667,7 +667,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     // R&D or the stack (rule 10.2.2a)
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);
     // The reply's samples come from the decision's budget, built here, in the decision's frame
-    const budget = ai.reply ? replyBudget() : null;
+    const budget = ai.reply ? decisionBudget() : null;
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
@@ -679,15 +679,18 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
-      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal), ...played });
+      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
     }
     const replied = rounds ? rounds.close() : [];
     const capped = !!rounds?.capped || runnerCapped;
-    // On a capped decision the lines that needed a reply are compared on the samples every one of
+    // The replied lines the pick may come from (ReplyBudget.pickable; null: all); a line that needed no reply always may
+    const pickable = budget?.pickable?.(replied) ?? null;
+    const outOfPick = new Set(pickable ? toReply.filter(r => !pickable.includes(r.index)).map(r => r.at) : []);
+    // On a capped decision the pickable lines that needed a reply are compared on the samples every one of
     // them finished (their common deals), and one with none is not eligible; a line that needed no reply keeps its leaf
-    const common = capped ? toReply.reduce((m, r) => (replied[r.index].n ? Math.min(m, replied[r.index].n) : m), Infinity) : Infinity;
+    const common = capped ? toReply.reduce((m, r) => (replied[r.index].n && !outOfPick.has(r.at) ? Math.min(m, replied[r.index].n) : m), Infinity) : Infinity;
     for (const r of toReply) {
       const got = replied[r.index];
       if (capped) scored[r.at].value = got.n ? got.values.slice(0, common).reduce((a, v) => a + v, 0) / Math.min(got.n, common) + r.bonus : -Infinity;
@@ -697,7 +700,10 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     }
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);
-    for (const x of scored) if (!best || x.value > best.value) best = { action: x.action, value: x.value, line: x.line };
+    for (let at = 0; at < scored.length; at++) {
+      const x = scored[at];
+      if (!outOfPick.has(at) && (!best || x.value > best.value)) best = { action: x.action, value: x.value, line: x.line };
+    }
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);

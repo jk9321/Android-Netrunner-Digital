@@ -31,6 +31,7 @@ import type { Agent } from '../src/ai/agent';
 import type { DeckList } from '../src/data/decks';
 import { readStepFile } from './learn/stepfile';
 import { learnJobs, type LearnJob } from './learn/jobs';
+import { applyReplyEnv } from './reply-env';
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -38,6 +39,8 @@ const games = Number(gamesArg ?? 1);
 // ahead of Normal after the planner work? Jeff 2026-11-09)
 const level = (levelArg ?? 'normal') as 'normal' | 'hard' | 'corp-hard' | 'runner-hard';
 const levelOf = (side: 'corp' | 'runner'): 'normal' | 'hard' => (level === 'hard' || level === `${side}-hard` ? 'hard' : 'normal');
+// The batch reply switches (REPLY_SAMPLES): every Corp here (reply-env.ts)
+applyReplyEnv();
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 
 // PLAN_OFF=a,b switches off planning terms; CORP_DECKS / RUNNER_DECKS=name,name play only those decks

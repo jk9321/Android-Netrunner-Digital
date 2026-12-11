@@ -10,8 +10,8 @@
  * H2H=corp: new Corp vs old Runner. runner: old Corp vs new Runner. old: old vs old.
  * Same seeds as corp-losses.ts, so new vs new is the ordinary self-play batch.
  */
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, normalize, resolve } from 'node:path';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from './nsg-sample-decks';
@@ -19,7 +19,10 @@ import { createAgent } from '../src/ai';
 import type { GameRecord } from './lossLog';
 import { applyPlanOff } from '../src/ai/synergy';
 import { installDiagnostics } from '../src/ai/diagnostics';
+import { agentClock } from './agent-time';
 const diag = installDiagnostics();
+// Decision seconds per side and the tested Corp's look-ahead work per game (agent-time.ts), on each record as `time`
+const clock = agentClock(diag);
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -42,7 +45,20 @@ async function logModule(): Promise<typeof import('./lossLog')> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   cpSync('src', join(dir, 'src'), { recursive: true });
-  for (const f of ['lossLog.ts', 'alarms.ts', 'spend-audit.ts', 'opening-audit.ts', 'search-audit.ts']) cpSync(join('scripts', f), join(dir, 'scripts', f));
+  // Every scripts/ file the logger reaches by relative import, so a new helper module is copied without editing a list
+  const todo = ['lossLog.ts', 'spend-audit.ts', 'opening-audit.ts', 'search-audit.ts'];
+  for (const seen = new Set<string>(); todo.length;) {
+    const f = todo.pop()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    mkdirSync(join(dir, 'scripts', dirname(f)), { recursive: true });
+    cpSync(join('scripts', f), join(dir, 'scripts', f));
+    for (const [, spec] of readFileSync(join('scripts', f), 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
+      const to = normalize(join(dirname(f), spec)).replace(/\\/g, '/');
+      if (to.startsWith('..')) continue; // src/ is copied whole above
+      todo.push(...['', '.ts', '/index.ts'].map(x => to + x).filter(c => /\.ts$/.test(c) && existsSync(join('scripts', c))).slice(0, 1));
+    }
+  }
   // The graph's entry first, as the scratch trees load it (a circular graph entered from lossLog's imports fails to settle)
   await import(/* @vite-ignore */ join(dir, 'src', 'ai', 'index.ts'));
   return (await import(/* @vite-ignore */ join(dir, 'scripts', 'lossLog.ts'))) as typeof import('./lossLog');
@@ -50,8 +66,8 @@ async function logModule(): Promise<typeof import('./lossLog')> {
 const { playLogged } = await logModule();
 // PLAN_OFF switches reach only the new AI: the old one has its own copy of tuning
 applyPlanOff(process.env.PLAN_OFF ?? '');
-// REPLY_SAMPLES: Runner turns the Corp's planner plays out per candidate (plan.runnerReply)
-if (process.env.REPLY_SAMPLES) (await import('../src/ai/runnerReply')).REPLY.samples = Number(process.env.REPLY_SAMPLES);
+// The batch reply switches (REPLY_SAMPLES), on the new tree only (reply-env.ts)
+(await import('./reply-env')).applyReplyEnv();
 const newSide = mode === 'corp' ? 'corp' : mode === 'runner' ? 'runner' : null;
 // R-109's safety net, on each tree's own module (B4c part 4): the Runner's deals redone without its knowledge
 const { dealFallbacks } = await import('../src/ai/runnerReply');
@@ -73,13 +89,14 @@ for (const c of DECKS.filter(d => d.side === 'corp')) {
     for (let g = from; g < games; g++) {
       const seed = 1000 + (pairing - 1) * stride + g + 1;
       if (deal++ % shards !== shard) continue;
+      const timing = clock.game();
       const agent = (side: 'corp' | 'runner') =>
-        (side === newSide ? createAgent : old.createAgent)(side, level, level === 'hard' ? { samples: 6, candidates: 3, seed } : {});
+        timing.timed(side, (side === newSide ? createAgent : old.createAgent)(side, level, level === 'hard' ? { samples: 6, candidates: 3, seed } : {}));
       const before = fallbacksNow();
       try {
         const rec = playLogged(createInitialGameState(deckGameSetup(seed, c, r)), { corp: agent('corp'), runner: agent('runner') }, { corp: c.name, runner: r.name });
         const fellBack = fallbacksNow() - before;
-        records.push({ ...rec, seed, ...(fellBack > 0 ? { dealFallbacks: fellBack } : {}) });
+        records.push({ ...rec, seed, time: timing.read(), ...(fellBack > 0 ? { dealFallbacks: fellBack } : {}) });
       } catch (err) {
         console.error(`deal ${seed} ${c.name} vs ${r.name}: ${err}`);
       }
