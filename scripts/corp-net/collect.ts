@@ -17,7 +17,8 @@
  *
  * Output: stdout, one JSON line a deal (summary + timing); rows go to OUT_DIR/rows-<shard>.ndjson.gz, one JSON array a
  * replied line: [game (seed, +100000 in the batch pool), dec, line, turn, clicks, pick, capped, base, bonus, f[],
- * samples[[k, value, settle, gained, open, ranMask, deckOutAlt]], walk0[], walk1[], [walkMs0, walkMs1], replyMs].
+ * samples[[k, value, settle, gained, open, ranMask, deckOutAlt, ms]], walk0[], walk1[], [walkMs0, walkMs1], replyMs,
+ * yard (run 3, YARD_EVERY: null or [[v2, v3], ms of 2..3, [v16..v23], ms of 16..23, [v24..v31] or null, leaf ms]).
  * Run 2 adds the walk's run prices on the reply's deals 0 and 1 (walkFeatures, timed per line against the line's reply
  * samples' own ms) and deckOutAlt: a +-1000 deck-out sample priced as a game end (null otherwise).
  *
@@ -50,6 +51,9 @@ const MAX_MS = Number(process.env.MAX_MS ?? Infinity);
 const LIMIT = Number(process.env.LIMIT ?? Infinity);
 const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const OUT_DIR = process.env.OUT_DIR ?? '';
+// Run 3: the fresh-deal yardstick on every YARD_EVERY-th searched decision of a game (0: none), a second one on every YARD2_EVERY-th
+const YARD_EVERY = Number(process.env.YARD_EVERY ?? 0);
+const YARD2_EVERY = Number(process.env.YARD2_EVERY ?? 0);
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const now = () => performance.now();
@@ -329,7 +333,9 @@ function hookDecision(d: any) {
     const got = samplesBy.get(end) ?? [];
     const seen = d.scored[r.at]?.ends?.seen;
     const slots = slotsOf(T, end);
+    const l0 = now();
     const base = r.leaf(end);
+    const leafMs = now() - l0;
     const parts = d.frame(end, seen, (s: GameState) => [T.evaluate.__cnSideParts(s, 'corp', 'corp'), T.evaluate.__cnSideParts(s, 'runner', 'corp')]) as number[][];
     const f = featuresOf(T, end, parts, slots);
     const slotOf = new Map<string, number>();
@@ -342,7 +348,7 @@ function hookDecision(d: any) {
       rootBoard ??= r.leaf({ ...end, winner: null, winReason: null }) - T.vm.pointsTerm(end);
       return r2(T.vm.sampledEndWorth(x.value > 0 ? 'corp' : 'runner', rootBoard!));
     };
-    const smp = got.map(x => [x.k, r2(x.value), x.settle ? 1 : 0, x.gained, x.open, x.ran.reduce((m, id) => m | (1 << (slotOf.get(id) ?? 6)), 0), alt(x)]);
+    const smp = got.map(x => [x.k, r2(x.value), x.settle ? 1 : 0, x.gained, x.open, x.ran.reduce((m, id) => m | (1 << (slotOf.get(id) ?? 6)), 0), alt(x), r2(x.ms)]);
     const replyMs = got.reduce((n, x) => n + x.ms, 0);
     // The walk's run prices on the reply's own deals k = 0 and 1 (run 2), each timed
     const redeal = d.scored[r.at]?.redeal;
@@ -355,7 +361,27 @@ function hookDecision(d: any) {
     }
     H.walkMs += wMs[0];
     H.replyMs += replyMs;
-    H.rows.push([H.seed, dec, r.at, d.state.turnNumber, clicks, r.at === pick ? 1 : 0, d.capped ? 1 : 0, r2(base), r2(r.bonus), f, smp, w[0], w[1], wMs, r2(replyMs)]);
+    // Run 3: today's reply played on (samples 2 and 3) and the yardstick (8 fresh deals, 16..23; and 24..31 on a quarter),
+    // all after the pick and the meter, on the same leaf and redeal as the reply the planner asked
+    let yard: unknown = null;
+    if (YARD_EVERY && dec % YARD_EVERY === 0 && !d.capped) {
+      const play = (from: number, count: number) => {
+        // The sample hooks stay off: these samples are not the planner's
+        H.on = false;
+        const t = now();
+        try {
+          const res = T.reply.replySampled(end, r.leaf, { range: { from, count }, redeal });
+          return { v: res.values.map(r2), ms: r2(now() - t) };
+        } finally {
+          H.on = true;
+        }
+      };
+      const more = play(2, 2);
+      const y8 = play(16, 8);
+      const y8b = YARD2_EVERY && dec % YARD2_EVERY === 0 ? play(24, 8) : null;
+      yard = [more.v, more.ms, y8.v, y8.ms, y8b?.v ?? null, r2(leafMs)];
+    }
+    H.rows.push([H.seed, dec, r.at, d.state.turnNumber, clicks, r.at === pick ? 1 : 0, d.capped ? 1 : 0, r2(base), r2(r.bonus), f, smp, w[0], w[1], wMs, r2(replyMs), yard]);
     H.lines++;
     H.sampleRows += smp.length;
   }
