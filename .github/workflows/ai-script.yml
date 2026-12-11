@@ -102,13 +102,14 @@ jobs:
           case "$SPLIT" in 64|256) ;; *) echo "split must be 64 or 256: $SPLIT"; exit 1 ;; esac
           mkdir -p out
           # One piece: SHARD=<k>/<split>, stdout to out/<job>-<i>.txt, its wall seconds to out/<job>-<i>.time.
-          # On 16 runners, runner JOB takes pieces JOB*per .. JOB*per+per-1 (as always); on a wide run (batch-slot.cjs,
-          # split 256 only) it takes JOB, JOB + RUNNERS, ..., so the set of pieces is the same whatever the width. They are
-          # handed out 4 at a time from a queue (xargs -P 4): with split 64 that is exactly the old 4 fixed processes;
-          # with 256 a runner that drew a slow piece keeps its other cores busy.
-          if [ "$RUNNERS" = 16 ]; then per=$(( SPLIT / 16 )); else per=$(( (SPLIT - JOB + RUNNERS - 1) / RUNNERS )); fi
+          # With split 64, runner JOB takes pieces JOB*4 .. JOB*4+3 (as always). With split 256 it takes JOB, JOB + RUNNERS,
+          # ..., on 16 runners or a wide run (batch-slot.cjs), so neighbouring pieces, which often hold the same slow
+          # matchups, land on different runners and the set of pieces is the same whatever the width. They are handed out
+          # 4 at a time from a queue (xargs -P 4): with split 64 that is exactly the old 4 fixed processes; with 256 a
+          # runner that drew a slow piece keeps its other cores busy.
+          if [ "$SPLIT" = 64 ]; then per=$(( SPLIT / 16 )); else per=$(( (SPLIT - JOB + RUNNERS - 1) / RUNNERS )); fi
           piece() {
-            if [ "$RUNNERS" = 16 ]; then k=$(( JOB * per + $1 )); else k=$(( JOB + $1 * RUNNERS )); fi
+            if [ "$SPLIT" = 64 ]; then k=$(( JOB * per + $1 )); else k=$(( JOB + $1 * RUNNERS )); fi
             i=$1
             mkdir -p "out/files/$k"
             t0=$(date +%s)
