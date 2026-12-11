@@ -143,6 +143,12 @@ export interface CardScript {
   trashWhenEmpty?: boolean;
   /** Extra effect when emptied, after it is trashed (Nico Campaign: draw 1 card). */
   onEmptied?(ctx: EffectContext): void;
+  /**
+   * After this card is charged (rules 10.10): re-checks a hosted-counter threshold ("When there are 4 or more hosted
+   * power counters", Environmental Testing; a static condition, rules 9.6.7). Charge is the only way another card adds
+   * power counters to a Runner card; a card's own placements check in its own script.
+   */
+  onCharged?(ctx: EffectContext): void;
   /** Reactions while this card is in the heap (Jeitinho: "install this hardware from your heap"). */
   heapTriggers?: TriggerHandlers;
   /** Abilities still apply for the rest of the run if this is trashed while accessed (AMAZE Amusements). */

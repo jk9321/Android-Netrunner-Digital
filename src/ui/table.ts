@@ -260,22 +260,31 @@ export class LocalTable {
    * priority in the person's window (a rez decision, the end of the Corp's
    * turn), or its own move. `apply` then plays it unless the game moved on.
    */
-  askComputer(ai: AIClient): { request: Promise<GameAction | null>; apply: (action: GameAction | null) => 'stale' | 'illegal' | 'none' | 'ok' } | null {
+  askComputer(ai: AIClient): {
+    request: Promise<GameAction | null>;
+    /** What the computer was asked (null: a window it holds but passes without asking), for the beta timing readout. */
+    question: 'main' | 'rez' | 'offturn' | null;
+    apply: (action: GameAction | null) => 'stale' | 'illegal' | 'none' | 'ok';
+  } | null {
     const aiSide = this.aiSide;
     const state = this.core.state;
     if (!aiSide || this.core.held || state.winner || actingSide(state) !== aiSide) return null;
     const window: PriorityWindow | null =
       state.pendingPrompts.length === 0 && state.priority?.holder === aiSide && aiSide !== state.activePlayer ? state.priority : null;
     const asked = window && wantsStop(state, aiSide, window) ? window.step : null;
-    const request: Promise<GameAction | null> = !window
-      ? ai.chooseAction(state)
-      : aiSide === 'corp' && (asked === 'approach_ice' || asked === 'approach_server')
-        ? ai.chooseRez(state, rezCandidates(state, asked))
-        : aiSide === 'runner' && asked === 'corp_action'
-          ? ai.chooseOffTurn(state)
-          : Promise.resolve(null);
+    const rezStep = aiSide === 'corp' && (asked === 'approach_ice' || asked === 'approach_server') ? asked : null;
+    const question = !window ? 'main' : rezStep ? 'rez' : aiSide === 'runner' && asked === 'corp_action' ? 'offturn' : null;
+    const request: Promise<GameAction | null> =
+      question === 'main'
+        ? ai.chooseAction(state)
+        : rezStep
+          ? ai.chooseRez(state, rezCandidates(state, rezStep))
+          : question === 'offturn'
+            ? ai.chooseOffTurn(state)
+            : Promise.resolve(null);
     return {
       request,
+      question,
       apply: action => {
         // The game moved on (or ended) since the computer was asked
         if (this.core.state !== state || this.core.held) return 'stale';

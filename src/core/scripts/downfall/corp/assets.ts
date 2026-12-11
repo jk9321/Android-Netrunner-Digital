@@ -6,7 +6,7 @@ import { addLog } from '../../../engine/log';
 import { dealDamage } from '../../../engine/damage';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
 import { firstThisTurn } from '../../../engine/triggers';
-import { addCounters, counters, drawForEffect, noteRevealed, removeBadPublicity } from '../../../engine/cardEffects';
+import { addCounters, availableCredits, counters, drawForEffect, noteRevealed, removeBadPublicity } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
 import { choice, choiceQuestion, prompts } from '../../steps';
@@ -94,7 +94,11 @@ const storgoticResonator: CardScript = {
 // this server, they gain 2[credit]. When your turn begins, if the Runner did not make a successful
 // run on this server during their last turn, gain 3[credit].
 const dailyQuest: CardScript = {
-  rezBlocker: state => (state.activePlayer === 'corp' && !state.activeRun && !state.turnStep ? null : 'Rez Daily Quest only during your action phase'),
+  // rezBlocker replaces the engine's credit check, so it checks the cost too (rules 1.16.1)
+  rezBlocker: (state, card, cost) => {
+    if (state.activePlayer !== 'corp' || state.activeRun || state.turnStep) return 'Rez Daily Quest only during your action phase';
+    return availableCredits(state, 'corp', { kind: 'rez', card }) < cost ? 'Not enough credits to rez' : null;
+  },
   triggers: {
     successful_run: (ctx, e) => {
       if (serverOf(ctx.state, ctx.card)?.id !== e.server) return;

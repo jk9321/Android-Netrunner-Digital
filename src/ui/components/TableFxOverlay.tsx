@@ -342,6 +342,31 @@ export function buildCircuitConduitPath(x1: number, y1: number, x2: number, y2: 
 }
 
 /**
+ * Computes the conduit plug point attached to the bottom edge (or top edge when mirrored) of the active
+ * `RunnerTraceIndicator` sidebar bar on a server column. Reads the indicator's parent slot rect so the
+ * destination stays exact even while framer-motion's layoutId spring is mid-glide.
+ */
+export function resolveTracePlugPoint(
+  serverRect: { left: number; right: number; top: number; bottom: number; width: number },
+  slotRect: { left: number; top: number; bottom: number; width: number; height: number } | null,
+  box: { left: number; top: number },
+  runnerOnBottom: boolean,
+): { x: number; y: number } {
+  if (slotRect && slotRect.width > 0 && slotRect.height > 0) {
+    // RunnerTraceIndicator sits at `-left-[7px] top-1.5 bottom-1.5` with a 3px bar (center at -5.5px, ends inset 6px)
+    const minX = serverRect.left - box.left + 2;
+    const maxX = serverRect.right - box.left - 2;
+    const x = Math.max(minX, Math.min(maxX, slotRect.left - box.left - 5.5));
+    const y = runnerOnBottom ? slotRect.bottom - box.top - 6 : slotRect.top - box.top + 6;
+    return { x, y };
+  }
+  return {
+    x: serverRect.left - box.left + 4,
+    y: runnerOnBottom ? serverRect.bottom - box.top - 22 : serverRect.top - box.top + 22,
+  };
+}
+
+/**
  * Computes the horizontal bus Y coordinate in the clean dark seam right below the top board's bottom
  * border (above ScoreBoard, PhaseTracker, and the bottom board's header tab) so the horizontal wire
  * never slices across centerline HUD text.
@@ -711,6 +736,7 @@ export const TabletopFxStage: React.FC<{
   const cachedCardsRef = useRef<Map<string, RelativeRect>>(new Map());
   const cachedHandSlotsRef = useRef<Map<SideCode, RelativeRect[]>>(new Map());
   const conduitRef = useRef<PersistentConduitGeometry | null>(null);
+  const conduitPosKeyRef = useRef<string | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
   const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>(EMPTY);
@@ -757,6 +783,7 @@ export const TabletopFxStage: React.FC<{
   useIsoLayoutEffect(() => {
     if (shouldReduceMotion()) {
       conduitRef.current = null;
+      conduitPosKeyRef.current = null;
       setConduit(null);
       return;
     }
@@ -773,6 +800,7 @@ export const TabletopFxStage: React.FC<{
       conduitState?.activeServer ?? (runBreachRedirect ?? (activeRun && !activeRun.accessOnly ? activeRun.server : null));
     if (!targetServer) {
       conduitRef.current = null;
+      conduitPosKeyRef.current = null;
       setConduit(null);
       return;
     }
@@ -787,6 +815,7 @@ export const TabletopFxStage: React.FC<{
       container.querySelector<HTMLElement>('#runner-board');
     if (!entryEl || !originEl) {
       conduitRef.current = null;
+      conduitPosKeyRef.current = null;
       setConduit(null);
       return;
     }
@@ -795,14 +824,36 @@ export const TabletopFxStage: React.FC<{
     const sRect = entryEl.getBoundingClientRect();
     if (box.width === 0 || oRect.width === 0 || sRect.width === 0) {
       conduitRef.current = null;
+      conduitPosKeyRef.current = null;
       setConduit(null);
       return;
     }
+    const nextInitSeq = conduitState?.initSeq ?? 1;
+    const prevConduit = conduitRef.current;
+    const sameRun = prevConduit !== null && prevConduit.initSeq === nextInitSeq;
     const runnerOnBottom = oRect.top > sRect.top;
     const x1 = oRect.left - box.left + oRect.width * 0.5;
     const y1 = runnerOnBottom ? oRect.top - box.top + 4 : oRect.bottom - box.top - 4;
-    const x2 = sRect.left - box.left + 4;
-    const y2 = runnerOnBottom ? sRect.bottom - box.top - 22 : sRect.top - box.top + 22;
+
+    // Attach to the bottom (or mirrored top) of the live RunnerTraceIndicator bar on the entry server so the
+    // trace wire extends upward as the Runner progresses from outer ice -> inner ice -> server root.
+    const entryIndicator = entryEl.querySelector<HTMLElement>('[data-testid="runner-trace-indicator"]');
+    const entrySlotRect = entryIndicator ? (entryIndicator.parentElement ?? entryIndicator).getBoundingClientRect() : null;
+    let x2: number;
+    let y2: number;
+    if (entrySlotRect && entrySlotRect.width > 0 && entrySlotRect.height > 0) {
+      const plug = resolveTracePlugPoint(sRect, entrySlotRect, box, runnerOnBottom);
+      x2 = plug.x;
+      y2 = plug.y;
+    } else if (sameRun && !backdoorFrom) {
+      // Preserve last reached position on jack-out / ETR or mid-run positionEmpty so the wire retracts from where the Runner was
+      x2 = Math.max(sRect.left - box.left + 2, Math.min(sRect.right - box.left - 2, prevConduit.entryX2));
+      y2 = Math.max(sRect.top - box.top + 6, Math.min(sRect.bottom - box.top - 6, prevConduit.entryY2));
+    } else {
+      const plug = resolveTracePlugPoint(sRect, null, box, runnerOnBottom);
+      x2 = plug.x;
+      y2 = plug.y;
+    }
     const cyMid = computeConduitSeamY(container, box, runnerOnBottom, y1, y2);
     const hudCutouts = measureConduitHudCutouts(container, box);
 
@@ -819,8 +870,17 @@ export const TabletopFxStage: React.FC<{
         if (rf.width > 0 && rt.width > 0) {
           const jx1 = rf.left - box.left + rf.width * 0.5;
           const jy1 = runnerOnBottom ? rf.top - box.top + Math.min(rf.height * 0.35, 48) : rf.bottom - box.top - Math.min(rf.height * 0.35, 48);
-          const jx2 = rt.left - box.left + 6;
-          const jy2 = runnerOnBottom ? rt.top - box.top + Math.min(rt.height * 0.35, 48) : rt.bottom - box.top - Math.min(rt.height * 0.35, 48);
+          const toIndicator = toEl.querySelector<HTMLElement>('[data-testid="runner-trace-indicator"]');
+          const toSlotRect = toIndicator ? (toIndicator.parentElement ?? toIndicator).getBoundingClientRect() : null;
+          const toPlug =
+            toSlotRect && toSlotRect.width > 0 && toSlotRect.height > 0
+              ? resolveTracePlugPoint(rt, toSlotRect, box, runnerOnBottom)
+              : {
+                  x: rt.left - box.left + 6,
+                  y: runnerOnBottom ? rt.top - box.top + Math.min(rt.height * 0.35, 48) : rt.bottom - box.top - Math.min(rt.height * 0.35, 48),
+                };
+          const jx2 = toPlug.x;
+          const jy2 = toPlug.y;
           const dist = Math.hypot(jx2 - jx1, jy2 - jy1);
           const lift = Math.min(52, Math.max(26, dist * 0.22));
           const midX = (jx1 + jx2) * 0.5;
@@ -833,22 +893,61 @@ export const TabletopFxStage: React.FC<{
       }
     }
 
-    const nextConduit: PersistentConduitGeometry = {
-      initSeq: conduitState?.initSeq ?? 1,
+    const buildGeometry = (curX2: number, curY2: number): PersistentConduitGeometry => ({
+      initSeq: nextInitSeq,
       redirectSeq: conduitState?.redirectSeq ?? 0,
-      entryPath: buildCircuitConduitPath(x1, y1, x2, y2, cyMid),
-      reverseEntryPath: buildCircuitConduitPath(x2, y2, x1, y1, cyMid),
-      entryX2: x2,
-      entryY2: y2,
+      entryPath: buildCircuitConduitPath(x1, y1, curX2, curY2, cyMid),
+      reverseEntryPath: buildCircuitConduitPath(curX2, curY2, x1, y1, cyMid),
+      entryX2: curX2,
+      entryY2: curY2,
       backdoorPath,
       reverseBackdoorPath,
       backdoorX2,
       backdoorY2,
       endingKind: conduitState?.ending?.kind ?? null,
       hudCutouts,
+    });
+
+    const posKey = `${entryServer}:${activeRun?.phase ?? ''}:${activeRun?.icePosition ?? 'root'}`;
+    const posChanged = conduitPosKeyRef.current !== null && conduitPosKeyRef.current !== posKey;
+    conduitPosKeyRef.current = posKey;
+
+    const shouldGlide =
+      sameRun &&
+      posChanged &&
+      !conduitState?.ending &&
+      !backdoorPath &&
+      typeof requestAnimationFrame === 'function' &&
+      (Math.abs(y2 - prevConduit.entryY2) > 2 || Math.abs(x2 - prevConduit.entryX2) > 2);
+
+    if (!shouldGlide) {
+      const nextConduit = buildGeometry(x2, y2);
+      conduitRef.current = nextConduit;
+      setConduit(nextConduit);
+      return;
+    }
+
+    // Ease conduit endpoint in lockstep with RunnerTraceIndicator's ~190ms layoutId spring glide
+    const startX = prevConduit.entryX2;
+    const startY = prevConduit.entryY2;
+    const durationMs = 190;
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let frame = 0;
+    const step = () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const curX = startX + (x2 - startX) * eased;
+      const curY = startY + (y2 - startY) * eased;
+      const nextConduit = buildGeometry(curX, curY);
+      conduitRef.current = nextConduit;
+      setConduit(nextConduit);
+      if (t < 1) frame = requestAnimationFrame(step);
     };
-    conduitRef.current = nextConduit;
-    setConduit(nextConduit);
+    frame = requestAnimationFrame(step);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [conduitState, activeRun, containerRef, layoutTick]);
 
   // Measure Card Flights

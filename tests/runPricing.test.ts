@@ -32,10 +32,10 @@ function openHq(credits = 6): GameState {
 describe('run pricing', () => {
   // Clean Getaway is left out: with runCreditsSlide off (Jeff, 2026-11-05) its 3 net credits are worth less than
   // keeping it for a later run, and holding a run event for a better run is fine (Jeff: "holding a card for later is fine")
-  // Learned round 1 part 7 (pin-gate triage D #29): under the Runner's shipped round 1 table the planner holds Tailgate on
-  // this board (holding a card for later is fine, Jeff, above): `runs` false pins that; Jailbreak's run is still the pick
-  for (const [name, code, runs] of [['Tailgate', TAILGATE, false], ['Jailbreak', JAILBREAK, true]] as const) {
-    it(`the planner runs HQ with ${name} instead of a plain run (plan.plannerRunEvents)${runs ? '' : ': held under round 1'}`, () => {
+  // Learned round 1 part 7 (pin-gate triage D #29) held Tailgate on this board under round 1; under the Runner's shipped
+  // round 2 table the planner runs HQ with it again (round 0's answer), and Jailbreak's run is still the pick
+  for (const [name, code] of [['Tailgate', TAILGATE], ['Jailbreak', JAILBREAK]] as const) {
+    it(`the planner runs HQ with ${name} instead of a plain run (plan.plannerRunEvents)`, () => {
       const s = openHq();
       const id = giveCard(s, 'runner', code);
       // On a short horizon (the Corp at 4 points: 7 turns left, near the 8 of the old guess at 0 this was written on; the
@@ -43,7 +43,7 @@ describe('run pricing', () => {
       // is fine (Jeff: holding a card for later is fine); this checks the planner prices the card's run at all
       s.corp.score = 4;
       const action = new HeuristicRunnerAI({ planner: true }).chooseAction(s);
-      expect('cardInstanceId' in action && action.cardInstanceId === id).toBe(runs);
+      expect('cardInstanceId' in action && action.cardInstanceId === id).toBe(true);
     });
   }
 

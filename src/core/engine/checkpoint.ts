@@ -61,7 +61,7 @@ export function trashOverMemoryLimit(state: GameState): void {
   pushPrompt(state, {
     kind: 'effect_choice',
     side: 'runner',
-    message: `Over your memory limit by ${over} MU: choose programs to trash (rules 3.9.3c).`,
+    message: `Over your memory limit by ${over} MU: choose programs to trash.`,
     options: sets.map(set => ({ id: set.map(c => c.instanceId).join(','), label: `Trash ${set.map(c => cardDef(c).title).join(', ')}` })),
     source: { cardCode: first.cardCode, instanceId: first.instanceId, step: MEMORY_LIMIT_STEP },
   });

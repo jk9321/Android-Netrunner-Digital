@@ -276,7 +276,10 @@ jobs:
   # re-run the step from its file (the file on ai-batch-results is as the last good run left it)
   failed:
     needs: [slot, plan, shard, summary]
-    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    # Keyed on the summary, not only on needs.*.result: a shard that fails in "Set up job" (an action download refused
+    # with HTTP 429) can leave the shard matrix's result neither failure nor cancelled, and then the summary is skipped
+    # with no failure seen; any run whose summary did not succeed ends here
+    if: always() && (needs.summary.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

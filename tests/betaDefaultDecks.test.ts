@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS } from '../src/data/cards';
-import { BETA_DEFAULT_DECK_IDS, betaDefaultDecks, deckCodes } from '../src/data/decks';
+import { BETA_DEFAULT_DECK_IDS, STARTER_DECKS, betaDefaultDecks, deckCodes, identitySide } from '../src/data/decks';
+import { NSG_SAMPLE_DECKS } from '../src/data/testDecks/nsgSamples';
+import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { validateDeck } from '../src/core';
@@ -15,6 +17,11 @@ describe('beta default decks', () => {
     const identities = ALL_CARDS.filter(c => c.type_code === 'identity').map(c => c.title).sort();
     expect(decks.map(d => d.identity).sort()).toEqual(identities);
     expect(new Set(BETA_DEFAULT_DECK_IDS).size).toBe(BETA_DEFAULT_DECK_IDS.length);
+  });
+
+  it('lists every built-in deck under its identity\'s side (Ampère was listed as a Runner deck)', () => {
+    const all = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+    expect(all.filter(d => d.side !== identitySide(d)).map(d => d.id)).toEqual([]);
   });
 
   it('uses NetrunnerDB lists except for the two starter-only identities', () => {

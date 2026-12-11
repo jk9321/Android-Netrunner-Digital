@@ -299,6 +299,8 @@ describe('identity plans', () => {
     expect(untaianPick(s, [agenda.instanceId])).toEqual([]);
   });
 
+  // Passes with the Runner's round 2 table published (the Corp reads the published Runner table): the agenda goes in
+  // faceup with Retribution in hand. It may flip back at a later Runner table; that is a decision move, not a regression
   it('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
     const s = structuredClone(newGame());
     s.corp.identity = createCardInstance(s, '35068'); // BANGUN
@@ -318,7 +320,8 @@ describe('identity plans', () => {
     remote(s, 'remote-8', [], [createCardInstance(s, '30072')]);
     s.corp.clicks = 1;
     s.corp.credits = 6;
-    // The Corp half is the test above
+    // The Corp half read the ranking's install scores (BANGUN's bait); under the order the facedown install comes first, so
+    // that half is pinned known-failing above (Step 4 Stage C7)
     // The Runner: a faceup agenda is a sure steal, but not with a hand that 2 meat damage would empty
     let t = structuredClone(s);
     agenda.faceUp = true;
