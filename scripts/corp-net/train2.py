@@ -361,6 +361,23 @@ r = residuals(d, stage, sp['test'])
 P('residual with stage: ' + '; '.join(f'{k} n {n} mean {m:+.2f}' for k, (n, m) in r.items()))
 
 P('')
+P('## Picks scored on deal 1 only (priced labels, held-out games): a pick made without deal 1, valued on deal 1\'s sample')
+P('(a fair read of the 2-sample yardstick\'s own noise: "reply, deal 0" is today\'s reply cut to one sample; regret = deal-1 value of the deal-1 best line minus that of the pick)')
+def deal1(score_l):
+    agree, regret, n = 0, [], 0
+    for g in groups_of(d, sp['test']):
+        v1 = d['v01'][g, 1] + d['bonus'][g]
+        a, b = int(np.argmax(score_l[g])), int(np.argmax(v1))
+        n += 1
+        agree += 1 if v1[a] == v1[b] else 0
+        regret.append(v1[b] - v1[a])
+    return agree / max(1, n), float(np.mean(regret)), n
+pol = {'leaf only': d['base'] + d['bonus'], 'reply, deal 0 (1 sample)': d['v01'][:, 0] + d['bonus'], 'A net': d['base'] + PRICED['A'][0] + d['bonus'], 'A+W0 net': d['base'] + PRICED['A+W0'][0] + d['bonus'], 'A+W0 + points stage': d['base'] + stage + d['bonus']}
+for name, sc in pol.items():
+    a, r, n = deal1(sc)
+    P(f'{name:<26} same line as deal 1\'s best {a:5.1%}  regret {r:5.2f}  ({n} decisions)')
+
+P('')
 P('## Learning curve (A+W0 net, priced labels, held-out games)')
 Xr = np.c_[d['A'], d['W0']]
 for frac in ([0.5, 1.0] if QUICK else [0.25, 0.5, 1.0]):
