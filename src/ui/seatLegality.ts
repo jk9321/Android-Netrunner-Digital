@@ -80,12 +80,50 @@ function validCardsAnswer(state: GameState, action: GameAction): boolean {
   return new Set(ids).size === ids.length && ids.length >= p.min && ids.length <= p.max && ids.every(id => p.candidateIds.includes(id));
 }
 
+/**
+ * A prompt answer that installs a card trashing `trashFirst` first, when the legal list has the same answer trashing
+ * only some of those (or none): a player may trash any number of like cards as part of an install (rules 8.5.6), and
+ * the legal list names only the smallest sets that make room. Decided here and not by a probe, because the probe runs
+ * the effect's next step on the reconstruction, which has no `source.data` (Into the Depths' modes left), and would
+ * fail an install the engine accepts. Every extra card must be the viewer's own installed card; the engine still
+ * checks the answer when it is made.
+ */
+function widerTrashOfListed(legal: GameAction[], state: GameState, action: GameAction): boolean {
+  if (action.type !== 'RESOLVE_PROMPT' || !('trashFirst' in action.choice) || !action.choice.trashFirst?.length) return false;
+  const p = state.pendingPrompts[0];
+  if (!p || p.id !== action.promptId || !('source' in p) || !p.source.data?.install) return false;
+  const trash = action.choice.trashFirst;
+  if (new Set(trash).size !== trash.length) return false;
+  const own = installedIds(state, action.player);
+  if (!trash.every(id => own.has(id))) return false;
+  const bare = withoutTrash(action);
+  return legal.some(a => {
+    if (a.type !== 'RESOLVE_PROMPT' || withoutTrash(a) !== bare) return false;
+    const listed = 'trashFirst' in a.choice ? (a.choice.trashFirst ?? []) : [];
+    return listed.every(id => trash.includes(id));
+  });
+}
+
+/** canonical() of a prompt answer with its cards to trash first left out. */
+function withoutTrash(action: GameAction): string {
+  const norm = structuredClone(action);
+  if (norm.type === 'RESOLVE_PROMPT' && 'trashFirst' in norm.choice) delete norm.choice.trashFirst;
+  return canonical(norm);
+}
+
+function installedIds(state: GameState, side: SideCode): Set<string> {
+  const { programs, hardware, resources } = state.runner.rig;
+  if (side === 'runner') return new Set([...programs, ...hardware, ...resources].map(c => c.instanceId));
+  return new Set(Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]).map(c => c.instanceId));
+}
+
 /** `can` for a seat that has only its view: the legal list, then the own-side probes on the reconstruction. */
 export function seatCan(legal: GameAction[], side: SideCode, state: GameState, action: GameAction): boolean {
   if (action.player !== side) return false;
   const key = canonical(action);
   if (legal.some(a => canonical(a) === key)) return true;
   if (legal.length === 0) return false;
+  if (widerTrashOfListed(legal, state, action)) return true;
   if (validCardsAnswer(state, action)) {
     // A card to install may first need programs trashed (rules 8.5.6c): the engine decides, not the prompt's candidates
     const p = state.pendingPrompts[0];
@@ -104,7 +142,8 @@ export function probeReason(state: GameState, action: GameAction): string {
     executeAction(state, action);
     return 'Not possible right now';
   } catch (err) {
-    return err instanceof Error ? err.message : 'Not possible right now';
+    // Only the engine's own refusal is a reason; any other error is the reconstruction's (no source.data), not the player's
+    return err instanceof Error && err.name === 'IllegalActionError' ? err.message : 'Not possible right now';
   }
 }
 

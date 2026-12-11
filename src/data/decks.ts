@@ -1,7 +1,7 @@
 import type { ImportEntry } from './deckImport';
 import { GameSetup } from '../core/engine/gameState';
 import { SideCode } from '../core/types/card';
-import { ALL_CARDS } from './cards';
+import { ALL_CARDS, getCardDefinition } from './cards';
 import { DeckSpec, validateDeck } from '../core/deckValidation';
 import { FormatId } from '../core/formats';
 import { NSG_SAMPLE_DECKS } from './testDecks/nsgSamples';
@@ -98,6 +98,7 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-only-hyoubu', // Hyoubu Institute (Downfall)
   'nrdb-live-service', // GameNET (Uprising)
   'nrdb-space-prison', // Earth Station (Uprising)
+  'nrdb-gimme-that-pin', // Ampère (Parhelion)
   // Runner
   'catalyst-starter',
   'std-i-love-hate', // René "Loup" Arcemont
@@ -120,8 +121,7 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-real-reg-crim', // Az McCaffrey (Downfall)
   'nrdb-just-touch-cards', // Lat (Downfall)
   'nrdb-vampire', // Hoshiko Shiro (Uprising)
-  'nrdb-gimme-that-pin', // Ampère
-  'nrdb-learning-to-adapt', // Nova Initiumia
+  'nrdb-learning-to-adapt', // Nova Initiumia (Parhelion)
 ];
 
 /** The decks of BETA_DEFAULT_DECK_IDS. A function, so main builds (which never call it) drop the test decks. */
@@ -143,6 +143,11 @@ function codeOf(title: string): string {
   const code = codeByTitle.get(title);
   if (!code) throw new Error(`Unknown card title in decklist: ${title}`);
   return code;
+}
+
+/** The side a deck plays: its identity card's side, whatever the list's `side` field says. */
+export function identitySide(deck: DeckList): SideCode {
+  return getCardDefinition(codeOf(deck.identity)).side_code;
 }
 
 /** A built-in deck, or one of `extra` (the player's custom decks). */

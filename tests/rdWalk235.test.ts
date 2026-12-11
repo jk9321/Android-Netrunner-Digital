@@ -44,9 +44,14 @@ function board(agendas = 1): GameState {
 }
 const ask = (s: GameState, server: string, o = {}) => asSide('runner', () => inDecision(s, 'runner', () => runLine(s, server, o)));
 const stopSteps = (line: { kind: string; what?: string }[]) => line.filter(x => x.kind === 'corp' && x.what === 'stop');
-/** A plain board for the destination's stoppers: 3 clicks, 8 credits each side, three agendas and three other cards in HQ. */
+/**
+ * A plain board for the destination's stoppers: 3 clicks, 8 credits each side, three agendas and three other cards in HQ.
+ * Each board gets its own game id, so the AI's per-game caches start from it whatever ran earlier in the file.
+ */
+let plainBoards = 0;
 function plain(set: (s: GameState) => void): GameState {
   const s = newGame();
+  s.id = `rdWalk235-plain-${++plainBoards}`;
   startRunnerTurn(s);
   s.runner.clicks = 3;
   s.runner.credits = 8;
