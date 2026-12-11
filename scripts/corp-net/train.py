@@ -19,6 +19,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 ROOT = sys.argv[1]
 QUICK = '--quick' in sys.argv
+# --drop-decked: leave out lines whose base or any sample is a +-1000 leaf (evaluate's deck-out or win line, not
+# sampledEndWorth): 0.35% of samples but most of the squared error in the first run
+DROP = '--drop-decked' in sys.argv
 RNG = np.random.default_rng(12345)
 
 
@@ -77,6 +80,12 @@ for path in sorted(glob.glob(os.path.join(ROOT, '**', 'rows-*.ndjson.gz'), recur
                 lines.append(json.loads(l))
         except (EOFError, OSError, json.JSONDecodeError) as e:
             errors.append({'file': path, 'error': str(e)[:100]})
+
+dropped = 0
+if DROP:
+    keep = [x for x in lines if abs(x[7]) < 999 and all(abs(q[1]) < 999 for q in x[10])]
+    dropped = len(lines) - len(keep)
+    lines = keep
 
 # A line: game, dec, line, turn, clicks, pick, capped, base, bonus, f, samples
 L = len(lines)
@@ -246,6 +255,8 @@ n_s = len(y)
 P(f'deals (stdout): {len(deals)}; games with rows: {len(games)}; replied lines: {L}; reply samples (rows): {n_s}; lines a game {L / max(1, len(games)):.1f}; samples a game {n_s / max(1, len(games)):.1f}')
 P(f'decisions with rows: {len(set(zip(game.tolist(), dec.tolist())))}; capped-decision lines: {int(capped.sum())}; lines without 2 samples: {int((nsmp != 2).sum())}')
 P(f'features: {NF}; constant in training: {int((hi == lo).sum())}')
+if DROP:
+    P(f'--drop-decked: {dropped} lines left out (base or a sample at +-1000: deck-out or win on the leaf, outside sampledEndWorth)')
 P(f'split: train games {len(train_games_all)}, validation {len(val_games)}, held-out games {len(test_games)}, held-out-deck games {len(held_games)} (decks: {sorted(held_decks)})')
 P(f'label (value - base): mean {y.mean():.3f}, SD {y.std():.3f}; value SD {s_val.std():.3f}; base SD {base.std():.3f}')
 two = nsmp == 2
