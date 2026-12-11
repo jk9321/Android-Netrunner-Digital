@@ -949,14 +949,15 @@ describe('Wired TableHooks animations', () => {
       expect(readHook(() => useFlatlineVignette())).toBeGreaterThan(0);
       expect(readHook(() => useGameOverFinale()).holding).toBe(true);
 
-      // Beat 3 completes -> GameOverModal releases and reveal callback fires
+      // Beat 3 completes -> GameOverModal releases with dramaticEntrance armed and reveal callback fires
       vi.advanceTimersByTime(flatFx.gameOverHoldMs);
       finale = readHook(() => useGameOverFinale());
       expect(finale.holding).toBe(false);
+      expect(finale.dramaticEntrance).toBe(true);
       expect(finale.finalPlay?.cardCode).toBe(FUJII);
       expect(revealed).toBe(1);
 
-      // B. 7th Agenda Point win + click/Space skip releases immediately
+      // B. 7th Agenda Point win + click/Space skip releases immediately without dramatic banner wait
       clearTableFx();
       const sWin = newGame();
       sWin.turnNumber = 5;
@@ -980,6 +981,7 @@ describe('Wired TableHooks animations', () => {
       });
       expect(readHook(() => useGameOverFinale())).toMatchObject({
         holding: true,
+        dramaticEntrance: true,
         finalPlay: {
           cardCode: OFFWORLD,
           badge: 'STOLEN',
@@ -988,10 +990,10 @@ describe('Wired TableHooks animations', () => {
         },
       });
       skipGameOverHold();
-      expect(readHook(() => useGameOverFinale()).holding).toBe(false);
+      expect(readHook(() => useGameOverFinale())).toMatchObject({ holding: false, dramaticEntrance: false });
       expect(skippedReveal).toBe(1);
 
-      // C. Concede stays instant (0ms hold, no Final Play card strip)
+      // C. Concede stays instant (0ms hold, no Final Play card strip, no dramatic banner)
       clearTableFx();
       const sConc = newGame();
       sConc.turnNumber = 3;
@@ -999,14 +1001,14 @@ describe('Wired TableHooks animations', () => {
       executeAction(sConc, { type: 'CONCEDE', player: 'runner' });
       const concFx = emitTableFx(prevConc, sConc, 'corp');
       expect(concFx.gameOverHoldMs).toBe(0);
-      expect(readHook(() => useGameOverFinale())).toEqual({ holding: false, finalPlay: null });
+      expect(readHook(() => useGameOverFinale())).toEqual({ holding: false, finalPlay: null, dramaticEntrance: false });
     } finally {
       (globalThis as { window?: unknown }).window = prevWindow;
       vi.useRealTimers();
     }
   });
 
-  it('20. GameOverModal renders the Final Play deciding-card strip cleanly', () => {
+  it('20. GameOverModal renders Final Play strip and Dramatic Signal Banner -> Aperture entrance cleanly', () => {
     const html = renderToStaticMarkup(
       <GameOverModal
         winner="corp"
@@ -1015,6 +1017,7 @@ describe('Wired TableHooks animations', () => {
         runnerScore={5}
         turnNumber={7}
         humanSide="runner"
+        dramaticEntrance
         finalPlay={{
           cardCode: '34040',
           cardTitle: 'Fujii Asset Retrieval',
@@ -1029,9 +1032,14 @@ describe('Wired TableHooks animations', () => {
         onMinimizedChange={() => {}}
       />,
     );
+    expect(html).toContain('data-testid="game-over-signal-banner"');
+    expect(html).toContain('FLATLINED');
+    expect(html).toContain('fx-gameover-aperture');
+    expect(html).toContain('fx-gameover-stagger-1');
+    expect(html).toContain('fx-gameover-stagger-2');
+    expect(html).toContain('fx-gameover-stagger-3');
     expect(html).toContain('data-testid="game-over-final-play"');
     expect(html).toContain('Fujii Asset Retrieval');
-    expect(html).toContain('FLATLINE');
     expect(html).toContain('Dealt 2 net damage (1 card in Grip)');
   });
 });

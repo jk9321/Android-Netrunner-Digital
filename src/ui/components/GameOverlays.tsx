@@ -154,7 +154,7 @@ export function GameOverlays({
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
   const reduced = shouldReduceMotion();
-  const { holding: gameOverHolding, finalPlay } = useGameOverFinale();
+  const { holding: gameOverHolding, finalPlay, dramaticEntrance } = useGameOverFinale();
   const flatlineVignetteSeq = useFlatlineVignette();
 
   // During the Game Over hold beat, let clicking anywhere or pressing Space/Escape reveal the modal immediately
@@ -336,6 +336,7 @@ export function GameOverlays({
           turnNumber={turnNumber}
           humanSide={humanSide}
           finalPlay={finalPlay}
+          dramaticEntrance={dramaticEntrance}
           onInspectCard={onInspectCard}
           onRematch={onRematch}
           onSwapSides={onSwapSides}

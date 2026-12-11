@@ -300,6 +300,8 @@ export interface FinalPlaySummary {
 export interface GameOverFinaleState {
   holding: boolean;
   finalPlay: FinalPlaySummary | null;
+  /** True when Beat 3 revealed naturally with animations on (triggers Dramatic Signal Banner -> Aperture entrance). */
+  dramaticEntrance: boolean;
 }
 
 const MARK_PREFIX = 'mark:';
@@ -2200,7 +2202,7 @@ const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
 const flatlineVignette = fxSlot(0);
 
-const EMPTY_GAME_OVER_FINALE: GameOverFinaleState = { holding: false, finalPlay: null };
+const EMPTY_GAME_OVER_FINALE: GameOverFinaleState = { holding: false, finalPlay: null, dramaticEntrance: false };
 const gameOverFinale = fxSlot<GameOverFinaleState>(EMPTY_GAME_OVER_FINALE);
 let gameOverHoldTimer: Timer | null = null;
 const gameOverRevealCallbacks = new Set<() => void>();
@@ -2232,8 +2234,8 @@ export function skipGameOverHold(): void {
     gameOverHoldTimer = null;
   }
   const cur = gameOverFinale.get();
-  if (cur.holding) {
-    gameOverFinale.set({ ...cur, holding: false });
+  if (cur.holding || cur.dramaticEntrance) {
+    gameOverFinale.set({ ...cur, holding: false, dramaticEntrance: false });
   }
   flushGameOverRevealCallbacks();
 }
@@ -2769,7 +2771,7 @@ export function emitTableFx(
       gameOverHoldTimer = null;
     }
     gameOverRevealCallbacks.clear();
-    gameOverFinale.set({ holding: gameOverHoldMs > 0, finalPlay: fx.finalPlay });
+    gameOverFinale.set({ holding: gameOverHoldMs > 0, finalPlay: fx.finalPlay, dramaticEntrance: gameOverHoldMs > 0 });
     if (gameOverHoldMs > 0) {
       gameOverHoldTimer = setTimeout(() => {
         gameOverHoldTimer = null;

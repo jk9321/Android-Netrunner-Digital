@@ -51,6 +51,10 @@ interface FloatingPanelProps {
   ariaLabelledBy?: string;
   /** Sleek Obsidian Glass rounded styling for Corp floating panels. */
   corpTheme?: boolean;
+  /** Optional extra classes applied to the panel surface container (e.g. Game Over aperture unfold). */
+  surfaceClassName?: string;
+  /** Skip the default framer-motion scale pop when a custom CSS entrance animation drives the surface. */
+  disableDefaultMotion?: boolean;
 }
 
 /**
@@ -76,6 +80,8 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
   role,
   ariaLabelledBy,
   corpTheme = false,
+  surfaceClassName = '',
+  disableDefaultMotion = false,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Position | null>(null);
@@ -166,6 +172,7 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
   }
 
   const prefersReduced = shouldReduceMotion();
+  const skipMotion = prefersReduced || disableDefaultMotion;
   return (
     <div
       ref={ref}
@@ -176,14 +183,14 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
       aria-labelledby={ariaLabelledBy}
     >
       <motion.div
-        initial={prefersReduced ? false : { opacity: 0, scale: 0.95 }}
+        initial={skipMotion ? false : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={prefersReduced ? { duration: 0 } : { duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+        transition={skipMotion ? { duration: 0 } : { duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
         className={`flex flex-col flex-1 min-h-0 backdrop-blur-xl border shadow-2xl ${
           corpTheme
             ? 'corp-glass-panel rounded-[12px] font-corp'
             : 'bg-[#090d15]/95 rounded-[2px] font-mono'
-        } ${accentClass}`}
+        } ${accentClass} ${surfaceClassName}`}
       >
         <div
           className="flex items-center gap-2 px-3 sm:px-4 pt-2.5 sm:pt-3 pb-2 cursor-move select-none touch-none shrink-0"

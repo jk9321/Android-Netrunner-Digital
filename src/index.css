@@ -996,6 +996,93 @@
 .fx-gameover-reveal {
   animation: fx-gameover-reveal 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Dramatic Beat 3: Centered Signal Banner -> Splitting Laser Rails -> Aperture Modal Unfold */
+@keyframes fx-gameover-dim {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  78% { opacity: 0.65; }
+  100% { opacity: 0; }
+}
+.fx-gameover-dim {
+  background: radial-gradient(circle at 50% 50%, rgba(4, 8, 16, 0.36) 0%, rgba(4, 8, 16, 0.72) 100%);
+  animation: fx-gameover-dim 1180ms ease-out forwards;
+}
+@keyframes fx-gameover-banner-band {
+  0% { opacity: 0; transform: translateY(-50%) scaleY(0.08); }
+  18% { opacity: 1; transform: translateY(-50%) scaleY(1); }
+  72% { opacity: 1; transform: translateY(-50%) scaleY(1); }
+  100% { opacity: 0; transform: translateY(-50%) scaleY(3.15); }
+}
+.fx-gameover-banner {
+  animation: fx-gameover-banner-band 960ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-banner-text {
+  0% { opacity: 0; transform: scale(0.92); letter-spacing: 0.42em; }
+  22% { opacity: 1; transform: scale(1); letter-spacing: 0.22em; }
+  72% { opacity: 1; transform: scale(1); letter-spacing: 0.22em; }
+  100% { opacity: 0; transform: scale(1.06); letter-spacing: 0.28em; }
+}
+.fx-gameover-banner-text {
+  animation: fx-gameover-banner-text 960ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-gameover-rail {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: min(94vw, 760px);
+  height: 2px;
+  pointer-events: none;
+}
+@keyframes fx-gameover-rail-top {
+  0% { opacity: 0; transform: translate(-50%, -2px) scaleX(0.15); }
+  16% { opacity: 1; transform: translate(-50%, -44px) scaleX(1); }
+  62% { opacity: 1; transform: translate(-50%, -44px) scaleX(1); }
+  88% { opacity: 0.95; transform: translate(-50%, calc(-1 * min(215px, 38dvh))) scaleX(0.58); }
+  100% { opacity: 0; transform: translate(-50%, calc(-1 * min(215px, 38dvh))) scaleX(0.58); }
+}
+@keyframes fx-gameover-rail-bottom {
+  0% { opacity: 0; transform: translate(-50%, 2px) scaleX(0.15); }
+  16% { opacity: 1; transform: translate(-50%, 44px) scaleX(1); }
+  62% { opacity: 1; transform: translate(-50%, 44px) scaleX(1); }
+  88% { opacity: 0.95; transform: translate(-50%, min(215px, 38dvh)) scaleX(0.58); }
+  100% { opacity: 0; transform: translate(-50%, min(215px, 38dvh)) scaleX(0.58); }
+}
+.fx-gameover-rail-top {
+  animation: fx-gameover-rail-top 1160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-gameover-rail-bottom {
+  animation: fx-gameover-rail-bottom 1160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-aperture {
+  0% {
+    opacity: 0;
+    clip-path: inset(46% 0% 46% 0% round 4px);
+    transform: scaleX(0.96);
+  }
+  18% { opacity: 1; }
+  100% {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0% round 4px);
+    transform: scaleX(1);
+  }
+}
+.fx-gameover-aperture {
+  animation: fx-gameover-aperture 440ms cubic-bezier(0.16, 1, 0.3, 1) 660ms both;
+}
+@keyframes fx-gameover-stagger {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.fx-gameover-stagger-1 {
+  animation: fx-gameover-stagger 260ms cubic-bezier(0.16, 1, 0.3, 1) 780ms both;
+}
+.fx-gameover-stagger-2 {
+  animation: fx-gameover-stagger 260ms cubic-bezier(0.16, 1, 0.3, 1) 870ms both;
+}
+.fx-gameover-stagger-3 {
+  animation: fx-gameover-stagger 260ms cubic-bezier(0.16, 1, 0.3, 1) 950ms both;
+}
 .fx-click-halo {
   --ring-sx: 1.15;
   --ring-sy: 1.68;
@@ -1268,6 +1355,15 @@
   .fx-hand-hit-flash,
   .fx-flatline-vignette,
   .fx-gameover-reveal,
+  .fx-gameover-dim,
+  .fx-gameover-banner,
+  .fx-gameover-banner-text,
+  .fx-gameover-rail-top,
+  .fx-gameover-rail-bottom,
+  .fx-gameover-aperture,
+  .fx-gameover-stagger-1,
+  .fx-gameover-stagger-2,
+  .fx-gameover-stagger-3,
   .fx-purge-sweep,
   .fx-mulligan-out,
   .fx-mulligan-in,
@@ -1368,6 +1464,15 @@
 :root[data-animations='off'] .fx-hand-hit-flash,
 :root[data-animations='off'] .fx-flatline-vignette,
 :root[data-animations='off'] .fx-gameover-reveal,
+:root[data-animations='off'] .fx-gameover-dim,
+:root[data-animations='off'] .fx-gameover-banner,
+:root[data-animations='off'] .fx-gameover-banner-text,
+:root[data-animations='off'] .fx-gameover-rail-top,
+:root[data-animations='off'] .fx-gameover-rail-bottom,
+:root[data-animations='off'] .fx-gameover-aperture,
+:root[data-animations='off'] .fx-gameover-stagger-1,
+:root[data-animations='off'] .fx-gameover-stagger-2,
+:root[data-animations='off'] .fx-gameover-stagger-3,
 :root[data-animations='off'] .fx-purge-sweep,
 :root[data-animations='off'] .fx-mulligan-out,
 :root[data-animations='off'] .fx-mulligan-in,
