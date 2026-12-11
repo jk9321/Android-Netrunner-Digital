@@ -13,6 +13,8 @@
  * Learned round 1 part 7 (pin-gate triage V; Corp triage, R-D's file): every board's worth recorded again under the Runner's
  * shipped round 1 table (the grain's walk; its line and end board are the fixture's on every board, so only the worths move:
  * savedHq -3.08 to -3.76, savedRemote2 -1.73 to -2.63, A1, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
+ * Learned round 2 (pin-gate triage V): every board's worth recorded again under the Runner's round 2 table (savedHq -3.76 to
+ * -3.07, savedRemote2 -2.63 to -1.72, A1 -5.54 to -7.5, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -83,7 +85,7 @@ function same(name: string, s: GameState, server = 'remote-9'): number {
 describe('F199 option 3c: the Corp take walks the free cards at a coarser grain', () => {
   it('the saved board (deal 1142 T13): HQ keeps worth and line to the bit, 10,311 end boards against 26,968', () => {
     expect(BETA.savedHq.endBoards).toBe(26968);
-    expect(BETA.savedHq.worth).toBe(-3.75626687164932);
+    expect(BETA.savedHq.worth).toBe(-3.072414639042497);
     const on = ask(saved(), 'hq');
     expect(on.w).toBeLessThanOrEqual(11000);
     expect(on.dropped).toBeGreaterThan(0);
@@ -142,11 +144,11 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(r0.log).toEqual(['4/0']);
     expect(r0.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
     expect(r0.dropped).toBeGreaterThan(0);
-    // Learned round 1 part 7 (pin-gate triage D, the Corp triage's Runner note): under the Runner's shipped round 1 table
-    // the Runner does not run remote-9 (draws, gains, ends: as played on round 0 that run stole nothing), so the Corp's
-    // Ansel rez never comes up; it keeps its programs
+    // Under the Runner's shipped round 2 table (pin-gate triage D, the Corp coordinator's co-read) the Runner plays Tread
+    // Lightly on remote-9, and the Corp's answer is round 0's: it rezzes Ansel to protect the agenda (10 -> 1 with Tread
+    // Lightly's +3), Ansel trashes Cleaver, and nothing is stolen
     const r1 = turn();
-    expect(r1.log).toEqual([]);
-    expect(r1.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
+    expect(r1.log).toEqual(['1/0']);
+    expect(r1.programs).toEqual([UNITY, GOURMAND, LEECH]);
   }, 120_000); // two whole Runner and Corp turns
 });

@@ -25,7 +25,8 @@ import { paidBoard } from '../src/ai/runnerAI';
 import { runEventOptions, simulate } from '../src/ai/prompts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold, walkIce, walkStart } from '../src/ai/corp/hold';
-import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { asSide, P, plan, withPricing } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 import { poisonHidden } from './helpers/runnerHidden';
@@ -239,11 +240,12 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
     // A rezzed Whitespace outward of a known Palisade the Corp can rez: the known one is no waste trigger (the walk walks it)
     expect(outside(board([{ code: PALISADE, known: true }, { code: WHITESPACE, rezzed: true }], 5)).waste).toBe(0);
     // Outer known Palisade (rez 3, the Corp at 5), inner unknown Tithe: the guess for the unknown ice reads the Corp's 5
-    // before the walk (icePrice's 1.5 at 3 or more), not the 2 left after the walk's rez of the known one (0.5): the
-    // Corp's money is counted by both, the named D4 approximation
+    // before the walk (icePrice's rich guess at 3 or more), not the 2 left after the walk's rez of the known one (the broke
+    // guess): the Corp's money is counted by both, the named D4 approximation. The guesses are the Runner's learned
+    // unknownIceCreditsRich and unknownIceCreditsBroke
     const mixed = board([{ code: TITHE }, { code: PALISADE, known: true }], 5);
-    expect(outside(mixed).credits).toBe(1.5);
-    expect(outside(mixed, 2).credits).toBe(0.5);
+    expect(outside(mixed).credits).toBe(asSide('runner', () => P(K.unknownIceCreditsRich)));
+    expect(outside(mixed, 2).credits).toBe(asSide('runner', () => P(K.unknownIceCreditsBroke)));
   });
 
   it('S5: Tread Lightly (rez costs +3, 6.9.1): a known Palisade (3) the Corp at 5 cannot rez on this run, so the run gets in; without it, not', () => {
