@@ -61,7 +61,16 @@ function makeTrees(): { base: string; next: string } {
   try {
     execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
   } catch {
-    execSync(`git fetch --quiet --depth 1 origin ${BASE}`, { stdio: 'inherit' });
+    // Pieces on one runner start together and share the checkout: a fetch that finds git's shallow.lock taken retries
+    for (let tries = 1; ; tries++) {
+      try {
+        execSync(`git fetch --quiet --depth 1 origin ${BASE}`, { stdio: 'inherit' });
+        break;
+      } catch (e) {
+        if (tries >= 8) throw e;
+        execSync(`sleep ${2 + Math.floor(Math.random() * 6)}`);
+      }
+    }
   }
   execSync(`git archive ${BASE} src | tar -x -C ${base}`);
   cpSync('src', join(next, 'src'), { recursive: true });
