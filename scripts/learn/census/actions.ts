@@ -65,6 +65,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'handValues:drawAudit': STATS,
   'handValues:clickAudit': STATS,
   'handValues:deckAvgStats': STATS,
+  'handValues:boardSums': 'KEY: under the decision\'s deck prices map (anchor.deckValues entry keyed by the frame keys\' deck head, which carries the table id)',
   'handValues:clickCache': FRAME,
   'hiddenPool:pools': 'NONE: the hidden card pools (facts of what each side has seen)',
   'iceValues:ICE_TYPES': STATIC,
