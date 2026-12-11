@@ -133,6 +133,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'stepCounts:installChainAudit': STATS,
   'stepCounts:runnerOtherKinds': STATS,
   'stepCounts:swallowed': STATS,
+  'stepCounts:installPlayStats': STATS,
   'synergy:tuning': 'NONE: the plan switches (tests and scripts flip them; no value)',
   'synergy:sideOff': STATIC,
   'synergy:FOLDED': STATIC,

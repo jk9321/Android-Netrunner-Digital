@@ -34,6 +34,13 @@ export const runnerOtherKinds = new Map<string, number>();
 export const installChainAudit = { on: false, asks: 0, pruned: 0, cut: 0, diffs: [] as string[] };
 
 /**
+ * R-272b's look-ahead install picks (prompts.ts installPlays): asks that took the short path (`asks`) and answers
+ * folded into a play scored once (`folded`). Counted only with `on`; play never reads them. A root or real answer never
+ * adds to either (tests/r272bInstallPlays.test.ts).
+ */
+export const installPlayStats = { on: false, asks: 0, folded: 0 };
+
+/**
  * A throw other than the engine's IllegalActionError that an AI catch turns into "no board"
  * (simulate, the planner's steps, the reply samples, the oracle, incomeLine, winNow), so a freeze tripwire's TypeError
  * or an AI bug is never hidden. Recorded only with `on` (tests/setup.ts, which asserts it empty).

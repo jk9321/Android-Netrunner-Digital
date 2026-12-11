@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { GameState, activePrompt, findCardAnywhere, isLegalAction } from '../src/core';
+import { answerPrompt, installPlays, installPlayStats, promptAnswers } from '../src/ai/prompts';
+import { frameChecks, withPricing } from '../src/ai/pricing';
+
+/**
+ * R-272b (brief runner-rework/briefs/rd-272b-prompt-topk.md, ruling r272b/ruling-step0.md): inside look-ahead
+ * (pricing().frozen) a Runner install pick scores each distinct play once; the real answer scores every answer.
+ * Board: Muse's install prompt from a self-play game (tests/fixtures/runner-prompt-view/muse-install.json), 15 answers,
+ * Principia, Coalescence, LilyPAD, Ritual and Fermenter twice in the stack, one program with two trash answers.
+ */
+const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/runner-prompt-view/muse-install.json', import.meta.url), 'utf8')).state;
+const ids = (s: GameState, a: unknown) => {
+  const c = (a as { choice: { cardInstanceIds: string[]; trashFirst?: string[] } }).choice;
+  return { codes: c.cardInstanceIds.map(id => findCardAnywhere(s, id)?.cardCode).join(','), trash: [...(c.trashFirst ?? [])].sort().join(',') };
+};
+
+describe('R-272b: one score per distinct install play in look-ahead', () => {
+  beforeEach(() => {
+    installPlayStats.on = true;
+    installPlayStats.asks = 0;
+    installPlayStats.folded = 0;
+  });
+  afterEach(() => {
+    installPlayStats.on = false;
+  });
+
+  it('folds stack copies of one card into the first, and keeps trash answers apart', () => {
+    const s = board();
+    const prompt = activePrompt(s)!;
+    const options = promptAnswers(s, 'runner');
+    const plays = installPlays(s, 'runner', prompt, options)!;
+    expect(plays.copyOf.size).toBeGreaterThan(0);
+    expect(plays.unique.length + plays.copyOf.size).toBe(options.length);
+    for (const [i, kept] of plays.copyOf) {
+      expect(kept).toBeLessThan(i);
+      expect(ids(s, options[i])).toEqual(ids(s, options[kept]));
+      for (const id of (options[i] as { choice: { cardInstanceIds: string[] } }).choice.cardInstanceIds) {
+        expect(s.runner.stack.some(c => c.instanceId === id) || s.runner.heap.some(c => c.instanceId === id)).toBe(true);
+      }
+    }
+    // The two trash answers of one program are two plays
+    const trash = options.map((a, i) => ({ i, ...ids(s, a) })).filter(x => x.trash);
+    expect(trash.length).toBeGreaterThanOrEqual(2);
+    expect(trash.every(x => !plays.copyOf.has(x.i))).toBe(true);
+  });
+
+  it('in look-ahead it folds, the on-hit audit scores every folded copy, and the answer is legal', () => {
+    expect(frameChecks.on).toBe(true);
+    const s = board();
+    const a = withPricing({ frozen: true }, () => answerPrompt(s, 'runner'));
+    expect(isLegalAction(structuredClone(s), a)).toBe(true);
+    expect(installPlayStats.asks).toBeGreaterThan(0);
+    expect(installPlayStats.folded).toBeGreaterThan(0);
+  });
+
+  it('the real answer (not frozen) scores every answer: the short path is never taken', () => {
+    const s = board();
+    answerPrompt(s, 'runner');
+    expect(installPlayStats.asks).toBe(0);
+    expect(installPlayStats.folded).toBe(0);
+  });
+
+  it('other prompts are not install picks', () => {
+    const s = board();
+    const prompt = activePrompt(s)!;
+    const options = promptAnswers(s, 'runner');
+    expect(installPlays(s, 'corp', prompt, options)).toBeNull();
+    expect(installPlays(s, 'runner', { ...prompt, source: { ...prompt.source, data: {} } } as typeof prompt, options)).toBeNull();
+  });
+});

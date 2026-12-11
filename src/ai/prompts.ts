@@ -11,7 +11,7 @@ import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { availableCredits, rezCost, RunFlag, runFlag } from '../core/engine/cardEffects';
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
-import { frameKeys, modelling, P, plan, pricing } from './pricing';
+import { frameChecks, frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
 import { handByCard, heldWorth, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
@@ -24,8 +24,8 @@ import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { cardRate, corpDecksOut, memo } from './valueModel';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
-import { chainStats, installChainAudit, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
-export { chainStats, installChainAudit, runTermStats, runnerOtherKinds };
+import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
+export { chainStats, installChainAudit, installPlayStats, runTermStats, runnerOtherKinds };
 
 /** Applies an action, or returns null if the engine rejects it (the board is lever G's, boards.ts). */
 export function simulate(state: GameState, action: GameAction): GameState | null {
@@ -774,20 +774,82 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
   // F171a: a Corp run stopper's answer at runLoss 0 is scored on its paid board (stopperPaidScore)
   const stopper = side === 'corp' && at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper;
-  for (const action of options) {
+  /** One answer's score; NaN when the engine refuses it. */
+  const scoreOf = (action: GameAction): number => {
     const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
-    if (!after) continue;
+    if (!after) return NaN;
     const paid = stopper ? stopperPaidScore(state, prompt, after, memory, at) : undefined;
-    const score = paid ?? scoreAnswer(state, prompt, action, after, side, memory, at, s => {
-      if (side === 'corp') s += freeRezSaving(state, after);
-      return s;
-    });
+    return (
+      paid ??
+      scoreAnswer(state, prompt, action, after, side, memory, at, s => {
+        if (side === 'corp') s += freeRezSaving(state, after);
+        return s;
+      })
+    );
+  };
+  // R-272b: in look-ahead, a Runner install pick scores each distinct play once (installPlays); the real answer and
+  // every root ranking (not frozen) score every answer
+  const plays = pricing().frozen ? installPlays(state, side, prompt, options) : null;
+  if (plays && installPlayStats.on) {
+    installPlayStats.asks++;
+    installPlayStats.folded += plays.copyOf.size;
+  }
+  const scores = new Map<number, number>();
+  for (const i of plays ? plays.unique : options.keys()) {
+    const action = options[i];
+    const score = scoreOf(action);
+    if (Number.isNaN(score)) continue;
+    if (plays && frameChecks.on) scores.set(i, score);
     if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best)))) {
       bestScore = score;
       best = action;
     }
   }
+  // The on-hit audit (tests and fuzzer, frameChecks): every collapsed copy scores as the play it was folded into
+  if (plays && frameChecks.on) {
+    plays.copyOf.forEach((kept, i) => {
+      const [mine, theirs] = [scoreOf(options[i]), scores.get(kept) ?? NaN];
+      if (!(mine === theirs || (Number.isNaN(mine) && Number.isNaN(theirs)))) {
+        throw new Error(`R-272b: install answer ${JSON.stringify(options[i])} scores ${mine}, the play it was folded into ${theirs}`);
+      }
+    });
+  }
   return best;
+}
+
+/**
+ * R-272b, the distinct plays of a Runner install pick (an effect_cards prompt whose source data says install: Muse,
+ * Prognostic Q-Loop, Simulchip, Gachapon...): two answers are one play when they name the same programs to trash
+ * first (by instance: installed copies differ in counters and hosted cards) and cards alike in content from the same
+ * deck zone (stack or heap; the content is the whole card but its instance id). Copies in the grip, hosted on a card or
+ * set aside stay apart (a grip copy can differ in what the hand's pricing knows of it). Folding is exact: the scorer
+ * reads no stack order (RULE-HIDDEN-INFO) and the copies are alike, so a copy scores as its play (the on-hit audit in
+ * scoredAnswer checks it). `unique`: the first answer of each play, in the list's order (so ties keep today's pick);
+ * `copyOf`: each folded answer's index, to the index of the answer it was folded into. Null for any other prompt.
+ */
+export function installPlays(state: GameState, side: SideCode, prompt: Prompt, options: GameAction[]): { unique: number[]; copyOf: Map<number, number> } | null {
+  if (side !== 'runner' || prompt.kind !== 'effect_cards' || !prompt.source.data?.install) return null;
+  const { stack, heap } = state.runner;
+  const cardKey = (id: string): string => {
+    const zone = stack.some(c => c.instanceId === id) ? stack : heap.some(c => c.instanceId === id) ? heap : null;
+    const card = zone?.find(c => c.instanceId === id);
+    return card ? `${zone === stack ? 'stack' : 'heap'}:${JSON.stringify({ ...card, instanceId: undefined })}` : id;
+  };
+  const first = new Map<string, number>();
+  const unique: number[] = [];
+  const copyOf = new Map<number, number>();
+  options.forEach((a, i) => {
+    const key =
+      a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards'
+        ? JSON.stringify([a.choice.cardInstanceIds.map(cardKey).sort(), [...(a.choice.trashFirst ?? [])].sort()])
+        : JSON.stringify(a);
+    const kept = first.get(key);
+    if (kept === undefined) {
+      first.set(key, i);
+      unique.push(i);
+    } else copyOf.set(i, kept);
+  });
+  return { unique, copyOf };
 }
 
 /**
