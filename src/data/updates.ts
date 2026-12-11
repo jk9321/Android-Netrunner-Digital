@@ -21,6 +21,22 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-11-new-sets-animations',
+    date: 'December 11, 2026',
+    title: 'Midnight Sun, Downfall, Uprising and new animations',
+    items: [
+      { text: 'New cards: the Midnight Sun, Downfall and Uprising sets are now available' },
+      { text: 'UI/UX: New animations for identity abilities, reveals, derez flips, ice moves, counters, traces, new remote servers and more' },
+    ],
+  },
+  {
+    id: '2026-12-11-coming-soon',
+    title: 'Coming soon',
+    items: [
+      { text: 'Further AI improvements' },
+    ],
+  },
+  {
     id: '2026-12-07-parhelion-ai-ui',
     date: 'December 7, 2026',
     title: 'Parhelion, smarter AI and livelier animations',
@@ -28,14 +44,6 @@ export const UPDATES: UpdateEntry[] = [
       { text: 'New cards: the Parhelion set is now available' },
       { text: 'AI: Both AIs have been trained against thousands of practice games and play stronger' },
       { text: 'UI/UX: Smoother animations for purges, mulligans, damage, breach replacements, cards removed from the game, shuffles, run ends and subroutines, plus a spotlight on each card you play' },
-    ],
-  },
-  {
-    id: '2026-11-30-coming-soon',
-    title: 'Coming soon',
-    items: [
-      { text: 'Further AI improvements' },
-      { text: 'Midnight Sun, the next set' },
     ],
   },
   {

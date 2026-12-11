@@ -48,15 +48,17 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // A basic click action (one card fewer in the grip, the draw is now the pick over the credit; both below 0)
     expect(['GAIN_CREDIT', 'DRAW_CARD']).toContain(ranked[0].action.type);
     // Learned round 1 part 7 (pin-gate triage V #21): under the Runner's shipped round 1 table the click action scores 0.43
-    // (hand group x1.41), above 0 (below 0 at round 0); the pin is Hannah's run cut, and a click action the pick
-    expect(ranked[0].score).toBeCloseTo(0.427, 3);
+    // (hand group x1.41), above 0 (below 0 at round 0); the pin is Hannah's run cut, and a click action the pick. Learned
+    // round 2 (triage V): 0.87 under the round 2 table
+    expect(ranked[0].score).toBeCloseTo(0.8696, 3);
     // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
     const full = rank(structuredClone(board.state));
     expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
     const top = full[0].action as { type: string; cardInstanceId?: string };
     expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
-    // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0)
-    expect(full[0].score).toBeCloseTo(-0.483, 3);
+    // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0);
+    // learned round 2 (triage V): -0.04
+    expect(full[0].score).toBeCloseTo(-0.0401, 3);
   });
 
   // Learned round 1 part 7 (pin-gate triage D #22): at 6 credits the run is no longer the pick under the Runner's shipped
@@ -164,12 +166,12 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // the run go (as the Corp's own rerun gate keeps LEO, F195). The rerun after a card-begun run stays pinned by 6b and
   // rdPart5Payoff P3, on boards where LEO's end is still the worst case
   const letGo = (l: { line: { kind: string; what?: string; choice?: unknown }[] }) => l.line.some(x => x.kind === 'corp' && x.what === 'stop' && x.choice === 'x');
-  // Learned round 1 part 7 (pin-gate triage D #23, #24): under the Runner's shipped round 1 table Alarm Clock's free HQ run
-  // is declined on this board (clicks and access are now worth less than draws: the run buys little here); the yes line's
-  // shape stays pinned
-  it('1. aln815-T14 (Brân alone on HQ): no under round 1 (yes at round 0), and the yes line is bypass, the Corp lets the run go (part 2), the breach', () => {
+  // Learned round 2 (pin-gate triage D): under the Runner's round 2 table Alarm Clock's free HQ run is taken on this board
+  // again (round 0's answer; round 1 declined it: clicks and access were worth less than draws); the yes line's shape
+  // stays pinned
+  it('1. aln815-T14 (Brân alone on HQ): yes (round 0 and round 2; no under round 1), and the yes line is bypass, the Corp lets the run go (part 2), the breach', () => {
     const f = load<Hunt>('aln815-T14-n');
-    expect(answer(f)).toBe('no');
+    expect(answer(f)).toBe('yes');
     const l = yesLine(f.state);
     expect(l.reaches).toBe(true);
     expect(l.end?.reran).toBeUndefined();
@@ -177,10 +179,10 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(letGo(l)).toBe(true);
   }, 300_000);
 
-  it('2. its twin with LEO spent: no under round 1 (yes at round 0), and the yes line is the line with no stoppers read', () => {
+  it('2. its twin with LEO spent: yes (round 0 and round 2; no under round 1), and the yes line is the line with no stoppers read', () => {
     const f = load<Hunt>('aln815-T14-n');
     const s = { ...f.state, turnFlags: { ...f.state.turnFlags, [LEO]: 1 } };
-    expect(answer({ ...f, state: s })).toBe('no');
+    expect(answer({ ...f, state: s })).toBe('yes');
     const p = activePrompt(s)!;
     const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
     const a = inDecision(after, 'runner', () => runLine(after, 'hq', {}));

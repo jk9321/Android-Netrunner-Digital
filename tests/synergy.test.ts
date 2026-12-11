@@ -299,7 +299,9 @@ describe('identity plans', () => {
     expect(untaianPick(s, [agenda.instanceId])).toEqual([]);
   });
 
-  it.fails('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
+  // Passes with the Runner's round 2 table published (the Corp reads the published Runner table): the agenda goes in
+  // faceup with Retribution in hand. It may flip back at a later Runner table; that is a decision move, not a regression
+  it('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
     const s = structuredClone(newGame());
     s.corp.identity = createCardInstance(s, '35068'); // BANGUN
     const agenda = createCardInstance(s, '30067');
