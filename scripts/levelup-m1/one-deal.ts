@@ -1,13 +1,15 @@
-/** Plays one batch-pool deal on this tree (for a CPU profile): SEED=1011. */
+/** Plays one deal on this tree (for a CPU profile): SEED=1011 (batch pool, as corp-losses deals it), POOL=std for STANDARD_POOL_DECKS (lockstep.ts's seeds). */
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { createInitialGameState } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { ALL_DECKS } from '../nsg-sample-decks';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import * as engine from '../../src/core/engine/gameEngine';
 const seed = Number(process.env.SEED ?? 1011);
-const corps = ALL_DECKS.filter(d => d.side === 'corp');
-const runners = ALL_DECKS.filter(d => d.side === 'runner');
+const pool = process.env.POOL === 'std' ? STANDARD_POOL_DECKS : ALL_DECKS;
+const corps = pool.filter(d => d.side === 'corp');
+const runners = pool.filter(d => d.side === 'runner');
 const p = Math.floor((seed - 1001) / 10);
 const c = corps[Math.floor(p / runners.length)];
 const r = runners[p % runners.length];
