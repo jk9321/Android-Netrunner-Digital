@@ -10,6 +10,7 @@ import { getCardScript } from '../../scripts';
 import { maxHandSize, refillRecurringCredits, turnFlag, TurnFlag } from '../cardEffects';
 import { flatline } from '../damage';
 import { onWindowClose, openWindow, passPriority } from '../priority';
+import { holdProbeWrite } from '../rdKnowledge';
 
 export function handSize(state: GameState, side: SideCode): number {
   return side === 'corp' ? state.corp.hq.length : state.runner.grip.length;
@@ -42,12 +43,16 @@ export function endTurn(state: GameState, action: EndTurnAction): void {
  * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit the moment
  * the step's discards were made, before the abilities they trigger resolve (Steelskin Scarring "when trashed from your
  * grip... draw 2"), the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still
- * draw ("When a discard phase ends": The Class Act). Off in play; play never reads it.
+ * draw ("When a discard phase ends": The Class Act). Off in play; play never reads it. Trial runs write it too; a
+ * legality check's board taken as the real move writes it again when taken (holdProbeWrite).
  */
 export const discardStepCheck: { on: boolean; last: { side: SideCode; hand: number; limit: number; skipped: boolean } | null } = { on: false, last: null };
 
 function noteDiscardStep(state: GameState, side: SideCode): void {
-  if (discardStepCheck.on) discardStepCheck.last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+  if (!discardStepCheck.on) return;
+  const last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+  discardStepCheck.last = last;
+  holdProbeWrite(() => (discardStepCheck.last = last));
 }
 
 /** Carries the end of a turn or the Corp's draw forward until a prompt needs an answer. */

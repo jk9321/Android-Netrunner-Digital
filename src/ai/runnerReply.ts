@@ -5,7 +5,7 @@ import type { RunnerMemory } from './runs';
 import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
-import { pointValue, pointsTerm, sampledEndWorth, progress } from './valueModel';
+import { pointValue, pointsTerm, sampleWinner, sampledEndWorth, progress } from './valueModel';
 import { runnerHidden } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
@@ -459,10 +459,10 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       // A game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
-      const settle = !!last.winner;
-      if (settle) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
-      const value = settle
-        ? sampledEndWorth(last.winner!, rootBoard!)
+      const winner = sampleWinner(last, end);
+      if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
+      const value = winner
+        ? sampledEndWorth(winner, rootBoard!)
         : leaf(last) - openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
       values.push(value);
       total += value;

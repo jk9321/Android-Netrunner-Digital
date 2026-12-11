@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
-import { pointValue, pointsTerm, sampledEndWorth } from '../src/ai/valueModel';
+import { pointValue, pointsTerm, sampleWinner, sampledEndWorth } from '../src/ai/valueModel';
 import { runnerReply } from '../src/ai/runnerReply';
 import { withDiagnostics } from '../src/ai/diagnostics';
 
@@ -56,6 +56,20 @@ const report = (n: number, move: number): GameState => {
   for (const m of (r.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
   return s;
 };
+
+// F247: a sample that leaves R&D empty with no winner yet is the Corp's loss at its next draw (1.7.2c), priced like any
+// sampled end; before, evaluate's corpDecksOut read it at -1000 for the Corp, ten times a sampled steal-win
+describe('sampleWinner: a sampled reply that decks the Corp is the Runner\'s win', () => {
+  const root = { ...report(51, 33), winner: null } as GameState;
+  const decked = (s: GameState) => ({ ...s, corp: { ...s.corp, rd: [] } }) as GameState;
+  it('R&D emptied in the sample: the Runner; already empty at the line end: no sampled end (the leaf keeps it)', () => {
+    expect(root.corp.rd.length).toBeGreaterThan(0);
+    expect(sampleWinner(root, root)).toBeNull();
+    expect(sampleWinner(decked(root), root)).toBe('runner');
+    expect(sampleWinner(decked(root), decked(root))).toBeNull();
+    expect(sampleWinner({ ...decked(root), winner: 'corp' } as GameState, root)).toBe('corp');
+  });
+});
 
 describe('planner lines with a sampled game end', () => {
   // Jeff's #51 #33: Tithe to a new remote read 501.4 (one sampled Corp win at +1000 in a two-sample mean)

@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS, breachAccessOf, dividendsOf } from './cards';
@@ -1459,7 +1459,7 @@ function greedyDiscard(
   const ids = hand(state, side).map(c => c.instanceId);
   let chosen: string[] = [];
   while (chosen.length < prompt.count) {
-    const board = structuredClone(state);
+    const board = copyBoard(state);
     const step = board.pendingPrompts.find(p => p.id === prompt.id) as Extract<Prompt, { kind: 'discard' }>;
     step.count = chosen.length + 1;
     // Jeff's Archives rule (archivesRuleAnswers): the Corp discards an agenda only once no other card is left to discard

@@ -274,6 +274,8 @@ describe('The Automata Initiative: Jinteki', () => {
     expect(isLegalAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' })).toBe(false);
     // Not offered as a run, nor as the target of a "run any server" card
     expect(getLegalActions(s, 'runner').some(a => a.type === 'INITIATE_RUN' && a.targetServerId === 'remote-1')).toBe(false);
+    // RULE-NO-MUTATE-AFTER-LEGALITY: edited on a copy
+    s = structuredClone(s);
     s.runner.credits = 10;
     const [withDebbie, debbie] = runnerInstall(s, '34019');
     const asked = useAbility(withDebbie, 'runner', debbie);

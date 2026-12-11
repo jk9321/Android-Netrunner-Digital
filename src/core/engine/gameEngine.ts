@@ -2,6 +2,8 @@ import { GameAction, GameActionType } from '../types/actions';
 import { GameState } from '../types/state';
 import { IllegalActionError } from './errors';
 import { rdShuffleProbe } from './rdKnowledge';
+import { copyBoard } from './boardCopy';
+import { abilityOrderHook } from './triggers';
 import { drawCard, gainCredit, purgeVirus, removeTag, trashResource } from './actions/basic';
 import { installCard } from './actions/install';
 import { advanceCard, rezCard, scoreAgenda } from './actions/corp';
@@ -11,7 +13,7 @@ import { resolvePrompt } from './actions/prompt';
 import { playOperationOrEvent } from './actions/play';
 import { bioroidBreak, boostBreaker, breakSubroutine } from './actions/breaking';
 import { useAbility } from './actions/ability';
-import { bumpTurnFlag, fireSettled, recordPayment, setCreditHold, unrecorded, syncDerivedStats, TurnFlag, whenSettled, withPaymentPlan } from './cardEffects';
+import { bumpTurnFlag, fireSettled, quoteRecording, recordPayment, setCreditHold, unrecorded, syncDerivedStats, TurnFlag, whenSettled, withPaymentPlan } from './cardEffects';
 import type { PaymentQuote } from './cardEffects';
 import { findCardAnywhere, forgetHiddenCards, tidySetAside } from './helpers';
 import { updateKnowledge } from './rdKnowledge';
@@ -61,23 +63,27 @@ const handlers: ActionHandlers = {
 };
 
 /**
- * A deep copy of plain game data (objects, arrays, primitives), about twice as fast as structuredClone, which was a
- * quarter of AI self-play time. Expects plain data only: no Maps, Sets, Dates or cycles, and shared sub-objects come out
- * as separate copies (the log and the signals, whose entries are shared, are copied separately).
- */
-function copyPlain(v: unknown): unknown {
-  if (typeof v !== 'object' || v === null) return v;
-  if (Array.isArray(v)) { const n = v.length; const out = new Array(n); for (let i = 0; i < n; i++) out[i] = copyPlain(v[i]); return out; }
-  const out: Record<string, unknown> = {};
-  for (const k in v as Record<string, unknown>) out[k] = copyPlain((v as Record<string, unknown>)[k]);
-  return out;
-}
-
-/**
  * Applies an action and returns the next state. The input state is never
- * mutated; on an illegal action an IllegalActionError is thrown.
+ * mutated; on an illegal action an IllegalActionError is thrown. The board a
+ * legality check built for the same state and action is handed over instead of
+ * being built again (keptBoard).
  */
 export function executeAction(prevState: GameState, action: GameAction): GameState {
+  const kept = takeKept(prevState, action);
+  if (kept) return kept;
+  engineDepth++;
+  try {
+    return buildNext(prevState, action);
+  } finally {
+    engineDepth--;
+  }
+}
+
+/** executeAction calls in progress: a board is kept and handed over only outside them (the move's own context). */
+let engineDepth = 0;
+
+/** executeAction's work: the next state built from a copy. */
+function buildNext(prevState: GameState, action: GameAction): GameState {
   if (prevState.winner) {
     throw new IllegalActionError('Game is already over.');
   }
@@ -86,13 +92,7 @@ export function executeAction(prevState: GameState, action: GameAction): GameSta
     const p = prevState.pendingPrompts[0];
     throw new IllegalActionError(`Waiting on a decision: ${p.message}`);
   }
-  // Everything is copied except the log entries: the log only ever grows and
-  // its entries are never changed (addLog freezes them), so the new state gets
-  // a new array holding the same entries instead of a deep copy of a log that
-  // is most of the state late in a game.
-  // The signals are shared the same way (frozen, never changed).
-  const { log, signals, ...rest } = prevState;
-  const state: GameState = { ...(copyPlain(rest) as typeof rest), log: log.slice(), ...(signals && { signals: signals.slice() }) };
+  const state = copyBoard(prevState);
   const raw = handlers[action.type] as ((state: GameState, action: GameAction) => void) | undefined;
   // The player's own split of the action's payment goes with the handler (manual payment, rules 1.10.3c)
   const handler = raw && ((st: GameState, a: GameAction) => withPaymentPlan(a, () => raw(st, a)));
@@ -114,7 +114,7 @@ export function executeAction(prevState: GameState, action: GameAction): GameSta
       break;
     case 'intent':
       // validate: a trial run on a copy (not counted by the fuzzer's R&D shuffle probe)
-      if (declareIntent(state, action, () => trialRun(() => handler(structuredClone(state), action)))) handler(state, action);
+      if (declareIntent(state, action, () => trialRun(() => handler(copyBoard(state), action)))) handler(state, action);
       else taken = null;
       break;
     case 'option':
@@ -272,14 +272,6 @@ function isClickAction(state: GameState, action: GameAction): boolean {
   return !!card && (getCardScript(card.cardCode)?.abilities?.[action.abilityIndex]?.clicks ?? 0) > 0;
 }
 
-/**
- * Answers already worked out for each state, by action. Checking legality
- * runs the whole action on a copy of the state, and the UI asks about the
- * same state many times (every render, every button), so each answer is
- * kept for as long as the state object lives. Game states are never changed
- * after they are made (executeAction returns a new one), which is what
- * makes this safe.
- */
 /** Runs a move on a throwaway copy (a legality check): the engine fuzzer's R&D shuffle probe does not count it. */
 function trialRun(run: () => void): void {
   rdShuffleProbe.trial++;
@@ -305,7 +297,107 @@ export function paymentQuote(state: GameState, action: GameAction): PaymentQuote
   }
 }
 
+/**
+ * Answers already worked out for each state, by action. Checking legality
+ * runs the whole action on a copy of the state, and the UI asks about the
+ * same state many times (every render, every button), so each answer is
+ * kept for as long as the state object lives. Game states are never changed
+ * after they are made (executeAction returns a new one), which is what
+ * makes this safe.
+ */
 const legalityCache = new WeakMap<GameState, Map<string, boolean>>();
+
+/**
+ * A board a legality check built, kept for the executeAction of the same action on the same state, which takes it
+ * (once: the taker owns it, as it would own a board it built). `probes` are the fuzzer probe writes the build would
+ * have made as a real move (rdKnowledge holdProbeWrite), done when it is taken; `orderOff` is the order question's
+ * switch the build ran under.
+ */
+type Kept = { board: GameState; probes: (() => void)[]; orderOff: boolean };
+const keptBoards = new WeakMap<GameState, Map<string, Kept>>();
+/**
+ * At most KEPT_CAP boards are kept, oldest dropped first (a legality check builds a board for every legal move, most of
+ * which are never played). The ring holds each kept board's map and key; an entry already taken is skipped.
+ */
+export const KEPT_CAP = 256;
+const keptRing: ({ boards: Map<string, Kept>; key: string } | undefined)[] = new Array(KEPT_CAP);
+let keptNext = 0;
+/**
+ * Counted only with `on` (tests and speed scripts): boards kept, taken, and dropped untaken by the cap. With `audit`
+ * (tests, the engine fuzzer), every board taken is built again on a trial run and the two compared; a difference throws.
+ * The audit checks the board only: its rebuild runs no observer (none is set when a board is taken, atTop), so a build
+ * side effect a caller reads is guarded by atTop, not by the audit (tests/keptBoard.test.ts runs with it off).
+ */
+export const keptCounts = { on: false, audit: false, kept: 0, taken: 0, dropped: 0 };
+
+/** Builds in progress that a caller watches (observedBuild). */
+let observers = 0;
+
+/**
+ * Runs `run`, whose executeAction calls are watched while they build: the build's own side effects are read (Cancel on
+ * a choice, uncommitted.ts), so no kept board is handed over or kept inside it.
+ */
+export function observedBuild<T>(run: () => T): T {
+  observers++;
+  try {
+    return run();
+  } finally {
+    observers--;
+  }
+}
+
+/**
+ * Whether a board built now is the board the move itself would build with nothing reading the build, so it may be
+ * kept or handed over: outside every executeAction and trial run (the move's own context: no payment plan, card source
+ * or nested window open), no payment quote watching (paymentQuote reads the payment the build makes) and no other
+ * caller watching (observedBuild: uncommittedChoice reads effectResolving/effectResolved). Checkers that only collect
+ * failures (the hand upkeep check, abilityOrderHook.audit) saw the same build during the check; the fuzzer's probe writes are
+ * replayed (holdProbeWrite).
+ */
+const atTop = () => engineDepth === 0 && rdShuffleProbe.trial === 0 && observers === 0 && !quoteRecording();
+
+function keep(state: GameState, key: string, kept: Kept): void {
+  let boards = keptBoards.get(state);
+  if (!boards) keptBoards.set(state, (boards = new Map()));
+  boards.set(key, kept);
+  const old = keptRing[keptNext];
+  if (old && old.boards.delete(old.key) && keptCounts.on) keptCounts.dropped++;
+  keptRing[keptNext] = { boards, key };
+  keptNext = (keptNext + 1) % KEPT_CAP;
+  if (keptCounts.on) keptCounts.kept++;
+}
+
+/** The board kept for `action` on `state`, taken (its probe writes done), or null. */
+function takeKept(state: GameState, action: GameAction): GameState | null {
+  const boards = keptBoards.get(state);
+  if (!boards || !atTop()) return null;
+  const key = JSON.stringify(action);
+  const kept = boards.get(key);
+  if (!kept) return null;
+  boards.delete(key);
+  if (kept.orderOff !== abilityOrderHook.off) return null;
+  if (keptCounts.audit) auditKept(state, action, kept.board);
+  for (const write of kept.probes) write();
+  if (keptCounts.on) keptCounts.taken++;
+  return kept.board;
+}
+
+function auditKept(state: GameState, action: GameAction, board: GameState): void {
+  let fresh: GameState | undefined;
+  engineDepth++;
+  try {
+    trialRun(() => (fresh = buildNext(state, action)));
+  } finally {
+    engineDepth--;
+  }
+  const a = JSON.stringify(board);
+  const b = JSON.stringify(fresh);
+  if (a !== b) {
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    throw new Error(`kept board differs from a fresh build of ${JSON.stringify(action)} at ${i}: ${a.slice(Math.max(0, i - 80), i + 80)} / ${b.slice(Math.max(0, i - 80), i + 80)}`);
+  }
+}
 
 /** True if the action can be applied to the state without error. */
 export function isLegalAction(state: GameState, action: GameAction): boolean {
@@ -317,14 +409,22 @@ export function isLegalAction(state: GameState, action: GameAction): boolean {
   const key = JSON.stringify(action);
   const cached = known.get(key);
   if (cached !== undefined) return cached;
+  const top = atTop();
+  const probes: (() => void)[] = [];
+  const held = rdShuffleProbe.held;
+  if (top) rdShuffleProbe.held = probes;
   let legal: boolean;
   try {
+    let board: GameState | undefined;
     // A legality check inside an action being quoted is not that action's payment
-    unrecorded(() => trialRun(() => executeAction(state, action)));
+    unrecorded(() => trialRun(() => (board = executeAction(state, action))));
     legal = true;
+    if (top) keep(state, key, { board: board!, probes, orderOff: abilityOrderHook.off });
   } catch (err) {
     if (!(err instanceof IllegalActionError)) throw err;
     legal = false;
+  } finally {
+    rdShuffleProbe.held = held;
   }
   known.set(key, legal);
   return legal;

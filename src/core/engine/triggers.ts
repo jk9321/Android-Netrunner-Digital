@@ -7,6 +7,7 @@ import { findCardAnywhere } from './helpers';
 import { pushPrompt } from './prompts';
 import { abilitiesLost, hushedIce } from './lostAbilities';
 import { resolveFrom, withSource } from './signals';
+import { copyBoard } from './boardCopy';
 
 /**
  * Cards whose abilities are active: identities, rezzed Corp cards in
@@ -273,7 +274,7 @@ function runHandlers(
       // card's would ask, the player picks the order before either is triggered (9.2.8d: Devil Charm before Chisel)
       if (ordering && unaskedFirst(state, event, card, cards.slice(i + 1), forced)) return cards.slice(i);
       const mark = ordering ? fingerprint(state) : undefined;
-      const snap = mark !== undefined && abilityOrderHook.audit ? structuredClone(state) : undefined;
+      const snap = mark !== undefined && abilityOrderHook.audit ? copyBoard(state) : undefined;
       const logAt = state.log.length;
       resolveFrom(state, card, () => handler({ state, card, side: cardDef(card).side_code }, event));
       if (chosen) ordering = !abilityOrderHook.off;
@@ -300,7 +301,7 @@ function runHandlers(
  */
 function unaskedFirst(state: GameState, event: TriggerEvent, card: CardInstance, rest: CardInstance[], forced: Set<string>): boolean {
   if (!getCardScript(card.cardCode)?.ordersWithAskers || !rest.some(c => c.cardCode !== card.cardCode && handlerOf(c, event))) return false;
-  const copy = structuredClone(state);
+  const copy = copyBoard(state);
   const mine = findCardAnywhere(copy, card.instanceId);
   if (!mine) return false;
   const n = copy.pendingPrompts.length;
@@ -373,7 +374,7 @@ function whoAsks(state: GameState, event: TriggerEvent, cards: CardInstance[], f
   for (const card of cards) {
     if (card.cardCode === first.cardCode || out.some(c => c.cardCode === card.cardCode) || !handlerOf(card, event)) continue;
     if (!forced.has(card.instanceId) && !isStillActive(state, card)) continue;
-    const copy = structuredClone(state);
+    const copy = copyBoard(state);
     const mine = findCardAnywhere(copy, card.instanceId);
     if (!mine) continue; // nothing of the real game may reach the copy's handler
     const n = copy.pendingPrompts.length;
