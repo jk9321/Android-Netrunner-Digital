@@ -79,6 +79,17 @@ describe('deck average at the decision root', () => {
     expect(drawn).not.toBe(full);
   });
 
+  it('a board asked again for the same money is served its own sum; another money is summed afresh', () => {
+    const root = withCredits(newGame(6), 6);
+    const hits = deckAvgStats.sumHits;
+    const [a, b, c] = asSide('corp', () =>
+      inDecision(root, 'corp', () => playout(() => [cardRate(root, 'corp', 'now'), cardRate(root, 'corp', 'now'), cardRate(withCredits(root, 0), 'corp', 'now')])),
+    );
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+    expect(deckAvgStats.sumHits - hits).toBeGreaterThanOrEqual(1);
+  });
+
   // Stale hits (the threatCacheAudit style): with the audit on, every card price the decision's cache serves is priced
   // again on the root and must be the same. A key missing something the price reads shows as a mismatch.
   afterEach(() => {
