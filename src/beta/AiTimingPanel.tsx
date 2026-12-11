@@ -9,7 +9,9 @@ import { AiQuestion, AiTimingRow, clearAiTiming, exportAiTiming, lookAheadStats,
 /** Beta-only readout of the computer's decision times (aiTiming.ts), with copy and download for pasting the numbers back. */
 export function AiTimingPanel({ onClose }: { onClose: () => void }) {
   const session = useAiTiming();
-  const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
+  const [copied, setCopied] = useState<'copied' | 'failed' | 'downloaded' | null>(null);
+  // Shown when the clipboard refuses, so the numbers can still be selected and copied by hand
+  const [manualText, setManualText] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
   useEffect(() => {
@@ -27,21 +29,58 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
   const slowest = [...session.rows].sort((a, b) => b.ms - a.ms).slice(0, 10);
   const recent = session.rows.slice(-10).reverse();
 
-  const copy = async () => {
+  // The async clipboard API can be missing or refused (insecure origin, browser policy), so fall back to a selected textarea + execCommand
+  const copyBySelection = (text: string): boolean => {
+    const host = dialogRef.current ?? document.body;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    host.appendChild(ta);
+    ta.select();
+    let ok: boolean;
     try {
-      await navigator.clipboard.writeText(exportAiTiming());
-      setCopied('copied');
+      ok = document.execCommand('copy');
     } catch {
-      setCopied('failed');
+      ok = false;
     }
+    host.removeChild(ta);
+    return ok;
+  };
+  const copy = async () => {
+    const text = exportAiTiming();
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) ok = copyBySelection(text);
+    setCopied(ok ? 'copied' : 'failed');
+    setManualText(ok ? null : text);
   };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([exportAiTiming()], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ai-timing-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const text = exportAiTiming();
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ai-timing-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+      // Some browsers ignore a click on a detached link
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setCopied('downloaded');
+    } catch {
+      setCopied('failed');
+      setManualText(text);
+    }
   };
   const s = (ms: number) => (ms >= 10000 ? `${(ms / 1000).toFixed(0)} s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
   const gameName = (i: number) => {
@@ -81,10 +120,10 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
 
         <div className="flex flex-wrap gap-2 mb-4">
           <button type="button" onClick={copy} disabled={!session.rows.length} data-testid="ai-timing-copy" className={`${btn} border-fuchsia-700 bg-fuchsia-500 hover:bg-fuchsia-400 text-black disabled:opacity-40`}>
-            {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed: use Download' : 'Copy numbers'}
+            {copied === 'copied' ? 'Copied' : 'Copy numbers'}
           </button>
-          <button type="button" onClick={download} disabled={!session.rows.length} className={`${btn} border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 disabled:opacity-40`}>
-            Download .txt
+          <button type="button" onClick={download} disabled={!session.rows.length} data-testid="ai-timing-download" className={`${btn} border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 disabled:opacity-40`}>
+            {copied === 'downloaded' ? 'Download started' : 'Download .txt'}
           </button>
           <button
             type="button"
@@ -95,6 +134,22 @@ export function AiTimingPanel({ onClose }: { onClose: () => void }) {
             Clear
           </button>
         </div>
+
+        <div role="status" aria-live="polite" className="text-xs mb-2 min-h-[1rem]" data-testid="ai-timing-status">
+          {copied === 'copied' && <span className="text-emerald-300">Copied to the clipboard. Paste it into the chat.</span>}
+          {copied === 'downloaded' && <span className="text-emerald-300">Download started. Check your Downloads folder for ai-timing-*.txt.</span>}
+          {copied === 'failed' && <span className="text-pink-300">This browser blocked the copy. The numbers are selected below: press Ctrl+C (or long-press and Copy).</span>}
+        </div>
+        {manualText !== null && (
+          <textarea
+            readOnly
+            value={manualText}
+            onFocus={e => e.currentTarget.select()}
+            autoFocus
+            data-testid="ai-timing-text"
+            className="w-full h-32 mb-4 p-2 text-[11px] bg-[#05080e] border border-slate-700 rounded-[2px] text-slate-200"
+          />
+        )}
 
         {!session.rows.length ? (
           <p className="text-sm text-slate-300">No decisions yet. Play a game against the computer and open this again.</p>

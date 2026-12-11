@@ -257,16 +257,16 @@ export function clearHandCaches(): void {
 }
 
 /**
- * Whether drawWorth on this board takes the decision root's prices (rootDeckAverage): the Corp's own deck, in the
- * playouts of a Corp decision's planner (frozen). Not the Runner's stack (its cards' worth turns on the rig, which the
- * views of a Corp decision change), nor a decision's own boards (a prompt's
+ * Whether drawWorth on this board takes the decision root's prices (rootDeckAverage): either side's deck, in the
+ * playouts of a Corp decision's planner (frozen), its Runner replies included. A stack card is priced on the root's rig:
+ * a line's own installs move its price at the next decision, not inside this one. Not a decision's own boards (a prompt's
  * answers are simulated and compared outside a playout: tests/clearinghouseRez.test.ts). Nor while a deck card is
  * being priced on the root (priceAtRoot): what that asks for is priced per board, so a
  * value cached there doesn't depend on which cards the decision had priced so far.
  */
-function atDeckRoot(state: GameState, side: SideCode): boolean {
+function atDeckRoot(state: GameState): boolean {
   const anchor = pricing().anchor;
-  return side === 'corp' && !pricing().pricingRootDeck && pricing().frozen && !!anchor?.root && anchor.side === 'corp' && anchor.root.id === state.id && pricing().side !== null;
+  return !pricing().pricingRootDeck && pricing().frozen && !!anchor?.root && anchor.side === 'corp' && anchor.root.id === state.id && pricing().side !== null;
 }
 /**
  * The money a deck card drawn `when` is tested against (heldFromPlayed: payable soon or not): the side's credits on the
@@ -326,7 +326,7 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
  */
 export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, checked: 0, mismatches: 0 };
 /**
- * Planner speed tier 2 (bars/planner-fast-deckavg.md): in the Corp's decisions, the deck's average card prices each
+ * Planner speed tier 2 (bars/planner-fast-deckavg.md): in the Corp's decisions, either side's deck average prices each
  * deck card's played worth once, on the decision's own board (its root, the anchor inDecision made), and averages
  * them over the deck the asking board holds (a card the line drew is out of it), held as soon as that board's
  * credits allow. Repricing every deck card on every board was 59% of the Corp's decision time
@@ -335,7 +335,7 @@ export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, ch
  * pricing context and side, then the card. Audited by tests/rootDeckAverage.test.ts (every hit priced again).
  */
 function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[], money: number): number | undefined {
-  if (!atDeckRoot(state, side)) return undefined;
+  if (!atDeckRoot(state)) return undefined;
   const anchor = pricing().anchor!;
   if (!deck.length) return P(K.drawnCard);
   const all = anchor.deckValues;

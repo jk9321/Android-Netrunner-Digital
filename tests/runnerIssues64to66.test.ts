@@ -289,7 +289,8 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // still made.
   const unknownRoot = (s: GameState) => void delete s.corp.rootUpgradesKnownToRunner;
   for (const turn of [15, 16]) {
-    it(`#66a T${turn}: the Runner does not spend bioroid clicks on Brân 1.0 and then jack out`, { timeout: 15_000 }, () => {
+    // 7 to 11 s on CI's checks job, 15.3 s once under load: 30 s keeps it clear of the 2x run-to-run noise
+    it(`#66a T${turn}: the Runner does not spend bioroid clicks on Brân 1.0 and then jack out`, { timeout: 30_000 }, () => {
       expect(remote3Runs(turn, turn === 16 ? unknownRoot : undefined).filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
     });
   }

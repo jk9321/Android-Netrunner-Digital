@@ -120,6 +120,8 @@ export function GameHeader({
     const onPointerDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (target && (settingsBtnRef.current?.contains(target) || settingsMenuRef.current?.contains(target))) return;
+      // A modal opened from the menu (AI timing panel, its Clear confirm) is portaled outside it; closing the menu would unmount it mid-click
+      if (target instanceof Element && target.closest('[aria-modal="true"]')) return;
       setSettingsOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
