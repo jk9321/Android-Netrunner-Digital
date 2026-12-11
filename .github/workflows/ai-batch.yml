@@ -207,3 +207,7 @@ jobs:
           git add results
           git commit -qm "Batch ${{ github.run_id }}: ${{ inputs.label }}"
           for i in 1 2 3; do git push origin ai-batch-results && break; git pull --rebase origin ai-batch-results; done
+      - name: Fail when no game was read
+        run: |
+          # every shard crashed (e.g. a module missing in the script's tree): the summary above is empty, so the run fails
+          if grep -q '^0 games:' /tmp/summary.txt; then echo "::error::No games were read; see UNREAD SHARD FILES in the summary"; exit 1; fi
