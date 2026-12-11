@@ -45,6 +45,7 @@ Load only what your job needs; every rule keeps its id wherever it lives.
 - `RULE-NO-SCANLINES` No scanlines and no dot grid, ever.
 - `RULE-TAP-TO-INSPECT` Tap-to-inspect on touch devices only; mouse behaviour must not change with window width.
 - `RULE-FONTS` Fonts have been bumped one step for eye strain; don't shrink them.
+- `RULE-FX-PERF` Animations move only opacity and transform; a glow is a static box-shadow on an overlay or pseudo-element whose opacity animates; FX nodes inside boards are position absolute. `tests/fxPerf.test.ts` checks the keyframes (its list of exceptions only shrinks).
 
 ## Hosting
 - `RULE-HOSTING` (summary) Only main and beta deploy by themselves (Cloudflare Workers Builds are off); deploy details, beta's separate storage, card art: `docs/reference.md`.
