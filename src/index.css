@@ -953,29 +953,27 @@
   animation: fx-hit-shake 280ms ease-out;
 }
 
-@keyframes fx-click-gain-flash {
-  0% { opacity: 0; box-shadow: inset 0 0 0 1.5px rgba(34, 211, 238, 0.95), inset 0 0 16px rgba(34, 211, 238, 0.45), 0 0 14px rgba(34, 211, 238, 0.4); }
-  25% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 1), inset 0 0 18px rgba(34, 211, 238, 0.5), 0 0 18px rgba(34, 211, 238, 0.5); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0), inset 0 0 0 rgba(34, 211, 238, 0), 0 0 0 rgba(34, 211, 238, 0); }
-}
-@keyframes fx-click-loss-flash {
-  0% { opacity: 0; box-shadow: inset 0 0 0 2px rgba(251, 113, 133, 0.95), inset 0 0 18px rgba(244, 63, 94, 0.55), 0 0 14px rgba(244, 63, 94, 0.45); }
-  22% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 1), inset 0 0 20px rgba(244, 63, 94, 0.6), 0 0 18px rgba(244, 63, 94, 0.52); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0), inset 0 0 0 rgba(244, 63, 94, 0), 0 0 0 rgba(244, 63, 94, 0); }
-}
-@keyframes fx-hand-hit-flash {
-  0% { opacity: 0; box-shadow: inset 0 0 0 2px rgba(251, 113, 133, 0.9), inset 0 0 24px rgba(244, 63, 94, 0.45); }
-  25% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 0.95), inset 0 0 28px rgba(244, 63, 94, 0.52); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0), inset 0 0 0 rgba(244, 63, 94, 0); }
+/* Opacity-only flashes on absolute overlays: each glow is a static box-shadow at its peak (12-04 perf rule);
+   opacity 0 at rest, so with animations off the overlay stays unseen as before */
+@keyframes fx-flash-in-out {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
 }
 .fx-click-gain-fill {
-  animation: fx-click-gain-flash 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 1), inset 0 0 18px rgba(34, 211, 238, 0.5), 0 0 18px rgba(34, 211, 238, 0.5);
+  animation: fx-flash-in-out 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .fx-click-loss-fill {
-  animation: fx-click-loss-flash 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 1), inset 0 0 20px rgba(244, 63, 94, 0.6), 0 0 18px rgba(244, 63, 94, 0.52);
+  animation: fx-flash-in-out 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .fx-hand-hit-flash {
-  animation: fx-hand-hit-flash 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 0.95), inset 0 0 28px rgba(244, 63, 94, 0.52);
+  animation: fx-flash-in-out 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes fx-flatline-vignette {
   0% { opacity: 0; }
@@ -1172,10 +1170,10 @@
 }
 
 @keyframes fx-charge-glow {
-  0% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0), inset 0 0 18px rgba(139, 92, 246, 0); }
-  28% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(196, 181, 253, 0.9), inset 0 0 26px rgba(139, 92, 246, 0.55); }
-  78% { opacity: 0.7; box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.45), inset 0 0 14px rgba(139, 92, 246, 0.25); }
-  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0), inset 0 0 0 rgba(139, 92, 246, 0); }
+  0% { opacity: 0; }
+  28% { opacity: 1; }
+  78% { opacity: 0.55; }
+  100% { opacity: 0; }
 }
 @keyframes fx-charge-ring {
   0% { opacity: 0; transform: translate(50%, var(--charge-ty, 50%)) scale(1); }
@@ -1189,10 +1187,12 @@
   100% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(139, 92, 246, 0); filter: brightness(1); }
 }
 .fx-charge-glow {
+  opacity: 0;
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(196, 181, 253, 0.9), inset 0 0 26px rgba(139, 92, 246, 0.55);
   animation: fx-charge-glow 520ms ease-out forwards;
 }
 .fx-charge-ring {
