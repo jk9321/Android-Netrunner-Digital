@@ -120,8 +120,14 @@ jobs:
           DECKS: ${{ inputs.decks }}
           # the test-only NetrunnerDB decks (scripts/nrdb-test-decks.ts) join when asked for by prefix
           NRDB: ${{ (contains(inputs.decks, 'vp-') || contains(inputs.decks, 'lib-')) && '1' || '' }}
-          REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || '' }}
+          # batch-only reply switches (scripts/reply-env.ts), read by corp-losses and head-to-head only
+          REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || contains(inputs.label, 'samples=1') && '1' || '' }}
+          REPLY_POLICY: ${{ contains(inputs.label, 'policy=top3+1') && 'top3+1' || contains(inputs.label, 'policy=top3+3') && 'top3+3' || '' }}
+          SCRIPT: ${{ inputs.script }}
         run: |
+          if [ -n "$REPLY_SAMPLES$REPLY_POLICY" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
+            echo "::error::the label sets a reply switch but $SCRIPT does not read it (corp-losses or head-to-head only)"; exit 1
+          fi
           mkdir -p out
           for i in 0 1 2 3; do
             SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.slot.outputs.shards || '64' }} npx vite-node scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
@@ -207,3 +213,7 @@ jobs:
           git add results
           git commit -qm "Batch ${{ github.run_id }}: ${{ inputs.label }}"
           for i in 1 2 3; do git push origin ai-batch-results && break; git pull --rebase origin ai-batch-results; done
+      - name: Fail when no game was read
+        run: |
+          # every shard crashed (e.g. a module missing in the script's tree): the summary above is empty, so the run fails
+          if grep -q '^0 games:' /tmp/summary.txt; then echo "::error::No games were read; see UNREAD SHARD FILES in the summary"; exit 1; fi

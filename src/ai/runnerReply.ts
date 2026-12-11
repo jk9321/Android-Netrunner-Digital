@@ -13,7 +13,7 @@ import { noteSwallowed } from './stepCounts';
 import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
-import { corpKnowsRd, replySamples, setOraclePlayout } from './oracle';
+import { corpKnowsRd, replySamples, setOraclePlayout, thinking } from './oracle';
 
 // plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp
 setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
@@ -31,11 +31,24 @@ setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ pl
  * random seed for the rest of the turn.
  */
 export const REPLY = {
-  /** Runner turns played out per candidate. */
+  /**
+   * Runner turns a line plays where the decision's budget is uniform (replyBudget: a batch's REPLY_SAMPLES, which sets
+   * `top` null) and where a caller asks a reply with no range.
+   */
   samples: 2,
   /** Steps in one Runner turn (a safety net). */
   maxSteps: 300,
+  /**
+   * The Corp decision's reply budget (topBudget): 1 sample on every replied line, then `extra` more on the `k` best by
+   * that sample, the pick among those k (Jeff 12-11, level-up 4a: top 3 + 3 measured +2.8 ± 1.2 Corp win points for
+   * +28% Corp think time against 2 a line; netrunner-ai/levelup-step1/reply-alloc/results.md). Null: uniform `samples`
+   * a line. Batches set it from REPLY_POLICY / REPLY_SAMPLES (scripts/reply-env.ts).
+   */
+  top: { k: 3, extra: 3 } as ReplyPolicy | null,
 };
+
+/** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample. */
+export interface ReplyPolicy { k: number; extra: number }
 
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
@@ -54,8 +67,11 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  */
 export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
 
-/** One line's reply so far, its bonus left out (added once at the end): the sum and count of its samples, their values, their work. */
-export interface ReplyLine { sum: number; n: number; values: number[]; work: number }
+/**
+ * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
+ * outside the reply (playLine's run worth), which planTurn adds once to the samples' mean; `sum` and `values` leave it out.
+ */
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number }
 
 /** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
 export interface ReplyAsk { line: number; from: number; count: number }
@@ -71,16 +87,21 @@ export interface ReplyAsk { line: number; from: number; count: number }
  * `over`: the work cap, the policy's rule: once it is true for the decision's meter no further sample is
  * played, a sample under way stops at its next step, and the decision is capped (turnPlanner.ts planTurn). A policy
  * without it never caps.
+ * `pickable`: asked once every line is in and the budget is done, with every line's samples: the lines (indices) the
+ * planner's pick may come from among the replied lines, or null for all of them. A policy that gives some lines more
+ * samples names them, so a line on fewer samples cannot win by a lucky draw (winner's curse). A policy without it
+ * leaves every line pickable. Lines with no reply (a game end, a failed first action) are not the budget's.
  */
 export interface ReplyBudget {
   next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number): ReplyAsk[] | null;
   over?(meter: number): boolean;
+  pickable?(lines: readonly ReplyLine[]): readonly number[] | null;
 }
 
 /**
- * Today's budget (Jeff's rule: 2 a line until the level-ups): every line `perLine`
- * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
- * (set at run time by head-to-head's REPLY_SAMPLES), THINK.samples under plan.oracle.think.
+ * The uniform budget (the Corp's default until 12-11; now plan.oracle.think's and a batch's REPLY_SAMPLES): every line
+ * `perLine` samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame:
+ * REPLY.samples, THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
  * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
  * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap.corp) is its `over`.
@@ -94,6 +115,48 @@ export function replyBudget(perLine = replySamples(REPLY.samples), cap = PLANNER
     },
     over: meter => overWorkCap('corp', meter, cap),
   };
+}
+
+/**
+ * The `k` lines ranked best by their first sample plus their bonus (the value planTurn picks on), ties by line order;
+ * every line when there are k or fewer. Each line's sample 0 is the same deal (guessHidden 0), so the values compare.
+ */
+export function topLines(lines: readonly ReplyLine[], k: number): number[] {
+  const first = (i: number) => lines[i].values[0] + lines[i].bonus;
+  return lines
+    .map((_, i) => i)
+    .sort((a, b) => first(b) - first(a) || a - b)
+    .slice(0, k);
+}
+
+/**
+ * The top(k, extra) budget (4a; paper check corp-value-net/overnight-results.md "Run 3 follow-up": top 3 +1 matched
+ * today's picks at 82% of the samples, top 3 +3 came near 4 a line at 147%). Every line plays sample 0 as it comes;
+ * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
+ * them, and the pick is among those k only (`pickable`): a line left on 1 sample would otherwise win on a lucky draw.
+ * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). Under plan.oracle.think the
+ * decision plays THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
+ */
+export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp): ReplyBudget {
+  return {
+    next: (lines, _spent, open) => {
+      const fresh = lines.flatMap((l, line) => (l.n ? [] : [{ line, from: 0, count: 1 }]));
+      if (fresh.length || open) return fresh.length ? fresh : null;
+      const top = topLines(lines, k);
+      const low = Math.min(...top.map(i => lines[i].n));
+      if (low >= 1 + extra) return null;
+      return top.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
+    },
+    // Not decided while a line has no sample (a cap in the first pass): every line, as today's capped rule
+    pickable: lines => (lines.length <= k || lines.some(l => !l.n) ? null : topLines(lines, k)),
+    over: meter => overWorkCap('corp', meter, cap),
+  };
+}
+
+/** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
+export function decisionBudget(): ReplyBudget {
+  const p = REPLY.top;
+  return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */

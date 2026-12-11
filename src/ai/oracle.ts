@@ -163,7 +163,7 @@ export function corpDrawPool(state: GameState): GameState['corp']['rd'] {
  * Corp planner's candidate count and Runner-reply samples for the deciding side; the shipped values otherwise.
  */
 export const THINK = { candidates: 8, samples: 4 };
-const thinking = (): boolean => !!plan().oracle?.think && actingSide() === 'corp';
+export const thinking = (): boolean => !!plan().oracle?.think && actingSide() === 'corp';
 export const plannerCandidates = (side: string, base: number): number => (side === 'corp' && thinking() ? THINK.candidates : base);
 export const replySamples = (base: number): number => (thinking() ? THINK.samples : base);
 export const thinkAlwaysTries = (side: string): boolean => side === 'corp' && thinking();

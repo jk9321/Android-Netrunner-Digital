@@ -24,6 +24,9 @@ function corpTurnStart(counters: number): { s: GameState; id: string } {
   s.corp.credits = 6;
   const id = installCorpForTest(s, CLEARINGHOUSE, 'remote-1', false);
   s.corp.servers['remote-1'].root[0].advancementCounters = counters;
+  // installCorpForTest leaves the remote counter at 0, so the Corp's next new remote would be made as remote-1 again and
+  // replace this server (the Corp's ice install on a new remote did that under the top 3 + 3 reply budget)
+  s.corp.remoteCounter = 1;
   s = passTurn(s); // the Corp's turn 1 ends
   s = passTurn(s); // the Runner's turn ends: the Corp's draw phase, paid ability window 5.6.1b
   return { s, id };
