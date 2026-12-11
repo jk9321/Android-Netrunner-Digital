@@ -22,6 +22,7 @@ import { useFlipHotseatBoards } from '../boardFlip';
 import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, musicVolume, setMusicEnabled, setMusicVolume } from '../music';
 import { animationsEnabled, setAnimationsEnabled } from '../animations';
+import { useGameOverFinale } from '../tableFx';
 import { CardSize, isAutoFitOn, savedCardSize, setAutoFit, setCardSize } from '../cardSize';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../boardFlip';
 import { MobileBottomSheet, MobilePeekSlotContext } from './MobileBottomSheet';
@@ -87,6 +88,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const { corp, runner, activePlayer, winner } = gameState;
   const ended = !!winner || !!online?.over;
   const winReason = online?.over?.reason ?? gameState.winReason;
+  const { holding: gameOverHolding } = useGameOverFinale();
 
   const [inspectedCard, setInspectedCard] = useState<CardInstance | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -366,7 +368,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       )}
 
       {/* Compact Victory Banner */}
-      {ended && (
+      {ended && !gameOverHolding && (
         <div className="shrink-0 px-2.5 py-2 bg-gradient-to-r from-amber-950/90 to-pink-950/90 border-b border-amber-500 flex items-center justify-between gap-2 text-xs">
           <div className="min-w-0">
             <div className="font-cyber font-black text-amber-400 truncate">

@@ -20,8 +20,8 @@ import {
 } from './controllerShared';
 import { showAlert, showConfirm } from './components/Dialog';
 import { ViewMode, Viewer, canActAs, corpRezWindow } from './viewer';
-import { playForAction } from './sound';
-import { clearTableFx, emitTableFx } from './tableFx';
+import { cancelScheduledSounds, playForAction } from './sound';
+import { clearTableFx, emitTableFx, getAiSequenceHoldRemainingMs, onGameOverReveal } from './tableFx';
 import { VIEW_MODE_KEY, startViewMode } from './gameStart';
 import { LocalTable, TableMove, newTableState } from './table';
 import type { OnlineInfo } from './useOnlineController';
@@ -93,7 +93,13 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
   // Bumped to ask the computer again after it failed to move
   const [aiRetry, setAiRetry] = useState(0);
 
-  useEffect(() => () => clearTableFx(), []);
+  useEffect(
+    () => () => {
+      clearTableFx();
+      cancelScheduledSounds();
+    },
+    [],
+  );
 
   // Against the computer: the AI plays one side and the person sees their own
   // side (or everything, with Open table).
@@ -143,12 +149,16 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
   }, [viewMode, aiSide]);
 
   // A selection is in the viewer's ids, and a card fate was worked out from the last viewer's view:
-  // neither belongs on the next viewer's screen
+  // neither belongs on the next viewer's screen. When the game just ended and opened to 'both', keep
+  // the final play's FX and Game Over hold beat alive instead of wiping them on frame 1.
   useEffect(() => {
     setSelectedCardId(null);
     clearFates();
     clearPlayedCard();
-    clearTableFx();
+    if (!winner) {
+      clearTableFx();
+      cancelScheduledSounds();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer]);
 
@@ -181,14 +191,19 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
         noteMoves(config.seed, table.moves, startStops);
         const who = viewerRef.current;
         const hearing = listenerRef.current;
-        playForAction(move.prev[hearing ?? 'both'], move.next[hearing ?? 'both'], hearing);
         setAccessed(cur => {
           const res = { ...cur };
           for (const v of VIEWERS) res[v] = nextAccessed(cur[v], move.prev[v], move.next[v]) ?? cur[v];
           return res;
         });
         showFates(move.prev[who], move.next[who]);
-        emitTableFx(move.prev[who], move.next[who], aiSide ?? null);
+        const emitted = emitTableFx(move.prev[who], move.next[who], aiSide ?? null);
+        playForAction(move.prev[hearing ?? 'both'], move.next[hearing ?? 'both'], hearing, {
+          beat2Sound: emitted.beat2Sound,
+          beat2SoundDelayMs: emitted.beat2SoundDelayMs,
+          gameOverHoldMs: emitted.gameOverHoldMs,
+          onGameOverReveal,
+        });
         setSelectedCardId(id => nextSelection(id, move.prev[who], move.next[who]));
         if (aiSide) {
           showPlayedCard(move.prev[who], move.next[who], aiSide, move.action);
@@ -281,12 +296,13 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
         }
         if (cancelled) return;
         const targetDelay = AI_SPEED_MS[savedAiSpeed()];
+        const waitMs = Math.max(0, targetDelay - (Date.now() - started), getAiSequenceHoldRemainingMs());
         timer = window.setTimeout(() => {
           if (cancelled) return;
           const res = ask.apply(action);
           if (res === 'illegal') void failed(`it chose an illegal ${action?.type} move`);
           else if (res === 'none') void failed('it found no move');
-        }, Math.max(0, targetDelay - (Date.now() - started)));
+        }, waitMs);
       })
       .catch(err => {
         if (!cancelled) void failed(err instanceof Error ? err.message : String(err));

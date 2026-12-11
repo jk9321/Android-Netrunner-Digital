@@ -15,8 +15,8 @@ import {
 } from './controllerShared';
 import { corpRezWindow } from './viewer';
 import type { GameController } from './useGameController';
-import { playForAction } from './sound';
-import { clearTableFx, emitTableFx } from './tableFx';
+import { cancelScheduledSounds, playForAction } from './sound';
+import { clearTableFx, emitTableFx, onGameOverReveal } from './tableFx';
 import { seatInstallReplacement } from './seatLegality';
 import { showConfirm } from './components/Dialog';
 
@@ -66,16 +66,22 @@ export function useOnlineController(table: OnlineTable): GameController {
   // The final table (chunk 2d): once the room sent it, the open table, as a local game opens up at its end
   const viewer: Viewer = table.final ? 'both' : side;
 
-  useEffect(() => () => clearTableFx(), []);
+  useEffect(
+    () => () => {
+      clearTableFx();
+      cancelScheduledSounds();
+    },
+    [],
+  );
 
   // The switch to the final table changes every id (the player's view-local ids before, the engine's after):
-  // a selection or a card showing from before belongs to the old ids. No sounds, accesses or showings for it.
+  // a selection or a card showing from before belongs to the old ids. Preserve the final play's table FX and
+  // Game Over hold beat so the winning spotlight / lethal damage finishes cleanly before the modal appears.
   useEffect(() => {
     if (viewer !== 'both') return;
     setSelectedCardId(null);
     clearFates();
     clearPlayedCard();
-    clearTableFx();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer]);
 
@@ -83,10 +89,15 @@ export function useOnlineController(table: OnlineTable): GameController {
   useEffect(
     () =>
       table.onMove(({ prev, next }) => {
-        playForAction(prev, next, side);
         setAccessed(cur => nextAccessed(cur, prev, next) ?? cur);
         showFates(prev, next);
-        emitTableFx(prev, next, opponentSide);
+        const emitted = emitTableFx(prev, next, opponentSide);
+        playForAction(prev, next, side, {
+          beat2Sound: emitted.beat2Sound,
+          beat2SoundDelayMs: emitted.beat2SoundDelayMs,
+          gameOverHoldMs: emitted.gameOverHoldMs,
+          onGameOverReveal,
+        });
         showPlayedCard(prev, next, opponentSide);
         setSelectedCardId(id => nextSelection(id, prev, next));
       }),

@@ -287,6 +287,21 @@ export interface MarkIdentifiedEvent {
   serverId: string;
 }
 
+/** Concise summary of the deciding card/effect shown inside GameOverModal. */
+export interface FinalPlaySummary {
+  cardCode: string | null;
+  cardTitle: string | null;
+  badge: string;
+  headline: string;
+  detail: string;
+  tone: 'damage' | 'score' | 'neutral';
+}
+
+export interface GameOverFinaleState {
+  holding: boolean;
+  finalPlay: FinalPlaySummary | null;
+}
+
 const MARK_PREFIX = 'mark:';
 const CENTRAL_SERVERS = ['hq', 'rd', 'archives'] as const;
 
@@ -326,9 +341,26 @@ interface DetectedTableFx {
   shuffledDecks: SideCode[];
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
+  finalPlay: FinalPlaySummary | null;
+}
+
+export interface EmittedTableFx extends DetectedTableFx {
+  /** Delay before Beat 2 secondary sound (damage/tag) lands after a Beat 1 card spotlight; 0 when immediate. */
+  beat2Sound: 'damage' | 'tag' | null;
+  beat2SoundDelayMs: number;
+  /** How long GameOverModal holds so the final play choreography completes cleanly (0 when instant). */
+  gameOverHoldMs: number;
+  /** Total visual duration of this transition's staged FX sequence (ms). */
+  sequenceEndMs: number;
 }
 
 // Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
+export const BEAT2_HAZARD_DELAY_MS = 700;
+export const BEAT2_RESOURCE_DELAY_MS = 450;
+const FLATLINE_VIGNETTE_MS = 1350;
+const GAME_OVER_BREATH_MS = 260;
+const GAME_OVER_FALLBACK_HOLD_MS = 950;
+const GAME_OVER_MAX_HOLD_MS = 2350;
 const STAT_CALLOUT_MS = 1600;
 const SCORE_CALLOUT_MS = 1850;
 export const LAST_ACTED_MS = 1650;
@@ -1853,6 +1885,78 @@ export function detectTableFx(
     }
   }
 
+  // Deciding final-play summary for GameOverModal (viewer-safe: relies only on visible card codes/signals)
+  let finalPlay: FinalPlaySummary | null = null;
+  if (!prev.winner && next.winner) {
+    const reason = next.winReason ?? '';
+    const lowerReason = reason.toLowerCase();
+    if (!lowerReason.includes('conceded')) {
+      if (lowerReason.includes('flatline')) {
+        const dmgSourceCode = [...damageSignals].reverse().find(sg => sg.sourceCode)?.sourceCode ?? null;
+        const spotlightCode =
+          cardFlights.find(f => (f.kind === 'score' || f.kind === 'play') && f.cardCode)?.cardCode ?? null;
+        const encIceId = prev.activeRun?.encounter?.iceId ?? null;
+        const encIce = encIceId ? prevCorpCards.get(encIceId)?.card : undefined;
+        const encIceCode = encIce && !isHidden(encIce) ? encIce.cardCode : null;
+        const sourceCode = dmgSourceCode ?? spotlightCode ?? encIceCode;
+        const def = sourceCode ? getCardDefinition(sourceCode) : null;
+        const gripBefore = prev.runner.grip.length;
+        const gripText = gripBefore === 1 ? '1 card in Grip' : `${gripBefore} cards in Grip`;
+        const dmgType = damageSignals[damageSignals.length - 1]?.damageType ?? 'net';
+        const detail = hadDamage
+          ? `Dealt ${Math.max(1, damageDealt)} ${dmgType} damage (${gripText})`
+          : next.runner.handSizeLimit < 0
+            ? 'Max hand size dropped below 0'
+            : 'Runner flatlined';
+        finalPlay = {
+          cardCode: def ? sourceCode : null,
+          cardTitle: def?.title ?? null,
+          badge: 'FLATLINE',
+          headline: def?.title ?? 'Runner Flatlined',
+          detail,
+          tone: 'damage',
+        };
+      } else if (lowerReason.includes('decked out')) {
+        finalPlay = {
+          cardCode: null,
+          cardTitle: null,
+          badge: 'DECKED',
+          headline: 'R&D Depleted',
+          detail: 'Corp attempted to draw from an empty R&D',
+          tone: 'neutral',
+        };
+      } else if (corpScoreDelta > 0 || runnerScoreDelta > 0) {
+        const scoreFlight =
+          cardFlights.find(f => f.kind === 'score' && f.side === next.winner) ??
+          cardFlights.find(f => f.kind === 'score');
+        const code = scoreFlight?.cardCode ?? null;
+        const def = code ? getCardDefinition(code) : null;
+        const pts = next.winner === 'corp' ? corpScoreDelta : runnerScoreDelta;
+        const total = next.winner === 'corp' ? next.corp.score : next.runner.score;
+        const verb = scoreFlight?.badge === 'Stolen' || next.winner === 'runner' ? 'Stolen' : 'Scored';
+        finalPlay = {
+          cardCode: def ? code : null,
+          cardTitle: def?.title ?? null,
+          badge: verb.toUpperCase(),
+          headline: def?.title ?? (verb === 'Stolen' ? 'Agenda Stolen' : 'Agenda Scored'),
+          detail: `${verb}${pts > 0 ? ` (+${pts} pts → ${total})` : ` (${total} pts)`}`,
+          tone: 'score',
+        };
+      } else {
+        const altCode = cardFlights.find(f => f.cardCode)?.cardCode ?? null;
+        const def = altCode ? getCardDefinition(altCode) : null;
+        finalPlay = {
+          cardCode: def ? altCode : null,
+          cardTitle: def?.title ?? null,
+          badge: 'VICTORY',
+          headline: def?.title ?? (next.winner === 'corp' ? 'Corp Victory' : 'Runner Victory'),
+          detail: reason || `${next.winner === 'corp' ? 'Corp' : 'Runner'} wins`,
+          tone: 'neutral',
+        };
+      }
+    }
+  }
+
   return {
     hooks,
     callouts,
@@ -1881,6 +1985,7 @@ export function detectTableFx(
     shuffledDecks,
     reveals,
     cardMoves,
+    finalPlay,
   };
 }
 
@@ -2093,6 +2198,61 @@ const muPulse = fxSlot(0);
 const markScan = fxSlot<string | null>(null);
 const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
+const flatlineVignette = fxSlot(0);
+
+const EMPTY_GAME_OVER_FINALE: GameOverFinaleState = { holding: false, finalPlay: null };
+const gameOverFinale = fxSlot<GameOverFinaleState>(EMPTY_GAME_OVER_FINALE);
+let gameOverHoldTimer: Timer | null = null;
+const gameOverRevealCallbacks = new Set<() => void>();
+let aiSequenceHoldUntil = 0;
+
+function flushGameOverRevealCallbacks() {
+  if (gameOverRevealCallbacks.size === 0) return;
+  const cbs = Array.from(gameOverRevealCallbacks);
+  gameOverRevealCallbacks.clear();
+  for (const cb of cbs) cb();
+}
+
+/** Register a one-shot callback invoked when the Game Over hold beat finishes (or is skipped). */
+export function onGameOverReveal(cb: () => void): () => void {
+  if (!gameOverFinale.get().holding) {
+    cb();
+    return () => {};
+  }
+  gameOverRevealCallbacks.add(cb);
+  return () => {
+    gameOverRevealCallbacks.delete(cb);
+  };
+}
+
+/** Immediately finish any active Game Over hold beat (e.g., player clicked or pressed Space/Esc). */
+export function skipGameOverHold(): void {
+  if (gameOverHoldTimer) {
+    clearTimeout(gameOverHoldTimer);
+    gameOverHoldTimer = null;
+  }
+  const cur = gameOverFinale.get();
+  if (cur.holding) {
+    gameOverFinale.set({ ...cur, holding: false });
+  }
+  flushGameOverRevealCallbacks();
+}
+
+/** Clear the Game Over finale hold & final-play summary (called on new game / unmount / rematch). */
+export function resetGameOverFinale(): void {
+  if (gameOverHoldTimer) {
+    clearTimeout(gameOverHoldTimer);
+    gameOverHoldTimer = null;
+  }
+  gameOverRevealCallbacks.clear();
+  aiSequenceHoldUntil = 0;
+  gameOverFinale.set(EMPTY_GAME_OVER_FINALE);
+}
+
+/** Remaining ms for an active multi-beat hazard sequence so AI moves don't trample Beat 2. */
+export function getAiSequenceHoldRemainingMs(): number {
+  return Math.max(0, aiSequenceHoldUntil - Date.now());
+}
 
 function triggerDeckShuffle(side: SideCode) {
   deckShuffles.show(side, { id: nextId++, side }, DECK_SHUFFLE_MS);
@@ -2155,12 +2315,29 @@ export function emitTableFx(
   prev: GameState,
   next: GameState,
   opponentSide: SideCode | null = null,
-): DetectedTableFx {
+): EmittedTableFx {
   const fx = detectTableFx(prev, next, opponentSide);
   const canAnimate = typeof window !== 'undefined' && !shouldReduceMotion();
 
+  if (!next.winner && (gameOverFinale.get().holding || gameOverFinale.get().finalPlay)) {
+    resetGameOverFinale();
+  }
+
   const hasCorpScoreFlight = fx.cardFlights.some(f => f.kind === 'score' && f.side === 'corp');
   const hasRunnerScoreFlight = fx.cardFlights.some(f => f.kind === 'score' && f.side === 'runner');
+  const hasSpotlight = fx.cardFlights.some(f => f.kind === 'score' || f.kind === 'play');
+
+  // Beat 1 (0ms) = Cause spotlight (score/play). Beat 2 = triggered secondary consequences.
+  const hazardBeatDelay = canAnimate && hasSpotlight ? BEAT2_HAZARD_DELAY_MS : 0;
+  const resourceBeatDelay = canAnimate && hasSpotlight ? BEAT2_RESOURCE_DELAY_MS : 0;
+  const damageImpactOffsetMs = fx.damageBolt ? (fx.damageBolt.mode === 'packets' ? 480 : 340) : 0;
+  const boltStartMs = fx.damageBolt ? hazardBeatDelay : 0;
+  const damageImpactMs = fx.damageBolt ? boltStartMs + damageImpactOffsetMs : hazardBeatDelay;
+  const tagStartMs = fx.tagBeam ? hazardBeatDelay : 0;
+  const hasBadPubHop = fx.tokenHops.some(h => h.kind === 'badpub');
+  const badPubStartMs = hasBadPubHop ? hazardBeatDelay : 0;
+
+  let sequenceEndMs = 0;
 
   for (const c of fx.callouts) {
     cancelLater(`stat:${c.slot}`);
@@ -2168,7 +2345,27 @@ export function emitTableFx(
       canAnimate &&
       c.tone === 'score' &&
       ((c.slot === 'corp-score' && hasCorpScoreFlight) || (c.slot === 'runner-score' && hasRunnerScoreFlight));
+    const shouldDelayDamage =
+      canAnimate &&
+      (c.slot === 'runner-hand' || c.slot === 'runner-core') &&
+      (c.tone === 'damage' || c.tone === 'core') &&
+      (Boolean(fx.damageBolt) || hazardBeatDelay > 0);
+    const shouldDelayClickLoss =
+      canAnimate && (c.slot === 'corp-clicks' || c.slot === 'runner-clicks') && c.tone === 'damage' && hazardBeatDelay > 0;
+    const shouldDelayTag = canAnimate && c.slot === 'runner-tags' && c.tone === 'tag' && Boolean(fx.tagBeam);
+    const shouldDelayBadPub = canAnimate && c.slot === 'corp-badpub' && c.tone === 'badpub' && badPubStartMs > 0;
+    const shouldDelayCreditUp =
+      canAnimate &&
+      c.tone === 'credit-up' &&
+      resourceBeatDelay > 0 &&
+      fx.creditStreams.some(s => s.side === c.side);
+
     if (shouldDelayScore) later(`stat:${c.slot}`, SCORE_DOCK_DELAY_MS, () => commitStatCallout(c));
+    else if (shouldDelayDamage) later(`stat:${c.slot}`, damageImpactMs, () => commitStatCallout(c));
+    else if (shouldDelayClickLoss) later(`stat:${c.slot}`, hazardBeatDelay, () => commitStatCallout(c));
+    else if (shouldDelayTag) later(`stat:${c.slot}`, tagStartMs + 260, () => commitStatCallout(c));
+    else if (shouldDelayBadPub) later(`stat:${c.slot}`, badPubStartMs + 480, () => commitStatCallout(c));
+    else if (shouldDelayCreditUp) later(`stat:${c.slot}`, resourceBeatDelay + 420, () => commitStatCallout(c));
     else commitStatCallout(c);
   }
 
@@ -2255,32 +2452,58 @@ export function emitTableFx(
     const added: CardFlightEvent[] = [];
     for (const flight of fx.cardFlights.slice(0, 6)) {
       const id = nextId++;
-      added.push({ id, ...flight });
-      if (canAnimate && flight.targetCardId && (flight.kind === 'draw' || flight.kind === 'install')) {
-        const handoffMs = Math.round(CARD_FLIGHT_MS[flight.kind] * 0.72) + (flight.delayMs ?? 0);
-        incomingCards.show(flight.targetCardId, id, handoffMs);
+      // Sync secondary damage discards & spotlight-triggered draws with Beat 2
+      const extraDelay =
+        flight.kind === 'trash' && flight.badge === 'Damage' && boltStartMs > 0
+          ? boltStartMs
+          : flight.kind === 'draw' && resourceBeatDelay > 0
+            ? resourceBeatDelay
+            : 0;
+      const delayMs = (flight.delayMs ?? 0) + extraDelay;
+      const stagedFlight: CardFlightEvent = { id, ...flight, ...(delayMs > 0 ? { delayMs } : {}) };
+      added.push(stagedFlight);
+      if (canAnimate && stagedFlight.targetCardId && (stagedFlight.kind === 'draw' || stagedFlight.kind === 'install')) {
+        const handoffMs = Math.round(CARD_FLIGHT_MS[stagedFlight.kind] * 0.72) + (stagedFlight.delayMs ?? 0);
+        incomingCards.show(stagedFlight.targetCardId, id, handoffMs);
       }
     }
     assignSpotlightLanes(cardFlights.get(), added);
+    for (const f of added) {
+      const dur = (f.kind === 'trash' && f.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[f.kind]) + (f.delayMs ?? 0);
+      sequenceEndMs = Math.max(sequenceEndMs, dur);
+    }
     cardFlights.add(added, f => (f.kind === 'trash' && f.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[f.kind]) + (f.delayMs ?? 0));
   }
 
   if (fx.damageBolt) {
-    const packetCount = Math.min(5, Math.max(1, fx.damageBolt.amount));
-    const ttlMs = fx.damageBolt.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
-    damageBolts.add([{ id: nextId++, ...fx.damageBolt }], () => ttlMs);
-    const impactDelayMs = fx.damageBolt.mode === 'packets' ? 480 : 340;
+    const boltPayload = fx.damageBolt;
+    const packetCount = Math.min(5, Math.max(1, boltPayload.amount));
+    const ttlMs = boltPayload.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
+    const boltId = nextId++;
+    const launchBolt = () => damageBolts.add([{ id: boltId, ...boltPayload }], () => ttlMs);
+    if (boltStartMs > 0) later(`beat2:damageBolt:${boltId}`, boltStartMs, launchBolt);
+    else launchBolt();
     const fireHandHit = () => handHits.show('runner', nextId++, HAND_HIT_MS);
     cancelLater('handHit:runner');
-    if (canAnimate) later('handHit:runner', impactDelayMs, fireHandHit);
+    if (canAnimate) later('handHit:runner', damageImpactMs, fireHandHit);
     else fireHandHit();
+    sequenceEndMs = Math.max(sequenceEndMs, boltStartMs + Math.min(ttlMs, 1400));
   }
 
   if (fx.coreHit) {
     const fireCoreHit = () => coreHit.show(nextId++, CORE_HIT_MS);
     cancelLater('coreHit');
-    if (canAnimate && fx.damageBolt) later('coreHit', fx.damageBolt.mode === 'packets' ? 480 : 340, fireCoreHit);
+    if (canAnimate && (fx.damageBolt || hazardBeatDelay > 0)) later('coreHit', damageImpactMs, fireCoreHit);
     else fireCoreHit();
+  }
+
+  const isFlatlineWin = !prev.winner && next.winner === 'corp' && (next.winReason ?? '').toLowerCase().includes('flatline');
+  if (isFlatlineWin && canAnimate) {
+    cancelLater('flatlineVignette');
+    const fireVignette = () => flatlineVignette.show(nextId++, FLATLINE_VIGNETTE_MS);
+    if (damageImpactMs > 0) later('flatlineVignette', damageImpactMs, fireVignette);
+    else fireVignette();
+    sequenceEndMs = Math.max(sequenceEndMs, damageImpactMs + 680);
   }
 
   if (fx.creditStreams.length > 0) {
@@ -2291,40 +2514,64 @@ export function emitTableFx(
       const side = stream.side;
       const fireCreditPulse = () => creditPulses.show(side, nextId++, CREDIT_PULSE_MS);
       cancelLater(`credit:${side}`);
-      if (canAnimate) later(`credit:${side}`, 420, fireCreditPulse);
+      if (canAnimate) later(`credit:${side}`, resourceBeatDelay + 420, fireCreditPulse);
       else fireCreditPulse();
     }
-    creditStreams.add(added, () => CREDIT_STREAM_MS);
+    const launchStreams = () => creditStreams.add(added, () => CREDIT_STREAM_MS);
+    if (resourceBeatDelay > 0) later(`beat2:credits:${nextId++}`, resourceBeatDelay, launchStreams);
+    else launchStreams();
+    sequenceEndMs = Math.max(sequenceEndMs, resourceBeatDelay + CREDIT_STREAM_MS);
   }
 
   if (fx.tagBeam) {
-    tagBeams.add([{ id: nextId++, ...fx.tagBeam }], () => TAG_BEAM_MS);
+    const beamPayload = fx.tagBeam;
+    const beamId = nextId++;
+    const launchTagBeam = () => tagBeams.add([{ id: beamId, ...beamPayload }], () => TAG_BEAM_MS);
+    if (tagStartMs > 0) later(`beat2:tagBeam:${beamId}`, tagStartMs, launchTagBeam);
+    else launchTagBeam();
     const fireTagLock = () => tagFx.show({ id: nextId++, kind: 'lock' }, TAG_PILL_LOCK_MS);
     cancelLater('tagFx');
-    if (canAnimate) later('tagFx', 260, fireTagLock);
+    if (canAnimate) later('tagFx', tagStartMs + 260, fireTagLock);
     else fireTagLock();
+    sequenceEndMs = Math.max(sequenceEndMs, tagStartMs + TAG_BEAM_MS);
   } else if (fx.tagCleared) {
     cancelLater('tagFx');
     tagFx.show({ id: nextId++, kind: 'clear' }, TAG_PILL_CLEAR_MS);
   }
 
   if (fx.tokenHops.length > 0) {
-    const added: TokenHopEvent[] = [];
+    const immediateHops: TokenHopEvent[] = [];
+    const delayedBadPubHops: TokenHopEvent[] = [];
     for (const hop of fx.tokenHops.slice(0, 4)) {
-      added.push({ id: nextId++, ...hop });
+      const ev: TokenHopEvent = { id: nextId++, ...hop };
       if (hop.kind === 'badpub') {
+        if (badPubStartMs > 0) delayedBadPubHops.push(ev);
+        else immediateHops.push(ev);
         const fireBadPubRing = () => badPubPulse.show(nextId++, BADPUB_RING_MS);
         cancelLater('badPub');
-        if (canAnimate) later('badPub', 480, fireBadPubRing);
+        if (canAnimate) later('badPub', badPubStartMs + 480, fireBadPubRing);
         else fireBadPubRing();
+      } else {
+        immediateHops.push(ev);
       }
     }
-    tokenHops.add(added, () => TOKEN_HOP_MS);
+    if (immediateHops.length > 0) tokenHops.add(immediateHops, () => TOKEN_HOP_MS);
+    if (delayedBadPubHops.length > 0) {
+      later(`beat2:badPub:${nextId++}`, badPubStartMs, () => tokenHops.add(delayedBadPubHops, () => TOKEN_HOP_MS));
+      sequenceEndMs = Math.max(sequenceEndMs, badPubStartMs + TOKEN_HOP_MS);
+    }
   }
 
   if (fx.virusPurged) virusPurge.show({ id: nextId++ }, VIRUS_PURGE_MS);
 
-  for (const p of fx.clickPulses) clickPulses.show(p.side, { id: nextId++, kind: p.kind }, CLICK_HALO_MS);
+  for (const p of fx.clickPulses) {
+    const fireClickPulse = () => clickPulses.show(p.side, { id: nextId++, kind: p.kind }, CLICK_HALO_MS);
+    if (p.kind === 'loss' && hazardBeatDelay > 0) {
+      later(`beat2:clickLoss:${p.side}`, hazardBeatDelay, fireClickPulse);
+    } else {
+      fireClickPulse();
+    }
+  }
 
   if (fx.mulligan) {
     const id = nextId++;
@@ -2502,15 +2749,61 @@ export function emitTableFx(
     }
   }
 
-  return fx;
+  // AI pacing bump: prevent fast AI turns from trampling a staggered Beat 2 hazard (e.g. Fujii damage bolt)
+  if (canAnimate && !next.winner && hasSpotlight && (fx.damageBolt || fx.tagBeam || hasBadPubHop)) {
+    aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + Math.min(1650, sequenceEndMs));
+  }
+
+  // Beat 3 — Game Over hold: let the lethal play / winning agenda finish on screen before GameOverModal fades in
+  let gameOverHoldMs = 0;
+  if (!prev.winner && next.winner) {
+    const isConcede = (next.winReason ?? '').toLowerCase().includes('conceded');
+    gameOverHoldMs =
+      !canAnimate || isConcede
+        ? 0
+        : sequenceEndMs > 0
+          ? Math.min(GAME_OVER_MAX_HOLD_MS, sequenceEndMs + GAME_OVER_BREATH_MS)
+          : GAME_OVER_FALLBACK_HOLD_MS;
+    if (gameOverHoldTimer) {
+      clearTimeout(gameOverHoldTimer);
+      gameOverHoldTimer = null;
+    }
+    gameOverRevealCallbacks.clear();
+    gameOverFinale.set({ holding: gameOverHoldMs > 0, finalPlay: fx.finalPlay });
+    if (gameOverHoldMs > 0) {
+      gameOverHoldTimer = setTimeout(() => {
+        gameOverHoldTimer = null;
+        const cur = gameOverFinale.get();
+        if (cur.holding) gameOverFinale.set({ ...cur, holding: false });
+        flushGameOverRevealCallbacks();
+      }, gameOverHoldMs);
+    }
+  }
+
+  const beat2Sound: 'damage' | 'tag' | null =
+    canAnimate && hasSpotlight ? (fx.damageBolt ? 'damage' : fx.tagBeam ? 'tag' : null) : null;
+  const beat2SoundDelayMs =
+    beat2Sound === 'damage' ? damageImpactMs : beat2Sound === 'tag' ? tagStartMs + 180 : 0;
+
+  return {
+    ...fx,
+    beat2Sound,
+    beat2SoundDelayMs,
+    gameOverHoldMs,
+    sequenceEndMs,
+  };
 }
 
 /** Clear all active table FX and pending timers (e.g., on viewer switch, handoff, or unmount). */
-export function clearTableFx(): void {
+export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
   for (const t of delays.values()) clearTimeout(t);
   delays.clear();
   delete mulliganCard5At.corp;
   delete mulliganCard5At.runner;
+  aiSequenceHoldUntil = 0;
+  if (!opts?.preserveFinale) {
+    resetGameOverFinale();
+  }
   for (const store of [
     statCallouts,
     lastActed,
@@ -2550,6 +2843,7 @@ export function clearTableFx(): void {
     markScan,
     markLocked,
     markCleared,
+    flatlineVignette,
   ]) {
     store.clear();
   }
@@ -2604,3 +2898,5 @@ export const useMuPulse = (): number => useFx(muPulse);
 export const useMarkScanServer = (): string | null => useFx(markScan);
 export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
 export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);
+export const useFlatlineVignette = (): number => useFx(flatlineVignette);
+export const useGameOverFinale = (): GameOverFinaleState => useFx(gameOverFinale);

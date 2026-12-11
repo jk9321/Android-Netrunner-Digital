@@ -1,7 +1,10 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { SideCode } from '../../core';
+import { type CardInstance, type SideCode, getCardDefinition } from '../../core';
+import { getCardImageUrl } from '../../data/cards';
 import { ArrowLeftRight, RotateCcw, LayoutGrid, Eye } from 'lucide-react';
+import type { FinalPlaySummary } from '../tableFx';
+import { CardArtImage } from './CardArtImage';
 import { FloatingPanel } from './FloatingPanel';
 
 interface GameOverModalProps {
@@ -13,6 +16,10 @@ interface GameOverModalProps {
   turnNumber?: number;
   /** Set when one side is the computer: says "You win" or "You lose". */
   humanSide: SideCode | null;
+  /** Concise summary of the deciding card/effect (shown above the score line). */
+  finalPlay?: FinalPlaySummary | null;
+  /** Lets clicking the deciding card's thumbnail zoom it in CardZoomModal. */
+  onInspectCard?: (card: CardInstance) => void;
   /** Not offered online (no rematch yet). */
   onRematch?: () => void;
   /** Local vs-AI only: rematch with the same decks, swapping Corp and Runner. */
@@ -35,6 +42,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   runnerScore,
   turnNumber,
   humanSide,
+  finalPlay,
+  onInspectCard,
   onRematch,
   onSwapSides,
   onDeckSelect,
@@ -46,6 +55,31 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   const isCorp = winner === 'corp';
   const isCorpTheme = themeSide === 'corp';
   const title = !winner ? 'NO WINNER' : humanSide ? (humanSide === winner ? 'YOU WIN' : 'YOU LOSE') : `${isCorp ? 'CORP' : 'RUNNER'} WINS`;
+  const finalDef = finalPlay?.cardCode ? getCardDefinition(finalPlay.cardCode) : null;
+  const inspectFinalCard = () => {
+    if (!finalPlay?.cardCode || !onInspectCard) return;
+    onInspectCard({
+      instanceId: `final-play-${finalPlay.cardCode}`,
+      cardCode: finalPlay.cardCode,
+      isRezzed: true,
+      faceUp: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+  };
+  const finalToneClasses =
+    finalPlay?.tone === 'damage'
+      ? 'border-rose-500/55 bg-rose-950/35 hover:border-rose-400/80'
+      : finalPlay?.tone === 'score'
+        ? 'border-amber-400/50 bg-amber-950/30 hover:border-amber-300/80'
+        : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-500/80';
+  const finalBadgeClasses =
+    finalPlay?.tone === 'damage'
+      ? 'border-rose-400/70 bg-rose-950/80 text-rose-200'
+      : finalPlay?.tone === 'score'
+        ? 'border-amber-400/70 bg-amber-950/80 text-amber-200'
+        : 'border-cyan-400/60 bg-cyan-950/80 text-cyan-200';
   const panel = (
     <FloatingPanel
       testId="game-over"
@@ -63,7 +97,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       minimizedLabel={`Game over: ${title.toLowerCase()}`}
       title={<div className={`text-[12px] text-slate-400 text-center ${isCorpTheme ? 'font-corp font-semibold tracking-wider' : 'tracking-[0.3em] font-bold'}`}>GAME OVER</div>}
     >
-      <div className="text-center px-3 pb-3">
+      <div className="fx-gameover-reveal text-center px-3 pb-3">
         <div
           className={`w-12 h-12 mx-auto mb-3 rounded-[2px] border flex items-center justify-center shadow-lg ${
             isCorp
@@ -91,7 +125,50 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           {title}
         </h2>
         {humanSide && winner && <p className="text-xs text-slate-400 mb-1">The {isCorp ? 'Corp' : 'Runner'} wins.</p>}
-        {reason && <p className="text-sm text-slate-200 mb-4">{reason}</p>}
+        {reason && <p className="text-sm text-slate-200 mb-3">{reason}</p>}
+        {finalPlay && (
+          <div className="mb-4" data-testid="game-over-final-play">
+            {finalDef && finalPlay.cardCode && onInspectCard ? (
+              <button
+                type="button"
+                onClick={inspectFinalCard}
+                title={`Inspect ${finalDef.title}`}
+                className={`w-full px-3 py-2 rounded-[3px] border text-left flex items-center gap-3 transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${finalToneClasses}`}
+              >
+                <div className="w-10 h-14 shrink-0 rounded-[2px] overflow-hidden border border-slate-600/80 bg-slate-950 shadow">
+                  <CardArtImage
+                    src={getCardImageUrl(finalPlay.cardCode)}
+                    alt={finalDef.title}
+                    def={finalDef}
+                    compact
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Final Play</span>
+                    <span className={`px-1.5 py-px rounded-[2px] border text-[9px] font-mono font-bold uppercase tracking-wider ${finalBadgeClasses}`}>
+                      {finalPlay.badge}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-slate-100 truncate">{finalPlay.headline}</div>
+                  <div className="text-xs text-slate-300 truncate">{finalPlay.detail}</div>
+                </div>
+              </button>
+            ) : (
+              <div className={`w-full px-3 py-2 rounded-[3px] border text-left flex items-center gap-3 ${finalToneClasses}`}>
+                <div className={`px-2 py-1 shrink-0 rounded-[2px] border text-[10px] font-mono font-black uppercase tracking-wider ${finalBadgeClasses}`}>
+                  {finalPlay.badge}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Final Play</div>
+                  <div className="text-sm font-bold text-slate-100 truncate">{finalPlay.headline}</div>
+                  <div className="text-xs text-slate-300 truncate">{finalPlay.detail}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-center gap-4 text-sm font-bold mb-6" data-testid="game-over-stats">
           <span className="text-cyan-300">Corp {corpScore}</span>
           <span className="text-slate-500">vs</span>

@@ -11,10 +11,14 @@ import { returnInstalledToHQ, swapInstalledWithHQ } from '../src/core/scripts/li
 import { newViewIds, viewFor } from '../src/core/view';
 import { stateFromView } from '../src/core/view/reconstruct';
 import {
+  BEAT2_HAZARD_DELAY_MS,
   clearTableFx,
   detectTableFx,
   emitTableFx,
+  getAiSequenceHoldRemainingMs,
   markedServerOf,
+  onGameOverReveal,
+  skipGameOverHold,
   useCardCharged,
   useCardDerezzed,
   useCardFlights,
@@ -23,6 +27,9 @@ import {
   useClickPulse,
   useCoreHit,
   useCounterDeltas,
+  useDamageBolts,
+  useFlatlineVignette,
+  useGameOverFinale,
   useHandHit,
   useHostTethers,
   useIdentityPulse,
@@ -37,6 +44,7 @@ import {
 import { CardFates } from '../src/ui/components/CardFates';
 import { CardView } from '../src/ui/components/CardView';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { GameOverModal } from '../src/ui/components/GameOverModal';
 import { DockedHandBar } from '../src/ui/components/HandRow';
 import { Pile } from '../src/ui/components/Pile';
 import { RunnerBoard } from '../src/ui/components/RunnerBoard';
@@ -839,5 +847,191 @@ describe('Wired TableHooks animations', () => {
 
     // Fallback when no indicator slot is mounted
     expect(resolveTracePlugPoint(serverRect, null, box, true)).toEqual({ x: 204, y: 308 });
+  });
+
+  it('18. Multi-effect cards stagger Beat 2 damage behind Beat 1 spotlight (Fujii Asset Retrieval)', () => {
+    const FUJII = '34040';
+    vi.useFakeTimers();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    try {
+      const s = newGame();
+      s.turnNumber = 2;
+      const fujiiId = installCorpForTest(s, FUJII, 'remote-1', false);
+      const fujiiCard = s.corp.servers['remote-1'].root.find(c => c.instanceId === fujiiId)!;
+      fujiiCard.advancementCounters = 3;
+      const prev = structuredClone(s);
+
+      // Score Fujii Asset Retrieval (non-lethal: Runner has 4 cards in Grip, takes 2 net damage)
+      s.corp.servers['remote-1'].root = [];
+      s.corp.scoreArea.push(fujiiCard);
+      s.corp.score += 2;
+      dealDamage(s, 'net', 2, true, { source: fujiiCard });
+
+      const emitted = emitTableFx(prev, s, 'corp');
+      expect(emitted.beat2Sound).toBe('damage');
+      expect(emitted.beat2SoundDelayMs).toBeGreaterThanOrEqual(BEAT2_HAZARD_DELAY_MS);
+      expect(getAiSequenceHoldRemainingMs()).toBeGreaterThan(0);
+
+      // t = 0ms (Beat 1): score spotlight is live, damage bolt & Grip hit are waiting for Beat 2
+      const flights = readHook(() => useCardFlights());
+      expect(flights.some(f => f.kind === 'score' && f.cardCode === FUJII)).toBe(true);
+      const dmgDiscard = flights.find(f => f.kind === 'trash' && f.badge === 'Damage');
+      expect(dmgDiscard?.delayMs ?? 0).toBeGreaterThanOrEqual(BEAT2_HAZARD_DELAY_MS + 450);
+      expect(readHook(() => useDamageBolts())).toHaveLength(0);
+      expect(readHook(() => useHandHit('runner'))).toBe(0);
+      expect(readHook(() => useStatCallout('runner-hand'))).toBeNull();
+
+      // Advance to Beat 2 launch (700ms): damage bolt fires, Grip hasn't impacted yet
+      vi.advanceTimersByTime(BEAT2_HAZARD_DELAY_MS);
+      expect(readHook(() => useDamageBolts())).toHaveLength(1);
+      expect(readHook(() => useHandHit('runner'))).toBe(0);
+
+      // Advance to Beat 2 Grip impact (+480ms for packets): Grip shakes + −2 DMG callout pops
+      vi.advanceTimersByTime(480);
+      expect(readHook(() => useHandHit('runner'))).toBeGreaterThan(0);
+      expect(readHook(() => useStatCallout('runner-hand'))).toMatchObject({ label: '−2 DMG', tone: 'damage' });
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+      vi.useRealTimers();
+    }
+  });
+
+  it('19. Game Over holds Beat 3 for flatline & 7th-point wins, skips cleanly, and stays instant on concede', () => {
+    const FUJII = '34040';
+    vi.useFakeTimers();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    try {
+      // A. Fujii -> Flatline: holds GameOverModal, fires crimson vignette at Beat 2 impact, reveals at Beat 3
+      const sFlat = newGame();
+      sFlat.turnNumber = 4;
+      sFlat.runner.grip = sFlat.runner.grip.slice(0, 1);
+      const fujiiId = installCorpForTest(sFlat, FUJII, 'remote-1', false);
+      const fujiiCard = sFlat.corp.servers['remote-1'].root.find(c => c.instanceId === fujiiId)!;
+      fujiiCard.advancementCounters = 3;
+      const prevFlat = structuredClone(sFlat);
+
+      sFlat.corp.servers['remote-1'].root = [];
+      sFlat.corp.scoreArea.push(fujiiCard);
+      sFlat.corp.score += 2;
+      dealDamage(sFlat, 'net', 2, true, { source: fujiiCard });
+
+      const flatFx = emitTableFx(prevFlat, sFlat, 'corp');
+      expect(flatFx.gameOverHoldMs).toBeGreaterThan(BEAT2_HAZARD_DELAY_MS + 600);
+      let revealed = 0;
+      onGameOverReveal(() => {
+        revealed += 1;
+      });
+
+      let finale = readHook(() => useGameOverFinale());
+      expect(finale.holding).toBe(true);
+      expect(finale.finalPlay).toMatchObject({
+        cardCode: FUJII,
+        badge: 'FLATLINE',
+        headline: 'Fujii Asset Retrieval',
+        tone: 'damage',
+      });
+      expect(finale.finalPlay?.detail).toContain('2 net damage');
+      expect(readHook(() => useFlatlineVignette())).toBe(0);
+      expect(revealed).toBe(0);
+
+      // Crimson vignette triggers right on Beat 2 Grip impact
+      vi.advanceTimersByTime(BEAT2_HAZARD_DELAY_MS + 480);
+      expect(readHook(() => useFlatlineVignette())).toBeGreaterThan(0);
+      expect(readHook(() => useGameOverFinale()).holding).toBe(true);
+
+      // Beat 3 completes -> GameOverModal releases and reveal callback fires
+      vi.advanceTimersByTime(flatFx.gameOverHoldMs);
+      finale = readHook(() => useGameOverFinale());
+      expect(finale.holding).toBe(false);
+      expect(finale.finalPlay?.cardCode).toBe(FUJII);
+      expect(revealed).toBe(1);
+
+      // B. 7th Agenda Point win + click/Space skip releases immediately
+      clearTableFx();
+      const sWin = newGame();
+      sWin.turnNumber = 5;
+      sWin.runner.score = 5;
+      const offId = installCorpForTest(sWin, OFFWORLD, 'remote-1', false);
+      const prevWin = structuredClone(sWin);
+      const [offCard] = sWin.corp.servers['remote-1'].root.splice(
+        sWin.corp.servers['remote-1'].root.findIndex(c => c.instanceId === offId),
+        1,
+      );
+      sWin.runner.scoreArea.push(offCard);
+      sWin.runner.score = 7;
+      sWin.winner = 'runner';
+      sWin.winReason = 'Runner scored 7 agenda points!';
+
+      const winFx = emitTableFx(prevWin, sWin, 'corp');
+      expect(winFx.gameOverHoldMs).toBeGreaterThan(1000);
+      let skippedReveal = 0;
+      onGameOverReveal(() => {
+        skippedReveal += 1;
+      });
+      expect(readHook(() => useGameOverFinale())).toMatchObject({
+        holding: true,
+        finalPlay: {
+          cardCode: OFFWORLD,
+          badge: 'STOLEN',
+          headline: 'Offworld Office',
+          tone: 'score',
+        },
+      });
+      skipGameOverHold();
+      expect(readHook(() => useGameOverFinale()).holding).toBe(false);
+      expect(skippedReveal).toBe(1);
+
+      // C. Concede stays instant (0ms hold, no Final Play card strip)
+      clearTableFx();
+      const sConc = newGame();
+      sConc.turnNumber = 3;
+      const prevConc = structuredClone(sConc);
+      executeAction(sConc, { type: 'CONCEDE', player: 'runner' });
+      const concFx = emitTableFx(prevConc, sConc, 'corp');
+      expect(concFx.gameOverHoldMs).toBe(0);
+      expect(readHook(() => useGameOverFinale())).toEqual({ holding: false, finalPlay: null });
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+      vi.useRealTimers();
+    }
+  });
+
+  it('20. GameOverModal renders the Final Play deciding-card strip cleanly', () => {
+    const html = renderToStaticMarkup(
+      <GameOverModal
+        winner="corp"
+        reason="Runner flatlined"
+        corpScore={6}
+        runnerScore={5}
+        turnNumber={7}
+        humanSide="runner"
+        finalPlay={{
+          cardCode: '34040',
+          cardTitle: 'Fujii Asset Retrieval',
+          badge: 'FLATLINE',
+          headline: 'Fujii Asset Retrieval',
+          detail: 'Dealt 2 net damage (1 card in Grip)',
+          tone: 'damage',
+        }}
+        onInspectCard={() => {}}
+        onDeckSelect={() => {}}
+        minimized={false}
+        onMinimizedChange={() => {}}
+      />,
+    );
+    expect(html).toContain('data-testid="game-over-final-play"');
+    expect(html).toContain('Fujii Asset Retrieval');
+    expect(html).toContain('FLATLINE');
+    expect(html).toContain('Dealt 2 net damage (1 card in Grip)');
   });
 });

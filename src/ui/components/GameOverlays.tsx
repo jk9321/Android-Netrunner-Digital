@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CardInstance, GameAction, SideCode, actingSide, findCardAnywhere, getCardDefinition } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import type { GameController } from '../useGameController';
 import { shouldReduceMotion } from '../animations';
+import { skipGameOverHold, useFlatlineVignette, useGameOverFinale } from '../tableFx';
 import { canActAs, canSeeCorpSecrets, canSeeRunnerSecrets } from '../viewer';
 import { AccessedPanel } from './AccessedPanel';
 import { CardArtImage } from './CardArtImage';
@@ -152,6 +154,36 @@ export function GameOverlays({
 
   const { corp, runner, activePlayer, winner, turnNumber } = gameState;
   const reduced = shouldReduceMotion();
+  const { holding: gameOverHolding, finalPlay } = useGameOverFinale();
+  const flatlineVignetteSeq = useFlatlineVignette();
+
+  // During the Game Over hold beat, let clicking anywhere or pressing Space/Escape reveal the modal immediately
+  // (after a brief grace period so the pointer event that triggered the winning action doesn't cancel the beat).
+  useEffect(() => {
+    if (!ended || !gameOverHolding) return;
+    let armed = false;
+    const armTimer = window.setTimeout(() => {
+      armed = true;
+    }, 180);
+    const onPointerDown = () => {
+      if (armed) skipGameOverHold();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!armed) return;
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        skipGameOverHold();
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(armTimer);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ended, gameOverHolding]);
+
   const visibleFates = hideAllFates
     ? []
     : hideScoredFates
@@ -276,7 +308,26 @@ export function GameOverlays({
         />
       )}
 
-      {ended && (
+      {flatlineVignetteSeq > 0 && !reduced && (
+        <div
+          key={`flatline-vignette-${flatlineVignetteSeq}`}
+          data-testid="flatline-vignette"
+          aria-hidden="true"
+          className="fixed inset-0 z-[55] pointer-events-none fx-flatline-vignette"
+        />
+      )}
+
+      {ended && gameOverHolding && (
+        <div
+          data-testid="game-over-skip-hint"
+          role="status"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[68] px-3 py-1 rounded-full bg-slate-950/90 border border-slate-700/80 text-[11px] font-mono text-slate-300 shadow-lg pointer-events-none select-none"
+        >
+          Click or press Space to skip to result
+        </div>
+      )}
+
+      {ended && !gameOverHolding && (
         <GameOverModal
           winner={winner ?? null}
           reason={winReason}
@@ -284,6 +335,8 @@ export function GameOverlays({
           runnerScore={runner.score}
           turnNumber={turnNumber}
           humanSide={humanSide}
+          finalPlay={finalPlay}
+          onInspectCard={onInspectCard}
           onRematch={onRematch}
           onSwapSides={onSwapSides}
           onDeckSelect={onNewGame}

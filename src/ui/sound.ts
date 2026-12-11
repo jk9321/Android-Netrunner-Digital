@@ -652,6 +652,16 @@ function play(sound: Sound, advanceLevel = 1) {
   }
 }
 
+/** Action sound ignoring game-over short-circuit (used for Beat 1 when Beat 3 win/loss fanfare is held). */
+export function actionSoundFor(prev: GameState, next: GameState): Sound | null {
+  if (next === prev) return null;
+  for (const [sound, happened] of RULES) {
+    if (!happened(prev, next)) continue;
+    return sound;
+  }
+  return actionActor(prev, next) === 'corp' ? 'corp_click' : 'click';
+}
+
 /**
  * The sound for an action that turned `prev` into `next` (exported for tests).
  * `listener` is the side hearing it: when that side has just lost, the end of
@@ -677,16 +687,84 @@ export function soundFor(prev: GameState, next: GameState, listener: SideCode | 
     }
     return next.winner === 'runner' ? 'runner_win' : 'corp_win';
   }
-  for (const [sound, happened] of RULES) {
-    if (!happened(prev, next)) continue;
-
-    return sound;
-  }
-  return actionActor(prev, next) === 'corp' ? 'corp_click' : 'click';
+  return actionSoundFor(prev, next);
 }
 
-export function playForAction(prev: GameState, next: GameState, listener: SideCode | null = null): void {
+export interface ActionSoundChoreography {
+  beat2Sound?: 'damage' | 'tag' | null;
+  beat2SoundDelayMs?: number;
+  gameOverHoldMs?: number;
+  onGameOverReveal?: (cb: () => void) => () => void;
+}
+
+const scheduledSoundTimers = new Set<ReturnType<typeof setTimeout>>();
+let cancelPendingGameOverReveal: (() => void) | null = null;
+
+export function cancelScheduledSounds(): void {
+  for (const t of scheduledSoundTimers) clearTimeout(t);
+  scheduledSoundTimers.clear();
+  cancelPendingGameOverReveal?.();
+  cancelPendingGameOverReveal = null;
+}
+
+function scheduleSound(ms: number, sound: Sound): void {
+  const t = setTimeout(() => {
+    scheduledSoundTimers.delete(t);
+    if (soundEnabled()) play(sound, 1);
+  }, ms);
+  scheduledSoundTimers.add(t);
+}
+
+export function playForAction(
+  prev: GameState,
+  next: GameState,
+  listener: SideCode | null = null,
+  choreography?: ActionSoundChoreography,
+): void {
   if (!soundEnabled()) return;
+  const gameEnded = !prev.winner && !!next.winner;
+  const holdMs = choreography?.gameOverHoldMs ?? 0;
+  const beat2 = choreography?.beat2Sound ?? null;
+  const beat2Delay = choreography?.beat2SoundDelayMs ?? 0;
+
+  if (gameEnded && holdMs > 0) {
+    // Beat 1: play the triggering action's sound (skip duplicating Beat 2 if Beat 2 handles damage/tag)
+    const beat1 = actionSoundFor(prev, next);
+    if (beat1 && !(beat2 && beat2Delay > 0 && beat1 === beat2)) {
+      play(beat1, beat1 === 'corp_advance' ? advancedCounterLevel(prev, next) : 1);
+    } else if (beat1 && beat2 && beat2Delay > 0 && beat1 === beat2) {
+      // Played operation/event that deals damage or tags: soft click on Beat 1, impact on Beat 2
+      play(actionActor(prev, next) === 'corp' ? 'corp_click' : 'click', 1);
+    }
+    if (beat2 && beat2Delay > 0) {
+      scheduleSound(beat2Delay, beat2);
+    }
+    // Beat 3: play the victory/defeat fanfare right as GameOverModal reveals (or on skip)
+    const finaleSound = soundFor(prev, next, listener);
+    if (finaleSound) {
+      cancelPendingGameOverReveal?.();
+      cancelPendingGameOverReveal = null;
+      if (choreography?.onGameOverReveal) {
+        cancelPendingGameOverReveal = choreography.onGameOverReveal(() => {
+          cancelPendingGameOverReveal = null;
+          if (soundEnabled()) play(finaleSound, 1);
+        });
+      } else {
+        scheduleSound(holdMs, finaleSound);
+      }
+    }
+    return;
+  }
+
   const sound = soundFor(prev, next, listener);
+  if (sound && beat2 && beat2Delay > 0 && sound === beat2) {
+    // Spotlight play (e.g. Neural EMP): soft click on Beat 1, damage/tag SFX on Beat 2 impact
+    play(actionActor(prev, next) === 'corp' ? 'corp_click' : 'click', 1);
+    scheduleSound(beat2Delay, beat2);
+    return;
+  }
   if (sound) play(sound, sound === 'corp_advance' ? advancedCounterLevel(prev, next) : 1);
+  if (beat2 && beat2Delay > 0 && sound !== beat2) {
+    scheduleSound(beat2Delay, beat2);
+  }
 }
