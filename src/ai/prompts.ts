@@ -13,7 +13,7 @@ import { availableCredits, rezCost, RunFlag, runFlag } from '../core/engine/card
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
 import { frameChecks, frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
-import { handByCard, heldWorth, ownHandValue, withKnownCards } from './handValues';
+import { handByCard, heldWorth, ownHandValue, playedWorth, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP, activeCards } from '../core/engine/triggers';
 import { corpInstallCost } from '../core/engine/actions/install';
@@ -795,21 +795,32 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     installPlayStats.folded += plays.copyOf.size;
   }
   const scores = new Map<number, number>();
-  for (const i of plays ? plays.unique : options.keys()) {
+  const scored = (i: number): number => {
+    let score = scores.get(i);
+    if (score === undefined) scores.set(i, (score = scoreOf(options[i])));
+    return score;
+  };
+  // A pick with trash answers: stage 1, then the plays of the card stage 1 scores best (installStages)
+  const stages = plays ? installStages(state, options, plays, scored) : null;
+  if (stages) {
+    if (installPlayStats.on) installPlayStats.staged += plays!.unique.length - stages.length;
+    if (frameChecks.on && stages.some(i => !plays!.unique.includes(i))) throw new Error('R-272b: a staged answer is not one of the distinct plays');
+  }
+  for (const i of stages ?? (plays ? plays.unique : options.keys())) {
     const action = options[i];
-    const score = scoreOf(action);
+    const score = scored(i);
     if (Number.isNaN(score)) continue;
-    if (plays && frameChecks.on) scores.set(i, score);
     if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best)))) {
       bestScore = score;
       best = action;
     }
   }
-  // The on-hit audit (tests and fuzzer, frameChecks): every collapsed copy scores as the play it was folded into
+  // The on-hit audit (tests and fuzzer, frameChecks): every collapsed copy scores as the play it was folded into, up
+  // to float rounding (sums over the stack run in its order, so alike copies in other places can differ in the last bits)
   if (plays && frameChecks.on) {
     plays.copyOf.forEach((kept, i) => {
-      const [mine, theirs] = [scoreOf(options[i]), scores.get(kept) ?? NaN];
-      if (!(mine === theirs || (Number.isNaN(mine) && Number.isNaN(theirs)))) {
+      const [mine, theirs] = [scoreOf(options[i]), scored(kept)];
+      if (!(Math.abs(mine - theirs) <= 1e-9 * Math.max(1, Math.abs(theirs)) || (Number.isNaN(mine) && Number.isNaN(theirs)))) {
         throw new Error(`R-272b: install answer ${JSON.stringify(options[i])} scores ${mine}, the play it was folded into ${theirs}`);
       }
     });
@@ -825,9 +836,10 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
  * set aside stay apart (a grip copy can differ in what the hand's pricing knows of it). Folding is exact: the scorer
  * reads no stack order (RULE-HIDDEN-INFO) and the copies are alike, so a copy scores as its play (the on-hit audit in
  * scoredAnswer checks it). `unique`: the first answer of each play, in the list's order (so ties keep today's pick);
- * `copyOf`: each folded answer's index, to the index of the answer it was folded into. Null for any other prompt.
+ * `copyOf`: each folded answer's index, to the index of the answer it was folded into; `card` and `trash`: each
+ * answer's card part and trash part of its play key ('' for none). Null for any other prompt.
  */
-export function installPlays(state: GameState, side: SideCode, prompt: Prompt, options: GameAction[]): { unique: number[]; copyOf: Map<number, number> } | null {
+export function installPlays(state: GameState, side: SideCode, prompt: Prompt, options: GameAction[]): { unique: number[]; copyOf: Map<number, number>; card: string[]; trash: string[] } | null {
   if (side !== 'runner' || prompt.kind !== 'effect_cards' || !prompt.source.data?.install) return null;
   const { stack, heap } = state.runner;
   const cardKey = (id: string): string => {
@@ -835,21 +847,88 @@ export function installPlays(state: GameState, side: SideCode, prompt: Prompt, o
     const card = zone?.find(c => c.instanceId === id);
     return card ? `${zone === stack ? 'stack' : 'heap'}:${JSON.stringify({ ...card, instanceId: undefined })}` : id;
   };
+  const parts = options.map(a =>
+    a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards'
+      ? { card: a.choice.cardInstanceIds.map(cardKey).sort().join('|'), trash: [...(a.choice.trashFirst ?? [])].sort().join(',') }
+      : { card: JSON.stringify(a), trash: '' }
+  );
   const first = new Map<string, number>();
   const unique: number[] = [];
   const copyOf = new Map<number, number>();
-  options.forEach((a, i) => {
-    const key =
-      a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards'
-        ? JSON.stringify([a.choice.cardInstanceIds.map(cardKey).sort(), [...(a.choice.trashFirst ?? [])].sort()])
-        : JSON.stringify(a);
+  parts.forEach(({ card, trash }, i) => {
+    const key = `${card}#${trash}`;
     const kept = first.get(key);
     if (kept === undefined) {
       first.set(key, i);
       unique.push(i);
     } else copyOf.set(i, kept);
   });
-  return { unique, copyOf };
+  return { unique, copyOf, card: parts.map(p => p.card), trash: parts.map(p => p.trash) };
+}
+
+/**
+ * R-272b, a look-ahead install pick with trash answers (Muse with the memory full) in two stages, R-D's ruling (a)
+ * (runner-rework/r272b/ruling-step0.md): stage 1 scores in full, among the distinct plays, every decline, for each card
+ * the play whose trash the filter (installFilter) rates best, and for each trash set the card the filter rates best;
+ * stage 2 adds every play of the card whose stage 1 play scored best. The answer is the best full score among them
+ * (scoredAnswer, in the list's order). The filter only chooses which plays are scored, never a score. Null (every
+ * play scored) when no play trashes first. Step 0 (r272b/step0.md, 12 deals): the full pick in the set 99.6% of the
+ * time, a miss 0.76 credits on average.
+ */
+function installStages(state: GameState, options: GameAction[], plays: NonNullable<ReturnType<typeof installPlays>>, scored: (i: number) => number): number[] | null {
+  if (!plays.unique.some(i => plays.trash[i])) return null;
+  const rated = new Map(plays.unique.map(i => [i, installFilter(state, options[i])]));
+  const best = (list: number[]) => list.reduce((b, i) => (rated.get(i)! > rated.get(b)! ? i : b));
+  const byCard = new Map<string, number[]>();
+  const byTrash = new Map<string, number[]>();
+  const stage1 = new Set<number>();
+  for (const i of plays.unique) {
+    if (!plays.card[i]) {
+      stage1.add(i);
+      continue;
+    }
+    byCard.set(plays.card[i], [...(byCard.get(plays.card[i]) ?? []), i]);
+    byTrash.set(plays.trash[i], [...(byTrash.get(plays.trash[i]) ?? []), i]);
+  }
+  for (const list of [...byCard.values(), ...byTrash.values()]) stage1.add(best(list));
+  let top: { card: string; score: number } | null = null;
+  for (const i of [...stage1].sort((a, b) => a - b)) {
+    const score = scored(i);
+    if (plays.card[i] && !Number.isNaN(score) && (!top || score > top.score)) top = { card: plays.card[i], score };
+  }
+  for (const i of top ? byCard.get(top.card)! : []) stage1.add(i);
+  return [...stage1].sort((a, b) => a - b);
+}
+
+/**
+ * R-272b's FILTER of a Runner install answer, never a worth (R-D ruling (d)): it only chooses which look-ahead plays the
+ * full scorer sees (installStages). What the board gains by the played-worth owner (handValues.ts playedWorth): the
+ * card on the board with the trashed programs gone, with the click playedWorth charges given back (an effect's install
+ * takes none), less each trashed program's playedWorth on the board without it with its printed cost and that click
+ * given back (what it adds). No other reader may use it as a price (docs/ai-priced-quantities.md, V3's readers).
+ */
+function installFilter(state: GameState, action: GameAction): number {
+  if (action.type !== 'RESOLVE_PROMPT' || action.choice.kind !== 'effect_cards') return 0;
+  const card = action.choice.cardInstanceIds[0] ? findCardAnywhere(state, action.choice.cardInstanceIds[0]) : undefined;
+  if (!card) return 0;
+  const click = P(K.click);
+  // The board with these programs gone (cards hosted on them with them) and the installed card out of its zone (a card
+  // still in the stack would be priced inside the deck's average it feeds: a value loop)
+  const without = (gone: string[], moving?: string): GameState => {
+    const g = new Set(gone);
+    const r = state.runner;
+    const out = (cs: CardInstance[]) => (moving ? cs.filter(c => c.instanceId !== moving) : cs);
+    return {
+      ...state,
+      runner: { ...r, grip: out(r.grip), stack: out(r.stack), heap: out(r.heap), rig: { ...r.rig, programs: r.rig.programs.filter(c => !g.has(c.instanceId) && !(c.hostedOnId && g.has(c.hostedOnId))) } },
+    };
+  };
+  const trash = action.choice.trashFirst ?? [];
+  const lost = trash.reduce((n, id) => {
+    const program = state.runner.rig.programs.find(c => c.instanceId === id);
+    return program ? n + playedWorth(without([id]), program) + (cardDef(program).cost ?? 0) + click : n;
+  }, 0);
+  return playedWorth(without(trash, card.instanceId), card) + click - lost;
 }
 
 /**
