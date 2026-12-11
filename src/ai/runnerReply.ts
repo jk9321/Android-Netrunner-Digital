@@ -31,16 +31,20 @@ setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ pl
  * random seed for the rest of the turn.
  */
 export const REPLY = {
-  /** Runner turns played out per candidate. */
+  /**
+   * Runner turns a line plays where the decision's budget is uniform (replyBudget: a batch's REPLY_SAMPLES, which sets
+   * `top` null) and where a caller asks a reply with no range.
+   */
   samples: 2,
   /** Steps in one Runner turn (a safety net). */
   maxSteps: 300,
   /**
-   * Batch-only switch (level-up step 1 milestone 4a, measurement): the top(k, extra) allocation (topBudget) instead of
-   * `samples` on every line. Set by scripts/reply-env.ts from REPLY_POLICY; null in play (Jeff's rule: reply samples
-   * stay 2). Removed when Jeff picks a policy from the keep pairs: it becomes the default budget, or is dropped.
+   * The Corp decision's reply budget (topBudget): 1 sample on every replied line, then `extra` more on the `k` best by
+   * that sample, the pick among those k (Jeff 12-11, level-up 4a: top 3 + 3 measured +2.8 ± 1.2 Corp win points for
+   * +28% Corp think time against 2 a line; netrunner-ai/levelup-step1/reply-alloc/results.md). Null: uniform `samples`
+   * a line. Batches set it from REPLY_POLICY / REPLY_SAMPLES (scripts/reply-env.ts).
    */
-  policy: null as ReplyPolicy | null,
+  top: { k: 3, extra: 3 } as ReplyPolicy | null,
 };
 
 /** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample. */
@@ -95,9 +99,9 @@ export interface ReplyBudget {
 }
 
 /**
- * Today's budget (Jeff's rule: 2 a line until the level-ups): every line `perLine`
- * samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame: REPLY.samples
- * (set at run time by the batch switch REPLY_SAMPLES, scripts/reply-env.ts), THINK.samples under plan.oracle.think.
+ * The uniform budget (the Corp's default until 12-11; now plan.oracle.think's and a batch's REPLY_SAMPLES): every line
+ * `perLine` samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame:
+ * REPLY.samples, THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
  * in, every line plays sample 1, then sample 2, and so on (a sample's deal is keyed by its index alone, dealFor, so the
  * order changes no value). The work cap `cap` (turnPlanner.ts PLANNER.workCap.corp) is its `over`.
@@ -131,7 +135,7 @@ export function topLines(lines: readonly ReplyLine[], k: number): number[] {
  * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
  * them, and the pick is among those k only (`pickable`): a line left on 1 sample would otherwise win on a lucky draw.
  * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). Under plan.oracle.think the
- * decision keeps THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
+ * decision plays THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
  */
 export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp): ReplyBudget {
   return {
@@ -149,9 +153,9 @@ export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp):
   };
 }
 
-/** The budget a Corp planner decision builds (in its frame): topBudget under the batch switch REPLY.policy (not under plan.oracle.think), else today's. */
+/** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
 export function decisionBudget(): ReplyBudget {
-  const p = REPLY.policy;
+  const p = REPLY.top;
   return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
 }
 

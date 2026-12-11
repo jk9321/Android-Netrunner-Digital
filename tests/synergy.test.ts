@@ -9,6 +9,7 @@ import { revealInHand } from '../src/core/engine/helpers';
 import { isTrap, serverValue, trapOdds } from '../src/ai/runs';
 import { answerPrompt, untaianPick } from '../src/ai/prompts';
 import { taoSwap } from '../src/ai/cards/systemGateway';
+import { REPLY } from '../src/ai/runnerReply';
 
 describe('synergy tags', () => {
   it("cover every card (a `synergy` on each card in its set's file in src/ai/cards/)", () => {
@@ -309,8 +310,17 @@ describe('identity plans', () => {
     remote(s, 'remote-8', [], [createCardInstance(s, '30072')]);
     s.corp.clicks = 1;
     s.corp.credits = 6;
-    expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, faceUp: true });
-  });
+    // A close call against a click to draw (faceup -3.1 vs draw -2.6 on 4 samples): play's top 3 + 3 reply budget draws,
+    // 2 and 8 samples a line install. The pin is the faceup line's value, so it reads it on 8 uniform samples (less reply noise)
+    const was = { top: REPLY.top, samples: REPLY.samples };
+    try {
+      REPLY.top = null;
+      REPLY.samples = 8;
+      expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, faceUp: true });
+    } finally {
+      Object.assign(REPLY, was);
+    }
+  }, 60000);
 
   it('BANGUN: the Runner reads a faceup agenda', () => {
     const s = structuredClone(newGame());

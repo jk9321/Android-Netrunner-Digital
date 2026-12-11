@@ -48,10 +48,11 @@ describe('spec-search S1 continuation audit', () => {
     const row = rows[0];
     expect(row.candidates.length).toBeGreaterThan(1);
     for (const c of row.candidates) expect(c.lines.map(l => l.mode)).toEqual(['rule', 'hold', 'finish']);
-    // The pick is the best rule line
+    // The pick is a rule line's value, and no rule line beats it but a line the reply budget left out of the pick (the
+    // top 3 + 3 budget picks among its 3 leaders by sample 0; a line on its 1 sample may score higher: ReplyBudget.pickable)
     const rules = row.candidates.map(c => c.lines[0].value ?? -Infinity);
-    expect(row.chosen).toBeCloseTo(Math.max(...rules), 1);
     expect(row.chosen).toBeCloseTo(rules[row.pick], 5);
+    expect(rules.filter(v => v > row.chosen + 1e-9).length).toBeLessThanOrEqual(Math.max(0, rules.length - 3));
     // The noise floor: each live rule line re-scored on two fresh reply deals
     expect(row.candidates.some(c => c.resample !== null)).toBe(true);
   }, 120000);

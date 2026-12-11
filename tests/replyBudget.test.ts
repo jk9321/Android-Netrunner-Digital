@@ -12,15 +12,15 @@ import { inDecision } from './helpers/pricing';
 
 /**
  * Untangle U1d (brief netrunner-ai/untangle/briefs/u1d-reply-budget.md rev 1, items 2 and 4, bar 3): the reply budget is
- * the one owner of the samples the Corp planner's lines get. Today's policy: one round, every line from sample 0, the
+ * the one owner of the samples the Corp planner's lines get. The uniform budget: one round, every line from sample 0, the
  * per-line count read when the decision builds it (REPLY.samples, set at run time by the batch switch REPLY_SAMPLES;
- * THINK.samples under plan.oracle.think).
+ * THINK.samples under plan.oracle.think). Play's budget since 12-11 is top 3 + 3 (REPLY.top, level-up 4a).
  */
 
-const saved = { samples: REPLY.samples, policy: REPLY.policy, think: THINK.samples, oracle: structuredClone(tuning.plan.oracle) };
+const saved = { samples: REPLY.samples, top: REPLY.top, think: THINK.samples, oracle: structuredClone(tuning.plan.oracle) };
 afterEach(() => {
   REPLY.samples = saved.samples;
-  REPLY.policy = saved.policy;
+  REPLY.top = saved.top;
   THINK.samples = saved.think;
   tuning.plan.oracle = structuredClone(saved.oracle);
 });
@@ -71,7 +71,7 @@ function corpDecision() {
 }
 
 describe('the reply budget (untangle U1d)', () => {
-  it("today's policy, sample-major (U1w): sample 0 of each line as it comes, then sample 1 of every line, then done", () => {
+  it("the uniform budget, sample-major (U1w): sample 0 of each line as it comes, then sample 1 of every line, then done", () => {
     const b = replyBudget(2);
     const lines = [line(), line(), line()];
     // Asked as each line is played: the new line's sample 0 only, nothing more while lines may come
@@ -88,7 +88,8 @@ describe('the reply budget (untangle U1d)', () => {
     expect(replyBudget(2, 100).over!(100)).toBe(true);
   });
 
-  it('bar 3: a REPLY.samples changed after import changes the samples every planner line plays (think off)', () => {
+  it('bar 3: with the uniform budget (REPLY.top null), a REPLY.samples changed after import changes the samples every planner line plays (think off)', () => {
+    REPLY.top = null;
     const { plan } = corpDecision();
     const two = perLine(plan());
     expect(two.length).toBeGreaterThan(1);
@@ -238,6 +239,32 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
     expect(acc.map(l => l.n)).toEqual([2, 2, 1, 1, 1]);
   });
 
+  it("play's default (REPLY.top, top 3 + 3): the 3 lines best by sample 0 play 4 samples, every other line 1", () => {
+    expect(REPLY.top).toEqual({ k: 3, extra: 3 });
+    const s: GameState = structuredClone(newGame(1));
+    s.corp.clicks = 3;
+    const rollout = new HeuristicCorpAI({ planner: false });
+    const order = new Map<GameState, number>();
+    const n: number[] = [];
+    const ai: PlannerAI = {
+      rank: x => rollout.rankMainActions(x),
+      answer: x => rollout.chooseAction(x),
+      // Sample 0 rises by line order, so the last 3 lines are the top
+      reply: (st, _leaf, call?: ReplyCall) => {
+        if (!order.has(st)) order.set(st, order.size);
+        const i = order.get(st)!;
+        const { from, count } = call!.range!;
+        n[i] = (n[i] ?? 0) + count;
+        const values = Array.from({ length: count }, (_, k) => (from + k === 0 ? i : 0));
+        return { mean: 0, values, work: 0 };
+      },
+    };
+    const ranked = inDecision(s, 'corp', () => rollout.rankMainActions(s));
+    inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory: { line: [] } }));
+    expect(n.length).toBeGreaterThan(3);
+    expect(n).toEqual(n.map((_, i) => (i >= n.length - 3 ? 4 : 1)));
+  }, 60000);
+
   it('planner pin: a 1-sample line outside the top 3 is never the pick, though its mean is the highest', () => {
     const s: GameState = structuredClone(newGame(1));
     s.corp.clicks = 3;
@@ -266,7 +293,7 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
       });
       return { pick, ...seen };
     };
-    REPLY.policy = { k: 3, extra: 1 };
+    REPLY.top = { k: 3, extra: 1 };
     const top = decide();
     expect(order.size).toBeGreaterThan(3);
     const best = Math.max(...top.values);
@@ -274,8 +301,8 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
     // The highest value is a lone sample-0 line outside the top 3; the pick is the best of the top 3 (line 0: (10 - 20) / 2)
     expect(best).toBeGreaterThan(picked);
     expect(picked).toBeLessThan(0);
-    // Today's budget on the same stub picks over every line
-    REPLY.policy = null;
+    // The uniform budget on the same stub picks over every line
+    REPLY.top = null;
     const today = decide();
     expect(today.values[today.actions.indexOf(today.pick as GameAction)]).toBe(Math.max(...today.values));
   }, 60000);
