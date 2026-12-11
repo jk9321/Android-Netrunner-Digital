@@ -4,13 +4,14 @@ import { cardDef } from '../cards';
 import { getCardScript } from '../scripts';
 import { addLog } from './log';
 import { trashInstalledRunnerCard } from './damage';
-import { fireTrigger } from './triggers';
+import { activeCards, fireTrigger } from './triggers';
+import { whenSettled } from './cardEffects';
 import { findCardAnywhere } from './helpers';
 import { activeIceScript } from './lostAbilities';
 import { pushPrompt } from './prompts';
 import { closeRunWindows } from './priority';
 import { clearRunFlag, EncounterFlag, encounterFlag, RunFlag, runFlagOf } from './flags';
-import { withSource } from './signals';
+import { currentSource, resolveFrom, withSource } from './signals';
 
 /** The step of the engine's Shred question to the Corp (asked as the run would end); Shred's script answers it. */
 export const SHRED_STEP = 'shred';
@@ -29,6 +30,8 @@ export function endRun(state: GameState): void {
   }
   state.activeRun = null;
   closeRunWindows(state);
+  // outsideRun: a run active once this one's reactions settle is the event's own next run (Trick Shot's remote run)
+  if (run.finishesEvent) whenSettled(state, { type: 'event_finished', cardId: run.finishesEvent, outsideRun: true });
   state.phase = state.activePlayer === 'corp' ? 'corp_turn' : 'runner_turn';
   if (run.accessOnly) return; // Detente: accessing outside a run
   // The encounter in progress ends with the run (Knowledge Seeker)
@@ -36,7 +39,7 @@ export function endRun(state: GameState): void {
   if (encountered?.isRezzed) withSource(encountered, () => activeIceScript(state, encountered)?.onEncounterEnds?.({ state, card: encountered, side: 'corp' })); // Hush (9.1.9a)
   for (const source of run.runEffects) {
     const card = findCardAnywhere(state, source.instanceId);
-    if (card) withSource(card, () => getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run));
+    if (card) resolveFrom(state, card, () => getCardScript(source.cardCode)?.onRunEnds?.({ state, card, side: 'runner' }, run));
   }
   const persistent = run.persistentIds.flatMap(id => findCardAnywhere(state, id) ?? []);
   fireTrigger(
@@ -91,7 +94,43 @@ export function endTheRun(state: GameState): void {
     }
     return;
   }
+  // Lucky Charm: an interrupt that may prevent a Corp card ability from ending the run
+  const by = currentSource();
+  const preventer = by && cardDef(by).side_code === 'corp' ? activeCards(state, 'runner').find(c => getCardScript(c.cardCode)?.preventsEndRun?.(state, c)) : undefined;
+  if (preventer) {
+    pushPrompt(state, {
+      kind: 'effect_choice',
+      side: 'runner',
+      message: `${cardDef(by!).title} would end the run. Use ${cardDef(preventer).title} to prevent it?`,
+      options: [
+        { id: 'yes', label: `Prevent it (${cardDef(preventer).title})` },
+        { id: 'no', label: 'Let the run end' },
+      ],
+      source: { cardCode: preventer.cardCode, instanceId: preventer.instanceId, step: PREVENT_END_RUN_STEP },
+    });
+    return;
+  }
+  runEndedByCorp(state);
+}
+
+/** The step of the engine's "prevent the run from ending?" question to the Runner; the preventing card's script answers it (Lucky Charm). */
+export const PREVENT_END_RUN_STEP = 'prevent-end-run';
+
+/** The run ends because the Corp ended it (after any prevention was declined). */
+export function runEndedByCorp(state: GameState): void {
+  const run = state.activeRun;
+  if (!run) return;
   addLog(state, 'corp', 'The run was ended.');
   emitSignal(state, { type: 'run_end', server: run.server, kind: 'etr' });
+  endRun(state);
+}
+
+/** The Runner jacks out because a card ability lets them (Project Yagi-Uda, Letheia Nisei, Flip Switch), in any phase of the run. */
+export function jackOutByEffect(state: GameState, sourceTitle: string): void {
+  const run = state.activeRun;
+  if (!run) return;
+  run.isJackedOut = true;
+  addLog(state, 'runner', `Runner jacked out (${sourceTitle}). Run ended unsuccessfully.`);
+  emitSignal(state, { type: 'run_end', server: run.server, kind: 'jack_out' });
   endRun(state);
 }

@@ -32,9 +32,37 @@ interactions (Nightmare Archive "as an agenda" is not a steal for Thule, Nanuq
 and Distributed Tracing; Shipment counters are not advancing for Issuaq; Anvil
 trashing Hostile Architecture or a card under Yakov).
 
+Midnight Sun (2026-12-07, `midnightSun.test.ts`, 84 tests on branch set-midnight-sun, 83 matched the engine):
+Esâ Afontov, Running Hot, Chastushka, Steelskin Scarring, Ghosttongue, Marrow, Begemot, Avgustina Ivanovskaya,
+Light the Fire!, Pinhole Threading, PAN-Weave, Virtuoso, Cat's Cradle, Cezve, Revolver, Backstitching, Deep Dive,
+Rigging Up, Hyperbaric, Propeller, Environmental Testing, Nyusha "Sable" Sintashta, Carpe Diem, Into the Depths,
+Endurance, The Twinning, Daeg, Midnight-3 Arcology, Blood in the Water, Regenesis, Azef Protocol, Backroom
+Machinations, Big Deal, Mitosis, Mutually Assured Destruction, Trust Operation, Bladderwort, Chekist Scion, Drago
+Ivanov, Vladisibirsk City Grid, Trieste Model Bioroids, Echo, Wave, Hákarl 1.0, Bathynomus, Ivik, Mestnichestvo,
+Envelopment, Stavka, Élivágar Bifurcation, Artificial Cryptocrash, Pravdivost Consulting, Vasilisa, Svyatogor
+Excavator.
+
+Downfall (2026-12-07, `downfall.test.ts`, 25 tests on branch set-downfall, all matched the engine): the builder's 22
+picks were all tested (44 tests); 19 that repeated `tests/downfallCorp|Runner.test.ts` were then dropped
+(`RULE-SET-STEP-3`). Kept: Trebuchet, Rime, Saisentan, Cold Site Server, Reduced Service, Letheia Nisei, SDS Drone
+Deployment, Divested Trust, Project Yagi-Uda, Complete Image, Game Over, Flip Switch, Lucky Charm, Always Have a
+Backup Plan, Whistleblower (with SDS), Climactic Showdown. Matched and dropped as duplicates: Red Level Clearance,
+Secure and Protect, MirrorMorph, Khusyuk, Utae, Pelangi.
+
+Uprising (2026-12-07, `uprising.test.ts`, 27 tests on branch set-uprising, all matched the engine): 41 written,
+14 that repeated `tests/uprisingCorp|Runner.test.ts` dropped. Kept: NEXT Activation Command, SYNC Rerouting, Argus
+Crackdown, NAPD Cordon, Hyoubu Precog Manifold, Konjin, Ganked!, Project Vacheron, Bellona, Megaprix Qualifier,
+Transport Monopoly, Winchester, Akhet, Scapenet, Cayambe Grid, Devil Charm, Cybertrooper Talut, DreamNet, Aniccam,
+Mantle with Penrose, Afterimage. Matched and dropped as duplicates: F2P, Týr, Gold Farmer, False Lead, Earth Station,
+Buffer Drive. Test mistake worth knowing: "cannot be declared successful" (Transport Monopoly) still breaches
+(rules 6.9.5, 6.8.4a).
+
+`drivers.ts` holds the turn, setup and action shortcuts shared by midnightSun and downfall.
+
 `it.fails` marks a test that pins a known engine bug: it passes while the bug
 is there. When the bug is fixed the test fails; change `it.fails` back to `it`.
-Known bugs: none open. Fixed 2026-11-08 (main 61abd52): Urtica Cipher did its
+Known bugs: Regenesis never sees Corp cards added to Archives this turn (TurnFlag.corpCardsArchived is
+undefined at runtime through a circular import; found 2026-12-07). Fixed 2026-11-08 (main 61abd52): Urtica Cipher did its
 damage when accessed in HQ or R&D (rules 9.3.2c), and "when you rez this ice
 during a run against this server" skipped free rezzes (rules 8.1.2b).
 

@@ -1,25 +1,16 @@
+import { signalReveal } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import {
-  addCounters,
-  counters,
-  drawForEffect,
-  flipIdentity,
-  removeCounters,
-  removeTags,
-  trashInstalledCard,
-  turnFlag,
-  TurnFlag,
-  useOncePerTurn,
-} from '../../../engine/cardEffects';
+import { addCounters, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { ids, installable, keywords, onceKey, type } from './helpers';
+import { noteArchived } from '../../../engine/helpers';
 
 // LEO Construction: Once per turn -> Trash 1 rezzed bioroid card in the root of or
 // protecting the attacked server: End the run.
@@ -112,8 +103,10 @@ const auCoFlow = prompts({
     const top = state.corp.rd.splice(0, 3);
     noteRdPrivate(state, top.length); // which one was trashed is not declared
     for (const card of top) {
-      if (card.instanceId === a.ids[0]) state.corp.archives.faceDown.push(card);
-      else state.corp.hq.push(card);
+      if (card.instanceId === a.ids[0]) {
+        state.corp.archives.faceDown.push(card);
+        noteArchived(state);
+      } else state.corp.hq.push(card);
     }
     addLog(state, 'corp', `Corp trashed 1 card and added ${top.length - 1} to HQ (AU Co.).`);
   }),
@@ -201,7 +194,11 @@ const synapseFlow = prompts({
   pick: cards((ctx, a) => {
     if (a.ids.length === 0) return;
     const card = ctx.state.corp.hq.find(c => c.instanceId === a.ids[0]);
-    if (card) addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
+    if (card) {
+      addLog(ctx.state, 'corp', `Corp revealed ${cardDef(card).title} (Synapse Global).`);
+      signalReveal(ctx.state, 'corp', [card]);
+      noteRevealed(ctx.state, 'corp', [card]);
+    }
     synapseFlow.corpInstall(ctx, a.ids[0], 'server', { ignoreCosts: true, revealed: true });
   }),
   server: choice<InstallData>((ctx, a, _d, source) => void installCorpChoice(ctx.state, source, a.raw, { ignoreCosts: true, revealed: true })),

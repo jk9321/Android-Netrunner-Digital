@@ -3,7 +3,7 @@ import { SideCode } from '../../types/card';
 import { GameState } from '../../types/state';
 import { cardDef } from '../../cards';
 import { addLog } from '../log';
-import { requireActionPhase, illegal } from '../helpers';
+import { requireActionPhase, illegal, noteArchived } from '../helpers';
 import { pushPrompt, sideName } from '../prompts';
 import { eachActiveCard, fireTrigger } from '../triggers';
 import { getCardScript } from '../../scripts';
@@ -38,6 +38,18 @@ export function endTurn(state: GameState, action: EndTurnAction): void {
   resumeTurn(state);
 }
 
+/**
+ * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit the moment
+ * the step's discards were made, before the abilities they trigger resolve (Steelskin Scarring "when trashed from your
+ * grip... draw 2"), the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still
+ * draw ("When a discard phase ends": The Class Act). Off in play; play never reads it.
+ */
+export const discardStepCheck: { on: boolean; last: { side: SideCode; hand: number; limit: number; skipped: boolean } | null } = { on: false, last: null };
+
+function noteDiscardStep(state: GameState, side: SideCode): void {
+  if (discardStepCheck.on) discardStepCheck.last = { side, hand: handSize(state, side), limit: maxHandSize(state, side), skipped: turnFlag(state, TurnFlag.skipDiscard) > 0 };
+}
+
 /** Carries the end of a turn or the Corp's draw forward until a prompt needs an answer. */
 export function resumeTurn(state: GameState): void {
   while (state.turnStep && state.pendingPrompts.length === 0 && !state.winner) {
@@ -58,7 +70,8 @@ export function resumeTurn(state: GameState): void {
           flatline(state);
           return;
         }
-        const excess = handSize(state, side) - Math.max(0, limit);
+        // Skipping the discard step (Midnight-3 Arcology) skips its hand-size check too (rules 5.5.4d)
+        const excess = turnFlag(state, TurnFlag.skipDiscard) ? 0 : handSize(state, side) - Math.max(0, limit);
         if (excess > 0) {
           step.stage = 'discarding';
           pushPrompt(state, {
@@ -69,6 +82,7 @@ export function resumeTurn(state: GameState): void {
           });
           return;
         }
+        noteDiscardStep(state, side);
         step.stage = 'discarded';
         break;
       }
@@ -92,7 +106,10 @@ export function resumeTurn(state: GameState): void {
 /** After the discard prompt is answered: the discard phase continues. */
 export function finishDiscard(state: GameState): void {
   const step = state.turnStep;
-  if (step?.kind === 'end_turn' && step.stage === 'discarding') step.stage = 'discarded';
+  if (step?.kind === 'end_turn' && step.stage === 'discarding') {
+    noteDiscardStep(state, step.side);
+    step.stage = 'discarded';
+  }
 }
 
 /** Allotted clicks active cards add for each of a side's turns (Basilar Synthgland 2KVJ; rules 1.11.2). */
@@ -195,6 +212,15 @@ for (const step of ['corp_discard', 'runner_discard'] as const) {
 }
 
 function continueCorpTurnStart(state: GameState): void {
+  // The active lockdown expires as the turn begins and is trashed before "when your turn begins" (rules 3.5.1c)
+  const lockdown = state.corp.lockdown;
+  if (lockdown) {
+    delete state.corp.lockdown;
+    delete lockdown.chosenServerId;
+    state.corp.archives.faceUp.push(lockdown);
+    noteArchived(state);
+    addLog(state, 'corp', `${cardDef(lockdown).title} (lockdown) was trashed.`);
+  }
   refillRecurringCredits(state, 'corp');
   fireTrigger(state, { type: 'turn_begins', side: 'corp' });
   if (state.winner) return;

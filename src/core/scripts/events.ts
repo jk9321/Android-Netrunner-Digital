@@ -1,13 +1,14 @@
-import { shuffleRunnerStack } from '../engine/signals';
+import { shuffleRunnerStack, signalReveal } from '../engine/signals';
 import { cardDef } from '../cards';
 import { addLog } from '../engine/log';
-import { drawCards, fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
+import { fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
 import { CardScript, EffectContext } from './types';
 import { runBlocked, startRun } from '../engine/actions/run';
 import { runnerInstallCost } from '../engine/actions/install';
-import { drawForEffect } from '../engine/cardEffects';
+import { drawCardsAndNotify, drawForEffect } from '../engine/cardEffects';
 import { gainCredits, installRunnerTrashing, installableRunnerCards, loseClickIfAny } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, InstallData, prompts } from './steps';
+import { runSource } from './cardHelpers';
 
 /** Runner events from System Gateway. */
 
@@ -31,7 +32,7 @@ const creativeCommission: CardScript = {
 // VRcation: Draw 4 cards. If you have any click remaining, lose click.
 const vrcation: CardScript = {
   onPlay: ({ state }) => {
-    const drawn = drawCards(state, 'runner', 4);
+    const drawn = drawCardsAndNotify(state, 'runner', 4);
     loseClickIfAny(state, 'runner');
     addLog(state, 'runner', `Runner drew ${drawn} card(s).`);
   },
@@ -45,7 +46,7 @@ const wildcatFlow = prompts({
       gainCredits(state, 'runner', 6);
       addLog(state, 'runner', 'Corp chose: Runner gains 6 [credit].');
     } else {
-      const drawn = drawCards(state, 'runner', 4);
+      const drawn = drawCardsAndNotify(state, 'runner', 4);
       addLog(state, 'runner', `Corp chose: Runner draws ${drawn} card(s).`);
     }
   }),
@@ -88,6 +89,7 @@ const mutualFavorFlow = prompts({
     shuffleRunnerStack(state);
     setAside(state, card, 'stack');
     addLog(state, 'runner', `Runner revealed ${cardDef(card).title} and shuffled their Stack.`);
+    signalReveal(state, 'runner', [card]);
 
     if (madeSuccessfulRunThisTurn(state) && installableRunnerCards(state, [card]).length > 0) {
       mutualFavorFlow.choice(
@@ -142,8 +144,6 @@ function runTargetQuestion(ctx: EffectContext, serverIds: string[], cardTitle: s
   const options = serverIds.filter(id => !runBlocked(ctx.state, id)).map(id => ({ id, label: ctx.state.corp.servers[id].name }));
   return choiceQuestion('runner', `${cardTitle}: run which server?`, options);
 }
-
-const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
 
 // Tread Lightly: Run any server. During that run, the rez cost of each piece of
 // ice is increased by 3 credits.

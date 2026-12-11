@@ -13,7 +13,7 @@
  * where the fits differ from set to set, so the "has modes" branch is read too.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameAction, GameState, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { TurnQuestion, nextTurnBoard, questionKey, runTarget, turnEndDerezPicks, turnQuestion, walkIce, walkStart } from '../src/ai/corp/hold';
@@ -22,10 +22,14 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installIceForTest, newGame } from './helpers';
 import '../src/ai';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const inCorp = <X>(s: GameState, f: () => X): X => asSide('corp', () => inDecision(s, 'corp', () => f()));
 
-/** The parent's rez sets (beta 158a0c6 hold.ts turnQuestion's loop and sort). */
+/** The parent's rez sets (beta 158a0c6 hold.ts turnQuestion's loop and sort), with F240's rule since: an ice the Corp cannot rez on the board money aside (WalkIce.unrezzable) is in no affordable set. */
 function parentSets(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion['sets'] {
   const all = state.corp.servers[server]?.ice ?? [];
   const start = walkStart(state, true, !from.rest, picked);
@@ -34,7 +38,7 @@ function parentSets(state: GameState, server: string, corpCredits: number, from:
   const sets: TurnQuestion['sets'] = [];
   for (let mask = 0; mask < 1 << n; mask++) {
     let rez = 0;
-    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed ? Infinity : rez + base[i].rezCost;
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed || base[i].unrezzable ? Infinity : rez + base[i].rezCost;
     const affordable = rez < Infinity && rez <= corpCredits;
     if (!affordable && mask) continue;
     const target = runTarget(state, base, server, new Set(all.slice(0, n).filter((_, i) => mask & (1 << i)).map(c => c.instanceId)));

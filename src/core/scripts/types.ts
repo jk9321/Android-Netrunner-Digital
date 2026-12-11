@@ -36,6 +36,13 @@ export interface CardScript {
    * while the card is inactive (rules 9.1.8e). Read through advancementRequirement() (engine/cardEffects.ts).
    */
   advancementRequirement?(state: GameState, self: Card): number;
+  /**
+   * Its triggered ability resolves without asking, but what it does reads what another ability triggered with it can
+   * change (Chisel reads the ice's strength, which Devil Charm lowers). When a later ability that asks triggers with it,
+   * the player orders them before either resolves (rules 9.2.8d, triggers.ts unaskedFirst). Opt-in: an order question
+   * for every non-asking ability would mostly ask about orders that change nothing.
+   */
+  ordersWithAskers?: true;
   /** A stub the set scaffold wrote (scripts/new-set.ts): tests/cardCoverage.test.ts fails while any remain. */
   unfinished?: true;
   /**
@@ -84,6 +91,10 @@ export interface CardScript {
    * approachServer() itself. Returns true if it paused the approach.
    */
   onWouldApproachServer?(ctx: EffectContext): boolean;
+  /** Why this agenda's own additional cost to score can't be paid now (Azef Protocol: no other installed card), or null. */
+  scoreCostBlocker?(state: GameState, self: Card): string | null;
+  /** Pays this agenda's own additional cost to score, maybe after a prompt, then calls completeScore (engine/actions/corp.ts). */
+  payOwnScoreCost?(ctx: EffectContext): void;
   /** An additional cost the Corp pays to score `agenda` while this card is active (Word on the Street). */
   payScoreCost?(ctx: EffectContext, agenda: Card): void;
   /** A run started by this card ends (Charm Offensive). */
@@ -110,6 +121,8 @@ export interface CardScript {
    * and the card's onPromptAnswer pays and deals the rest with preventionAsked.
    */
   canPreventDamage?(state: GameState, self: Card, type: 'net' | 'meat' | 'core', amount: number): number;
+  /** Ice: during runs against its server, it can be rezzed any time a non-ice card could be (Rime). */
+  rezzesLikeNonIce?: boolean;
   /** Extra rez requirement, checked instead of "enough credits" (Plutus, Biawak). Return a reason to forbid. */
   rezBlocker?(state: GameState, card: Card, cost: number): string | null;
   /** Pays a rez cost with extras or alternatives, then calls completeRez (maybe after a prompt). */
@@ -130,6 +143,12 @@ export interface CardScript {
   trashWhenEmpty?: boolean;
   /** Extra effect when emptied, after it is trashed (Nico Campaign: draw 1 card). */
   onEmptied?(ctx: EffectContext): void;
+  /**
+   * After this card is charged (rules 10.10): re-checks a hosted-counter threshold ("When there are 4 or more hosted
+   * power counters", Environmental Testing; a static condition, rules 9.6.7). Charge is the only way another card adds
+   * power counters to a Runner card; a card's own placements check in its own script.
+   */
+  onCharged?(ctx: EffectContext): void;
   /** Reactions while this card is in the heap (Jeitinho: "install this hardware from your heap"). */
   heapTriggers?: TriggerHandlers;
   /** Abilities still apply for the rest of the run if this is trashed while accessed (AMAZE Amusements). */
@@ -145,6 +164,8 @@ export interface CardScript {
    * its source).
    */
   delayedRunTriggers?: (keyof TriggerHandlers)[];
+  /** "[interrupt] → [trash]: Reduce the base trace strength of a trace to 0" during the Runner's turn (Flip Switch): offered as each trace begins (effects.ts playTrace). */
+  reducesTraceBase?: boolean;
   /** Runner program that must be installed on a piece of ice (Botulus, Tranquilizer). */
   installsOnIce?: boolean;
   /** Extra play restriction checked before a Runner card is installed. Return a reason to forbid. */
@@ -173,8 +194,18 @@ export interface CardScript {
   hostedFaceDown?: boolean;
   /** Hosted credits on this card can be spent during runs, on anything (Methuselah, Touchstone). */
   paysDuringRuns?: boolean;
+  /** With paysDuringRuns: only once the run is successful, for the rest of it (Fencer Fueno). */
+  paysAfterSuccessOnly?: boolean;
+  /** With paysDuringRuns: only during runs on central servers (Cezve). */
+  paysDuringCentralRunsOnly?: boolean;
   /** "When this card would be uninstalled": runs before an installed Corp card leaves play (Luana Campos). */
   onUninstall?(ctx: EffectContext): void;
+  /** An interrupt that can prevent a Corp card ability from ending the run now (Lucky Charm): the engine asks under PREVENT_END_RUN_STEP (engine/runEnd.ts), and the card's script answers it. */
+  preventsEndRun?(state: GameState, self: Card): boolean;
+  /** [interrupt] As this agenda is added to the Runner's score area by a steal (Project Vacheron): may set its points and counters first. */
+  onStolenInterrupt?(state: GameState, self: Card, fromArchives: boolean): void;
+  /** This agenda is active in the Runner's score area while this holds (Project Vacheron's gained ability). */
+  activeInRunnerScoreArea?(state: GameState, self: Card): boolean;
   /** While this card is rezzed, runs against its server cannot be declared successful (Flagship, rules 6.8.4a). */
   blocksSuccess?: boolean;
   /** While rezzed (and persistent once trashed), the Runner cannot access more than 1 card other than this one during runs on its server (Flagship, rules 7.4.2b). */
@@ -187,6 +218,8 @@ interface StealCost {
   credits?: number;
   /** Cards from the grip, at random, to the bottom of the stack (Daniela Jorge Inácio). */
   gripToBottom?: number;
+  /** Installed programs the Runner chooses and trashes (SDS Drone Deployment). */
+  programs?: number;
 }
 
 /**
@@ -222,19 +255,24 @@ export type TriggerEvent =
    * A player trashed an installed Corp card, not as part of an install (Yakov Erikovich Avdakov): where it was, and
    * whether it was rezzed. The card itself also reacts (rules 9.1.8g).
    */
-  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean }
+  | { type: 'corp_card_trashed'; card: Card; serverId: string; wasRezzed: boolean; /** The Runner trashed it (on access or by a card ability); else the Corp did (Ob Superheavy Logistics). */ byRunner?: true }
   /** The Runner trashed a Corp card (on access or by a card ability). */
-  | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean }
+  /** A Corp card ability made the Runner spend or lose credits during a run (GameNET). */
+  | { type: 'runner_credits_taken_by_corp'; amount: number }
+  | { type: 'runner_trashed_corp_card'; card: Card; wasInstalled: boolean; wasRezzed: boolean; /** The server it was installed in (Vaporframe Fabricator). */ serverId?: string }
   | { type: 'operation_played'; card: Card }
   | { type: 'damage_dealt'; damage: 'net' | 'meat' | 'core'; amount: number; byCorp: boolean }
   /** The Corp trashed cards from HQ (Hansei Review, sabotage, ...). */
   | { type: 'hq_trashed'; count: number }
   /** A player gained credits through an ability on `source` (The Zwicky Group). */
   | { type: 'credits_gained'; side: SideCode; amount: number; source: Card }
+  /** A player spent hosted credits from one of their installed cards (The Twinning). */
+  /** Credits paid from hosted credits on an installed card (The Twinning); not fired for other hosts (Trick Shot). */
+  | { type: 'credits_spent_from_card'; side: SideCode; card: Card }
   | { type: 'agenda_forfeited'; card: Card }
   | { type: 'bad_publicity_taken'; count: number }
   /** The Runner broke subroutines on `ice` with `breaker` (null: an ability on the ice, like a bioroid's). */
-  | { type: 'subroutines_broken'; ice: Card; breaker: Card | null; count: number }
+  | { type: 'subroutines_broken'; ice: Card; breaker: Card | null; count: number; /** Which subroutines (Gold Farmer counts printed ones). */ indices: number[] }
   /** The Runner passed a piece of ice; `fullyBroken` only when passed after an encounter in which they fully broke it (rules 6.1.3f). */
   | { type: 'ice_passed'; ice: Card; server: string; fullyBroken: boolean; outermost: boolean }
   /** The Runner fully broke the encountered ice (rules 6.5.7a). */
@@ -242,6 +280,8 @@ export type TriggerEvent =
   | { type: 'event_played'; card: Card }
   /** Facedown cards in Archives were turned faceup (Nurse Hạnh). */
   | { type: 'archives_turned_faceup'; count: number }
+  /** A Runner card was trashed from the grip by damage or from play; `byCorp`: the Corp trashed it (Storgotic Resonator). */
+  | { type: 'runner_card_trashed'; card: Card; byCorp: boolean; /** Trashed from the grip by damage, not uninstalled (Buffer Drive). */ fromGrip?: true }
   /** A piece of hardware was trashed, from any location (Hiram "0mission" Svensson). */
   | { type: 'hardware_trashed'; card: Card }
   /** The Runner spent credits from outside their credit pool during a run (Shackleton Grid). */
@@ -258,10 +298,16 @@ export type TriggerEvent =
   | { type: 'ability_used'; card: Card; clicks: number }
   /** The Corp finished resolving an operation (Nuvem SA), once its decisions are made. */
   | { type: 'operation_finished'; card: Card }
+  /** A played event was trashed as it finished resolving (rules 8.6.7g), not one that left the heap first (8.6.6: Aniccam). */
+  | { type: 'event_trashed'; card: Card }
   /** The Corp finished resolving an ability on an expendable card (Nuvem SA). */
   | { type: 'expendable_action_finished'; card: Card }
   /** A player finished an action they have now taken `count` times this turn (Wage Workers). */
-  | { type: 'action_finished'; side: SideCode; count: number };
+  | { type: 'action_finished'; side: SideCode; count: number; /** Which action (MirrorMorph): a basic action type or ability:<card>:<index>. */ key?: string; /** Its place among the actions finished this turn, from 1. */ index?: number }
+  /** A player drew cards with the basic action or a card effect (The Class Act): their instance ids, in the order drawn. */
+  | { type: 'cards_drawn'; side: SideCode; ids: string[] }
+  /** A player revealed cards (Hyoubu Institute): `side` revealed them. */
+  | { type: 'cards_revealed'; side: SideCode; count: number };
 
 /** Where a card was accessed from. */
 export type AccessZone = 'installed' | 'hq' | 'rd' | 'archives';
@@ -270,7 +316,8 @@ type TriggerType = TriggerEvent['type'];
 
 /** Which occurrences of each event a "first time each turn" condition counts (CardScript.firstEachTurn). */
 export type TriggerMatchers = {
-  [K in TriggerType]?: (state: GameState, event: Extract<TriggerEvent, { type: K }>) => boolean;
+  /** true: an occurrence; a string: an occurrence counted in that bucket alone (firstThisTurn's `bucket`); false: none. */
+  [K in TriggerType]?: (state: GameState, event: Extract<TriggerEvent, { type: K }>) => boolean | string;
 };
 
 export type TriggerHandlers = {
@@ -323,10 +370,16 @@ export type CounterType = 'credit' | 'virus' | 'power' | 'agenda';
 /** What a payment is for, so cards with restricted credits know whether they can help. */
 export type PaymentPurpose =
   /** Only credits from stealth cards ("Spend credits only from stealth cards": Corsair, Lampades, Baker). */
-  | { kind: 'stealth' }
+  | { kind: 'stealth'; /** What the credits pay for, so restricted stealth credits can help (Mantle: hardware and programs). */ for?: PaymentPurpose }
   | { kind: 'rez'; card: Card }
   | { kind: 'install'; card: Card }
   | { kind: 'trash'; card: Card }
+  /** The play cost of an operation or event (Mystic Maemi pays for events). */
+  | { kind: 'play'; card: Card }
+  /** A paid ability of installed hardware (Mantle). */
+  | { kind: 'hardware'; card: Card }
+  /** A paid ability of an installed program: a break or strength ability, or a card ability (Trickster Taka). */
+  | { kind: 'program'; card: Card }
   | { kind: 'other' };
 
 export interface CardModifiers {
@@ -336,10 +389,14 @@ export interface CardModifiers {
   allottedClicks?: number;
   /** Change to the Runner's maximum hand size while active, from a Corp card (Dr. Vientiane Keeling). */
   runnerHandSize?(state: GameState, self: Card): number;
+  /** +link while active (Cybertrooper Talut; rules 10.7.1). */
+  link?: number;
   /** +memory units while active (Runner hardware). */
   memory?: number;
   /** +maximum hand size for the controller while active (a function when it depends on the game: Hackerspace). */
   handSize?: number | ((state: GameState, self: Card) => number);
+  /** Change to the play cost of an operation or event while active (Ghosttongue: -1 for each event). Negative = cheaper. */
+  playCost?(state: GameState, self: Card, playing: Card): number;
   /** Change to the install cost of a Runner card (DZMZ Optimizer). Negative = cheaper. */
   runnerInstallCost?(state: GameState, self: Card, installing: Card): number;
   /** Cards drawn by the first basic draw action each turn, instead of 1 (Verbal Plasticity). */
@@ -354,7 +411,7 @@ export interface CardModifiers {
   boostsLastForRun?: boolean;
   /** Change to the rez cost of a Corp card (Fransofia Ward: +1 for ice). */
   rezCost?(state: GameState, self: Card, rezzing: Card): number;
-  /** Change to the trash cost of a Corp card (Mahkota Langit Grid). */
+  /** Change to the trash cost of a Corp card (Mahkota Langit Grid; Demolisher, from the Runner's side). */
   trashCost?(state: GameState, self: Card, trashing: Card, serverId: string | undefined): number;
   /** Change to the strength of each piece of ice (The Tungsten Tailor: -1). */
   iceStrength?(state: GameState, self: Card, ice: Card): number;
@@ -362,6 +419,12 @@ export interface CardModifiers {
   playClickDiscount?(state: GameState, self: Card, playing: Card): number;
   /** Change to the strength of each installed icebreaker (Stegodon MK IV: -2 once ice was derezzed this run). */
   breakerStrength?(state: GameState, self: Card, breaker: Card): number;
+  /** Runner card abilities cannot break subroutines on `ice` while this card is active (Trieste Model Bioroids). */
+  unbreakableByRunnerCards?(state: GameState, self: Card, ice: Card): boolean;
+  /** While active, the Runner cannot use non-icebreaker cards to break subroutines (NEXT Activation Command). */
+  onlyIcebreakersBreak?: boolean;
+  /** An additional cost to run `serverId` while active (Cold Site Server, Reduced Service; rules 6.9.1a), or null. */
+  runCost?(state: GameState, self: Card, serverId: string): { clicks?: number; credits?: number } | null;
   /** Why the Runner can't run this server now (Front Company), or null. */
   runBlocker?(state: GameState, self: Card, serverId: string): string | null;
   /**
@@ -391,6 +454,12 @@ export interface Subroutine {
 
 export interface IceScript {
   subroutines: Subroutine[];
+  /**
+   * Subroutines this ice gains from its own constant ability, by its current state (Echo, Envelopment: "End the run."
+   * for each hosted power counter): `count` copies of `subroutine`, before its printed ones or after them (rules 9.8.3).
+   * Lost with its other abilities (Hush).
+   */
+  ownGains?(state: GameState, ice: Card): { subroutine: Subroutine; count: number; before: boolean } | null;
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
   /** "When the Runner encounters this ice" (Funhouse). */
@@ -403,6 +472,10 @@ export interface IceScript {
   runnerBreakCost?: number;
   /** A bioroid's own click break ability, instead of "[Lose click]: Break 1 subroutine" (Ansel 2.0: lose 2 clicks, up to 2). */
   clickBreak?: { clicks: number; max: number };
+  /** Why the ice's own break ability (runnerBreakCost or the bioroid click break) can't be used now (F2P: only while untagged). */
+  ownBreakBlocked?(state: GameState, ice: Card): string | null;
+  /** After the Runner used the ice's own break ability (Týr: the Corp gets +1 allotted click next turn). */
+  onOwnBreak?(state: GameState, ice: Card): void;
   /** "When the Runner passes this ice" (Vertigo). */
   onPass?(ctx: EffectContext, encounter: EncounterState | null): void;
   /** "Whenever the Runner bypasses this ice" (Lethe). */
@@ -421,6 +494,8 @@ export type IceSubtype = 'barrier' | 'code gate' | 'sentry';
 export interface BreakerScript {
   /** Ice subtype this breaker's interface ability works on; 'any' for AI breakers. */
   breaks: IceSubtype | 'any';
+  /** A second ice subtype a break ability interfaces with now (Penrose: barriers, only the turn it was installed), or null. */
+  alsoBreaks?(state: GameState, breaker: Card): IceSubtype | null;
   /** Most subroutines one use of the break ability can break. */
   breakMax: number;
   breakCost(state: GameState, breaker: Card): number;
@@ -434,6 +509,17 @@ export interface BreakerScript {
   canInterface?(state: GameState, breaker: Card, ice: Card): string | null;
   /** The break ability costs 1 hosted counter of this type instead of credits (Audrey v2). */
   breakCounter?: CounterType;
+  /** With breakCounter: the break ability may be paid by trashing this program instead (Revolver: "[trash] or hosted power counter"); used once no counter is left. */
+  breakOrTrashSelf?: boolean;
+  /** The strength ability costs 1 hosted counter of this type instead of credits (Propeller). */
+  boostCounter?: CounterType;
+  /** The strength ability's credits can only come from stealth cards (Afterimage, Penrose). */
+  boostStealthOnly?: boolean;
+  /**
+   * A second, cheaper break ability usable now (Euler: 0[credit] for 1 subroutine if installed this turn; Odore with 3
+   * virtual resources), or null: a use breaking at most `max` subroutines pays `cost` instead of breakCost.
+   */
+  altBreak?(state: GameState, breaker: Card): { cost: number; max: number } | null;
   /** The strength ability costs trashing 1 card from the grip instead of credits (Audrey v2): the Runner picks it in a prompt. */
   boostDiscard?: boolean;
 }

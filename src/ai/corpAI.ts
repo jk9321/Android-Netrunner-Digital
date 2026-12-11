@@ -4,14 +4,15 @@ import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
-import { decideRez } from './corp/rez';
+import { decideRez, letInValue } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
+import { thinnestCentrals } from './corp/placement';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, plannerIntake, purgePass } from './corp/candidates';
+import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgePass } from './corp/candidates';
 
 /**
  * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the
@@ -97,4 +98,10 @@ registerCorpPorts({
   // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
   runStands,
   runLoss,
+  // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
+  letIn: state => letInValue(state),
+  // The price of an ice in R&D (handValues.ts placedIce): where the order offers its install
+  iceServers: offeredIceServers,
+  // The tie between an ice install prompt's servers in prompts.ts: HQ and R&D in the ice fallback's order
+  centralOrder: (state, card) => thinnestCentrals(state, card),
 });

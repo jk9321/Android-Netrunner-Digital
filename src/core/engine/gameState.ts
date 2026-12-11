@@ -25,7 +25,17 @@ export function createCardInstance(state: Pick<GameState, 'nextInstanceId'>, car
   };
 }
 
+/** Each player plays an identity card for their own side (CR 1.1.2, 1.6.1). */
+function assertIdentityFor(side: 'corp' | 'runner', code: string): void {
+  const def = getCardDefinition(code);
+  if (def.type_code !== 'identity' || def.side_code !== side) {
+    throw new Error(`${def.title} is not a ${side} identity`);
+  }
+}
+
 export function createInitialGameState(setup: GameSetup): GameState {
+  assertIdentityFor('corp', setup.corpIdentity);
+  assertIdentityFor('runner', setup.runnerIdentity);
   const rng = createRng(setup.seed);
   const ids = { nextInstanceId: 1 };
 

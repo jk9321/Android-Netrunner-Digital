@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DeckPicker } from '../src/ui/components/DeckPicker';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
-import { matchesDeckQuery } from '../src/ui/deckPickerUtils';
-import { STARTER_DECKS, DeckList } from '../src/data/decks';
+import { matchesDeckQuery, summarize } from '../src/ui/deckPickerUtils';
+import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
+import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
 import type { LobbyInfo } from '../src/net/protocol';
@@ -237,4 +238,48 @@ describe('Deck picker search', () => {
     expect(matchesDeckQuery(sampleDeck, '  Eco-Insurrectionist  ')).toBe(true);
     expect(matchesDeckQuery(sampleDeck, 'Catalyst')).toBe(false);
   });
+
+  it('matches display format names when provided', () => {
+    expect(matchesDeckQuery(sampleDeck, 'startup', ['startup', 'standard'])).toBe(true);
+    expect(matchesDeckQuery(sampleDeck, 'standard', ['startup', 'standard'])).toBe(true);
+    expect(matchesDeckQuery(sampleDeck, 'casual', ['startup'])).toBe(false);
+    expect(matchesDeckQuery(sampleDeck, 'casual', ['casual'])).toBe(true);
+  });
 });
+
+describe('Deck picker format badges', () => {
+  it('assigns every beta default deck a live Startup, Standard, or Casual label (none blank)', () => {
+    const byId = new Map(betaDefaultDecks().map(d => [d.id, summarize(d)]));
+    // Starter decks use starter-only identities -> Casual
+    expect(byId.get('syndicate-starter')!.displayFormats).toEqual(['casual']);
+    expect(byId.get('syndicate-starter')!.casualReason).toMatch(/starter-only identity/);
+    expect(byId.get('catalyst-starter')!.displayFormats).toEqual(['casual']);
+    // A Standard-banned identity that Startup doesn't hold either -> Casual with ban reason
+    expect(byId.get('nrdb-florian-sable')!.displayFormats).toEqual(['casual']);
+    expect(byId.get('nrdb-florian-sable')!.casualReason).toMatch(/Sintashta: Symphonic Prodigy is banned in Standard/);
+    // Startup-legal deck with a Standard-banned identity -> Startup only
+    expect(byId.get('vp-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
+    // Standard-only deck -> Standard
+    expect(byId.get('nrdb-lizard-enforcement')!.displayFormats).toEqual(['standard']);
+    // Legal in both Startup and Standard -> both badges (no beta default is any more: a test deck)
+    expect(summarize(NRDB_TEST_DECKS.find(d => d.id === 'vp-zwift-deth')!).displayFormats).toEqual(['startup', 'standard']);
+    // Every deck gets at least one badge
+    for (const s of byId.values()) {
+      expect(s.displayFormats.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('renders Casual badge on starter decks in DeckPicker', () => {
+    const html = renderToStaticMarkup(
+      <DeckPicker
+        initialCorpDeckId="syndicate-starter"
+        initialRunnerDeckId="catalyst-starter"
+        onStart={() => {}}
+        initialMode="computer"
+      />,
+    );
+    expect(html).toContain('data-testid="format-syndicate-starter" data-format="casual">Casual<');
+    expect(html).toContain('data-testid="format-catalyst-starter" data-format="casual">Casual<');
+  });
+});
+

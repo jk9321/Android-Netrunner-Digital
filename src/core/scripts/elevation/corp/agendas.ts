@@ -19,8 +19,7 @@ import { CardScript, EffectContext } from '../../types';
 import { corpInstallOptions, installCorpChoice, takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, ChoiceStep, choiceQuestion, Flow, InstallData, NoData, prompts } from '../../steps';
 import { archivesCards, ids, installable, isSelf, onceKey, type } from './helpers';
-
-const installedCorpCards = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
+import { installedCorpCards } from '../../cardHelpers';
 
 /** "When you score this agenda": the handler runs only for this agenda. */
 const onScore = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { card: CardInstance }) => isSelf(ctx, e.card) && fn(ctx);

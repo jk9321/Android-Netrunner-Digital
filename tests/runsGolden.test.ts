@@ -12,6 +12,12 @@
  * plan, so all 55 rows but the faults' move; re-recorded on the branch (the fault rows kept as they were).
  * Learned round 1 part 7: play reads the Runner's kept round 1 table (params/round-1.json); rows move with its
  * values (pin-gate triage V #73: 50 of 58 rows); re-recorded under the shipped tables (the fault rows kept as they were).
+ * Botulus counters priced by the subroutines they break (a Botulus not installed: the dearest subroutine of the best rezzed
+ * ice, at most what breaking it costs, where it was a flat 3): the Runner's card worths move, so the damage and break prices
+ * that read them move (27 of 58 rows, 1,256 of 2,852 lines; all but 2 lines by under 0.3, those 2 a break-or-let-through flip
+ * at the margin with 30032 on 30073 and 35063); re-recorded on the branch (the fault rows kept as they were).
+ * Learned round 2: 49 of 58 rows move with the Runner's round 2 table, then 21 with the Corp's (the Corp's credit slide);
+ * re-recorded under the shipped tables (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +28,7 @@ const FAULT_CODES: Record<string, string> = {
   '34042': 'F4: Attini, "Do 1 net damage unless the Runner pays 2" counted below 2 credits',
   '35053': 'R-10c: Mycoweb alone on the board, its "another rezzed code gate" lends nothing from its host',
   '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
+  '34117': 'R-290: Piranhas, "more cards in HQ than in the grip" read after its draw and its net damage (issue #96)',
 };
 
 describe('run prices: golden table', () => {

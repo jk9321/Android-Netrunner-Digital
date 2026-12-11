@@ -61,7 +61,12 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
-    // and 1,046 (the decision about 6 s, was about 45 s). The caps leave about 10% for valuation changes
+    // and 1,046 (the decision about 6 s, was about 45 s). The caps leave about 10% for valuation changes.
+    // Botulus holds 1 counter here: a purge of counters alone takes the order's credit test, so the 1-counter purge no longer
+    // takes a look-ahead slot and the intake looks at a second install line instead (GAIN DRAW INSTALL INSTALL, was PURGE
+    // GAIN DRAW INSTALL); the pick stays DRAW_CARD. Measured with that and the Botulus counters priced by the subroutines
+    // they break: 19,164 prices, 3,555 rig values, 6,031 rez budgets, 17,702 hold counts (beta before: 12,778, 5,093,
+    // 5,272, 14,618); caps re-set at about 10% over the prices, the rez budgets and the hold counts
     expect(probe.prices).toBeGreaterThan(0);
     expect(probe.prices).toBeLessThanOrEqual(PIN.prices);
     expect(probe.rigIn).toBeLessThanOrEqual(PIN.rigIn);
@@ -84,4 +89,7 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
 // the clock counts 13,793 prices (11,127 on beta b744f03), 5,448 rez budgets (2,234) and 11,732 hold counts (4,790);
 // rig values 6,217 (6,215), 0 inside. The decision's wall time about +25% (10.4-12.1 s to 13.0-14.8 s in a container).
 // The three that moved take the hold cap's old headroom (1,150 / 1,080): 14,700, 5,800 and 12,500; rig stays
-const PIN = { prices: 14_700, rigIn: 0, rig: 7_750, rez: 5_800, hold: 12_500 };
+// An ice in R&D priced where the Corp's order would install it (handValues.ts deckPlayedWorth; time accepted by the Corp
+// coordinator 2026-12-07): the 36 placement asks for the deck's ice (corpPorts.iceServers, once per decision root and ice
+// card) start 3,240 hold counts, the whole move from 11,478 to 14,718; prices (12,828) and rez budgets (5,302) unchanged
+const PIN = { prices: 21_100, rigIn: 0, rig: 7_750, rez: 6_650, hold: 19_500 };

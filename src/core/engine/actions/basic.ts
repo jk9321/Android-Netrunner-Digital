@@ -3,10 +3,10 @@ import { GameState } from '../../types/state';
 import { CardInstance } from '../../types/card';
 import { cardDef } from '../../cards';
 import { addLog } from '../log';
-import { drawCards, illegal, requireActionPhase, requireClicks } from '../helpers';
+import { illegal, requireActionPhase, requireClicks } from '../helpers';
 import { getCardScript } from '../../scripts';
 import { activeCards } from '../triggers';
-import { bumpTurnFlag, corpTrashFromHQ, purgeVirusCounters, removeTags, TurnFlag } from '../cardEffects';
+import { bumpTurnFlag, corpTrashFromHQ, drawCardsAndNotify, purgeVirusCounters, removeTags, TurnFlag } from '../cardEffects';
 import { pushPrompt } from '../prompts';
 import { trashInstalledRunnerCard } from '../damage';
 
@@ -43,7 +43,7 @@ export function drawCard(state: GameState, action: DrawCardAction): void {
       1
     );
     const before = state.runner.grip.length;
-    drawCards(state, 'runner', count);
+    drawCardsAndNotify(state, 'runner', count);
     const drawn = state.runner.grip.slice(before);
     addLog(state, 'runner', `Runner spent [click] to draw ${drawn.length} card(s).`);
   }

@@ -13,6 +13,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as SHIPPED_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from './nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import { GameRecord, playLogged } from './lossLog';
 import { askedFreeze, valueLoops } from '../src/ai/valueModel';
@@ -59,7 +60,11 @@ if (debtsOff) applyPlanOff(['runnerDebts', 'corpDebts'].flatMap(o => Object.keys
 // next AI decision and is recorded `capped` (learn: a loss for the arm that capped; both arms capped, the pair is dropped)
 const gameCap = Number(process.env.GAME_CAP ?? learnFile?.settings.gameCapSeconds ?? 0);
 class GameCapped extends Error {}
-const capped = (agent: Agent, deadline: number): Agent =>
+// The last game state an agent was asked on (a capped game records that state's scores)
+type Seen = { corp: number; runner: number; turns: number } | null;
+const looksLikeState = (x: unknown): x is { corp: { score: number }; runner: { score: number }; turnNumber: number } =>
+  !!x && typeof x === 'object' && typeof (x as { corp?: { score?: unknown } }).corp?.score === 'number' && typeof (x as { runner?: { score?: unknown } }).runner?.score === 'number';
+const capped = (agent: Agent, deadline: number, seen: { last: Seen }): Agent =>
   !gameCap
     ? agent
     : new Proxy(agent, {
@@ -67,6 +72,7 @@ const capped = (agent: Agent, deadline: number): Agent =>
           const v = Reflect.get(target, prop, target) as unknown;
           if (typeof v !== 'function') return v;
           return (...args: unknown[]) => {
+            if (looksLikeState(args[0])) seen.last = { corp: args[0].corp.score, runner: args[0].runner.score, turns: args[0].turnNumber };
             if (Date.now() > deadline) throw new GameCapped(`capped after ${gameCap} s`);
             return (v as (...a: unknown[]) => unknown).apply(target, args);
           };
@@ -144,11 +150,12 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
   // knowledge bug that played on, so the game names its own count beside the value loops
   const fallbacks = () => (dealFallbacks.count > fallbacksBefore ? { dealFallbacks: dealFallbacks.count - fallbacksBefore } : {});
   let out: GameRecord;
+  const seen: { last: Seen } = { last: null };
   try {
     const start = createInitialGameState(deckGameSetup(seed, c, r));
     const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
     const deadline = started + gameCap * 1000;
-    const agents = { corp: capped(agent('corp'), deadline), runner: capped(agent('runner'), deadline) };
+    const agents = { corp: capped(agent('corp'), deadline, seen), runner: capped(agent('runner'), deadline, seen) };
     // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
     if (measuring) startMeasure(agents);
     const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
@@ -163,7 +170,8 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const secs = Math.round((Date.now() - started) / 100) / 10;
     if (err instanceof GameCapped) {
       // a capped game: no winner (learn: a loss for this arm); listed in the summary like a crash, but apart from crashes
-      out = { capped: true, secs, seed, corpDeck: c.name, runnerDeck: r.name, ...fallbacks(), ...tag } as unknown as GameRecord;
+      const end = seen.last ? { corpScore: seen.last.corp, runnerScore: seen.last.runner, turns: seen.last.turns, reason: 'cap' } : {};
+      out = { capped: true, secs, seed, corpDeck: c.name, runnerDeck: r.name, ...end, ...fallbacks(), ...tag } as unknown as GameRecord;
       console.error(`capped deal ${seed} ${c.name} vs ${r.name} after ${gameCap} s`);
     } else {
       // A crashed game is listed in the summary, not dropped silently
@@ -180,7 +188,7 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
 
 if (learnFile) {
   // every deck the harness may name (training pool, Parhelion option, held-out decks), by id
-  const byId = new Map([...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS].map(d => [d.id, d]));
+  const byId = new Map([...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS].map(d => [d.id, d]));
   const deck = (id: string) => byId.get(id) ?? (() => { throw new Error(`LEARN_STEP: no deck ${id}`); })();
   const [lo, hi] = (process.env.LEARN_PAIRS ?? '').split('-').map(Number);
   if (!Number.isInteger(lo) || !Number.isInteger(hi)) throw new Error('LEARN_STEP needs LEARN_PAIRS=from-to');
@@ -201,8 +209,14 @@ if (learnFile) {
     if (done.has(`${job.pair}/${job.arm}`)) continue;
     if (progress) writeFileSync(progress, JSON.stringify({ pair: job.pair, arm: job.arm, seed: job.seed, corpDeck: job.corp, runnerDeck: job.runner, started: Date.now() }));
     const g = playDeal(job.seed, deck(job.corp), deck(job.runner), job) as GameRecord & { capped?: boolean; crashed?: string; secs?: number; seed: number };
-    const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, secs: g.secs };
-    const rec = { ...lean, ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
+    // corpScore and runnerScore with reason and turns: the end state (scripts/learn/jobs.ts mergeRecords)
+    const lean = { pair: job.pair, arm: job.arm, seed: g.seed, corpDeck: g.corpDeck, runnerDeck: g.runnerDeck, winner: g.winner, reason: g.reason, turns: g.turns, corpScore: g.corpScore, runnerScore: g.runnerScore, secs: g.secs };
+    // scan: the game's alarms (scripts/alarms.ts, computed in play anyway) as [kind, turn, side, detail], for the misplay
+    // scanner (scripts/scan/scan.mjs); LEARN_FULL=1 (the scanner's replay of one game) writes the whole record instead
+    const alarms = (g.alarms ?? []).map(a => [a.kind, a.turn, a.side, a.detail ?? null]);
+    const rec = process.env.LEARN_FULL === '1'
+      ? { ...g, pair: job.pair, arm: job.arm }
+      : { ...lean, ...(alarms.length ? { scan: { alarms } } : {}), ...(g.capped ? { capped: true } : {}), ...(g.crashed ? { crashed: g.crashed } : {}) };
     if (outFile) appendFileSync(outFile, JSON.stringify(rec) + '\n');
     records.push(rec as unknown as GameRecord);
   }

@@ -25,23 +25,34 @@ interface MobileRunnerBoardProps {
   onOpenZone: (zone: ZoneId) => void;
 }
 
-function shortHostTag(state: GameState, card: CardInstance, viewer: Viewer): string | null {
-  if (!card.hostedOnId) return null;
+function shortIceRef(state: GameState, targetId: string, viewer: Viewer): string | null {
   const server = Object.values(state.corp.servers).find(s =>
-    s.ice.some(i => i.instanceId === card.hostedOnId),
+    s.ice.some(i => i.instanceId === targetId),
   );
   if (server) {
-    const idx = server.ice.findIndex(i => i.instanceId === card.hostedOnId);
+    const idx = server.ice.findIndex(i => i.instanceId === targetId);
     const ice = server.ice[idx];
     const srv = server.id === 'archives' ? 'Arch' : server.id === 'rd' ? 'R&D' : server.id === 'hq' ? 'HQ' : server.name.replace(/^Remote\s+(?:Server\s+)?/i, 'R');
     const name =
       ice && (openInstalled(ice) || canSeeCorpSecrets(viewer))
         ? cardDef(ice).title
         : `#${idx + 1}`;
-    return `on ${srv} ${name}`;
+    return `${srv} ${name}`;
   }
-  const host = findCardAnywhere(state, card.hostedOnId);
-  return host ? `on ${cardDef(host).title}` : null;
+  const host = findCardAnywhere(state, targetId);
+  return host ? cardDef(host).title : null;
+}
+
+function shortHostTag(state: GameState, card: CardInstance, viewer: Viewer): string | null {
+  if (!card.hostedOnId) return null;
+  const ref = shortIceRef(state, card.hostedOnId, viewer);
+  return ref ? `on ${ref}` : null;
+}
+
+function shortChosenTag(state: GameState, card: CardInstance, viewer: Viewer): string | null {
+  if (!card.chosenCardId) return null;
+  const ref = shortIceRef(state, card.chosenCardId, viewer);
+  return ref ? `⌖ ${ref}` : null;
 }
 
 const MobileRigTile: React.FC<{
@@ -61,6 +72,7 @@ const MobileRigTile: React.FC<{
   const strChanged = liveStr !== null && printedStr !== null && liveStr !== printedStr;
   const t = card.tokens ?? {};
   const hostTag = shortHostTag(state, card, viewer);
+  const chosenTag = shortChosenTag(state, card, viewer);
 
   const kindTone =
     kind === 'program'
@@ -149,6 +161,14 @@ const MobileRigTile: React.FC<{
       </div>
 
       {hostTag && <div className="text-[9px] text-slate-400 truncate">{hostTag}</div>}
+      {chosenTag && (
+        <div
+          data-testid={`mobile-chosen-target-${card.instanceId}`}
+          className="text-[9px] font-bold text-amber-300 truncate"
+        >
+          {chosenTag}
+        </div>
+      )}
     </button>
   );
 };

@@ -4,6 +4,7 @@ import { DrawWhen, cardRate } from '../src/ai/valueModel';
 
 const corpCard = (when: DrawWhen) => cardRate(newGame(), 'corp', when);
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { CardInstance, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { addCounters, rezCost } from '../src/core/engine/cardEffects';

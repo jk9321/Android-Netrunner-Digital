@@ -56,6 +56,8 @@ function fromCard(v: CardView, side: SideCode): CardInstance {
     ...(v.asAgendaPoints !== undefined && { asAgendaPoints: v.asAgendaPoints }),
     ...(v.scoredTurn !== undefined && { scoredTurn: v.scoredTurn }),
     ...(v.chosenSubtypes && { chosenSubtypes: [...v.chosenSubtypes] }),
+    ...(v.chosenCardId !== undefined && { chosenCardId: v.chosenCardId }),
+    ...(v.chosenServerId !== undefined && { chosenServerId: v.chosenServerId }),
     ...(v.cannotScoreTurn !== undefined && { cannotScoreTurn: v.cannotScoreTurn }),
     ...(v.holdCredits && { holdCredits: true }),
     ...(v.losesAbilitiesThroughCorpTurn !== undefined && { losesAbilitiesThroughCorpTurn: v.losesAbilitiesThroughCorpTurn }),
@@ -97,8 +99,7 @@ function prompt(p: MyPromptView): Prompt {
 }
 
 function run(v: RunView): RunState {
-  const e = v.encounter;
-  const encounter: EncounterState | null = e && {
+  const encounterOf = (e: RunView['encounter']): EncounterState | null => e && {
     iceId: e.iceId ?? '',
     broken: [...e.broken],
     boosts: { ...e.boosts },
@@ -110,12 +111,14 @@ function run(v: RunView): RunState {
     ...(e.brokenBy && { brokenBy: { ...e.brokenBy } }),
     ...(e.flags && { flags: { ...e.flags } }),
   };
-  const { accessQueueCount, breach, encounter: _e, ...rest } = v;
+  const encounter = encounterOf(v.encounter);
+  const { accessQueueCount, breach, encounter: _e, encounterStack, ...rest } = v;
   void _e;
   return {
     ...structuredClone(rest),
     accessQueue: Array.from({ length: accessQueueCount }, (_, i) => `hidden-access-${i}`),
     encounter,
+    ...(encounterStack && { encounterStack: encounterStack.map(x => ({ encounter: encounterOf(x.encounter), phase: x.phase })) }),
     ...(breach && {
       breach: {
         root: [...breach.root],
@@ -146,7 +149,7 @@ function allIds(state: GameState): Set<string> {
   const { corp, runner } = state;
   [corp.identity, runner.identity].forEach(add);
   for (const s of Object.values(corp.servers)) [...s.ice, ...s.root].forEach(add);
-  for (const list of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, corp.scoreArea, runner.grip, runner.stack, runner.heap, runner.rig.programs, runner.rig.hardware, runner.rig.resources, runner.scoreArea, state.removedFromGame]) list.forEach(add);
+  for (const list of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, corp.scoreArea, corp.lockdown ? [corp.lockdown] : [], runner.grip, runner.stack, runner.heap, runner.rig.programs, runner.rig.hardware, runner.rig.resources, runner.scoreArea, state.removedFromGame]) list.forEach(add);
   return ids;
 }
 
@@ -177,6 +180,7 @@ export function stateFromView(view: GameView): GameState {
     servers,
     remoteCounter: vc.remoteCounter,
     ...(vc.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: vc.bonusClicksNextTurn }),
+    ...(vc.lockdown && { lockdown: fromCard(vc.lockdown, 'corp') }),
     ...(vc.secrets && { secrets: { ...vc.secrets } }),
     ...(vc.hq.known.length > 0 && { knownToRunner: vc.hq.known.map((code, i) => ({ id: `known-hq-${i}`, code })) }),
     ...(vc.rd.known?.length && {
@@ -239,7 +243,7 @@ export function stateFromView(view: GameView): GameState {
     winner: view.winner,
     winReason: view.winReason,
     log,
-    ...(view.signals && { signals: view.signals.map(sg => ({ ...sg })) }),
+    ...(view.signals && { signals: view.signals.map(sg => (sg.type === 'reveal' ? { ...sg, cards: sg.cards.map(c => ({ ...c })) } : { ...sg })) }),
   };
 
   // Cards the viewer's prompts show from hidden zones: in place of a placeholder where they most likely are.

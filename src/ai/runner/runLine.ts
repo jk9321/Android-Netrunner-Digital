@@ -20,6 +20,7 @@
  */
 import { GameState } from '../../core';
 import { pendingAbilitySources } from '../../core/engine/triggers';
+import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
 import { runFire } from '../runs';
 import { frameChecks } from '../pricing';
@@ -89,7 +90,7 @@ const markOf = (ws: RunnerWalkState, m: BoardMark): RunnerWalkState => {
     case 'noSteal':
       return ws.noSteal ? ws : { ...ws, noSteal: true };
     case 'label': {
-      const text = m.effect.kind === 'iceStrengthThisRun' || m.effect.kind === 'runnerTrashesInstalled' ? '' : m.effect.text;
+      const text = m.effect.kind === 'iceStrengthThisRun' || m.effect.kind === 'runnerTrashesInstalled' || m.effect.kind === 'revealGrip' ? '' : m.effect.text;
       return { ...ws, labels: [...ws.labels, `${m.ice}#${m.sub}|${m.effect.kind}|${text}`].sort() };
     }
   }
@@ -103,6 +104,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   fund: ws.fund,
   hosted: ws.hosted,
   stealth: ws.stealth,
+  programs: ws.programs,
   grip: ws.grip,
   damage: ws.damage,
   core: ws.core,
@@ -124,7 +126,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 
 /** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /**
  * R-264 (brief rd-264-walk-size.md rev 1, item B): the most memo entries one Runner walk question makes before it is
@@ -255,9 +257,10 @@ export interface Asked {
   startClicks?: number;
   /**
    * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
-   * runs; `stealth`, on stealth cards): with the end board's, what the line spent from cards.
+   * runs; `stealth`, on stealth cards; `programs`, on cards that pay only programs' costs, R-284): with the end board's,
+   * what the line spent from cards.
    */
-  startCards?: { hosted: number; stealth: number };
+  startCards?: { hosted: number; stealth: number; programs: number };
   /** The question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
   stoppers?: WalkStopper[];
 }
@@ -271,11 +274,17 @@ export interface LineOptions {
   lost?: number;
 }
 
-/** The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks. */
-function startOf(q: RunnerQuestion, outside: Outside): RunnerWalkState {
+/**
+ * The question's start state: the gathered first state, the pool (less what is kept back for unknown ice), no marks but
+ * the run under way's own "cannot steal or trash" (the engine's RunFlag.cannotStealOrTrash: Trebuchet's trace, row 19's
+ * noSteal mark from the start).
+ */
+function startOf(state: GameState, server: string, q: RunnerQuestion, outside: Outside): RunnerWalkState {
   // "Reaches" is judged on the pool less the credits kept back for the unknown ice ahead (S7); none under the lock
   const pool = q.locked ? q.pool : Math.max(0, q.pool - outside.credits);
-  return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
+  const run = state.activeRun;
+  const noSteal = !!run && run.server === server && runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
+  return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal, labels: [] };
 }
 
 function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[], grain?: WalkGrain): V {
@@ -321,7 +330,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const rig = q.rig.map(c => c.instanceId);
   const own = opts.worth;
   const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
-  const start = startOf(q, outside);
+  const start = startOf(state, server, q, outside);
   // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
   // constants and its key's fields only, so a memo hit is the same number: play identical
@@ -382,5 +391,5 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const cut = lined.line.findIndex(x => x.kind === 'rerun');
   const line = cut < 0 ? lined.line : lined.line.slice(0, cut);
   if (lined.end?.reran) runFire('rerun');
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
 }

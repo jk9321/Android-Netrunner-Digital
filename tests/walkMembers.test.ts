@@ -90,7 +90,7 @@ function worth(o: Opts = {}): Reading<number, TS> {
 const board = (b: Partial<WalkBoard> = {}): WalkBoard => ({ badPublicity: 0, threat: 0, hq: 5, tags: 0, grip: 5, rig: [], lenders: [], plans: {}, types: {}, bypasses: [], firstDraw: 1, runBegins: [], ...b });
 const ice = (id: string, subs: SubFacts[], x: Partial<SearchIce> = {}): SearchIce => ({ id, rezzed: true, rezCost: 0, inS: false, subs, types: ['barrier'], botulus: [], bypassers: [], bioroid: false, breakClicks: [], anyBreaker: false, granters: [], liability: false, rezPays: [], ...x });
 const tag: SubFacts = { does: [{ kind: 'tags', n: 1 }] };
-const start = (x: Partial<TS> = {}): TS => ({ clicks: 3, tags: 0, grip: 5, stack: 10, drew: false, chose: [], corp: 5, fund: 0, bp: 0, hosted: 0, stealth: 0, virus: [0, 0, 0], power: [0, 0, 0], gone: [], up: [], spike: true, mayfly: [], trashed: [], moved: false, runs: 0, used: [], usedRun: [], enc: 3, pool: 5, marks: [], ...x });
+const start = (x: Partial<TS> = {}): TS => ({ clicks: 3, tags: 0, grip: 5, stack: 10, drew: false, chose: [], corp: 5, fund: 0, bp: 0, hosted: 0, stealth: 0, programs: 0, virus: [0, 0, 0], power: [0, 0, 0], gone: [], up: [], spike: true, mayfly: [], trashed: [], moved: false, runs: 0, used: [], usedRun: [], enc: 3, pool: 5, marks: [], ...x });
 const rig3 = [0, 1, 2].map(() => ({ trojan: false, purgeTrash: false, counted: false }));
 const plan1 = (x: Partial<WalkPlan> = {}): WalkPlan => ({ breaker: 0, credits: 1, stealth: 0, grip: 0, mayfly: false, spike: false, ...x });
 
@@ -128,7 +128,7 @@ describe('R-C1 W1 commit 1: jacking out (rows 14, 14b; M1 windows)', () => {
 
   it('is offered after a bypassed ice (6.5.8a: passed with no subroutine resolved)', () => {
     const b = board({ rig: rig3 });
-    const out = run(ends(), b, [ice('a', [tag], { bypassers: [{ idx: 0, per: 0, unless: 'sentry' }] })]);
+    const out = run(ends(), b, [ice('a', [tag], { bypassers: [{ idx: 0, per: 0, unless: 'sentry', program: true }] })]);
     expect(sorted(out)).toEqual(sorted(['jack:t0:g5:p5:c3:gone', 'breach:t0:g5:p5:c3:gone', 'jack:t1:g5:p5:c3:gone', 'breach:t1:g5:p5:c3:gone']));
   });
 

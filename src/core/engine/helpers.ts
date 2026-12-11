@@ -4,11 +4,17 @@ import { cardDef, getCardDefinition } from '../cards';
 import { IllegalActionError } from './errors';
 import { addLog } from './log';
 import { getCardScript } from '../scripts';
+import { CORP_CARDS_ARCHIVED } from './flags';
 
 export const WINNING_SCORE = 7;
 
 export function illegal(message: string): never {
   throw new IllegalActionError(message);
+}
+
+/** Counts Corp cards added to Archives this turn, from anywhere (Regenesis); call beside every push into Archives. */
+export function noteArchived(state: GameState, count = 1): void {
+  if (count > 0) state.turnFlags[CORP_CARDS_ARCHIVED] = (state.turnFlags[CORP_CARDS_ARCHIVED] ?? 0) + count;
 }
 
 /** Identifies the current turn, e.g. "3-corp". */
@@ -135,7 +141,7 @@ export function findCardAnywhere(state: GameState, instanceId: string): CardInst
   const corp = locateCorpCard(state, instanceId);
   if (corp) return corp.card;
   const r = state.runner;
-  const zones = [r.grip, r.stack, r.heap, r.rig.programs, r.rig.hardware, r.rig.resources, r.scoreArea, state.corp.scoreArea, state.removedFromGame, state.setAside ?? [], [r.identity, state.corp.identity]];
+  const zones = [r.grip, r.stack, r.heap, r.rig.programs, r.rig.hardware, r.rig.resources, r.scoreArea, state.corp.scoreArea, state.removedFromGame, state.setAside ?? [], [r.identity, state.corp.identity], state.corp.lockdown ? [state.corp.lockdown] : []];
   const hosted = [...r.rig.programs, ...r.rig.hardware, ...r.rig.resources].flatMap(c => c.hostedCards ?? []);
   return [...zones.flat(), ...hosted].find(c => c.instanceId === instanceId);
 }
@@ -197,6 +203,7 @@ export function trashInstalledCorpCard(state: GameState, server: ServerState, ca
   card.isRezzed = false;
   delete card.faceUp;
   card.advancementCounters = 0;
+  noteArchived(state);
   if (visible) {
     state.corp.archives.faceUp.push(card);
   } else {
@@ -217,6 +224,19 @@ export function noteTrashedFromHand(state: GameState, cards: CardInstance[]): vo
 export function beforeCorpCardUninstalled(state: GameState, card: CardInstance): void {
   if (card.isRezzed) getCardScript(card.cardCode)?.onUninstall?.({ state, card, side: 'corp' });
   iceLeavingPosition(state, card);
+  forgetChosenCard(state, card);
+}
+
+/**
+ * A card that leaves play becomes a new object, and effects tied to the old one end (rules 1.12.1, 1.12.2): installed
+ * cards that chose it (Boomerang, Trieste Model Bioroids) no longer point at it, even if it is installed again.
+ */
+function forgetChosenCard(state: GameState, card: CardInstance): void {
+  const { programs, hardware, resources } = state.runner.rig;
+  const corp = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
+  for (const c of [...corp, ...programs, ...hardware, ...resources]) {
+    if (c.chosenCardId === card.instanceId) delete c.chosenCardId;
+  }
 }
 
 /**

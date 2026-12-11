@@ -157,3 +157,61 @@ test('clicking a card in the spread hand keeps the spread', async ({ page }) => 
   await expect(spread).toBeVisible();
   expect(await spread.locator('> *').last().evaluate(el => el.getBoundingClientRect().right)).toBeCloseTo(before, 0);
 });
+
+// Regression (#86): mulliganing must cleanly unmount exiting cards from AnimatePresence so no invisible ghost slots stay in hand
+test('mulliganing unmounts old cards cleanly with no ghost slots left in hand (#86)', async ({ page }) => {
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.goto('/');
+  await page.getByTestId('mode-computer').click();
+  await page.getByTestId('opponent-ai-corp').click();
+  await page.getByTestId('start-game').click();
+  await page.getByRole('button', { name: /mulligan/i }).click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 60_000 });
+
+  // Exactly 5 visible cards in DOM (no stuck opacity-0 mulliganed slots)
+  const cards = page.getByTestId('hand-runner').locator('[data-hand-card]');
+  await expect(cards).toHaveCount(5);
+  const firstLeft = (await cards.first().boundingBox())!.x;
+  const handLeft = (await page.getByTestId('hand-runner').boundingBox())!.x;
+  expect(firstLeft - handLeft).toBeLessThan(20);
+});
+
+
+// Regression (#95): a card that leaves the hand never stays behind over the real cards. While it leaves it takes no
+// pointer, and once its exit is over it is gone, so each hand card is the one under the pointer at its own spot.
+test('a card played from hand leaves no slot over the remaining cards (#95)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.goto('/?seed=20261120&ai=runner');
+  await page.getByRole('button', { name: /mulligan/i }).click({ timeout: 30_000 });
+  await expect(page.getByText('Corp Actions (3 Clicks):')).toBeVisible({ timeout: 60_000 });
+
+  const cards = page.getByTestId('hand-corp').locator('[data-hand-card]');
+  const n = await cards.count();
+  let installed = false;
+  for (let i = 0; i < n && !installed; i++) {
+    await cards.nth(i).click();
+    const install = page.getByTestId('install-new');
+    if (await install.count()) {
+      await install.click();
+      installed = true;
+    }
+  }
+  expect(installed).toBe(true);
+  await expect(page.getByText('Corp Actions (2 Clicks):')).toBeVisible();
+  await page.mouse.move(10, 10);
+
+  await expect(page.getByTestId('hand-corp').locator('[data-hand-card-leaving]')).toHaveCount(0, { timeout: 3_000 });
+  const count = Number((await page.getByTestId('hand-count-corp').textContent())!.match(/(\d+)\s*\//)![1]);
+  await expect(cards).toHaveCount(count);
+  const hits = await cards.evaluateAll(els =>
+    els.map(el => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + 6, r.top + r.height / 2)?.closest('[data-hand-card-id]');
+      return hit?.getAttribute('data-hand-card-id') === el.getAttribute('data-hand-card-id');
+    }),
+  );
+  expect(hits).toEqual(hits.map(() => true));
+  expect(errors).toEqual([]);
+});

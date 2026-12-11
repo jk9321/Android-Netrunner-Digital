@@ -12,6 +12,7 @@ import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
+import { rezzableAside } from '../runs';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -41,6 +42,8 @@ import { freeRezTargets } from '../freeRez';
 const typeOf = (c: CardInstance | undefined) => (c ? cardDef(c).type_code : undefined);
 const isAgenda = (c: CardInstance | undefined) => typeOf(c) === 'agenda';
 const remotes = (s: GameState) => Object.values(s.corp.servers).filter(v => v.isRemote);
+/** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside). */
+const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
 const serverOf = (s: GameState, id: string): string | undefined =>
   Object.values(s.corp.servers).find(v => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id))?.id;
 type ServerLike = GameState['corp']['servers'][string];
@@ -151,8 +154,22 @@ export function icePaidAt(state: GameState, card: CardInstance, install: number,
 }
 
 /**
+ * HQ and R&D (`ids`) in the ice fallback's order: the thinnest first by the ice that can stop a Runner (coverOf), then the
+ * larger central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Read by the
+ * fallback below and, through corpPorts.centralOrder, by prompts.ts's tie between an ice install prompt's servers.
+ */
+export function thinnestCentrals(
+  state: GameState,
+  card: CardInstance,
+  ids: readonly ('hq' | 'rd')[] = ['hq', 'rd'],
+  stakes: { hq: number; rd: number } = centralStake(state, card.instanceId),
+): ('hq' | 'rd')[] {
+  return [...ids].sort((x, y) => coverOf(state, x) - coverOf(state, y) || stakes[y] - stakes[x]);
+}
+
+/**
  * The ice fallback: ice that changes no count where it was
- * proposed goes to the bare or thinnest of HQ and R&D (ties: the larger central stake, as centralIce), when the Corp can
+ * proposed goes to the bare or thinnest of HQ and R&D (by the ice that can stop a Runner, coverOf; ties: the larger central stake, as centralIce), when the Corp can
  * pay its install there (1 credit per ice already in front, rule 8.5.11a) and its rez within keep; else to the scoring
  * remote; with neither paid and no scoring remote, to the thinnest central still (the paid test
  * chooses between a central and the scoring remote; unrezzed ice deters a breakerless Runner). Equally thin: the larger
@@ -172,8 +189,7 @@ function iceFallback(state: GameState, card: CardInstance, from: Install): Insta
   const keep = rezMoney(state).keep;
   const centralStakes = centralStake(state, card.instanceId);
   const paid = (id: string) => icePaidAt(state, card, state.corp.servers[id].ice.length, keep);
-  const thinnest = (ids: readonly ('hq' | 'rd')[]) =>
-    [...ids].sort((x, y) => state.corp.servers[x].ice.length - state.corp.servers[y].ice.length || centralStakes[y] - centralStakes[x])[0];
+  const thinnest = (ids: readonly ('hq' | 'rd')[]) => thinnestCentrals(state, card, ids, centralStakes)[0];
   const near = thinnest((['hq', 'rd'] as const).filter(paid)) ?? scoringRemote(state)?.id;
   const to = near ?? thinnest(['hq', 'rd']);
   if (!to || to === from.targetServerId) return null;
@@ -431,8 +447,8 @@ export function assetPartner(state: GameState, pick: GameAction): GameAction | n
 /**
  * Central ice before remote ice (Jeff's rule: not icing remotes while HQ and R&D are bare). When the Corp's own
  * pick installs ice from HQ onto a remote or a new remote (the callers skip a held counted line's own steps), and HQ or
- * R&D has no ice at all, the ice goes to that central instead, when the Corp can still pay the ice's rez after the
- * install (none to pay on a central with no ice, 8.5.11a). Both bare: the one with more points at stake for one access
+ * R&D has no ice that can stop a Runner (coverOf: an ice no money can rez there is none), the ice goes to that central
+ * instead, when the Corp can still pay the ice's rez. Both bare: the one with more points at stake for one access
  * (HQ: its agendas' pointGain over the cards left in HQ, the Corp's own hand, 10.2.2a; R&D: the deck list's agendas not
  * yet seen over R&D's cards, times their average pointGain (rezModel rdAgendaOdds, the Corp's one R&D pool), never
  * R&D's order). At most once per central, as the central then has ice. A pure redirect (5.2.6: the same install action, one
@@ -446,7 +462,7 @@ export function centralIce(state: GameState, pick: GameAction): GameAction | nul
   if (!a.asNewRemote && !state.corp.servers[a.targetServerId ?? '']?.isRemote) return null;
   // The Corp can pay the ice's rez and still keep rez money's keep (the money its staked servers' holding rezzes need)
   if (state.corp.credits - rezCostOf(state, card) < rezMoney(state).keep) return null;
-  const bare = (['hq', 'rd'] as const).filter(id => state.corp.servers[id].ice.length === 0);
+  const bare = (['hq', 'rd'] as const).filter(id => coverOf(state, id) === 0);
   if (!bare.length) return null;
   const stake = centralStake(state, card.instanceId);
   const to = bare.sort((x, y) => stake[y] - stake[x])[0];

@@ -94,11 +94,12 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
     expect(r.leo).toBe(1);
     expect(r.state.winner).toBeFalsy();
   });
-  // The T4 twin with no click left after the bypass (rev 1 C1's MOD): LEO's end is final, so the rez is made.
-  // Known failing under the shipped Corp table: the rez model's pass and rez parts sit within 0.2 points in both tables and
-  // it does not see that the bypass's clicks end the Runner's turn, so the Corp passes and Send a Message is stolen; the
-  // cause is the rez model's code, not the table
-  it.fails('xn859 T4 twin, Runner on 2 clicks (0 after the bypass): the Corp rezzes Bumi', { timeout: T }, () => {
+  // The T4 twin with 2 clicks (rev 1 C1's MOD): against the rez the Runner's best line is not Alarm Clock's bypass (0
+  // clicks, LEO's end final) but Bumi's own "Lose [click]: Break 1 subroutine" on one sub, taking the other, so it
+  // breaches with a click left and reruns HQ after LEO's end (6.9.3b, 6.9.6). The rez model reads that line (the rez and
+  // pass parts within 0.2 points). A near tie the table decides: the Corp passed Bumi under round 1's Corp table and rezzes
+  // it under round 2's (its credit slide); the rez model reads the click-break line either way
+  it('xn859 T4 twin, Runner on 2 clicks: a near tie, the Corp rezzes Bumi under the round 2 table (round 1: passed)', { timeout: T }, () => {
     const r = firstRun(hunt('xn859-T4-hq-alarm'), s => void (s.runner.clicks = 2), true);
     expect(r.picks['Bumi 1.0']).toBe('rez');
   });

@@ -244,7 +244,7 @@ function redirectOf(state: GameState, server: string, options: RunOptions, entry
     const tolls = gathering.serverTolls(state, d, false);
     return { server: d, ...(tolls.length ? { approach: tolls } : {}) };
   });
-  return to.length ? { forced: r.forced, stealth: r.stealth ?? 0, to } : undefined;
+  return to.length ? { forced: r.forced, stealth: r.stealth ?? 0, program: !!r.program, to } : undefined;
 }
 
 /** The Runner's question on `server`, gathered from the Runner's view (`state`: its dealt view), or why it is not asked. */
@@ -310,7 +310,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
     const rest = c.unbreakable ? installed.filter(x => x.instanceId !== w.id).map(loss) : [];
     return { ...(c.resolve && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: Math.min(...rest) } : {}) };
   };
-  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
+  const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed || w.unrezzable ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);
   // The run's rez tax (Tread Lightly), in each known ice's rezCost (added above, or the engine's in a run under
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
@@ -332,7 +332,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const run = state.activeRun;
   const locked = planning ? !!options.poolLocked : runFlagOf(run, RunFlag.poolLocked) > 0;
   const clicks = planning ? Math.max(0, state.runner.clicks - 1) : state.runner.clicks;
-  const first = gathering.firstState(state, start, clicks, state.corp.credits);
+  const first = gathering.firstState(state, start, clicks, state.corp.credits, [server]);
   // The fund (10.6.3a): bad publicity plus a run event's bonus as the run begins; on a run under way, what is left of it
   first.fund = planning ? state.corp.badPublicity + (options.bonusCredits ?? 0) : (run?.bonusCredits ?? 0) + (run?.badPublicityCredits ?? 0);
   const from = entry.kind === 'start' || entry.kind === 'begin' ? sv.ice.length - 1 : entry.pos;

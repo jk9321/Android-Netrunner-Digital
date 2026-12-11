@@ -395,7 +395,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Tocsin
   '36060': { synergy: { gives: { ice: 1.5, denial: 0.5 } } },
   // Myōshu
-  '36061': { synergy: { when: ['notInstalledThisTurn'] } },
+  '36061': { synergy: { when: ['notInstalledThisTurn'] }, asAgenda: { points: 2 } },
   // Reanimation Protocol
   '36062': { synergy: { gives: { ice: 1.5 }, wants: { discard: 1 } } },
   // Vulture Fund

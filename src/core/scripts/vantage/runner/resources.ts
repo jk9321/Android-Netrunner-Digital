@@ -2,9 +2,9 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
-import { drawCards, removeCard, turnKey } from '../../../engine/helpers';
+import { removeCard, turnKey } from '../../../engine/helpers';
 import { dealNetDamage, trashInstalledRunnerCard } from '../../../engine/damage';
-import { drawForEffect, removeTags, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { drawCardsAndNotify, drawForEffect, removeTags, turnFlag, TurnFlag } from '../../../engine/cardEffects';
 import { grantSubroutine } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { gainCredits } from '../../effects';
@@ -112,7 +112,7 @@ export const wordOnTheStreet: CardScript = {
       if (e.card.installedTurn === turnKey(state) || !isInstalled(state, card)) return;
       trashInstalledRunnerCard(state, card);
       gainCredits(state, 'runner', 4);
-      const drawn = drawCards(state, 'runner', 1);
+      const drawn = drawCardsAndNotify(state, 'runner', 1);
       addLog(state, 'runner', `Word on the Street was trashed: Runner gained 4 [credit] and drew ${drawn} card(s).`);
     },
   },

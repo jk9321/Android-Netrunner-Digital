@@ -36,8 +36,9 @@ export interface CorpEffectContext {
 /**
  * What a card does at the points of a Runner's turn the hold count walks, as its text says:
  * facts the walk applies to the state it carries (counters, rez flags, tags, credits), never a worth. Read by the hold
- * count (corp/hold.ts). The Runner's run prices (runs.ts) read three of them too, so both
- * sides read one place: `breaksHostSubroutine` (botulusBreaks), `hostBypass` (physarumCost)
+ * count (corp/hold.ts). The Runner's run prices (runs.ts) read four of them too, so both
+ * sides read one place: `breaksHostSubroutine` (botulusBreaks), `runnerTurnStart.counters` (runnerTurnStartCountersOf:
+ * botulusBreaks on a Corp-turn board), `hostBypass` (physarumCost)
  * and `encounter` in Funhouse's shape only (a toll that ends the run unless N tags, no threat line: plainIcePrice). The
  * rest stay Corp-only: the Runner's price holds no copy of them (Tranquilizer's `runnerTurnStart.derezHostAt`,
  * Jaguarundi's, Seraph's and Paywall's `encounter`), so reading them would be a new reading.
@@ -79,6 +80,8 @@ export interface HoldFacts {
     purgeVirus?: true;
     tags?: number;
     corpMayTrashInstalled?: 'trojan';
+    /** Net damage the Corp may do as it rezzes the ice (Anemone: for a card trashed from HQ; the walk takes it, ruling 6). */
+    netDamage?: number;
     /** Identity: the rezzed ice of these printed subtypes gains this subroutine after its others, for the run (9.8.3e; its +1 strength is not modelled). */
     anyIce?: { subtypes: string[]; gains: string };
   };
@@ -125,6 +128,11 @@ export interface HoldFacts {
    * be paid (1.16.11, 1.2.2: "cannot" wins), from the pool, the fund or a card's credits alike.
    */
   resolvingNoSpend?: { threatAtLeast: number };
+  /**
+   * Ice: credits the Runner loses for each printed subroutine on it that it breaks (Gold Farmer: "Whenever the Runner
+   * breaks a printed subroutine on this ice, they lose 1 [credit]"): runs.ts breakPlans adds them to each plan's credits.
+   */
+  breakLoses?: number;
   /** Trashed when the Corp purges virus counters (Physarum Entangler). */
   trashedOnPurge?: true;
   /** A program hosted on ice: a hosted counter of this kind breaks 1 subroutine on its host (Botulus). */
@@ -168,6 +176,8 @@ export interface TollFacts {
   toll?: { endRun?: true; loses?: number; tags?: number };
   unless?: { tags?: number; netDamage?: number; clicks?: number; credits?: number };
   threatAtLeast?: number;
+  /** Only while the ice hosts an advancement counter (Mestnichestvo: "you may remove 1 hosted advancement counter. If you do, ..."). */
+  whileAdvanced?: true;
 }
 
 /**
@@ -177,8 +187,9 @@ export interface TollFacts {
  * through breakPlans, runBypasses, bypassesAhead, iceCost and isTrap, the Corp too.
  */
 /** Checked on each ice. `keywordAny`: one of these words, whole and in any case, in the ice's printed keywords;
- * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run". */
-export interface IceFits { subtype?: 'barrier' | 'code gate' | 'sentry'; strengthAtMost?: number; keywordAny?: string[]; allSubsEndTheRun?: true }
+ * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run"; `onMark`: it protects the
+ * Runner's mark this turn (rules 10.11; Backstitching: "during a run on your mark"). */
+export interface IceFits { subtype?: 'barrier' | 'code gate' | 'sentry'; strengthAtMost?: number; keywordAny?: string[]; allSubsEndTheRun?: true; onMark?: true }
 /** Checked once on the board: the threat level (the higher agenda score), the Corp's credits. */
 export interface BoardWhen { threatAtLeast?: number; corpCreditsAtLeast?: number }
 /** What one use spends or what limits its uses: `n` hosted counters a use (usable while it holds `n`); once a run or a
@@ -190,7 +201,8 @@ export interface Bypass { when?: BoardWhen; fits?: IceFits; cost: UseCost }
 export interface BreakerFacts {
   trashedWhenRunEnds?: true; // Mayfly
   breaksPerEncounter?: number; // Slap Vandal: 1
-  boostPerCounter?: { kind: 'virus'; strength: number }; // Hantu: a hosted virus counter, +2
+  boostPerCounter?: { kind: 'virus' | 'power'; strength: number }; // Hantu: a hosted virus counter, +2; Propeller: a power counter, +2
+  boostByOwnAbility?: { credits: number; strength: number }; // Hyperbaric: 2 credits place a power counter, +1 strength that stays
   boostPerGripCard?: { strength: number }; // Audrey v2: a grip card trashed, +3
   /** A hosted counter breaks: its script's breakMax a counter (Audrey v2), or, with `creditsPerSubroutine`, any number on
    * an ice that `fits` for that many credits each (Lobisomem on a barrier). */
@@ -238,6 +250,12 @@ export interface RunFacts {
    * the counter, 1.16.9, used in the encounter's paid ability window, 6.9.3b). Read by breakPlans under PlanView.lowers.
    */
   lowerPerCounter?: { kind: 'virus'; strength: number };
+  /**
+   * Ice: each card of a type the Corp chooses as the encounter begins, trashed by net damage from this ice's subroutines,
+   * does 1 more net damage (Saisentan). Read by runs.ts plannedSubroutines as each "Do N net damage" doing up to N more
+   * while the grip holds cards of its largest type (the worst case, 10.4.4).
+   */
+  damageByGripType?: true;
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };
@@ -268,6 +286,8 @@ export interface RedirectFacts {
   to: string[];
   forced: boolean;
   stealth?: number;
+  /** Not written in an entry: runEventOptions sets it when the card is a program (R-284: its stealth cost is its own ability's). */
+  program?: true;
 }
 
 /**
@@ -287,8 +307,11 @@ export interface CardAI {
   runner?: (state: GameState, code: string, card?: CardInstance) => number;
   /** Corp root card: its worth once rezzed, less the rez cost, where corp() doesn't say (effectValues.ts rezzedWorth). */
   rezzed?: (state: GameState, card: CardInstance, rezCost: number) => number;
-  /** A run it starts (run event, run ability): what the card adds to that run (prompts.ts runEventOptions; runs.ts RunOptions). */
-  run?: (state?: GameState) => RunOptions;
+  /**
+   * A run it starts (run event, run ability): what the card adds to that run (prompts.ts runEventOptions; runs.ts RunOptions).
+   * `serverId`: the server run, where the caller knows it (Pinhole Threading reads the other servers' roots).
+   */
+  run?: (state?: GameState, serverId?: string) => RunOptions;
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
   /** One counter on it worked out from what it turns into. */
@@ -302,6 +325,12 @@ export interface CardAI {
   /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
+  /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
+   * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
+  successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };
+  /** Corp card whose own-turn damage (corpTurnDamage) is public and needs no draw while it is rezzed and installed
+   * (Prāna Condenser's counters): a certain hit in the flatline odds (effectValues.ts flatlineOdds). */
+  boardDamage?: boolean;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
@@ -342,6 +371,16 @@ export interface CardAI {
   /** Ice with an effect of its own when it is rezzed (its text: "When you rez this ice", Ping's tag): the counted rez
    * leaves a run-bypassed one to modelRez, which prices the rez with the ice passed (rezModel.ts countedRez). */
   rezEffect?: true;
+  /** An operation added to the Corp's score area as an agenda worth `points` (rules 1.17.1; Myōshu, Backroom Machinations):
+   * read by winNow.ts's count of what this turn can still score, its play conditions the search's. */
+  asAgenda?: { points: number };
+  /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
+   * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
+  scoresArchivedAgenda?: true;
+  /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
+   * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
+   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
+  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:
@@ -381,8 +420,28 @@ export interface CardAI {
    * its points. A fact, never a price (progress, valueModel.ts, prices the counters). Read by winNow.ts's win bound and its
    * search key. */
   scoreProgress?: (state: GameState, agenda: CardInstance) => number;
+  /** Runner card whose hosted credits pay programs' costs during runs and no general cost (the engine's paysFor takes purpose
+   * 'program' and not an install, play or trash: Trickster Taka, Mantle; rules 1.10.4b). Not "pays programs only, ever": a
+   * card may pay other named costs outside runs (Mantle: hardware), which the run sums do not read. The walk counts them in
+   * their own sum, `programs` (walk/runCredits.ts runCreditKind, through its callers), spent by a break plan only (breaks,
+   * boosts, a stealth part: both cards are Stealth). The engine owns the membership: tests/r284ProgramCredits.test.ts sweeps
+   * every Runner script's paysFor on a live run against this flag. */
+  programRunCredits?: true;
+  /** Agenda whose own "when stolen" damage the text pattern of effectValues.ts stealDamage does not read (Sting!: X net
+   * damage, X from the score areas): the net damage a steal does now. */
+  stealDamage?: (state: GameState) => number;
+  /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
+   * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
+  noScoreInstallTurn?: true;
   /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
   stopper?: StopperFacts;
+  /** An agenda worth other than its printed points as the Corp scores it now (Megaprix Qualifier: 1 more with another copy in
+   * a score area): cards/index.ts scoredPointsOf, read by winNow.ts's score lines. */
+  scoredPoints?: (state: GameState, card: CardInstance) => number;
+  /** An agenda worth this many points to the Runner as it is stolen from anywhere but Archives (Project Vacheron: 0 while
+   * its 4 counters last, rule 10.3.1 counts the score area as it stands): cards/index.ts stolenPointsOf, read where a
+   * steal's points are counted (runs.ts, corp/rez.ts, winNow.ts). */
+  stolenPoints?: number;
 }
 
 /**
@@ -429,6 +488,7 @@ export interface TagUseEffect {
   corpCredits?: number; // credits the Corp gains
   corpCards?: number; // net cards the Corp gains in HQ
   runnerPoints?: number; // agenda points taken from the Runner's score area
+  corpPoints?: number; // the card added to the Corp's score area as an agenda worth this (Backroom Machinations)
   /** an agenda the Corp installs from the Runner's score area (IP Enforcement): its advancement counters, printed
    * advancement requirement and printed points, all public */
   corpAgenda?: { counters: number; cost: number; points: number };

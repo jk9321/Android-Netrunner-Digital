@@ -10,6 +10,8 @@ import { pushPrompt } from '../prompts';
 export const BOOST_DISCARD_STEP = 'boost-discard';
 import { illegal, noteTrashedFromHand } from '../helpers';
 import { activeIceScript, iceHushed } from '../lostAbilities';
+import { trashInstalledRunnerCard } from '../damage';
+import { BIOROID_PAID_LOCKED } from '../flags';
 import {
   addBreakerStrength,
   boostCostOf,
@@ -17,11 +19,11 @@ import {
   breakerStrength,
   breakBlocker,
   encounteredIce,
-
   iceStrength,
   iceSubtypes,
   isBioroid,
   markSubroutinesBroken,
+  onlyIcebreakersBlocker,
 } from '../ice';
 
 /** The encounter in its break window (before subroutines start resolving). */
@@ -46,7 +48,8 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   const script = breakerScript(breaker)!;
   const name = cardDef(breaker).title;
 
-  if (script.breaks !== 'any' && !iceSubtypes(ice, state).includes(script.breaks)) {
+  const also = script.alsoBreaks?.(state, breaker);
+  if (script.breaks !== 'any' && !iceSubtypes(ice, state).includes(script.breaks) && !(also && iceSubtypes(ice, state).includes(also))) {
     illegal(`${name} can only interface with ${script.breaks} ice`);
   }
   const blocked = breakBlocker(state, ice, breaker);
@@ -70,6 +73,13 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   const restricted = activeIceScript(state, ice)?.breakRestriction?.(state, ice, breaker, indices);
   if (restricted) illegal(restricted);
 
+  if (script.breakCounter && script.breakOrTrashSelf && counters(breaker, script.breakCounter) < 1) {
+    // Revolver: "[trash] or hosted power counter": with no counter left, it trashes itself to break
+    addLog(state, 'runner', `Runner trashed ${name} to break ${indices.length} subroutine(s) on ${cardDef(ice).title}.`);
+    markSubroutinesBroken(state, indices, breaker);
+    trashInstalledRunnerCard(state, breaker);
+    return;
+  }
   if (script.breakCounter) {
     // Audrey v2: "Hosted virus counter: Break up to 2 subroutines"
     if (counters(breaker, script.breakCounter) < 1) illegal(`${name} needs a hosted ${script.breakCounter} counter`);
@@ -79,9 +89,11 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     markSubroutinesBroken(state, indices, breaker);
     return;
   }
-  const cost = script.breakCost(state, breaker);
-  if (availableCredits(state, 'runner') < cost) illegal(`Need ${cost} credits`);
-  spendCredits(state, 'runner', cost);
+  const alt = script.altBreak?.(state, breaker);
+  const cost = alt && indices.length <= alt.max ? Math.min(alt.cost, script.breakCost(state, breaker)) : script.breakCost(state, breaker);
+  const purpose = { kind: 'program', card: breaker } as const;
+  if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
+  spendCredits(state, 'runner', cost, purpose);
   addLog(state, 'runner', `Runner paid ${cost} [credit] to break ${indices.length} subroutine(s) on ${cardDef(ice).title} with ${name}.`);
   script.onBreakUsed?.(state, breaker);
   markSubroutinesBroken(state, indices, breaker);
@@ -105,11 +117,22 @@ export function boostBreaker(state: GameState, action: BoostBreakerAction): void
     });
     return;
   }
+  if (script.boostCounter) {
+    // Propeller: "Hosted power counter: +2 strength"
+    if (counters(breaker, script.boostCounter) < 1) illegal(`${cardDef(breaker).title} needs a hosted ${script.boostCounter} counter`);
+    const gained = script.boostAmount(state, breaker);
+    removeCounters(breaker, script.boostCounter, 1);
+    addBreakerStrength(state, breaker, gained);
+    addLog(state, 'runner', `Runner spent a hosted ${script.boostCounter} counter: ${cardDef(breaker).title} +${gained} strength (now ${breakerStrength(state, breaker)}).`);
+    return;
+  }
   const cost = boostCostOf(state, breaker);
-  if (availableCredits(state, 'runner') < cost) illegal(`Need ${cost} credits`);
+  const own = { kind: 'program', card: breaker } as const;
+  const purpose = script.boostStealthOnly ? ({ kind: 'stealth', for: own } as const) : own;
+  if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   const amount = script.boostAmount(state, breaker);
   if (amount <= 0) illegal(`${cardDef(breaker).title} has no strength ability`);
-  spendCredits(state, 'runner', cost);
+  spendCredits(state, 'runner', cost, purpose);
   addBreakerStrength(state, breaker, amount);
   addLog(state, 'runner', `Runner paid ${cost} [credit]: ${cardDef(breaker).title} +${amount} strength (now ${breakerStrength(state, breaker)}).`);
 }
@@ -124,6 +147,7 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
   const credits = script?.runnerBreakCost;
   // A bioroid's "[Lose click]: Break 1 subroutine" is its ability too: gone while it has lost its abilities (Hush)
   if (credits === undefined && (!isBioroid(ice) || iceHushed(state, ice))) illegal('This ice has no ability to break its subroutines');
+  if (isBioroid(ice) && state.turnFlags[BIOROID_PAID_LOCKED]) illegal('The Runner cannot use paid abilities on bioroid ice this turn (Hákarl 1.0)');
   // "[Lose click]: Break 1 subroutine", or the ice's own version (Ansel 2.0: lose 2 clicks, break up to 2)
   const clickBreak = script?.clickBreak ?? { clicks: 1, max: 1 };
   const indices = action.subroutineIndices ?? [action.subroutineIndex];
@@ -134,7 +158,8 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
     if (i < 0 || i >= encounter.broken.length) illegal('No such subroutine');
     if (encounter.broken[i]) illegal('Subroutine already broken');
   }
-  const restricted = script?.breakRestriction?.(state, ice, null, indices);
+  // The ice's own break ability is not an icebreaker's (NSG ruling on NEXT Activation Command)
+  const restricted = script?.breakRestriction?.(state, ice, null, indices) ?? script?.ownBreakBlocked?.(state, ice) ?? onlyIcebreakersBlocker(state);
   if (restricted) illegal(restricted);
   if (credits !== undefined) {
     if (availableCredits(state, 'runner') < credits) illegal(`Need ${credits} credits`);
@@ -146,6 +171,7 @@ export function bioroidBreak(state: GameState, action: BioroidBreakAction): void
     addLog(state, 'runner', `Runner lost ${'[click]'.repeat(clickBreak.clicks)} to break ${indices.length} subroutine(s) on ${cardDef(ice).title}.`);
   }
   markSubroutinesBroken(state, indices, null);
+  script?.onOwnBreak?.(state, ice);
 }
 
 /** Finishes a boostDiscard strength ability: trashes the chosen grip card and adds the strength. */

@@ -7,4 +7,4 @@ import { bestServer, runWorth } from './read';
  * through) once as it loads. runnerAI.ts imports it for that alone, so the registration's load-time reads sit outside the
  * cycle that holds runnerAI.ts (tests/loadOrder.test.ts, tracker R-28: that cycle's reads may only shrink).
  */
-registerRunnerPorts({ runWorth, bestServer: (state, servers, options) => bestServer(state, servers, () => options), runRest, rezLine, accessPurse });
+registerRunnerPorts({ runWorth, bestServer, runRest, rezLine, accessPurse });

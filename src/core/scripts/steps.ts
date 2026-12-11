@@ -3,6 +3,7 @@ import { ChoiceOption, EffectSource, ShuffleIntent } from '../types/prompts';
 import { CardScript, EffectAnswer, EffectContext } from './types';
 import {
   answerPsiGame,
+  answerTrace,
   arrangeNext,
   arrangeTop,
   askCards,
@@ -13,7 +14,9 @@ import {
   CorpInstallChoice,
   installRunnerChoice,
   isPsiStep,
+  isTraceStep,
   playPsiGame,
+  playTrace,
 } from './effects';
 
 /**
@@ -74,9 +77,14 @@ interface PsiStep<D extends StepData> {
   kind: 'psi';
   handle: Handler<boolean, D>;
 }
+/** A trace (rules 10.8): both players' spending is asked under this step, then `handle` gets whether it was successful. */
+interface TraceStep<D extends StepData> {
+  kind: 'trace';
+  handle: Handler<boolean, D>;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the data type of each step is checked where it is used
-type AnyStep = CardsStep<any> | ChoiceStep<any> | PsiStep<any>;
+type AnyStep = CardsStep<any> | ChoiceStep<any> | PsiStep<any> | TraceStep<any>;
 type Steps = Record<string, AnyStep>;
 
 /** A step that asks for cards. */
@@ -85,8 +93,10 @@ export const cards = <D extends StepData = NoData>(handle: Handler<CardsAnswer, 
 export const choice = <D extends StepData = NoData>(handle: Handler<ChoiceAnswer, D>): ChoiceStep<NoInfer<D>> => ({ kind: 'choice', handle });
 /** A step that plays a Psi Game; `handle` gets whether the bids matched. */
 export const psi = <D extends StepData = NoData>(handle: Handler<boolean, D>): PsiStep<NoInfer<D>> => ({ kind: 'psi', handle });
+/** A step that initiates a trace; `handle` gets whether it was successful. */
+export const trace = <D extends StepData = NoData>(handle: Handler<boolean, D>): TraceStep<NoInfer<D>> => ({ kind: 'trace', handle });
 
-type DataOf<S> = S extends CardsStep<infer D> ? D : S extends ChoiceStep<infer D> ? D : S extends PsiStep<infer D> ? D : never;
+type DataOf<S> = S extends CardsStep<infer D> ? D : S extends ChoiceStep<infer D> ? D : S extends PsiStep<infer D> ? D : S extends TraceStep<infer D> ? D : never;
 type StepsOfKind<T extends Steps, K extends AnyStep['kind']> = { [P in keyof T]: T[P]['kind'] extends K ? P : never }[keyof T] & string;
 /** The data argument: optional when the step carries none. */
 type DataArg<D> = Record<never, never> extends D ? [data?: D] : [data: D];
@@ -180,6 +190,8 @@ export interface Flow<T extends Steps> {
   arrangeNext<K extends StepsOfKind<T, 'cards'>>(ctx: EffectContext, step: ArrangeData extends DataOf<T[K]> ? K : never, data: ArrangeData, picked: string): void;
   /** Plays a Psi Game under a psi step. */
   psiGame<K extends StepsOfKind<T, 'psi'>>(ctx: EffectContext, step: K, ...data: DataArg<DataOf<T[K]>>): void;
+  /** Initiates Trace[base] under a trace step. */
+  trace<K extends StepsOfKind<T, 'trace'>>(ctx: EffectContext, step: K, base: number, ...data: DataArg<DataOf<T[K]>>): void;
   /**
    * askEvenIfNone (rules 4.2.2, 4.6.3) with a declared step to go on to after the decline: `ask` runs
    * when something qualifies; otherwise, at stops ALL, the player is asked anyway with only a decline,
@@ -213,6 +225,14 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
       });
       return;
     }
+    if (isTraceStep(source.step)) {
+      answerTrace(ctx, source, answer, (success, step, rest) => {
+        const s = steps[step];
+        if (s?.kind !== 'trace') throw new Error(`${ctx.card.cardCode}: trace step '${step}' is not a declared trace step`);
+        s.handle(ctx, success, rest ?? noData, source);
+      });
+      return;
+    }
     const s = steps[source.step];
     if (!s) throw new Error(`${ctx.card.cardCode}: no step '${source.step}' (declared: ${names.join(', ')})`);
     if (s.kind === 'cards') {
@@ -225,7 +245,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
       if (answer.kind !== 'effect_choice') throw new Error(`${ctx.card.cardCode}: choice step '${source.step}' got a card answer`);
       return s.handle(ctx, { optionId: answer.optionId, trashFirst: answer.trashFirst ?? [], raw: answer }, data, source);
     }
-    throw new Error(`${ctx.card.cardCode}: psi step '${source.step}' answered outside a Psi Game`);
+    throw new Error(`${ctx.card.cardCode}: ${s.kind} step '${source.step}' answered outside its prompts`);
   }
 
   const ask = (ctx: EffectContext, step: string, q: CardsQuestion | ChoiceQuestion, data: StepData | undefined) => {
@@ -250,6 +270,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
     arrangeTop: (ctx, step, cardIds, side = 'corp') => arrangeTop(ctx, cardIds, step, [], side),
     arrangeNext: (ctx, step, data, picked) => arrangeNext(ctx, data, picked, step),
     psiGame: (ctx, step, ...data) => playPsiGame(ctx, step, data[0]),
+    trace: (ctx, step, base, ...data) => playTrace(ctx, step, base, data[0]),
     evenIfNone: (ctx, side, qualifies, ask, noneMessage, declineLabel, then) =>
       askEvenIfNone(ctx, side, qualifies, ask, noneMessage, declineLabel, then && { step: then.step, data: then.data }),
   };

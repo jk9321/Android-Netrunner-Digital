@@ -131,6 +131,8 @@ export interface CorpState {
   remoteCounter: number;
   /** Extra clicks for the Corp's next turn (Aggressive Trendsetting). */
   bonusClicksNextTurn?: number;
+  /** The active lockdown operation, faceup in the play area until the Corp's next turn begins (rules 3.5.1c). Missing: none. */
+  lockdown?: CardInstance;
   /**
    * Choices the Corp made in secret (set-prep run/turn flags): one typed key per card, each with its own rule for
    * when the Runner may see it (CORP_SECRETS in core/view.ts). A new secret choice adds a key here and a rule there.
@@ -257,6 +259,11 @@ export interface RunState {
   accessQueue: string[];
   /** The encounter in progress, if the Runner is encountering ice. */
   encounter: EncounterState | null;
+  /**
+   * Where the run was when an effect made the Runner encounter another piece of ice (Konjin, Ganked!): the interrupted
+   * encounter (or none, during access) and the run phase, restored when that encounter ends. Missing: no such encounter.
+   */
+  encounterStack?: { encounter: EncounterState | null; phase: RunPhase }[];
   /** Number of pieces of ice the Runner has passed (jacking out needs at least 1). */
   icePassed: number;
   /** Programs to trash when the run ends (e.g. Mayfly after using its ability). */
@@ -293,6 +300,8 @@ export interface RunState {
   };
   /** The run event that started this run, if any (Sang Kancil). */
   eventCode: string | null;
+  /** The played event that initiated this run: it finishes resolving, and is trashed, as the run ends (rules 8.6.5, 8.6.7g). */
+  finishesEvent?: string;
   /** Strength added to icebreakers for the rest of the run, by instance id (GAMEDRAGON™ Pro). */
   runBoosts: Record<string, number>;
   /** Not a run: the Runner is only accessing cards (Detente). No run abilities apply. */
@@ -332,8 +341,12 @@ export interface RunState {
 /** An event fired once nothing is pending (GameState.whenSettled). */
 export type SettledEvent =
   | { type: 'operation_finished'; cardId: string }
+  /** The Runner finished resolving an event; played outside a run, a run active now is one it initiated (rules 8.6.5). */
+  | { type: 'event_finished'; cardId: string; outsideRun: boolean }
   | { type: 'expendable_action_finished'; cardId: string }
-  | { type: 'action_finished'; side: SideCode; count: number }
+  /** An agenda whose additional score cost was paid, scored once that payment's reactions resolved (rules 1.16.10c). */
+  | { type: 'complete_score'; cardId: string }
+  | { type: 'action_finished'; side: SideCode; count: number; /** Which action (MirrorMorph): a basic action type or ability:<card>:<index>. */ key?: string; /** Its place among the actions finished this turn, from 1. */ index?: number }
   /** The inactive player's reactions to an event, waiting while the active player's resolve (rules 9.2.8b, 9.2.8d). */
   | {
       type: 'trigger_rest';
@@ -531,7 +544,17 @@ export type GameSignal =
   | { type: 'run_end'; server: string; kind: 'jack_out' | 'etr' }
   /** A subroutine resolved (`iceId`: the ice it is on; left out with `label` in a view that can't see the ice). */
   | { type: 'sub_fired'; iceId?: string; label?: string }
+  /** A trace started (`base`: its base strength after any reduction) or resolved (strengths and result; rules 10.8). The tracing card's code is public; `sourceId` only while the viewer sees it. */
+  | { type: 'trace'; stage: 'start' | 'resolve'; sourceCode: string; sourceId?: string; base: number; strength?: number; link?: number; success?: boolean }
   /** An operation or event was played (revealed: its code is public, 1.12). */
-  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean };
+  | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean }
+  /**
+   * Cards revealed (rules 1.21.3: shown to both players), whether they stay where they are (a hand, the top of R&D, an
+   * installed card) or move on (a search). `side`: their owner. Each card's code is public; `id` only in a view that
+   * sees the card's face.
+   */
+  | { type: 'reveal'; side: SideCode; cards: { id?: string; code: string }[] }
+  /** An identity's ability resolved and did something the log shows both sides (identities are faceup, 1.12). */
+  | { type: 'id_fired'; side: SideCode; cardId?: string; cardCode: string };
 
 export type SignalEntry = GameSignal & { seq: number };

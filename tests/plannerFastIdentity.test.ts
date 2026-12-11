@@ -210,11 +210,27 @@ function oldBreakerStrength(state: GameState, breaker: CardInstance): number {
 /** Labels of cards that came after the replaced code (Parhelion): their rows are new, the old regexes never priced them. */
 const NEWER_LABELS = new Set([
   'The Runner loses 1 [credit] for each rezzed piece of harmonic ice.',
+  'Gain 1 [credit] for each rezzed piece of harmonic ice.', // Midnight Sun: Wave
+  'Trash this ice.', // Midnight Sun: Envelopment
+  'Gain 2 [credit]. The Runner gains 1 [credit].', // Downfall: Congratulations!
+  'Reveal the top 3 cards of the stack. Add 1 to the grip and gain its cost. The Runner shuffles the stack. Trash this ice.', // Downfall: Loot Box
+  'Trace[6]. If successful, the Runner cannot steal or trash Corp cards for the remainder of this run.', // Downfall: Trebuchet
   'End the run unless the Runner spends [click].',
   'You may draw 1 or 2 cards.',
   'You may draw 2 cards.',
   'Gain 1 [credit]. The Runner loses 1 [credit].',
   'The Runner trashes 1 of their installed cards.',
+  // Uprising: Drafter, Týr, Engram Flush, Akhet, Colossus, Winchester
+  'You may add 1 card from Archives to HQ.',
+  'You may install 1 card from Archives or HQ, ignoring all costs.',
+  'Do 2 core damage.',
+  'Trash 1 installed Runner card. Gain 3 [credit].',
+  'Reveal the grip.',
+  'Gain 1 [credit]. Place 1 advancement counter on an installed card.',
+  'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).',
+  'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).',
+  'Trace[4]. If successful, trash 1 installed program.',
+  'Trace[3]. If successful, trash 1 installed piece of hardware.',
 ]);
 
 describe('planner speed 3+4: same values as the code replaced', () => {

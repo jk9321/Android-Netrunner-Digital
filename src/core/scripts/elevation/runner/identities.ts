@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
@@ -12,10 +13,9 @@ import { isIcebreaker } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { keywords, onceKey } from './helpers';
+import { onceKey } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
-
-const isRunEvent = (card: CardInstance) => cardDef(card).type_code === 'event' && /\brun\b/i.test(keywords(card));
+import { isRunEvent } from '../../cardHelpers';
 
 // Ryō "Phoenix" Ōno: The first time each turn a run becomes successful after a
 // subroutine resolved during that run, gain 1 credit and the Corp trashes 1 card from HQ.
@@ -108,6 +108,7 @@ const muslihatFlow = prompts({
     removeCard(state.runner.stack, card);
     state.runner.grip.push(card);
     revealInHand(state, 'runner', [card]);
+    signalReveal(state, 'runner', [card]);
     addLog(state, 'runner', `Runner revealed ${cardDef(card).title} and added it to their grip (MuslihaT).`);
   }),
 });

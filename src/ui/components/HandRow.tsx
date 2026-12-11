@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useIsPresent } from 'framer-motion';
 import { CardInstance, SideCode } from '../../core/types/card';
 import { CardView } from './CardView';
 import { Keyword } from './Keyword';
 import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
-import { useIncomingCard, useMulliganFx } from '../tableFx';
+import { useHandHit, useIncomingCard, useSideMulliganFx } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -15,60 +15,95 @@ interface HandCardSlotProps {
   card: CardInstance;
   side: SideCode;
   layoutReady: boolean;
+  isMulliganing: boolean;
   exitCustom: ExitCustom;
   liftClass?: string;
   isSelected: boolean;
   glow: string;
+  /** Called when this slot is still on screen well after its exit should have ended (see EXIT_STUCK_MS). */
+  onExitStuck: () => void;
   children: React.ReactNode;
 }
 
-const HandCardSlot: React.FC<HandCardSlotProps> = ({
-  card,
-  side,
-  layoutReady,
-  exitCustom,
-  liftClass,
-  isSelected,
-  glow,
-  children,
-}) => {
+/**
+ * Longest hand exit is 0.24 s. A slot still mounted this long after it left the hand is stuck: AnimatePresence
+ * never got its exit-complete call, and once one slot is stuck it holds every later exit too, so played cards pile
+ * up as invisible slots over the real ones (#95: hover shows the wrong card, some cards can't be clicked).
+ */
+const EXIT_STUCK_MS = 1500;
+
+const HandCardSlot = React.forwardRef<HTMLDivElement, HandCardSlotProps>(function HandCardSlot(
+  { card, side, layoutReady, isMulliganing, exitCustom, liftClass, isSelected, glow, onExitStuck, children },
+  ref,
+) {
   const isIncoming = useIncomingCard(card.instanceId);
+  // A leaving card is no longer in the hand: it takes no pointer (no hover popout, no click) and is not counted
+  // as a hand card, so even a slot whose exit never finishes can't cover the real cards
+  const isPresent = useIsPresent();
+  useEffect(() => {
+    if (isPresent) return;
+    const timer = window.setTimeout(onExitStuck, EXIT_STUCK_MS);
+    return () => window.clearTimeout(timer);
+  }, [isPresent, onExitStuck]);
   return (
     <motion.div
-      layout={layoutReady}
-      data-hand-card
-      data-hand-card-id={card.instanceId}
+      ref={ref}
+      layout={layoutReady && !isMulliganing}
+      data-hand-card={isPresent ? '' : undefined}
+      data-hand-card-id={isPresent ? card.instanceId : undefined}
+      data-hand-card-leaving={isPresent ? undefined : card.instanceId}
       custom={exitCustom}
       // isolate: a card's type icons stay in its own layer, under the next card in the fan until hovered
-      className={`relative isolate shrink-0 rounded-[2px] ${liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''}`}
-      initial={isIncoming ? { opacity: 0, scale: 0.96 } : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }}
+      className={`relative isolate shrink-0 rounded-[2px] ${isPresent ? '' : 'pointer-events-none'} ${
+        liftClass ? (isSelected ? 'z-10' : 'hover:z-10') : ''
+      }`}
+      initial={
+        isIncoming
+          ? { opacity: 0, scale: isMulliganing ? 1 : 0.96 }
+          : { opacity: 0, scale: 0.94, boxShadow: `0 0 0px ${glow}` }
+      }
       animate={
         isIncoming
-          ? { opacity: 0, scale: 0.96 }
-          : {
-              opacity: 1,
-              x: 0,
-              y: 0,
-              scale: 1,
-              rotate: 0,
-              boxShadow: [`0 0 14px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
-            }
+          ? { opacity: 0, scale: isMulliganing ? 1 : 0.96 }
+          : isMulliganing
+            ? {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotate: 0,
+                boxShadow: '0 0 0px rgba(0,0,0,0)',
+              }
+            : {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotate: 0,
+                boxShadow: [`0 0 14px ${glow}`, '0 0 0px rgba(0,0,0,0)'],
+              }
       }
       variants={{
         leave: (ctx: ExitCustom) =>
           ctx.mulliganing
-            ? { opacity: 0, transition: { duration: 0.01 } }
+            ? // Keep a non-zero 1-frame duration: duration: 0 completes synchronously before AnimatePresence's
+              // layout effect registers the exiting key, trapping exiting nodes in renderedChildren forever (#86).
+              { opacity: 0, transition: { duration: 0.016 } }
             : ctx.discarded.has(card.instanceId)
               ? { opacity: 0, y: 24, rotate: side === 'corp' ? -6 : 6, scale: 0.88, transition: { duration: 0.24, ease: 'easeIn' } }
               : { opacity: 0, y: -22, scale: 1.03, transition: { duration: 0.22, ease: 'easeOut' } },
       }}
       exit="leave"
-      transition={{ duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }}
+      transition={
+        isMulliganing
+          ? { duration: 0.016 }
+          : { duration: 0.18, ease: 'easeOut', layout: { duration: 0.24 }, boxShadow: { duration: 0.55 } }
+      }
     >
       {liftClass ? <div className={liftClass}>{children}</div> : children}
     </motion.div>
   );
-};
+});
 
 interface HandRowProps {
   cards: CardInstance[];
@@ -155,6 +190,12 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
   const closeTimer = useRef<number | undefined>(undefined);
   const [spread, setSpread] = useState<{ left: number; top: number; shift: number; overlap: number } | null>(null);
   const [measuredCardPx, setMeasuredCardPx] = useState(0);
+  // Bumped to remount the hand's AnimatePresence when a leaving slot is stuck, which drops every stuck slot at once
+  const [presenceEpoch, setPresenceEpoch] = useState(0);
+  const onExitStuck = useCallback(() => {
+    console.warn('HandRow: a card stayed mounted after leaving the hand; remounting the hand (#95)');
+    setPresenceEpoch(n => n + 1);
+  }, []);
 
   // Track rendered card width (responds to viewport height & Normal/Large card size toggles) without reading overlap.
   useIsoLayoutEffect(() => {
@@ -258,8 +299,9 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
     />
   );
 
-  const mulliganFx = useMulliganFx();
-  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: mulliganFx?.side === side };
+  const mulliganFx = useSideMulliganFx(side);
+  const isMulliganing = Boolean(mulliganFx);
+  const exitCustom: ExitCustom = { discarded: discardedIds, mulliganing: isMulliganing };
   const duration = animationsOn ? SPREAD_SECONDS : 0;
   const flatDockCards = docked && canSee && !canSpread;
   // Don't let Framer Motion record a pre-measurement overlap=0 FLIP snapshot on mount.
@@ -288,7 +330,7 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
             : undefined
         }
       >
-        <AnimatePresence initial={false} mode="popLayout" custom={exitCustom}>
+        <AnimatePresence key={presenceEpoch} initial={false} mode="popLayout" custom={exitCustom}>
           {cards.map(card => {
             const isSelected = selectedCardId === card.instanceId;
             const liftClass = flatDockCards
@@ -302,10 +344,12 @@ export const HandRow: React.FC<HandRowProps> = React.memo(({
                 card={card}
                 side={side}
                 layoutReady={layoutReady}
+                isMulliganing={isMulliganing}
                 exitCustom={exitCustom}
                 liftClass={liftClass}
                 isSelected={isSelected}
                 glow={glow}
+                onExitStuck={onExitStuck}
               >
                 {cardView(card)}
               </HandCardSlot>
@@ -385,6 +429,9 @@ export function DockedHandBar({
   const isCorp = side === 'corp';
   const overLimit = cards.length > handSizeLimit;
   const lowDanger = !isCorp && cards.length <= 1;
+  const animationsOn = useAnimationsEnabled();
+  const handHit = useHandHit(side);
+  const isHandHit = animationsOn && handHit > 0;
   const handSlotRef = useRef<HTMLDivElement>(null);
   const [handAvail, setHandAvail] = useState<number | undefined>(undefined);
 
@@ -406,7 +453,8 @@ export function DockedHandBar({
 
   const handLabel = (
     <div
-      className={`flex items-center gap-1.5 text-[12px] leading-none ${
+      data-testid={`hand-label-${side}`}
+      className={`h-[20px] flex items-center gap-1.5 text-[12px] leading-none ${
         isCorp
           ? 'font-corp font-semibold tabular-nums text-sky-300'
           : 'font-mono font-bold uppercase tracking-wider text-pink-400'
@@ -435,7 +483,7 @@ export function DockedHandBar({
   return (
     <div
       data-testid={`hand-dock-${side}`}
-      className={`hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border shadow-lg ${
+      className={`relative hand-dock shrink-0 w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border shadow-lg ${
         lowDanger
           ? 'rounded-[2px] bg-gradient-to-r from-[#220a0f] to-[#0e0508] border-red-700/80'
           : isCorp
@@ -443,9 +491,17 @@ export function DockedHandBar({
             : 'rounded-[2px] bg-gradient-to-r from-[#140a10] to-[#0a0609] border-pink-900/70'
       }`}
     >
-      <div ref={handSlotRef} className="w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5">
+      {isHandHit && (
+        <div
+          key={`hand-hit-${handHit}`}
+          data-testid="hand-damage-flash"
+          aria-hidden="true"
+          className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit] z-20"
+        />
+      )}
+      <div ref={handSlotRef} className={`w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5 ${isHandHit ? 'fx-hit-shake' : ''}`}>
         {handLabel}
-        <div className="min-w-0 max-w-full flex items-center justify-start">
+        <div className="min-w-0 max-w-full min-h-[calc(var(--card-h)+4px)] flex items-center justify-start">
           {cards.length === 0 ? (
             <div className={`text-[11px] text-slate-400 italic px-2 py-1 ${isCorp ? 'font-corp' : 'font-mono'}`} data-testid={`hand-${side}`}>
               No cards in hand

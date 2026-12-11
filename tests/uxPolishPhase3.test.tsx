@@ -20,12 +20,11 @@ import {
   useDeckShuffle,
   useIceBroken,
   useLastActed,
-  useMulliganFx,
   useRemoteCollapses,
   useRunConduitState,
   useRunEnded,
-  useRunInitiated,
   useRunRedirect,
+  useSideMulliganFx,
   useStatCallout,
   useSubroutineToasts,
   useTagBeams,
@@ -319,6 +318,17 @@ describe('UX Polish Phase 3 — detectOpponentPlayedCard (local AI + online with
     const eotNext = cloneState(eotPrev);
     eotNext.runner.heap.push(createCardInstance(eotNext, SURE_GAMBLE));
     expect(detectOpponentPlayedCard(eotPrev, eotNext, 'runner')).toBeNull();
+
+    // Signal-backed play triggers reliably even when damage happens on the same move
+    const sigNext = cloneState(prevRun);
+    emitSignal(sigNext, { type: 'play', side: 'runner', cardId: 'inst-sg', cardCode: SURE_GAMBLE, fromHand: true });
+    emitSignal(sigNext, { type: 'damage', damageType: 'core', amount: 1, byCorp: false });
+    expect(detectOpponentPlayedCard(prevRun, sigNext, 'runner')).toMatchObject({
+      side: 'runner',
+      cardCode: SURE_GAMBLE,
+      title: 'Sure Gamble',
+      instanceId: 'inst-sg',
+    });
   });
 });
 
@@ -348,6 +358,7 @@ describe('UX Polish Phase 3 — UI components (Slim HUD Tags, Trace Rail, 5-dot 
     const scoreHtml = renderToStaticMarkup(<ScoreBoard corpScore={2} runnerScore={0} centerline />);
     expect(scoreHtml).toContain('fx-score-cue');
     expect(scoreHtml).toContain('+2 PTS');
+    expect(scoreHtml).not.toContain('w-1.5 h-1.5 rounded-full');
   });
 
   it('renders non-overlapping left-edge trace rail on active server and redirect HUD tag on redirect target', () => {
@@ -460,10 +471,11 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     s0.activePlayer = 'runner';
     installIceForTest(s0, PALISADE, 'hq');
 
-    // Run initiation -> runInitiated fires
+    // Run initiation -> runInitiated fires and arms runConduit
     const sRun = runIntoFirstIce(s0, 'hq');
-    emitTableFx(s0, sRun, 'runner');
-    expect(renderHookValue(() => useRunInitiated())).toMatchObject({ serverId: 'hq' });
+    const runFx = emitTableFx(s0, sRun, 'runner');
+    expect(runFx.runInitiated).toEqual({ serverId: 'hq' });
+    expect(renderHookValue(() => useRunConduitState())).toMatchObject({ activeServer: 'hq', entryServer: 'hq' });
 
     // ETR ends run from encounter_ice -> runEnded kind = 'etr'
     const sEtr = executeAction(sRun, { type: 'CONTINUE_RUN', player: 'runner' });
@@ -1091,11 +1103,12 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sClkNext = cloneState(sClkPrev);
     sClkNext.corp.clicks = 4;
     emitTableFx(sClkPrev, sClkNext, null);
-    expect(renderHookValue(() => useClickPulse('corp'))).toBeGreaterThan(0);
+    expect(renderHookValue(() => useClickPulse('corp'))).toMatchObject({ kind: 'gain' });
     const clkStrip = renderToStaticMarkup(
       <SideStrip side="corp" state={sClkNext} viewer="corp" onInspect={() => {}} onOpenZone={() => {}} />,
     );
     expect(clkStrip).toContain('fx-click-halo');
+    expect(clkStrip).toContain('fx-click-gain-fill');
     expect(clkStrip).toContain('data-testid="stat-callout-corp-clicks"');
 
     // 3. Turn 0 Mulligan (only when hand changes — never on Keep)
@@ -1119,10 +1132,11 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const mulFx = emitTableFx(sMulPrev, sMulled, null);
     expect(mulFx.mulligan).toMatchObject({ side: 'runner' });
     expect(mulFx.mulligan?.newHandCardIds).toHaveLength(5);
-    expect(renderHookValue(() => useMulliganFx())).toMatchObject({ side: 'runner' });
+    expect(mulFx.mulligan?.oldHandCardCodes).toHaveLength(5);
+    expect(mulFx.mulligan?.newHandCardCodes).toHaveLength(5);
+    expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
 
     // Opponent hidden-hand mulligan (e.g. Corp AI mulligans when playing Runner) fires from the signal alone; Keep does not
-    clearTableFx();
     const sOppMulPrev = newGame();
     sOppMulPrev.turnNumber = 0;
     sOppMulPrev.pendingPrompts = [{ id: 'p-mul-corp', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
@@ -1143,7 +1157,31 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sOppMulled = cloneState(sOppMulPrev);
     sOppMulled.pendingPrompts = [];
     emitSignal(sOppMulled, { type: 'mulligan', side: 'corp' });
-    expect(detectTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
+    expect(emitTableFx(sOppMulPrev, sOppMulled, 'corp').mulligan).toEqual({ side: 'corp', newHandCardIds: [] });
+    // Corp mulligan must not clobber an active Runner mulligan on its own side channel
+    expect(renderHookValue(() => useSideMulliganFx('corp'))).toMatchObject({ side: 'corp' });
+    expect(renderHookValue(() => useSideMulliganFx('runner'))).toMatchObject({ side: 'runner' });
+
+    // Corp Turn 1 mandatory draw arriving mid-mulligan defers card #6 behind card #5 as a delayed draw flight
+    clearTableFx();
+    const sCorpMulPrev = newGame();
+    sCorpMulPrev.turnNumber = 0;
+    sCorpMulPrev.pendingPrompts = [{ id: 'p-mul-c1', kind: 'mulligan' as const, side: 'corp' as const, message: 'Keep or mulligan?' }];
+    const sCorpMulled = cloneState(sCorpMulPrev);
+    sCorpMulled.pendingPrompts = [{ id: 'p-mul-r1', kind: 'mulligan' as const, side: 'runner' as const, message: 'Keep or mulligan?' }];
+    const oldCorpHand = sCorpMulled.corp.hq.splice(0);
+    sCorpMulled.corp.rd.push(...oldCorpHand);
+    sCorpMulled.corp.hq = sCorpMulled.corp.rd.splice(0, 5);
+    emitSignal(sCorpMulled, { type: 'mulligan', side: 'corp' });
+    emitTableFx(sCorpMulPrev, sCorpMulled, 'runner');
+
+    const sTurn1 = cloneState(sCorpMulled);
+    sTurn1.turnNumber = 1;
+    sTurn1.pendingPrompts = [];
+    const mandatoryCard = sTurn1.corp.rd.shift()!;
+    sTurn1.corp.hq.push(mandatoryCard);
+    emitTableFx(sCorpMulled, sTurn1, 'runner');
+    expect(renderHookValue(() => useCardFlights()).some(f => f.kind === 'draw' && f.targetCardId === mandatoryCard.instanceId)).toBe(true);
   });
 
   it('routes Option D damage FX as Backfeed during ice encounters and Hazard Packets from exact origins outside encounters', () => {

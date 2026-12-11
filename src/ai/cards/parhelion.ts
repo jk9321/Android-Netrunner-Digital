@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess } from '../effectValues';
+import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -31,6 +31,7 @@ const BOREHOLE_TURN_KEPT = 0.75;
 /** Superdeep Borehole's worth with `left` counters: the game end, less a share for each turn the Runner has to trash it. */
 const boreholeWorth = (state: GameState, left: number): number => flatlineWorth(state) * BOREHOLE_TURN_KEPT ** Math.max(0, left - 1);
 
+
 /** Hypoxia's tag use (F119): "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
  * their next turn." (the click is no kind yet). */
 const HYPOXIA_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) };
@@ -49,7 +50,7 @@ const END_OF_THE_LINE_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, doe
 function tsakhiaPick(state: GameState, instanceId: string, options: string[]): string {
   const board: GameState = { ...state, activeRun: null, pendingPrompts: [] };
   let pick = 'no';
-  let top = Math.max(0, runnerPorts.bestServer(board, Object.keys(state.corp.servers), {}).worth);
+  let top = Math.max(0, runnerPorts.bestServer(board, Object.keys(state.corp.servers), () => ({})).worth);
   for (const id of options) {
     if (!state.corp.servers[id]) continue;
     const v = runnerPorts.runWorth({ ...board, turnFlags: { ...board.turnFlags, [tsakhiaChosenKey(instanceId) + id]: 1 } }, id, {});
@@ -84,7 +85,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 2 },
     // R-261a: sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
     // until 3; the Corp trashes 3 cards of its choice: its least useful)
-    runner: state => 3 * 0.6 * cardRate(state, 'corp', 'now'),
+    runner: state => sabotageWorth(state, 3),
     counters: { power: () => 0.5 }, // A turn closer to the sabotage
   },
   // Abaasy (icebreaker)

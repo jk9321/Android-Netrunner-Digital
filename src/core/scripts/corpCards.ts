@@ -1,3 +1,4 @@
+import { signalReveal } from '../engine/signals';
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import { cardDef } from '../cards';
@@ -7,25 +8,13 @@ import { findInstalledCorpCard, removeCard, revealInHand } from '../engine/helpe
 import { rezForFree } from '../engine/actions/corp';
 import { dealMeatDamage, dealNetDamage, giveTags } from '../engine/damage';
 import { endTheRun } from '../engine/runEnd';
-import {
-  availableCredits,
-  drawForEffect,
-  installedIce,
-  loadCredits,
-  spendCredits,
-  takeHostedCredits,
-  trashInstalledCard,
-  turnFlag,
-  TurnFlag,
-} from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, turnFlag, TurnFlag } from '../engine/cardEffects';
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
+import { isSelf, archivesCards } from './cardHelpers';
 
 /** Corp identities, agendas, assets and upgrades from System Gateway. */
-
-const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
-const archivesCards = (state: GameState) => [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
 
 /** Moves cards from Archives (either pile) into R&D and shuffles. */
 function shuffleArchivesIntoRD(state: GameState, ids: string[]): void {
@@ -38,16 +27,6 @@ function shuffleArchivesIntoRD(state: GameState, ids: string[]): void {
   }
   shuffleRD(state);
   addLog(state, 'corp', `Corp shuffled ${ids.length} card(s) from Archives into R&D.`);
-}
-
-/** Trashes cards from HQ (facedown into Archives). */
-function trashFromHQ(state: GameState, ids: string[]): void {
-  for (const id of ids) {
-    const card = state.corp.hq.find(c => c.instanceId === id);
-    if (!card) continue;
-    removeCard(state.corp.hq, card);
-    state.corp.archives.faceDown.push(card);
-  }
 }
 
 /** The server a Corp card is installed in, if it is installed. */
@@ -96,9 +75,9 @@ const restoringHumanity: CardScript = {
 
 // NBN: Reality Plus: The first time each turn the Runner takes a tag, gain 2 credits or draw 2 cards.
 const realityFlow = prompts({
-  choice: choice(({ state }, a) => {
+  choice: choice(({ state, card }, a) => {
     if (a.optionId === 'credits') {
-      gainCredits(state, 'corp', 2);
+      gainCredits(state, 'corp', 2, card);
       addLog(state, 'corp', 'Corp gained 2 [credit] (Reality Plus).');
     } else {
       drawForEffect(state, 'corp', 2, 'Reality Plus');
@@ -155,7 +134,7 @@ const askLongevityShuffle = (ctx: EffectContext) => {
 };
 const longevityFlow = prompts({
   trash: cards((ctx, a) => {
-    trashFromHQ(ctx.state, a.ids);
+    corpTrashFromHQ(ctx.state, a.ids);
     addLog(ctx.state, 'corp', `Corp trashed ${a.ids.length} card(s) from HQ.`);
     askLongevityShuffle(ctx);
   }),
@@ -209,7 +188,7 @@ const offworldOffice: CardScript = {
   triggers: {
     agenda_scored: (ctx, e) => {
       if (!isSelf(ctx, e.card)) return;
-      gainCredits(ctx.state, 'corp', 7);
+      gainCredits(ctx.state, 'corp', 7, ctx.card);
       addLog(ctx.state, 'corp', 'Corp gained 7 [credit] (Offworld Office).');
     },
   },
@@ -218,7 +197,7 @@ const offworldOffice: CardScript = {
 // Send a Message: When this agenda is scored or stolen, you may rez 1 installed
 // piece of ice, ignoring all costs.
 const sendAMessageTrigger = (ctx: EffectContext, e: { card: CardInstance }) => {
-  const unrezzed = installedIce(ctx.state).filter(c => !c.isRezzed);
+  const unrezzed = installedIce(ctx.state).filter(c => !c.isRezzed && mayRez(ctx.state, c));
   if (!isSelf(ctx, e.card) || unrezzed.length === 0) return;
   sendAMessageFlow.cards(ctx, 'rez', cardsQuestion('corp', 'Send a Message: you may rez 1 installed piece of ice, ignoring all costs.', unrezzed.map(c => c.instanceId), 0, 1));
 };
@@ -227,7 +206,7 @@ const sendAMessageFlow = prompts({
     if (a.ids.length === 0) return;
     // The chosen ice may have left play (or been rezzed) before the answer: then nothing happens
     const ice = installedIce(state).find(c => c.instanceId === a.ids[0]);
-    if (!ice || ice.isRezzed) return;
+    if (!ice || ice.isRezzed || !mayRez(state, ice)) return;
     addLog(state, 'corp', `Corp rezzed ${cardDef(ice).title}, ignoring all costs (Send a Message).`, undefined, 'rez');
     rezForFree(state, ice);
   }),
@@ -404,7 +383,7 @@ const anoeticFlow = prompts({
       return;
     }
     state.corp.credits -= 2;
-    trashFromHQ(state, a.ids);
+    corpTrashFromHQ(state, a.ids);
     addLog(state, 'corp', 'Corp paid 2 [credit] and trashed 2 cards from HQ (Anoetic Void).');
     endTheRun(state);
   }),
@@ -450,8 +429,10 @@ const malapertFlow = prompts({
     removeCard(state.corp.rd, card);
     state.corp.hq.push(card);
     revealInHand(state, 'corp', [card]);
+    signalReveal(state, 'corp', [card]);
     shuffleRD(state);
     addLog(state, 'corp', `Corp revealed ${cardDef(card).title}, added it to HQ and shuffled R&D (Malapert Data Vault).`);
+    noteRevealed(state, 'corp', [card]);
   }),
 });
 

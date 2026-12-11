@@ -53,7 +53,7 @@ write down what you checked even if it was clean.
   functions, changed defaults and "while I was here" fixes are findings unless the hand-off lists them under
   Deviations and they are worth keeping.
 - **Duplicate logic.** For every new function, constant or computed quantity: grep for an existing one that
-  computes the same thing (`grep -rn "<key term>" src/`). The repo's history: Corp rez money counted four ways,
+  computes the same thing (`grep -rn "<key term>" src/`; engine and card scripts: `docs/code-map-index.md`). The repo's history: Corp rez money counted four ways,
   Runner slide income four ways. A second copy is a finding even if both are correct today; name both
   locations and say which should win. For AI work, check `docs/ai-priced-quantities.md` against the diff
   (`RULE-ONE-OWNER`): no second computation of a listed quantity, a new quantity has its row.

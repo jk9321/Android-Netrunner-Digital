@@ -1,0 +1,51 @@
+{
+  "round": "round-2",
+  "side": "runner",
+  "base": {
+    "corp": "round-1",
+    "runner": "round-1"
+  },
+  "published": {
+    "corp": {},
+    "runner": {}
+  },
+  "pool": {
+    "nrdb": false,
+    "parhelion": false,
+    "standard": true,
+    "samples": false
+  },
+  "heldOut": {
+    "corp": ["std-no-docs-allowed", "std-a-perfect-flag"],
+    "runner": ["std-retrograded-abomination", "std-up-in-arms"]
+  },
+  "gameCapSeconds": 600,
+  "maxGamesPerProcess": 40,
+  "trainingDebtsOff": true,
+  "screen": {
+    "pairs": 10000,
+    "fdr": 0.1,
+    "then": "spsa",
+    "passOn": "margin",
+    "passOnWhy": "runner-1 screen at 82f583df: win and margin differences correlate 0.919; 0 pass on win, 6 on margin, each with the win read's sign"
+  },
+  "spsa": {
+    "pairs": 1800,
+    "steps": 12,
+    "a": null,
+    "A": null,
+    "marginEps": 0.25,
+    "marginEpsWhy": "at its cap: the margin read is the sharper signal (correlation 0.919 with the win read)"
+  },
+  "check": {
+    "pairs": 1500,
+    "stopBelow": -2,
+    "seMult": 2
+  },
+  "keep": {
+    "pairs": 6500,
+    "heldOutPairs": 3000,
+    "floor": -1,
+    "debtsOff": false
+  }
+}

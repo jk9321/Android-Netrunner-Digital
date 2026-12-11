@@ -1,6 +1,6 @@
 {
  "savedHq": {
-  "worth": -3.75626687164932,
+  "worth": -3.072414639042497,
   "endBoards": 26968,
   "line": [
    {
@@ -26,6 +26,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 2,
    "damage": 0,
    "core": 0,
@@ -62,7 +63,7 @@
   }
  },
  "savedRemote2": {
-  "worth": -2.6333558288657617,
+  "worth": -1.7215528520566643,
   "endBoards": 335,
   "line": [
    {
@@ -91,6 +92,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 2,
    "damage": 0,
    "core": 0,
@@ -127,7 +129,7 @@
   }
  },
  "A1": {
-  "worth": -5.53990540247279,
+  "worth": -7.5,
   "endBoards": 58,
   "line": [
    {
@@ -152,6 +154,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 5,
    "damage": 0,
    "core": 0,
@@ -182,7 +185,7 @@
   }
  },
  "C1": {
-  "worth": -5.213752196764711,
+  "worth": -6.61007093814376,
   "endBoards": 136,
   "line": [
    {
@@ -207,6 +210,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 5,
    "damage": 0,
    "core": 0,
@@ -237,7 +241,7 @@
   }
  },
  "D1": {
-  "worth": -7.6083219330093685,
+  "worth": -8.54379588305331,
   "endBoards": 16,
   "line": [
    {
@@ -272,6 +276,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 4,
    "damage": 1,
    "core": 1,
@@ -298,7 +303,7 @@
   }
  },
  "ballista1": {
-  "worth": -7.4637145666187,
+  "worth": -8.25,
   "endBoards": 15,
   "line": [
    {
@@ -333,6 +338,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 5,
    "damage": 0,
    "core": 0,
@@ -361,7 +367,7 @@
   }
  },
  "ballista2": {
-  "worth": -7.4637145666187,
+  "worth": -8.25,
   "endBoards": 15,
   "line": [
    {
@@ -396,6 +402,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 5,
    "damage": 0,
    "core": 0,
@@ -424,7 +431,7 @@
   }
  },
  "M1": {
-  "worth": -7.100900946199909,
+  "worth": -7.5,
   "endBoards": 146,
   "line": [
    {
@@ -449,6 +456,7 @@
    "fund": 0,
    "hosted": 0,
    "stealth": 0,
+   "programs": 0,
    "grip": 5,
    "damage": 0,
    "core": 0,

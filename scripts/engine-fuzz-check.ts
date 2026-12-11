@@ -32,10 +32,11 @@ import {
 import { deckGameSetup } from '../src/data/decks';
 import { getCardScript } from '../src/core/scripts';
 import { NOTHING_QUALIFIES_STEP } from '../src/core/scripts/types';
-import { STEAL_COST_STEP } from '../src/core/engine/actions/run';
+import { STEAL_COST_STEP, STEAL_PROGRAMS_STEP } from '../src/core/engine/actions/run';
 import { RESOURCE_TRASH_STEP } from '../src/core/engine/actions/basic';
 import { MEMORY_LIMIT_STEP } from '../src/core/engine/checkpoint';
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
+import { discardStepCheck } from '../src/core/engine/actions/turn';
 import type { DeckList } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -71,9 +72,13 @@ export const FUZZ_DECKS: DeckList[] = [...new Map([...ALL_DECKS, ...NRDB_TEST_DE
 export const FUZZ_CORPS = FUZZ_DECKS.filter(d => d.side === 'corp');
 export const FUZZ_RUNNERS = FUZZ_DECKS.filter(d => d.side === 'runner');
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** 7, or the next number sharing no factor with the Runner deck count, so the first games reach every Runner deck. */
+const RUNNER_STEP = [7, 11, 13, 17, 19].find(k => gcd(k, FUZZ_RUNNERS.length) === 1) ?? 1;
+
 /** Game g of a sweep: walks the pairings so every deck is played on both sides of the table often. */
 export function pairing(g: number): { corp: DeckList; runner: DeckList } {
-  return { corp: FUZZ_CORPS[g % FUZZ_CORPS.length], runner: FUZZ_RUNNERS[(g * 7 + Math.floor(g / FUZZ_CORPS.length)) % FUZZ_RUNNERS.length] };
+  return { corp: FUZZ_CORPS[g % FUZZ_CORPS.length], runner: FUZZ_RUNNERS[(g * RUNNER_STEP + Math.floor(g / FUZZ_CORPS.length)) % FUZZ_RUNNERS.length] };
 }
 
 /** A deck by id: the tier 1 pool (FUZZ_DECKS) or a fuzz-only stress deck (scripts/fuzz-stress-decks.ts). */
@@ -145,6 +150,7 @@ export function cardsByZone(state: GameState): { zone: string; card: CardInstanc
     ['Archives faceup', c.archives.faceUp],
     ['Archives facedown', c.archives.faceDown],
     ['Corp score area', c.scoreArea],
+    ['lockdown', c.lockdown ? [c.lockdown] : []],
     ...Object.values(c.servers).flatMap((s): [string, CardInstance[]][] => [
       [`${s.id} ice`, s.ice],
       [`${s.id} root`, s.root],
@@ -289,12 +295,17 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
   const turnPassed = !!prev && prev.activePlayer !== state.activePlayer;
   if (prev && !over && settled && !pastDiscard(prevStage) && (pastDiscard(stage) || turnPassed)) {
     const ended = prev.activePlayer;
-    const hand = ended === 'corp' ? state.corp.hq : state.runner.grip;
-    // When the turn passes in the same action, the next turn has already begun and its "when your turn begins"
-    // abilities have resolved (5.6.1d: Dr. Vientiane Keeling adds a counter, -1 Runner hand size). The limit the
-    // discard step used is the one before that, so read it on the state the action started from (5.5.4, 5.6.1d)
-    const limit = maxHandSize(turnPassed ? prev : state, ended);
-    check(hand.length <= Math.max(0, limit), 'hand-size-at-discard-step', '5.5.4, 5.5.4c', () => `${ended} finished its discard step with ${hand.length} cards, max hand size ${limit}`);
+    // The engine's record of the discard step as it finished (fuzzEngineGame turns it on): when the turn passes in the
+    // same action, abilities as the discard phase ends (5.7.2d: The Class Act draws 4) and as the next turn begins
+    // (5.6.1d: Dr. Vientiane Keeling, -1 Runner hand size) have already changed the hand and the limit since the step
+    // The record is kept from the action that made the discards (a discard prompt's answer) to the one that leaves the
+    // step (answering the prompt of an ability those discards triggered: Steelskin Scarring), and used once
+    const seen = discardStepCheck.last?.side === ended ? discardStepCheck.last : null;
+    discardStepCheck.last = null;
+    // Without a record (a hand-made state): the hand now, the limit on the state the action started from (5.5.4, 5.6.1d)
+    const hand = seen ? seen.hand : (ended === 'corp' ? state.corp.hq : state.runner.grip).length;
+    const limit = seen ? seen.limit : maxHandSize(turnPassed ? prev : state, ended);
+    check(!!seen?.skipped || hand <= Math.max(0, limit), 'hand-size-at-discard-step', '5.5.4, 5.5.4c', () => `${ended} finished its discard step with ${hand} cards, max hand size ${limit}`);
     if (ended === 'runner') check(limit >= 0, 'flatline-negative-hand-size', '1.7.2b, 5.5.4a', () => `the Runner reached its discard step with max hand size ${limit} and was not flatlined`);
   }
 
@@ -303,7 +314,8 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     if (p.kind !== 'effect_choice' && p.kind !== 'effect_cards') continue;
     const declared = getCardScript(p.source.cardCode)?.promptSteps;
     if (!declared || ENGINE_STEPS.has(p.source.step)) continue;
-    const step = p.source.step.replace(/^psi-(corp|runner):/, '');
+    // A psi game's or trace's prompts carry the card's own step after their prefix (effects.ts, rules 10.8.6)
+    const step = p.source.step.replace(/^(psi-(corp|runner)|trace-(flip|corp|runner)):/, '');
     check(declared.includes(step), 'prompt-step-declared', '-', () => `${p.source.cardCode} asked under step '${p.source.step}', not one of ${declared.join(', ')}`);
   }
 
@@ -406,7 +418,7 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
 }
 
 /** Steps the engine answers itself before any card script sees them (actions/prompt.ts). */
-const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
+const ENGINE_STEPS = new Set([NOTHING_QUALIFIES_STEP, STEAL_COST_STEP, STEAL_PROGRAMS_STEP, RESOURCE_TRASH_STEP, MEMORY_LIMIT_STEP, ABILITY_ORDER_STEP]);
 
 const title = (c: CardInstance) => {
   try {
@@ -531,13 +543,17 @@ export function auditOrderQuestion(before: GameState, after: GameState, card: st
 export function fuzzEngineGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzOptions = {}): EngineFuzzResult {
   const was = handUpkeepCheck.on;
   const audit = abilityOrderHook.audit;
+  const discard = discardStepCheck.on;
   handUpkeepCheck.on = true;
+  discardStepCheck.on = true;
   abilityOrderHook.audit = auditOrderQuestion;
   try {
     return fuzzOneGame(seed, corp, runner, opts);
   } finally {
     handUpkeepCheck.on = was;
     abilityOrderHook.audit = audit;
+    discardStepCheck.on = discard;
+    discardStepCheck.last = null;
   }
 }
 
@@ -641,7 +657,7 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
     const before = (step + 1) % PURITY_EVERY === 0 ? JSON.stringify(state) : null;
     // The AI's look-ahead plays moves on copies with executeAction, shuffles included: the R&D shuffle probe is put
     // back after it and the AI's real move is run once more below, so only that move counts (the engine is deterministic)
-    const probeBefore = game ? { shuffles: rdShuffleProbe.shuffles, seen: [...rdShuffleProbe.corpSeenSince] } : null;
+    const probeBefore = game ? { shuffles: rdShuffleProbe.shuffles, seen: [...rdShuffleProbe.corpSeenSince], discard: discardStepCheck.last } : null;
     if (game) {
       const lastBefore = game.last;
       try {
@@ -658,7 +674,10 @@ function fuzzOneGame(seed: number, corp: DeckList, runner: DeckList, opts: FuzzO
       action = game.last;
       rdShuffleProbe.shuffles = probeBefore!.shuffles;
       rdShuffleProbe.corpSeenSince = new Set(probeBefore!.seen);
-      if (next && action) executeAction(state, action); // same move, same shuffles; the copy is not kept
+      // same move, same shuffles; the copy is not kept. The discard step record is put back too: the real move below
+      // leaves its own, not the look-ahead's (discardStepCheck)
+      discardStepCheck.last = probeBefore!.discard;
+      if (next && action) executeAction(state, action);
     } else action = opts.actions ? opts.actions[step] : pickAction(getLegalActions(state, side), rng);
     if (!action) break; // no legal action: already reported by the invariants
     step++;

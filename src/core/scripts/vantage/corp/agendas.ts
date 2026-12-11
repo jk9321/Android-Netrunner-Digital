@@ -1,3 +1,4 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { shuffleRD } from '../../../engine/rdKnowledge';
@@ -5,12 +6,11 @@ import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, fromSetAside, revealInHand, setAside, turnKey } from '../../../engine/helpers';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
-import { addCounters, gainFromCard, moveUpgrade, removeTags, takeBadPublicity, turnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, gainFromCard, moveUpgrade, noteRevealed, removeTags, takeBadPublicity, turnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { archivesCards, ids, isSelf, onceKey, serverOf, takeFromCorpZone, title, type } from './helpers';
-
-const installedCorpCards = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
+import { installedCorpCards } from '../../cardHelpers';
 
 /** "When you score this agenda": the handler runs only for this agenda. */
 const onScore = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { card: CardInstance }) => isSelf(ctx, e.card) && fn(ctx);
@@ -141,6 +141,8 @@ const ltdFlow = prompts({
     takeFromCorpZone(state, card);
     if (data.zone === 'rd') shuffleRD(state);
     addLog(state, 'corp', `Corp revealed ${title(card)} (Let Them Dream).`);
+    signalReveal(state, 'corp', [card]);
+    noteRevealed(state, 'corp', [card]);
     // Set aside while its place is chosen (rules 8.7.2, 4.8.4), not in HQ
     setAside(state, card, data.zone === 'hq' ? 'hq' : data.zone === 'rd' ? 'rd' : 'archives');
     ltdFlow.choice(ctx, 'where', choiceQuestion('corp', `Let Them Dream: add ${title(card)} to HQ or the bottom of R&D?`, [

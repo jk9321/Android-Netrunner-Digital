@@ -3,17 +3,19 @@
 import { readFileSync } from 'node:fs';
 
 const titles = {};
-for (const set of ['system-gateway', 'elevation', 'vantage-point', 'liberation']) {
+for (const set of ['system-gateway', 'elevation', 'vantage-point', 'liberation', 'parhelion', 'midnight-sun']) {
   const raw = JSON.parse(readFileSync(`src/data/${set}-cards.json`, 'utf8'));
   for (const c of Array.isArray(raw) ? raw : raw.data ?? Object.values(raw)) if (c?.code) titles[c.code] = { title: c.title, side: c.side_code, type: c.type_code, set };
 }
 let games = 0, corpWins = 0, crashed = 0;
 const held = {};
+const usage = {};
 for (const file of process.argv.slice(2)) {
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (!line.startsWith('{')) continue;
     const j = JSON.parse(line);
     games += j.games; corpWins += j.corpWins; crashed += j.crashed;
+    for (const [code, v] of Object.entries(j.usage ?? {})) { const u = (usage[code] ??= [0, 0, 0, 0]); v.forEach((x, i) => (u[i] += x)); }
     for (const [code, v] of Object.entries(j.held)) { const h = (held[code] ??= [0, 0, 0, 0, 0, 0, 0, 0]); v.forEach((x, i) => (h[i] = (h[i] ?? 0) + x)); }
   }
 }
@@ -37,3 +39,11 @@ console.log('"held" = still unplayed at the end of a turn it started playable; "
 console.log('Traps and upgrades waiting for their moment are expected high; anything else over about 30% needs a look.\n');
 console.log(`${'side'.padEnd(7)}${'set'.padEnd(15)}${'type'.padEnd(10)}${'card'.padEnd(40)}${'playable'.padStart(9)}${'held'.padStart(6)}  held, clicked for credit  never played (copies)`);
 for (const r of rows) console.log(`${r.side.padEnd(7)}${r.set.padEnd(15)}${r.type.padEnd(10)}${`${r.title} (${r.code})`.slice(0, 39).padEnd(40)}${String(r.t).padStart(9)}${pct(r.h / r.t).padStart(6)}  ${pct(r.hc / r.t)}                     ${r.n ? `${pct(r.nn / r.n)} of ${r.n} (to hand size ${pct(r.size / r.n)}, lost ${pct(r.lost / r.n)})` : '-'}`);
+if (Object.keys(usage).length) {
+  // RULE-SET-STEP-6: a card used 0 times is an AI gap when its chances (turns in play, log lines) are common, or needs a pinned board when they are rare.
+  console.log('\nNew set usage (USAGE_SET), fewest uses first. "turns in play" = turns started with it installed (rezzed for the Corp); "log lines" = lines naming it.');
+  console.log(`${'card'.padEnd(46)}${'uses'.padStart(6)}${'abilities/prompts'.padStart(19)}${'turns in play'.padStart(15)}${'log lines'.padStart(11)}`);
+  const rowsU = Object.entries(usage);
+  rowsU.sort((a, b) => a[1][0] + a[1][1] - (b[1][0] + b[1][1]) || b[1][2] - a[1][2]);
+  for (const [code, [u, ab, inPlay, logs]] of rowsU) console.log(`${`${titles[code]?.title ?? code} (${code})`.slice(0, 45).padEnd(46)}${String(u).padStart(6)}${String(ab).padStart(19)}${String(inPlay).padStart(15)}${String(logs).padStart(11)}`);
+}

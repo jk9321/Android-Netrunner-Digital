@@ -1,4 +1,4 @@
-import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, turnsLeft } from './cardProfiles';
 
@@ -270,7 +270,10 @@ export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odd
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
-export function stealDamage(code: string): number {
+export function stealDamage(code: string, state?: GameState): number {
+  // An agenda whose damage the pattern below does not read states it in its entry (CardAI stealDamage: Sting!)
+  const own = CARDS[code]?.stealDamage;
+  if (own && state) return own(state);
   const m = (getCardDefinition(code).stripped_text ?? '').match(/when this agenda is (?:scored or )?stolen, do (\d+) (?:net|meat) damage/i);
   return m ? Number(m[1]) : 0;
 }
@@ -289,7 +292,8 @@ const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
  * damage" in the text (Angelique's Threat ability does 1 meat; her access does 2). Where it springs is the sentence's own
  * (Urtica "while it is installed", Angelique "while it is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays
  * 4; Behold!: 2 tags if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1
- * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2. Nothing where the
+ * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2; Chekist Scion: a tag plus 1 per advancement counter while installed;
+ * Mavirus: 1 net while rezzed. Nothing where the
  * card's text keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from the credit pool (the
  * engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's tags).
  */
@@ -308,10 +312,40 @@ export function accessHit(state: GameState, code: string, advancements: number, 
   if (pay && state.corp.credits < Number(pay[1])) return NO_HIT;
   const m = clause.match(/do (\d+) (?:net|meat) damage/i);
   const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
-  const damage = m && !untagged ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0;
-  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0);
+  // Mavirus: "If this upgrade is rezzed, do 1 net damage"
+  const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
+  // Cerebral Overwriter: "do X core damage. X is equal to the number of hosted advancement counters" (counted as damage:
+  // the card it takes and the flatline, rule 10.4.4; its hand-size loss is not read here)
+  const x = /do x core damage/i.test(clause) && /x is equal to the number of hosted advancement counters/i.test(text) ? advancements : 0;
+  const damage = (m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0) + x;
+  // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
+  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
   const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
   return { damage, tags, credits };
+}
+
+/**
+ * Advancement counters the Corp may still place on an installed card it can advance before the Runner accesses `serverId`
+ * (CardAI placesAdvancement): the Corp identity's counter on the turn's first successful run (none once a run this turn
+ * has succeeded, the current one included: its counter is on the board already), and one per rezzed encounter ice still
+ * ahead on the server while the Corp can pay. The Corp is taken to place them all on the accessed card (the Runner's worst
+ * case, as the flatline guard needs). Named approximations: ice the Corp could still rez in the run is not counted; the
+ * Corp's credits are read once, not per encounter's other costs. Read by runs.ts priceServer for trapHit and trapCost.
+ */
+export function placedBeforeAccess(state: GameState, serverId: string): number {
+  const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;
+  let placed = identity?.when === 'firstSuccessfulRun' && !state.runsThisTurn.some(r => r.successful) ? 1 : 0;
+  const ice = state.corp.servers[serverId]?.ice ?? [];
+  const run = state.activeRun && state.activeRun.server === serverId ? state.activeRun : undefined;
+  const ahead = run ? ice.slice(0, Math.max(0, ice.length - run.icePassed)) : ice;
+  let credits = state.corp.credits;
+  for (const card of ahead) {
+    const fact = card.isRezzed ? CARDS[card.cardCode]?.placesAdvancement : undefined;
+    if (fact?.when !== 'encounter' || credits < fact.credits) continue;
+    credits -= fact.credits;
+    placed++;
+  }
+  return placed;
 }
 
 /** Net or meat damage a card does when accessed in `zone` (accessHit's damage; 0 for Clearinghouse, Behold!). */
@@ -475,11 +509,24 @@ export function ownTurnDamage(state: GameState, code: string): number {
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw.
+  // `grip` can be below 0 (lifeGrip less damage to come), so a board with no such card (hit 0) keeps the odds below
+  if (corpTurn) {
+    const hit = boardHit(state);
+    if (hit > 0 && hit > grip) return 1;
+  }
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
   const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
   return presence / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread)));
+}
+
+/** The most own-turn damage a rezzed installed Corp card with CardAI boardDamage can deal on the Corp's next turn (public). */
+function boardHit(state: GameState): number {
+  let most = 0;
+  for (const sv of Object.values(state.corp.servers)) for (const c of sv.root) if (c.isRezzed && CARDS[c.cardCode]?.boardDamage) most = Math.max(most, ownTurnDamage(state, c.cardCode));
+  return most;
 }
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
@@ -498,6 +545,13 @@ export function coreDamageWorth(state: GameState): number {
   const limit = state.runner.handSizeLimit ?? 5;
   const clock = Math.max(0, flatlineOdds(state, limit - 1, true) - flatlineOdds(state, limit, true));
   return coreSlotWorth(state) + flatlineWorth(state) * clock;
+}
+
+/** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
+const SABOTAGE_SHARE = 0.6;
+/** Sabotage n (rules 10.12): the Corp trashes n cards of its choice from HQ and/or the top of R&D. Read by Time Bomb and the Midnight Sun saboteurs. */
+export function sabotageWorth(state: GameState, n: number): number {
+  return n * SABOTAGE_SHARE * cardRate(state, 'corp', 'now');
 }
 
 export interface CorpEffect {
@@ -561,13 +615,25 @@ export function rezzedWorth(state: GameState, card: CardInstance, rezCost: numbe
 }
 
 /**
- * Cards that do their work during a run (Manegarm, Anoetic Void, AMAZE, Mitra
- * Aman): the Corp can rez them in a paid ability window of the run itself
- * (rules 3.3.2, 3.6.3; paid ability windows of the run, 6.9.2–6.9.4), so rezzing them sooner only spends the money
- * and shows them to the Runner.
+ * Cards that do their work during a run (Manegarm, Anoetic Void, AMAZE): the Corp can rez them in a paid ability
+ * window of the run itself (rules 3.3.2, 3.6.3; paid ability windows of the run, 6.9.2–6.9.4), so rezzing them sooner
+ * only spends the money and shows them to the Runner. The computer Corp is asked for root cards at the server (6.9.4e
+ * past the last ice, before 6.9.4g's approach), which is in time for those; not for a card that fires on an ice approach
+ * (firesOnIceApproach), which is not held back for a run.
  */
 export function runTimed(card: CardInstance): boolean {
+  if (firesOnIceApproach(card)) return false;
   return /Whenever (?:the Runner (?:approaches|passes|encounters|steals|accesses|breaches)|a run on this server)|When the Runner (?:approaches|breaches|accesses)/i.test(cardDef(card).stripped_text ?? '');
+}
+
+/**
+ * A root card that fires as the Runner approaches a piece of ice protecting its server (Mitra Aman: its script's
+ * approach_ice trigger). That condition is met at 6.9.2a, before the approached ice's own window (6.9.2b), so a rez at
+ * the server comes after every ice approach of the run: it is rezzed on the Corp's own turn (rezAllowed), and a rez
+ * during a run is not offered for it (decideRez reads runTimed).
+ */
+export function firesOnIceApproach(card: CardInstance): boolean {
+  return cardDef(card).type_code !== 'ice' && !!getCardScript(card.cardCode)?.triggers?.approach_ice;
 }
 
 /** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */

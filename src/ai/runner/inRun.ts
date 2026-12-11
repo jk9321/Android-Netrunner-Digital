@@ -57,7 +57,7 @@ export function inRunOptions(state: GameState, memory: RunnerMemory | undefined)
   const run = state.activeRun!;
   // R-211: a card's redirect is a run fact too (Baker's ability run: its runEffects source)
   const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run || CARDS[e.cardCode]?.runFacts?.redirect)?.cardCode ?? '';
-  const entry = runEventOptions(source, state);
+  const entry = runEventOptions(source, state, run.server);
   const instead = run.breachInstead;
   return {
     ...entry,

@@ -455,7 +455,7 @@
 .fx-breach-wave,
 .fx-pill-credit-up,
 .fx-badpub-ring,
-.fx-click-halo {
+.fx-mu-pulse {
   position: relative;
 }
 .fx-score-cue::after,
@@ -463,7 +463,7 @@
 .fx-breach-wave::after,
 .fx-pill-credit-up::after,
 .fx-badpub-ring::after,
-.fx-click-halo::after {
+.fx-mu-pulse::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -476,66 +476,6 @@
   --ring-sy: 1.37;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.78), 0 0 16px rgba(251, 191, 36, 0.45);
   animation: fx-ring-out 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes fx-redirect-beam {
-  0% {
-    stroke-dasharray: 28 100;
-    stroke-dashoffset: 100;
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  75% {
-    stroke-dasharray: 34 100;
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  100% {
-    stroke-dasharray: 100 100;
-    stroke-dashoffset: -100;
-    opacity: 0;
-  }
-}
-@keyframes fx-redirect-glow {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.7;
-  }
-  75% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes fx-redirect-dot {
-  0%, 35% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1.25);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-.fx-redirect-beam {
-  animation: fx-redirect-beam 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.fx-redirect-beam-glow {
-  animation: fx-redirect-glow 820ms ease-out forwards;
-}
-.fx-redirect-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: fx-redirect-dot 840ms ease-out forwards;
 }
 
 /* Phase 3B/3C: Persistent Spliced Circuit Conduit, Jack-Out/ETR, Breach Wave, Combat, Flights, Bolts & Riffle */
@@ -651,18 +591,46 @@
   animation: fx-trace-sever 420ms ease-out forwards;
 }
 
+/* In-board pulses stay within scale(1) and express their halo via static box-shadow, so they never expand
+   scrollWidth/scrollHeight inside overflow-auto AutoFit areas (issue #88). */
+@keyframes fx-card-pulse {
+  0% { transform: scale(0.95); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
 .fx-breach-wave::after {
-  --ring-sx: 1.1;
-  --ring-sy: 1.06;
-  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 2px rgba(244, 114, 182, 0.5);
-  animation: fx-ring-out 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 2px rgba(244, 114, 182, 0.55), 0 0 18px 2px rgba(244, 114, 182, 0.42);
+  animation: fx-card-pulse 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .fx-boost-pulse {
-  --ring-sx: 1.16;
-  --ring-sy: 1.12;
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85), inset 0 0 14px rgba(34, 211, 238, 0.42);
-  animation: fx-ring-out 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), 0 0 18px 3px rgba(34, 211, 238, 0.48), inset 0 0 14px rgba(34, 211, 238, 0.42);
+  animation: fx-card-pulse 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-mark-brackets {
+  0% { transform: scale(0.94); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes fx-mark-brackets-out {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.92); opacity: 0; }
+}
+.fx-mark-brackets {
+  animation: fx-mark-brackets 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mark-brackets-out {
+  animation: fx-mark-brackets-out 300ms cubic-bezier(0.32, 0, 0.28, 1) forwards;
+}
+.fx-mark-pulse {
+  border: 2px solid rgba(251, 146, 60, 0.95);
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.42), 0 0 20px 3px rgba(249, 115, 22, 0.48), inset 0 0 14px rgba(251, 146, 60, 0.28);
+  animation: fx-card-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mark-roulette {
+  border-color: rgba(251, 146, 60, 0.92) !important;
+  box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.55), 0 0 16px rgba(249, 115, 22, 0.38) !important;
 }
 
 @keyframes fx-fade-out {
@@ -819,17 +787,35 @@
   animation: fx-remote-collapse-slot 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes fx-remote-open {
+  0% { opacity: 0.12; clip-path: inset(0 86% 0 0 round 9px); }
+  55% { opacity: 0.94; clip-path: inset(0 0% 0 0 round 9px); }
+  100% { opacity: 1; clip-path: inset(0 0% 0 0 round 9px); }
+}
+@keyframes fx-remote-open-shell {
+  0% { opacity: 0.95; transform: scaleX(0.14) scaleY(0.88); }
+  55% { opacity: 0.72; transform: scaleX(1) scaleY(0.98); }
+  100% { opacity: 0; transform: scaleX(1) scaleY(1); }
+}
+.fx-remote-open {
+  animation: fx-remote-open 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-remote-open-shell {
+  transform-origin: left center;
+  animation: fx-remote-open-shell 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes fx-riffle-l {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
-  20% { transform: translate(-10px, -3px) rotate(-5deg); opacity: 0.9; }
-  55% { transform: translate(-6px, -2px) rotate(-3deg); opacity: 0.85; }
-  85% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  20% { transform: translate(-5px, -1px) scale(0.95) rotate(-3deg); opacity: 0.9; }
+  55% { transform: translate(-3px, -1px) scale(0.96) rotate(-2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
 }
 @keyframes fx-riffle-r {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
-  25% { transform: translate(10px, 2px) rotate(5deg); opacity: 0.9; }
-  60% { transform: translate(5px, 1px) rotate(3deg); opacity: 0.85; }
-  85% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  25% { transform: translate(5px, 1px) scale(0.95) rotate(3deg); opacity: 0.9; }
+  60% { transform: translate(3px, 1px) scale(0.96) rotate(2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
 }
 .fx-riffle-l {
   animation: fx-riffle-l 480ms ease-in-out forwards;
@@ -957,11 +943,51 @@
   animation: fx-ring-out 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.fx-click-halo::after {
-  --ring-sx: 1.14;
-  --ring-sy: 1.65;
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85);
-  animation: fx-ring-out 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@keyframes fx-hit-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2.5px); }
+  45% { transform: translateX(2.5px); }
+  70% { transform: translateX(-1.5px); }
+}
+.fx-hit-shake {
+  animation: fx-hit-shake 280ms ease-out;
+}
+
+@keyframes fx-click-gain-flash {
+  0% { opacity: 0; box-shadow: inset 0 0 0 1.5px rgba(34, 211, 238, 0.95), inset 0 0 16px rgba(34, 211, 238, 0.45), 0 0 14px rgba(34, 211, 238, 0.4); }
+  25% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 1), inset 0 0 18px rgba(34, 211, 238, 0.5), 0 0 18px rgba(34, 211, 238, 0.5); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0), inset 0 0 0 rgba(34, 211, 238, 0), 0 0 0 rgba(34, 211, 238, 0); }
+}
+@keyframes fx-click-loss-flash {
+  0% { opacity: 0; box-shadow: inset 0 0 0 2px rgba(251, 113, 133, 0.95), inset 0 0 18px rgba(244, 63, 94, 0.55), 0 0 14px rgba(244, 63, 94, 0.45); }
+  22% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 1), inset 0 0 20px rgba(244, 63, 94, 0.6), 0 0 18px rgba(244, 63, 94, 0.52); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0), inset 0 0 0 rgba(244, 63, 94, 0), 0 0 0 rgba(244, 63, 94, 0); }
+}
+@keyframes fx-hand-hit-flash {
+  0% { opacity: 0; box-shadow: inset 0 0 0 2px rgba(251, 113, 133, 0.9), inset 0 0 24px rgba(244, 63, 94, 0.45); }
+  25% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 0.95), inset 0 0 28px rgba(244, 63, 94, 0.52); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0), inset 0 0 0 rgba(244, 63, 94, 0); }
+}
+.fx-click-gain-fill {
+  animation: fx-click-gain-flash 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-click-loss-fill {
+  animation: fx-click-loss-flash 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-hand-hit-flash {
+  animation: fx-hand-hit-flash 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-click-halo {
+  --ring-sx: 1.15;
+  --ring-sy: 1.68;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9);
+  animation: fx-ring-out 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-click-loss-ring {
+  --ring-sx: 1.13;
+  --ring-sy: 1.58;
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.9);
+  animation: fx-ring-out 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fx-purge-sweep {
@@ -974,15 +1000,191 @@
   animation: fx-purge-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes fx-mulligan-fly {
-  0% { transform: translate(var(--fx), var(--fy)) scale(0.84) rotate(var(--r0, -4deg)); opacity: 0; }
-  8% { transform: translate(var(--fx), var(--fy)) scale(0.9) rotate(var(--r0, -4deg)); opacity: 0.96; }
-  78% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0.98; }
-  100% { transform: translate(var(--tx), var(--ty)) scale(0.96) rotate(0deg); opacity: 0; }
+@keyframes fx-mulligan-out {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1) rotate(0deg); opacity: 1; }
+  80% { transform: translate(var(--tx), var(--ty)) scale(0.8) rotate(var(--r0, 4deg)); opacity: 0.96; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.74) rotate(var(--r0, 4deg)); opacity: 0; }
 }
-.fx-mulligan-fly {
+.fx-mulligan-out {
+  animation: fx-mulligan-out 300ms cubic-bezier(0.32, 0.04, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-in {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.8) rotate(var(--r0, -5deg)); opacity: 0; }
+  10% { transform: translate(var(--fx), var(--fy)) scale(0.86) rotate(var(--r0, -5deg)); opacity: 0.98; }
+  82% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-mulligan-in {
   opacity: 0;
-  animation: fx-mulligan-fly 380ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: fx-mulligan-in 360ms cubic-bezier(0.18, 0.9, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-back-in {
+  0% { opacity: 0; }
+  45% { opacity: 1; }
+  100% { opacity: 1; }
+}
+.fx-mulligan-back-in {
+  animation: fx-mulligan-back-in 300ms ease-out both;
+}
+
+@keyframes fx-mulligan-back-out {
+  0% { opacity: 1; }
+  32% { opacity: 1; }
+  62% { opacity: 0; }
+  100% { opacity: 0; }
+}
+.fx-mulligan-back-out {
+  animation: fx-mulligan-back-out 360ms ease-out both;
+}
+
+@keyframes fx-id-pulse {
+  0% { transform: scale(0.94); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.fx-id-pulse-corp {
+  border: 2px solid rgba(0, 232, 255, 0.95);
+  box-shadow: 0 0 0 2px rgba(0, 232, 255, 0.45), 0 0 22px 4px rgba(0, 232, 255, 0.55), inset 0 0 14px rgba(0, 232, 255, 0.35);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-pulse-runner {
+  border: 2px solid rgba(255, 61, 104, 0.95);
+  box-shadow: 0 0 0 2px rgba(255, 61, 104, 0.45), 0 0 22px 4px rgba(255, 61, 104, 0.55), inset 0 0 14px rgba(255, 61, 104, 0.35);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-counter-delta {
+  0% { transform: translateY(0) scale(0.84); opacity: 0; }
+  20% { transform: translateY(-4px) scale(1); opacity: 1; }
+  74% { transform: translateY(-14px) scale(1); opacity: 1; }
+  100% { transform: translateY(-22px) scale(0.94); opacity: 0; }
+}
+.fx-counter-delta {
+  animation: fx-counter-delta 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-charge-glow {
+  0% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0), inset 0 0 18px rgba(139, 92, 246, 0); }
+  28% { opacity: 1; box-shadow: inset 0 0 0 2px rgba(196, 181, 253, 0.9), inset 0 0 26px rgba(139, 92, 246, 0.55); }
+  78% { opacity: 0.7; box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.45), inset 0 0 14px rgba(139, 92, 246, 0.25); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0), inset 0 0 0 rgba(139, 92, 246, 0); }
+}
+@keyframes fx-charge-ring {
+  0% { opacity: 0; transform: translate(50%, var(--charge-ty, 50%)) scale(1); }
+  18% { opacity: 0.95; }
+  88% { opacity: 1; transform: translate(50%, var(--charge-ty, 50%)) scale(0.08); }
+  100% { opacity: 0; transform: translate(50%, var(--charge-ty, 50%)) scale(0.02); }
+}
+@keyframes fx-charge-badge-impact {
+  0% { box-shadow: 0 0 0 0 rgba(221, 214, 254, 0.95), 0 0 0 0 rgba(139, 92, 246, 0.85); filter: brightness(1); }
+  28% { box-shadow: 0 0 0 3px rgba(245, 243, 255, 0.98), 0 0 16px 4px rgba(167, 139, 250, 0.95); filter: brightness(1.38); }
+  100% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(139, 92, 246, 0); filter: brightness(1); }
+}
+.fx-charge-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: fx-charge-glow 520ms ease-out forwards;
+}
+.fx-charge-ring {
+  position: absolute;
+  right: 16%;
+  bottom: 10%;
+  width: 260%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(196, 181, 253, 0.95);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.75), inset 0 0 18px rgba(167, 139, 250, 0.42);
+  pointer-events: none;
+  animation: fx-charge-ring 360ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+.fx-charge-ring-2 {
+  border-color: rgba(103, 232, 249, 0.72);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
+  animation-delay: 55ms;
+  animation-duration: 320ms;
+}
+.fx-charge-ring-sideways {
+  --charge-ty: -50%;
+  bottom: auto;
+  top: 16%;
+  right: 10%;
+}
+.fx-charge-badge-impact {
+  animation: fx-charge-badge-impact 420ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+}
+
+@keyframes fx-sub-gained {
+  0% { transform: translateX(-12px); opacity: 0; border-color: rgba(252, 238, 10, 0.85); background-color: rgba(252, 238, 10, 0.22); }
+  45% { transform: translateX(0); opacity: 1; border-color: rgba(252, 238, 10, 0.65); background-color: rgba(252, 238, 10, 0.14); }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.fx-sub-gained {
+  animation: fx-sub-gained 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-sub-delta-badge {
+  animation: fx-hud-tag-inline 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-mu-pulse::after {
+  --ring-sx: 1.16;
+  --ring-sy: 1.7;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), inset 0 0 10px rgba(34, 211, 238, 0.35);
+  animation: fx-ring-out 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-card-reveal {
+  0% { transform: translateY(10px) scale(0.76); opacity: 0; }
+  16% { transform: translateY(0) scale(1.04); opacity: 1; }
+  82% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(0.88); opacity: 0; }
+}
+.fx-card-reveal {
+  animation: fx-card-reveal 1460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-card-move {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1); opacity: 0.98; }
+  48% { transform: translate(var(--mx), var(--my)) scale(1.06); opacity: 1; }
+  86% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0.98; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+}
+.fx-card-move {
+  animation: fx-card-move 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-host-link-chip {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; }
+  26% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  74% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(0.86); opacity: 0; }
+}
+.fx-host-link-chip {
+  animation: fx-host-link-chip 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-unlink-chip {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  30% { transform: translate(-50%, -56%) scale(1.08) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(-50%, -80%) scale(0.82) rotate(6deg); opacity: 0; }
+}
+.fx-host-unlink-chip {
+  animation: fx-host-unlink-chip 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-detach-line {
+  0% { opacity: 0.92; }
+  40% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+.fx-host-detach-line {
+  animation: fx-host-detach-line 520ms ease-out forwards;
+}
+.fx-host-endpoint {
+  animation: fx-fade-out 760ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -998,9 +1200,6 @@
   .fx-sub-toast,
   .fx-last-acted-badge,
   .fx-score-cue,
-  .fx-redirect-beam,
-  .fx-redirect-beam-glow,
-  .fx-redirect-dot,
   .fx-conduit-wire,
   .fx-conduit-retract,
   .fx-conduit-sever,
@@ -1011,6 +1210,9 @@
   .fx-trace-sever,
   .fx-breach-wave,
   .fx-boost-pulse,
+  .fx-mark-brackets,
+  .fx-mark-brackets-out,
+  .fx-mark-pulse,
   .fx-ice-crack,
   .fx-sub-slash,
   .fx-sub-broken-flash,
@@ -1026,6 +1228,8 @@
   .fx-damage-packet,
   .fx-damage-impact-ring,
   .fx-remote-collapse-slot,
+  .fx-remote-open,
+  .fx-remote-open-shell,
   .fx-riffle-l,
   .fx-riffle-r,
   .fx-trash-staged,
@@ -1037,9 +1241,32 @@
   .fx-tag-clear,
   .fx-token-hop,
   .fx-badpub-ring,
+  .fx-hit-shake,
   .fx-click-halo,
+  .fx-click-gain-fill,
+  .fx-click-loss-fill,
+  .fx-click-loss-ring,
+  .fx-hand-hit-flash,
   .fx-purge-sweep,
-  .fx-mulligan-fly,
+  .fx-mulligan-out,
+  .fx-mulligan-in,
+  .fx-mulligan-back-in,
+  .fx-mulligan-back-out,
+  .fx-id-pulse-corp,
+  .fx-id-pulse-runner,
+  .fx-counter-delta,
+  .fx-charge-glow,
+  .fx-charge-ring,
+  .fx-charge-badge-impact,
+  .fx-sub-gained,
+  .fx-sub-delta-badge,
+  .fx-mu-pulse,
+  .fx-card-reveal,
+  .fx-card-move,
+  .fx-host-link-chip,
+  .fx-host-unlink-chip,
+  .fx-host-detach-line,
+  .fx-host-endpoint,
   .animate-pulse,
   .animate-ping,
   .run-target::after,
@@ -1050,6 +1277,7 @@
   .fx-pill-credit-up::after,
   .fx-badpub-ring::after,
   .fx-click-halo::after,
+  .fx-mu-pulse::after,
   .fx-trash-staged::before,
   .fx-trash-staged::after,
   .animate-spin {
@@ -1070,9 +1298,6 @@
 :root[data-animations='off'] .fx-sub-toast,
 :root[data-animations='off'] .fx-last-acted-badge,
 :root[data-animations='off'] .fx-score-cue,
-:root[data-animations='off'] .fx-redirect-beam,
-:root[data-animations='off'] .fx-redirect-beam-glow,
-:root[data-animations='off'] .fx-redirect-dot,
 :root[data-animations='off'] .fx-conduit-wire,
 :root[data-animations='off'] .fx-conduit-retract,
 :root[data-animations='off'] .fx-conduit-sever,
@@ -1083,6 +1308,9 @@
 :root[data-animations='off'] .fx-trace-sever,
 :root[data-animations='off'] .fx-breach-wave,
 :root[data-animations='off'] .fx-boost-pulse,
+:root[data-animations='off'] .fx-mark-brackets,
+:root[data-animations='off'] .fx-mark-brackets-out,
+:root[data-animations='off'] .fx-mark-pulse,
 :root[data-animations='off'] .fx-ice-crack,
 :root[data-animations='off'] .fx-sub-slash,
 :root[data-animations='off'] .fx-sub-broken-flash,
@@ -1098,6 +1326,8 @@
 :root[data-animations='off'] .fx-damage-packet,
 :root[data-animations='off'] .fx-damage-impact-ring,
 :root[data-animations='off'] .fx-remote-collapse-slot,
+:root[data-animations='off'] .fx-remote-open,
+:root[data-animations='off'] .fx-remote-open-shell,
 :root[data-animations='off'] .fx-riffle-l,
 :root[data-animations='off'] .fx-riffle-r,
 :root[data-animations='off'] .fx-trash-staged,
@@ -1109,9 +1339,32 @@
 :root[data-animations='off'] .fx-tag-clear,
 :root[data-animations='off'] .fx-token-hop,
 :root[data-animations='off'] .fx-badpub-ring,
+:root[data-animations='off'] .fx-hit-shake,
 :root[data-animations='off'] .fx-click-halo,
+:root[data-animations='off'] .fx-click-gain-fill,
+:root[data-animations='off'] .fx-click-loss-fill,
+:root[data-animations='off'] .fx-click-loss-ring,
+:root[data-animations='off'] .fx-hand-hit-flash,
 :root[data-animations='off'] .fx-purge-sweep,
-:root[data-animations='off'] .fx-mulligan-fly,
+:root[data-animations='off'] .fx-mulligan-out,
+:root[data-animations='off'] .fx-mulligan-in,
+:root[data-animations='off'] .fx-mulligan-back-in,
+:root[data-animations='off'] .fx-mulligan-back-out,
+:root[data-animations='off'] .fx-id-pulse-corp,
+:root[data-animations='off'] .fx-id-pulse-runner,
+:root[data-animations='off'] .fx-counter-delta,
+:root[data-animations='off'] .fx-charge-glow,
+:root[data-animations='off'] .fx-charge-ring,
+:root[data-animations='off'] .fx-charge-badge-impact,
+:root[data-animations='off'] .fx-sub-gained,
+:root[data-animations='off'] .fx-sub-delta-badge,
+:root[data-animations='off'] .fx-mu-pulse,
+:root[data-animations='off'] .fx-card-reveal,
+:root[data-animations='off'] .fx-card-move,
+:root[data-animations='off'] .fx-host-link-chip,
+:root[data-animations='off'] .fx-host-unlink-chip,
+:root[data-animations='off'] .fx-host-detach-line,
+:root[data-animations='off'] .fx-host-endpoint,
 :root[data-animations='off'] .animate-pulse,
 :root[data-animations='off'] .animate-ping,
 :root[data-animations='off'] .run-target::after,
@@ -1122,6 +1375,7 @@
 :root[data-animations='off'] .fx-pill-credit-up::after,
 :root[data-animations='off'] .fx-badpub-ring::after,
 :root[data-animations='off'] .fx-click-halo::after,
+:root[data-animations='off'] .fx-mu-pulse::after,
 :root[data-animations='off'] .fx-trash-staged::before,
 :root[data-animations='off'] .fx-trash-staged::after,
 :root[data-animations='off'] .animate-spin {

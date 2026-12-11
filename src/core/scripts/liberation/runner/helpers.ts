@@ -1,36 +1,17 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
-import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { runBlocked } from '../../../engine/actions/run';
-import { installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
+import { trashInstalledRunnerCard } from '../../../engine/damage';
 import { addCounters, counters, removeCounters, removeFromGame } from '../../../engine/cardEffects';
 import { bypassIce, encounteredIce } from '../../../engine/ice';
 import { ChoiceQuestion } from '../../steps';
 import { EffectContext } from '../../types';
+import { isSelf, type, hasKeyword, title, ids, runSource, yesNo, isInstalledRunnerCard as isInstalled } from '../../cardHelpers';
 
-export const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
-
-export const type = (card: CardInstance) => cardDef(card).type_code;
-
-const keywords = (card: CardInstance) => cardDef(card).keywords ?? '';
-
-export const hasKeyword = (card: CardInstance, word: string) => new RegExp(`\\b${word}\\b`, 'i').test(keywords(card));
-
-export const title = (card: CardInstance) => cardDef(card).title;
-
-export const ids = (cards: CardInstance[]) => cards.map(c => c.instanceId);
+export { isSelf, type, hasKeyword, title, ids, runSource, yesNo, isInstalled };
 
 export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
-
-export const runSource = (ctx: EffectContext) => ({ cardCode: ctx.card.cardCode, instanceId: ctx.card.instanceId });
-
-export const yesNo = (yes: string, no = 'No') => [
-  { id: 'yes', label: yes },
-  { id: 'no', label: no },
-];
-
-export const isInstalled = (state: GameState, card: CardInstance) => installedRunnerCards(state).some(c => c.instanceId === card.instanceId);
 
 export const runnerTurn = (state: GameState) => state.activePlayer === 'runner';
 

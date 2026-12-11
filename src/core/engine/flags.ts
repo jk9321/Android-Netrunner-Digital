@@ -17,6 +17,8 @@ export const RunFlag = {
   iceDerezzed: 'ice_derezzed',
   /** The breach's "whenever you breach" abilities have fired. */
   breachFired: 'breach_fired',
+  /** Switch. This run cannot be declared successful (Transport Monopoly; rules 6.8.4a). */
+  cannotBeSuccessful: 'cannot_be_successful',
   /** Switch. The Runner cannot steal or trash Corp cards this run (Ansel 1.0, Vertigo). */
   cannotStealOrTrash: 'cannot_steal_or_trash',
   /** Switch. The Runner stole an agenda this run (AMAZE Amusements). */
@@ -39,6 +41,14 @@ export const RunFlag = {
   bakerRedirect: 'baker_redirect',
   /** Prefix, one switch per card: that card's abilities cannot break subroutines for the rest of the run (Hafrún). Key: cannotBreakKey(). */
   cannotBreakPrefix: 'cannot_break:',
+  /** Switch. Cards in the root of the attacked server lose all abilities during this run (Light the Fire!). */
+  rootLosesAbilities: 'root_loses_abilities',
+  /** Switch. This is Always Have a Backup Plan's second run: it bypasses the last ice met in the first. */
+  backupPlanSecond: 'backup_plan_second',
+  /** Switch. R&D is shuffled as this run ends (Khusyuk: its set-aside cards go back). */
+  shuffleRdAtRunEnd: 'shuffle_rd_at_run_end',
+  /** Switch. Each player's identity loses all abilities during this run (Direct Access; engine/lostAbilities.ts). */
+  identitiesLoseAbilities: 'identities_lose_abilities',
   /** Prefix, one switch per ice: during each encounter with it this run, at most 1 of its printed subroutines can be broken (Unsmiling Tsarevna). */
   breakOnePrintedPrefix: 'break_one_printed:',
 } as const;
@@ -68,6 +78,22 @@ export function tsakhiaPending(state: GameState, instanceId: string): string | n
   return server && state.corp.servers[server] && !state.turnFlags[tsakhiaUsedKey(instanceId)] ? server : null;
 }
 
+/**
+ * Turn flag (GameState.turnFlags, gone as the turn ends): the Runner cannot use paid abilities printed on bioroid ice
+ * this turn (Hákarl 1.0), so neither a bioroid's click break nor any other ability it prints for the Runner.
+ */
+export const BIOROID_PAID_LOCKED = 'bioroid-paid-locked';
+
+/** Turn flag: Corp cards added to Archives this turn (Regenesis, rule 9.3.2c). Listed in TurnFlag (cardEffects.ts) as corpCardsArchived. */
+export const CORP_CARDS_ARCHIVED = 'corp_cards_archived';
+
+/**
+ * Turn flag, a switch: each player's identity loses all abilities while a run event that says so is resolving, before
+ * its run exists (Direct Access: its additional costs to run and "when a run begins" abilities, rules 8.6.5); the run
+ * then carries RunFlag.identitiesLoseAbilities.
+ */
+export const IDENTITIES_BLANK_RESOLVING = 'identities_blank_resolving';
+
 /** Keys of EncounterState.flags kept by the engine and the cards. All end with the encounter. */
 export const EncounterFlag = {
   /** Switch. Subroutines on this ice cannot end the run this encounter (Banner). */
@@ -76,6 +102,12 @@ export const EncounterFlag = {
   printedUnbreakable: 'printed_unbreakable',
   /** Switch. Each subroutine the Corp would resolve this encounter resolves as "Do 1 net damage." instead (Tsakhia "Bankhar" Gantulga). */
   subroutinesAsNetDamage: 'subroutines_as_net_damage',
+  /** Prefix, one switch per subtype: the encountered ice gained that subtype for this encounter (Pelangi). Key: gainedSubtypeKey(). */
+  gainedSubtypePrefix: 'gained_subtype:',
+  /** Number. The card type Saisentan's Corp chose this encounter, as 1 + its index in SAISENTAN_TYPES (downfall/corp/ice.ts). */
+  saisentanType: 'saisentan_type',
+  /** The card type the Corp chose (1-based index into Engram Flush's list) for this encounter. */
+  engramFlushType: 'engram_flush_type',
 } as const;
 
 /** A run flag of the given run (also one that has ended: runEnd reads the run after activeRun is cleared). */
@@ -126,3 +158,16 @@ export function encounterFlag(encounter: EncounterState | null | undefined, key:
 export function setEncounterFlag(encounter: EncounterState, key: string, value = 1): void {
   encounter.flags = { ...encounter.flags, [key]: value };
 }
+
+/** The encounter flag for an ice subtype the encountered ice gained for this encounter (Pelangi). */
+export const gainedSubtypeKey = (subtype: string) => `${EncounterFlag.gainedSubtypePrefix}${subtype}`;
+
+/** The subtypes the encountered ice gained for this encounter (Pelangi). */
+export function encounterGainedSubtypes(encounter: EncounterState): string[] {
+  return Object.keys(encounter.flags ?? {})
+    .filter(k => k.startsWith(EncounterFlag.gainedSubtypePrefix))
+    .map(k => k.slice(EncounterFlag.gainedSubtypePrefix.length));
+}
+
+/** Turn flag: strength an icebreaker has for the remainder of the turn (Gauss, Cybertrooper Talut), read by breakerStrength (engine/ice.ts). */
+export const turnStrengthKey = (instanceId: string) => `turn-strength:${instanceId}`;

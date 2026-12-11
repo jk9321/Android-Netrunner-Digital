@@ -7,11 +7,12 @@ const titlesBanned = (id: 'startup' | 'standard') =>
   ALL_CARDS.filter(c => isBanned(getFormat(id), c)).map(c => c.title).sort();
 
 describe('formats', () => {
-  it('bans the System Gateway, Elevation, Liberation, Vantage Point and Parhelion cards on the current lists', () => {
+  it('bans the System Gateway, Elevation, Liberation, Vantage Point, Parhelion, Midnight Sun, Downfall and Uprising cards on the current lists', () => {
     expect(titlesBanned('startup')).toEqual(['Cleaver', 'Let Them Dream', 'Mercia B4LL4RD', 'NBN: Reality Plus', 'Offworld Office', 'Seamless Launch']);
     expect(titlesBanned('standard')).toEqual([
-      'Ashen Epilogue', 'Cleaver', 'Cybersand Harvester', 'Dr. Vientiane Keeling', 'K2CP Turbine', 'Luminal Transubstantiation', 'Matryoshka',
-      'Méliès U: Only the Brightest', 'Nanisivik Grid', 'Offworld Office', 'Touch-ups', 'Tributary', 'Trick Shot', 'Tsakhia "Bankhar" Gantulga', 'World Tree',
+      'Ashen Epilogue', 'Bellona', 'Bukhgalter', 'Cayambe Grid', 'Cleaver', 'Cyberdex Sandbox', 'Cybersand Harvester', 'Dr. Vientiane Keeling', 'Drago Ivanov', 'Endurance', 'Engram Flush', 'Extract',
+      'False Lead', 'Gold Farmer', 'Hoshiko Shiro: Untold Protagonist', 'K2CP Turbine', 'Luminal Transubstantiation', 'Matryoshka', 'Moshing', 'Méliès U: Only the Brightest', 'Nanisivik Grid',
+      'Nyusha "Sable" Sintashta: Symphonic Prodigy', 'Offworld Office', 'Project Vacheron', 'Red Level Clearance', 'Rezeki', 'Sting!', 'Touch-ups', 'Tributary', 'Trick Shot', 'Tsakhia "Bankhar" Gantulga', 'World Tree',
     ]);
   });
 

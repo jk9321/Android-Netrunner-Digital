@@ -21,7 +21,12 @@ const labels = labelSet();
 // Untangle U5 V1-5 (arm Ab): installed ice leaves the Runner's central agenda count, so 17 of 81 grid cells move (the
 // access a subroutine costs is worth more); re-recorded on the branch, the fault label kept as it was. Learned round 1
 // part 7: 17 labels move with the Runner's shipped round 1 table (pin-gate triage V #75); re-recorded under the shipped
-// tables, the fault label kept as it was
+// tables, the fault label kept as it was. F245 (#99): six damage labels move by a few hundredths on the grid's cells with a
+// Botulus in the grip (a lost card's worth: its counter is now the subroutine it breaks, at most 3); re-recorded on the
+// branch, the fault label kept as it was. Learned round 2: 25 labels move with the Runner's round 2 table, then 30 with
+// the Corp's (the Corp's credit slide); re-recorded
+// under the shipped tables, the fault label kept as it was (hashed with this file's tests alone: a golden-price pass
+// earlier in the same worker moves the grid's cached values)
 const FAULT_LABELS: Record<string, string> = {
   'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
 };

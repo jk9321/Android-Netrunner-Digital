@@ -8,6 +8,7 @@ const MUTUAL_FAVOR = '30011';
 const HANSEI_REVIEW = '30048';
 const WILDCAT_STRIKE = '30002';
 const CONDUIT = '30024';
+const DIRECT_ACCESS = '26028';
 
 const runnerPlay = (code: string): [GameState, GameAction] => {
   const s = newGame();
@@ -31,6 +32,11 @@ describe('Choices that come before anything resolves (Cancel in the UI)', () => 
 
   it("a run event's server choice can be cancelled", () => {
     const [s, action] = runnerPlay(JAILBREAK);
+    expect(uncommittedChoice(s, action)?.prompt.kind).toBe('effect_choice');
+  });
+
+  it("Direct Access's server choice can be cancelled (identities go blank only once the run starts)", () => {
+    const [s, action] = runnerPlay(DIRECT_ACCESS);
     expect(uncommittedChoice(s, action)?.prompt.kind).toBe('effect_choice');
   });
 

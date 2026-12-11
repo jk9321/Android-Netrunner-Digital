@@ -25,6 +25,7 @@ import { MobileSideStatus } from './MobileHud';
 import { useLiveGameState } from '../liveValues';
 import { advancementRequirement } from '../../core';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
+import { markedServerOf } from '../tableFx';
 
 const CENTRAL_ORDER = ['hq', 'rd', 'archives'];
 
@@ -98,8 +99,9 @@ const MobileIceStrip: React.FC<{
   isActiveEncounter: boolean;
   isActionable: boolean;
   hostedCount: number;
+  chosenCount: number;
   onTap: () => void;
-}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, onTap }) => {
+}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, chosenCount, onTap }) => {
   const boardTarget = useBoardCardTarget(ice.instanceId);
   const highlight = usePromptHighlight(ice.instanceId);
   const corpVisible = canSeeCorpSecrets(viewer);
@@ -173,6 +175,15 @@ const MobileIceStrip: React.FC<{
         {hostedCount > 0 && (
           <span className="px-1 rounded bg-pink-950/90 border border-pink-600/70 text-pink-200">
             +{hostedCount}
+          </span>
+        )}
+        {chosenCount > 0 && (
+          <span
+            data-testid={`mobile-chosen-by-${ice.instanceId}`}
+            className="px-1 rounded bg-amber-950/90 border border-amber-500/80 text-amber-200"
+            title="Targeted by a card (e.g. Boomerang)"
+          >
+            ⌖{chosenCount > 1 ? chosenCount : ''}
           </span>
         )}
         {liveStr !== null && (
@@ -283,9 +294,10 @@ const MobileServerColumn: React.FC<{
   actionableCardIds: ReadonlySet<string>;
   mirrored: boolean;
   hostedByIceId: Map<string, number>;
+  chosenByIceId: Map<string, number>;
   onTapCard: (card: CardInstance) => void;
   onTapServer: (serverId: string) => void;
-}> = ({ server, state, viewer, canRun, actionableCardIds, mirrored, hostedByIceId, onTapCard, onTapServer }) => {
+}> = ({ server, state, viewer, canRun, actionableCardIds, mirrored, hostedByIceId, chosenByIceId, onTapCard, onTapServer }) => {
   const serverTarget = useBoardServerTarget(server.id);
   const serverHovered = usePromptServerHighlight(server.id);
   const { corp, activeRun } = state;
@@ -381,6 +393,7 @@ const MobileServerColumn: React.FC<{
       isActiveEncounter={runIceId === ice.instanceId}
       isActionable={actionableCardIds.has(ice.instanceId)}
       hostedCount={hostedByIceId.get(ice.instanceId) ?? 0}
+      chosenCount={chosenByIceId.get(ice.instanceId) ?? 0}
       onTap={() => onTapCard(ice)}
     />
   ));
@@ -392,18 +405,37 @@ const MobileServerColumn: React.FC<{
     return map;
   }, [server.ice, server.root]);
 
+  const isMarked = markedServerOf(state) === server.id;
+
   return (
     <div
       data-testid={`server-${server.id}`}
       data-scroll-item-id={server.id}
-      className={`h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
+      data-marked-server={isMarked ? 'true' : undefined}
+      className={`relative h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
         serverTarget || serverHovered
           ? 'border-amber-400 ring-1 ring-amber-400/70'
           : isRunTarget
             ? 'border-pink-500/90 shadow-[0_0_12px_rgba(236,72,153,0.22)]'
-            : 'border-cyan-950/90'
+            : isMarked
+              ? 'border-orange-400/80 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.22)]'
+              : 'border-cyan-950/90'
       }`}
     >
+      {isMarked && !isRunTarget && !serverTarget && !serverHovered && (
+        <svg
+          data-testid="mark-brackets"
+          className="fx-mark-brackets pointer-events-none absolute inset-0 w-full h-full z-20"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M 1 10 L 1 1 L 12 1" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 1 L 99 1 L 99 10" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 1 90 L 1 99 L 12 99" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 99 L 99 99 L 99 90" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
       {!mirrored && serverHeader}
       {/* Note: never put justify-end on an overflow-y-auto flex column — it overflows above scrollTop=0 unreachably.
           Putting mt-auto on the inner stack anchors to bottom when it fits and scrolls cleanly from 0 when taller.
@@ -471,10 +503,17 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
     return map;
   }, [servers]);
 
-  // Count Runner trojans/hosted cards sitting on each piece of Corp ice
+  // Count Runner trojans/hosted cards and targeting cards (Boomerang, Trieste) per piece of Corp ice
   const hostedByIceId = new Map<string, number>();
+  const chosenByIceId = new Map<string, number>();
   for (const c of [...runner.rig.programs, ...runner.rig.hardware, ...runner.rig.resources]) {
     if (c.hostedOnId) hostedByIceId.set(c.hostedOnId, (hostedByIceId.get(c.hostedOnId) ?? 0) + 1);
+    if (c.chosenCardId) chosenByIceId.set(c.chosenCardId, (chosenByIceId.get(c.chosenCardId) ?? 0) + 1);
+  }
+  for (const s of Object.values(corp.servers)) {
+    for (const c of s.root) {
+      if (c.chosenCardId) chosenByIceId.set(c.chosenCardId, (chosenByIceId.get(c.chosenCardId) ?? 0) + 1);
+    }
   }
 
   const statusBar = (
@@ -517,6 +556,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
             actionableCardIds={actionableCardIds}
             mirrored={mirrored}
             hostedByIceId={hostedByIceId}
+            chosenByIceId={chosenByIceId}
             onTapCard={onTapCard}
             onTapServer={onTapServer}
           />

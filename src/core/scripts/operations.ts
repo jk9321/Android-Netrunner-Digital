@@ -2,7 +2,7 @@ import { GameState } from '../types/state';
 import { addLog } from '../engine/log';
 import { cardDef } from '../cards';
 import { dealNetDamage, giveTags, trashInstalledRunnerCard } from '../engine/damage';
-import { turnFlag, TurnFlag } from '../engine/cardEffects';
+import { corpTrashFromHQ, turnFlag, TurnFlag } from '../engine/cardEffects';
 import { drawCards, removeCard, turnKey } from '../engine/helpers';
 import { shuffleRD } from '../engine/rdKnowledge';
 import { CardScript } from './types';
@@ -12,8 +12,8 @@ import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
 /** Corp operations from System Gateway. */
 
 const gainOnly = (amount: number): CardScript => ({
-  onPlay: ({ state }) => {
-    gainCredits(state, 'corp', amount);
+  onPlay: ({ state, card }) => {
+    gainCredits(state, 'corp', amount, card);
     addLog(state, 'corp', `Corp gained ${amount} [credit].`);
   },
 });
@@ -27,11 +27,7 @@ const governmentSubsidy = gainOnly(15);
 // Hansei Review: Gain 10 credits. If there are any cards in HQ, trash 1 of them.
 const hanseiFlow = prompts({
   trash: cards(({ state }, a) => {
-    for (const id of a.ids) {
-      const card = state.corp.hq.find(c => c.instanceId === id)!;
-      removeCard(state.corp.hq, card);
-      state.corp.archives.faceDown.push(card);
-    }
+    corpTrashFromHQ(state, a.ids);
     addLog(state, 'corp', 'Corp trashed 1 card from HQ.');
   }),
 });
@@ -39,7 +35,7 @@ const hanseiFlow = prompts({
 const hanseiReview: CardScript = {
   onPlay: ctx => {
     const { state } = ctx;
-    gainCredits(state, 'corp', 10);
+    gainCredits(state, 'corp', 10, ctx.card);
     addLog(state, 'corp', 'Corp gained 10 [credit].');
     if (state.corp.hq.length > 0) {
       hanseiFlow.cards(ctx, 'trash', cardsQuestion('corp', 'Hansei Review: trash 1 card from HQ.', state.corp.hq.map(c => c.instanceId), 1, 1));
@@ -78,9 +74,9 @@ const sprint: CardScript = {
 // Predictive Planogram: Resolve 1 of the following. If the Runner is tagged,
 // you may resolve both instead. * Gain 3 credits. * Draw 3 cards.
 const planogramFlow = prompts({
-  choose: choice(({ state }, a) => {
+  choose: choice(({ state, card }, a) => {
     if (a.optionId === 'credits' || a.optionId === 'both') {
-      gainCredits(state, 'corp', 3);
+      gainCredits(state, 'corp', 3, card);
       addLog(state, 'corp', 'Corp gained 3 [credit].');
     }
     if (a.optionId === 'cards' || a.optionId === 'both') {

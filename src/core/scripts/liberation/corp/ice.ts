@@ -1,25 +1,14 @@
+import { signalReveal } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
 import { EncounterState, GameState } from '../../../types/state';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
-import { findInstalledCorpCard, iceInsertedAt, removeCard, turnKey } from '../../../engine/helpers';
+import { removeCard } from '../../../engine/helpers';
 import { completeRez } from '../../../engine/actions/corp';
 import { dealCoreDamage, dealNetDamage, giveTags, installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
 import { grantedBefore, grantRunSubroutines } from '../../../engine/ice';
-import {
-  corpTrashFromHQ,
-  derez,
-  drawForEffect,
-  gainFromCard,
-  installedIce,
-  loseCredits,
-  removeTags,
-  spendCredits,
-  takeBadPublicity,
-  threatLevel,
-  turnFlag,
-} from '../../../engine/cardEffects';
+import { corpTrashFromHQ, derez, drawForEffect, gainFromCard, installedIce, loseCredits, noteRevealed, removeTags, spendCredits, takeBadPublicity, threatLevel, turnFlag } from '../../../engine/cardEffects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { CardScript, EffectContext, Subroutine } from '../../types';
 import { answerUnlessPays, corpInstallOptions, installCorpChoice, unlessPaysQuestion } from '../../effects';
@@ -38,6 +27,7 @@ import {
   returnInstalledToHQ,
   runOnServerOf,
   serverOf,
+  swapInstalledWithHQ,
   takeFromCorpZone,
   title,
   type,
@@ -45,8 +35,7 @@ import {
 } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
-
-const endTheRunSub: Subroutine = { label: 'End the run.', resolve: ({ state }) => endTheRun(state) };
+import { endTheRunSub } from '../../cardHelpers';
 
 const netDamageSub = (n: number): Subroutine => ({ label: `Do ${n} net damage.`, resolve: ({ state }) => void dealNetDamage(state, n) });
 
@@ -240,17 +229,7 @@ export const phoneutria: CardScript = {
 const tatuBolaFlow = prompts({
   swap: cards(({ state, card }, a) => {
     const incoming = state.corp.hq.find(c => c.instanceId === a.ids[0]);
-    const found = findInstalledCorpCard(state, card.instanceId);
-    if (!incoming || !found) return;
-    const index = found.server.ice.indexOf(card);
-    removeCard(state.corp.hq, incoming);
-    returnInstalledToHQ(state, card);
-    incoming.isRezzed = false;
-    incoming.advancementCounters = 0;
-    incoming.tokens = {};
-    incoming.installedTurn = turnKey(state);
-    found.server.ice.splice(index, 0, incoming);
-    iceInsertedAt(state, found.server, index);
+    if (!incoming || !swapInstalledWithHQ(state, card, incoming)) return;
     gainFromCard(state, 'corp', 4, card);
     addLog(state, 'corp', `Corp swapped Tatu-Bola with a piece of ice from HQ and gained 4 [credit].`, undefined, 'install');
   }),
@@ -699,6 +678,8 @@ const descentFlow = prompts({
       takeFromCorpZone(state, agenda);
       state.corp.rd.push(agenda);
       addLog(state, 'corp', `Corp revealed ${title(agenda)} and shuffled it into R&D (Descent).`, agenda.cardCode);
+      signalReveal(state, 'corp', [agenda]);
+      noteRevealed(state, 'corp', [agenda]);
     }
     shuffleRD(state);
   }),

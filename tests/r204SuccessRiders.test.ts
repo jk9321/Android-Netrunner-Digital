@@ -42,7 +42,7 @@ function board(): GameState {
 }
 
 const end = (s: GameState, over: Partial<EndBoard>): EndBoard => ({
-  kind: 'breach', pool: s.runner.credits, clicks: 3, fund: 0, hosted: 0, stealth: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0,
+  kind: 'breach', pool: s.runner.credits, clicks: 3, fund: 0, hosted: 0, stealth: 0, programs: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0,
   tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [], ...over,
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { getCardDefinition } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { assetRisk, bareAssetRisk } from '../src/ai/cardProfiles';

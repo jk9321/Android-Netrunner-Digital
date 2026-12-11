@@ -42,10 +42,32 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   ],
   // Parhelion (rough new-set values, 2026-12-02), classed by the step 0.1 rule: a card in hand or lost by the run or play
   // now is 'now' (as Joy Ride, Cacophony, Daniela), a card drawn on a later turn 'later'
+  'cards/downfall.ts': [
+    ['later', 'The Nihilist: 2 cards as a later turn begins'],
+    ['later', 'The Nihilist virus counter: half of 2 cards drawn on a later turn'],
+    ['later', 'Masterwork: a card on a later hardware install'],
+    ['later', 'The Class Act: 4 cards at the end of the turn'],
+    ['later', 'The Class Act: a better first draw on later turns'],
+  ],
+  'cards/midnightSun.ts': [
+    ['now', 'Light the Fire!: a card the Corp loses at the run’s end'],
+    ['now', 'Into the Depths: a card at the run’s end'],
+    ['later', 'Stoneship Chart Room: 2 cards on a later turn'],
+    ['now', 'Moon Pool: a card from Archives'],
+  ],
+  'cards/uprising.ts': [
+    ['now', 'Gachapon: a card installed from the top 6'],
+    ['later', 'Prognostic Q-Loop: a card seen on a later turn'],
+    ['later', 'The Back power counter: heap cards back on later turns'],
+    ['later', 'Aniccam: a card on a later turn'],
+    ['now', 'Self-modifying Code: a program found now'],
+    ['later', 'Buffer Drive: a card kept for a later turn'],
+    ['later', 'DreamNet: a card on a later run'],
+    ['later', 'Flower Sermon agenda counter: a card sculpted on a later turn'],
+  ],
   'cards/parhelion.ts': [
     ['now', 'Katorga Breakout: a heap card to the grip at the run’s end'],
     ['now', 'Raindrops Cut Stone power counter: a card at the run’s end'],
-    ['now', 'Time Bomb: 3 cards the Corp loses'],
     ['now', 'Nga power counter: a card the Corp loses'],
     ['later', 'Zenit Chip JZ-2MJ: a card on a later run'],
     ['later', 'Asmund Pudlat: hosted cards to the grip on later turns'],
@@ -70,6 +92,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'effectValues.ts': [
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
+    ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
   // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'
@@ -89,6 +112,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'runner/walkView.ts': [['now', "gatherRun: an HQ card Anoetic Void's use trashes"]],
   'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
   // R-D 2g (tracker R-225): the card the Corp draws in place of an accessed R&D card the Runner trashes, on a later turn
+  'prompts.ts': [['now', 'sabotagePick: a card off the top of R&D the Corp trashes instead of an HQ card']],
   'runs.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 

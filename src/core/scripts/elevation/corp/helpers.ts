@@ -1,29 +1,15 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
-import { findInstalledCorpCard } from '../../../engine/helpers';
 import { playBlocker, playCardFrom } from '../../../engine/actions/play';
 import { EffectContext } from '../../types';
 import { cards, choice, prompts } from '../../steps';
-import { corpInstallOptions, installCorpChoice } from '../../effects';
+import { installCorpChoice } from '../../effects';
+import { isSelf, type, keywords, archivesCards, serverOf, ids, installable } from '../../cardHelpers';
 
-export const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceId === ctx.card.instanceId;
-
-export const type = (card: CardInstance) => cardDef(card).type_code;
-
-export const keywords = (card: CardInstance) => cardDef(card).keywords ?? '';
+export { isSelf, type, keywords, archivesCards, serverOf, ids, installable };
 
 export const onceKey = (card: CardInstance) => `once:${card.instanceId}`;
-
-export const archivesCards = (state: GameState) => [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
-
-export const serverOf = (state: GameState, card: CardInstance) => findInstalledCorpCard(state, card.instanceId)?.server;
-
-export const ids = (cards: CardInstance[]) => cards.map(c => c.instanceId);
-
-/** Cards in a list that the Corp could install somewhere (not operations). */
-export const installable = (state: GameState, cards: CardInstance[], opts: Parameters<typeof corpInstallOptions>[2] = {}) =>
-  cards.filter(c => type(c) !== 'operation' && corpInstallOptions(state, c, opts).length > 0);
 
 // Humanoid Resources: click click click, trash: Gain 4 credits and draw 3 cards. Install
 // up to 2 cards from HQ (one at a time). You may play 1 operation from HQ.

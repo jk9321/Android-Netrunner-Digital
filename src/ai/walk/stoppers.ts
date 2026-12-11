@@ -14,7 +14,7 @@ import type { StopUse, WalkStopper } from './traversal';
  * tests/codeHealth.test.ts).
  *
  * Read: the cards whose entry ends the run (`effect` endRun), able to act as the Runner sees them: the Corp's identity,
- * a rezzed installed card, and an ice of this server the Runner knows (rezzed, or known and rezzed by the walk: its
+ * a scored agenda, a rezzed installed card, and an ice of this server the Runner knows (rezzed, or known and rezzed by the walk: its
  * use waits for `up`). Never an unrezzed root card, an unknown ice or a card in HQ (those stay a price). `where`:
  * `thisServer` installed in or protecting it, `anotherServer` installed in another server, `any`. Spent: every
  * once-per-turn ability of the card used this turn (the engine's turn flag, priority.ts; tests/rd2eStoppers.test.ts
@@ -32,7 +32,8 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
   const pending = past ? new Set(pendingAbilitySources(state)) : null; // asked or parked (rules 9.2.8d, X-05 S2)
   const here = new Set([...sv.ice, ...sv.root].map(c => c.instanceId));
   const installed: { card: CardInstance; at: string }[] = Object.entries(state.corp.servers).flatMap(([id, s]) => [...s.ice, ...s.root].map(card => ({ card, at: id })));
-  const cards: { card: CardInstance; at: string | null }[] = [{ card: state.corp.identity, at: null }, ...installed];
+  // The identity and the scored agendas act always (Transport Monopoly); installed cards as below
+  const cards: { card: CardInstance; at: string | null }[] = [{ card: state.corp.identity, at: null }, ...state.corp.scoreArea.map(card => ({ card, at: null })), ...installed];
   const isIce = (c: CardInstance) => sv.ice.includes(c);
   const out: WalkStopper[] = [];
   for (const { card, at } of cards) {

@@ -1,4 +1,4 @@
-import { shuffleRunnerStack } from '../../../engine/signals';
+import { shuffleRunnerStack, signalReveal } from '../../../engine/signals';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { shuffleRD } from '../../../engine/rdKnowledge';
@@ -6,7 +6,7 @@ import { addLog } from '../../../engine/log';
 import { drawCards, forgetInHand, removeCard, revealInHand } from '../../../engine/helpers';
 import { playCardFrom } from '../../../engine/actions/play';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
-import { agendaPoints, drawForEffect, gainFromCard, loseCredits, removeTags, threatLevel, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { drawForEffect, gainFromCard, loseCredits, noteRevealed, removeTags, threatLevel, turnFlag, TurnFlag, leaveRunnerScoreArea } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
@@ -46,7 +46,9 @@ function peerReviewResolve(ctx: EffectContext, hiddenId: string | undefined): vo
   const { state, card } = ctx;
   const shown = state.corp.hq.filter(c => c.instanceId !== hiddenId);
   if (shown.length > 0) addLog(state, 'corp', `Corp revealed ${shown.map(c => cardDef(c).title).join(', ')} (Peer Review).`);
+  noteRevealed(state, 'corp', shown);
   revealInHand(state, 'corp', shown);
+  signalReveal(state, 'corp', shown);
   gainFromCard(state, 'corp', 7, card);
   const targets = peerReviewTargets(state);
   if (targets.length > 0) peerReviewFlow.cards(ctx, 'pick', { side: 'corp', message: 'Peer Review: you may install 1 card from HQ in the root of a remote server.', candidateIds: ids(targets), min: 0, max: 1 });
@@ -110,9 +112,7 @@ const ipFlow = prompts({
   server: choice<InstallData>(({ state }, a, data, source) => {
     const agenda = state.runner.scoreArea.find(c => c.instanceId === data.cardId);
     if (!agenda) return;
-    state.runner.score -= agendaPoints(agenda);
-    delete agenda.asAgendaPoints;
-    agenda.isRezzed = false;
+    leaveRunnerScoreArea(state, agenda);
     installCorpChoice(state, source, a.raw);
     if (state.runner.tags > 0) agenda.advancementCounters += 1;
     addLog(state, 'corp', `Corp installed ${cardDef(agenda).title} from the Runner's score area (IP Enforcement).`, undefined, 'install');
@@ -155,6 +155,7 @@ const touchUpsFlow = prompts({
     const { state } = ctx;
     addLog(state, 'corp', `The Runner revealed their grip: ${state.runner.grip.map(c => cardDef(c).title).join(', ') || 'empty'}.`);
     revealInHand(state, 'runner', state.runner.grip);
+    signalReveal(state, 'runner', state.runner.grip);
     const matching = state.runner.grip.filter(c => type(c) === a.optionId);
     if (matching.length === 0) return;
     touchUpsFlow.ask(ctx, 'shuffle', cardsQuestion('corp', 'Touch-ups: choose up to 2 of them to shuffle into the stack.', ids(matching), 0, Math.min(2, matching.length), { to: 'stack', from: 'runner' }));

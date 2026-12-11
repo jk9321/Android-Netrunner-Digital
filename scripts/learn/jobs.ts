@@ -6,7 +6,7 @@
  * the width never changes which tables a game reads (they come from the file: `rebuildPair`). Results come back as the
  * tuned side's win (1), loss (0), or none (crash), with the game's seconds and the time cap's flag.
  */
-import { rebuildPair, type ArmResult, type StepFile } from './stepfile';
+import { rebuildPair, type ArmResult, type ScanAlarm, type StepFile } from './stepfile';
 import type { Values } from './entries';
 import { otherSide, type Side } from './registry';
 
@@ -57,6 +57,15 @@ export interface LearnRecord {
   secs?: number;
   capped?: boolean;
   crashed?: string;
+  /** The end state (absent in older records and for a game the supervisor killed or a crash). */
+  corpScore?: number;
+  runnerScore?: number;
+  reason?: string;
+  turns?: number;
+  /** A game the supervisor killed (shard.mjs): no end state, whatever else the record holds. */
+  killed?: string;
+  /** The game's alarms for the misplay scanner (StepFile ArmResult.scan); absent when it had none. */
+  scan?: { alarms: ScanAlarm[] };
 }
 
 /**
@@ -77,6 +86,10 @@ export function mergeRecords(file: StepFile, from: number, to: number, records: 
       seconds: r.secs ?? 0,
       capped: !!r.capped,
       ...(r.crashed ? { crashed: r.crashed.slice(0, 200) } : {}),
+      ...(!r.crashed && !r.killed && typeof r.corpScore === 'number' && typeof r.runnerScore === 'number' && typeof r.reason === 'string'
+        ? { end: { corp: r.corpScore, runner: r.runnerScore, reason: r.reason, turns: r.turns ?? 0 } }
+        : {}),
+      ...(!r.killed && r.scan?.alarms?.length ? { scan: { alarms: r.scan.alarms } } : {}),
     };
     out.pairs[r.pair] = { ...out.pairs[r.pair], [r.arm]: arm };
   }

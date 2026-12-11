@@ -9,16 +9,16 @@ import { NOTHING, RunOptions, RunnerMemory, accessAnswer, breachedServer, extraA
 import { keepBonus } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
-import { rezCost } from '../core/engine/cardEffects';
-import { isPsiStep } from '../core/scripts/effects';
+import { availableCredits, rezCost } from '../core/engine/cardEffects';
+import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
 import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
-import { handByCard, ownHandValue, withKnownCards } from './handValues';
+import { handByCard, heldWorth, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
-import { memo } from './valueModel';
+import { cardRate, corpDecksOut, memo } from './valueModel';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
 import { chainStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
@@ -371,11 +371,14 @@ export function badPublicityWorth(state: GameState): number {
  * Baker, Eru...): each card's `run` entry in src/ai/cards/ (so a card's worth
  * and its run live in one place; tests/useAudit.test.ts checks every run card has one).
  */
-export function runEventOptions(cardCode: string, state?: GameState): RunOptions {
+export function runEventOptions(cardCode: string, state?: GameState, serverId?: string): RunOptions {
   const e = CARDS[cardCode];
-  const options = e?.run?.(state) ?? {};
-  // R-211: the card's redirect at the approach, a fact of its entry
-  return e?.runFacts?.redirect ? { ...options, redirect: e.runFacts.redirect } : options;
+  const options = e?.run?.(state, serverId) ?? {};
+  // R-211: the card's redirect at the approach, a fact of its entry; R-284: a program's (Baker) stealth cost is its own
+  // ability's (the engine's abilityPurpose), which the program-only payers help pay
+  if (!e?.runFacts?.redirect) return options;
+  const program = getCardDefinition(cardCode).type_code === 'program';
+  return { ...options, redirect: { ...e.runFacts.redirect, ...(program ? { program } : {}) } };
 }
 
 /**
@@ -558,6 +561,10 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'mulligan' && (side === 'corp' || plan().runnerDebts.mulliganRule)) {
     return { ...base, choice: { kind: 'mulligan', mulligan: mulligan(state, prompt) } };
   }
+  // A trace (10.8.6): Flip Switch's interrupt, the Corp's credits, the Runner's (traceAnswer)
+  if (prompt.kind === 'effect_choice' && isTraceStep(prompt.source.step)) {
+    return { ...base, choice: { kind: 'effect_choice', optionId: traceAnswer(state, side, prompt, memory) } };
+  }
   // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
@@ -576,12 +583,25 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
       return { ...base, choice: { kind: 'effect_choice', optionId: best && prompt.options.some(o => o.id === best) ? best : 'no' } };
     }
   }
-  // Cohort Guidance Program: with 2 or more cards in HQ, swap the least useful for 2 credits and a draw. An L-48 debt
-  // (plan.corpDebts.cohortTrash): the chain stops at the HQ pick, before the credits and the draw
-  // (followChain's 'end'), so the scored 'trash' misses its payoff (umirror/d6-trace.md: NRDB 1681 T8, 1601 T17)
-  if (plan().corpDebts.cohortTrash && side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34108' && prompt.source.step === 'mode') {
-    const trash = state.corp.hq.length >= 2 && prompt.options.some(o => o.id === 'trash');
-    return { ...base, choice: { kind: 'effect_choice', optionId: trash ? 'trash' : 'no' } };
+  // The Corp's turn-start draws (turnStartDraw: Cohort Guidance Program's mode, its 'trash' followed past the HQ pick to the
+  // 2 credits and the draw by CardAI.chainUse) are the chain's, with no answer that leaves R&D below the floor of the turn's
+  // mandatory draw, which comes after the turn-begins triggers (a certain loss, not a forecast: valueModel.ts corpDecksOut;
+  // rules 5.6.1d-e, 1.7.2c)
+  // Jeff's Archives rule: its 'trash' is offered only while HQ holds a card that is not an agenda, its 'flip' only while a
+  // facedown card that is not an agenda can go faceup, and each pick (the HQ card, the Archives card) leaves the agendas
+  // out while another card can go (the score prices a faceup agenda in Archives as a facedown one, not at the Runner's
+  // odds of stealing it, until the board prices it); a flip only ties 'no' (keepsFacedown)
+  const draws = side === 'corp' && prompt.kind === 'effect_choice' ? turnStartDraw(prompt) : undefined;
+  if (draws) {
+    const decks = corpDecksOut(state, state.corp.rd.length - draws.cards);
+    const agendasOnly = (cards: CardInstance[]) => cards.every(c => cardDef(c).type_code === 'agenda');
+    const barred = new Set([...(decks || agendasOnly(state.corp.hq) ? [draws.option] : []), ...(agendasOnly(state.corp.archives.faceDown) ? ['flip'] : [])]);
+    return scoredAnswer(state, side, prompt, memory, at, a => !barred.has(optionOf(a) ?? '')) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
+  }
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === COHORT && (prompt.source.step === 'flip' || prompt.source.step === 'hq')) {
+    const agenda = (id: string) => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; };
+    const keep = prompt.candidateIds.some(id => !agenda(id));
+    return scoredAnswer(state, side, prompt, memory, at, a => !keep || ![...answerNames(prompt, a)].some(agenda)) ?? promptAnswers(state, side)[0];
   }
   // Synapse Global's pick: the chain's, with the agendas left out before scoring. The reveal's price is
   // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server). The server step that follows is the chain's too.
@@ -600,7 +620,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const servers = side === 'runner' ? serverOptions(state, prompt) : null;
   if (servers && prompt.kind === 'effect_choice') {
     const board = state.activeRun ? state : { ...state, runner: { ...state.runner, clicks: state.runner.clicks + 1 } };
-    const best = runnerPorts.bestServer(board, servers, { ...runEventOptions(prompt.source.cardCode, state), memory });
+    const best = runnerPorts.bestServer(board, servers, id => ({ ...runEventOptions(prompt.source.cardCode, state, id), memory }));
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
@@ -671,9 +691,15 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: cards from R&D stay hidden.)
+  // the cards drawn count for nothing: cards from R&D stay hidden.) Never when the 3 cards leave R&D below the floor of
+  // the turn's mandatory draw, which comes after the turn-begins triggers (valueModel.ts corpDecksOut; rules 5.6.1d-e, 1.7.2c)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: corpDecksOut(state, state.corp.rd.length - 3) ? 'no' : 'use' } };
+  }
+
+  // Sabotage (rules 10.12): the Corp's own pick of HQ cards, the rest off the top of R&D
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.step === 'sabotage') {
+    return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: sabotagePick(state, prompt.candidateIds, Number(prompt.source.data?.x ?? prompt.max), prompt.min, prompt.max) } };
   }
 
   // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
@@ -707,8 +733,31 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     if (access) return { ...base, choice: access };
   }
 
-  // Everything else: try each answer and keep the best outcome.
+  // Everything else: try each answer and keep the best outcome. A Corp pick of cards keeps Jeff's Archives rule
+  // (archivesRuleAnswers)
+  const kept = side === 'corp' ? archivesRuleAnswers(state) : undefined;
+  if (kept) return scoredAnswer(state, side, prompt, memory, at, a => kept.has(JSON.stringify(a))) ?? promptAnswers(state, side)[0];
   return scoredAnswer(state, side, prompt, memory, at) ?? promptAnswers(state, side)[0];
+}
+
+/**
+ * Jeff's Archives rule ("never discard an agenda while a non-agenda is available", rez rules memo): the Corp's answers to
+ * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's, the discard to hand size, 5.6.3a) that send no more agendas to Archives than the
+ * fewest any answer sends, as answer keys (JSON); undefined for any other prompt. A stopgap until the board value prices
+ * an archived agenda as the Runner reads it (archivedAgendasValue); read by the generic answer and by the score-now pick
+ * (corp/core.ts). Cohort Guidance's and the sabotage picks keep their own filters.
+ */
+export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
+  const prompt = activePrompt(state);
+  if (prompt?.side !== 'corp' || (prompt.kind !== 'effect_cards' && prompt.kind !== 'discard')) return undefined;
+  const listed = prompt.kind === 'discard' ? state.corp.hq.map(c => c.instanceId) : prompt.candidateIds;
+  if (!listed.some(id => state.corp.hq.some(c => c.instanceId === id && cardDef(c).type_code === 'agenda'))) return undefined;
+  const archived = promptAnswers(state, 'corp').map(a => {
+    const after = simulate(state, a);
+    return { key: JSON.stringify(a), n: after ? [...after.corp.archives.faceUp, ...after.corp.archives.faceDown].filter(c => cardDef(c).type_code === 'agenda').length : Infinity };
+  });
+  const fewest = Math.min(...archived.map(x => x.n));
+  return new Set(archived.filter(x => x.n <= fewest).map(x => x.key));
 }
 
 /**
@@ -730,7 +779,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       if (side === 'corp') s += freeRezSaving(state, after);
       return s;
     });
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best)))) {
       bestScore = score;
       best = action;
     }
@@ -744,6 +793,31 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
  */
 const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
   'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
+
+/**
+ * Cohort Guidance Program's 'no' wins a tie with its 'flip': a card turned faceup is never turned back, and a flip worth
+ * nothing more than 'no' (no counter that the score sees) only shows the Runner a card.
+ */
+const keepsFacedown = (prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean =>
+  'source' in prompt && prompt.source.cardCode === COHORT && prompt.source.step === 'mode' && optionOf(action) === 'no' && !!best && optionOf(best) === 'flip';
+
+/**
+ * A tie rule: on an exact tie between the servers of an ice install prompt (source.data.install), a central wins over a
+ * new remote (ice alone in a new remote protects nothing), and HQ and R&D go in the ice fallback's order
+ * (corpPorts.centralOrder, corp/placement.ts thinnestCentrals). Every other server keeps the list's order.
+ */
+function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean {
+  if (!best || prompt.side !== 'corp' || prompt.kind !== 'effect_choice' || !prompt.source.data?.install) return false;
+  const id = prompt.source.data.cardId;
+  const card = typeof id === 'string' ? findCardAnywhere(state, id) : undefined;
+  if (!card || cardDef(card).type_code !== 'ice') return false;
+  const centrals = corpPorts.centralOrder(state, card);
+  const rank = (o: string | undefined) => (o === 'new' ? centrals.length : o ? centrals.indexOf(o) : -1);
+  const [mine, theirs] = [rank(optionOf(action)), rank(optionOf(best))];
+  return mine >= 0 && theirs >= 0 && mine < theirs;
+}
+
+const optionOf = (a: GameAction): string | undefined => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 
 /**
  * F117 bar 7: a tie between two answers that each name a card of a deck (a search's candidates, listed in the deck's
@@ -772,6 +846,50 @@ function deckTie(state: GameState, action: GameAction, best: GameAction): boolea
  * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
  * a human can't read it, and never more than the side can pay.
  */
+
+/**
+ * A trace's answer (10.8.6): the Runner's Flip Switch interrupt (its base strength to 0, 10.8.6b), the Corp's credits
+ * (10.8.6c, spent openly first), the Runner's (10.8.6d). Few answers make sense, each played to the trace's end with the
+ * other side's later answers its own (traceEnd): the Runner spends 0 or the least that beats the trace (10.8.6e: it fails
+ * at a link strength equal to the trace strength); the Corp 0 or the least the Runner cannot beat with all it holds. Each
+ * side keeps the answer whose end it prices best, the first on a tie: the Runner by scoreOutcome (its run term reads the
+ * trace's run flag), the Corp by the let-in owner during a run (corpPorts.letIn: a trace that stops steals and trashes),
+ * else its board.
+ */
+function traceAnswer(state: GameState, side: SideCode, prompt: Extract<Prompt, { kind: 'effect_choice' }>, memory: RunnerMemory | undefined): string {
+  const ids = prompt.options.map(o => o.id);
+  const data = prompt.source.data ?? {};
+  const link = linkValue(state);
+  const tried = prompt.source.step.startsWith(TRACE_FLIP_STEP)
+    ? ['no', ...ids.filter(id => id !== 'no')]
+    : side === 'corp'
+      ? ['0', String(Math.max(0, link + availableCredits(state, 'runner') + 1 - Number(data.traceBase ?? 0)))]
+      : ['0', String(Math.max(0, Number(data.traceCorp ?? 0) - link))];
+  const candidates = [...new Set(tried)].filter(id => ids.includes(id));
+  if (candidates.length <= 1) return candidates[0] ?? ids[0];
+  let best = candidates[0];
+  let bestValue = -Infinity;
+  for (const id of candidates) {
+    const end = traceEnd(simulate(state, { type: 'RESOLVE_PROMPT', player: side, promptId: prompt.id, choice: { kind: 'effect_choice', optionId: id } }), memory);
+    if (!end) continue;
+    const value = side === 'runner' ? scoreOutcome(state, end, 'runner', memory) : ((end.activeRun ? corpPorts.letIn(end) : undefined) ?? evaluate(end, 'corp'));
+    if (value > bestValue) {
+      bestValue = value;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** The board once the trace under way has resolved: its later trace prompts answered by each side's own rule (at most 3). */
+function traceEnd(after: GameState | null, memory: RunnerMemory | undefined): GameState | null {
+  for (let i = 0; after && i < 3; i++) {
+    const next = activePrompt(after);
+    if (!next || next.kind !== 'effect_choice' || !isTraceStep(next.source.step)) break;
+    after = simulate(after, answerPrompt(after, next.side, next.side === 'runner' ? memory : undefined));
+  }
+  return after;
+}
 
 export function psiBid(state: GameState, side: SideCode, options: string[]): string {
   const weights: [string, number][] = (
@@ -807,6 +925,32 @@ export function meliesSide(state: GameState): 'hq' | 'rd' | 'archives' {
  * agenda behind ice gets closer to scoring, a trap hits harder (Urtica
  * Cipher) or reads as an agenda; nothing worth it, or no spare credit: skip.
  */
+/**
+ * The Corp's sabotage answer: never takes R&D below the Corp's floor, counted after its next draw, while HQ can cover
+ * (valueModel.ts corpDecksOut: a mandatory draw from an empty R&D loses the game, rule 1.7.2c); beyond that, cheapest
+ * first: an HQ card
+ * (heldWorth) goes before an unknown R&D card (the deck's card rate) only when it is worth less, and an agenda only when the
+ * floor needs it (Jeff's Archives rule).
+ */
+export function sabotagePick(state: GameState, candidateIds: string[], x: number, min: number, max: number): string[] {
+  // The fewest HQ cards that keep R&D above the Corp's floor (corpDecksOut) after its next draw too, where HQ can cover:
+  // R&D 1 after a sabotage leaves the Corp one turn before it loses at the draw after (rule 1.7.2c)
+  const rd = state.corp.rd.length;
+  let must = Math.max(min, 0);
+  while (must < max && corpDecksOut(state, rd - (x - must) - 1)) must++;
+  const deckCard = cardRate(state, 'corp', 'now');
+  // Jeff's Archives rule: an agenda never goes to Archives while another card can: agendas only to meet the floor's
+  // count, after every non-agenda
+  const hq = candidateIds
+    .map(id => state.corp.hq.find(c => c.instanceId === id))
+    .filter((c): c is CardInstance => !!c)
+    .map(c => ({ id: c.instanceId, agenda: cardDef(c).type_code === 'agenda', worth: heldWorth(state, c, 'corp') }))
+    .sort((a, b) => Number(a.agenda) - Number(b.agenda) || a.worth - b.worth);
+  const picked = hq.slice(0, must);
+  for (const c of hq.slice(must)) if (picked.length < max && !c.agenda && c.worth < deckCard) picked.push(c);
+  return picked.map(c => c.id);
+}
+
 export function untaianPick(state: GameState, candidateIds: string[]): string[] {
   if (state.corp.credits < 2) return [];
   let best: { id: string; value: number } | null = null;
@@ -839,6 +983,13 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
 /** A card whose yes/no "use" followChain follows into its own next question (Dividends agendas; CardAI.chainUse: Gaslight). */
 const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[code]?.chainUse;
 
+/** The Corp's optional turn-start draws the chain answers: the option that draws and how many cards it takes from R&D
+ *  (Cohort Guidance Program's 'trash' draws 1). */
+function turnStartDraw(prompt: Extract<Prompt, { kind: 'effect_choice' }>): { option: string; cards: number } | undefined {
+  if (prompt.source.cardCode === COHORT && prompt.source.step === 'mode') return { option: 'trash', cards: 1 };
+  return undefined;
+}
+
 function followChain(
   prompt: Prompt,
   before: GameState,
@@ -855,7 +1006,9 @@ function followChain(
   const out = (board: GameState, stop: 'other' | 'none' | 'depth' | 'one' | 'end') => ({ board, seen, named, stop });
   if (at.work.oneStep) return out(after, 'one');
   const identity = 'source' in prompt && getCardDefinition(prompt.source.cardCode).type_code === 'identity';
-  const uses = 'source' in prompt && followsUse(prompt.source.cardCode);
+  // Followed from the card's own question only (its yes/no or mode, an effect_choice): a pick inside it (Cohort Guidance's
+  // Archives card to flip) is scored by the narrow test, and the question's loop still follows that pick's next prompt
+  const uses = 'source' in prompt && prompt.kind === 'effect_choice' && followsUse(prompt.source.cardCode);
   if (!('source' in prompt)) return out(after, 'end');
   let state = after;
   let last = action;
@@ -1156,10 +1309,13 @@ function greedyDiscard(
     const board = structuredClone(state);
     const step = board.pendingPrompts.find(p => p.id === prompt.id) as Extract<Prompt, { kind: 'discard' }>;
     step.count = chosen.length + 1;
-    let bestId = ids.find(id => !chosen.includes(id))!;
+    // Jeff's Archives rule (archivesRuleAnswers): the Corp discards an agenda only once no other card is left to discard
+    const agenda = (id: string) => cardDef(findCardAnywhere(state, id)!).type_code === 'agenda';
+    const spare = side === 'corp' && ids.some(id => !chosen.includes(id) && !agenda(id));
+    let bestId = ids.find(id => !chosen.includes(id) && !(spare && agenda(id)))!;
     let bestScore = -Infinity;
     for (const id of ids) {
-      if (chosen.includes(id)) continue;
+      if (chosen.includes(id) || (spare && agenda(id))) continue;
       const a = answer([...chosen, id]);
       const after = simulate(board, a);
       const score = after ? scoreAnswer(board, step, a, after, side, memory, at) : -Infinity;
@@ -1175,6 +1331,7 @@ function greedyDiscard(
 
 const PEER_REVIEW = '35055';
 const SYNAPSE = '35058';
+const COHORT = '34108';
 
 /**
  * An answer that rezzes ice ignoring all costs (Send a Message,

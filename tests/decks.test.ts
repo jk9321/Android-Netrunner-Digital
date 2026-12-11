@@ -38,6 +38,13 @@ describe('decklists', () => {
     expect(state.corp.hq.length + state.corp.rd.length).toBe(44);
     expect(state.runner.identity.cardCode).toBe('30010');
   });
+
+  it('refuses to start a game with an identity on the wrong side (CR 1.1.2, 1.6.1)', () => {
+    const corp = DECKS.find(d => d.id === 'weyland-built-to-last')!;
+    const runner = DECKS.find(d => d.id === 'zahya-sadeghi')!;
+    expect(() => createInitialGameState(deckGameSetup(7, runner, corp))).toThrow(/is not a corp identity/);
+    expect(() => createInitialGameState(deckGameSetup(7, corp, corp))).toThrow(/is not a runner identity/);
+  });
 });
 
 describe('validateDeck', () => {

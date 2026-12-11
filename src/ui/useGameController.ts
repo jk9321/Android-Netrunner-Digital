@@ -3,6 +3,7 @@ import { GameAction, GameState, SideCode, StopLevel } from '../core';
 import { PersonStops, saveStops, savedStops } from './stops';
 import { AI_SPEED_MS, savedAiSpeed } from './aiSpeed';
 import { AIClient } from '../ai/client';
+import { recordAiTiming } from '../beta/aiTiming';
 import { deckGameSetup } from '../data/decks';
 import { AccessedCard, GameConfig, SavedGame, clearSavedGame, saveGame } from './savedGame';
 import { noteMoves, noteState, noteView } from './bugReport';
@@ -252,6 +253,8 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
   useEffect(() => {
     const ai = aiRef.current;
     if (!ai || !aiSide) return;
+    const asked = performance.now();
+    const askedState = table.state;
     const ask = table.askComputer(ai);
     if (!ask) return;
     let cancelled = false;
@@ -271,6 +274,11 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
     };
     ask.request
       .then(action => {
+        // Beta builds: the timing readout records every answer, a cancelled ask's too (the computer still did the work)
+        if (__BETA_TOOLS__ && ask.question) {
+          const decks = { seed: config.seed, aiSide, corp: config.corpDeck.name, runner: config.runnerDeck.name, difficulty: config.difficulty };
+          recordAiTiming(decks, askedState, aiSide, ask.question, performance.now() - asked, ai.timingOf(ask.request));
+        }
         if (cancelled) return;
         const targetDelay = AI_SPEED_MS[savedAiSpeed()];
         timer = window.setTimeout(() => {

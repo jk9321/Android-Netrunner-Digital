@@ -5,18 +5,18 @@ import { SideCode } from '../../types/card';
 import { cardDef } from '../../cards';
 import { shuffleRD } from '../rdKnowledge';
 import { addLog } from '../log';
-import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard } from '../helpers';
+import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard, noteArchived } from '../helpers';
 import { getCardScript } from '../../scripts';
 import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
 import { beginCorpTurn, finishDiscard, resumeTurn } from './turn';
-import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, STEAL_COST_STEP, succeedRun, trashAccessedCard } from './run';
+import { initiationWindow, chooseBreachCandidate, continueAccess, finishAccess, gripToBottomOfStack, resolveStealCost, resolveStealPrograms, STEAL_COST_STEP, STEAL_PROGRAMS_STEP, succeedRun, trashAccessedCard } from './run';
 import { availableCredits, optionPayable, spendCredits } from '../cardEffects';
 import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
-import { emitSignal, withSource, shuffleRunnerStack } from '../signals';
+import { emitSignal, resolveFrom, withSource, shuffleRunnerStack } from '../signals';
 
 export function resolvePrompt(state: GameState, action: ResolvePromptAction): void {
   answerPrompt(state, action);
@@ -71,8 +71,10 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       }
       for (const card of chosen) {
         removeCard(hand, card);
-        if (prompt.side === 'corp') state.corp.archives.faceDown.push(card);
-        else state.runner.heap.push(card);
+        if (prompt.side === 'corp') {
+          state.corp.archives.faceDown.push(card);
+          noteArchived(state);
+        } else state.runner.heap.push(card);
       }
       addLog(
         state,
@@ -92,7 +94,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       if (choice.kind !== 'effect_choice') return;
       const option = prompt.options.find(o => o.id === choice.optionId);
       if (!option) illegal('Not one of the options');
-      if (!optionPayable(state, prompt.side, option)) illegal('That cost cannot be paid in full now (rules 1.16.1)');
+      if (!optionPayable(state, prompt.side, option)) illegal('That cost cannot be paid in full now');
       if (choice.trashFirst?.length && !prompt.source.data?.install) illegal('This choice does not install a card');
       if (prompt.source.step === STEAL_COST_STEP) {
         const data = prompt.source.data ?? {};
@@ -100,6 +102,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
           clicks: Number(data.clicks ?? 0),
           credits: Number(data.credits ?? 0),
           gripToBottom: Number(data.gripToBottom ?? 0),
+          programs: Number(data.programs ?? 0),
         });
         return;
       }
@@ -117,6 +120,16 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       if (choice.trashFirst?.length && !prompt.source.data?.install) illegal('This choice does not install a card');
       if (ids.length < prompt.min || ids.length > prompt.max) {
         illegal(prompt.min === prompt.max ? `Choose exactly ${prompt.min} card(s)` : `Choose ${prompt.min}-${prompt.max} card(s)`);
+      }
+      if (prompt.source.step === STEAL_PROGRAMS_STEP) {
+        const data = prompt.source.data ?? {};
+        resolveStealPrograms(state, prompt.source.instanceId, ids, {
+          clicks: Number(data.clicks ?? 0),
+          credits: Number(data.credits ?? 0),
+          gripToBottom: Number(data.gripToBottom ?? 0),
+          programs: 0,
+        });
+        return;
       }
       if (prompt.source.step === RESOURCE_TRASH_STEP) {
         finishResourceTrash(state, String(prompt.source.data?.resourceId ?? ''), ids);
@@ -173,15 +186,15 @@ function runScriptAnswer(
   if (source.step === MEMORY_LIMIT_STEP && answer.kind === 'effect_choice') return answerMemoryLimit(state, answer.optionId);
   // The order of abilities that triggered together (rules 9.2.8d) is the game's, not a card's
   if (source.step === ABILITY_ORDER_STEP && answer.kind === 'effect_choice') {
-    const d = source.data as { ids: string[]; withdraw: string[]; logAt: number; logged: number };
-    return answerAbilityOrder(state, d.ids, d.withdraw, { at: d.logAt, n: d.logged }, answer.optionId);
+    const d = source.data as { ids: string[]; withdraw: string[]; logAt: number; logged: number; unrun?: boolean };
+    return answerAbilityOrder(state, d.ids, d.withdraw, { at: d.logAt, n: d.logged }, answer.optionId, d.unrun);
   }
   const card = findCardAnywhere(state, source.instanceId);
   const script = getCardScript(source.cardCode);
   if (!card || !script?.onPromptAnswer) illegal('The effect waiting on this prompt is gone');
   // The card's controller resolves the effect even when the other side answers.
   const controller = cardDef(card).side_code;
-  withSource(card, () => script.onPromptAnswer!({ state, card, side: controller }, source, answer));
+  resolveFrom(state, card, () => script.onPromptAnswer!({ state, card, side: controller }, source, answer));
 }
 
 /** Shuffles the hand back into the deck and draws 5 new cards. */

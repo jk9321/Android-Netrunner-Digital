@@ -185,7 +185,7 @@ describe('F3, the playout takes the credits a run spends from cards off those ca
     const a = inDecision(s, 'runner', () => runLine(s, 'remote-9'));
     expect(a.line).toEqual([{ kind: 'toll', ice: 'remote-9^0', answer: 'credits' }]);
     expect(a.end).toMatchObject({ kind: 'breach', pool: 3, stealth: 0 });
-    expect(a.startCards).toEqual({ hosted: 0, stealth: 5 });
+    expect(a.startCards).toEqual({ hosted: 0, stealth: 5, programs: 0 });
   });
 
   it('runOutcome\'s board holds Methuselah 5 credits fewer, so the leaf prices them once; the worth gives back the money the board carries', () => {
@@ -217,7 +217,7 @@ describe('F4, the end-board and breach memo keys carry the purse\'s parts apart 
     return s;
   }
   const end = (s: GameState, over: Partial<EndBoard>): EndBoard => ({
-    kind: 'breach', pool: s.runner.credits, clicks: 2, fund: 0, hosted: 0, stealth: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0,
+    kind: 'breach', pool: s.runner.credits, clicks: 2, fund: 0, hosted: 0, stealth: 0, programs: 0, grip: s.runner.grip.length, damage: 0, core: 0, discard: 0,
     tags: 0, virus: [], power: [], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [], ...over,
   });
 

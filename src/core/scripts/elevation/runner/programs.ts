@@ -1,4 +1,3 @@
-import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { trashAccessedCard } from '../../../engine/actions/run';
@@ -8,12 +7,7 @@ import { addBreakerStrength, isIcebreaker } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { choice, choiceQuestion, prompts } from '../../steps';
 import { isSelf, keywords } from './helpers';
-
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice' && !encounter.onEncounterPending);
-}
+import { inBreakWindow } from '../../cardHelpers';
 
 // Gourmand: Access -> trash: Trash the non-agenda card you are accessing. If you do, draw 1 card.
 export const gourmand: CardScript = {

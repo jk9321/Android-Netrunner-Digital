@@ -7,7 +7,7 @@ import { NotImplementedError } from '../errors';
 import { addLog } from '../log';
 import { illegal, removeCard, requireActionPhase, requireClicks } from '../helpers';
 import { runnerHandZone } from './install';
-import { bumpTurnFlag, TurnFlag, whenSettled } from '../cardEffects';
+import { availableCredits, bumpTurnFlag, spendCredits, TurnFlag, whenSettled } from '../cardEffects';
 import { activeCards, fireTrigger } from '../triggers';
 import { effectResolved, effectResolving } from '../uncommitted';
 import { emitSignal, pushRemovedFromGame, withSource } from '../signals';
@@ -36,7 +36,8 @@ function playClickDiscount(state: GameState, side: SideCode, card: CardInstance)
 
 /** An operation's or event's play cost right now (Tailgate: 1 less for each ice protecting HQ). */
 export function playCost(state: GameState, card: CardInstance): number {
-  const cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  let cost = (cardDef(card).cost || 0) + (getCardScript(card.cardCode)?.playCostModifier?.(state, card) ?? 0);
+  for (const c of activeCards(state)) cost += getCardScript(c.cardCode)?.modifiers?.playCost?.(state, c, card) ?? 0;
   return Math.max(0, cost);
 }
 
@@ -47,6 +48,9 @@ function playableCard(state: GameState, side: SideCode, instanceId: string): Car
   return card;
 }
 
+/** Is this a lockdown operation (rules 3.5.1c)? */
+export const isLockdown = (card: CardInstance) => /\blockdown\b/i.test(cardDef(card).keywords ?? '');
+
 /** Why this operation or event can't be played now (type, script, restrictions, cost), or null. */
 export function playBlocker(state: GameState, side: SideCode, card: CardInstance, fromHand: boolean): string | null {
   const def = cardDef(card);
@@ -54,10 +58,12 @@ export function playBlocker(state: GameState, side: SideCode, card: CardInstance
   if (def.type_code !== playable) return `Only ${playable}s can be played`;
   const script = getCardScript(card.cardCode);
   if (!script?.onPlay) throw new NotImplementedError(`${def.title} (card effect)`);
+  // "Play only if there is no active lockdown" (rules 3.5.1c)
+  if (isLockdown(card) && state.corp.lockdown) return 'There is already an active lockdown';
   const restriction = script.canPlay?.({ state, card, side, playedFromHand: fromHand });
   if (restriction) return restriction;
   const cost = playCost(state, card);
-  if (state[side].credits < cost) return `Need ${cost} credits to play ${def.title}`;
+  if (availableCredits(state, side, { kind: 'play', card }) < cost) return `Need ${cost} credits to play ${def.title}`;
   return null;
 }
 
@@ -80,10 +86,14 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   const def = cardDef(card);
   const script = getCardScript(card.cardCode)!;
   const cost = playCost(state, card);
-  state[side].credits -= cost;
+  spendCredits(state, side, cost, { kind: 'play', card });
   removeCard(zone, card);
   card.isRezzed = true;
-  if (side === 'corp') state.corp.archives.faceUp.push(card);
+  // A lockdown stays in the play area, active, until the Corp's next turn begins (rules 3.5.1c). Other cards wait in
+  // the discard pile while they resolve; an operation counts as added to Archives only once it has resolved and is
+  // still there (rules 8.6.1, 8.6.7g: fireSettled's operation_finished), not if it was removed from the game or moved
+  if (side === 'corp' && isLockdown(card)) state.corp.lockdown = card;
+  else if (side === 'corp') state.corp.archives.faceUp.push(card);
   else state.runner.heap.push(card);
 
   const clicks = options.clicksSpent ? `${'[click]'.repeat(options.clicksSpent)} and ` : '';
@@ -97,11 +107,13 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   } else {
     fireTrigger(state, { type: 'event_played', card });
   }
+  const outsideRun = !state.activeRun;
   effectResolving(state);
   withSource(card, () => script.onPlay!({ state, card, side, playedFromHand: options.fromHand }));
   effectResolved(state);
   // Nuvem SA: "whenever you finish resolving an operation", once its decisions are made
   if (side === 'corp') whenSettled(state, { type: 'operation_finished', cardId: card.instanceId });
+  else whenSettled(state, { type: 'event_finished', cardId: card.instanceId, outsideRun });
   if (script.terminal) endActionPhase(state, side, def.title);
   if (options.removeAfter) {
     const pile = side === 'corp' ? state.corp.archives.faceUp : state.runner.heap;

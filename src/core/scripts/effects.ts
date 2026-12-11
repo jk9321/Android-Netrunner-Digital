@@ -1,12 +1,14 @@
+import { signalReveal } from '../engine/signals';
 import { CardInstance, SideCode } from '../types/card';
 import { ChoiceOption, EffectSource, ShuffleIntent } from '../types/prompts';
 import { GameState } from '../types/state';
-import { cardDef } from '../cards';
+import { ALL_CARDS, cardDef } from '../cards';
+import type { CardDefinition } from '../types/card';
 import { corpLosesRd, corpSeesRd, noteRdPrivate, runnerSeesRd, shuffleRD } from '../engine/rdKnowledge';
 import { pushPrompt } from '../engine/prompts';
 import { addLog } from '../engine/log';
 import { findCardAnywhere, illegal, isAdvanceable, removeCard } from '../engine/helpers';
-import { availableCredits, corpTrashFromHQ, corpTrashFromRD, installedIce, spendCredits } from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, gainFromCard, corpTrashFromRD, installedIce, noteRevealed, spendCredits } from '../engine/cardEffects';
 import {
   canInstallMakingRoom,
   chosenToTrashFirst,
@@ -21,12 +23,21 @@ import {
   trashableFirst,
 } from '../engine/actions/install';
 import { getCardScript } from './index';
+import { activeCards } from '../engine/triggers';
+import { trashInstalledRunnerCard } from '../engine/damage';
+import { emitSignal } from '../engine/signals';
 import type { CardsQuestion, ChoiceQuestion } from './steps';
 import { EffectAnswer, EffectContext, NOTHING_QUALIFIES_STEP } from './types';
 
 /** Helpers shared by card scripts. */
 
-export function gainCredits(state: GameState, side: SideCode, amount: number): void {
+/**
+ * A player gains credits. With `source`, the gain is through an ability on that card ("gain credits through an ability
+ * on an agenda or operation": The Zwicky Group): it goes through gainFromCard, which fires credits_gained. Every gain a
+ * card gives its player passes its card.
+ */
+export function gainCredits(state: GameState, side: SideCode, amount: number, source?: CardInstance): void {
+  if (source) return gainFromCard(state, side, amount, source);
   state[side].credits += amount;
 }
 
@@ -102,6 +113,8 @@ export interface CorpInstallChoice {
   discount?: number;
   /** Only the root of a remote server (Peer Review, IP Enforcement). */
   remoteRootOnly?: boolean;
+  /** Not in the root of this server (Vaporframe Fabricator). */
+  notRootOf?: string;
   /** The card was revealed to the Runner just before, so they know it once installed (Synapse Global, Off the Books). */
   revealed?: boolean;
 }
@@ -119,6 +132,7 @@ export function corpInstallOptions(state: GameState, card: CardInstance, opts: C
   if (!corpInstallBlocker(state, card, null, ignore, opts.discount)) options.push({ id: 'new', label: 'New remote server' });
   for (const server of Object.values(state.corp.servers)) {
     if (opts.remoteRootOnly && !server.isRemote) continue;
+    if (opts.notRootOf === server.id && cardDef(card).type_code !== 'ice') continue;
     const cost = corpInstallCost(state, card, server.id, ignore, opts.discount);
     if (corpInstallBlocker(state, card, server.id, ignore, opts.discount)) {
       // Trashing ice there first (rules 8.5.6b) may bring the cost within reach
@@ -251,7 +265,7 @@ function mustMakeRoom(
 ): void {
   const title = cardDef(card).title;
   if (!makeRoomSets(state, card, hostInstanceId, discount, effectTrashableFirst(state, card, data)).next().done) {
-    illegal(`Trash installed programs first to make room for ${title} (rules 8.5.6c)`);
+    illegal(`Trash installed programs first to make room for ${title}`);
   }
   if (chosen.length > 0) illegal(`Trashing those programs doesn't let you install ${title}`);
 }
@@ -382,6 +396,8 @@ export function takeFromRD(state: GameState, instanceId: string): CardInstance |
   removeCard(state.corp.rd, card);
   shuffleRD(state);
   addLog(state, 'corp', `Corp revealed ${cardDef(card).title} and shuffled R&D.`);
+  signalReveal(state, 'corp', [card]);
+  noteRevealed(state, 'corp', [card]);
   return card;
 }
 
@@ -476,4 +492,118 @@ export function answerPsiGame(
   addLog(state, 'corp', `Psi Game (${cardDef(ctx.card).title}): the Corp bid ${corp} [credit], the Runner bid ${runner} [credit]. The bids ${match ? 'match' : 'differ'}.`);
   done(match, step, data);
   return true;
+}
+
+// --- Traces --------------------------------------------------------------------------
+
+/** Steps of a trace's prompts (rules 10.8.6); the card's own step follows the colon. */
+const TRACE_FLIP = 'trace-flip:';
+/** The step prefix of the Runner's Flip Switch question (read by the AI's trace answer). */
+export const TRACE_FLIP_STEP = TRACE_FLIP;
+const TRACE_CORP = 'trace-corp:';
+const TRACE_RUNNER = 'trace-runner:';
+
+/** Is this prompt one of a trace's? */
+export const isTraceStep = (step: string) => step.startsWith(TRACE_FLIP) || step.startsWith(TRACE_CORP) || step.startsWith(TRACE_RUNNER);
+
+/** The Runner's link value (rules 10.7.1): the base link on their identity plus link from active cards (Cybertrooper Talut). */
+export function linkValue(state: GameState): number {
+  const base = cardDef(state.runner.identity).base_link ?? 0;
+  return base + activeCards(state, 'runner').reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.link ?? 0), 0);
+}
+
+const spendOptions = (state: GameState, side: SideCode, what: string) =>
+  Array.from({ length: Math.max(0, availableCredits(state, side)) + 1 }, (_, n) => ({ id: String(n), label: n === 0 ? `Spend nothing` : `Spend ${n} [credit] (${what})` }));
+
+/** A Runner card that can reduce the base trace strength of this trace to 0 now (Flip Switch), or undefined. */
+const traceReducer = (state: GameState) =>
+  state.activePlayer === 'runner' ? state.runner.rig.hardware.find(c => getCardScript(c.cardCode)?.reducesTraceBase) : undefined;
+
+/** Asks the Corp to spend credits for the trace (rules 10.8.6c). */
+function askTraceCorp(ctx: EffectContext, step: string, base: number, data: EffectSource['data']): void {
+  addLog(ctx.state, 'corp', `${cardDef(ctx.card).title}: Trace[${base}].`);
+  emitSignal(ctx.state, { type: 'trace', stage: 'start', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, base });
+  askChoice(ctx, 'corp', `${cardDef(ctx.card).title}: Trace[${base}]. Spend credits to increase the trace strength (Runner's link: ${linkValue(ctx.state)}).`, spendOptions(ctx.state, 'corp', 'trace'), TRACE_CORP + step, {
+    ...(data ?? {}),
+    traceBase: base,
+  });
+}
+
+/**
+ * Initiates a trace (rules 10.8.6): an interrupt that reduces its base strength first (Flip Switch), then the Corp
+ * spends credits openly, then the Runner; the script's onPromptAnswer passes the answers to answerTrace(), which calls
+ * back with whether it was successful.
+ */
+export function playTrace(ctx: EffectContext, step: string, base: number, data: EffectSource['data'] = {}): void {
+  const reducer = traceReducer(ctx.state);
+  if (reducer && base > 0) {
+    askChoice(
+      ctx,
+      'runner',
+      `${cardDef(ctx.card).title}: Trace[${base}]. Trash ${cardDef(reducer).title} to reduce the base trace strength to 0?`,
+      [
+        { id: reducer.instanceId, label: `Trash ${cardDef(reducer).title}` },
+        { id: 'no', label: 'No' },
+      ],
+      TRACE_FLIP + step,
+      { ...data, traceBase: base },
+    );
+    return;
+  }
+  askTraceCorp(ctx, step, base, data);
+}
+
+/** Handles a trace prompt's answer; after the Runner's, `done` runs with the result and the card's own step. */
+export function answerTrace(
+  ctx: EffectContext,
+  source: EffectSource,
+  answer: EffectAnswer,
+  done: (success: boolean, step: string, data: EffectSource['data']) => void
+): boolean {
+  if (answer.kind !== 'effect_choice' || !isTraceStep(source.step)) return false;
+  const { state } = ctx;
+  const { traceBase, traceCorp, ...data } = source.data ?? {};
+  if (source.step.startsWith(TRACE_FLIP)) {
+    const step = source.step.slice(TRACE_FLIP.length);
+    const reducer = state.runner.rig.hardware.find(c => c.instanceId === answer.optionId);
+    let base = Number(traceBase ?? 0);
+    if (reducer) {
+      trashInstalledRunnerCard(state, reducer);
+      addLog(state, 'runner', `Runner trashed ${cardDef(reducer).title} to reduce the base trace strength to 0.`);
+      base = 0;
+    }
+    askTraceCorp(ctx, step, base, data);
+    return true;
+  }
+  if (source.step.startsWith(TRACE_CORP)) {
+    const step = source.step.slice(TRACE_CORP.length);
+    const spent = Math.min(Number(answer.optionId), availableCredits(state, 'corp'));
+    spendCredits(state, 'corp', spent);
+    const strength = Number(traceBase ?? 0) + spent;
+    addLog(state, 'corp', `Corp spent ${spent} [credit]: trace strength ${strength}.`);
+    askChoice(ctx, 'runner', `${cardDef(ctx.card).title}: trace strength ${strength}. Your link is ${linkValue(state)}. Spend credits to increase your link strength.`, spendOptions(state, 'runner', 'link'), TRACE_RUNNER + step, {
+      ...data,
+      traceBase: Number(traceBase ?? 0),
+      traceCorp: strength,
+    });
+    return true;
+  }
+  const step = source.step.slice(TRACE_RUNNER.length);
+  const spent = Math.min(Number(answer.optionId), availableCredits(state, 'runner'));
+  spendCredits(state, 'runner', spent);
+  const link = linkValue(state) + spent;
+  const strength = Number(traceCorp ?? 0);
+  const success = strength > link;
+  addLog(state, 'runner', `Runner spent ${spent} [credit]: link strength ${link}. The trace is ${success ? 'successful' : 'unsuccessful'}.`);
+  emitSignal(state, { type: 'trace', stage: 'resolve', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, base: Number(traceBase ?? 0), strength, link, success });
+  done(success, step, data);
+  return true;
+}
+
+// --- Card names ----------------------------------------------------------------------
+
+/** "Choose a card name" (Complete Image, Whistleblower): the titles in the card pool that pass `filter`, sorted, as options. */
+export function cardNameOptions(filter: (def: CardDefinition) => boolean): ChoiceOption[] {
+  const titles = [...new Set(ALL_CARDS.filter(filter).map(d => d.title))].sort((a, b) => a.localeCompare(b));
+  return titles.map(title => ({ id: title, label: title }));
 }

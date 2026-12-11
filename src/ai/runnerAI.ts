@@ -159,7 +159,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory },
     );
   }
 
@@ -276,13 +276,16 @@ export class HeuristicRunnerAI implements Agent {
     // the card's whole cost is the board's, charged once by onBoard's B1; the basic run's board is the view
     const paidView = action.type === 'INITIATE_RUN' ? view : paidBoard(view, after);
     // R-239: the free-action cut below on the card-begun run returns too (Hannah's run, no net click), at
-    // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows)
-    const freeRunCut = (s: number): number => (!spendsClick && s <= NOTHING ? -Infinity : s);
+    // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows); R-281: on the
+    // row before its surcharge (RunRow.surcharge), as that cut
+    const freeRunCut = (row: RunRow, board: GameState): number => {
+      const s = this.onBoard(row, board, before);
+      return !spendsClick && s + (row.surcharge ?? 0) <= NOTHING ? -Infinity : s;
+    };
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const options = { ...runEventOptions(prompt.source.cardCode, state), memory: this.memory };
-      const best = bestLine(paidView, prompt.options.map(o => o.id), () => options); // reader 1, the best alone
+      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, state, id), memory: this.memory })); // reader 1, the best alone
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders)
-      return freeRunCut(this.onBoard(best, paidView, before));
+      return freeRunCut(best, paidView);
     }
     // Window of Opportunity: its install first (worth what the board gains, with no click), then its run
     if (cardCode === WINDOW_OF_OPPORTUNITY && prompt?.side === 'runner' && !state.activeRun) {
@@ -299,11 +302,11 @@ export class HeuristicRunnerAI implements Agent {
         const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory };
         // The install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
         const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
-        return freeRunCut(this.onBoard(bestLine(board, ask.options.map(o => o.id), () => options), board, before));
+        return freeRunCut(bestLine(board, ask.options.map(o => o.id), () => options), board);
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return freeRunCut(this.onBoard(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state), memory: this.memory }), paidView, before));
+      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state, after.activeRun.server), memory: this.memory }), paidView);
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps

@@ -31,7 +31,7 @@ export const STOP_LABELS: Record<PersonStops, { short: string; title: string }> 
   },
   full: {
     short: 'ALL',
-    title: 'All: your game stops at every paid ability window (rules 9.2.7) so you can use abilities or rez. Click for auto.',
+    title: 'All: your game stops at every paid ability window so you can use abilities or rez. Click for auto.',
   },
 };
 

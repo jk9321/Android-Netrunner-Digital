@@ -46,7 +46,7 @@ describe('I83 sureCount: one matching over the departures', () => {
     expect(sureCount(mixed, e => e.code === SG.nico)).toBe(0);
   });
 
-  it('per code it is certainCounts (its fast path), on every human-game board, both hands', () => {
+  it('per code it is certainCounts (its fast path), on every human-game board, both hands', { timeout: 20_000 }, () => {
     let boards = 0;
     for (const [, s] of humanTurnStarts()) {
       for (const list of [s.corp.knownToRunner ?? [], s.runner.knownToCorp ?? []]) {
@@ -60,9 +60,17 @@ describe('I83 sureCount: one matching over the departures', () => {
   });
 });
 
-/** Every turn start (the active side to act, no run, no prompt) of every human-game file that replays, keyed file@move. */
-function humanTurnStarts(): [string, GameState][] {
-  const out: [string, GameState][] = [];
+/**
+ * One replay of every human-game file that replays, shared by the three human-game tests (each replay of all the games
+ * costs ~4 s and grows with every saved game): every turn start (the active side to act, no run, no prompt) keyed
+ * file@move, and the sureSoundness breaks after every step keyed file@step.
+ */
+let humanReplay: { turnStarts: [string, GameState][]; unsound: [string, unknown[]][]; steps: number } | undefined;
+function replayHumanGames(): NonNullable<typeof humanReplay> {
+  if (humanReplay) return humanReplay;
+  const turnStarts: [string, GameState][] = [];
+  const unsound: [string, unknown[]][] = [];
+  let steps = 0;
   const dir = 'tests/fixtures/human-games';
   for (const f of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
     const report = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
@@ -73,17 +81,22 @@ function humanTurnStarts(): [string, GameState][] {
       const key = `${s.activePlayer}${s.turnNumber}`;
       if (!seen.has(key) && !s.activeRun && s.pendingPrompts.length === 0 && actingSide(s) === s.activePlayer) {
         seen.add(key);
-        out.push([`${f}@${i}`, s]);
+        turnStarts.push([`${f}@${i}`, s]);
       }
       try {
         s = executeAction(s, move);
       } catch {
         break;
       }
+      const breaks = sureSoundness(s);
+      if (breaks.length) unsound.push([`${f}@${i + 1}`, breaks]);
+      steps++;
     }
   }
-  return out;
+  return (humanReplay = { turnStarts, unsound, steps });
 }
+
+const humanTurnStarts = () => replayHumanGames().turnStarts;
 
 describe('I83 the walk: departures by kind, and the list kept whole (red team finding 3)', () => {
   function act(s: GameState, change: (next: GameState) => void): GameState {
@@ -147,22 +160,9 @@ describe('I83 the walk: departures by kind, and the list kept whole (red team fi
 });
 
 describe('I83 soundness gate: the sure counts never exceed the seen cards truly there (coordinator rulings 11-30)', () => {
-  it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', () => {
-    let steps = 0;
-    for (const f of readdirSync('tests/fixtures/human-games').filter(f => f.endsWith('.json')).sort()) {
-      const report = JSON.parse(readFileSync(`tests/fixtures/human-games/${f}`, 'utf8'));
-      let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
-      if (report.startStops) s = { ...s, stops: report.startStops };
-      for (const [i, move] of (report.moves as GameAction[]).entries()) {
-        try {
-          s = executeAction(s, move);
-        } catch {
-          break;
-        }
-        expect(sureSoundness(s), `${f}@${i + 1}`).toEqual([]);
-        steps++;
-      }
-    }
+  it('every step of every human-game file, both hands: per code, all, agendas, non-agendas, each type', { timeout: 20_000 }, () => {
+    const { unsound, steps } = replayHumanGames();
+    expect(unsound).toEqual([]);
     expect(steps).toBeGreaterThan(9000);
   });
 
@@ -185,25 +185,20 @@ describe('I83 soundness gate: the sure counts never exceed the seen cards truly 
 });
 
 describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on the step-1 boards)', () => {
-  it('certainHandCards is beta\'s on every human-game board, both hands, but for the nine HQ boards where the hand grew back', () => {
-    // tests/fixtures/i83/certain-hand-base.json: beta 9be4230's certainHandCards at the same boards
-    // (scripts/runner-rework/i83/hand-base.ts). With the cut gone, an entry the cut took comes back into the newest
-    // entries when HQ grows again: nine boards, all HQ, each a superset (more sure cards, still sure: Hall per code).
-    // X-05: keys moved with their boards in the rewritten replays (an order question adds a move, report-45 lost one the
-    // closed window no longer asks; scripts/x05/rewrite-move-fixtures.ts). X-09: report-23 after 269 and report-50 after 49
-    // moved back one (Poétrï's order question no longer offered; scripts/x05/rewrite-x09.ts)
+  it('certainHandCards is beta\'s on every human-game board, both hands', { timeout: 20_000 }, () => {
+    // tests/fixtures/i83/certain-hand-base.json: beta's certainHandCards at every turn start of every human game, re-recorded
+    // 12-08 over all 42 games through report-92 (scripts/runner-rework/i83/hand-base.ts; only the nine HQ boards where the
+    // hand grew back changed, each to a superset). A saved playtest game joins the base on its own (playtest-game.yml runs
+    // hand-base.ts with NEW=1); a change that moves a pinned board re-records it, with the reason in the commit:
+    //   OUT=tests/fixtures/i83/certain-hand-base.json npx vite-node scripts/runner-rework/i83/hand-base.ts
     const base: Record<string, string> = JSON.parse(readFileSync('tests/fixtures/i83/certain-hand-base.json', 'utf8'));
-    const grew = new Set(['report-17.json@180:corp', 'report-17.json@202:corp', 'report-17.json@210:corp', 'report-17.json@215:corp', 'report-18.json@323:corp', 'report-48.json@58:corp', 'report-48.json@76:corp', 'report-48.json@80:corp', 'report-48.json@92:corp']);
+    const pinnedFiles = new Set(Object.keys(base).map(k => k.split('@')[0]));
     let n = 0;
     for (const [key, s] of humanTurnStarts()) {
       for (const owner of ['corp', 'runner'] as const) {
         const k = `${key}:${owner}`;
-        const now = certainHandCards(s, owner).map(c => c.instanceId);
-        const was = base[k].split(',').filter(Boolean);
-        if (grew.has(k)) {
-          expect(now).toEqual(expect.arrayContaining(was));
-          expect(now.length).toBeGreaterThan(was.length);
-        } else expect(now.join(','), k).toBe(base[k]);
+        if (!(k in base) && !pinnedFiles.has(key.split('@')[0])) continue; // a game committed by hand without its boards
+        expect(certainHandCards(s, owner).map(c => c.instanceId).join(','), k).toBe(base[k]);
         n++;
       }
     }

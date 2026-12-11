@@ -67,8 +67,10 @@ describe('V3 S2: the tag after a trash and BANGUN\'s tag priced with the clicks 
     const atAccess = { ...b, runner: { ...b.runner, credits: b.runner.credits - cost, clicks: 2 } };
     const [tag, access, twice] = inDecision(b, 'runner', () => [accessTag(b, purse(6, 1), 6 - cost), tagCost(atAccess), tagCost({ ...b, runner: { ...b.runner, credits: 6 - cost } })]);
     expect(tag).toBeCloseTo(access, 9);
-    expect(access).toBeCloseTo(3.25, 2); // P2's figures: 3.25 at the access, 12.20 with the run's click taken twice
-    expect(twice).toBeGreaterThan(access + 5);
+    // P2's figures: 3.25 at the access, 12.20 with the run's click taken twice. Learned round 2 (pin-gate triage V): the
+    // tag clock moved with the Runner's round 2 table; taken twice it is 6.76, still well over the access's 3.25
+    expect(access).toBeCloseTo(3.25, 2);
+    expect(twice).toBeGreaterThan(access + 3);
   });
   it('Plaza through the walk (two clicks before the run, one left after it): the line ends with the one click the tag is priced at', () => {
     const s = plaza(2);

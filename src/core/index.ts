@@ -23,7 +23,7 @@ export { rezCost as rezCostOf, availableCredits, virusCountersInPlay, maxHandSiz
 export { trashableFirst } from './engine/actions/install';
 export { effectTrashableFirst } from './scripts/effects';
 export { installedIce } from './engine/cardEffects';
-export { encounteredIce, iceScript, breakerScript, iceStrength, iceSubroutines, breakerStrength, installedIcebreakers, boostCostOf, iceSubtypes } from './engine/ice';
+export { encounteredIce, grantedBefore, iceScript, breakerScript, iceStrength, iceSubroutines, breakerStrength, installedIcebreakers, boostCostOf, iceSubtypes } from './engine/ice';
 export { validateDeck, requiredAgendaPoints, influenceCost, copyLimitProblems } from './deckValidation';
 export type { DeckSpec } from './deckValidation';
 export { FORMATS, DEFAULT_FORMAT, SET_NAMES, getFormat, isFormatId, isBanned, isRestricted, isInCardPool, validateFormat, STARTER_ONLY_IDENTITIES, formatStatuses, describeFormatStatuses } from './formats';

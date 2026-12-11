@@ -261,7 +261,8 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
   await page.getByRole('button', { name: 'Keep hand' }).click();
   await expect(page.getByTestId('end-turn')).toBeVisible({ timeout: 60_000 });
 
-  // Seed rezzed Karunā (30047, Sentry) on HQ and 4 non-matching breakers above Carmen (30015, Killer)
+  // Seed rezzed Karunā (30047, Sentry) on HQ, 4 matching Sentry breakers so the last sits below the fold,
+  // plus 2 wrong-type breakers that should collapse neatly below the matching breakers
   await page.evaluate(() => {
     const key = 'netrunner.savedGame.v1';
     const saved = JSON.parse(window.localStorage.getItem(key)!);
@@ -269,7 +270,7 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
     const ice = st.corp.rd.pop();
     Object.assign(ice, { cardCode: '30047', isRezzed: true, faceUp: true });
     st.corp.servers.hq.ice = [ice];
-    const codes = ['30006', '30026', '30006', '30026', '30015'];
+    const codes = ['30006', '30026', '30025', '30025', '30025', '30015'];
     st.runner.rig.programs = codes.map((code, idx) => {
       const c = st.runner.stack.pop();
       Object.assign(c, { cardCode: code, isRezzed: true, faceUp: true, instanceId: `e2e-brk-${idx}` });
@@ -282,17 +283,31 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
   await page.reload();
   await expect(page.getByTestId('mobile-corp-board')).toBeVisible({ timeout: 30_000 });
 
-  // Run HQ -> Corp AI passes approach on already-rezzed Karunā -> encounter opens with Carmen below the fold
+  // Run HQ -> Corp AI passes approach on already-rezzed Karunā -> encounter opens with pinned subroutines + Carmen below the fold
   await page.getByTestId('mobile-server-hq').click();
   await page.getByTestId('mobile-run-hq').click();
   await expect(page.getByTestId('mobile-run-sheet')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('encounter-panel')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('encounter-pinned-header')).toBeVisible();
+  await expect(page.getByTestId('wrong-type-breakers-toggle')).toContainText('2 other breakers (wrong type)');
+
+  // The run sheet's open animation can still be settling by a few px; measure only once two reads agree
+  const headerTop = async () => (await page.getByTestId('encounter-pinned-header').boundingBox())!.y;
+  let lastTop = Number.NaN;
+  await expect
+    .poll(async () => {
+      const prev = lastTop;
+      lastTop = await headerTop();
+      return Math.abs(lastTop - prev) < 0.5;
+    }, { intervals: [100] })
+    .toBe(true);
+  const headerTopBefore = lastTop;
 
   const bottomEdge = page.getByTestId('run-overlay-scroll-edge-end');
   await expect(bottomEdge).toBeVisible();
   await expect(bottomEdge).toHaveAttribute('data-alert', 'true');
 
-  // Scrolling down reveals the matching Killer breaker and clears the bottom-edge alert
+  // Scrolling down reveals the off-screen matching Killer breaker, clears the bottom-edge alert, and keeps subroutines pinned
   await page.evaluate(() => {
     const scroller = document.querySelector('[data-testid="run-overlay-scroll"]') as HTMLElement | null;
     if (scroller) {
@@ -301,6 +316,8 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
     }
   });
   await expect(bottomEdge).toHaveCount(0);
+  const headerTopAfter = await headerTop();
+  expect(Math.abs(headerTopAfter - headerTopBefore)).toBeLessThanOrEqual(1);
 
   expect(errors).toEqual([]);
   await context.close();

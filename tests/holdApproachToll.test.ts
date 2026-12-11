@@ -11,7 +11,7 @@
  * ends. Card: Manegarm Skunkworks 30042 "Whenever the Runner approaches this server, end the run unless they either spend
  * [click][click] or pay 5[credit]."
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { runStands, serverHold, serverTolls } from '../src/ai/corp/hold';
 import { approachTolls } from '../src/ai/runs';
@@ -22,6 +22,10 @@ import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
 import { drive, pick } from './blindRules/util';
 import '../src/ai';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const MANEGARM = '30042';
 const T = 120_000;

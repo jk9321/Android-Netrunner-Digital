@@ -64,13 +64,14 @@ export function paidOneATurn(n: number): number {
  *   copy of an 'idle' trojan (runFacts.trojan.second) is worth 0. (Encounters per horizon, which would also price a lone
  *   trojan's counters kept for later encounters, is a debt for R-D.)
  * Not installed yet (in hand): on the best rezzed ice it could go on, else 0.5 (unchanged).
+ * `key`: what else `worth` reads (Botulus: how many counters it prices), so the pool's memo holds one read per key.
  */
-export function trojanHostWorth(state: GameState, card: CardInstance, worth: (host: CardInstance) => number): number {
+export function trojanHostWorth(state: GameState, card: CardInstance, worth: (host: CardInstance) => number, key = ''): number {
   const host = card.hostedOnId ? findCardAnywhere(state, card.hostedOnId) : undefined;
   if (host) {
     const known = (h: CardInstance) => worth(h) * hostShare(state, card, host, plannedSubroutines(state, h).length);
     if (openInstalled(host)) return known(host);
-    const pool = unseenHostPool(state, card.cardCode, host, worth);
+    const pool = unseenHostPool(state, card.cardCode, host, worth, key);
     return pool.length ? mean(pool.map(p => p.worth * hostShare(state, card, host, p.subroutines)), 0) : known(host);
   }
   // Not installed yet (in hand): on the best rezzed ice it could go on
@@ -81,10 +82,10 @@ export function trojanHostWorth(state: GameState, card: CardInstance, worth: (ho
 /**
  * Input 1's read for one trojan code on this state: for each ice card of the unseen pool (sorted by code), the formula's
  * worth and the subroutine count of that card standing in for `host` (its own id: the subroutine and strength caches
- * are keyed by instance). Once per state and trojan code.
+ * are keyed by instance). Once per state, trojan code and key.
  */
-function unseenHostPool(state: GameState, code: string, host: CardInstance, worth: (host: CardInstance) => number): { worth: number; subroutines: number }[] {
-  return memo(state, `unseenHostPool:${code}`, () => {
+function unseenHostPool(state: GameState, code: string, host: CardInstance, worth: (host: CardInstance) => number, key: string): { worth: number; subroutines: number }[] {
+  return memo(state, `unseenHostPool:${code}:${key}`, () => {
     const byCode = new Map<string, { worth: number; subroutines: number }>();
     return unseenIcePool(state)
       .map(c => c.cardCode)

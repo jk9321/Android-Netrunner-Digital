@@ -567,14 +567,18 @@ const CASES: [string, string, (level: StopLevel) => Case, boolean][] = [
   // X-05 (rules 9.2.8d): the scored Offworld Office's 7 credits wait behind Malapert's question, so at AUTO the wait
   // shows in the credits (the same accepted tell: ALL asks every time)
   ['Malapert Data Vault', '4.2.2', malapert, true],
-  ['Top-Down Solutions', '4.3.2', topDown, false],
+  // Rules 8.6.1, 8.6.7g: the operation goes to Archives after it resolves, so while its question waits at AUTO the
+  // twin (no question) already counts it archived this turn (the same accepted tell)
+  ['Top-Down Solutions', '4.3.2', topDown, true],
   ['Ablative Barrier', '4.3.2', ablative, false],
   ['A Teia', '4.3.2', aTeia, false],
-  ['Pivot', '4.3.2', pivot, false],
-  ['Sudden Commandment', '4.3.2', sudden, false],
+  ['Pivot', '4.3.2', pivot, true],
+  ['Sudden Commandment', '4.3.2', sudden, true],
   ['Eminent Domain', '4.3.2', eminent, false],
   ['Descent', '4.3.2', descent, false],
-  ['Meeting of Minds, reveal from the grip', '4.3.2', l => meeting(l, 'reveal'), false],
+  // Rules 8.6.7g: the event is trashed after it resolves, so while its question waits at AUTO the twin (no question)
+  // has already set off Aniccam's first trash this turn (the same accepted tell)
+  ['Meeting of Minds, reveal from the grip', '4.3.2', l => meeting(l, 'reveal'), true],
   ['Meeting of Minds, search the stack', '4.2.2', l => meeting(l, 'search'), false],
   ['Window of Opportunity', '4.3.2', windowOf, false],
 ];

@@ -777,6 +777,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Cohort Guidance Program
   '34108': {
+    chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
     value: { keep: 2, econ: 1.5, draws: 0.5 },
     // A card swapped for 2 credits and a fresh draw each turn

@@ -1,11 +1,11 @@
 import { shuffleRunnerStack } from '../../../engine/signals';
 import { CardInstance } from '../../../types/card';
-import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
 import { startRun, trashAccessedCard, cannotStealOrTrash } from '../../../engine/actions/run';
 import {
+  abilityPurpose,
   addCounters,
   counters,
   drawForEffect,
@@ -21,12 +21,7 @@ import { gainCredits, iceLabel } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, isInstalled, isSelf } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
-
-/** True while the Runner is encountering ice and can still break (before subroutines fire). */
-function inBreakWindow(state: GameState): boolean {
-  const encounter = state.activeRun?.encounter;
-  return Boolean(encounter && encounter.resolvingIndex === null && state.activeRun?.phase === 'encounter_ice' && !encounter.onEncounterPending);
-}
+import { inBreakWindow } from '../../cardHelpers';
 
 // Corsair (Icebreaker - Fracter): Interface -> 1 credit: Break 1 barrier subroutine.
 // 1 credit: The barrier you are encountering gets -3 strength for the remainder of this
@@ -64,12 +59,12 @@ export const lampades: CardScript = {
     label: 'hosted power counter and its printed cost in stealth credits: trash it',
     canUse: ({ state, card }, accessed) => {
       const cost = printedCost(accessed);
-      return counters(card, 'power') > 0 && cost !== null && stealthCredits(state) >= cost && !cannotStealOrTrash(state, accessed);
+      return counters(card, 'power') > 0 && cost !== null && stealthCredits(state, card) >= cost && !cannotStealOrTrash(state, accessed);
     },
     use: ({ state, card }, accessed) => {
       const cost = printedCost(accessed) ?? 0;
       removeCounters(card, 'power', 1);
-      spendCredits(state, 'runner', cost, { kind: 'stealth' });
+      spendCredits(state, 'runner', cost, abilityPurpose(card, true));
       addLog(state, 'runner', `Runner used Lampades (${cost} [credit]) to trash ${cardDef(accessed).title}.`);
       trashAccessedCard(state, accessed);
     },
@@ -80,11 +75,11 @@ export const lampades: CardScript = {
 // all ice), you may pay 1 credit to instead change the attacked server to HQ or R&D and
 // approach that server. Spend credits only from stealth cards to pay this cost.
 const bakerFlow = prompts({
-  redirect: choice(({ state }, a) => {
+  redirect: choice(({ state, card }, a) => {
     const run = state.activeRun;
     if (!run) return;
-    if (a.optionId !== 'no' && stealthCredits(state) >= 1) {
-      spendCredits(state, 'runner', 1, { kind: 'stealth' });
+    if (a.optionId !== 'no' && stealthCredits(state, card) >= 1) {
+      spendCredits(state, 'runner', 1, abilityPurpose(card, true));
       run.server = a.optionId;
       const last = state.runsThisTurn[state.runsThisTurn.length - 1];
       if (last) last.server = a.optionId;
@@ -105,7 +100,7 @@ export const baker: CardScript = {
   ],
   onWouldApproachServer: ctx => {
     const { state } = ctx;
-    if (state.activeRun?.server !== 'archives' || stealthCredits(state) < 1) return false;
+    if (state.activeRun?.server !== 'archives' || stealthCredits(state, ctx.card) < 1) return false;
     bakerFlow.choice(ctx, 'redirect', choiceQuestion('runner', 'Baker: pay 1 stealth credit to approach HQ or R&D instead of Archives?', [
       { id: 'hq', label: 'Pay 1: approach HQ' },
       { id: 'rd', label: 'Pay 1: approach R&D' },

@@ -5,7 +5,7 @@
  * the engine. Rules: Comprehensive Rules v26.03, cited on each row.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, executeAction, findCardAnywhere, rezCostOf } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { turnKey } from '../src/core/engine/helpers';
@@ -18,6 +18,10 @@ import { askedFreeze } from '../src/ai/valueModel';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { RunFlag, setRunFlag } from '../src/core/engine/flags';
+import { installCorpFloorCheck } from './helpers/corpFloor';
+
+// F241: every Corp walk value on this file's boards is checked against the Corp reading's floor (tests/helpers/corpFloor.ts)
+beforeAll(() => installCorpFloorCheck());
 
 const C = {
   BRAN: '30039', ANSEL: '30038', PALISADE: '30072', CLEAVER: '30006', PHAROS: '30063', FLY: '35079', AUDREY: '34004',

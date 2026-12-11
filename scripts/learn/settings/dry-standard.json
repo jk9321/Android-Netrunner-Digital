@@ -1,0 +1,55 @@
+{
+  "round": "dry",
+  "side": "runner",
+  "base": {
+    "corp": "round-1",
+    "runner": "round-1"
+  },
+  "published": {
+    "corp": {},
+    "runner": {}
+  },
+  "pool": {
+    "nrdb": false,
+    "parhelion": false,
+    "standard": true
+  },
+  "heldOut": {
+    "corp": [
+      "std-no-docs-allowed",
+      "std-a-perfect-flag"
+    ],
+    "runner": [
+      "std-retrograded-abomination",
+      "std-up-in-arms"
+    ]
+  },
+  "gameCapSeconds": 300,
+  "maxGamesPerProcess": 2,
+  "trainingDebtsOff": true,
+  "screen": {
+    "pairs": 48,
+    "fdr": 0.1,
+    "dryTopN": 3
+  },
+  "spsa": {
+    "pairs": 16,
+    "steps": 12,
+    "a": 0.2,
+    "A": 1,
+    "marginEps": 0.1
+  },
+  "check": {
+    "pairs": 8,
+    "stopBelow": -2,
+    "seMult": 2
+  },
+  "keep": {
+    "pairs": 8,
+    "heldOutPairs": 4,
+    "floor": -1,
+    "debtsOff": false
+  },
+  "stopAfterStep": 2,
+  "dry": true
+}

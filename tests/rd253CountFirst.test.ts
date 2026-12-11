@@ -73,7 +73,7 @@ function walkSpend(s: GameState, spend: { code: string; virus?: number; power?: 
     if (typeof q === 'string') throw new Error(q);
     const i = q.rig.findIndex(c => c.cardCode === spend.code);
     const base: EndBoard = {
-      kind: 'breach', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, grip: s.runner.grip.length,
+      kind: 'breach', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs, grip: s.runner.grip.length,
       damage: 0, core: 0, discard: 0, tags: 0, virus: [...q.first.virus], power: [...q.first.power], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [],
     };
     const spent: EndBoard = { ...base, virus: [...base.virus], power: [...base.power], discard: spend.discard ?? 0, grip: s.runner.grip.length - (spend.discard ?? 0) };
@@ -221,7 +221,7 @@ describe('R-253 item 7: a bounced card has one price, read by the subroutine row
       if (typeof q === 'string') throw new Error(q);
       const i = q.rig.findIndex(c => c.cardCode === CARMEN);
       const base: EndBoard = {
-        kind: 'breach', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, grip: s.runner.grip.length,
+        kind: 'breach', pool: s.runner.credits, clicks: s.runner.clicks - 1, fund: 0, hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs, grip: s.runner.grip.length,
         damage: 0, core: 0, discard: 0, tags: 0, virus: [...q.first.virus], power: [...q.first.power], gone: [], bounced: [], noSteal: false, labels: [], corp: s.corp.credits, up: [],
       };
       const outside = outsidePrice(s, q, {});

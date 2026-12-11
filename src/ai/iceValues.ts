@@ -1,6 +1,6 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
-import { iceCost, isTrap } from './runs';
+import { iceCost, isTrap, rezzableAside } from './runs';
 import { corpPointScale, freezeAsked, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
@@ -88,6 +88,34 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
   const stop = Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }));
   return P(K.ice) + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);
+}
+
+/**
+ * An ice in R&D (handValues.ts deckPlayedWorth), as the Corp would value it installed unrezzed on `server` (null: a new
+ * remote) for `install` credits: iceWorth's unrezzed Corp view on the same footing, its rez drawing on the budget beside
+ * the installed unrezzed ice once the install is paid (rezBudget's `placed`), and what it would protect there with it
+ * added (protectsIn), less the install. Read by handValues.ts placedIce, which picks the server.
+ */
+export function placedIceWorth(state: GameState, ice: CardInstance, server: ServerState | null, install: number): number {
+  const at = { ...ice, isRezzed: false };
+  return logValue('ice', 'placedIceWorth', state, guardLoop(state, `placed ice ${cardDef(ice).title} ${server?.id ?? 'new'}`, () => flatIceWorth(at), () => {
+    const original = state;
+    const limit = maxHandSize(state, 'runner');
+    state = laterTurns(state);
+    if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
+    const share = rezBudget(state, { ice: at, install }).get(at.instanceId) ?? 0;
+    if (share <= 0) return P(K.ice) - install;
+    const stop = Math.min(iceStop(state), iceCost(state, { ...at, isRezzed: true }));
+    return P(K.ice) + share * stop * protectsAt(original, at, server, stop) - install;
+  }), ice, 'corp');
+}
+
+/** protects for an ice not installed, on `server` or a new remote (the share a new remote's ice founds the scoring remote with, as protects' hand form). */
+function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number): number {
+  if (!plan().iceProtects) return 1;
+  if (server) return protectsIn(state, server, ice);
+  const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop));
+  return Math.max(P(K.iceUnguarded), found);
 }
 
 /*
@@ -180,31 +208,39 @@ export const CORP_TURN_INCOME = 3;
  * rezzed, per credit of rez): the ice the pool covers gets the entry rezNowShare, the ice a turn's income more would cover
  * rezNextShare, the rest nothing (else 3 credits "protect" a 3-credit ice on a remote and another on HQ at once).
  * Ice a coming free rez pays for (Send a Message, Unleash) is covered
- * without drawing on the pool.
+ * without drawing on the pool. Ice no money can rez on this board (runs.ts rezzableAside: Bloop with no other rezzed
+ * harmonic ice) gets no share.
  */
-export function rezBudget(state: GameState): Map<string, number> {
+export function rezBudget(state: GameState, placed?: { ice: CardInstance; install: number }): Map<string, number> {
   // Keyed by what it reads that tests change in place (credits, the unrezzed ice, the free-rez switch). Every board works
   // out its own stops: a stop reads the rest of the board (Mycoweb borrows a rezzed sentry's subroutine), so a stop noted
   // once per decision would serve one board's answer to another (ai-rez-stops)
   const ice = Object.values(state.corp.servers).flatMap(s => s.ice.filter(c => !c.isRezzed).map(c => c.instanceId + c.cardCode)).join();
-  return memo(state, `rezBudget:${state.corp.credits}:${ice}`, () => countRezBudget(state));
+  const extra = placed ? `:+${placed.ice.instanceId}${placed.ice.cardCode}:${placed.install}` : '';
+  return memo(state, `rezBudget:${state.corp.credits}:${ice}${extra}`, () => countRezBudget(state, placed));
 }
 
-function countRezBudget(state: GameState): Map<string, number> {
+/**
+ * `placed`: an ice not installed, asked as if installed unrezzed for `install` credits (placedIceWorth): it waits with the
+ * installed unrezzed ice, out of the owner's holding rezzes, and the pool is what is left once the install is paid.
+ */
+function countRezBudget(state: GameState, placed?: { ice: CardInstance; install: number }): Map<string, number> {
   const free = freeRezTargets(state);
   const shares = new Map<string, number>();
   const waiting: { ice: CardInstance; id: string; cost: number; stop: number }[] = [];
   for (const server of Object.values(state.corp.servers)) {
     for (const ice of server.ice) {
       if (ice.isRezzed) continue;
+      // A free rez ignores every cost (1.16.5c); any other rez needs the card's own requirement met (rezzableAside)
       if (free.has(ice.instanceId)) {
         shares.set(ice.instanceId, P(K.rezNowShare));
         continue;
       }
-      waiting.push({ ice, id: ice.instanceId, cost: rezCost(state, ice), stop: 0 });
+      if (rezzableAside(state, ice)) waiting.push({ ice, id: ice.instanceId, cost: rezCost(state, ice), stop: 0 });
     }
   }
-  let now = Math.max(0, state.corp.credits);
+  if (placed && rezzableAside(state, placed.ice)) waiting.push({ ice: placed.ice, id: placed.ice.instanceId, cost: rezCost(state, placed.ice), stop: 0 });
+  let now = Math.max(0, state.corp.credits - (placed?.install ?? 0));
   let next = CORP_TURN_INCOME;
   // The order only matters when ice competes for the money: when the ice the credits cover now fits all at once and no
   // ice waits on next turn's income, the shares are the same in any order (the rest is out of reach either way), and

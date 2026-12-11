@@ -8,8 +8,8 @@ import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { CardInstance, SideCode } from '../../types/card';
 import { CardAbility } from '../../scripts/types';
 import { effectResolved, effectResolving } from '../uncommitted';
-import { availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
-import { withSource } from '../signals';
+import { abilityPurpose, availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
+import { signalIdentity, withSource } from '../signals';
 
 /** Turn-flag key for a "once per turn" ability. */
 export function abilityUsedKey(instanceId: string, index: number): string {
@@ -76,7 +76,7 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   const key = abilityUsedKey(card.instanceId, action.abilityIndex);
   if (ability.oncePerTurn && turnFlag(state, key) > 0) illegal(`${title}: once per turn`);
   const credits = ability.credits ?? 0;
-  const purpose = ability.stealthOnly ? ({ kind: 'stealth' } as const) : undefined;
+  const purpose = abilityPurpose(card, ability.stealthOnly);
   if (availableCredits(state, side, purpose) < credits) illegal(ability.stealthOnly ? `Need ${credits} credits from stealth cards` : `Need ${credits} credits`);
   if (ability.counters && counters(card, ability.counters.type) < ability.counters.count) {
     illegal(`${title} needs ${ability.counters.count} ${ability.counters.type} counter(s)`);
@@ -88,10 +88,12 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   spendCredits(state, side, credits, purpose);
   if (ability.counters) removeCounters(card, ability.counters.type, ability.counters.count);
   if (ability.oncePerTurn) state.turnFlags[key] = 1;
+  const logAt = state.log.length;
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} used ${title}: ${ability.label}`, card.cardCode);
 
   effectResolving(state);
   withSource(card, () => ability.resolve(ctx));
+  signalIdentity(state, card, logAt);
   effectResolved(state);
   if (ability.trashSelf) {
     trashInstalledCard(state, card);

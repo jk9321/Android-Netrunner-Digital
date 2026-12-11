@@ -28,7 +28,7 @@ import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunne
 
 const C = {
   LEO: '35035', PROPRIONEGATION: '35048', RED_ROOM: '36045', PERFECT_RECALL: '36035', EVENT_HORIZON: '36058',
-  B1001: '34065', ANOETIC_VOID: '30050', BRAN: '30039', OFFWORLD: '30067', SAM: '30069',
+  B1001: '34065', ANOETIC_VOID: '30050', BRAN: '30039', OFFWORLD: '30067', SAM: '30069', TRANSPORT_MONOPOLY: '26121',
 };
 const T = 60_000;
 
@@ -89,6 +89,8 @@ describe('U8: the run stoppers as card entries', () => {
     expect(facts(C.EVENT_HORIZON)).toEqual({ cost: { kind: 'trashSelf' }, effect: { kind: 'endRun' }, where: 'thisServer' });
     expect(facts(C.B1001)).toEqual({ cost: { kind: 'removeTag', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' });
     expect(facts(C.ANOETIC_VOID)).toEqual({ cost: { kind: 'creditsAndHq', credits: 2, hqCards: 2 }, effect: { kind: 'endRun' }, where: 'thisServer' });
+    // "This run cannot be declared successful": no breach, read as the run's end
+    expect(facts(C.TRANSPORT_MONOPOLY)).toEqual({ cost: { kind: 'counter', counter: 'agenda', n: 1 }, effect: { kind: 'endRun' }, where: 'any' });
     expect(Object.entries(CARDS).filter(([, e]) => e.stopper).map(([c]) => c).sort()).toEqual(Object.values(C).filter(c => facts(c)).sort());
   });
 

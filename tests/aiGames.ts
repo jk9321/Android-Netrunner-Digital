@@ -21,6 +21,12 @@ const PART_OF: Record<number, number> = {
   9: 3, 1: 3, 15: 3, 6: 3, // ~110 s
 };
 
+/**
+ * Games whose own time limit is above the shared one (ms, by Corp deck name). Discretion Advised vs Party Hard runs a long
+ * game under the shipped tables: 337 s alone in a 4-core container, so 600 s keeps a busy CI runner clear of the limit.
+ */
+const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000 };
+
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
 
@@ -35,7 +41,7 @@ export function aiGames(part: number): void {
         const start = createInitialGameState(deckGameSetup(100 + i, corpDeck, runnerDeck));
         const { state } = playAIGame(start);
         expect(state.winner, `turn ${state.turnNumber}, score ${state.corp.score}-${state.runner.score}`).toBeTruthy();
-      }, 420000); // the whole-turn planner plays out every turn (2026-11-05: Agency vs Prick Thyself took 87 s on beta alone, about 3.5 s a turn;
+      }, LONG_GAMES[corpDeck.name] ?? 420000); // the whole-turn planner plays out every turn (2026-11-05: Agency vs Prick Thyself took 87 s on beta alone, about 3.5 s a turn;
       // 2026-11-11 step 3: Discretion Advised vs Party Hard now runs a longer game with four remotes, 307 s alone, 153 s of it
       // the Corp's turn 17; the counted rez code itself took 0.05 s of it)
       // 2026-11-16, V-B B2 merge: was 420 s. Quick and Dirty vs Bowel Movements (seed 104) takes another course after the

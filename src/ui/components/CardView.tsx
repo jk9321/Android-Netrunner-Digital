@@ -18,7 +18,15 @@ import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
 import { liveCardModifiers, useLiveGameState } from '../liveValues';
-import { useBreakerBoosted, useIceBroken, useIncomingCard, useLastActed } from '../tableFx';
+import {
+  useBreakerBoosted,
+  useCardCharged,
+  useCardDerezzed,
+  useCounterDeltas,
+  useIceBroken,
+  useIncomingCard,
+  useLastActed,
+} from '../tableFx';
 
 /** Dwell delay before a tabletop card opens its floating hover popout, so passing across a busy board stays calm. */
 export const BOARD_HOVER_DWELL_MS = 220;
@@ -68,7 +76,7 @@ interface CardViewProps {
 }
 
 const CardFace: React.FC<
-  CardViewProps & { showTooltip: boolean; setShowTooltip: (show: boolean) => void; stopClickPropagation?: boolean }
+  CardViewProps & { showTooltip: boolean; setShowTooltip: (show: boolean) => void; stopClickPropagation?: boolean; chargeSeq?: number }
 > = ({
   card,
   isFaceDown = false,
@@ -89,6 +97,7 @@ const CardFace: React.FC<
   showTooltip,
   setShowTooltip,
   stopClickPropagation = false,
+  chargeSeq = 0,
 }) => {
   const [imageError, setImageError] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -158,7 +167,7 @@ const CardFace: React.FC<
         onClick={isSelectable ? onClick : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none flex flex-col items-center justify-center p-2 shadow-lg ${
+        className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none overflow-hidden flex flex-col items-center justify-center p-2 shadow-lg ${
           isSelected
             ? 'border-cyber-neonCyan ring-2 ring-cyber-neonCyan scale-105'
             : 'border-slate-800 bg-gradient-to-b from-slate-900 to-black hover:border-slate-600'
@@ -262,6 +271,7 @@ const CardFace: React.FC<
         onInspect={onInspect}
         coveredBottom={coveredBottom}
         notInstalled={notInstalled}
+        chargeSeq={chargeSeq}
       />
 
       {/* Hover Card Detail Popout (Rendered via Portal to Document Body) */}
@@ -300,7 +310,8 @@ const CardOverlays: React.FC<{
   onInspect?: (card: CardInstance) => void;
   coveredBottom?: number;
   notInstalled?: boolean;
-}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0, notInstalled = false }) => {
+  chargeSeq?: number;
+}> = ({ card, sideways, tag, actions, status, hidden = false, types = [], typeSide = 'ice', onInspect, coveredBottom = 0, notInstalled = false, chargeSeq = 0 }) => {
   const gameState = useLiveGameState();
   const mods = gameState && !hidden && status !== 'seen' ? liveCardModifiers(gameState, card) : undefined;
   const def = !hidden ? cardDef(card) : null;
@@ -437,7 +448,11 @@ const CardOverlays: React.FC<{
               </span>
             )}
             {(t.power ?? 0) > 0 && (
-              <span key={`pw-${t.power}`} className={`${badge} ${!notInstalled ? 'fx-counter-pop' : ''} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`} title="Power counters">
+              <span
+                key={chargeSeq > 0 ? `pw-${t.power}-c${chargeSeq}` : `pw-${t.power}`}
+                className={`${badge} ${!notInstalled ? (chargeSeq > 0 ? 'fx-charge-badge-impact' : 'fx-counter-pop') : ''} bg-violet-500 text-white border-violet-200 inline-flex items-center gap-[0.2em]`}
+                title="Power counters"
+              >
                 <PowerIcon className="w-[1.25em] h-[1.25em]" />
                 <StatTumbler value={t.power!} />
               </span>
@@ -490,6 +505,9 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const boostSeq = useBreakerBoosted(isInstalledOnTable ? props.card.instanceId : null);
   const brokenFx = useIceBroken(isInstalledOnTable ? props.card.instanceId : null);
   const isIncoming = useIncomingCard(isInstalledOnTable ? props.card.instanceId : null);
+  const derezSeq = useCardDerezzed(isInstalledOnTable ? props.card.instanceId : null);
+  const chargeSeq = useCardCharged(isInstalledOnTable ? props.card.instanceId : null);
+  const counterDeltas = useCounterDeltas(onTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
       ? lastActed.side === 'corp'
@@ -499,6 +517,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
 
   const controls = useAnimationControls();
   const prevFace = useRef(face);
+  const prevDerezSeq = useRef(derezSeq);
   const [rezFlashSeq, setRezFlashSeq] = useState(0);
   const prefersReduced = shouldReduceMotion();
 
@@ -518,21 +537,26 @@ const FlippingCard: React.FC<CardViewProps> = props => {
     });
   }, [isIncoming, isInstalledOnTable, prefersReduced, controls]);
 
-  // Face flip (rez / reveal / double-sided identity): Blade Snap without remounting CardFace / <img>
+  // Face flip (rez / derez / reveal / double-sided identity): 2D horizontal snap without remounting CardFace / <img>.
+  // Uses scaleX instead of 3D perspective rotateY so the near edge never projects outside the card's height
+  // and expands scrollHeight inside overflow-auto AutoFit areas (issue #88).
   useEffect(() => {
-    if (prevFace.current === face) return;
+    const faceChanged = prevFace.current !== face;
+    const derezFired = derezSeq > 0 && prevDerezSeq.current !== derezSeq;
     prevFace.current = face;
-    if (props.card.isRezzed && face === 'rezzed') {
+    prevDerezSeq.current = derezSeq;
+    if (!faceChanged && !derezFired) return;
+    if (faceChanged && props.card.isRezzed && face === 'rezzed') {
       setRezFlashSeq(n => n + 1);
     }
     if (shouldReduceMotion()) return;
-    controls.set({ rotateY: -90, opacity: 0.85 });
+    controls.set({ scaleX: 0.04, opacity: 0.85 });
     void controls.start({
-      rotateY: 0,
+      scaleX: 1,
       opacity: 1,
-      transition: { duration: 0.16, ease: [0.2, 1.25, 0.4, 1] },
+      transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
     });
-  }, [face, props.card.isRezzed, controls]);
+  }, [face, derezSeq, props.card.isRezzed, controls]);
 
   const lastActedText = lastActed ? (lastActed.count > 1 ? `${lastActed.label} ×${lastActed.count}` : lastActed.label) : null;
 
@@ -542,6 +566,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
       data-card-id={isInstalledOnTable ? props.card.instanceId : undefined}
       data-board-target={tableTarget ? 'true' : undefined}
       data-last-acted={lastActed ? lastActed.label : undefined}
+      data-derezzed={derezSeq > 0 ? 'true' : undefined}
       className={`relative shrink-0 rounded-[3px] ${markClass || lastActedRing}`}
       initial={
         prefersReduced || !isInstalledOnTable
@@ -551,7 +576,6 @@ const FlippingCard: React.FC<CardViewProps> = props => {
             : { y: -6, opacity: 0.82 }
       }
       animate={controls}
-      style={{ transformPerspective: 700 }}
     >
       <CardFace
         {...props}
@@ -560,7 +584,20 @@ const FlippingCard: React.FC<CardViewProps> = props => {
         stopClickPropagation={Boolean(tableTarget)}
         showTooltip={showTooltip}
         setShowTooltip={setShowTooltip}
+        chargeSeq={prefersReduced ? 0 : chargeSeq}
       />
+      {chargeSeq > 0 && !prefersReduced && (
+        <div
+          key={`charge-${chargeSeq}`}
+          data-testid={`charge-fx-${props.card.instanceId}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[3px] z-20"
+        >
+          <div className="fx-charge-glow" />
+          <div className={`fx-charge-ring ${props.sideways ? 'fx-charge-ring-sideways' : ''}`} />
+          <div className={`fx-charge-ring fx-charge-ring-2 ${props.sideways ? 'fx-charge-ring-sideways' : ''}`} />
+        </div>
+      )}
       {boostSeq > 0 && !prefersReduced && (
         <div
           key={`boost-${boostSeq}`}
@@ -586,6 +623,50 @@ const FlippingCard: React.FC<CardViewProps> = props => {
           animate={{ opacity: [0, 1, 0] }}
           transition={{ duration: 0.5, times: [0, 0.2, 1], ease: 'easeOut' }}
         />
+      )}
+      {counterDeltas && counterDeltas.length > 0 && !prefersReduced && (
+        <div
+          data-testid={`counter-delta-${props.card.instanceId}`}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute z-30 flex flex-col items-end gap-0.5 ${
+            props.sideways
+              ? 'right-1 top-1/2 -translate-y-1/2 -rotate-90'
+              : 'bottom-1 right-1'
+          }`}
+        >
+          {counterDeltas.slice(0, 2).map(c => {
+            const sign = c.delta > 0 ? '+' : '−';
+            const abs = Math.abs(c.delta);
+            const tone =
+              c.counter === 'credit'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-200'
+                : c.counter === 'virus'
+                  ? 'bg-lime-950/95 border-lime-400 text-lime-200'
+                  : c.counter === 'power'
+                    ? 'bg-violet-950/95 border-violet-400 text-violet-200'
+                    : c.counter === 'agenda'
+                      ? 'bg-teal-950/95 border-teal-400 text-teal-200'
+                      : 'bg-cyan-950/95 border-cyan-400 text-cyan-200';
+            return (
+              <span
+                key={c.id}
+                data-counter-kind={c.counter}
+                className={`fx-counter-delta inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[2px] text-[10px] leading-none font-mono font-extrabold whitespace-nowrap shadow-lg ${tone}`}
+              >
+                {c.counter === 'credit' ? (
+                  <Credits amount={`${sign}${abs}`} />
+                ) : (
+                  <>
+                    <span>{sign}{abs}</span>
+                    {c.counter === 'virus' && <VirusIcon className="w-[1.15em] h-[1.15em]" />}
+                    {c.counter === 'power' && <PowerIcon className="w-[1.05em] h-[1.05em]" />}
+                    {c.counter === 'agenda' && <AgendaIcon className="w-[1.05em] h-[1.05em]" />}
+                  </>
+                )}
+              </span>
+            );
+          })}
+        </div>
       )}
       {lastActed && lastActedText && lastActed.label !== 'Advanced' && (
         <div

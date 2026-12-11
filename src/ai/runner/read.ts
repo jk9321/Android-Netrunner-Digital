@@ -4,7 +4,7 @@ import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, runClick, type RunOptions } from '../runs';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
-import { cardGain, rezzedOn } from './walkWorth';
+import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -47,6 +47,12 @@ export interface RunRow {
   clicks: number;
   n: number;
   /**
+   * R-281: the start-of-run surcharge on the line's spend (walkWorth.ts runSpendSurcharge), already taken off `worth`;
+   * 0 at runSpend 1. The null-run cuts read the worth without it (rankRunRows, runnerAI.ts freeRunCut): a run that buys
+   * nothing is cut at its click, whatever the weight.
+   */
+  surcharge?: number;
+  /**
    * R-193: the line's success credits (successGain: 0 unless the card's run succeeded on its end; R-261a cardGain adds
    * the card's endCredits on every end), the card they leave (successFrom), and what W1 holds of them ((1 - win) x EndParts.payoff): the
    * ranking's row gives that back and carries the gain on its board.
@@ -60,7 +66,8 @@ export function runRow(state: GameState, server: string, options: RunOptions = {
   if (a.refused) return { worth: -Infinity, clicks: 0, n: 0 };
   if (!a.parts || !a.end || a.startClicks === undefined) return { worth: a.worth, clicks: 0, n: 0 };
   const gain = cardGain(options, a.end);
-  const row: RunRow = { worth: a.worth, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks };
+  const surcharge = runSpendSurcharge(a.parts);
+  const row: RunRow = { worth: a.worth - surcharge, clicks: a.parts.clicks, n: 1 + a.startClicks - a.end.clicks, ...(surcharge !== 0 ? { surcharge } : {}) };
   return gain > 0 ? { ...row, gain, ...(options.successFrom ? { from: options.successFrom } : {}), payoff: (1 - a.parts.win) * a.parts.payoff } : row;
 }
 
@@ -91,7 +98,8 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
   const click = runClick(state);
   return asks.map(a => {
     const r = runRow(state, a.server, a.options);
-    return !Number.isFinite(r.worth) || r.worth + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : r;
+    // R-281: the cut reads the walk's worth before the run's surcharge (RunRow.surcharge)
+    return !Number.isFinite(r.worth) || r.worth + (r.surcharge ?? 0) + click <= NOTHING ? { worth: -Infinity, clicks: 0, n: 0 } : r;
   });
 }
 
@@ -136,9 +144,11 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The money part is the pool's and the unknown ice's credits (walkWorth.ts endParts), the cards' credits are priced with
   // the counters, each at its card's counterWorth (R-146); the board carries the pool's and the cards' (F3), so the worth
   // gives both back, less the cards' part the board could not carry
-  const fromCards = a.startCards ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth } : { hosted: 0, stealth: 0 };
+  const fromCards = a.startCards
+    ? { hosted: a.startCards.hosted - a.end.hosted, stealth: a.startCards.stealth - a.end.stealth, programs: a.startCards.programs - a.end.programs }
+    : { hosted: 0, stealth: 0, programs: 0 };
   const r0 = onto.runner;
-  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth));
+  const cards = spendFromCards([r0.rig.programs, r0.rig.hardware, r0.rig.resources], cardTakes(runPayers(state), fromCards.hosted, fromCards.stealth, fromCards.programs));
   const unwritten = cards.unwritten.reduce((n, t) => n + t.n * takeRate(state, t), 0);
   // The Corp's credits are on the board too (below), priced by the leaf's sideCreditValue.
   // The worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
@@ -147,7 +157,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // R-193: the card's success credits are on the after board (below), so the worth gives back what
   // W1 holds of them ((1 - win) x payoff; endWorth's weight), and the leaf prices the gain once, with every term that reads the pool
   const gain = cardGain(options, e);
-  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff;
+  // R-281: less the run's start-of-run surcharge on its spend (walkWorth.ts runSpendSurcharge; 0 at runSpend 1)
+  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;

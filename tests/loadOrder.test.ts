@@ -14,7 +14,7 @@ const ALLOWED: Record<string, string> = {
   // The card tables joined at load (cards/index.ts join). Under every entry the set files load first; under an order
   // that reached a set file before the index, join's Object.entries(undefined) throws at load: loud, never a silent
   // change in play. Listed rather than restructured (src/ai/cards is the Step 4 owner's to change).
-  'src/ai/cards/index.ts:20': 'card table join', // :19 until Parhelion's import line (2026-12-02)
+  'src/ai/cards/index.ts:24': 'card table join', // :19 until Parhelion's import line (2026-12-02), :20 until Midnight Sun's, :21 until Downfall's, :22 until Uprising's and getCardDefinition's (2026-12-07)
 };
 
 describe('module load order', () => {
@@ -31,6 +31,7 @@ describe('module load order', () => {
     const reads = (loadReads() as Read[]).filter(r => CYCLE.some(f => r.at.startsWith(`${f}:`))).map(r => `${r.at.replace(/:\d+$/, '')} ${r.name} from ${r.provider}`);
     expect(reads.sort()).toEqual([
       'src/ai/corpAI.ts holdingRezIds from src/ai/corp/rezMoney.ts',
+      'src/ai/corpAI.ts offeredIceServers from src/ai/corp/candidates.ts',
       'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
       'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
       'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',

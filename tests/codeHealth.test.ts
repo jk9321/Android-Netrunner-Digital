@@ -209,9 +209,11 @@ describe('AI code health (audit guards)', () => {
     // The context field is touched in diagnostics.ts only, once in each helper (tally, note, inReply; clockOn went with the threat model, ai-threat-delete)
     expect(files.filter(f => f !== 'diagnostics.ts' && /\.diagnostics\b/.test(text(f))), 'write through tally / note').toEqual([]);
     expect([...text('diagnostics.ts').matchAll(/pricing\(\)\.diagnostics/g)].length).toBe(3);
-    // The setup functions that hand out the sink are for scripts and tests, never imported by the AI itself
+    // The setup functions that hand out the sink are for scripts and tests, never imported by the AI itself; askTiming.ts
+    // is the app's boundary (the beta timing readout's sink around one ask, worker.ts and client.ts), not AI logic
     const setup = files.filter(f => /import \{[^}]*\b(installDiagnostics|withDiagnostics|newDiagnostics)\b[^}]*\} from '\.\/diagnostics'/.test(text(f)));
-    expect(setup).toEqual([]);
+    expect(setup).toEqual(['askTiming.ts']);
+    expect(files.filter(f => /from '\.\.?\/askTiming'/.test(text(f))).map(f => f.replace(/\\/g, '/')).sort(), 'askTiming is for the app boundary only').toEqual(['client.ts', 'worker.ts']);
     const exported = [...text('diagnostics.ts').matchAll(/^export (?:const|function|interface|type) (\w+)/gm)].map(m => m[1]).sort();
     expect(exported).toEqual(['Diagnostics', 'inReply', 'installDiagnostics', 'newDiagnostics', 'note', 'tally', 'unsunk', 'withDiagnostics']);
   });
@@ -499,13 +501,17 @@ describe('AI code health (audit guards)', () => {
   // prompts, runs, threatModel; a copy of the money in handValues would break one owner per quantity. freeRez.ts's
   // pendingFreeRezzes reads the free-rez tag use from the card entries (cards/, in the cycle), so freeRez.ts is in it too
   // (F119); a code list in freeRez.ts would leave a new set's free-rez card out. A new set's card file joins the cycle as
-  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): 19.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 19 modules (29 before R8, ai-runner-rd-2c)', () => {
+  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): one module
+  // more per set file (19 with five sets, 20 with Midnight Sun's, 21 with Downfall's, 22 with Uprising's), whatever the file
+  // imports from the layer: cardPlans, cardProfiles, cardValues, cards/{downfall, elevation, index, liberation, midnightSun,
+  // parhelion, systemGateway, uprising, vantagePoint}, counterValues, effectValues, evaluate, freeRez, handValues, iceValues,
+  // nextTurnMoney, prompts, runs, threatModel. Tracker R-275 takes the set files out of it.
+  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 22 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(19);
+    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(22);
   });
 
   // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a
@@ -582,6 +588,7 @@ describe('AI code health (audit guards)', () => {
         'corp/cardRules.ts#iceAdvanceValue': CORP,
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
+        'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
         'iceValues.ts#protects': CORP,
         'iceValues.ts#protectsIn': CORP,
         'rezModel.ts#throughIce': "the Corp's rez model",
@@ -768,9 +775,13 @@ describe('AI code health (audit guards)', () => {
 
   // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
   // runLoss, and may not import corp/
-  it('keeps the Corp ports to exactly these four (corpPorts.ts)', async () => {
+  // letIn (Downfall): the trace bid in prompts.ts reads the let-in owner, corp/rez.ts letInValue
+  // iceServers: where the order offers an ice's install, for the price of an ice in R&D (handValues.ts placedIce)
+  // centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie
+  // between an ice install prompt's servers
+  it('keeps the Corp ports to exactly these seven (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['holdingRezIds', 'keep', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 
