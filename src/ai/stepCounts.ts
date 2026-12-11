@@ -25,6 +25,15 @@ export const runTermStats = { on: false, asked: 0, decided: 0, capped: 0, runner
 export const runnerOtherKinds = new Map<string, number>();
 
 /**
+ * The install chain settle's exact gate (on in the tests and the gate script, off in play): every run term ask whose settle stood an
+ * install chain with fewer answers (prompts.ts installChainAnswers) is answered a second time with the settle branching every
+ * answer (`full`), on a copy of the chain work, with the counts and the run term's one-step boards put back after, and
+ * the two returned answer lists compared. `asks` the asks, `pruned` those compared, `cut` the install answers left out,
+ * `diffs` the asks that differ (the prompt's card and step, both lists).
+ */
+export const installChainAudit = { on: false, asks: 0, pruned: 0, cut: 0, diffs: [] as string[] };
+
+/**
  * A throw other than the engine's IllegalActionError that an AI catch turns into "no board"
  * (simulate, the planner's steps, the reply samples, the oracle, incomeLine, winNow), so a freeze tripwire's TypeError
  * or an AI bug is never hidden. Recorded only with `on` (tests/setup.ts, which asserts it empty).

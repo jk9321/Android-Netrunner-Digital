@@ -385,7 +385,13 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     Object.assign(walkWork, from);
     if (searched !== value && !(Number.isNaN(searched) && Number.isNaN(value))) throw new Error(`runner walk: the line pass (${value}) differs from the search (${searched})`);
   }
-  const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost) : undefined;
+  // The line's end is one of the walk's ends, so its breach is in the question's memo (`breaches`, the same key and
+  // constants: the same number). With the frame checks on, the parts are priced again with no memo and must agree
+  const parts = lined.end && !own ? endParts(state, q, options, outside, start.pool, lined.end, opts.lost, breaches) : undefined;
+  if (frameChecks.on && parts && lined.end) {
+    const plain = endParts(state, q, options, outside, start.pool, lined.end, opts.lost);
+    if (!Object.is(plain.breach, parts.breach) || !Object.is(plain.win, parts.win)) throw new Error(`runner walk: the line's end breach from the memo (${parts.breach}, ${parts.win}) differs from a fresh price (${plain.breach}, ${plain.win})`);
+  }
   // The line is this run's; a rerun after a stopper's end is a new run, asked again on its
   // own board, so its steps are cut (a translator finds steps by ice: the rerun's answer must never be this run's)
   const cut = lined.line.findIndex(x => x.kind === 'rerun');

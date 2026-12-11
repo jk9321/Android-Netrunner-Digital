@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS, breachAccessOf, dividendsOf } from './cards';
@@ -9,20 +9,23 @@ import { NOTHING, RunOptions, RunnerMemory, accessAnswer, breachedServer, extraA
 import { keepBonus } from './synergy';
 import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
-import { availableCredits, rezCost } from '../core/engine/cardEffects';
+import { availableCredits, rezCost, RunFlag, runFlag } from '../core/engine/cardEffects';
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
 import { frameKeys, modelling, P, plan, pricing } from './pricing';
 import { K } from './params';
 import { handByCard, heldWorth, ownHandValue, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
-import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
+import { ABILITY_ORDER_STEP, activeCards } from '../core/engine/triggers';
+import { corpInstallCost } from '../core/engine/actions/install';
+import { corpInstallOptions } from '../core/scripts/effects';
+import { hasKeyword } from '../core/scripts/cardHelpers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { cardRate, corpDecksOut, memo } from './valueModel';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
-import { chainStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
-export { chainStats, runTermStats, runnerOtherKinds };
+import { chainStats, installChainAudit, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
+export { chainStats, installChainAudit, runTermStats, runnerOtherKinds };
 
 /** Applies an action, or returns null if the engine rejects it (the board is lever G's, boards.ts). */
 export function simulate(state: GameState, action: GameAction): GameState | null {
@@ -1059,6 +1062,37 @@ function followChain(
 const runAfters = new WeakMap<GameState, Map<string, GameState>>();
 
 function runAnswer(state: GameState, memory: RunnerMemory | undefined, at: ChainAt): GameAction[] | null {
+  if (!installChainAudit.on) return runAnswerOf(state, memory, at, false);
+  installChainAudit.asks++;
+  const cut = installChainAudit.cut;
+  const out = runAnswerOf(state, memory, at, false);
+  if (installChainAudit.cut === cut) return out;
+  installChainAudit.pruned++;
+  const counts = { ...runTermStats };
+  const chain = { used: chainStats.used.length, rootRunner: chainStats.rootRunner, widened: new Map(chainStats.widened), capped: new Map(chainStats.capped), aside: new Map(chainStats.aside) };
+  const others = new Map(runnerOtherKinds);
+  const afters = runAfters.get(state);
+  const cutNow = installChainAudit.cut;
+  const full = runAnswerOf(state, memory, { work: { ...at.work }, depth: at.depth }, true);
+  Object.assign(runTermStats, counts);
+  chainStats.used.length = chain.used;
+  chainStats.rootRunner = chain.rootRunner;
+  for (const k of ['widened', 'capped', 'aside'] as const) {
+    chainStats[k].clear();
+    for (const [x, n] of chain[k]) chainStats[k].set(x, n);
+  }
+  runnerOtherKinds.clear();
+  for (const [x, n] of others) runnerOtherKinds.set(x, n);
+  if (afters) runAfters.set(state, afters);
+  installChainAudit.cut = cutNow;
+  const key = (x: GameAction[] | null) => (x ? x.map(a => JSON.stringify(a)).join('|') : 'null');
+  if (key(full) !== key(out)) {
+    const p = activePrompt(state);
+    installChainAudit.diffs.push(`${p && 'source' in p ? `${p.source.cardCode}:${p.source.step}` : p?.kind}: full ${key(full)} / A ${key(out)}`);
+  }
+  return out;
+}
+function runAnswerOf(state: GameState, memory: RunnerMemory | undefined, at: ChainAt, full: boolean): GameAction[] | null {
   const prompt = activePrompt(state);
   const run = state.activeRun;
   if (!prompt || prompt.side !== 'corp' || prompt.kind === 'mulligan' || !run || state.winner) return null;
@@ -1074,7 +1108,7 @@ function runAnswer(state: GameState, memory: RunnerMemory | undefined, at: Chain
     const after = simulate(state, action);
     if (!after) continue;
     afters.set(JSON.stringify(action), after);
-    const stand = settledStand(after, run.server);
+    const stand = settledStand(after, run.server, 0, full);
     // Not known (past the cap, ruling 12): the rule is silent on this prompt and today's answer stands
     if (!stand || stand.key === NOT_KNOWN) return null;
     outs.push({ action, after, key: stand.key, verdict: stand.verdict as () => 'in' | 'out' });
@@ -1120,6 +1154,7 @@ export interface SettledStand {
  *    9.8.3e; ruling 11.2); one open outside them (an ice's encounter ability, a trigger such as Botulus's break) the walk
  *    cannot read: runStands gives "in", the Runner's side (counted, `runnerOther`);
  *  - no prompt, or the run over or moved: the board as it is;
+ *  - a Corp install chain (an install's card pick, then its server) is stood by the answers installChainAnswers keeps;
  *  - past the cap (counted, `capped`): not known (ruling 12). A Corp follow-up with an answer not known is not known
  *    (not "out" beside it: the Corp will not be deciding that follow-up by this rule), and its other answers are not
  *    walked; the run term does not decide a prompt with an answer not known, so today's answer stands there. Neither
@@ -1129,7 +1164,7 @@ export interface SettledStand {
  * the Corp's priced pick at that follow-up would let it in; the first answer is then not charged runLoss (counted,
  * `inPick`, at the follow-up when the game reaches it).
  */
-export function settledStand(board: GameState, server: string, depth = 0): SettledStand | null {
+export function settledStand(board: GameState, server: string, depth = 0, full = false): SettledStand | null {
   const p = activePrompt(board);
   const run = board.activeRun;
   if (p && p.side === 'corp' && run && run.server === server && !board.winner) {
@@ -1138,10 +1173,11 @@ export function settledStand(board: GameState, server: string, depth = 0): Settl
       return { key: NOT_KNOWN, verdict: () => NOT_KNOWN };
     }
     const subs: SettledStand[] = [];
-    for (const a of promptAnswers(board, 'corp')) {
+    const answers = promptAnswers(board, 'corp');
+    for (const a of full ? answers : installChainAnswers(board, p, server, answers)) {
       const next = simulate(board, a);
       if (!next) continue;
-      const sub = settledStand(next, server, depth + 1);
+      const sub = settledStand(next, server, depth + 1, full);
       if (!sub || sub.key === NOT_KNOWN) return sub;
       subs.push(sub);
     }
@@ -1156,6 +1192,123 @@ export function settledStand(board: GameState, server: string, depth = 0): Settl
     runnerOtherKinds.set(kind, (runnerOtherKinds.get(kind) ?? 0) + 1);
   }
   return stand;
+}
+
+/**
+ * The answers of a Corp install chain the settle stands (an install's card pick, then its server), read by the
+ * engine's own prompts, never by card code. An install can meet this run only so: ice installed on the attacked server
+ * goes outermost, outward of the Runner, and is not approached this run (rule 6.2.6a); ice or any card elsewhere is off
+ * this run; trashing the attacked server's own ice first (8.5.6b) only helps the Runner, never the Corp's "out". So:
+ *  - the server pick (`data.install`) keeps every answer into the attacked server's root where the stand reads that root
+ *    (rootMeets) and every answer that trashes a card with run-time facts to make room (displaces), and stands the rest
+ *    by ONE answer: the cheapest install (the most Corp money left for rezzing inner ice; a dearer one is never further
+ *    "out"), a new remote first on a tie. What a root card adds to the access (an agenda, a trap) is the run term's
+ *    price (runLoss, runPrice), not the stand. An answer that trashes ice first is stood by that cheapest install only
+ *    when it costs 0: the trash-first answer then leaves no more money, and its trash is off this run or only helps the
+ *    Runner; with no free install kept, the trash-first answers are kept;
+ *  - an optional pick of a card to install (min 0, its answers each followed by the server pick of that card) keeps the
+ *    pick of nothing (the board as is: the install skipped, as free as the cheapest one) and the picks of cards that
+ *    can meet this run: a card with no free install, a card that can go into a root the stand reads;
+ *  - every answer is kept where the install can act this run: the card fires on install, an active Corp card listens
+ *    for installs (a credit gained can pay for an inner rez), or the card is not ice and its AI entry has a run-time fact
+ *    (hold, run or stopper facts, a rez effect: the Corp could rez it this run; ice is normally rezzed only as it is
+ *    approached, 6.4.3, so ice off the path cannot).
+ * A Runner card listening for Corp installs (Lago Paranoá Shelter: a Corp root install) needs no exception: its prompt
+ * stands "in" (the settle stops at a Runner prompt), and dropping an answer that stands "in" never changes the or-set's
+ * "out"; where that prompt makes the kept answer "in", it opens on every answer alike (every non-ice install is into a
+ * root, no ice install is).
+ */
+function installChainAnswers(board: GameState, p: Prompt, server: string, answers: GameAction[]): GameAction[] {
+  if (p.side !== 'corp' || !('source' in p)) return answers;
+  const cardIds = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : undefined);
+  if (p.kind === 'effect_choice' && p.source.data?.install) {
+    const card = findCardAnywhere(board, String(p.source.data.cardId));
+    if (!card || installActs(board, card)) return answers;
+    const ice = cardDef(card).type_code === 'ice';
+    const keep: GameAction[] = [];
+    const trashFirst: GameAction[] = [];
+    let best: { a: GameAction; cost: number } | undefined;
+    for (const a of answers) {
+      const id = optionOf(a);
+      const trashes = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && !!a.choice.trashFirst?.length;
+      if (id === undefined) {
+        keep.push(a);
+        continue;
+      }
+      if (trashes) {
+        trashFirst.push(a);
+        continue;
+      }
+      if ((!ice && id === server && rootMeets(board)) || displaces(board, card, id)) {
+        keep.push(a);
+        continue;
+      }
+      const cost = corpInstallCost(board, card, id === 'new' ? null : id, false);
+      if (!best || cost < best.cost || (cost === best.cost && id === 'new' && optionOf(best.a) !== 'new')) best = { a, cost };
+    }
+    const kept = best ? [...keep, best.a] : keep;
+    if (!best || best.cost > 0) kept.push(...trashFirst);
+    if (installChainAudit.on) installChainAudit.cut += answers.length - kept.length;
+    return kept;
+  }
+  if (p.kind !== 'effect_cards' || p.min !== 0) return answers;
+  const none = answers.find(a => cardIds(a)?.length === 0);
+  const one = answers.find(a => cardIds(a)?.length === 1);
+  if (!none || !one || answers.some(a => (cardIds(a)?.length ?? 2) > 1)) return answers;
+  // An install pick: picking a card asks where to install that card
+  const after = simulate(board, one);
+  const next = after && activePrompt(after);
+  if (!next || next.side !== 'corp' || next.kind !== 'effect_choice' || !next.source.data?.install || next.source.data.cardId !== cardIds(one)![0]) return answers;
+  const kept = answers.filter(a => {
+    const id = cardIds(a)![0];
+    if (id === undefined) return true;
+    const card = findCardAnywhere(board, id);
+    if (!card || installActs(board, card)) return true;
+    const where = corpInstallOptions(board, card, { ignoreCosts: true }).map(o => o.id);
+    const free = where.some(w => corpInstallCost(board, card, w === 'new' ? null : w, false) === 0 && !displaces(board, card, w));
+    return !free || (where.includes(server) && (displaces(board, card, server) || (cardDef(card).type_code !== 'ice' && rootMeets(board))));
+  });
+  if (installChainAudit.on) installChainAudit.cut += answers.length - kept.length;
+  return kept;
+}
+
+/** An install of `card` that can act this run by its facts (installChainAnswers' last case). */
+function installActs(board: GameState, card: CardInstance): boolean {
+  const script = getCardScript(card.cardCode);
+  if (script?.onCorpInstalled || script?.triggers?.installed) return true;
+  if (activeCards(board, 'corp').some(c => getCardScript(c.cardCode)?.triggers?.installed)) return true;
+  return runTimeFacts(card);
+}
+
+/**
+ * A Corp card that can act on a run by its AI entry: hold, run or stopper facts, or a rez effect. Not ice: ice is
+ * normally rezzed only as it is approached (6.4.3), so ice off this run's path cannot act this run.
+ */
+function runTimeFacts(card: CardInstance): boolean {
+  if (cardDef(card).type_code === 'ice') return false;
+  const ai = CARDS[card.cardCode];
+  return !!(ai?.holdFacts || ai?.runFacts || ai?.stopper || ai?.rezEffect);
+}
+
+/**
+ * A plain card (installActs false) put into the attacked server's root changes where the run stands only while Shred's
+ * first end is armed: the stand reads that root's size then (hold.ts runQuestion, `shred`). Otherwise the stand reads the
+ * root's rezzed cards' facts, which an unrezzed install has not; a card with run-time facts trashed there to make room
+ * is `displaces`'.
+ */
+const rootMeets = (board: GameState): boolean => runFlag(board, RunFlag.shredArmed) > 0;
+
+/**
+ * An install of `card` into server `id`'s root trashes a card there with run-time facts to make room (an agenda or
+ * asset; a region). A plain card trashed so is off this run.
+ */
+function displaces(board: GameState, card: CardInstance, id: string): boolean {
+  const sv = board.corp.servers[id];
+  const def = cardDef(card);
+  if (!sv || def.type_code === 'ice') return false;
+  const sole = def.type_code === 'agenda' || def.type_code === 'asset';
+  const region = hasKeyword(card, 'region');
+  return sv.root.some(c => runTimeFacts(c) && ((sole && ['agenda', 'asset'].includes(cardDef(c).type_code)) || (region && hasKeyword(c, 'region'))));
 }
 
 /**
