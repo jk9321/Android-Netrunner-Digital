@@ -32,6 +32,8 @@ ap.add_argument('--out', default='')
 ap.add_argument('--quick', action='store_true', help='fewer epochs and bootstrap reps (a smoke test)')
 ap.add_argument('--skip', default='', help='comma-separated models to skip')
 ap.add_argument('--seed', type=int, default=1)
+ap.add_argument('--export-td', type=float, default=0, help='with --export: train the N-plus shape on TD(lambda) targets with this lambda (4 lagged rounds)')
+ap.add_argument('--check-net', default='', help='weights JSON: compare its probability on each Corp board with the one valueNet/net.ts appended in play (collect.ts NETCHECK=1)')
 ap.add_argument('--export', default='', help='fit M-eval and N-plus on every game (inner split for stopping and temperature) and write the weights JSON here; no scoring')
 args = ap.parse_args()
 OUT = args.out or args.data
@@ -96,6 +98,7 @@ X = {
     'M0': np.column_stack([prof, kind]),
     'M-score': np.column_stack([score_x, score_x ** 2 / 10, score_x[:, 2] * score_x[:, 3] / 10, turn / 10, (turn / 10) ** 2]),
     'M-eval': np.column_stack([ev_x, prof, kind]),
+    'M-eval-bare': np.column_stack([ev_x, kind]),
     'N-pure': np.column_stack([enc, prof, kind]),
     'N-plus': np.column_stack([enc, prof, kind, ev_x, np.where(end[:, None], 0, parts) / 10]),
 }
@@ -119,13 +122,21 @@ def ll(p, y):
     return -(y * np.log(p) + (1 - y) * np.log(1 - p))
 
 
+ZCLIP = 8.0
+WDS = (1e-3, 1e-2, 3e-2, 1e-1)
+
+
 class Std:
+    """Standardizes on the training rows; an input nearly constant there keeps scale 1, and every value is clipped to
+    +-ZCLIP (a rare input seen once in training must not blow up on a test board). valueNet/net.ts does the same."""
+
     def __init__(self, x):
         self.m = x.mean(0)
-        self.s = x.std(0) + 1e-6
+        sd = x.std(0)
+        self.s = np.where(sd < 1e-3, 1.0, sd)
 
     def __call__(self, x):
-        return ((x - self.m) / self.s).astype(np.float32)
+        return np.clip((x - self.m) / self.s, -ZCLIP, ZCLIP).astype(np.float32)
 
 
 def fit_lr(x, y, wt, l2=1e-3, iters=60):
@@ -193,7 +204,7 @@ class MLP:
         return self.forward(x)[0] + off
 
 
-def fit_mlp(xtr, offtr, ytr, wtr, xva, offva, yva, wva, wds=(1e-4, 1e-3, 1e-2), epochs=40, patience=5, seed=0):
+def fit_mlp(xtr, offtr, ytr, wtr, xva, offva, yva, wva, wds=(1e-3, 1e-2, 3e-2, 1e-1), epochs=40, patience=5, seed=0):
     """Early stopping and weight decay on the inner validation split (by game). Returns (model, chosen wd, val loss)."""
     best = None
     epochs = 8 if args.quick else epochs
@@ -266,7 +277,7 @@ def run_fold(tr_games, te_games, models, curve=1.0, tag=''):
         info[name] = {'T': round(float(T), 3)}
 
     lrs = {}
-    for name in ('M0', 'M-score', 'M-eval'):
+    for name in ('M0', 'M-score', 'M-eval', 'M-eval-bare'):
         if name not in models:
             continue
         # Linear baselines: fit on inner train, temperature on inner val (the same hygiene as the nets)
@@ -284,7 +295,7 @@ def run_fold(tr_games, te_games, models, curve=1.0, tag=''):
             continue
         st = Std(X[name][mtr])
         off = zero if name == 'N-pure' else offM
-        wds = (1e-4, 1e-3, 1e-2) if name in ('N-pure', 'N-plus') or chosen_wd is None else (chosen_wd,)
+        wds = WDS if name in ('N-pure', 'N-plus') or chosen_wd is None else (chosen_wd,)
         net, wd, v = fit_mlp(st(X[name][mtr]), off['tr'], win[mtr], w[mtr], st(X[name][mva]), off['va'], win[mva], w[mva], wds=wds)
         if name == 'N-plus':
             chosen_wd = wd
@@ -436,6 +447,11 @@ def export(path):
     otr, ova = fM(X['M-eval'][mtr]).astype(np.float32), fM(X['M-eval'][mva]).astype(np.float32)
     st = Std(X['N-plus'][mtr])
     net, wd, v = fit_mlp(st(X['N-plus'][mtr]), otr, win[mtr], w[mtr], st(X['N-plus'][mva]), ova, win[mva], w[mva])
+    if args.export_td:
+        xtr = st(X['N-plus'][mtr])
+        for rnd in range(4):
+            ytd = td_targets(sig(net.logit(xtr, otr)), gid[mtr], order_in_game[mtr], win[mtr], args.export_td)
+            net, _, v = fit_mlp(xtr, otr, ytd, w[mtr], st(X['N-plus'][mva]), ova, win[mva], w[mva], wds=(wd,), seed=rnd + 1)
     T = temp_fit(net.logit(st(X['N-plus'][mva]), ova), win[mva], w[mva])
     out = {
         'side': args.side, 'names': ENC, 'T': float(T), 'wd': wd, 'val_logloss': float(v), 'games': G,
@@ -453,10 +469,27 @@ def export(path):
     log(f'exported {path}: wd {wd}, inner val log loss {v:.4f}, T {T:.3f}')
 
 
+def check_net(path):
+    W = json.load(open(path))
+    m, n = W['meval'], W['nplus']
+    zm = m['coef'][0] + np.clip((X['M-eval'] - np.array(m['mean'])) / np.array(m['sd']), -ZCLIP, ZCLIP) @ np.array(m['coef'][1:])
+    z = np.clip((X['N-plus'] - np.array(n['mean'])) / np.array(n['sd']), -ZCLIP, ZCLIP)
+    corr = np.maximum(0, z @ np.array(n['W1']) + np.array(n['b1'])) @ np.array(n['W2']) + n['b2']
+    p = sig((zm + corr) / W['T'])
+    got = np.array([r[3][11] if len(r[3]) > 11 else np.nan for r in rows])
+    d = np.abs(p - got)
+    log(f'net check: {np.isfinite(got).sum()} boards, max |diff| {np.nanmax(d):.2e}, mean {np.nanmean(d):.2e}, p mean {np.nanmean(got):.3f}')
+    worst = np.argsort(-np.nan_to_num(d))[:5]
+    for i in worst:
+        log(f'  board {i} {rows[i][3][0]} T{rows[i][3][1]}: python {p[i]:.4f} vs play {got[i]:.4f}')
+
+
 def main():
+    if args.check_net:
+        return check_net(args.check_net)
     if args.export:
         return export(args.export)
-    models = [m for m in ('M0', 'M-score', 'M-eval', 'N-pure', 'N-plus', 'Trees', 'Critic-now', 'Critic-future', 'TD') if m not in SKIP]
+    models = [m for m in ('M0', 'M-score', 'M-eval', 'M-eval-bare', 'N-pure', 'N-plus', 'Trees', 'Critic-now', 'Critic-future', 'TD') if m not in SKIP]
     report, lines = {}, ['# Step 2 feasibility, stage A read', f'Side: {args.side}. {G} games, {len(rows)} boards ({"/".join(KINDS)}). Win rate for the side {np.average(win, weights=w):.3f}.']
     # ---- 5 folds by game
     perm = RNG.permutation(G)
@@ -537,7 +570,7 @@ def main():
     if 'M-eval' in models and 'N-plus' in models:
         cd, rd = np.unique(corp_deck), np.unique(runner_deck)
         rc, rr = RNG.permutation(cd), RNG.permutation(rd)
-        dmodels = [m for m in ('M0', 'M-eval', 'N-pure', 'N-plus') if m in models]
+        dmodels = [m for m in ('M0', 'M-eval', 'M-eval-bare', 'N-pure', 'N-plus', 'TD') if m in models]
         oofd = {m: (np.zeros(len(rows)), np.zeros(len(rows))) for m in dmodels}
         scored = np.zeros(len(rows), bool)
         for k in range(5):

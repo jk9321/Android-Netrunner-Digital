@@ -51,6 +51,18 @@ const MAX_MS = Number(process.env.MAX_MS ?? Infinity);
 const LIMIT = Number(process.env.LIMIT ?? Infinity);
 const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const OUT_DIR = process.env.OUT_DIR ?? '';
+const NETCHECK = !!process.env.NETCHECK;
+function netRead(t: Loaded, board: GameState, knownIds: string[], kind: 0 | 1): number {
+  const { pricing: Pr, planner: PL, hv } = t;
+  return Pr.agentDecision('corp', () => {
+    const view: GameState = PL.corpDecisionView(board);
+    return hv.inDecision(view, 'corp', () =>
+      Pr.withPricing({ known: { ...Pr.pricing().known, corp: Pr.valueSet(view.corp.hq.map((c: any) => c.instanceId).filter((id: string) => knownIds.includes(id))) } }, () =>
+        Pr.withPricing({ frozen: true, decisionSeed: PL.decisionSeedFor(board, 'corp') }, () => t.net.netCorpWin(view, kind)),
+      ),
+    );
+  });
+}
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
 const now = () => performance.now();
@@ -107,13 +119,14 @@ async function load(dir: string): Promise<Loaded> {
   const names = [
     'ai/index.ts', 'ai/playout.ts', 'core/index.ts', 'data/decks.ts', 'ai/handValues.ts', 'ai/effectValues.ts', 'ai/valueModel.ts', 'ai/iceValues.ts', 'ai/runner/runLine.ts',
     'ai/evaluate.ts', 'ai/hiddenPool.ts', 'ai/runnerReply.ts', 'ai/turnPlanner.ts', 'ai/pricing.ts', 'ai/runs.ts', 'ai/synergyTags.ts', 'core/engine/helpers.ts',
+    ...(NETCHECK ? ['ai/valueNet/net.ts'] : []),
   ];
   const mods: any[] = [];
   // One at a time: vite-node never settles concurrent imports of one circular graph
   for (const p of names) mods.push(await m(p));
-  const [ai, po, core, decks, hv, ev, vm, iv, runLine, evaluate, hidden, reply, planner, pricing, runs, syn, helpers] = mods;
+  const [ai, po, core, decks, hv, ev, vm, iv, runLine, evaluate, hidden, reply, planner, pricing, runs, syn, helpers, net] = mods;
   return {
-    ai, po, core, decks, hv, evaluate, hidden, reply, planner, pricing, runs, syn, helpers,
+    ai, po, core, decks, hv, evaluate, hidden, reply, planner, pricing, runs, syn, helpers, net,
     clear: () => {
       hv.clearHandCaches();
       ev.clearDamageThreats();
@@ -163,7 +176,11 @@ function playDeal(t: Loaded, d: Deal, collect: boolean) {
     if (!enc || board.winner) return;
     const t0 = now();
     try {
-      boards.push(enc.board(kind, board, known.corp.ids, known.runner.ids, agents.runner.memory));
+      const row = enc.board(kind, board, known.corp.ids, known.runner.ids, agents.runner.memory);
+      // NETCHECK=1 (a stage B check): the frozen net's probability on the Corp boards, read by valueNet/net.ts in A0's frame,
+      // appended to the row; train.py --check-net compares it with the fit applied to the row's stored inputs
+      if (NETCHECK && (kind === 'C1' || kind === 'C2')) row.push(netRead(t, board, known.corp.ids, kind === 'C1' ? 1 : 0));
+      boards.push(row);
     } catch (e) {
       enc.errors.push(`${kind} T${board.turnNumber}: ${(e as Error).message.slice(0, 160)}`);
     }

@@ -18,7 +18,7 @@
 import type { CardInstance, GameState } from '../../core';
 
 export type Loaded = {
-  ai: any; po: any; core: any; decks: any; hv: any; evaluate: any; hidden: any; reply: any; planner: any; pricing: any; runs: any; syn: any; helpers: any;
+  ai: any; po: any; core: any; decks: any; hv: any; evaluate: any; hidden: any; reply: any; planner: any; pricing: any; runs: any; syn: any; helpers: any; net?: any;
   clear: () => void;
 };
 type Side = 'corp' | 'runner';

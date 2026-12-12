@@ -46,6 +46,8 @@ function encoderOf(state: GameState): Encoder {
 }
 const profiles = new WeakMap<Encoder, number[]>();
 
+/** train.py Std: standardized inputs clipped to +-8. */
+const clipZ = (z: number) => Math.max(-8, Math.min(8, z));
 const sig = (z: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
 
 /** Net-timing tally (ms and reads), for the fire count and keeps. */
@@ -81,9 +83,9 @@ export function netCorpWin(s: GameState, kind: 0 | 1, leafTotal?: number): numbe
 /** The frozen fit on its two input rows: M-eval's linear logit plus N-plus's correction, temperature-scaled. `w`: other weights (a check). */
 export function netForward(xm: number[], xn: number[], w: Weights = W): number {
   let zm = w.meval.coef[0];
-  for (let i = 0; i < xm.length; i++) zm += w.meval.coef[i + 1] * ((xm[i] - w.meval.mean[i]) / w.meval.sd[i]);
+  for (let i = 0; i < xm.length; i++) zm += w.meval.coef[i + 1] * clipZ((xm[i] - w.meval.mean[i]) / w.meval.sd[i]);
   const N = w.nplus;
-  const z = xn.map((x, i) => (x - N.mean[i]) / N.sd[i]);
+  const z = xn.map((x, i) => clipZ((x - N.mean[i]) / N.sd[i]));
   let corr = N.b2;
   for (let j = 0; j < N.b1.length; j++) {
     let h = N.b1[j];
