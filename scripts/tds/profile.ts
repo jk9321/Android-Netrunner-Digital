@@ -4,7 +4,8 @@
  * card:step row (only the outermost call of that card, so nested chain answers count once), split by context: 'root'
  * (a real decision's answer, not frozen) or 'look' (frozen look-ahead), and the decision's side.
  *
- *   PAIRS=corpId:runnerId,... [GAMES=1] [SEED_BASE=1000] [MAX_STEPS=6000] npx vite-node scripts/tds/profile.ts
+ * EXP=resolved also times each followed step of corp/candidates.ts resolved (does its answer move what the order reads).
+ *   POOL=std [SHARD=k/n] (every pairing, one deal) or PAIRS=corpId:runnerId,... [GAMES=1] [SEED_BASE=1000] [MAX_STEPS=6000] npx vite-node scripts/tds/profile.ts
  * Seeds follow scripts/levelup-sweep/counts.ts (STANDARD_POOL_DECKS pairing order).
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -12,6 +13,9 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path';
 import type { DeckList } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { readArgs } from '../untangle/trees';
+
+readArgs();
 
 const env = process.env;
 const PAIRS = (env.PAIRS ?? '').split(',').filter(Boolean).map(p => p.split(':'));
@@ -19,7 +23,7 @@ const GAMES = Number(env.GAMES ?? 1);
 const SEED_BASE = Number(env.SEED_BASE ?? 1000);
 const MAX_STEPS = Number(env.MAX_STEPS ?? 6000);
 const SRC = env.SRC ?? 'src';
-const root = resolve(env.TROOT ?? 'node_modules/.cache/tds', env.TAG ?? '0');
+const root = resolve(env.TROOT ?? 'node_modules/.cache/tds', env.TAG ?? (env.SHARD ?? '0').replace('/', '-'));
 const now = () => performance.now();
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const G = '(globalThis as any)';
@@ -143,6 +147,12 @@ function deals(): Deal[] {
   const corps = STANDARD_POOL_DECKS.filter(d => d.side === 'corp');
   const runners = STANDARD_POOL_DECKS.filter(d => d.side === 'runner');
   const list: Deal[] = [];
+  // POOL=std (ai-script, SHARD=k/n): every pairing, one deal each, this shard's share
+  if (env.POOL === 'std') {
+    const [k, n] = (env.SHARD ?? '0/1').split('/').map(Number);
+    corps.forEach((c, ci) => runners.forEach((r, ri) => list.push({ seed: SEED_BASE + (ci * runners.length + ri) * 10 + 1, c, r })));
+    return list.filter((_, i) => i % n === k);
+  }
   for (const [cid, rid] of PAIRS) {
     const ci = corps.findIndex(d => d.id === cid);
     const ri = runners.findIndex(d => d.id === rid);
