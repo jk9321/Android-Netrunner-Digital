@@ -188,14 +188,14 @@ async function main() {
   // A sink in each tree (installTop: each tree has its own pricing module); no decision reads it
   for (const n of ['base', 'tip'] as const) T[n].sink = T[n].diag.installDiagnostics();
   out({ kind: 'start', shard, shards, base: BASE, tip: TIP || 'checkout', pools: POOLS, games: GAMES, loadS: Math.round((Date.now() - started) / 1000) });
-  let i = 0;
   for (const [k, d] of deals().entries()) {
     if (k % shards !== shard) continue;
     if ((Date.now() - started) / 60000 > MAX_MIN) {
       out({ kind: 'cut', pool: d.pool, seed: d.seed });
       continue;
     }
-    const order: ('base' | 'tip')[] = i++ % 2 === 0 ? ['base', 'tip'] : ['tip', 'base'];
+    // By deal, not by a shard's count (a shard often holds one deal): half the deals play base first
+    const order: ('base' | 'tip')[] = (k >> 1) % 2 === 0 ? ['base', 'tip'] : ['tip', 'base'];
     const rec: Record<string, unknown> = { kind: 'deal', pool: d.pool, seed: d.seed, corpDeck: d.c.id, runnerDeck: d.r.id, first: order[0] };
     try {
       for (const n of order) rec[n] = playDeal(T[n], d);

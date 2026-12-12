@@ -81,5 +81,14 @@ for (const k of ['base', 'tip']) {
 }
 const ms = deals.map(d => perDec(d.tip, 'corp') / perDec(d.base, 'corp')).sort((a, b) => a - b);
 lines.push(`Corp ms/decision ratio per deal: median ${ms[Math.floor(ms.length / 2)]?.toFixed(2)}, quartiles ${ms[Math.floor(ms.length / 4)]?.toFixed(2)} - ${ms[Math.floor((3 * ms.length) / 4)]?.toFixed(2)}`);
+for (const f of ['base', 'tip']) {
+  const ds = deals.filter(d => d.first === f);
+  const r = ds.reduce((a, d) => a + both(d.tip), 0) / ds.reduce((a, d) => a + both(d.base), 0);
+  lines.push(`${f} first: ${ds.length} deals, game ms today / Dec 10 ${r.toFixed(3)}`);
+}
+const lr = deals.map(d => Math.log(both(d.tip) / both(d.base)));
+const m = lr.reduce((a, b) => a + b, 0) / lr.length;
+const sd = Math.sqrt(lr.reduce((a, b) => a + (b - m) ** 2, 0) / (lr.length - 1));
+lines.push(`per-deal geometric mean of game ms today / Dec 10: ${Math.exp(m).toFixed(3)} (SE of log ${(sd / Math.sqrt(lr.length)).toFixed(3)})`);
 console.log(lines.join('\n'));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ deals: deals.length, res }, null, 1));
