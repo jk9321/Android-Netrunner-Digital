@@ -1447,6 +1447,10 @@ export function detectTableFx(
 
       if (selfInflicted) {
         from = null;
+      } else if (sourceId && sourceId === next.corp.identity.instanceId) {
+        from = 'corp-identity';
+      } else if (sourceId && sourceId === next.runner.identity.instanceId) {
+        from = 'runner-identity';
       } else if (sourceId && sourceCorp) {
         from = `card:${sourceId}`;
         fallbackFrom = `server:${sourceCorp.serverId}`;
@@ -1477,6 +1481,12 @@ export function detectTableFx(
         fallbackFrom = 'server:hq';
       }
 
+      const sourceStrikesFromItself =
+        !!sourceId &&
+        (from === `card:${sourceId}` ||
+          (from === 'corp-identity' && sourceId === next.corp.identity.instanceId) ||
+          (from === 'runner-identity' && sourceId === next.runner.identity.instanceId) ||
+          (from === 'centerline' && (sourceScored || playedIds.has(sourceId))));
       damageHit = {
         damageType: damageSignals.some(sg => sg.damageType === 'core') || coreDelta > 0
           ? 'core'
@@ -1485,7 +1495,8 @@ export function detectTableFx(
             : 'net',
         from,
         fallbackFrom,
-        sourceCode: damageSignals.find(sg => sg.sourceCode)?.sourceCode ?? null,
+        // The source's art only where the strike starts at that very card (else a plain frame, never the wrong face)
+        sourceCode: sourceStrikesFromItself ? (damageSignals.find(sg => sg.sourceId === sourceId)?.sourceCode ?? null) : null,
         to: 'hand-runner',
         amount: Math.max(1, damageDealt),
         lost: [],

@@ -1298,6 +1298,13 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sSrcScore.runner.grip.pop();
     expect(detectTableFx(s0, sSrcScore, 'corp').damageHit).toMatchObject({ from: 'centerline', fallbackFrom: 'score-corp' });
 
+    // 8b. A Corp identity named as the source strikes from the identity, with its own art (Bangun)
+    const sIdSrc = cloneState(s0);
+    const corpId = sIdSrc.corp.identity;
+    emitSignal(sIdSrc, { type: 'damage', damageType: 'meat', amount: 1, byCorp: true, sourceId: corpId.instanceId, sourceCode: corpId.cardCode });
+    sIdSrc.runner.grip.pop();
+    expect(detectTableFx(s0, sIdSrc, 'corp').damageHit).toMatchObject({ damageType: 'meat', from: 'corp-identity', sourceCode: corpId.cardCode });
+
     // 9. Runner self-damage (byCorp false): no strike, only the break (Jeff 12-11)
     const sSelfBase = cloneState(s0);
     sSelfBase.pendingPrompts = [{ id: 'p-x', kind: 'discard', side: 'runner', message: 'x', count: 1 } as never];
