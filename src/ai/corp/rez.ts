@@ -251,6 +251,7 @@ export const STOPPER_POLICY: StopStep[] = [
   { cost: 'counter', priced: false, fires: (state, use, importance) => importance >= STOP_IMPORTANCE && counterStopFires(state, use.stopper.effect) },
   { cost: 'removeTag', priced: false, fires: (_state, use, importance) => importance >= SELF_TRASH_IMPORTANCE && use.stopper.effect.kind === 'endRun' },
   { cost: 'trashSelf', priced: true },
+  { cost: 'removeSelf', priced: true },
 ];
 
 /**
@@ -266,7 +267,7 @@ const archivesAgenda = (state: GameState): boolean => [...state.corp.archives.fa
 function counterStopFires(state: GameState, effect: StopperEffect): boolean {
   if (effect.kind === 'endRun') return true;
   if (effect.kind === 'protectedTitles') return !!perfectRecallTarget(state);
-  return effect.to === 'archives' && !archivesAgenda(state) && state.activeRun?.server !== 'archives';
+  return effect.kind === 'redirect' && effect.to === 'archives' && !archivesAgenda(state) && state.activeRun?.server !== 'archives';
 }
 
 /** The legal uses of cards with a stopper entry on this board, with their entries. */
@@ -350,7 +351,7 @@ function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: num
   if (!after) return { gain: -Infinity, value: -Infinity };
   const at = stakeServer(state.activeRun!);
   if (!at || !state.corp.servers[at]) return { gain: 0, value: -Infinity };
-  if (gate && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at)) return { gain: 0, value: -Infinity };
+  if (gate && use.stopper.effect.kind === 'endRun' && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at)) return { gain: 0, value: -Infinity };
   const letIn = letInValue(state)!;
   const going = use.stopper.effect.kind !== 'endRun' ? letInValue(after) : undefined;
   const value = (going ?? evaluate(next(after), 'corp')) - stopCost(use);

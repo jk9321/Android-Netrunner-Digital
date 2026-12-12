@@ -464,6 +464,7 @@ export interface StopperFacts {
 export type StopperCost =
   | { kind: 'counter'; counter: 'power' | 'agenda'; n: number } // a hosted counter (The Red Room, Perfect Recall, Proprionegation)
   | { kind: 'trashSelf' } // the card itself (Event Horizon)
+  | { kind: 'removeSelf' } // the card itself, removed from the game (Spin Doctor)
   | { kind: 'trashBioroid'; n: number } // rezzed bioroids in the root of or protecting the attacked server (LEO Construction)
   | { kind: 'removeTag'; n: number } // the Runner's tags (B-1001)
   | { kind: 'creditsAndHq'; credits: number; hqCards: number }; // credits paid and cards trashed from HQ (Anoetic Void)
@@ -472,7 +473,8 @@ export type StopperCost =
 export type StopperEffect =
   | { kind: 'endRun' }
   | { kind: 'redirect'; to: 'archives' | 'hq' } // the Runner moves to the outermost position of that server (Proprionegation)
-  | { kind: 'protectedTitles' }; // the Runner cannot steal or trash copies of a revealed card this run (Perfect Recall)
+  | { kind: 'protectedTitles' } // the Runner cannot steal or trash copies of a revealed card this run (Perfect Recall)
+  | { kind: 'shuffleArchives'; n: number }; // up to n Archives cards shuffled into R&D before the breach (Spin Doctor)
 
 /** F119: one effect of a tag use (TagUse.does, TagUse.without). Facts only, never a price: each kind is priced by its
  * owner where it is read. Today's readers (F119, a translation at today's prices): `trashRig` in Retribution's hand
