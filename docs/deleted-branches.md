@@ -119,3 +119,9 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 | ai-untangle-umirror-arm4 | 4dfe7fbd0909ef3d600beb2769b9f45123681366 | 2026-12-01 | U-M split measurement arm |
 | ai-untangle-umirror-arm5 | 355e162bfc721f842137fde28f1e35fc96bcec14 | 2026-12-01 | U-M split measurement arm |
 | ai-corp-f201-f202-base | c1be3568563e429a06013a9e11d50873af89c617 | 2026-12-04 | F201/F202 measurement base (beta + the corp-losses deck change only); the work merged to beta |
+
+## Parked, not deleted
+
+| Branch | Tip SHA | Parked | Why it stays |
+|---|---|---|---|
+| ai-corp-wide-root | c4d01b5feb83954662bfaed6565dbeb94e00aca7 | 2026-12-12 | Level-up 4a root widening (Corp K=8): no gain (-0.1 ± 1.2 at equal work, -0.8 ± 1.2 at +18%); per-side candidates structure and lockstep TIP_K kept for a re-test once the reply is cheaper. Results: netrunner-ai/levelup-step1/wide-root/results.md. Can go with the next one-time delete list (tag archive/ first). |

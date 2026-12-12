@@ -14,6 +14,7 @@
  *
  *   ARGS="BASE=<full sha> POOL=standard DEALS=1 MAX_STEPS=300" npx vite-node scripts/fixes/f241/lockstep.ts
  *   SHARD=0/256 npx vite-node scripts/fixes/f241/lockstep.ts -- BASE=<full sha> TIP=<full sha> POOL=batch,nrdb,human,standard
+ * An arm on the tip tree alone: TIP_POLICY=top<k>+<extra> (the Corp's reply budget), so one SHA serves as parent and tip.
  * Summed by scripts/fixes/f241/lockstep-sum.mjs.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -137,6 +138,10 @@ async function main() {
     const t = await loadTree(n, dirs[n]);
     T[n] = { ...t, po: await import(/* @vite-ignore */ join(dirs[n], 'src/ai/playout.ts')) };
   }
+  // A measurement arm on the tip tree alone: TIP_POLICY=top<k>+<extra>, the Corp's reply budget (as scripts/reply-env.ts sets it in a batch)
+  const policy = /^top(\d+)\+(\d+)$/.exec(process.env.TIP_POLICY ?? '');
+  if (process.env.TIP_POLICY && !policy) throw new Error(`TIP_POLICY=${process.env.TIP_POLICY}: top<k>+<extra>`);
+  if (policy) (await import(/* @vite-ignore */ join(dirs.tip, 'src/ai/runnerReply.ts'))).REPLY.top = { k: Number(policy[1]), extra: Number(policy[2]) };
   const sources: { pool: string; seed: number; corpDeck?: string; runnerDeck?: string; file?: string }[] = [];
   for (const { pool, d } of dealsOf(POOLS.filter(p => p !== 'human' && p !== 'standard'), DEALS)) sources.push({ pool, seed: d.seed, corpDeck: d.corpDeck, runnerDeck: d.runnerDeck });
   if (POOLS.includes('standard'))
