@@ -159,7 +159,7 @@ export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp):
 /** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
 export function decisionBudget(): ReplyBudget {
   const p = REPLY.top;
-  return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
+  return withStage0(p && !thinking() ? topBudget(p.k, p.extra) : replyBudget());
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */
@@ -577,4 +577,69 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
   note(d => d.onReplySamples?.(values, side.mover === 'runner' ? 'corp' : 'runner'));
   // Divided by the finished samples (every one of range.count when nothing stopped)
   return { mean: total / values.length, values, work, ...(stopped ? { stopped } : {}) };
+}
+
+/**
+ * Tree search stage 0's arms (netrunner-ai/tree-search/stage0-brief.md): what a Corp look-ahead decision spends its
+ * longer think on. S: more of today's samples. The others come in later commits of the branch.
+ */
+export type Stage0Arm = 'S' | 'W' | 'T' | 'O' | 'O0' | 'D';
+
+/**
+ * Tree search stage 0's switches (batch-only; they die with the branch ai-tree-stage0, which never merges): `mult`, a
+ * Corp look-ahead decision's work target as a multiple of W0, today's look-ahead on its board (stage0Budget); 1 is
+ * today. `arm`: what the work beyond W0 buys. Set by scripts/reply-env.ts (STAGE0_MULT, STAGE0_ARM); play keeps 1.
+ */
+export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm };
+
+/**
+ * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
+ * stage0Budget, those whose phase 1 finished (`measured`) and the sum of their W0, the phase 2 samples, the decisions
+ * that reached their target, and the decisions whose phase 1 the scaled cap stopped.
+ */
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0 };
+
+/** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
+const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
+
+/**
+ * Stage 0's work-target budget (`mult` > 1). Phase 1 is `today`, the decision's own budget (decisionBudget: today's
+ * lines, schedule and reply), played until it is done; the meter then reads W0. Phase 2 plays one more sample at a
+ * time on the first line with the fewest (levelled, sample-major as replyBudget), each from its next deal, until the
+ * decision's meter reaches `mult` x W0: the meter counts from the decision's start, so the lines' playouts and phase
+ * 1 are in the total and every arm spends the same on a decision. The cap is today's scaled by `mult`. Pickable: the
+ * lines that reached phase 1's top level (with top 3 + 3, every line once phase 2 has levelled them to 4; before
+ * that, the same top lines as today); while phase 1 is unfinished (capped), today's rule.
+ */
+export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.workCap.corp): ReplyBudget {
+  let w0: number | null = null;
+  let level = 0;
+  let reached = false;
+  stage0Stats.decisions++;
+  return {
+    next: (lines, spent, open, meter) => {
+      if (w0 === null) {
+        const asks = today.next(lines, spent, open, meter);
+        if (asks || open) return asks;
+        w0 = meter;
+        level = lines.reduce((m, l) => Math.max(m, l.n), 0);
+        stage0Stats.measured++;
+        stage0Stats.w0 += w0;
+      }
+      if (!lines.length || meter >= mult * w0) {
+        if (!reached && lines.length) stage0Stats.reached++;
+        reached = true;
+        return null;
+      }
+      const low = lines.reduce((m, l) => Math.min(m, l.n), Infinity);
+      stage0Stats.phase2++;
+      return [{ line: lines.findIndex(l => l.n === low), from: low, count: 1 }];
+    },
+    over: meter => {
+      const over = overWorkCap('corp', meter, mult * cap);
+      if (over && w0 === null) stage0Stats.phase1Capped++;
+      return over;
+    },
+    pickable: lines => (w0 === null ? (today.pickable?.(lines) ?? null) : lines.flatMap((l, i) => (l.n >= level ? [i] : []))),
+  };
 }

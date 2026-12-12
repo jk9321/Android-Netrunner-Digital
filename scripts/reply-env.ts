@@ -6,7 +6,10 @@
  * Runner's look-ahead has no reply samples, so only the Corp's play changes. Play keeps REPLY's defaults. The workflow refuses these labels on any other script, so a switch is never set and silently
  * not read.
  */
-import { REPLY } from '../src/ai/runnerReply';
+import { REPLY, STAGE0, type Stage0Arm } from '../src/ai/runnerReply';
+
+/** Tree search stage 0's arms built so far on this branch (runnerReply.ts STAGE0; the rest refuse until their commit). */
+const STAGE0_ARMS: readonly Stage0Arm[] = ['S'];
 
 /** Sets REPLY from the environment; returns what it set ('' for nothing), also printed to stderr once. */
 export function applyReplyEnv(env: NodeJS.ProcessEnv = process.env): string {
@@ -24,6 +27,18 @@ export function applyReplyEnv(env: NodeJS.ProcessEnv = process.env): string {
     if (env.REPLY_SAMPLES) throw new Error('REPLY_POLICY and REPLY_SAMPLES together: the policy sets its own samples');
     REPLY.top = { k: Number(m[1]), extra: Number(m[2]) };
     set.push(`policy=${env.REPLY_POLICY}`);
+  }
+  // Tree search stage 0 (branch ai-tree-stage0 only; dies with it): STAGE0_MULT=n, the work target as a multiple of
+  // today's look-ahead; STAGE0_ARM=x, what it buys (S by default)
+  if (env.STAGE0_MULT || env.STAGE0_ARM) {
+    const n = Number(env.STAGE0_MULT || 1);
+    if (!Number.isInteger(n) || n < 1) throw new Error(`STAGE0_MULT=${env.STAGE0_MULT}: a whole number, 1 or more`);
+    const arm = (env.STAGE0_ARM || 'S') as Stage0Arm;
+    if (!STAGE0_ARMS.includes(arm)) throw new Error(`STAGE0_ARM=${env.STAGE0_ARM}: one of ${STAGE0_ARMS.join(', ')} on this tree`);
+    if (env.REPLY_SAMPLES || env.REPLY_POLICY) throw new Error('STAGE0_* with REPLY_SAMPLES or REPLY_POLICY: stage 0 keeps today\'s schedule as its phase 1');
+    STAGE0.mult = n;
+    STAGE0.arm = arm;
+    set.push(`mult=${n} arm=${arm}`);
   }
   const said = set.join(' ');
   if (said) console.error(`reply switches: ${said}`);
