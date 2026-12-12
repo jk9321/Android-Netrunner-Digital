@@ -467,6 +467,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30053': {
     synergy: { gives: { draw: 1 } },
     value: { keep: 2, econ: 1.5, draws: 2 },
+    // "Remove this asset from the game: Shuffle up to 2 cards from Archives into R&D": a paid ability, so usable in the
+    // approach window before an Archives breach (6.9.4e); fired there by corp/rez.ts STOPPER_POLICY, priced by stopGain
+    stopper: { cost: { kind: 'removeSelf' }, effect: { kind: 'shuffleArchives', n: 2 }, where: 'any' },
     // Draw 2 when rezzed; later 2 cards back from Archives
     corp: (_state, _code, { cost, card }) => {
       const keep = 2 * card + 0.5 - cost;
