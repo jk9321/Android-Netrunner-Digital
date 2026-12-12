@@ -1,7 +1,8 @@
-import { CardInstance, GameState, RdKnownCard, activePrompt, cardDef, createRng, getCardDefinition, nextFloat, shuffleInPlace } from '../core';
+import { CardInstance, GameState, RdKnownCard, SideCode, activePrompt, cardDef, createRng, getCardDefinition, nextFloat, shuffleInPlace } from '../core';
 import { certainInArchives, certainInHand, dealTripwire, hiddenFromRunner, isAdvanceable, runnerRootKinds } from '../core/engine/helpers';
 import { certainRdMarks, knownToCorpInRd, runnerRdMarksForCorp } from '../core/engine/rdKnowledge';
 import type { RunnerMemory } from './runs';
+import type { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
@@ -70,8 +71,10 @@ export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; s
 /**
  * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
  * outside the reply (playLine's run worth), which planTurn adds once to the samples' mean; `sum` and `values` leave it out.
+ * `leaf`: the line's end board by its leaf, without the reply or the bonus (turnPlanner.ts replyRounds: read on the first
+ * ask and kept; a policy that never asks it costs nothing).
  */
-export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number }
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number; leaf?: () => number }
 
 /** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
 export interface ReplyAsk { line: number; from: number; count: number }
@@ -462,16 +465,65 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
   return loss;
 }
 
+/**
+ * The parts of a sampled reply that depend on whose decision it is (replySampled; one sampler for both sides, so the
+ * level-up tree reuses it). `mover`: the side whose turn the sample plays (the deciding side's opponent). `deal`: sample
+ * k's board from the line's end, the deciding side's guess of what it can't see (the common deal: the same k is the same
+ * deal for every line of a decision). `players`: the AIs that play the sample (planner off). `watch`: read before the
+ * sample, told every board it steps to, and asked at its end for a term taken off the sample's value (the Corp's open
+ * agenda loss, read only when no game ended); not asked for a stopped sample. `rootBoard`: the reply root's board without its points term, read once,
+ * only when a sample ends the game; `endWorth`: that game end priced for the deciding side on the point clock.
+ */
+export interface ReplySide {
+  mover: SideCode;
+  deal(end: GameState, k: number, redeal?: ReadonlySet<string>): GameState;
+  players(): { corp: Agent; runner: Agent };
+  watch?(start: GameState): { saw(s: GameState): void; done(last: GameState): () => number };
+  rootBoard(end: GameState, leaf: (state: GameState) => number): number;
+  endWorth(winner: SideCode, rootBoard: number): number;
+}
+
+/**
+ * The Corp's sampled Runner reply (plan.runnerReply): the Runner's next turn on the Corp's guess (guessHidden), played by
+ * the rule Corp and the rule Runner; agendas left in an open remote the sample didn't run are counted as stolen
+ * (openAgendaLoss); a game end is sampledEndWorth from the root's board.
+ */
+export const CORP_REPLY: ReplySide = {
+  mover: 'runner',
+  deal: (end, k, redeal) => guessHidden(end, k, redeal),
+  players: () => ({ corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: false }) }),
+  watch: start => {
+    const naked = nakedAgendaRemotes(start);
+    const nakedAgendas = naked.flatMap(id => start.corp.servers[id].root.filter(c => cardDef(c).type_code === 'agenda').map(c => c.instanceId));
+    const ran = new Set<string>();
+    return {
+      saw: s => {
+        if (s.activeRun) ran.add(s.activeRun.server);
+      },
+      done: last => {
+        tally('reply', 'nakedAgendaTurns', naked.length);
+        tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
+        // Only agendas in remotes the Runner didn't run: one it ran and was stopped from (The Red Room, LEO) survived the run
+        const unrun = naked.filter(id => !ran.has(id)).flatMap(id => last.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
+        return () => openAgendaLoss(last, nakedAgendas.filter(id => unrun.includes(id)));
+      },
+    };
+  },
+  rootBoard: (end, leaf) => leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end),
+  endWorth: sampledEndWorth,
+};
+
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
 export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
   return replySampled(end, leaf, { range, redeal }).mean;
 }
 
 /**
- * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
- * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values.
+ * The opponent's next turn played from the end of the deciding side's turn (`side`'s parts; the Corp's Runner reply by
+ * default), `call.range`'s samples (default: from 0, REPLY.samples a line, THINK.samples under plan.oracle.think, read at
+ * call time), each scored by `leaf`: their mean and values.
  */
-export function replySampled(end: GameState, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+export function replySampled(end: GameState, leaf: (state: GameState) => number, call: ReplyCall = {}, side: ReplySide = CORP_REPLY): ReplyResult {
   const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
   let work = 0;
@@ -486,15 +538,9 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
         stopped = true;
         break;
       }
-      const gr = new GameRunner(
-        guessHidden(end, k, call.redeal),
-        { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: false }) },
-        true,
-      );
-      let runnerTurn = false;
-      const naked = nakedAgendaRemotes(gr.state);
-      const nakedAgendas = naked.flatMap(id => gr.state.corp.servers[id].root.filter(c => cardDef(c).type_code === 'agenda').map(c => c.instanceId));
-      const ran = new Set<string>();
+      const gr = new GameRunner(side.deal(end, k, call.redeal), side.players(), true);
+      let moved = false;
+      const watch = side.watch?.(gr.state);
       try {
         for (let i = 0; i < REPLY.maxSteps && !gr.state.winner; i++) {
           work++;
@@ -505,9 +551,9 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
           }
           if (!stepped) break;
           const s = gr.state;
-          if (s.activeRun) ran.add(s.activeRun.server);
-          if (s.activePlayer === 'runner') runnerTurn = true;
-          else if (runnerTurn && !s.activeRun) break;
+          watch?.saw(s);
+          if (s.activePlayer === side.mover) moved = true;
+          else if (moved && !s.activeRun) break;
         }
       } catch (e) {
         // A reply that breaks the engine is scored where it stopped
@@ -515,25 +561,20 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       }
       // A stopped sample has no value, and its tallies are left out
       if (stopped) break;
-      tally('reply', 'nakedAgendaTurns', naked.length);
-      tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
-      // Only agendas in remotes the Runner didn't run: one it ran and was stopped from (The Red Room, LEO) survived the run
-      const unrun = naked.filter(id => !ran.has(id)).flatMap(id => gr.state.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
+      const less = watch?.done(gr.state);
       // A game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
       const winner = sampleWinner(last, end);
-      if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
-      const value = winner
-        ? sampledEndWorth(winner, rootBoard!)
-        : leaf(last) - openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
+      if (winner) rootBoard ??= side.rootBoard(end, leaf);
+      const value = winner ? side.endWorth(winner, rootBoard!) : leaf(last) - (less?.() ?? 0);
       values.push(value);
       total += value;
     }
   } finally {
     undoReply();
   }
-  note(d => d.onReplySamples?.(values));
+  note(d => d.onReplySamples?.(values, side.mover === 'runner' ? 'corp' : 'runner'));
   // Divided by the finished samples (every one of range.count when nothing stopped)
   return { mean: total / values.length, values, work, ...(stopped ? { stopped } : {}) };
 }
