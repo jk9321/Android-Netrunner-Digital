@@ -4,7 +4,7 @@ import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
-import { answerPrompt, simulate } from '../prompts';
+import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain } from './lines';
@@ -69,16 +69,35 @@ const cardIdOf = (a: GameAction): string | undefined => ('cardInstanceId' in a ?
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean; faceUp?: boolean; trashFirst?: string[] };
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
+/** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
+const RESOLVE_STEPS = 3;
+
 /** The board after the Corp's move with its own prompts answered (Predictive Planogram, Seamless Launch), or null. */
 function resolved(state: GameState, action: GameAction): GameState | null {
   let after = simulate(state, action);
-  // As the old playScore did: the Corp's own prompts followed a few steps (carried number: three, registry)
-  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) {
+  for (let i = 0; after && i < RESOLVE_STEPS && activePrompt(after)?.side === 'corp'; i++) {
+    // The last step is not answered when it is a pick that only opens the picked card's install question (Top-Down
+    // Solutions' and Humanoid Resources' second pick): its install falls past the three steps, and the pick alone
+    // leaves the card in HQ, so no answer moves what the order reads (play value, credits, clicks)
+    if (i === RESOLVE_STEPS - 1 && opensInstallOnly(after)) break;
     const next = simulate(after, answerPrompt(after, 'corp'));
     if (!next) break;
     after = next;
   }
   return after;
+}
+
+/**
+ * Whether `board`'s Corp prompt is a card pick whose answer only asks where to install the picked card (askCorpInstall:
+ * the same source's install question naming that card), read on its first answer that names a card.
+ */
+function opensInstallOnly(board: GameState): boolean {
+  const p = activePrompt(board);
+  if (p?.kind !== 'effect_cards') return false;
+  const pick = promptAnswers(board, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds.length === 1);
+  if (pick?.type !== 'RESOLVE_PROMPT' || pick.choice.kind !== 'effect_cards') return false;
+  const next = activePrompt(simulate(board, pick) ?? board);
+  return !!next && next.id !== p.id && next.side === 'corp' && next.kind === 'effect_choice' && !!next.source.data?.install && next.source.data.cardId === pick.choice.cardInstanceIds[0] && next.source.instanceId === p.source.instanceId;
 }
 
 /** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
