@@ -325,12 +325,12 @@ export function stealWinWorth(state: GameState, viewer: SideCode): number {
 }
 
 /**
- * evaluate's points term for the Corp viewer: the Corp's points (scaled by P(K.corpPoints), as sideStrength's
- * `pointValue(corp.score, viewer === 'corp' ? P(K.corpPoints) : 1)`, evaluate.ts:680) less the Runner's
- * (`pointValue(runner.score)`, evaluate.ts:692).
+ * evaluate's points term for `viewer` (the Corp by default): the Corp's points (scaled by corpPointScale, as sideStrength)
+ * less the Runner's, signed for the viewer (the Runner's view: the Runner's points less the Corp's, unscaled).
  */
-export function pointsTerm(state: GameState): number {
-  return pointValue(progress(state, 'corp'), P(K.corpPoints)) - pointValue(progress(state, 'runner'));
+export function pointsTerm(state: GameState, viewer: SideCode = 'corp'): number {
+  const corpLess = pointValue(progress(state, 'corp'), corpPointScale(viewer)) - pointValue(progress(state, 'runner'));
+  return viewer === 'corp' ? corpLess : -corpLess;
 }
 
 /**
@@ -350,11 +350,13 @@ export function sampleWinner(last: GameState, end: GameState): SideCode | null {
  * reply (the reply root's leaf less its points term). evaluate is not zero-centred (a quiet mid-game board reads ~100),
  * so a bare ±pointValue(7) would put a sampled Corp win below its ordinary sibling samples; the board the game ended
  * from is not read, the game is over, but the root's board is the baseline every sample of that line starts from.
- * Same winner, same line: same price. Read by runnerReply only.
+ * Same winner, same line: same price. `viewer`: the deciding side (the Runner's sampled Corp reply prices it for the
+ * Runner, the mirror). Read by runnerReply only.
  */
-export function sampledEndWorth(winner: SideCode, rootBoard: number): number {
-  // A Corp win settles the Corp's points term (scaled by P(K.corpPoints), as pointsTerm), a Runner win the Runner's
-  return logValue('gameEnd', 'sampledEndWorth', undefined, (winner === 'corp' ? pointValue(7, P(K.corpPoints)) : -pointValue(7)) + rootBoard, winner, rootBoard);
+export function sampledEndWorth(winner: SideCode, rootBoard: number, viewer: SideCode = 'corp'): number {
+  // The points term settles to the winner's 7 and the loser's 0 (scaled by corpPointScale, as pointsTerm), signed for the viewer
+  const corpLess = winner === 'corp' ? pointValue(7, corpPointScale(viewer)) : -pointValue(7);
+  return logValue('gameEnd', 'sampledEndWorth', undefined, (viewer === 'corp' ? corpLess : -corpLess) + rootBoard, winner, rootBoard);
 }
 
 /** Worth of the first card over the hand-size limit (Jeff's rule: you pick the worst card to discard). */

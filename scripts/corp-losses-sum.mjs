@@ -20,18 +20,26 @@ import { printBrokeAfterScoring } from './counted-broke-sum.mjs';
 function printDecisionTime(games, baseGames) {
   const timed = games.filter(g => g.time && !g.crashed);
   if (!timed.length) return;
-  const keys = ['corpS', 'runnerS', 'corpSamples', 'corpWork', 'corpLookaheads', 'corpCapped'];
+  // The Runner's look-ahead keys (level-up 4b) only where every record has them (older records have the Corp's only)
+  const runnerKeys = ['runnerSamples', 'runnerWork', 'runnerLookaheads', 'runnerCapped'];
+  const keys = ['corpS', 'runnerS', 'corpSamples', 'corpWork', 'corpLookaheads', 'corpCapped', ...runnerKeys.filter(k => timed.every(g => k in g.time))];
   const mean = (gs, k) => gs.reduce((a, g) => a + g.time[k], 0) / gs.length;
   console.log(`Decision time per game (${timed.length} games): ${keys.map(k => `${k} ${mean(timed, k).toFixed(k.endsWith('S') ? 1 : 0)}`).join(', ')}`);
   const deal = g => `${g.seed}|${g.corpDeck}|${g.runnerDeck}`;
   const base = new Map(baseGames.filter(g => g.time && !g.crashed).map(g => [deal(g), g]));
   const pairs = timed.filter(g => base.has(deal(g))).map(g => [g.time, base.get(deal(g)).time]);
   if (!pairs.length) return;
+  const both = keys.filter(k => pairs.every(([, b]) => k in b));
   const ratio = k => pairs.reduce((a, [t]) => a + t[k], 0) / pairs.reduce((a, [, b]) => a + b[k], 0);
-  const d = pairs.map(([t, b]) => t.corpS - b.corpS);
-  const m = d.reduce((a, x) => a + x, 0) / d.length;
-  const se = Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, d.length - 1) / d.length);
-  console.log(`  vs base on ${pairs.length} deals (this / base, sums): ${keys.map(k => `${k} ${(100 * ratio(k)).toFixed(1)}%`).join(', ')}; Corp s/game paired ${m >= 0 ? '+' : ''}${m.toFixed(1)} ± ${se.toFixed(1)}`);
+  const paired = k => {
+    const d = pairs.map(([t, b]) => t[k] - b[k]);
+    const m = d.reduce((a, x) => a + x, 0) / d.length;
+    const se = Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, d.length - 1) / d.length);
+    return `${m >= 0 ? '+' : ''}${m.toFixed(1)} ± ${se.toFixed(1)}`;
+  };
+  const total = pairs.map(([t, b]) => [{ s: t.corpS + t.runnerS }, { s: b.corpS + b.runnerS }]);
+  const totalRatio = total.reduce((a, [t]) => a + t.s, 0) / total.reduce((a, [, b]) => a + b.s, 0);
+  console.log(`  vs base on ${pairs.length} deals (this / base, sums): ${both.map(k => `${k} ${(100 * ratio(k)).toFixed(1)}%`).join(', ')}; both sides' decision s ${(100 * totalRatio).toFixed(1)}%; Corp s/game paired ${paired('corpS')}; Runner s/game paired ${paired('runnerS')}`);
 }
 
 const { files, base } = splitArgs(process.argv.slice(2));

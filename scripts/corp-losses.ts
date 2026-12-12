@@ -40,7 +40,7 @@ const games = Number(gamesArg ?? 1);
 const level = (levelArg ?? 'normal') as 'normal' | 'hard' | 'corp-hard' | 'runner-hard';
 const levelOf = (side: 'corp' | 'runner'): 'normal' | 'hard' => (level === 'hard' || level === `${side}-hard` ? 'hard' : 'normal');
 // The batch reply switches (REPLY_SAMPLES): every Corp here (reply-env.ts)
-applyReplyEnv();
+applyReplyEnv(process.env, 'corp-losses');
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 
 // PLAN_OFF=a,b switches off planning terms; CORP_DECKS / RUNNER_DECKS=name,name play only those decks

@@ -12,28 +12,42 @@ import type { Diagnostics } from '../src/ai/diagnostics';
 type Side = 'corp' | 'runner';
 const ASKS = new Set(['chooseAction', 'chooseRez', 'chooseOffTurn']);
 
-/** A game's decision seconds per side, and the tested Corp's look-ahead work units, decisions, capped decisions and reply samples. */
-export interface GameTime { corpS: number; runnerS: number; corpWork: number; corpLookaheads: number; corpCapped: number; corpSamples: number }
+/**
+ * A game's decision seconds per side, and the tested side's look-ahead work units, decisions, capped decisions and reply
+ * samples (the Corp's; the Runner's since level-up 4b, its sampled Corp reply, head-to-head H2H=runner).
+ */
+export interface GameTime {
+  corpS: number;
+  runnerS: number;
+  corpWork: number;
+  corpLookaheads: number;
+  corpCapped: number;
+  corpSamples: number;
+  runnerWork: number;
+  runnerLookaheads: number;
+  runnerCapped: number;
+  runnerSamples: number;
+}
+const zero = (): GameTime => ({ corpS: 0, runnerS: 0, corpWork: 0, corpLookaheads: 0, corpCapped: 0, corpSamples: 0, runnerWork: 0, runnerLookaheads: 0, runnerCapped: 0, runnerSamples: 0 });
 
 /** Hooks `diag` once (chained after any hook already there); `game()` starts a game's clock and returns its agent wrapper and reading. */
 export function agentClock(diag: Diagnostics) {
-  let t: GameTime = { corpS: 0, runnerS: 0, corpWork: 0, corpLookaheads: 0, corpCapped: 0, corpSamples: 0 };
+  let t: GameTime = zero();
   const work = diag.onWork;
   diag.onWork = (w, capped, side, ms) => {
     work?.(w, capped, side, ms);
-    if (side !== 'corp') return;
-    t.corpWork += w;
-    t.corpLookaheads++;
-    if (capped) t.corpCapped++;
+    t[`${side}Work`] += w;
+    t[`${side}Lookaheads`]++;
+    if (capped) t[`${side}Capped`]++;
   };
   const samples = diag.onReplySamples;
-  diag.onReplySamples = values => {
-    samples?.(values);
-    t.corpSamples += values.length;
+  diag.onReplySamples = (values, side) => {
+    samples?.(values, side);
+    t[`${side}Samples`] += values.length;
   };
   return {
     game() {
-      t = { corpS: 0, runnerS: 0, corpWork: 0, corpLookaheads: 0, corpCapped: 0, corpSamples: 0 };
+      t = zero();
       const timed = <A extends Agent>(side: Side, agent: A): A =>
         new Proxy(agent, {
           get(target, prop) {

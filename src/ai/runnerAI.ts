@@ -6,10 +6,10 @@ import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
-import { runnerUnknownSlots } from './runnerReply';
+import { type ReplyCall, REPLY, replySampled, runnerSideReply, runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { inDecision } from './handValues';
-import { agentDecision, P, plan } from './pricing';
+import { agentDecision, P, plan, pricing } from './pricing';
 import { CARDS } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
@@ -155,11 +155,15 @@ export class HeuristicRunnerAI implements Agent {
     const rollout = new HeuristicRunnerAI({ planner: false });
     rollout.memory = new Map(this.memory);
     const options = { memory: this.memory };
+    // 4b (batch-only, REPLY.runner): the Corp's next turn sampled from the leading lines' ends, at a Runner-rooted decision
+    // only (a Runner planner nested in a Corp decision, plan.oracle.safestRemote's playout, samples none)
+    const side = REPLY.runner && pricing().rootSide === 'runner' ? runnerSideReply(this.memory) : null;
+    const reply = side ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call, side) : undefined;
     return planTurn(
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory, reply },
     );
   }
 

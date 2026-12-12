@@ -106,6 +106,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runnerAI:HeuristicRunnerAI.b1': 'NONE across tables: one ranking\'s evaluations, started afresh by each rankMainActions (red team M11)',
   'runnerPorts:runnerPorts': PORT,
   'runnerReply:REPLY': 'NONE: structural settings (reply samples, steps), never written in play',
+  'runnerReply:CORP_REPLY': 'NONE: the Corp side parts of the reply sampler (functions), never written',
   'runnerReply:dealFallbacks': STATS,
   'runs:keywordRes': 'NONE: compiled patterns',
   'runs:TRASH_ZONE': STATIC,

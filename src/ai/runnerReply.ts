@@ -46,7 +46,20 @@ export const REPLY = {
    * a line. Batches set it from REPLY_POLICY / REPLY_SAMPLES (scripts/reply-env.ts).
    */
   top: { k: 3, extra: 3 } as ReplyPolicy | null,
+  /**
+   * The Runner decision's sampled Corp reply (level-up step 1 item 4b, leafTop): null, none, in play. A BATCH-ONLY switch
+   * (scripts/reply-env.ts RUNNER_REPLY), set while 4b is measured; it goes when Jeff picks a policy or drops 4b
+   * (L-43: the sample numbers ship only on his decision). R-D ruling levelup-step1/runner-alloc/ruling-step0.md.
+   */
+  runner: null as RunnerReplyPolicy | null,
 };
+
+/**
+ * leafTop's shape: the `k` lines best by their leaf get `samples` sampled Corp turns each; `cap` (decisionWork's unit, the
+ * whole decision's work) is the reply's own work cap (R-D ruling 4: sized on the arm's decisions as R-270 was; PLANNER
+ * .workCap.runner stays the no-reply path's).
+ */
+export interface RunnerReplyPolicy { k: number; samples: number; cap: number }
 
 /** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample. */
 export interface ReplyPolicy { k: number; extra: number }
@@ -156,10 +169,62 @@ export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp):
   };
 }
 
-/** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
-export function decisionBudget(): ReplyBudget {
+/**
+ * The `k` lines ranked best by their leaf plus their bonus (the value planTurn picks on without a reply), ties by line
+ * order; every line when there are k or fewer.
+ */
+export function leafLines(lines: readonly ReplyLine[], k: number): number[] {
+  const worth = lines.map(l => l.leaf!() + l.bonus);
+  return lines
+    .map((_, i) => i)
+    .sort((a, b) => worth[b] - worth[a] || a - b)
+    .slice(0, k);
+}
+
+/**
+ * The leafTop(k, samples) budget (4b, the Runner's sampled Corp reply with 4a's rule): every line is played and valued by
+ * its leaf, the free first pass; once all are in, the k best by leaf + bonus (leafLines) play `samples` Corp turns each,
+ * sample-major so a cap starves none of them, and the pick is among those k only (`pickable`), so a replied line is
+ * compared only with replied lines. With k or fewer lines every line is replied and pickable. `cap` is its `over`.
+ */
+export function leafTop(k: number, samples: number, cap: number): ReplyBudget {
+  return {
+    next: (lines, _spent, open) => {
+      if (open || !lines.length) return null;
+      const top = leafLines(lines, k);
+      const low = Math.min(...top.map(i => lines[i].n));
+      if (low >= samples) return null;
+      return top.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
+    },
+    pickable: lines => (lines.length <= k ? null : leafLines(lines, k)),
+    over: meter => meter >= cap,
+  };
+}
+
+/** The budget a planner decision of `side` builds (in its frame). The Corp: topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). The Runner: leafTop on REPLY.runner. */
+export function decisionBudget(side: SideCode = 'corp'): ReplyBudget | null {
+  if (side === 'runner') {
+    const r = REPLY.runner;
+    return r ? leafTop(r.k, r.samples, r.cap) : null;
+  }
   const p = REPLY.top;
   return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
+}
+
+/**
+ * The Runner's sampled Corp reply (4b): the Corp's next turn on the Runner's guess of what it can't see (guessRunnerView,
+ * `memory`: the cards the deciding Runner has accessed), played by the rule Corp deciding on its own deal
+ * (HeuristicCorpAI ownView: corpDecisionView, so the Runner's real grip is hidden from it, rule 10.2.2a) and the rule
+ * Runner; a game end is sampledEndWorth for the Runner from the root's board. No open-agenda term.
+ */
+export function runnerSideReply(memory?: RunnerMemory): ReplySide {
+  return {
+    mover: 'corp',
+    deal: (end, k) => guessRunnerView(end, k, memory),
+    players: () => ({ corp: new HeuristicCorpAI({ planner: false, ownView: true }), runner: new HeuristicRunnerAI({ planner: false }) }),
+    rootBoard: (end, leaf) => leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end, 'runner'),
+    endWorth: (winner, rootBoard) => sampledEndWorth(winner, rootBoard, 'runner'),
+  };
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */
@@ -510,7 +575,7 @@ export const CORP_REPLY: ReplySide = {
     };
   },
   rootBoard: (end, leaf) => leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end),
-  endWorth: sampledEndWorth,
+  endWorth: (winner, rootBoard) => sampledEndWorth(winner, rootBoard),
 };
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
