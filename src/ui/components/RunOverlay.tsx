@@ -25,6 +25,7 @@ import { Keyword } from './Keyword';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { cardTextHtml } from '../cardText';
 import { runCreditPools } from '../liveValues';
+import { SpendableTally } from './SpendableTally';
 import { runDestinationLabel } from '../cardLabels';
 import { type BoardCardTarget, clearBoardTargets, setBoardTargets } from '../promptHighlight';
 import { TipBanner, dismissTip } from '../tips';
@@ -199,18 +200,13 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
               : 'bg-emerald-950/90 text-emerald-200 border-emerald-500/80'
           }`}
         >
-          <span className="shrink-0">
-            SPENDABLE: <Credits amount={pools.runner.total} />
-          </span>
-          <span
-            className={`min-w-0 break-words ${
-              pools.runner.poolLocked ? 'text-amber-300/90 font-normal' : 'text-emerald-300/90 font-normal'
-            }`}
-          >
-            {pools.runner.poolLocked
-              ? `(${pools.runner.sources.map(s => `${s.amount} ${s.label}`).join(' + ') || '0'} · ${pools.runner.pool} pool locked)`
-              : `(${pools.runner.pool} pool ${pools.runner.sources.map(s => `+ ${s.amount} ${s.label}`).join(' ')})`}
-          </span>
+          <SpendableTally
+            runKey={`${state.turnNumber}:${activeRun.server}:${activeRun.eventCode ?? ''}`}
+            total={pools.runner.total}
+            pool={pools.runner.pool}
+            poolLocked={pools.runner.poolLocked}
+            sources={pools.runner.sources}
+          />
         </span>
       )}
       {pools.corpRez && (

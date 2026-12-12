@@ -223,7 +223,18 @@ export interface TokenHopEvent {
   fallbackFrom?: CardFlightAnchor;
   to: CardFlightAnchor;
   fallbackTo?: CardFlightAnchor;
+  /** Bad publicity gained: mini tokens gather into this many big tokens (at most BADPUB_MAX_TOKENS drawn), each ticks the counter. */
+  amount?: number;
 }
+
+/** Bad publicity gather: mini tokens rise off the source and fuse at BADPUB_FUSE_MS; big token i lands at badPubLandMs(i). */
+export const BADPUB_MAX_TOKENS = 3;
+export const BADPUB_FUSE_MS = 840;
+export const BADPUB_STAGGER_MS = 240;
+export const badPubLandMs = (i: number) => BADPUB_FUSE_MS + 100 + i * BADPUB_STAGGER_MS + 300;
+/** Several tags at once: one lock-on per tag (at most TAG_MAX_LOCKS drawn), TAG_LOCK_STAGGER_MS apart. */
+export const TAG_MAX_LOCKS = 3;
+export const TAG_LOCK_STAGGER_MS = 250;
 
 interface VirusPurgeEvent {
   id: number;
@@ -1820,6 +1831,7 @@ export function detectTableFx(
         from,
         fallbackFrom,
         to: 'corp-bad-publicity',
+        amount: bpDelta,
       });
     }
 
@@ -2263,6 +2275,8 @@ const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
 const flatlineVignette = fxSlot(0);
 const challengeFx = fxSlot<ChallengeFx | null>(null);
+/** A counter shown at a value its effect has not reached yet (tags and bad publicity tick once per lock-on / token). */
+const heldStats = fxKeyed<'runner-tags' | 'corp-badpub', number>();
 
 const EMPTY_GAME_OVER_FINALE: GameOverFinaleState = { holding: false, finalPlay: null, dramaticEntrance: false };
 const gameOverFinale = fxSlot<GameOverFinaleState>(EMPTY_GAME_OVER_FINALE);
@@ -2622,14 +2636,29 @@ export function emitTableFx(
   if (fx.tagBeam) {
     const beamPayload = fx.tagBeam;
     const beamId = nextId++;
-    const launchTagBeam = () => tagBeams.add([{ id: beamId, ...beamPayload }], () => TAG_BEAM_MS);
+    // One lock-on per tag; each ring ticks the counter once (shown value held at the old count until then)
+    const locks = canAnimate ? Math.min(Math.max(beamPayload.amount, 1), TAG_MAX_LOCKS) : 1;
+    const beamMs = TAG_BEAM_MS + (locks - 1) * TAG_LOCK_STAGGER_MS;
+    const launchTagBeam = () => tagBeams.add([{ id: beamId, ...beamPayload }], () => beamMs);
     if (tagStartMs > 0) later(`beat2:tagBeam:${beamId}`, tagStartMs, launchTagBeam);
     else launchTagBeam();
     const fireTagLock = () => tagFx.show({ id: nextId++, kind: 'lock' }, TAG_PILL_LOCK_MS);
     cancelLater('tagFx');
-    if (canAnimate) later('tagFx', tagStartMs + TAG_LOCK_AT_MS, fireTagLock);
-    else fireTagLock();
-    sequenceEndMs = Math.max(sequenceEndMs, tagStartMs + TAG_BEAM_MS);
+    for (let i = 1; i < TAG_MAX_LOCKS; i++) cancelLater(`tagFx:${i}`);
+    if (canAnimate) {
+      const before = next.runner.tags - beamPayload.amount;
+      for (let i = 0; i < locks; i++) {
+        const shown = i === locks - 1 ? next.runner.tags : before + i + 1;
+        const at = tagStartMs + TAG_LOCK_AT_MS + i * TAG_LOCK_STAGGER_MS;
+        later(i === 0 ? 'tagFx' : `tagFx:${i}`, at, () => {
+          fireTagLock();
+          if (i < locks - 1) heldStats.show('runner-tags', shown, TAG_LOCK_STAGGER_MS + 200);
+          else heldStats.show('runner-tags', shown, 1);
+        });
+      }
+      heldStats.show('runner-tags', before, tagStartMs + TAG_LOCK_AT_MS + 50);
+    } else fireTagLock();
+    sequenceEndMs = Math.max(sequenceEndMs, tagStartMs + beamMs);
   } else if (fx.tagCleared) {
     cancelLater('tagFx');
     tagFx.show({ id: nextId++, kind: 'clear' }, TAG_PILL_CLEAR_MS);
@@ -2645,15 +2674,30 @@ export function emitTableFx(
         else immediateHops.push(ev);
         const fireBadPubRing = () => badPubPulse.show(nextId++, BADPUB_RING_MS);
         cancelLater('badPub');
-        if (canAnimate) later('badPub', badPubStartMs + 480, fireBadPubRing);
-        else fireBadPubRing();
+        for (let i = 1; i < BADPUB_MAX_TOKENS; i++) cancelLater(`badPub:${i}`);
+        if (canAnimate) {
+          // Each big token that lands rings the counter and ticks it once (held at the old count until then)
+          const gained = Math.max(hop.amount ?? 1, 1);
+          const tokens = Math.min(gained, BADPUB_MAX_TOKENS);
+          const before = next.corp.badPublicity - gained;
+          heldStats.show('corp-badpub', before, badPubStartMs + badPubLandMs(0) + 50);
+          for (let i = 0; i < tokens; i++) {
+            const shown = i === tokens - 1 ? next.corp.badPublicity : before + i + 1;
+            later(i === 0 ? 'badPub' : `badPub:${i}`, badPubStartMs + badPubLandMs(i), () => {
+              fireBadPubRing();
+              heldStats.show('corp-badpub', shown, i < tokens - 1 ? BADPUB_STAGGER_MS + 200 : 1);
+            });
+          }
+          sequenceEndMs = Math.max(sequenceEndMs, badPubStartMs + badPubLandMs(tokens - 1) + 200);
+        } else fireBadPubRing();
       } else {
         immediateHops.push(ev);
       }
     }
-    if (immediateHops.length > 0) tokenHops.add(immediateHops, () => TOKEN_HOP_MS);
+    const hopMs = (h: TokenHopEvent) => (h.kind === 'badpub' ? badPubLandMs(Math.min(Math.max(h.amount ?? 1, 1), BADPUB_MAX_TOKENS) - 1) + 120 : TOKEN_HOP_MS);
+    if (immediateHops.length > 0) tokenHops.add(immediateHops, hopMs);
     if (delayedBadPubHops.length > 0) {
-      later(`beat2:badPub:${nextId++}`, badPubStartMs, () => tokenHops.add(delayedBadPubHops, () => TOKEN_HOP_MS));
+      later(`beat2:badPub:${nextId++}`, badPubStartMs, () => tokenHops.add(delayedBadPubHops, hopMs));
       sequenceEndMs = Math.max(sequenceEndMs, badPubStartMs + TOKEN_HOP_MS);
     }
   }
@@ -2846,10 +2890,10 @@ export function emitTableFx(
   }
 
   if (ch) {
-    if (ch.phase === 'open') {
-      challengeFx.set({ id: nextId++, ...ch });
-    } else if (!canAnimate) {
+    if (!canAnimate) {
       challengeFx.clear();
+    } else if (ch.phase === 'open') {
+      challengeFx.set({ id: nextId++, ...ch });
     } else {
       const ms = ch.phase === 'reveal' ? PSI_REVEAL_MS : traceResolveMs(ch.link);
       challengeFx.show({ id: nextId++, ...ch }, ms);
@@ -2954,6 +2998,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     markCleared,
     flatlineVignette,
     challengeFx,
+    heldStats,
   ]) {
     store.clear();
   }
@@ -3010,4 +3055,6 @@ export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLoc
 export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);
 export const useFlatlineVignette = (): number => useFx(flatlineVignette);
 export const useChallengeFx = (): ChallengeFx | null => useFx(challengeFx);
+/** The value a counter shows while its effect ticks it up, or undefined to show the real value. */
+export const useHeldStat = (slot: 'runner-tags' | 'corp-badpub'): number | undefined => useFxKey(heldStats, slot);
 export const useGameOverFinale = (): GameOverFinaleState => useFx(gameOverFinale);

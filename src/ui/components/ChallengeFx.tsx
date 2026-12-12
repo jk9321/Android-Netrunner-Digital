@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { SideCode, getCardDefinition } from "../../core";
+import { shouldReduceMotion } from "../animations";
 import {
   ChallengeFx,
   PSI_RESULT_AT_MS,
@@ -452,7 +453,7 @@ export const ChallengeFxLayer: React.FC<{ viewerSide: SideCode | null }> = ({
   viewerSide,
 }) => {
   const fx = useChallengeFx();
-  if (!fx) return null;
+  if (!fx || shouldReduceMotion()) return null;
   if (fx.kind === "psi") {
     return (
       <>

@@ -12,7 +12,7 @@ import { StatTumbler } from './StatTumbler';
 import { runCreditPools } from '../liveValues';
 import { StatCalloutTag } from './TableFxOverlay';
 import { shouldReduceMotion } from '../animations';
-import { useBadPubPulse, useClickPulse, useCoreHit, useCreditPulse, useHandHit, useMuPulse, useTagFx } from '../tableFx';
+import { useBadPubPulse, useClickPulse, useCoreHit, useCreditPulse, useHandHit, useHeldStat, useMuPulse, useTagFx } from '../tableFx';
 
 const MELIES_U = '36036';
 const MELIES_SIDES = { hq: 'HQ', rd: 'R&D', archives: 'Archives' } as const;
@@ -155,6 +155,8 @@ export function SideStrip({
   const creditPulse = useCreditPulse(side);
   const clickPulse = useClickPulse(side);
   const badPubPulse = useBadPubPulse();
+  const heldBadPub = useHeldStat('corp-badpub');
+  const heldTags = useHeldStat('runner-tags');
   const tagFx = useTagFx();
   const muPulse = useMuPulse();
   const coreHit = useCoreHit();
@@ -296,12 +298,21 @@ export function SideStrip({
             <div
               className={`relative ${pillBase} ${
                 corp.badPublicity > 0 ? 'bg-amber-950/80 border-amber-700 text-amber-300' : style.idle
-              } ${badPubPulse > 0 && !reduced ? 'fx-badpub-ring' : ''}`}
+              }`}
               data-testid="corp-bad-publicity"
             >
+              {badPubPulse > 0 && !reduced && (
+                <span
+                  key={`badpub-ring-${badPubPulse}`}
+                  aria-hidden="true"
+                  data-testid="badpub-ring"
+                  className="fx-badpub-ring pointer-events-none rounded-[inherit]"
+                  style={{ position: 'absolute', inset: 0 }}
+                />
+              )}
               <BadPublicityIcon className="w-[18px] h-[18px] text-amber-400 shrink-0" />
               <span>
-                <StatTumbler value={corp.badPublicity} className="font-bold" /> <Keyword id="bad-publicity">Bad publicity</Keyword>
+                <StatTumbler value={heldBadPub ?? corp.badPublicity} className="font-bold" /> <Keyword id="bad-publicity">Bad publicity</Keyword>
               </span>
               <StatCalloutTag slot="corp-badpub" boardSide="corp" position={calloutPos} />
             </div>
@@ -381,7 +392,7 @@ export function SideStrip({
               )}
               <TagIcon className="w-[18px] h-[18px] text-red-400 shrink-0" />
               <span>
-                <StatTumbler value={runner.tags} className="font-bold" /> <Keyword id="tag">Tag{runner.tags === 1 ? '' : 's'}</Keyword>
+                <StatTumbler value={heldTags ?? runner.tags} className="font-bold" /> <Keyword id="tag">Tag{(heldTags ?? runner.tags) === 1 ? '' : 's'}</Keyword>
               </span>
               <StatCalloutTag slot="runner-tags" boardSide="runner" position={calloutPos} />
             </div>

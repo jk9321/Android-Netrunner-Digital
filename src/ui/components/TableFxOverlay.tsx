@@ -29,6 +29,11 @@ import {
   type StatCalloutTone,
   type TagBeamEvent,
   type TokenHopEvent,
+  BADPUB_FUSE_MS,
+  BADPUB_MAX_TOKENS,
+  BADPUB_STAGGER_MS,
+  TAG_LOCK_STAGGER_MS,
+  TAG_MAX_LOCKS,
   useCardFlights,
   useCardMoves,
   useCardReveals,
@@ -273,6 +278,8 @@ interface MeasuredCreditCoin {
 
 interface MeasuredTokenHop {
   hop: TokenHopEvent;
+  /** The source's width (bad publicity minis rise across it). */
+  fw: number;
   fx: number;
   fy: number;
   mx: number;
@@ -692,6 +699,69 @@ function useMeasuredSideMulligan(
  * 5. Collapsing Remote Server dissolves (from cached server rects) & Turn 0 Mulligan Sweep
  * 6. Viewer-safe Card Flights, Swapped/Moved Ice Glides, and In-Place Card Reveals
  */
+/**
+ * Bad publicity gained (lore: the Corp's scandal spreads): mini tokens rise off the source, swirl in and fuse into one
+ * big token per point gained (at most BADPUB_MAX_TOKENS drawn), which plunk into the counter one after another; the
+ * counter ticks once per token (tableFx holds its shown value).
+ */
+const BadPubGather: React.FC<{ hop: TokenHopEvent; fw: number; fcx: number; fcy: number; tcx: number; tcy: number }> = ({ hop, fw, fcx, fcy, tcx, tcy }) => {
+  const n = Math.min(Math.max(hop.amount ?? 1, 1), BADPUB_MAX_TOKENS);
+  const minis = n > 1 ? 8 : 6;
+  const dir = tcy < fcy ? -1 : 1;
+  const gx0 = fcx + (tcx - fcx) * 0.68;
+  const gy0 = fcy + (tcy - fcy) * 0.68;
+  const gx = (g: number) => gx0 + (g - (n - 1) / 2) * 36;
+  const span = Math.max(fw - 16, 24);
+  const token = 'pointer-events-none absolute top-0 left-0 rounded-full flex items-center justify-center bg-amber-950/95 border border-amber-400 text-amber-300';
+  return (
+    <>
+      {Array.from({ length: minis }, (_, i) => {
+        const sx = fcx - span / 2 + (i * span) / (minis - 1);
+        // A fixed scatter (no randomness: the same hop draws the same way on every render)
+        const ux = sx + (((i * 37) % 11) - 5) * 3;
+        const uy = fcy + dir * (22 + ((i * 17) % 7) * 2);
+        return (
+          <div
+            key={`m${i}`}
+            data-testid="badpub-mini"
+            aria-hidden="true"
+            className={`fx-bp-mini w-4 h-4 p-[2px] ${token}`}
+            style={{
+              ['--sx' as string]: `${sx - 8}px`,
+              ['--sy' as string]: `${fcy - 8}px`,
+              ['--ux' as string]: `${ux - 8}px`,
+              ['--uy' as string]: `${uy - 8}px`,
+              ['--gx' as string]: `${gx(i % n) - 8}px`,
+              ['--gy' as string]: `${gy0 - 8}px`,
+              animationDelay: `${i * 40}ms`,
+            }}
+          >
+            <BadPublicityIcon className="w-full h-full" />
+          </div>
+        );
+      })}
+      {Array.from({ length: n }, (_, i) => (
+        <div
+          key={`b${i}`}
+          data-testid="token-hop-badpub"
+          aria-hidden="true"
+          className={`fx-bp-big w-7 h-7 p-1 shadow-xl ${token}`}
+          style={{
+            ['--gx' as string]: `${gx(i) - 14}px`,
+            ['--gy' as string]: `${gy0 - 14}px`,
+            ['--tx' as string]: `${tcx - 14}px`,
+            ['--ty' as string]: `${tcy - 14}px`,
+            ['--lift' as string]: `${-dir * 8}px`,
+            animationDelay: `${BADPUB_FUSE_MS - 60}ms, ${BADPUB_FUSE_MS + 100 + i * BADPUB_STAGGER_MS}ms`,
+          }}
+        >
+          <BadPublicityIcon className="w-full h-full" />
+        </div>
+      ))}
+    </>
+  );
+};
+
 export const TabletopFxStage: React.FC<{
   containerRef: React.RefObject<HTMLElement | null>;
   activeRun?: RunState | null;
@@ -1139,6 +1209,7 @@ export const TabletopFxStage: React.FC<{
       const tcy = t.top + t.height * 0.5;
       next.push({
         hop,
+        fw: f.width,
         fx: fcx - half,
         fy: fcy - half,
         mx: (fcx + tcx) * 0.5 - half,
@@ -1491,9 +1562,10 @@ export const TabletopFxStage: React.FC<{
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          {measuredTagBeams.map(({ beam, x2, y2 }) => (
+          {measuredTagBeams.flatMap(({ beam, x2, y2 }) =>
+            Array.from({ length: Math.min(Math.max(beam.amount, 1), TAG_MAX_LOCKS) }, (_, i) => (
             <circle
-              key={`tag-${beam.id}`}
+              key={`tag-${beam.id}-${i}`}
               data-testid="tag-lock-ring"
               cx={x2}
               cy={y2}
@@ -1503,9 +1575,10 @@ export const TabletopFxStage: React.FC<{
               strokeWidth={1.5}
               strokeDasharray="4 3"
               className="fx-tag-lock"
-              style={{ animationDelay: `${TAG_BRACKETS_ARRIVE_MS}ms` }}
+              style={{ animationDelay: `${TAG_BRACKETS_ARRIVE_MS + i * TAG_LOCK_STAGGER_MS}ms` }}
             />
-          ))}
+          )),
+          )}
           {measuredHostTethers.map(({ tether, d, r1, r2 }) => {
             const isAttach = tether.kind === 'attach';
             const isTarget = tether.kind === 'target';
@@ -1565,24 +1638,27 @@ export const TabletopFxStage: React.FC<{
 
       {/* 2c. Tag lock-on: brackets frame the source, fly to the tag counter and close onto the lock ring */}
       {measuredTagBeams.map(({ beam, from, x2, y2 }) =>
-        TAG_CORNERS.map(([ox, oy, rot]) => (
-          <div
-            key={`tag-br-${beam.id}-${rot}`}
-            data-testid="tag-lock-bracket"
-            aria-hidden="true"
-            className="fx-tag-bracket absolute top-0 left-0 pointer-events-none"
-            style={{
-              ['--bx0' as string]: `${from.left - 6 + ox * from.width}px`,
-              ['--by0' as string]: `${from.top - 6 + oy * from.height}px`,
-              ['--bx' as string]: `${x2 - 18 + ox * 24}px`,
-              ['--by' as string]: `${y2 - 18 + oy * 24}px`,
-              ['--bo' as string]: ox ? '1' : '-1',
-              ['--bp' as string]: oy ? '1' : '-1',
-            }}
-          >
-            <span className="block w-3 h-3 border-t-2 border-l-2 border-amber-400" style={{ transform: `rotate(${rot}deg)` }} />
-          </div>
-        )),
+        Array.from({ length: Math.min(Math.max(beam.amount, 1), TAG_MAX_LOCKS) }, (_, i) =>
+          TAG_CORNERS.map(([ox, oy, rot]) => (
+            <div
+              key={`tag-br-${beam.id}-${i}-${rot}`}
+              data-testid="tag-lock-bracket"
+              aria-hidden="true"
+              className="fx-tag-bracket absolute top-0 left-0 pointer-events-none"
+              style={{
+                ['--bx0' as string]: `${from.left - 6 + ox * from.width}px`,
+                ['--by0' as string]: `${from.top - 6 + oy * from.height}px`,
+                ['--bx' as string]: `${x2 - 18 + ox * 24}px`,
+                ['--by' as string]: `${y2 - 18 + oy * 24}px`,
+                ['--bo' as string]: ox ? '1' : '-1',
+                ['--bp' as string]: oy ? '1' : '-1',
+                animationDelay: `${i * TAG_LOCK_STAGGER_MS}ms`,
+              }}
+            >
+              <span className="block w-3 h-3 border-t-2 border-l-2 border-amber-400" style={{ transform: `rotate(${rot}deg)` }} />
+            </div>
+          )),
+        ),
       )}
 
       {/* 3. Gain-Only Official NSG Credit Streams (5-credit cluster + 1-credit coins) */}
@@ -1613,8 +1689,9 @@ export const TabletopFxStage: React.FC<{
       ))}
 
       {/* 4. Floating Bad Publicity Newspaper & Advancement Token Hops */}
-      {measuredHops.map(({ hop, fx, fy, mx, my, tx, ty }) => {
+      {measuredHops.map(({ hop, fw, fx, fy, mx, my, tx, ty }) => {
         const isBadPub = hop.kind === 'badpub';
+        if (isBadPub) return <BadPubGather key={hop.id} hop={hop} fw={fw} fcx={fx + 14} fcy={fy + 14} tcx={tx + 14} tcy={ty + 14} />;
         return (
           <div
             key={hop.id}
