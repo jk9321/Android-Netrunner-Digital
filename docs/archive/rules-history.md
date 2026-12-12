@@ -300,3 +300,7 @@ From project memory (2026-11-26). UI work builds on Gemini's light UI.
 - RULE-TUNING-LADDER: applies to the Runner now; names the Runner's files.
 - RULE-ONE-OWNER: the line-cap sentence (main 13fedd6) came in as "No line cap on `src/ai` (Jeff 2026-12-03): ..."; the date moved here at the merge.
 - RULE-SET-STEP-4 (2026-12-06, Jeff go): added a pinned-board test per choice card; the AI red team before beta became a gate whose serious findings are fixed or pinned before the merge. RULE-SET-STEP-6: added the per-card usage count with trigger counts.
+
+## RULE-CHANGE-COURSE (live in `docs/ai/coordinating.md`)
+
+Jeff 2026-12-12, after a week that tuned the one-turn look-ahead and then trained a net with no teacher instead of building the search: on Dec 10 the tree was moved behind a net in chat, on a cost worry with no test attached, and nobody wrote down what the net would learn from. He asked for level-up plans that think through downstream effects, and accepted the rules on the tree search plan page (question 8, 2026-12-12 14:56Z). The red team of that page added the brief fields (passes a decision, the number the next stage needs) and the fifth question (the CI queue, and which side or budget a later step trains on).
