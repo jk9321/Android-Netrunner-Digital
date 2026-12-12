@@ -71,7 +71,7 @@ export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; s
  * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
  * outside the reply (playLine's run worth), which planTurn adds once to the samples' mean; `sum` and `values` leave it out.
  */
-export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number }
+export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number; /** plan.valueNetScreen: the net's win chance at the line's end. */ screen?: number }
 
 /** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
 export interface ReplyAsk { line: number; from: number; count: number }
@@ -153,9 +153,34 @@ export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp):
   };
 }
 
+/**
+ * plan.valueNetScreen (step 2 feasibility, branch only): no sample while lines come; once all are in, the `k` lines the
+ * net ranks best at their end (ReplyLine.screen) play `samples` each, sample-major, and the pick is among them. With k or
+ * fewer lines every line plays `samples` (as topBudget's 1 + extra). Lines outside get none (scored by their leaf, not pickable).
+ */
+export function screenBudget(k: number, samples: number, cap = PLANNER.workCap.corp): ReplyBudget {
+  const top = (lines: readonly ReplyLine[]) =>
+    lines
+      .map((_, i) => i)
+      .sort((a, b) => (lines[b].screen ?? 0) - (lines[a].screen ?? 0) || a - b)
+      .slice(0, k);
+  return {
+    next: (lines, _spent, open) => {
+      if (open) return null;
+      const t = top(lines);
+      const low = Math.min(...t.map(i => lines[i].n));
+      if (!t.length || low >= samples) return null;
+      return t.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
+    },
+    pickable: lines => (lines.length <= k ? null : top(lines)),
+    over: meter => overWorkCap('corp', meter, cap),
+  };
+}
+
 /** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
 export function decisionBudget(): ReplyBudget {
   const p = REPLY.top;
+  if (plan().valueNetScreen && !thinking()) return screenBudget(3, 4);
   return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
 }
 
@@ -462,6 +487,20 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
   return loss;
 }
 
+/** plan.valueNetJudge: `state` with the open agendas `ids` stolen (out of their roots, their points to the Runner), for the net to read. */
+function openMoved(state: GameState, ids: string[]): GameState {
+  if (!ids.length) return state;
+  let points = 0;
+  const servers = Object.fromEntries(
+    Object.entries(state.corp.servers).map(([id, sv]) => {
+      const kept = sv.root.filter(c => !ids.includes(c.instanceId));
+      for (const c of sv.root) if (ids.includes(c.instanceId)) points += cardDef(c).agenda_points ?? 1;
+      return [id, kept.length === sv.root.length ? sv : { ...sv, root: kept }];
+    }),
+  );
+  return { ...state, corp: { ...state.corp, servers }, runner: { ...state.runner, score: state.runner.score + points } };
+}
+
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
 export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
   return replySampled(end, leaf, { range, redeal }).mean;
@@ -523,10 +562,18 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
       const winner = sampleWinner(last, end);
-      if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
-      const value = winner
-        ? sampledEndWorth(winner, rootBoard!)
-        : leaf(last) - openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
+      const open = nakedAgendas.filter(id => unrun.includes(id));
+      // plan.valueNetJudge (step 2 feasibility, branch only): `leaf` is the net's win chance; a game end is 1 or 0, and the
+      // open agendas the sampled Runner didn't run are points moved to the Runner on the board the net reads
+      const net = plan().valueNetJudge;
+      if (winner && !net) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
+      const value = net
+        ? winner
+          ? winner === 'corp' ? 1 : 0
+          : leaf(openMoved(last, open))
+        : winner
+          ? sampledEndWorth(winner, rootBoard!)
+          : leaf(last) - openAgendaLoss(gr.state, open);
       values.push(value);
       total += value;
     }

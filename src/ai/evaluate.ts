@@ -547,3 +547,31 @@ export function keepValue(state: GameState, card: CardInstance): number {
   return logValue('hand', 'keepValue', state, Math.max(P(K.handFloor), playedWorth(state, card) + P(K.click)) + loss, card);
 }
 
+
+/**
+ * sideStrength's terms in its order (step 2 feasibility, branch ai-value-net-feas only; read by valueNet/net.ts): the
+ * Corp's 5 (credits, hand and clicks, points, board, counters), the Runner's 7 (credits, hand and clicks, points, -tags,
+ * -core damage, -the damage clock, rig). Their sum is sideStrength.
+ */
+export function evaluateParts(state: GameState, side: SideCode, viewer: SideCode): number[] {
+  if (side === 'corp') {
+    const corp = state.corp;
+    return [
+      sideCreditValue(state, 'corp', viewer),
+      handAndClicks(state, 'corp', viewer),
+      pointValue(progress(state, 'corp'), corpPointScale(viewer)),
+      corpBoardValue(state, viewer),
+      corp.scoreArea.reduce((n, a) => n + countersWorth(state, a, 'agenda'), 0) + countersWorth(state, corp.identity, 'power'),
+    ];
+  }
+  const runner = state.runner;
+  return [
+    sideCreditValue(state, 'runner', viewer),
+    handAndClicks(state, 'runner', viewer),
+    pointValue(progress(state, 'runner')),
+    -tagsWorth(state, viewer),
+    -coreSlotWorth(state) * runner.coreDamage,
+    -logValue('damage', 'board clock', state, flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true) + lifeCards(runner.grip.length)),
+    runnerRigValue(state),
+  ];
+}

@@ -15,8 +15,7 @@
  * Shared by the collector (stage A0) and, in stage B, the net-in-play copy, so training and use encode alike.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { CardInstance, GameState } from '../../src/core';
-import type { DeckList } from '../../src/data/decks';
+import type { CardInstance, GameState } from '../../core';
 
 export type Loaded = {
   ai: any; po: any; core: any; decks: any; hv: any; evaluate: any; hidden: any; reply: any; planner: any; pricing: any; runs: any; syn: any; helpers: any;
@@ -49,14 +48,12 @@ export class Encoder {
   names: { enc: string[]; criticNow: string[]; criticFuture: string[]; parts: string[] } | null = null;
   errors: string[] = [];
   private ms = new Map<string, number>();
-  private corpCodes: string[];
-  private runnerCodes: string[];
-
-  constructor(private t: Loaded, c: DeckList, r: DeckList) {
-    const setup = t.decks.deckGameSetup(0, c, r);
-    this.corpCodes = setup.corpDeck;
-    this.runnerCodes = setup.runnerDeck;
-  }
+  /** `corpCodes`, `runnerCodes`: each side's decklist (codes, identity left out), both open to both sides (RULE-HIDDEN-INFO). */
+  constructor(
+    private t: Loaded,
+    private corpCodes: string[],
+    private runnerCodes: string[],
+  ) {}
 
   private time<T>(group: string, f: () => T): T {
     const t0 = now();

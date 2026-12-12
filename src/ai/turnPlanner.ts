@@ -15,6 +15,7 @@ import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
+import { netCorpWin } from './valueNet/net';
 
 /**
  * The whole-turn planner for Normal (Jeff's rule; plan.turnPlanner).
@@ -200,6 +201,8 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
 /** The line's leaf in the line frame (F117 D1): `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
+/** plan.valueNetJudge / valueNetScreen (step 2 feasibility, branch only): the net's Corp win chance in the line frame, as lineLeaf reads evaluate. */
+const netLineLeaf = (seen: readonly string[] | undefined, kind: 0 | 1) => (s: GameState) => withKnownCards('corp', inHand(s, 'corp', seen ?? []), () => netCorpWin(s, kind));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
   if (!ids.length) return ids;
   const held = new Set((side === 'corp' ? s.corp.hq : s.runner.grip).map(c => c.instanceId));
@@ -371,7 +374,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     state = withKnownCards(side, seen, () => discardStep(at, side, ai));
     seen = inHand(state, side, seen) as string[];
   }
-  const leaf = lineLeaf(side, seen);
+  const leaf = side === 'corp' && plan().valueNetJudge ? netLineLeaf(seen, 0) : lineLeaf(side, seen);
   if (ends) {
     ends.state = state;
     ends.bonus = bonus;
@@ -422,9 +425,9 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   };
   return {
     /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0, screen?: number): number {
       lines.push({ state, leaf, redeal });
-      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus });
+      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus, ...(screen === undefined ? {} : { screen }) });
       drain(true);
       return lines.length - 1;
     },
@@ -679,7 +682,9 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
-      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
+      // plan.valueNetScreen: the net's read of the line's end, which the screen budget ranks on
+      const screen = played && side === 'corp' && plan().valueNetScreen && !played.state.winner ? netLineLeaf(ends.seen, 1)(played.state) : undefined;
+      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus, screen), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
     }

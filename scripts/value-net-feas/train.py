@@ -32,6 +32,7 @@ ap.add_argument('--out', default='')
 ap.add_argument('--quick', action='store_true', help='fewer epochs and bootstrap reps (a smoke test)')
 ap.add_argument('--skip', default='', help='comma-separated models to skip')
 ap.add_argument('--seed', type=int, default=1)
+ap.add_argument('--export', default='', help='fit M-eval and N-plus on every game (inner split for stopping and temperature) and write the weights JSON here; no scoring')
 args = ap.parse_args()
 OUT = args.out or args.data
 os.makedirs(OUT, exist_ok=True)
@@ -142,7 +143,9 @@ def fit_lr(x, y, wt, l2=1e-3, iters=60):
         b -= step
         if np.abs(step).max() < 1e-7:
             break
-    return lambda xx: np.column_stack([np.ones(len(xx)), st(xx)]) @ b
+    f = lambda xx: np.column_stack([np.ones(len(xx)), st(xx)]) @ b  # noqa: E731
+    f.export = {'mean': st.m.tolist(), 'sd': st.s.tolist(), 'coef': b.tolist()}
+    return f
 
 
 class MLP:
@@ -426,7 +429,33 @@ def report_block(title, oof, mask_rows, games_idx, report, key):
     return lines, pg, W
 
 
+def export(path):
+    itr, iva = split_inner(np.arange(G))
+    mtr, mva = np.isin(gid, itr), np.isin(gid, iva)
+    fM = fit_lr(X['M-eval'][mtr], win[mtr], w[mtr])
+    otr, ova = fM(X['M-eval'][mtr]).astype(np.float32), fM(X['M-eval'][mva]).astype(np.float32)
+    st = Std(X['N-plus'][mtr])
+    net, wd, v = fit_mlp(st(X['N-plus'][mtr]), otr, win[mtr], w[mtr], st(X['N-plus'][mva]), ova, win[mva], w[mva])
+    T = temp_fit(net.logit(st(X['N-plus'][mva]), ova), win[mva], w[mva])
+    out = {
+        'side': args.side, 'names': ENC, 'T': float(T), 'wd': wd, 'val_logloss': float(v), 'games': G,
+        'meval': fM.export,
+        'nplus': {'mean': st.m.tolist(), 'sd': st.s.tolist(), 'W1': net.W1.astype(float).round(6).tolist(), 'b1': net.b1.astype(float).round(6).tolist(), 'W2': net.W2.astype(float).round(6).tolist(), 'b2': float(net.b2)},
+    }
+    json.dump(out, open(path, 'w'))
+    # A check row for the TS forward pass: the first 5 boards' inputs and the probability this fit gives them
+    chk = []
+    for i in range(5):
+        zm = fM(X['M-eval'][i:i + 1])[0]
+        p = float(sig((net.logit(st(X['N-plus'][i:i + 1]), np.array([zm], np.float32))[0]) / T))
+        chk.append({'xm': X['M-eval'][i].astype(float).tolist(), 'xn': X['N-plus'][i].astype(float).tolist(), 'p': p})
+    json.dump(chk, open(path.replace('.json', '-check.json'), 'w'))
+    log(f'exported {path}: wd {wd}, inner val log loss {v:.4f}, T {T:.3f}')
+
+
 def main():
+    if args.export:
+        return export(args.export)
     models = [m for m in ('M0', 'M-score', 'M-eval', 'N-pure', 'N-plus', 'Trees', 'Critic-now', 'Critic-future', 'TD') if m not in SKIP]
     report, lines = {}, ['# Step 2 feasibility, stage A read', f'Side: {args.side}. {G} games, {len(rows)} boards ({"/".join(KINDS)}). Win rate for the side {np.average(win, weights=w):.3f}.']
     # ---- 5 folds by game

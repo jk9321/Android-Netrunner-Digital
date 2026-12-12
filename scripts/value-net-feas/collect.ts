@@ -33,7 +33,7 @@ import type { GameState } from '../../src/core';
 import type { DeckList } from '../../src/data/decks';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { STANDARD_HELD_OUT, STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
-import { Encoder, type Loaded } from './encode';
+import { Encoder, type Loaded } from '../../src/ai/valueNet/encode';
 
 for (const kv of `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`.split(/\s+/).filter(x => x.includes('='))) {
   const [k, v] = kv.split('=');
@@ -152,7 +152,8 @@ type Pending = { kind: 'C1' | 'R1'; side: 'corp' | 'runner'; board: GameState };
 function playDeal(t: Loaded, d: Deal, collect: boolean) {
   t.clear();
   const agents: Record<'corp' | 'runner', any> = { corp: t.ai.createAgent('corp', 'normal'), runner: t.ai.createAgent('runner', 'normal') };
-  const enc = collect ? new Encoder(t, d.c, d.r) : null;
+  const setup = t.decks.deckGameSetup(d.seed, d.c, d.r);
+  const enc = collect ? new Encoder(t, setup.corpDeck, setup.runnerDeck) : null;
   const boards: unknown[] = [];
   let pending: Pending | null = null;
   // The HQ (grip) the side knew at its turn's first main-phase decision: the mask a line from that decision prices with
@@ -181,7 +182,7 @@ function playDeal(t: Loaded, d: Deal, collect: boolean) {
         return a;
       };
     }
-  const g = new t.po.GameRunner(t.core.createInitialGameState(t.decks.deckGameSetup(d.seed, d.c, d.r)), agents);
+  const g = new t.po.GameRunner(t.core.createInitialGameState(setup), agents);
   let steps = 0;
   let error: string | null = null;
   let lastTurn = -1;

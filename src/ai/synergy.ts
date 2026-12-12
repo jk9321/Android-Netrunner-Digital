@@ -23,6 +23,10 @@ export const tuning = {
     hqTrashCost: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
+    /** Step 2 feasibility (branch ai-value-net-feas, never merges; removed with the branch): the Corp planner's reply samples judged by the frozen net (valueNet/net.ts) instead of evaluate. */
+    valueNetJudge: false,
+    /** Step 2 feasibility (as valueNetJudge): the net ranks the Corp planner's line ends; lines outside its top 3 get no reply sample, the top 3 get 4, judged by evaluate (runnerReply.ts screenBudget). */
+    valueNetScreen: false,
     /** Per deciding side (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
     /**
