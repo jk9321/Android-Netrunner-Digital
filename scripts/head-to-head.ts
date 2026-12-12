@@ -14,7 +14,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { ALL_DECKS as DECKS } from './nsg-sample-decks';
+import { ALL_DECKS } from './nsg-sample-decks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import type { GameRecord } from './lossLog';
 import { applyPlanOff } from '../src/ai/synergy';
@@ -24,6 +25,15 @@ const diag = installDiagnostics();
 // Decision seconds per side and the tested Corp's look-ahead work per game (agent-time.ts), on each record as `time`
 const clock = agentClock(diag);
 
+// DECKS naming a std- prefix plays the Standard pool (src/data/testDecks/standardPool.ts) narrowed as corp-losses.ts
+// narrows its pool (prefixes, corp=x / runner=x for one side); otherwise the shipped decks, as always
+const entries = (process.env.DECKS ?? '').split(',').filter(Boolean);
+const sidePrefixes = (side: 'corp' | 'runner') => {
+  const own = entries.filter(e => e.startsWith(side + '=')).map(e => e.slice(side.length + 1));
+  return own.length ? own : entries.filter(e => !e.includes('='));
+};
+const standard = entries.some(e => e.replace(/^(corp|runner)=/, '').startsWith('std-'));
+const DECKS = standard ? STANDARD_POOL_DECKS.filter(d => sidePrefixes(d.side).length === 0 || sidePrefixes(d.side).some(p => d.id.startsWith(p))) : ALL_DECKS;
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
 const level = (levelArg ?? 'normal') as 'normal' | 'hard';
