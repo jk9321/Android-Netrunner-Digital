@@ -800,8 +800,10 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     if (score === undefined) scores.set(i, (score = scoreOf(options[i])));
     return score;
   };
-  // A pick with trash answers: stage 1, then the plays of the card stage 1 scores best (installStages)
-  const stages = plays ? installStages(state, options, plays, scored) : null;
+  // A pick with trash answers inside a Corp decision (its imagined Runner turns): stage 1, then the plays of the card
+  // stage 1 scores best (installStages). The Runner's own look-ahead scores every distinct play (R-D ruling (c) after
+  // the keep test). The decision's side is in the context keys through the anchor (frameKeys).
+  const stages = plays && pricing().rootSide === 'corp' ? installStages(state, options, plays, scored) : null;
   if (stages) {
     if (installPlayStats.on) installPlayStats.staged += plays!.unique.length - stages.length;
     if (frameChecks.on && stages.some(i => !plays!.unique.includes(i))) throw new Error('R-272b: a staged answer is not one of the distinct plays');
@@ -867,7 +869,8 @@ export function installPlays(state: GameState, side: SideCode, prompt: Prompt, o
 }
 
 /**
- * R-272b, a look-ahead install pick with trash answers (Muse with the memory full) in two stages, R-D's ruling (a)
+ * R-272b, a look-ahead install pick with trash answers (Muse with the memory full) inside a Corp decision (the Corp's
+ * imagined Runner turns; the Runner's own look-ahead keeps every distinct play) in two stages, R-D's ruling (a)
  * (runner-rework/r272b/ruling-step0.md): stage 1 scores in full, among the distinct plays, every decline, for each card
  * the play whose trash the filter (installFilter) rates best, and for each trash set the card the filter rates best;
  * stage 2 adds every play of the card whose stage 1 play scored best. The answer is the best full score among them

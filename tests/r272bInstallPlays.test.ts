@@ -71,15 +71,27 @@ describe('R-272b: one score per distinct install play in look-ahead', () => {
   // turn 2, scripts/r272b/step0.ts DUMP with DUMP_TRASH=8): most answers trash a program first
   const full = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r272b/muse-trash-first.json', import.meta.url), 'utf8')).state;
 
-  it('with trash answers, look-ahead scores two stages: fewer plays, and a legal answer', () => {
+  /** Inside a Corp decision's look-ahead: the Runner's turn the Corp imagines (its sampled reply). */
+  const corpLookAhead = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => asSide('runner', () => withPricing({ frozen: true }, f))));
+
+  it("with trash answers, the Corp's look-ahead scores two stages: fewer plays, and a legal answer", () => {
     const s = full();
     const options = promptAnswers(s, 'runner');
     const plays = installPlays(s, 'runner', activePrompt(s)!, options)!;
     expect(plays.unique.some(i => plays.trash[i])).toBe(true);
-    const short = lookAhead(s, () => answerPrompt(s, 'runner'));
+    const short = corpLookAhead(s, () => answerPrompt(s, 'runner'));
+    expect(installPlayStats.asks).toBeGreaterThan(0);
     expect(installPlayStats.staged).toBeGreaterThan(0);
     expect(isLegalAction(structuredClone(s), short)).toBe(true);
     expect(options.some(a => JSON.stringify(a) === JSON.stringify(short))).toBe(true);
+  });
+
+  it("the Runner's own look-ahead on that board folds copies but scores every distinct play (no stages)", () => {
+    const s = full();
+    const answer = lookAhead(s, () => answerPrompt(s, 'runner'));
+    expect(installPlayStats.asks).toBeGreaterThan(0);
+    expect(installPlayStats.staged).toBe(0);
+    expect(isLegalAction(structuredClone(s), answer)).toBe(true);
   });
 
   it('the real answer on that board scores every answer (pinned: R-D ruling (a))', () => {
