@@ -120,11 +120,14 @@ jobs:
           DECKS: ${{ inputs.decks }}
           # the test-only NetrunnerDB decks (scripts/nrdb-test-decks.ts) join when asked for by prefix
           NRDB: ${{ (contains(inputs.decks, 'vp-') || contains(inputs.decks, 'lib-')) && '1' || '' }}
-          # batch-only reply switches (scripts/reply-env.ts), read by corp-losses and head-to-head only
-          REPLY_SAMPLES: ${{ contains(inputs.label, 'samples=4') && '4' || contains(inputs.label, 'samples=1') && '1' || '' }}
-          REPLY_POLICY: ${{ contains(inputs.label, 'policy=top3+1') && 'top3+1' || contains(inputs.label, 'policy=top3+3') && 'top3+3' || '' }}
+          # batch-only reply switches (scripts/reply-env.ts), read by corp-losses and head-to-head only, parsed from the
+          # label below: samples=<n> (REPLY_SAMPLES), policy=top<k>+<extra> (REPLY_POLICY)
+          LABEL: ${{ inputs.label }}
           SCRIPT: ${{ inputs.script }}
         run: |
+          word() { printf '%s' "$LABEL" | grep -oE "(^|[^A-Za-z0-9_])$1" | head -1 | sed 's/.*=//'; }
+          REPLY_SAMPLES=$(word 'samples=[0-9]+'); REPLY_POLICY=$(word 'policy=top[0-9]+\+[0-9]+')
+          export REPLY_SAMPLES REPLY_POLICY
           if [ -n "$REPLY_SAMPLES$REPLY_POLICY" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
             echo "::error::the label sets a reply switch but $SCRIPT does not read it (corp-losses or head-to-head only)"; exit 1
           fi
