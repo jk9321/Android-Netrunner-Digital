@@ -58,11 +58,11 @@ describe('UI boundary: only the table runs the engine', () => {
     // Everything here runs on the viewer's reconstruction (src/core/view/reconstruct.ts), never on the real state.
     // Adding a name: check it reads only what the view carries, then list it.
     const ALLOWED_CORE = [
-      'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP',
+      'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP', 'TRACE_FLIP_STEP',
       'actingSide', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'grantedBefore', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
-      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isInCardPool', 'isRestricted', 'knownInHand', 'knownInRd', 'locateCorpCard', 'newSignals', 'openInstalled',
+      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isPsiStep', 'isTraceStep', 'isInCardPool', 'isRestricted', 'knownInHand', 'knownInRd', 'linkValue', 'locateCorpCard', 'newSignals', 'openInstalled',
       'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'trashableFirst',
       'validateDeck', 'virusCountersInPlay',
     ];

@@ -455,6 +455,7 @@ const bidOptions = (state: GameState, side: SideCode) =>
  * back with whether the bids matched.
  */
 export function playPsiGame(ctx: EffectContext, step: string, data: EffectSource['data'] = {}): void {
+  emitSignal(ctx.state, { type: 'psi', stage: 'start', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId });
   askChoice(ctx, 'corp', `${cardDef(ctx.card).title}: Psi Game. Secretly bid 0, 1 or 2 [credit].`, bidOptions(ctx.state, 'corp'), PSI_CORP + step, data);
 }
 
@@ -490,6 +491,7 @@ export function answerPsiGame(
   spendCredits(state, 'runner', runner);
   const match = corp === runner;
   addLog(state, 'corp', `Psi Game (${cardDef(ctx.card).title}): the Corp bid ${corp} [credit], the Runner bid ${runner} [credit]. The bids ${match ? 'match' : 'differ'}.`);
+  emitSignal(state, { type: 'psi', stage: 'resolve', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, corpBid: corp, runnerBid: runner, match });
   done(match, step, data);
   return true;
 }
@@ -581,6 +583,7 @@ export function answerTrace(
     spendCredits(state, 'corp', spent);
     const strength = Number(traceBase ?? 0) + spent;
     addLog(state, 'corp', `Corp spent ${spent} [credit]: trace strength ${strength}.`);
+    emitSignal(state, { type: 'trace', stage: 'boost', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId, base: Number(traceBase ?? 0), strength });
     askChoice(ctx, 'runner', `${cardDef(ctx.card).title}: trace strength ${strength}. Your link is ${linkValue(state)}. Spend credits to increase your link strength.`, spendOptions(state, 'runner', 'link'), TRACE_RUNNER + step, {
       ...data,
       traceBase: Number(traceBase ?? 0),

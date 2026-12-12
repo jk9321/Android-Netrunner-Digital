@@ -5,6 +5,9 @@ import { TrashFirstPicker, TrashSplitSegment } from './TrashFirstPicker';
 import { CardView } from './CardView';
 import { Check, ExternalLink, PanelRight, RefreshCw, Trash2, X } from 'lucide-react';
 import { CardNameText } from './CardNameText';
+import { PsiChip, TraceRoute } from './ChallengeFx';
+import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../../core/scripts/effects';
+import { useChallengeFx } from '../tableFx';
 import { Credits, MuIcon } from './CreditIcon';
 import { FloatingPanel } from './FloatingPanel';
 import { cardPositionLabel, isInstalledCard } from '../cardLabels';
@@ -94,6 +97,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   // An effect installing a card: the option (server) whose cards to trash first (rules 8.5.6)
   const [trashingFor, setTrashingFor] = useState<{ promptId: string; optionId: string } | null>(null);
   const [targetOwner] = useState(() => ({}));
+  // A trace's spend option under the pointer, previewed on the route (rules 10.8.6)
+  const [traceSpend, setTraceSpend] = useState(0);
+  const challenge = useChallengeFx();
+  const promptId = prompt?.id;
+  useEffect(() => setTraceSpend(0), [promptId]);
 
   const isCorp = prompt?.side === 'corp';
   // An effect installing a card may first trash cards already installed (rules 8.5.6): Corp effects
@@ -431,6 +439,8 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   })();
 
   const cardSize = docked ? 'sm' : 'fit';
+  const psiStep = prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step);
+  const traceStep = prompt.kind === 'effect_choice' && isTraceStep(prompt.source.step) && !prompt.source.step.startsWith(TRACE_FLIP_STEP);
   const promptContent = (
     <>
       <div className={docked ? 'space-y-0.5' : 'mb-4 space-y-1'}>
@@ -553,7 +563,40 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         );
       })()}
 
-      {prompt.kind === 'effect_choice' && !trashing && (
+      {psiStep && <PsiBidPicker prompt={prompt} onBid={id => answer({ kind: 'effect_choice', optionId: id })} />}
+
+      {traceStep && (() => {
+        // The Corp spends first (strength = base + spend), then the Runner (link + spend); both spends are open
+        // The prompt's own text names the numbers (it survives a reload); the trace signals are the fallback
+        const open = challenge?.kind === 'trace' && challenge.phase === 'open' ? challenge : null;
+        const said = (re: RegExp) => {
+          const m = re.exec(prompt.message);
+          return m ? Number(m[1]) : undefined;
+        };
+        const base = said(/Trace\[(\d+)\]/) ?? open?.base ?? 0;
+        const boosted = said(/trace strength (\d+)/) ?? open?.strength ?? base;
+        const corpTurn = prompt.source.step.startsWith('trace-corp:');
+        const strength = corpTurn ? base + traceSpend : boosted;
+        const link = linkValue(state) + (corpTurn ? 0 : traceSpend);
+        return (
+          <div className="mb-3 flex flex-col items-center gap-1 font-mono" data-testid="trace-route-preview">
+            <div className="flex justify-between w-[300px] text-[11px] text-slate-400">
+              <span>CORP</span>
+              <span>RUNNER</span>
+            </div>
+            <TraceRoute strength={strength} link={link} />
+            <div className="flex justify-between w-[300px] text-[11px]">
+              <span className="text-amber-300">STRENGTH {strength}</span>
+              <span className="text-rose-300">LINK {link}</span>
+            </div>
+            <div className={`text-[11px] ${strength > link ? 'text-amber-300' : 'text-slate-400'}`}>
+              {strength > link ? 'the trace would find the Runner' : 'the Runner would slip the trace (a tie goes to the Runner)'}
+            </div>
+          </div>
+        );
+      })()}
+
+      {prompt.kind === 'effect_choice' && !trashing && !psiStep && (
         <div className={`flex gap-2 flex-wrap ${docked ? 'justify-start' : 'justify-end'}`}>
           {prompt.options.map(option => {
             // Options that name a card or server on the table light it up like a pick
@@ -590,9 +633,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                   answer({ kind: 'effect_choice', optionId: option.id });
                 }}
                 onMouseEnter={() => {
+                  if (traceStep) setTraceSpend(Number(option.id) || 0);
                   if (card) hoverPromptTarget({ id: option.id, label: position });
                   else if (server) hoverPromptServer(server.id);
                 }}
+                onFocus={traceStep ? () => setTraceSpend(Number(option.id) || 0) : undefined}
                 onMouseLeave={() => {
                   if (card) hoverPromptTarget(null);
                   else if (server) hoverPromptServer(null);
@@ -864,3 +909,39 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   );
 };
 
+
+/** A Psi Game bid (rules 10.14): the viewer's 0/1/2 chips and the other side's chip, face down. */
+const PsiBidPicker: React.FC<{ prompt: Extract<Prompt, { kind: 'effect_choice' }>; onBid: (optionId: string) => void }> = ({ prompt, onBid }) => {
+  const corpBids = prompt.side === 'corp';
+  return (
+    <div className="mb-1 flex flex-wrap items-end justify-center gap-8 font-mono" data-testid="psi-bid-picker">
+      <div className="flex flex-col items-center gap-1.5">
+        <span className="text-[11px] text-slate-400">YOUR BID</span>
+        <div className="flex gap-2.5">
+          {[0, 1, 2].map(n => {
+            const option = prompt.options.find(o => o.id === String(n));
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={!option}
+                aria-label={option ? `Bid ${n} credits` : `Bid ${n} credits (not enough credits)`}
+                title={option ? `Bid ${n} credits` : 'Not enough credits'}
+                data-testid={`psi-bid-${n}`}
+                onClick={() => option && onBid(option.id)}
+                className="rounded-full disabled:opacity-35 disabled:cursor-not-allowed enabled:hover:-translate-y-0.5 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-300"
+              >
+                <PsiChip value={n} tone={option ? 'psi' : 'idle'} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-1.5">
+        <span className="text-[11px] text-slate-400">{corpBids ? 'RUNNER' : 'CORP'}</span>
+        <PsiChip faceDown className={corpBids ? 'opacity-60' : ''} />
+        <span className="text-[11px] text-slate-500">{corpBids ? 'bids after you' : 'sealed'}</span>
+      </div>
+    </div>
+  );
+};

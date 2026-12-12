@@ -1034,6 +1034,111 @@
   animation: fx-tag-clear 480ms ease-out forwards;
 }
 
+/* Psi Games and traces (ChallengeFx.tsx): panels, the psi edge ripple and chip reveal, the trace brackets */
+@keyframes fx-challenge-panel {
+  0% { transform: translate(-50%, 10px); opacity: 0; }
+  10% { transform: translate(-50%, 0); opacity: 1; }
+  86% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -4px); opacity: 0; }
+}
+.fx-challenge-panel {
+  transform: translateX(-50%);
+  animation: fx-challenge-panel var(--fx-dur, 1900ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-challenge-fade {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-challenge-fade {
+  animation: fx-challenge-fade var(--fx-dur, 1900ms) linear both;
+}
+@keyframes fx-challenge-result {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fx-challenge-result {
+  animation: fx-challenge-result 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-psi-edge {
+  0% { transform: translate(var(--ex, 0), var(--ey, 0)); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+.fx-psi-edge-t { --ey: -14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-b { --ey: 14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-l { --ex: -14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-r { --ex: 14px; animation: fx-psi-edge 620ms ease-out both; }
+@keyframes fx-psi-flip {
+  0% { transform: scaleX(1); }
+  50% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.fx-psi-flip {
+  display: inline-block;
+  animation: fx-psi-flip 260ms ease-in-out 120ms both;
+}
+@keyframes fx-psi-back {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes fx-psi-face {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+.fx-psi-back { animation: fx-psi-back 260ms linear 120ms both; }
+.fx-psi-face { animation: fx-psi-face 260ms linear 120ms both; }
+@keyframes fx-psi-meet-l {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(12px); }
+}
+@keyframes fx-psi-meet-r {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-12px); }
+}
+.fx-psi-meet-l { animation: fx-psi-flip 260ms ease-in-out 120ms both, fx-psi-meet-l 200ms cubic-bezier(0.7, 0, 0.9, 0.5) 420ms forwards; }
+.fx-psi-meet-r { animation: fx-psi-flip 260ms ease-in-out 120ms both, fx-psi-meet-r 200ms cubic-bezier(0.7, 0, 0.9, 0.5) 420ms forwards; }
+@keyframes fx-psi-ring {
+  0% { transform: scale(0.4); opacity: 0; }
+  12% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.fx-psi-ring {
+  opacity: 0;
+  animation: fx-psi-ring 560ms ease-out 600ms both;
+}
+@keyframes fx-psi-glitch {
+  0% { transform: translateX(0); opacity: 1; }
+  25% { transform: translateX(4px); opacity: 1; }
+  50% { transform: translateX(-4px); opacity: 1; }
+  75% { transform: translateX(2px); opacity: 1; }
+  100% { transform: translateX(0); opacity: 0; }
+}
+.fx-psi-glitch { animation: fx-psi-face 260ms linear 120ms both, fx-psi-glitch 180ms steps(4, end) 400ms forwards; }
+@keyframes fx-psi-split-l {
+  0% { transform: none; opacity: 1; }
+  100% { transform: translate(-18px, -6px) rotate(-25deg); opacity: 0; }
+}
+@keyframes fx-psi-split-r {
+  0% { transform: none; opacity: 1; }
+  100% { transform: translate(18px, 6px) rotate(25deg); opacity: 0; }
+}
+@keyframes fx-psi-ghost {
+  0% { opacity: 0; }
+  100% { opacity: 0.45; }
+}
+.fx-psi-ghost { opacity: 0; animation: fx-psi-ghost 320ms ease-out 980ms both; }
+.fx-psi-split-l { opacity: 0; animation: fx-psi-split-l 520ms cubic-bezier(0.3, 0, 0.6, 1) 580ms both; }
+.fx-psi-split-r { opacity: 0; animation: fx-psi-split-r 520ms cubic-bezier(0.3, 0, 0.6, 1) 580ms both; }
+@keyframes fx-trace-bracket-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.fx-trace-bracket { animation: fx-trace-bracket-in 320ms ease-out both; }
+@keyframes fx-trace-bracket-fade {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-trace-bracket-fade { animation: fx-trace-bracket-fade 1200ms linear both; }
+
 @keyframes fx-token-hop {
   0% { transform: translate(var(--fx), var(--fy)) scale(0.65); opacity: 0; }
   18% { transform: translate(var(--mx), var(--my)) scale(1.18); opacity: 1; }
@@ -1448,6 +1553,23 @@
   .fx-tag-laser,
   .fx-tag-bracket,
   .fx-tag-lock,
+  .fx-challenge-fade,
+  .fx-challenge-result,
+  .fx-psi-edge-t,
+  .fx-psi-edge-b,
+  .fx-psi-edge-l,
+  .fx-psi-edge-r,
+  .fx-psi-flip,
+  .fx-psi-back,
+  .fx-psi-face,
+  .fx-psi-meet-l,
+  .fx-psi-meet-r,
+  .fx-psi-ring,
+  .fx-psi-glitch,
+  .fx-psi-split-l,
+  .fx-psi-split-r,
+  .fx-psi-ghost,
+  .fx-trace-bracket-fade,
   .fx-tag-clear,
   .fx-token-hop,
   .fx-badpub-ring,
@@ -1556,6 +1678,23 @@
 :root[data-animations='off'] .fx-pill-credit-up,
 :root[data-animations='off'] .fx-tag-laser,
 :root[data-animations='off'] .fx-tag-bracket,
+:root[data-animations='off'] .fx-challenge-fade,
+:root[data-animations='off'] .fx-challenge-result,
+:root[data-animations='off'] .fx-psi-edge-t,
+:root[data-animations='off'] .fx-psi-edge-b,
+:root[data-animations='off'] .fx-psi-edge-l,
+:root[data-animations='off'] .fx-psi-edge-r,
+:root[data-animations='off'] .fx-psi-flip,
+:root[data-animations='off'] .fx-psi-back,
+:root[data-animations='off'] .fx-psi-face,
+:root[data-animations='off'] .fx-psi-meet-l,
+:root[data-animations='off'] .fx-psi-meet-r,
+:root[data-animations='off'] .fx-psi-ring,
+:root[data-animations='off'] .fx-psi-glitch,
+:root[data-animations='off'] .fx-psi-split-l,
+:root[data-animations='off'] .fx-psi-split-r,
+:root[data-animations='off'] .fx-psi-ghost,
+:root[data-animations='off'] .fx-trace-bracket-fade,
 :root[data-animations='off'] .fx-tag-lock,
 :root[data-animations='off'] .fx-tag-clear,
 :root[data-animations='off'] .fx-token-hop,

@@ -10,6 +10,7 @@ import { AccessedPanel } from './AccessedPanel';
 import { CardArtImage } from './CardArtImage';
 import { CardFates } from './CardFates';
 import { CardZoomModal } from './CardZoomModal';
+import { ChallengeFxLayer } from './ChallengeFx';
 import { GameOverModal } from './GameOverModal';
 import { HandoffScreen } from './HandoffScreen';
 import { PromptPanel, type PromptPanelProps } from './PromptPanel';
@@ -224,6 +225,9 @@ export function GameOverlays({
       )}
 
       {!ended && <TurnBanner activePlayer={activePlayer} humanSide={humanSide} themeSide={themeSide} />}
+
+      {/* Psi Games and traces: the screen-edge effect while they run, then the reveal or resolve */}
+      {!ended && !handoffTo && <ChallengeFxLayer viewerSide={viewer === 'both' ? null : viewer} />}
 
       {/* Non-blocking corner stack announcing unbroken subroutines that fired (mobile/fallback; desktop mounts inside <main>) */}
       {!ended && !handoffTo && !hideSubroutineToasts && <SubroutineToastStack />}

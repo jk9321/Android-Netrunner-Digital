@@ -885,8 +885,9 @@ function signalView(sg: SignalEntry, seen: (realId: string) => string | undefine
       const id = iceId === undefined ? undefined : seen(iceId);
       return id ? { ...rest, iceId: id, ...(label !== undefined && { label }) } : rest;
     }
-    case 'trace': {
-      // The tracing card is rezzed ice or a played operation, so its code is public; its id only while the viewer sees it
+    case 'trace':
+    case 'psi': {
+      // The tracing (or Psi Game) card is rezzed ice or a played operation, so its code is public; its id only while the viewer sees it
       const { sourceId, ...rest } = sg;
       const id = sourceId === undefined ? undefined : seen(sourceId);
       return id ? { ...rest, sourceId: id } : rest;

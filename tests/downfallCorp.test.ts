@@ -398,7 +398,15 @@ describe('Downfall: Corp upgrades', () => {
     s = run(s, 'remote-1');
     s = cont(cont(s));
     expect(source(s)).toMatchObject({ cardCode: D.letheia });
+    // The Corp's bid stays out of every signal until both bids are in (rules 10.14.2)
+    const midway = choose(s, '0');
+    expect((midway.signals ?? []).filter(sg => sg.type === 'psi')).toEqual([expect.objectContaining({ stage: 'start', sourceCode: D.letheia })]);
+    expect(JSON.stringify(viewFor(midway, 'runner', newViewIds(), 'g').view.signals)).not.toMatch(/corpBid/);
     s = psi(s, 0, 1);
+    expect((s.signals ?? []).filter(sg => sg.type === 'psi')).toMatchObject([
+      { stage: 'start', sourceCode: D.letheia, sourceId: id },
+      { stage: 'resolve', sourceCode: D.letheia, sourceId: id, corpBid: 0, runnerBid: 1, match: false },
+    ]);
     expect(source(s)).toMatchObject({ cardCode: D.letheia, step: 'trash' });
     s = choose(s, 'yes');
     expect(s.corp.servers['remote-1'].root.some(c => c.instanceId === id)).toBe(false);
@@ -534,13 +542,14 @@ describe('Downfall: Corp ice', () => {
     const traces = (s.signals ?? []).filter(sg => sg.type === 'trace');
     expect(traces).toMatchObject([
       { stage: 'start', sourceCode: D.trebuchet, sourceId: id, base: 6 },
+      { stage: 'boost', sourceCode: D.trebuchet, sourceId: id, base: 6, strength: 6 },
       { stage: 'resolve', sourceCode: D.trebuchet, sourceId: id, base: 6, strength: 6, link: 0, success: true },
     ]);
     // Both seats see the trace on rezzed ice, with the ice's id in their own view ids
     for (const side of ['corp', 'runner'] as const) {
       const { view } = viewFor(s, side, newViewIds(), 'g');
       const seen = view.signals!.filter(sg => sg.type === 'trace');
-      expect(seen.map(sg => sg.type === 'trace' && sg.sourceId), side).toEqual([view.corp.servers.hq.ice[0].instanceId, view.corp.servers.hq.ice[0].instanceId]);
+      expect(seen.map(sg => sg.type === 'trace' && sg.sourceId), side).toEqual([view.corp.servers.hq.ice[0].instanceId, view.corp.servers.hq.ice[0].instanceId, view.corp.servers.hq.ice[0].instanceId]);
     }
   });
 

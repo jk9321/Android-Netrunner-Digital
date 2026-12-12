@@ -196,6 +196,26 @@ interface TagPillFx {
   kind: 'lock' | 'clear';
 }
 
+/**
+ * A Psi Game or trace on screen (both public once they start, rules 10.14 and 10.8): `open` while its prompts wait,
+ * then `reveal` (both Psi Game bids, shown together) or `resolve` (the trace's strength against link).
+ */
+export type ChallengeFx =
+  | { id: number; kind: 'psi' | 'trace'; phase: 'open'; sourceCode: string; base?: number; strength?: number }
+  | { id: number; kind: 'psi'; phase: 'reveal'; sourceCode: string; corpBid: number; runnerBid: number; match: boolean }
+  | { id: number; kind: 'trace'; phase: 'resolve'; sourceCode: string; base: number; strength: number; link: number; success: boolean };
+
+/** Psi Game reveal: chips flip at 0, the result lands at PSI_RESULT_AT_MS; the whole reveal runs PSI_REVEAL_MS. */
+export const PSI_RESULT_AT_MS = 520;
+export const PSI_REVEAL_MS = 1900;
+/** Trace resolve: the signal waits TRACE_HOP_START_MS, then hops one relay each TRACE_HOP_MS (at most TRACE_MAX_RELAYS drawn). */
+export const TRACE_HOP_START_MS = 420;
+export const TRACE_HOP_MS = 220;
+export const TRACE_MAX_RELAYS = 8;
+/** When a resolving trace's result lands (the signal reaches the Runner or dies at the last relay). */
+export const traceResultAtMs = (link: number) => TRACE_HOP_START_MS + (Math.min(Math.max(link, 0), TRACE_MAX_RELAYS) + 1) * TRACE_HOP_MS;
+export const traceResolveMs = (link: number) => traceResultAtMs(link) + 1250;
+
 export interface TokenHopEvent {
   id: number;
   kind: 'badpub' | 'advance';
@@ -361,7 +381,11 @@ interface DetectedTableFx {
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
   finalPlay: FinalPlaySummary | null;
+  /** The Psi Game or trace this step started or resolved (the last one, if several). */
+  challenge: DistributiveOmit<ChallengeFx, 'id'> | null;
 }
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 export interface EmittedTableFx extends DetectedTableFx {
   /** Delay before Beat 2 secondary sound (damage/tag) lands after a Beat 1 card spotlight; 0 when immediate. */
@@ -926,6 +950,20 @@ export function detectTableFx(
     }
   }
   const virusPurged = !isSetup && signals.some(sg => sg.type === 'purge');
+  let challenge: DetectedTableFx['challenge'] = null;
+  for (const sg of signals) {
+    if (sg.type === 'psi') {
+      challenge =
+        sg.stage === 'resolve'
+          ? { kind: 'psi', phase: 'reveal', sourceCode: sg.sourceCode, corpBid: sg.corpBid ?? 0, runnerBid: sg.runnerBid ?? 0, match: !!sg.match }
+          : { kind: 'psi', phase: 'open', sourceCode: sg.sourceCode };
+    } else if (sg.type === 'trace') {
+      challenge =
+        sg.stage === 'resolve'
+          ? { kind: 'trace', phase: 'resolve', sourceCode: sg.sourceCode, base: sg.base, strength: sg.strength ?? sg.base, link: sg.link ?? 0, success: !!sg.success }
+          : { kind: 'trace', phase: 'open', sourceCode: sg.sourceCode, base: sg.base, ...(sg.stage === 'boost' && { strength: sg.strength }) };
+    }
+  }
 
   // 7. Run Lifecycle: Initiation (Circuit Conduit Jack-In), Redirect, and End (Jack-Out vs ETR)
   let runInitiated: Omit<RunInitiatedEvent, 'id'> | null = null;
@@ -2010,6 +2048,7 @@ export function detectTableFx(
     reveals,
     cardMoves,
     finalPlay,
+    challenge,
   };
 }
 
@@ -2223,6 +2262,7 @@ const markScan = fxSlot<string | null>(null);
 const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
 const flatlineVignette = fxSlot(0);
+const challengeFx = fxSlot<ChallengeFx | null>(null);
 
 const EMPTY_GAME_OVER_FINALE: GameOverFinaleState = { holding: false, finalPlay: null, dramaticEntrance: false };
 const gameOverFinale = fxSlot<GameOverFinaleState>(EMPTY_GAME_OVER_FINALE);
@@ -2374,7 +2414,11 @@ export function emitTableFx(
   const hasSpotlight = fx.cardFlights.some(f => f.kind === 'score' || f.kind === 'play');
 
   // Beat 1 (0ms) = Cause spotlight (score/play). Beat 2 = triggered secondary consequences.
-  const hazardBeatDelay = canAnimate && hasSpotlight ? BEAT2_HAZARD_DELAY_MS : 0;
+  // A resolving Psi Game or trace plays first; what it causes (damage, an ended run) lands once its result shows
+  const ch = fx.challenge;
+  const challengeResultMs =
+    !canAnimate || !ch ? 0 : ch.phase === 'reveal' ? PSI_RESULT_AT_MS + 260 : ch.phase === 'resolve' ? traceResultAtMs(ch.link) + 260 : 0;
+  const hazardBeatDelay = Math.max(canAnimate && hasSpotlight ? BEAT2_HAZARD_DELAY_MS : 0, challengeResultMs);
   const resourceBeatDelay = canAnimate && hasSpotlight ? BEAT2_RESOURCE_DELAY_MS : 0;
   const hit = fx.damageHit;
   const damageImpactOffsetMs = hit ? DAMAGE_IMPACT_MS[hit.from === null ? 'self' : hit.damageType] : 0;
@@ -2801,6 +2845,19 @@ export function emitTableFx(
     }
   }
 
+  if (ch) {
+    if (ch.phase === 'open') {
+      challengeFx.set({ id: nextId++, ...ch });
+    } else if (!canAnimate) {
+      challengeFx.clear();
+    } else {
+      const ms = ch.phase === 'reveal' ? PSI_REVEAL_MS : traceResolveMs(ch.link);
+      challengeFx.show({ id: nextId++, ...ch }, ms);
+      sequenceEndMs = Math.max(sequenceEndMs, ms);
+      if (!next.winner) aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + Math.min(2000, ms));
+    }
+  }
+
   // AI pacing bump: prevent fast AI turns from trampling a staggered Beat 2 hazard (e.g. Fujii damage bolt)
   if (canAnimate && !next.winner && hasSpotlight && (fx.damageHit || fx.tagBeam || hasBadPubHop)) {
     aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + Math.min(1650, sequenceEndMs));
@@ -2896,6 +2953,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     markLocked,
     markCleared,
     flatlineVignette,
+    challengeFx,
   ]) {
     store.clear();
   }
@@ -2951,4 +3009,5 @@ export const useMarkScanServer = (): string | null => useFx(markScan);
 export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
 export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);
 export const useFlatlineVignette = (): number => useFx(flatlineVignette);
+export const useChallengeFx = (): ChallengeFx | null => useFx(challengeFx);
 export const useGameOverFinale = (): GameOverFinaleState => useFx(gameOverFinale);
