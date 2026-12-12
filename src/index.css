@@ -726,55 +726,151 @@
   animation: fx-card-score 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes fx-damage-source-charge {
-  0% { opacity: 0; transform: scale(0.96); }
-  25% { opacity: 1; transform: scale(1.03); }
-  70% { opacity: 0.85; transform: scale(1.01); }
-  100% { opacity: 0; transform: scale(1); }
+/* Damage hits (DamageHitFx.tsx): strike, then each lost card breaks in place. Transform and opacity only. */
+@keyframes fx-hit-thrust {
+  0% { transform: translate(0, 0); opacity: 0; }
+  30% { transform: translate(calc(var(--vx) * -0.1), calc(var(--vy) * -0.1)) scale(1.04); opacity: 1; }
+  55% { transform: translate(var(--vx), var(--vy)) rotate(var(--r)) scale(1.1); opacity: 1; }
+  88% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0; }
 }
-@keyframes fx-damage-backfeed {
-  0% { stroke-dasharray: 32 100; stroke-dashoffset: 100; opacity: 0; }
-  14% { opacity: 1; }
-  74% { stroke-dasharray: 42 100; stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dasharray: 100 100; stroke-dashoffset: -100; opacity: 0; }
-}
-@keyframes fx-grip-hit-ring {
-  0% { transform: scale(0.35); opacity: 0.95; }
-  100% { transform: scale(3.1); opacity: 0; }
-}
-@keyframes fx-damage-packet {
-  0% { transform: translate(var(--fx), var(--fy)) scale(0.45) rotate(0deg); opacity: 0; }
-  16% { opacity: 1; transform: translate(var(--fx), var(--fy)) scale(1.12) rotate(0deg); }
-  88% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1) rotate(var(--rot)); }
-  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.45) rotate(var(--rot)); }
-}
-@keyframes fx-damage-impact-ring {
-  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.95; }
-  100% { transform: translate(-50%, -50%) scale(2.35); opacity: 0; }
-}
-.fx-damage-source-charge {
-  box-shadow: 0 0 16px 2px rgba(244, 63, 94, 0.4);
-  animation: fx-damage-source-charge 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.fx-damage-source-charge[data-damage-kind='core'] {
-  box-shadow: 0 0 18px 2px rgba(167, 139, 250, 0.45);
-}
-.fx-damage-backfeed {
-  animation: fx-damage-backfeed 740ms cubic-bezier(0.2, 0.88, 0.3, 1) forwards;
-}
-.fx-grip-hit-ring {
-  transform-box: fill-box;
-  transform-origin: center;
+.fx-hit-thrust {
   opacity: 0;
-  animation: fx-grip-hit-ring 400ms ease-out 420ms forwards;
+  animation: fx-hit-thrust 720ms cubic-bezier(0.5, 0, 0.3, 1) both;
 }
-.fx-damage-packet {
-  opacity: 0;
-  animation: fx-damage-packet 540ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+@keyframes fx-hit-ghost {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  20% { transform: translate(0, 0) scale(1.05); opacity: 0.85; }
+  92% { transform: translate(var(--gx), var(--gy)) scale(var(--gs)); opacity: 0.8; }
+  100% { transform: translate(var(--gx), var(--gy)) scale(calc(var(--gs) * 1.15)); opacity: 0; }
 }
-.fx-damage-impact-ring {
+.fx-hit-ghost {
+  border: 2px solid;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
   opacity: 0;
-  animation: fx-damage-impact-ring 400ms ease-out both;
+  animation: fx-hit-ghost 360ms cubic-bezier(0.6, 0, 0.9, 0.6) both;
+}
+.fx-hit-ghost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 3px var(--gc), inset 0 0 10px var(--gc);
+}
+@keyframes fx-hit-pop {
+  0% { transform: var(--p0); }
+  100% { transform: var(--p1); }
+}
+.fx-hit-pop {
+  animation: fx-hit-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-hit-glow {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-hit-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  opacity: 0;
+  animation: fx-hit-glow 420ms ease-out both;
+}
+.fx-hit-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 3px var(--gc), inset 0 0 10px var(--gc);
+}
+@keyframes fx-hit-tear {
+  0% { transform: none; opacity: 1; }
+  28% { transform: translate(calc(var(--d) * 12px), -4px) rotate(calc(var(--d) * 14deg)); opacity: 1; }
+  100% { transform: translate(var(--hx), var(--hy)) rotate(calc(var(--d) * 50deg)) scale(0.8); opacity: 0; }
+}
+.fx-hit-tear {
+  animation: fx-hit-tear 640ms cubic-bezier(0.55, 0, 0.85, 0.45) both;
+}
+@keyframes fx-hit-strip {
+  0% { transform: none; opacity: 1; }
+  6% { transform: translateX(calc(var(--d) * 6px)); opacity: 1; }
+  100% { transform: translateX(var(--sx)); opacity: 0; }
+}
+.fx-hit-strip {
+  animation: fx-hit-strip 440ms cubic-bezier(0.3, 0, 0.6, 1) both;
+}
+@keyframes fx-hit-hot {
+  0% { opacity: 0; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.2; }
+}
+.fx-hit-hot {
+  opacity: 0;
+  animation: fx-hit-hot 300ms ease-out both;
+}
+@keyframes fx-hit-char {
+  0% { opacity: 0; }
+  100% { opacity: 0.7; }
+}
+.fx-hit-char {
+  opacity: 0;
+  animation: fx-hit-char 300ms ease-out both;
+}
+@keyframes fx-hit-burn {
+  0% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0); opacity: 0.4; }
+}
+.fx-hit-burn {
+  transform-origin: 50% 100%;
+  animation: fx-hit-burn 420ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+@keyframes fx-hit-ash {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--ax), var(--ay)) rotate(90deg) scale(0.4); opacity: 0; }
+}
+.fx-hit-ash {
+  opacity: 0;
+  animation: fx-hit-ash 700ms ease-out both;
+}
+/* Core damage: the counter stamps in hard with a shockwave; a shutter slams across the max hand size */
+@keyframes fx-core-stamp {
+  0% { transform: scale(2.6); opacity: 0; }
+  55% { transform: scale(0.92); opacity: 1; }
+  80% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fx-core-stamp {
+  animation: fx-core-stamp 380ms cubic-bezier(0.7, 0, 0.9, 0.4) both;
+}
+@keyframes fx-core-ring {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.fx-core-ring {
+  opacity: 0;
+  animation: fx-core-ring 520ms ease-out 200ms both;
+}
+@keyframes fx-limit-shutter {
+  0% { transform: scaleX(0); opacity: 1; }
+  35% { transform: scaleX(1); opacity: 1; }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.fx-limit-shutter {
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: fx-limit-shutter 900ms cubic-bezier(0.8, 0, 0.6, 1) 260ms both;
+}
+/* The grip takes the hit: a short heavy recoil down and back */
+@keyframes fx-hand-recoil {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(6px); }
+  60% { transform: translateY(-2px); }
+}
+.fx-hand-recoil {
+  animation: fx-hand-recoil 260ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @keyframes fx-remote-collapse-slot {
@@ -902,6 +998,13 @@
   72% { stroke-dasharray: 34 100; stroke-dashoffset: 0; opacity: 1; }
   100% { stroke-dasharray: 100 100; stroke-dashoffset: -100; opacity: 0; }
 }
+@keyframes fx-tag-bracket {
+  0% { transform: translate(var(--bx0), var(--by0)); opacity: 0; }
+  20% { transform: translate(var(--bx0), var(--by0)); opacity: 1; }
+  62% { transform: translate(calc(var(--bx) + var(--bo) * 10px), calc(var(--by) + var(--bp) * 10px)); opacity: 1; }
+  80% { transform: translate(calc(var(--bx) - var(--bo) * 2px), calc(var(--by) - var(--bp) * 2px)); opacity: 1; }
+  100% { transform: translate(calc(var(--bx) - var(--bo) * 2px), calc(var(--by) - var(--bp) * 2px)); opacity: 0; }
+}
 @keyframes fx-tag-lock {
   0% { transform: scale(2.1) rotate(22deg); opacity: 0; }
   28% { transform: scale(1.03) rotate(0deg); opacity: 1; }
@@ -916,10 +1019,15 @@
 .fx-tag-laser {
   animation: fx-tag-laser 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+.fx-tag-bracket {
+  opacity: 0;
+  animation: fx-tag-bracket 820ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
 .fx-tag-lock {
   transform-box: fill-box;
   transform-origin: center;
-  animation: fx-tag-lock 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  animation: fx-tag-lock 880ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .fx-tag-clear {
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85), 0 0 14px rgba(34, 211, 238, 0.45);
@@ -1328,11 +1436,6 @@
   .fx-card-return,
   .fx-card-play,
   .fx-card-score,
-  .fx-damage-source-charge,
-  .fx-damage-backfeed,
-  .fx-grip-hit-ring,
-  .fx-damage-packet,
-  .fx-damage-impact-ring,
   .fx-remote-collapse-slot,
   .fx-remote-open,
   .fx-remote-open-shell,
@@ -1343,11 +1446,16 @@
   .fx-coin-arc,
   .fx-pill-credit-up,
   .fx-tag-laser,
+  .fx-tag-bracket,
   .fx-tag-lock,
   .fx-tag-clear,
   .fx-token-hop,
   .fx-badpub-ring,
   .fx-hit-shake,
+  .fx-hand-recoil,
+  .fx-core-stamp,
+  .fx-core-ring,
+  .fx-limit-shutter,
   .fx-click-halo,
   .fx-click-gain-fill,
   .fx-click-loss-fill,
@@ -1437,11 +1545,6 @@
 :root[data-animations='off'] .fx-card-return,
 :root[data-animations='off'] .fx-card-play,
 :root[data-animations='off'] .fx-card-score,
-:root[data-animations='off'] .fx-damage-source-charge,
-:root[data-animations='off'] .fx-damage-backfeed,
-:root[data-animations='off'] .fx-grip-hit-ring,
-:root[data-animations='off'] .fx-damage-packet,
-:root[data-animations='off'] .fx-damage-impact-ring,
 :root[data-animations='off'] .fx-remote-collapse-slot,
 :root[data-animations='off'] .fx-remote-open,
 :root[data-animations='off'] .fx-remote-open-shell,
@@ -1452,11 +1555,16 @@
 :root[data-animations='off'] .fx-coin-arc,
 :root[data-animations='off'] .fx-pill-credit-up,
 :root[data-animations='off'] .fx-tag-laser,
+:root[data-animations='off'] .fx-tag-bracket,
 :root[data-animations='off'] .fx-tag-lock,
 :root[data-animations='off'] .fx-tag-clear,
 :root[data-animations='off'] .fx-token-hop,
 :root[data-animations='off'] .fx-badpub-ring,
 :root[data-animations='off'] .fx-hit-shake,
+:root[data-animations='off'] .fx-hand-recoil,
+:root[data-animations='off'] .fx-core-stamp,
+:root[data-animations='off'] .fx-core-ring,
+:root[data-animations='off'] .fx-limit-shutter,
 :root[data-animations='off'] .fx-click-halo,
 :root[data-animations='off'] .fx-click-gain-fill,
 :root[data-animations='off'] .fx-click-loss-fill,

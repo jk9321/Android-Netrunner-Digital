@@ -8,6 +8,7 @@ import { animationsEnabled, useAnimationsEnabled } from '../animations';
 import { holdHover } from '../hoverHold';
 import { StatCalloutTag } from './TableFxOverlay';
 import { useHandHit, useIncomingCard, useSideMulliganFx } from '../tableFx';
+import { HandLimit } from './DamageHitFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -469,7 +470,7 @@ export function DockedHandBar({
         title={lowDanger ? 'Low Grip — flatline risk if you take damage' : undefined}
         className={lowDanger ? 'text-red-400 font-extrabold' : overLimit ? 'text-amber-300' : 'opacity-90'}
       >
-        (<Keyword id="hand-size">{cards.length} / {handSizeLimit}</Keyword>)
+        (<Keyword id="hand-size">{cards.length} / <HandLimit value={handSizeLimit} runner={!isCorp} /></Keyword>)
       </span>
       {lowDanger && (
         <span className="text-[10px] px-1 py-px rounded-[2px] bg-red-950/90 border border-red-600/80 text-red-300 font-bold tracking-wider">
@@ -499,7 +500,7 @@ export function DockedHandBar({
           className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit] z-20"
         />
       )}
-      <div ref={handSlotRef} className={`w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5 ${isHandHit ? 'fx-hit-shake' : ''}`}>
+      <div ref={handSlotRef} className={`w-full md:w-auto md:flex-1 min-w-0 flex flex-col items-start gap-0.5 ${isHandHit ? 'fx-hand-recoil' : ''}`}>
         {handLabel}
         <div className="min-w-0 max-w-full min-h-[calc(var(--card-h)+4px)] flex items-center justify-start">
           {cards.length === 0 ? (

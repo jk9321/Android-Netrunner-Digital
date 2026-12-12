@@ -4,11 +4,11 @@ import { type CardInstance, type RunState, type SideCode, getCardDefinition } fr
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
 import { CardArtImage } from './CardArtImage';
+import { DamageHitLayer, type MeasuredDamageHit, measureLostCards } from './DamageHitFx';
 import {
   AgendaDiamondIcon,
   BadPublicityIcon,
   ClickIcon,
-  CoreDamageIcon,
   CreditIcon,
   Credits,
   FiveCreditsIcon,
@@ -19,8 +19,6 @@ import {
   type CardFlightAnchor,
   type CardFlightEvent,
   type CardMoveEvent,
-  DAMAGE_PACKET_STAGGER_MS,
-  type DamageBoltEvent,
   type HostTetherEvent,
   MULLIGAN_DEAL_MEASURE_MS,
   MULLIGAN_DEAL_STAGGER_MS,
@@ -35,7 +33,7 @@ import {
   useCardMoves,
   useCardReveals,
   useCreditStreams,
-  useDamageBolts,
+  useDamageHits,
   useHostTethers,
   useIdentityPulse,
   useRunConduitState,
@@ -47,6 +45,9 @@ import {
 } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+/** Tag lock-on: the four bracket corners (x side, y side, rotation) and when they reach the tag counter. */
+const TAG_CORNERS = [[0, 0, 0], [1, 0, 90], [1, 1, 180], [0, 1, 270]] as const;
+const TAG_BRACKETS_ARRIVE_MS = 480;
 // One shared empty list, so clearing an already empty effect list does not re-render the stage
 const EMPTY: never[] = [];
 
@@ -250,32 +251,9 @@ interface PersistentConduitGeometry {
   hudCutouts: RelativeRect[];
 }
 
-interface MeasuredDamagePacket {
-  key: string;
-  fx: number;
-  fy: number;
-  tx: number;
-  ty: number;
-  rot: number;
-  delayMs: number;
-  impactX: number;
-  impactY: number;
-  impactDelayMs: number;
-}
-
-interface MeasuredDamageFx {
-  bolt: DamageBoltEvent;
-  sourceRect: RelativeRect;
-  backfeedPaths: string[];
-  backfeedCutouts: RelativeRect[];
-  gripHitX: number;
-  gripHitY: number;
-  packets: MeasuredDamagePacket[];
-}
-
 interface MeasuredTagBeam {
   beam: TagBeamEvent;
-  d: string;
+  from: RelativeRect;
   x2: number;
   y2: number;
 }
@@ -708,7 +686,7 @@ function useMeasuredSideMulligan(
 /**
  * Full-tabletop FX layer spanning both Corp and Runner boards inside `<main>`:
  * 1. Persistent Spliced Circuit Conduit (Runner Identity -> Entry Server + lateral Backdoor Jump Arc on redirects)
- * 2. Damage Bolts, Amber Tag Target-Lock Lasers, Host Chainlink Tethers, & MU/Hand-Size Limit Beams
+ * 2. Damage hits (DamageHitFx), Amber Tag lock-on brackets, Host Chainlink Tethers, & MU/Hand-Size Limit Beams
  * 3. Gain-Only Official NSG Credit Streams (5-credit clusters + 1-credit coins -> Credit pool)
  * 4. Floating Bad Publicity newspaper & Advancement token hops
  * 5. Collapsing Remote Server dissolves (from cached server rects) & Turn 0 Mulligan Sweep
@@ -721,7 +699,7 @@ export const TabletopFxStage: React.FC<{
 }> = ({ containerRef, activeRun = null, onInspectCard }) => {
   const conduitState = useRunConduitState();
   const flights = useCardFlights();
-  const damageBolts = useDamageBolts();
+  const damageHits = useDamageHits();
   const creditStreams = useCreditStreams();
   const tagBeams = useTagBeams();
   const tokenHops = useTokenHops();
@@ -740,7 +718,7 @@ export const TabletopFxStage: React.FC<{
   const [layoutTick, setLayoutTick] = useState(0);
   const [conduit, setConduit] = useState<PersistentConduitGeometry | null>(null);
   const [measuredFlights, setMeasuredFlights] = useState<MeasuredFlight[]>(EMPTY);
-  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageFx[]>(EMPTY);
+  const [measuredDamage, setMeasuredDamage] = useState<MeasuredDamageHit[]>(EMPTY);
   const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>(EMPTY);
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
@@ -1031,9 +1009,9 @@ export const TabletopFxStage: React.FC<{
     setMeasuredFlights(nextMeasured);
   }, [flights, containerRef]);
 
-  // Measure Damage FX (Option D: Backfeed Conduit Surge during runs, or chunky 1-by-1 Hazard/Core Packets from exact source)
+  // Measure damage hits: the strike's source box, the heap, and where each lost card is held and breaks
   useIsoLayoutEffect(() => {
-    if (damageBolts.length === 0 || shouldReduceMotion()) {
+    if (damageHits.length === 0 || shouldReduceMotion()) {
       setMeasuredDamage(EMPTY);
       return;
     }
@@ -1044,113 +1022,21 @@ export const TabletopFxStage: React.FC<{
       setMeasuredDamage(EMPTY);
       return;
     }
-    const next: MeasuredDamageFx[] = [];
-    for (const bolt of damageBolts) {
-      const f =
-        measureAnchorRect(container, box, bolt.from, cachedServersRef.current) ??
-        (bolt.fallbackFrom ? measureAnchorRect(container, box, bolt.fallbackFrom, cachedServersRef.current) : null);
-      const t = measureAnchorRect(container, box, bolt.to, cachedServersRef.current);
-      if (!f || !t) continue;
-
-      const sourceRect: RelativeRect =
-        bolt.from === 'centerline'
-          ? {
-              left: f.left + f.width * 0.5 - 62,
-              top: f.top + f.height * 0.5 - 86,
-              width: 124,
-              height: 172,
-            }
+    const measure = (a: CardFlightAnchor) => measureAnchorRect(container, box, a, cachedServersRef.current);
+    const next: MeasuredDamageHit[] = [];
+    for (const hit of damageHits) {
+      let source: RelativeRect | null = null;
+      if (hit.from) {
+        const f = measure(hit.from) ?? (hit.fallbackFrom ? measure(hit.fallbackFrom) : null);
+        // A card shown at the centerline: the spotlight's own size (136 x 190, as the play flight draws it)
+        source = f && hit.from === 'centerline'
+          ? { left: f.left + f.width * 0.5 - 68, top: f.top + f.height * 0.5 - 95, width: 136, height: 190 }
           : f;
-
-      const gripHitX = t.left + t.width * 0.5;
-      const gripHitY = t.top + t.height * 0.5;
-
-      if (bolt.mode === 'backfeed') {
-        const liveConduit = conduitRef.current;
-        const backfeedPaths: string[] = [];
-        let backfeedCutouts: RelativeRect[];
-        if (liveConduit) {
-          if (liveConduit.reverseBackdoorPath) backfeedPaths.push(liveConduit.reverseBackdoorPath);
-          backfeedPaths.push(liveConduit.reverseEntryPath);
-          backfeedCutouts = liveConduit.hudCutouts;
-        } else {
-          const runnerEl =
-            container.querySelector<HTMLElement>('[data-testid="runner-identity"]') ??
-            container.querySelector<HTMLElement>('#runner-board');
-          const rRect = runnerEl ? runnerEl.getBoundingClientRect() : null;
-          const rx = rRect && rRect.width > 0 ? rRect.left - box.left + rRect.width * 0.5 : gripHitX;
-          const runnerOnBottom = rRect && rRect.width > 0 ? rRect.top - box.top > f.top : t.top > f.top;
-          const ry =
-            rRect && rRect.width > 0
-              ? runnerOnBottom
-                ? rRect.top - box.top + 4
-                : rRect.bottom - box.top - 4
-              : gripHitY;
-          const sx = f.left + f.width * 0.5;
-          const sy = f.top + f.height * 0.5;
-          const cyMid = computeConduitSeamY(container, box, runnerOnBottom, ry, sy);
-          backfeedPaths.push(buildCircuitConduitPath(sx, sy, rx, ry, cyMid));
-          backfeedCutouts = measureConduitHudCutouts(container, box);
-        }
-        next.push({
-          bolt,
-          sourceRect,
-          backfeedPaths,
-          backfeedCutouts,
-          gripHitX,
-          gripHitY,
-          packets: [],
-        });
-      } else {
-        const count = Math.min(5, Math.max(1, bolt.amount));
-        const handCards = Array.from(
-          container.querySelectorAll<HTMLElement>('[data-testid="hand-runner"] [data-hand-card-id]'),
-        )
-          .map(el => el.getBoundingClientRect())
-          .filter(r => r.width > 0 && r.height > 0);
-        const fcx = sourceRect.left + sourceRect.width * 0.5;
-        const fcy = sourceRect.top + sourceRect.height * 0.5;
-        const packets: MeasuredDamagePacket[] = [];
-        for (let i = 0; i < count; i++) {
-          let tcx: number;
-          let tcy: number;
-          if (handCards.length > 0) {
-            const cardRect = handCards[Math.max(0, handCards.length - 1 - (i % handCards.length))];
-            tcx = cardRect.left - box.left + cardRect.width * 0.5;
-            tcy = cardRect.top - box.top + cardRect.height * 0.5;
-          } else {
-            const span = Math.min(t.width * 0.72, Math.max(40, count * 46));
-            const startX = gripHitX - span * 0.5;
-            tcx = count === 1 ? gripHitX : startX + (span * i) / (count - 1);
-            tcy = gripHitY;
-          }
-          const delayMs = 140 + i * DAMAGE_PACKET_STAGGER_MS;
-          packets.push({
-            key: `dmg-pkt-${bolt.id}-${i}`,
-            fx: fcx - 14,
-            fy: fcy - 14,
-            tx: tcx - 14,
-            ty: tcy - 14,
-            rot: i % 2 === 0 ? -18 : 18,
-            delayMs,
-            impactX: tcx,
-            impactY: tcy,
-            impactDelayMs: delayMs + 420,
-          });
-        }
-        next.push({
-          bolt,
-          sourceRect,
-          backfeedPaths: [],
-          backfeedCutouts: [],
-          gripHitX,
-          gripHitY,
-          packets,
-        });
       }
+      next.push({ hit, source, heap: measure('pile-heap'), cards: measureLostCards(hit, box, measure(hit.to)) });
     }
     setMeasuredDamage(next);
-  }, [damageBolts, containerRef]);
+  }, [damageHits, containerRef]);
 
   // Measure Amber Tag Target-Lock Lasers
   useIsoLayoutEffect(() => {
@@ -1172,13 +1058,7 @@ export const TabletopFxStage: React.FC<{
         (beam.fallbackFrom ? measureAnchorRect(container, box, beam.fallbackFrom, cachedServersRef.current) : null);
       const t = measureAnchorRect(container, box, beam.to, cachedServersRef.current);
       if (!f || !t) continue;
-      const x1 = f.left + f.width * 0.5;
-      const y1 = f.top + f.height * 0.5;
-      const x2 = t.left + t.width * 0.5;
-      const y2 = t.top + t.height * 0.5;
-      const cx = (x1 + x2) * 0.5 + (x1 < x2 ? -24 : 24);
-      const cy = (y1 + y2) * 0.5;
-      next.push({ beam, d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, x2, y2 });
+      next.push({ beam, from: f, x2: t.left + t.width * 0.5, y2: t.top + t.height * 0.5 });
     }
     setMeasuredTagBeams(next);
   }, [tagBeams, containerRef]);
@@ -1447,8 +1327,6 @@ export const TabletopFxStage: React.FC<{
     return null;
   }
 
-  const backfeedList = measuredDamage.filter(d => d.bolt.mode === 'backfeed');
-  const packetList = measuredDamage.filter(d => d.bolt.mode === 'packets');
 
   const inspectByCode = (key: string, cardCode: string) => {
     if (!onInspectCard) return;
@@ -1606,98 +1484,27 @@ export const TabletopFxStage: React.FC<{
         </svg>
       )}
 
-      {/* 2. Damage Backfeed Surges, Amber Tag Lasers, Chainlink Host Tethers & Limit Beams */}
-      {(backfeedList.length > 0 || measuredTagBeams.length > 0 || measuredHostTethers.length > 0) && (
+      {/* 2. Tag lock-on, Chainlink Host Tethers & Limit Beams */}
+      {(measuredTagBeams.length > 0 || measuredHostTethers.length > 0) && (
         <svg
           data-testid="beam-fx-layer"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          {backfeedList.map(({ bolt, backfeedPaths, backfeedCutouts, gripHitX, gripHitY }) => {
-            const isCore = bolt.kind === 'core';
-            const stroke = isCore ? '#a78bfa' : '#fb7185';
-            const glow = isCore ? 'rgba(139, 92, 246, 0.42)' : 'rgba(244, 63, 94, 0.42)';
-            const bfMaskId = `${conduitMaskId}-bf-${bolt.id}`;
-            return (
-              <g key={`dmg-bf-${bolt.id}`} data-testid={`damage-backfeed-${bolt.kind}`}>
-                {backfeedCutouts.length > 0 && (
-                  <defs>
-                    <mask id={bfMaskId} maskUnits="userSpaceOnUse">
-                      <rect x={-200} y={-200} width={9999} height={9999} fill="white" />
-                      {backfeedCutouts.map((c, idx) => (
-                        <rect key={idx} x={c.left} y={c.top} width={c.width} height={c.height} rx={3} fill="black" />
-                      ))}
-                    </mask>
-                  </defs>
-                )}
-                <g mask={backfeedCutouts.length > 0 ? `url(#${bfMaskId})` : undefined}>
-                  {backfeedPaths.map((d, idx) => (
-                    <React.Fragment key={idx}>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={glow}
-                        strokeWidth={9}
-                        strokeLinecap="round"
-                        pathLength={100}
-                        className="fx-damage-backfeed"
-                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
-                      />
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={stroke}
-                        strokeWidth={3.2}
-                        strokeLinecap="round"
-                        pathLength={100}
-                        className="fx-damage-backfeed"
-                        style={idx > 0 ? { animationDelay: `${idx * 160}ms` } : undefined}
-                      />
-                    </React.Fragment>
-                  ))}
-                </g>
-                <circle
-                  cx={gripHitX}
-                  cy={gripHitY}
-                  r={12}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={2.5}
-                  className="fx-grip-hit-ring"
-                />
-              </g>
-            );
-          })}
-          {measuredTagBeams.map(({ beam, d, x2, y2 }) => (
-            <g key={`tag-${beam.id}`} data-testid="tag-laser-beam">
-              <path
-                d={d}
-                fill="none"
-                stroke="rgba(251, 191, 36, 0.32)"
-                strokeWidth={7}
-                strokeLinecap="round"
-                className="fx-conduit-glow"
-              />
-              <path
-                d={d}
-                fill="none"
-                stroke="#fbbf24"
-                strokeWidth={2.25}
-                strokeLinecap="round"
-                pathLength={100}
-                className="fx-tag-laser"
-              />
-              <circle
-                cx={x2}
-                cy={y2}
-                r={12}
-                fill="none"
-                stroke="#fbbf24"
-                strokeWidth={1.5}
-                strokeDasharray="4 3"
-                className="fx-tag-lock"
-              />
-            </g>
+          {measuredTagBeams.map(({ beam, x2, y2 }) => (
+            <circle
+              key={`tag-${beam.id}`}
+              data-testid="tag-lock-ring"
+              cx={x2}
+              cy={y2}
+              r={12}
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              className="fx-tag-lock"
+              style={{ animationDelay: `${TAG_BRACKETS_ARRIVE_MS}ms` }}
+            />
           ))}
           {measuredHostTethers.map(({ tether, d, r1, r2 }) => {
             const isAttach = tether.kind === 'attach';
@@ -1753,75 +1560,30 @@ export const TabletopFxStage: React.FC<{
         </svg>
       )}
 
-      {/* 2b. Damage Source Charge Halos & 1-by-1 Hazard / Core Damage Packets */}
-      {measuredDamage.map(({ bolt, sourceRect }) => {
-        const isCore = bolt.kind === 'core';
-        return (
+      {/* 2b. Damage hits: strike from the source, then each lost card breaks in place */}
+      <DamageHitLayer hits={measuredDamage} />
+
+      {/* 2c. Tag lock-on: brackets frame the source, fly to the tag counter and close onto the lock ring */}
+      {measuredTagBeams.map(({ beam, from, x2, y2 }) =>
+        TAG_CORNERS.map(([ox, oy, rot]) => (
           <div
-            key={`dmg-src-${bolt.id}`}
-            data-testid="damage-source-charge"
-            data-damage-kind={bolt.kind}
+            key={`tag-br-${beam.id}-${rot}`}
+            data-testid="tag-lock-bracket"
             aria-hidden="true"
+            className="fx-tag-bracket absolute top-0 left-0 pointer-events-none"
             style={{
-              left: `${sourceRect.left}px`,
-              top: `${sourceRect.top}px`,
-              width: `${sourceRect.width}px`,
-              height: `${sourceRect.height}px`,
+              ['--bx0' as string]: `${from.left - 6 + ox * from.width}px`,
+              ['--by0' as string]: `${from.top - 6 + oy * from.height}px`,
+              ['--bx' as string]: `${x2 - 18 + ox * 24}px`,
+              ['--by' as string]: `${y2 - 18 + oy * 24}px`,
+              ['--bo' as string]: ox ? '1' : '-1',
+              ['--bp' as string]: oy ? '1' : '-1',
             }}
-            className={`fx-damage-source-charge absolute rounded-md border-2 ${
-              isCore ? 'border-violet-400/90' : 'border-rose-400/90'
-            }`}
-          />
-        );
-      })}
-      {packetList.map(({ bolt, packets }) => {
-        const isCore = bolt.kind === 'core';
-        return (
-          <React.Fragment key={`dmg-pkts-${bolt.id}`}>
-            {packets.map(pkt => (
-              <React.Fragment key={pkt.key}>
-                <div
-                  data-testid={`damage-packet-${bolt.kind}`}
-                  aria-hidden="true"
-                  style={{
-                    ['--fx' as string]: `${pkt.fx}px`,
-                    ['--fy' as string]: `${pkt.fy}px`,
-                    ['--tx' as string]: `${pkt.tx}px`,
-                    ['--ty' as string]: `${pkt.ty}px`,
-                    ['--rot' as string]: `${pkt.rot}deg`,
-                    animationDelay: `${pkt.delayMs}ms`,
-                  }}
-                  className={`fx-damage-packet absolute top-0 left-0 w-7 h-7 rounded-full border-2 flex items-center justify-center p-1 shadow-xl ${
-                    isCore
-                      ? 'bg-violet-950 border-violet-300 text-violet-200 shadow-violet-500/60'
-                      : 'bg-rose-950 border-rose-300 text-rose-200 shadow-rose-500/60'
-                  }`}
-                >
-                  {isCore ? (
-                    <CoreDamageIcon className="w-full h-full" />
-                  ) : (
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full">
-                      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
-                    </svg>
-                  )}
-                </div>
-                <div
-                  data-testid="damage-impact-ring"
-                  aria-hidden="true"
-                  style={{
-                    left: `${pkt.impactX}px`,
-                    top: `${pkt.impactY}px`,
-                    animationDelay: `${pkt.impactDelayMs}ms`,
-                  }}
-                  className={`fx-damage-impact-ring absolute w-8 h-8 rounded-full border-2 ${
-                    isCore ? 'border-violet-400' : 'border-rose-400'
-                  }`}
-                />
-              </React.Fragment>
-            ))}
-          </React.Fragment>
-        );
-      })}
+          >
+            <span className="block w-3 h-3 border-t-2 border-l-2 border-amber-400" style={{ transform: `rotate(${rot}deg)` }} />
+          </div>
+        )),
+      )}
 
       {/* 3. Gain-Only Official NSG Credit Streams (5-credit cluster + 1-credit coins) */}
       {measuredCoins.map(coin => (

@@ -144,17 +144,34 @@ export interface CardFlightEvent {
   delayMs?: number;
 }
 
-type DamageFxMode = 'backfeed' | 'packets';
+/** Where a hit grip card was on screen when the damage was committed (viewport px), so its break plays in place. */
+export interface LostCardSnap {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** A mini card back in the opponent's GRIP counter: it pops out enlarged before it breaks. */
+  mini: boolean;
+}
 
-export interface DamageBoltEvent {
+export interface DamageHitEvent {
   id: number;
-  kind: 'damage' | 'core';
-  /** 'backfeed' surges backwards down the active run conduit; 'packets' launches 1-by-1 hazard/Core pods from source -> Grip. */
-  mode: DamageFxMode;
-  from: CardFlightAnchor;
+  /** The worst type dealt this step (core > meat > net): picks the delivery, the break and the colour. */
+  damageType: 'net' | 'meat' | 'core';
+  /** Where the strike comes from; null when the Runner's own card hurt them (no strike, only the break). */
+  from: CardFlightAnchor | null;
   fallbackFrom?: CardFlightAnchor;
-  to: CardFlightAnchor;
+  /** The source card's code when the viewer sees it (the meat thrust shows its art). */
+  sourceCode: string | null;
+  to: 'hand-runner';
   amount: number;
+  /** Grip cards the damage trashed, in the viewer's ids (code null when face down to the viewer). */
+  lost: { cardId: string; cardCode: string | null }[];
+  /** Filled at emit: where each lost card sat before the hand re-rendered (null when not found). */
+  snaps?: (LostCardSnap | null)[];
+  /** Filled at emit: ms after the event mounts that the strike starts, and that it lands. */
+  startMs?: number;
+  impactMs?: number;
 }
 
 interface CreditStreamEvent {
@@ -329,7 +346,7 @@ interface DetectedTableFx {
   boostedBreakerIds: string[];
   brokenSubs: Omit<BrokenSubsEvent, 'seq'> | null;
   cardFlights: Omit<CardFlightEvent, 'id'>[];
-  damageBolt: Omit<DamageBoltEvent, 'id'> | null;
+  damageHit: Omit<DamageHitEvent, 'id'> | null;
   coreHit: boolean;
   creditStreams: Omit<CreditStreamEvent, 'id'>[];
   tagBeam: Omit<TagBeamEvent, 'id'> | null;
@@ -375,13 +392,17 @@ const MARK_CLEAR_MS = 320;
 const CONDUIT_PLUG_DELAY_MS = 220;
 const BREAKER_BOOST_MS = 520;
 const ICE_BROKEN_MS = 480;
-const DAMAGE_BOLT_MS = 960;
-export const DAMAGE_PACKET_STAGGER_MS = 175;
+/** Damage hit timing (ms from the strike start): when the strike lands, and how long each break runs. */
+export const DAMAGE_IMPACT_MS = { meat: 400, net: 330, core: 330, self: 100 } as const;
+export const DAMAGE_BREAK_STAGGER_MS = 150;
+export const DAMAGE_BREAK_MS = { meat: 840, net: 820, core: 1320 } as const;
 const HAND_HIT_MS = 560;
 const CORE_HIT_MS = 680;
 const CREDIT_STREAM_MS = 920;
 const CREDIT_PULSE_MS = 540;
-const TAG_BEAM_MS = 920;
+// Tag lock-on: brackets fly 480 ms to the tag counter, then the lock ring closes (880 ms)
+const TAG_BEAM_MS = 1400;
+const TAG_LOCK_AT_MS = 560;
 const TAG_PILL_LOCK_MS = 920;
 const TAG_PILL_CLEAR_MS = 500;
 const TOKEN_HOP_MS = 640;
@@ -976,7 +997,7 @@ export function detectTableFx(
   }
 
   // 10. Tabletop Card Flights, Damage Bolts, Credit Streams, Tag Laser & Bad Pub Hop (suppressed on Turn 0)
-  let damageBolt: Omit<DamageBoltEvent, 'id'> | null = null;
+  let damageHit: Omit<DamageHitEvent, 'id'> | null = null;
   let tagBeam: Omit<TagBeamEvent, 'id'> | null = null;
   let playedCorpOperation = false;
   let playedRunnerEvent = false;
@@ -1390,7 +1411,7 @@ export function detectTableFx(
       }
     }
 
-    // 10e-pre. Damage FX (Option D: Backfeed down active run conduit, or chunky Hazard/Core Packets from exact source -> Grip)
+    // 10e-pre. Damage FX: the source strikes the grip (meat thrust, net/core ghost strike), then each lost card breaks in place
     if (hadDamage) {
       const inRunConduit = Boolean(prev.activeRun && !prev.activeRun.accessOnly);
       const encounteredIceId = inRunConduit ? (prev.activeRun?.encounter?.iceId ?? null) : null;
@@ -1419,70 +1440,59 @@ export function detectTableFx(
       const sourceScored = !!sourceId && [...next.corp.scoreArea, ...next.runner.scoreArea].some(c => c.instanceId === sourceId);
       const sourceCorp = sourceId && !sourceScored ? (nextCorpCards.get(sourceId) ?? prevCorpCards.get(sourceId)) : undefined;
       const sourceRunner = sourceId ? (nextRunnerCards.get(sourceId) ?? prevRunnerCards.get(sourceId)) : undefined;
-      let mode: DamageFxMode;
-      let from: CardFlightAnchor;
+      let from: CardFlightAnchor | null;
       let fallbackFrom: CardFlightAnchor | undefined;
+      // The Runner's own card hurt them (Topan, a cybernetic's install cost): no strike, only the break (Jeff 12-11)
+      const selfInflicted = damageSignals.every(sg => !sg.byCorp);
 
-      if (sourceId && sourceCorp) {
-        const onRunServer = inRunConduit && sourceCorp.serverId === prev.activeRun?.server;
-        mode = onRunServer ? 'backfeed' : 'packets';
+      if (selfInflicted) {
+        from = null;
+      } else if (sourceId && sourceCorp) {
         from = `card:${sourceId}`;
         fallbackFrom = `server:${sourceCorp.serverId}`;
       } else if (sourceId && sourceRunner) {
-        mode = 'packets';
         from = `card:${sourceId}`;
         fallbackFrom = `rig-${sourceRunner.bucket}`;
       } else if (encounteredIceId) {
-        mode = 'backfeed';
         from = `card:${encounteredIceId}`;
         fallbackFrom = `server:${prev.activeRun!.server}`;
       } else if (agendaTriggered) {
-        mode = 'packets';
         from = 'centerline';
         fallbackFrom = corpScoreDelta > 0 ? 'score-corp' : 'score-runner';
       } else if (playedCorpOperation) {
-        mode = 'packets';
         from = 'centerline';
         fallbackFrom = 'corp-identity';
       } else if (playedRunnerEvent) {
-        mode = 'packets';
         from = 'centerline';
         fallbackFrom = 'runner-identity';
       } else if (scoredAgendaCounterSpent) {
-        mode = 'packets';
         from = 'score-corp';
       } else if (installedCorpSource) {
-        const onRunServer = inRunConduit && installedCorpSource.serverId === prev.activeRun?.server;
-        mode = onRunServer ? 'backfeed' : 'packets';
         from = `card:${installedCorpSource.cardId}`;
         fallbackFrom = `server:${installedCorpSource.serverId}`;
       } else if (inRunConduit && prev.activeRun) {
-        mode = 'backfeed';
         from = `server:${prev.activeRun.server}`;
-      } else if (damageSignals.every(sg => !sg.byCorp)) {
-        // The Runner's own card hurt them (Topan, a Parhelion install)
-        mode = 'packets';
-        from = 'runner-identity';
-      } else if (prev.activePlayer === 'runner' && prev.pendingPrompts.length === 0) {
-        mode = 'packets';
-        from = 'runner-identity';
       } else {
-        mode = 'packets';
         from = 'corp-identity';
         fallbackFrom = 'server:hq';
       }
 
-      damageBolt = {
-        kind: coreDelta > 0 || damageSignals.some(sg => sg.damageType === 'core') ? 'core' : 'damage',
-        mode,
+      damageHit = {
+        damageType: damageSignals.some(sg => sg.damageType === 'core') || coreDelta > 0
+          ? 'core'
+          : damageSignals.some(sg => sg.damageType === 'meat')
+            ? 'meat'
+            : 'net',
         from,
         fallbackFrom,
+        sourceCode: damageSignals.find(sg => sg.sourceCode)?.sourceCode ?? null,
         to: 'hand-runner',
         amount: Math.max(1, damageDealt),
+        lost: [],
       };
     }
 
-    // Runner Grip discards / damage into Heap (stay direct fast arcs; synced with Backfeed or Hazard Packet impact)
+    // Runner Grip discards into Heap (fast arcs); damage losses go on the damage hit instead
     const prevHeapOnlyIds = new Set(prev.runner.heap.map(c => c.instanceId));
     let runnerGripDiscards = 0;
     const maxGripDiscards = hadDamage ? 5 : 3;
@@ -1492,19 +1502,20 @@ export function detectTableFx(
           continue;
         }
         if (runnerGripDiscards >= maxGripDiscards) break;
-        const dmgDelayMs =
-          damageBolt?.mode === 'packets'
-            ? 560 + runnerGripDiscards * DAMAGE_PACKET_STAGGER_MS
-            : 450 + runnerGripDiscards * 110;
-        cardFlights.push({
-          kind: 'trash',
-          side: 'runner',
-          from: 'hand-runner',
-          to: 'pile-heap',
-          cardCode: isHidden(c) ? null : c.cardCode,
-          badge: hadDamage ? 'Damage' : 'Discard',
-          delayMs: hadDamage ? dmgDelayMs : runnerGripDiscards * 65,
-        });
+        if (damageHit) {
+          // A damage loss breaks in place in the overlay instead of flying to the heap
+          damageHit.lost.push({ cardId: c.instanceId, cardCode: isHidden(c) ? null : c.cardCode });
+        } else {
+          cardFlights.push({
+            kind: 'trash',
+            side: 'runner',
+            from: 'hand-runner',
+            to: 'pile-heap',
+            cardCode: isHidden(c) ? null : c.cardCode,
+            badge: 'Discard',
+            delayMs: runnerGripDiscards * 65,
+          });
+        }
         runnerGripDiscards += 1;
       }
     }
@@ -1973,7 +1984,7 @@ export function detectTableFx(
     boostedBreakerIds,
     brokenSubs,
     cardFlights,
-    damageBolt,
+    damageHit,
     coreHit: !isSetup && coreDelta > 0,
     creditStreams,
     tagBeam,
@@ -2172,7 +2183,7 @@ const boostedBreakers = fxKeyed<string, number>();
 const brokenIce = fxKeyed<string, BrokenSubsEvent>();
 const cardFlights = fxList<CardFlightEvent>(8);
 const incomingCards = fxKeyed<string, number>();
-const damageBolts = fxList<DamageBoltEvent>(3);
+const damageHits = fxList<DamageHitEvent>(3);
 const creditStreams = fxList<CreditStreamEvent>(4);
 const creditPulses = fxKeyed<SideCode, number>();
 const tagBeams = fxList<TagBeamEvent>(2);
@@ -2312,6 +2323,28 @@ function assignSpotlightLanes(existing: readonly CardFlightEvent[], incoming: Ca
   }
 }
 
+/**
+ * Where each lost grip card sits right now. emitTableFx runs from the table's move listener, before React
+ * re-renders, so the old hand is still on screen: own grip cards by id, else the opponent GRIP counter's mini backs.
+ */
+function snapLostCards(lost: DamageHitEvent['lost']): (LostCardSnap | null)[] {
+  if (typeof document === 'undefined' || lost.length === 0) return [];
+  const rectOf = (el: Element | null): DOMRect | null => {
+    const r = el?.getBoundingClientRect();
+    return r && r.width > 0 ? r : null;
+  };
+  const snap = (r: DOMRect, mini: boolean): LostCardSnap => ({ left: r.left, top: r.top, width: r.width, height: r.height, mini });
+  const byId = lost.map(l => rectOf(document.querySelector(`[data-hand-card-id="${l.cardId.replace(/["\\]/g, '\\$&')}"]`)));
+  if (byId.some(Boolean)) return byId.map(r => (r ? snap(r, false) : null));
+  const minis = Array.from(document.querySelectorAll('[data-testid="hand-runner"] [data-hand-card]'))
+    .map(rectOf)
+    .filter((r): r is DOMRect => r !== null);
+  return lost.map((_, i) => {
+    const r = minis[minis.length - 1 - i];
+    return r ? snap(r, true) : null;
+  });
+}
+
 /** Commit detected table FX into the UI store; each channel manages its own expiry timers. */
 export function emitTableFx(
   prev: GameState,
@@ -2332,9 +2365,10 @@ export function emitTableFx(
   // Beat 1 (0ms) = Cause spotlight (score/play). Beat 2 = triggered secondary consequences.
   const hazardBeatDelay = canAnimate && hasSpotlight ? BEAT2_HAZARD_DELAY_MS : 0;
   const resourceBeatDelay = canAnimate && hasSpotlight ? BEAT2_RESOURCE_DELAY_MS : 0;
-  const damageImpactOffsetMs = fx.damageBolt ? (fx.damageBolt.mode === 'packets' ? 480 : 340) : 0;
-  const boltStartMs = fx.damageBolt ? hazardBeatDelay : 0;
-  const damageImpactMs = fx.damageBolt ? boltStartMs + damageImpactOffsetMs : hazardBeatDelay;
+  const hit = fx.damageHit;
+  const damageImpactOffsetMs = hit ? DAMAGE_IMPACT_MS[hit.from === null ? 'self' : hit.damageType] : 0;
+  const boltStartMs = hit ? hazardBeatDelay : 0;
+  const damageImpactMs = hit ? boltStartMs + damageImpactOffsetMs : hazardBeatDelay;
   const tagStartMs = fx.tagBeam ? hazardBeatDelay : 0;
   const hasBadPubHop = fx.tokenHops.some(h => h.kind === 'badpub');
   const badPubStartMs = hasBadPubHop ? hazardBeatDelay : 0;
@@ -2351,7 +2385,7 @@ export function emitTableFx(
       canAnimate &&
       (c.slot === 'runner-hand' || c.slot === 'runner-core') &&
       (c.tone === 'damage' || c.tone === 'core') &&
-      (Boolean(fx.damageBolt) || hazardBeatDelay > 0);
+      (Boolean(fx.damageHit) || hazardBeatDelay > 0);
     const shouldDelayClickLoss =
       canAnimate && (c.slot === 'corp-clicks' || c.slot === 'runner-clicks') && c.tone === 'damage' && hazardBeatDelay > 0;
     const shouldDelayTag = canAnimate && c.slot === 'runner-tags' && c.tone === 'tag' && Boolean(fx.tagBeam);
@@ -2365,7 +2399,7 @@ export function emitTableFx(
     if (shouldDelayScore) later(`stat:${c.slot}`, SCORE_DOCK_DELAY_MS, () => commitStatCallout(c));
     else if (shouldDelayDamage) later(`stat:${c.slot}`, damageImpactMs, () => commitStatCallout(c));
     else if (shouldDelayClickLoss) later(`stat:${c.slot}`, hazardBeatDelay, () => commitStatCallout(c));
-    else if (shouldDelayTag) later(`stat:${c.slot}`, tagStartMs + 260, () => commitStatCallout(c));
+    else if (shouldDelayTag) later(`stat:${c.slot}`, tagStartMs + TAG_LOCK_AT_MS, () => commitStatCallout(c));
     else if (shouldDelayBadPub) later(`stat:${c.slot}`, badPubStartMs + 480, () => commitStatCallout(c));
     else if (shouldDelayCreditUp) later(`stat:${c.slot}`, resourceBeatDelay + 420, () => commitStatCallout(c));
     else commitStatCallout(c);
@@ -2477,25 +2511,30 @@ export function emitTableFx(
     cardFlights.add(added, f => (f.kind === 'trash' && f.staged ? STAGED_TRASH_MS : CARD_FLIGHT_MS[f.kind]) + (f.delayMs ?? 0));
   }
 
-  if (fx.damageBolt) {
-    const boltPayload = fx.damageBolt;
-    const packetCount = Math.min(5, Math.max(1, boltPayload.amount));
-    const ttlMs = boltPayload.mode === 'packets' ? DAMAGE_BOLT_MS + packetCount * DAMAGE_PACKET_STAGGER_MS : DAMAGE_BOLT_MS;
-    const boltId = nextId++;
-    const launchBolt = () => damageBolts.add([{ id: boltId, ...boltPayload }], () => ttlMs);
-    if (boltStartMs > 0) later(`beat2:damageBolt:${boltId}`, boltStartMs, launchBolt);
-    else launchBolt();
+  if (hit) {
+    // Mounted now (not at Beat 2) so each lost card is held in place while the spotlight shows; its CSS delays run the rest
+    const lostCount = Math.max(1, Math.min(5, hit.lost.length));
+    const ttlMs = damageImpactMs + (lostCount - 1) * DAMAGE_BREAK_STAGGER_MS + DAMAGE_BREAK_MS[hit.damageType] + 120;
+    const event: DamageHitEvent = {
+      id: nextId++,
+      ...hit,
+      snaps: canAnimate ? snapLostCards(hit.lost) : [],
+      startMs: boltStartMs,
+      impactMs: damageImpactMs,
+    };
+    damageHits.add([event], () => ttlMs);
     const fireHandHit = () => handHits.show('runner', nextId++, HAND_HIT_MS);
     cancelLater('handHit:runner');
     if (canAnimate) later('handHit:runner', damageImpactMs, fireHandHit);
     else fireHandHit();
-    sequenceEndMs = Math.max(sequenceEndMs, boltStartMs + Math.min(ttlMs, 1400));
+    sequenceEndMs = Math.max(sequenceEndMs, Math.min(ttlMs, boltStartMs + 1800));
   }
 
   if (fx.coreHit) {
     const fireCoreHit = () => coreHit.show(nextId++, CORE_HIT_MS);
     cancelLater('coreHit');
-    if (canAnimate && (fx.damageBolt || hazardBeatDelay > 0)) later('coreHit', damageImpactMs, fireCoreHit);
+    // The core counter stamps in just after the burning card starts to crumble
+    if (canAnimate && (hit || hazardBeatDelay > 0)) later('coreHit', damageImpactMs + (hit ? 260 : 0), fireCoreHit);
     else fireCoreHit();
   }
 
@@ -2533,7 +2572,7 @@ export function emitTableFx(
     else launchTagBeam();
     const fireTagLock = () => tagFx.show({ id: nextId++, kind: 'lock' }, TAG_PILL_LOCK_MS);
     cancelLater('tagFx');
-    if (canAnimate) later('tagFx', tagStartMs + 260, fireTagLock);
+    if (canAnimate) later('tagFx', tagStartMs + TAG_LOCK_AT_MS, fireTagLock);
     else fireTagLock();
     sequenceEndMs = Math.max(sequenceEndMs, tagStartMs + TAG_BEAM_MS);
   } else if (fx.tagCleared) {
@@ -2752,7 +2791,7 @@ export function emitTableFx(
   }
 
   // AI pacing bump: prevent fast AI turns from trampling a staggered Beat 2 hazard (e.g. Fujii damage bolt)
-  if (canAnimate && !next.winner && hasSpotlight && (fx.damageBolt || fx.tagBeam || hasBadPubHop)) {
+  if (canAnimate && !next.winner && hasSpotlight && (fx.damageHit || fx.tagBeam || hasBadPubHop)) {
     aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + Math.min(1650, sequenceEndMs));
   }
 
@@ -2783,7 +2822,7 @@ export function emitTableFx(
   }
 
   const beat2Sound: 'damage' | 'tag' | null =
-    canAnimate && hasSpotlight ? (fx.damageBolt ? 'damage' : fx.tagBeam ? 'tag' : null) : null;
+    canAnimate && hasSpotlight ? (fx.damageHit ? 'damage' : fx.tagBeam ? 'tag' : null) : null;
   const beat2SoundDelayMs =
     beat2Sound === 'damage' ? damageImpactMs : beat2Sound === 'tag' ? tagStartMs + 180 : 0;
 
@@ -2818,7 +2857,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     brokenIce,
     cardFlights,
     incomingCards,
-    damageBolts,
+    damageHits,
     creditStreams,
     creditPulses,
     tagBeams,
@@ -2873,7 +2912,7 @@ export const useBreakerBoosted = (cardId: string | null): number => useFxKey(boo
 export const useIceBroken = (iceId: string | null): BrokenSubsEvent | null => useFxKey(brokenIce, iceId) ?? null;
 export const useCardFlights = (): readonly CardFlightEvent[] => useFx(cardFlights);
 export const useIncomingCard = (cardId: string | null): boolean => useFxKey(incomingCards, cardId) !== undefined;
-export const useDamageBolts = (): readonly DamageBoltEvent[] => useFx(damageBolts);
+export const useDamageHits = (): readonly DamageHitEvent[] => useFx(damageHits);
 export const useCreditStreams = (): readonly CreditStreamEvent[] => useFx(creditStreams);
 export const useCreditPulse = (side: SideCode): number => useFxKey(creditPulses, side) ?? 0;
 export const useTagBeams = (): readonly TagBeamEvent[] => useFx(tagBeams);

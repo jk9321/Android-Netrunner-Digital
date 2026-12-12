@@ -16,7 +16,7 @@ import {
   useClickPulse,
   useCreditPulse,
   useCreditStreams,
-  useDamageBolts,
+  useDamageHits,
   useDeckShuffle,
   useIceBroken,
   useLastActed,
@@ -614,15 +614,9 @@ describe('UX Polish Phase 3B — Circuit Conduit Jack-In, Run End, Break Slash, 
     const lost = sRunDmg.runner.grip.pop()!;
     sRunDmg.runner.heap.push(lost);
     const dmgFx = detectTableFx(sRunPrev, sRunDmg, null);
-    expect(dmgFx.cardFlights).toContainEqual({
-      kind: 'trash',
-      side: 'runner',
-      from: 'hand-runner',
-      to: 'pile-heap',
-      cardCode: lost.cardCode,
-      badge: 'Damage',
-      delayMs: 560,
-    });
+    // A damage loss breaks in place on the damage hit instead of flying to the heap
+    expect(dmgFx.cardFlights.some(f => f.kind === 'trash' && f.from === 'hand-runner')).toBe(false);
+    expect(dmgFx.damageHit?.lost).toEqual([{ cardId: lost.instanceId, cardCode: lost.cardCode }]);
   });
 });
 
@@ -787,13 +781,13 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     emitSignal(sNet, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sNet.runner.grip.pop();
     const netFx = emitTableFx(sIce, sNet, 'corp');
-    expect(netFx.damageBolt).toMatchObject({
-      kind: 'damage',
+    expect(netFx.damageHit).toMatchObject({
+      damageType: 'net',
       from: `card:${iceId}`,
       fallbackFrom: 'server:hq',
       to: 'hand-runner',
     });
-    expect(renderHookValue(() => useDamageBolts())).toHaveLength(1);
+    expect(renderHookValue(() => useDamageHits())).toHaveLength(1);
 
     // 4. Core damage -> violet bolt
     clearTableFx();
@@ -802,7 +796,7 @@ describe('UX Polish Phase 3C — Spliced Backdoor Conduit, Tabletop Sub Toasts, 
     sCore.runner.coreDamage += 1;
     sCore.runner.grip.pop();
     const coreFx = detectTableFx(sIce, sCore, 'corp');
-    expect(coreFx.damageBolt).toMatchObject({ kind: 'core', to: 'hand-runner' });
+    expect(coreFx.damageHit).toMatchObject({ damageType: 'core', to: 'hand-runner' });
   });
 
   it('detects collapsing Remotes, R&D/Stack mills, recursion/RFG flights, and deck shuffle riffle in Pile', () => {
@@ -1195,15 +1189,14 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     emitSignal(sIceDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sIceDmg.runner.grip.pop();
     const iceFx = detectTableFx(sIce, sIceDmg, 'corp');
-    expect(iceFx.damageBolt).toMatchObject({
-      kind: 'damage',
-      mode: 'backfeed',
+    expect(iceFx.damageHit).toMatchObject({
+      damageType: 'net',
       from: `card:${iceId}`,
       fallbackFrom: 'server:hq',
       to: 'hand-runner',
     });
 
-    // 2. Scored agenda dealing damage -> packets straight out of centerline spotlight (fallback score-corp)
+    // 2. Scored agenda dealing damage -> strike from the centerline spotlight (fallback score-corp)
     const s0 = newGame();
     s0.turnNumber = 2;
     s0.activePlayer = 'corp';
@@ -1217,9 +1210,8 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sAgScore.runner.grip.pop();
     sAgScore.runner.grip.pop();
     const scoreDmgFx = detectTableFx(s0, sAgScore, 'corp');
-    expect(scoreDmgFx.damageBolt).toMatchObject({
-      kind: 'damage',
-      mode: 'packets',
+    expect(scoreDmgFx.damageHit).toMatchObject({
+      damageType: 'net',
       from: 'centerline',
       fallbackFrom: 'score-corp',
       to: 'hand-runner',
@@ -1237,9 +1229,8 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     emitSignal(sStealDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sStealDmg.runner.grip.pop();
     const stealDmgFx = detectTableFx(sAccess, sStealDmg, 'corp');
-    expect(stealDmgFx.damageBolt).toMatchObject({
-      kind: 'damage',
-      mode: 'packets',
+    expect(stealDmgFx.damageHit).toMatchObject({
+      damageType: 'net',
       from: 'centerline',
       fallbackFrom: 'score-runner',
       to: 'hand-runner',
@@ -1255,9 +1246,8 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sOpDmg.runner.grip.pop();
     sOpDmg.runner.grip.pop();
     const opDmgFx = detectTableFx(s0, sOpDmg, 'corp');
-    expect(opDmgFx.damageBolt).toMatchObject({
-      kind: 'core',
-      mode: 'packets',
+    expect(opDmgFx.damageHit).toMatchObject({
+      damageType: 'core',
       from: 'centerline',
       fallbackFrom: 'corp-identity',
       amount: 2,
@@ -1272,8 +1262,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sKnifeFire.corp.scoreArea[0].tokens = { agenda: 2 };
     emitSignal(sKnifeFire, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sKnifeFire.runner.grip.pop();
-    expect(detectTableFx(sScoredBase, sKnifeFire, 'corp').damageBolt).toMatchObject({
-      mode: 'packets',
+    expect(detectTableFx(sScoredBase, sKnifeFire, 'corp').damageHit).toMatchObject({
       from: 'score-corp',
     });
 
@@ -1281,8 +1270,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sIdDmg = cloneState(s0);
     emitSignal(sIdDmg, { type: 'damage', damageType: 'net', amount: 1, byCorp: true });
     sIdDmg.runner.grip.pop();
-    expect(detectTableFx(s0, sIdDmg, 'corp').damageBolt).toMatchObject({
-      mode: 'packets',
+    expect(detectTableFx(s0, sIdDmg, 'corp').damageHit).toMatchObject({
       from: 'corp-identity',
       fallbackFrom: 'server:hq',
     });
@@ -1295,8 +1283,7 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     const sSrcDmg = cloneState(sSrcBase);
     emitSignal(sSrcDmg, { type: 'damage', damageType: 'net', amount: 3, byCorp: true, sourceId: asset.instanceId, sourceCode: '30037' });
     sSrcDmg.runner.grip.splice(0, 3);
-    expect(detectTableFx(sSrcBase, sSrcDmg, 'corp').damageBolt).toMatchObject({
-      mode: 'packets',
+    expect(detectTableFx(sSrcBase, sSrcDmg, 'corp').damageHit).toMatchObject({
       from: `card:${asset.instanceId}`,
       fallbackFrom: 'server:remote2',
       amount: 3,
@@ -1309,15 +1296,15 @@ describe('UX Polish Phase 3D — Tactile Credit Streams, Tag Laser, Bad Pub, Adv
     sSrcScore.corp.score += 2;
     emitSignal(sSrcScore, { type: 'damage', damageType: 'net', amount: 1, byCorp: true, sourceId: ag.instanceId, sourceCode: ag.cardCode });
     sSrcScore.runner.grip.pop();
-    expect(detectTableFx(s0, sSrcScore, 'corp').damageBolt).toMatchObject({ mode: 'packets', from: 'centerline', fallbackFrom: 'score-corp' });
+    expect(detectTableFx(s0, sSrcScore, 'corp').damageHit).toMatchObject({ from: 'centerline', fallbackFrom: 'score-corp' });
 
-    // 9. Runner self-damage with no source on the table -> packets from runner-identity, even during a prompt
+    // 9. Runner self-damage (byCorp false): no strike, only the break (Jeff 12-11)
     const sSelfBase = cloneState(s0);
     sSelfBase.pendingPrompts = [{ id: 'p-x', kind: 'discard', side: 'runner', message: 'x', count: 1 } as never];
     const sSelf = cloneState(sSelfBase);
     emitSignal(sSelf, { type: 'damage', damageType: 'core', amount: 1, byCorp: false });
     sSelf.runner.grip.pop();
-    expect(detectTableFx(sSelfBase, sSelf, 'runner').damageBolt).toMatchObject({ kind: 'core', mode: 'packets', from: 'runner-identity' });
+    expect(detectTableFx(sSelfBase, sSelf, 'runner').damageHit).toMatchObject({ damageType: 'core', from: null });
   });
 
   it('exposes corp-identity and board header tab mask anchors and symmetric reverse conduit geometry', () => {

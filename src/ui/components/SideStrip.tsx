@@ -1,6 +1,7 @@
 import React from 'react';
 import { Ban } from 'lucide-react';
 import { CardInstance, GameState, SideCode, cardDef, knownInHand } from '../../core';
+import { HandLimit } from './DamageHitFx';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { AgendaDiamondIcon, BadPublicityIcon, ClickIcon, CoreDamageIcon, CreditIcon, MuIcon, TagIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
@@ -76,7 +77,7 @@ function OpponentHandBadge({
       <div
         data-testid={`hand-${side}`}
         data-opponent-hand="true"
-        className={`relative ${STYLE[side].pill} ${frameClass} ${handHit > 0 && !reduced ? 'fx-hit-shake' : ''}`}
+        className={`relative ${STYLE[side].pill} ${frameClass} ${handHit > 0 && !reduced ? 'fx-hand-recoil' : ''}`}
         title={`${isCorp ? 'Corp HQ Hand' : 'Runner Grip'}: ${count} / ${limit} cards`}
       >
         {handHit > 0 && !reduced && (
@@ -116,7 +117,7 @@ function OpponentHandBadge({
         )}
         <span className="font-bold">
           <Keyword id="hand-size">
-            <StatTumbler value={count} />/{limit}
+            <StatTumbler value={count} />/<HandLimit value={limit} runner={!isCorp} />
           </Keyword>
         </span>
         <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
@@ -386,17 +387,18 @@ export function SideStrip({
             </div>
             {runner.coreDamage > 0 && (
               <div
-                className={`relative ${pillBase} bg-red-950 border-red-800 text-red-300 ${coreHit > 0 && !reduced ? 'fx-hit-shake' : ''}`}
+                key={coreHit > 0 && !reduced ? `core-pill-${coreHit}` : 'core-pill'}
+                className={`relative ${pillBase} bg-violet-950 border-violet-700 text-violet-200 ${coreHit > 0 && !reduced ? 'fx-core-stamp' : ''}`}
                 data-testid="runner-core-damage"
               >
                 {coreHit > 0 && !reduced && (
                   <span
                     key={`core-hit-${coreHit}`}
                     aria-hidden="true"
-                    className="fx-click-loss-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+                    className="fx-core-ring pointer-events-none absolute left-1/2 top-1/2 w-10 h-10 -ml-5 -mt-5 rounded-full border-2 border-violet-400"
                   />
                 )}
-                <CoreDamageIcon className="w-[18px] h-[18px] text-red-400 shrink-0" />
+                <CoreDamageIcon className="w-[18px] h-[18px] text-violet-300 shrink-0" />
                 <span>
                   <StatTumbler value={runner.coreDamage} className="font-bold" /> <Keyword id="core-damage">Core damage</Keyword>
                 </span>

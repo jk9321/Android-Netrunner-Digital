@@ -12,6 +12,7 @@ import { newViewIds, viewFor } from '../src/core/view';
 import { stateFromView } from '../src/core/view/reconstruct';
 import {
   BEAT2_HAZARD_DELAY_MS,
+  DAMAGE_IMPACT_MS,
   clearTableFx,
   detectTableFx,
   emitTableFx,
@@ -27,7 +28,7 @@ import {
   useClickPulse,
   useCoreHit,
   useCounterDeltas,
-  useDamageBolts,
+  useDamageHits,
   useFlatlineVignette,
   useGameOverFinale,
   useHandHit,
@@ -725,7 +726,7 @@ describe('Wired TableHooks animations', () => {
       const prevDmg = structuredClone(sDmg);
       dealDamage(sDmg, 'core', 1);
       emitTableFx(prevDmg, sDmg, null);
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(700);
       expect(readHook(() => useHandHit('runner'))).toBeGreaterThan(0);
       expect(readHook(() => useCoreHit())).toBeGreaterThan(0);
 
@@ -743,14 +744,14 @@ describe('Wired TableHooks animations', () => {
       );
       expect(dockHtml).toContain('data-testid="hand-damage-flash"');
       expect(dockHtml).toContain('fx-hand-hit-flash');
-      expect(dockHtml).toContain('fx-hit-shake');
+      expect(dockHtml).toContain('fx-hand-recoil');
 
       const coreStrip = renderAs(sDmg, 'runner', () => (
         <SideStrip side="runner" state={sDmg} viewer="runner" edge="bottom" onInspect={() => {}} onOpenZone={() => {}} />
       ));
       expect(coreStrip).toContain('data-testid="runner-core-damage"');
-      expect(coreStrip).toContain('fx-hit-shake');
-      expect(coreStrip).toContain('fx-click-loss-fill');
+      expect(coreStrip).toContain('fx-core-stamp');
+      expect(coreStrip).toContain('fx-core-ring');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -877,22 +878,24 @@ describe('Wired TableHooks animations', () => {
       expect(emitted.beat2SoundDelayMs).toBeGreaterThanOrEqual(BEAT2_HAZARD_DELAY_MS);
       expect(getAiSequenceHoldRemainingMs()).toBeGreaterThan(0);
 
-      // t = 0ms (Beat 1): score spotlight is live, damage bolt & Grip hit are waiting for Beat 2
+      // t = 0ms (Beat 1): score spotlight is live; the damage hit mounts now (holding the lost cards in place)
+      // with its strike timed for Beat 2, and the Grip hit waits for the impact
       const flights = readHook(() => useCardFlights());
       expect(flights.some(f => f.kind === 'score' && f.cardCode === FUJII)).toBe(true);
-      const dmgDiscard = flights.find(f => f.kind === 'trash' && f.badge === 'Damage');
-      expect(dmgDiscard?.delayMs ?? 0).toBeGreaterThanOrEqual(BEAT2_HAZARD_DELAY_MS + 450);
-      expect(readHook(() => useDamageBolts())).toHaveLength(0);
+      expect(flights.some(f => f.kind === 'trash' && f.from === 'hand-runner')).toBe(false);
+      const hits = readHook(() => useDamageHits());
+      expect(hits).toHaveLength(1);
+      expect(hits[0]).toMatchObject({ damageType: 'net', from: 'centerline', startMs: BEAT2_HAZARD_DELAY_MS, impactMs: BEAT2_HAZARD_DELAY_MS + DAMAGE_IMPACT_MS.net });
+      expect(hits[0].lost).toHaveLength(2);
       expect(readHook(() => useHandHit('runner'))).toBe(0);
       expect(readHook(() => useStatCallout('runner-hand'))).toBeNull();
 
-      // Advance to Beat 2 launch (700ms): damage bolt fires, Grip hasn't impacted yet
+      // Beat 2 starts (700ms): the ghosts are flying, the Grip hasn't been hit yet
       vi.advanceTimersByTime(BEAT2_HAZARD_DELAY_MS);
-      expect(readHook(() => useDamageBolts())).toHaveLength(1);
       expect(readHook(() => useHandHit('runner'))).toBe(0);
 
-      // Advance to Beat 2 Grip impact (+480ms for packets): Grip shakes + −2 DMG callout pops
-      vi.advanceTimersByTime(480);
+      // The net strike lands: Grip recoils + −2 DMG callout pops
+      vi.advanceTimersByTime(DAMAGE_IMPACT_MS.net);
       expect(readHook(() => useHandHit('runner'))).toBeGreaterThan(0);
       expect(readHook(() => useStatCallout('runner-hand'))).toMatchObject({ label: '−2 DMG', tone: 'damage' });
     } finally {
