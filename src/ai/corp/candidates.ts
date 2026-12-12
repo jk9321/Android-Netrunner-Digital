@@ -69,15 +69,17 @@ const cardIdOf = (a: GameAction): string | undefined => ('cardInstanceId' in a ?
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean; faceUp?: boolean; trashFirst?: string[] };
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
+/** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
+const RESOLVE_STEPS = 3;
+
 /** The board after the Corp's move with its own prompts answered (Predictive Planogram, Seamless Launch), or null. */
 function resolved(state: GameState, action: GameAction): GameState | null {
   let after = simulate(state, action);
-  // As the old playScore did: the Corp's own prompts followed a few steps (carried number: three, registry)
-  for (let i = 0; after && i < 3 && activePrompt(after)?.side === 'corp'; i++) {
+  for (let i = 0; after && i < RESOLVE_STEPS && activePrompt(after)?.side === 'corp'; i++) {
     // The last step is not answered when it is a pick that only opens the picked card's install question (Top-Down
     // Solutions' and Humanoid Resources' second pick): its install falls past the three steps, and the pick alone
     // leaves the card in HQ, so no answer moves what the order reads (play value, credits, clicks)
-    if (i === 2 && opensInstallOnly(after)) break;
+    if (i === RESOLVE_STEPS - 1 && opensInstallOnly(after)) break;
     const next = simulate(after, answerPrompt(after, 'corp'));
     if (!next) break;
     after = next;
