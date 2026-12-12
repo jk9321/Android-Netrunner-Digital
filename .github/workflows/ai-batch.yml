@@ -95,6 +95,8 @@ jobs:
     needs: slot
     runs-on: ubuntu-latest
     strategy:
+      # one shard job killed at the time limit must not cancel the others; the summary reads what finished
+      fail-fast: false
       matrix:
         job: ${{ fromJSON(needs.slot.outputs.jobs || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
@@ -112,7 +114,9 @@ jobs:
           ref: ${{ inputs.old_ref }}
           path: old
       # 4 cores a runner: 4 shards each, 64 in all (144 on a wide batch)
+      # Ends before GitHub's 6-hour job limit, so the upload below still runs and keeps the shard files that finished
       - name: Play
+        timeout-minutes: 340
         env:
           PLAN_OFF: ${{ inputs.plan_off }}
           GAME_FROM: ${{ inputs.game_from }}
@@ -121,14 +125,16 @@ jobs:
           # the test-only NetrunnerDB decks (scripts/nrdb-test-decks.ts) join when asked for by prefix
           NRDB: ${{ (contains(inputs.decks, 'vp-') || contains(inputs.decks, 'lib-')) && '1' || '' }}
           # batch-only reply switches (scripts/reply-env.ts), read by corp-losses and head-to-head only, parsed from the
-          # label below: samples=<n> (REPLY_SAMPLES), policy=top<k>+<extra> (REPLY_POLICY)
+          # label below: samples=<n> (REPLY_SAMPLES), policy=top<k>+<extra> (REPLY_POLICY); tree search stage 0 (branch
+          # ai-tree-stage0 only; the words go when that branch is closed): mult=<n> (STAGE0_MULT), arm=<x> (STAGE0_ARM)
           LABEL: ${{ inputs.label }}
           SCRIPT: ${{ inputs.script }}
         run: |
           word() { printf '%s' "$LABEL" | grep -oE "(^|[^A-Za-z0-9_])$1" | head -1 | sed 's/.*=//'; }
           REPLY_SAMPLES=$(word 'samples=[0-9]+'); REPLY_POLICY=$(word 'policy=top[0-9]+\+[0-9]+')
-          export REPLY_SAMPLES REPLY_POLICY
-          if [ -n "$REPLY_SAMPLES$REPLY_POLICY" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
+          STAGE0_MULT=$(word 'mult=[0-9]+'); STAGE0_ARM=$(word 'arm=[A-Za-z0-9]+')
+          export REPLY_SAMPLES REPLY_POLICY STAGE0_MULT STAGE0_ARM
+          if [ -n "$REPLY_SAMPLES$REPLY_POLICY$STAGE0_MULT$STAGE0_ARM" ] && [ "$SCRIPT" != corp-losses ] && [ "$SCRIPT" != head-to-head ]; then
             echo "::error::the label sets a reply switch but $SCRIPT does not read it (corp-losses or head-to-head only)"; exit 1
           fi
           mkdir -p out
@@ -136,13 +142,16 @@ jobs:
             SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.slot.outputs.shards || '64' }} npx vite-node scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
           done
           wait
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: shard-${{ matrix.job }}
           path: out/
 
   summary:
-    needs: shard
+    needs: [slot, shard]
+    # also after a failed shard job (killed at the time limit): the sum reads what was uploaded and SHORT PAIRINGS fails the run
+    if: ${{ !cancelled() && needs.slot.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -151,6 +160,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+      # this workflow's own .github/scripts (beta's), since the tested ref's copy may predate short-pairings.cjs
+      - uses: actions/checkout@v4
+        with:
+          path: workflow-scripts
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -192,6 +207,10 @@ jobs:
             if [ -f "scripts/${{ inputs.script }}-sum.mjs" ]; then sum="scripts/${{ inputs.script }}-sum.mjs"; elif [ "${{ inputs.script }}" = pace ]; then sum=scripts/pace-sum.mjs; fi
             # corp-losses and head-to-head batches save per-deal results and pair with base_run
             if [ "$sum" = scripts/corp-losses-sum.mjs ]; then DEALS_OUT=deals.json node "$sum" out/*.json "${paired[@]}"; else node "$sum" out/*.json; fi
+            # every pairing owes games - game_from games (more after a top-up); the last step fails the run on a short one
+            if [ "${{ inputs.script }}" = head-to-head ] || [ "${{ inputs.script }}" = corp-losses ]; then
+              node workflow-scripts/.github/scripts/short-pairings.cjs $(( ${{ inputs.games }} - ${{ inputs.game_from }} )) out/*.json
+            fi
           } | tee summary.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -220,3 +239,7 @@ jobs:
         run: |
           # every shard crashed (e.g. a module missing in the script's tree): the summary above is empty, so the run fails
           if grep -q '^0 games:' /tmp/summary.txt; then echo "::error::No games were read; see UNREAD SHARD FILES in the summary"; exit 1; fi
+          # a pairing with fewer games than asked (a shard job killed at the time limit, a dead shard process, a game that threw)
+          if grep -qE '^SHORT PAIRINGS \([^)]*\): [1-9]' /tmp/summary.txt; then echo "::error::Pairings with fewer games than asked; see SHORT PAIRINGS in the summary"; exit 1; fi
+          # a shard job that failed (e.g. killed at the time limit) fails the run even when its pairings happen to be complete
+          if [ "${{ needs.shard.result }}" != success ]; then echo "::error::A shard job did not finish (${{ needs.shard.result }}); the summary holds only what was uploaded"; exit 1; fi
