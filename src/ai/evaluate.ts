@@ -13,7 +13,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
-import { P, plan, pricing, withPricing } from './pricing';
+import { P, frameKeys, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { CARDS } from './cards';
@@ -533,7 +533,10 @@ export function evaluate(state: GameState, side: SideCode): number {
   // R&D below the Corp's floor: the Runner wins at the Corp's next draw (valueModel.ts corpDecksOut)
   if (corpDecksOut(state)) return logValue('gameEnd', 'evaluate deck-out', state, side === 'runner' ? 1000 : -1000, side);
   const other: SideCode = side === 'corp' ? 'runner' : 'corp';
-  return sideStrength(state, side, side) - sideStrength(state, other, side);
+  // Once per board and frame: the value reads the frame (leaf pricing, look-ahead, known hands, the decision's anchor),
+  // so the key holds its context part beside memo's pricing part; a board asked again in the same frame (the planner's
+  // candidates and leaves, a prompt's answers) is served the same value
+  return memo(state, `evaluate:${side}:${frameKeys().context}`, () => sideStrength(state, side, side) - sideStrength(state, other, side));
 }
 
 /**
