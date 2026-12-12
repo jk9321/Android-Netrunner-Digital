@@ -424,7 +424,8 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
     /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
     add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
       lines.push({ state, leaf, redeal });
-      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus });
+      let kept: number | undefined;
+      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: () => (kept ??= leaf(state)) });
       drain(true);
       return lines.length - 1;
     },

@@ -37,8 +37,8 @@ export interface Diagnostics {
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
-  /** Hooks, called with what the site saw. */
-  onReplySamples?: (values: number[]) => void;
+  /** Hooks, called with what the site saw. onReplySamples: one reply call's sample values and the deciding side they serve (runnerReply.ts replySampled). */
+  onReplySamples?: (values: number[], side: SideCode) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
   /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
