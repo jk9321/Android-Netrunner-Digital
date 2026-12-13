@@ -135,7 +135,10 @@ export interface ZoneOdds {
 export function zoneAgendaOdds(state: GameState): ZoneOdds {
   return memo(state, 'zoneAgendaOdds', () => {
     const z = zoneAgendas(state);
-    return { hq: z.hqUnseen > 0 ? z.hq / z.hqUnseen : z.pooled, rd: z.rdUnseen > 0 ? Math.min(1, z.rd / z.rdUnseen) : z.pooled };
+    // a zone the count prices at the pool's odds (the opening board: the cards out of R&D are a fair share) reads the
+    // pool's own number, so float noise from the count never splits an HQ/R&D tie the pooled odds left even
+    const near = (x: number): number => (Math.abs(x - z.pooled) < 1e-9 ? z.pooled : x);
+    return { hq: near(z.hqUnseen > 0 ? z.hq / z.hqUnseen : z.pooled), rd: near(z.rdUnseen > 0 ? Math.min(1, z.rd / z.rdUnseen) : z.pooled) };
   });
 }
 
