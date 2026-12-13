@@ -5,6 +5,7 @@ import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
 import { CardArtImage } from './CardArtImage';
 import { DamageHitLayer, type MeasuredDamageHit, measureLostCards } from './DamageHitFx';
+import { SabotageLayer, type MeasuredSabotage } from './SabotageFx';
 import {
   AgendaDiamondIcon,
   BadPublicityIcon,
@@ -47,6 +48,7 @@ import {
   useSubroutineToasts,
   useTagBeams,
   useTokenHops,
+  useSabotageFx,
 } from '../tableFx';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -773,6 +775,7 @@ export const TabletopFxStage: React.FC<{
   const creditStreams = useCreditStreams();
   const tagBeams = useTagBeams();
   const tokenHops = useTokenHops();
+  const sabotages = useSabotageFx();
   const corpMulliganFx = useSideMulliganFx('corp');
   const runnerMulliganFx = useSideMulliganFx('runner');
   const reveals = useCardReveals();
@@ -792,6 +795,7 @@ export const TabletopFxStage: React.FC<{
   const [measuredTagBeams, setMeasuredTagBeams] = useState<MeasuredTagBeam[]>(EMPTY);
   const [measuredCoins, setMeasuredCoins] = useState<MeasuredCreditCoin[]>(EMPTY);
   const [measuredHops, setMeasuredHops] = useState<MeasuredTokenHop[]>(EMPTY);
+  const [measuredSabotage, setMeasuredSabotage] = useState<MeasuredSabotage[]>(EMPTY);
   const measuredCorpMulligan = useMeasuredSideMulligan(corpMulliganFx, containerRef, cachedServersRef, cachedHandSlotsRef);
   const measuredRunnerMulligan = useMeasuredSideMulligan(runnerMulliganFx, containerRef, cachedServersRef, cachedHandSlotsRef);
   const [measuredReveals, setMeasuredReveals] = useState<MeasuredReveal[]>(EMPTY);
@@ -1180,6 +1184,32 @@ export const TabletopFxStage: React.FC<{
     setMeasuredCoins(coins);
   }, [creditStreams, containerRef]);
 
+  // Measure Sabotage charges (source -> HQ / R&D)
+  useIsoLayoutEffect(() => {
+    if (sabotages.length === 0 || shouldReduceMotion()) {
+      setMeasuredSabotage(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) {
+      setMeasuredSabotage(EMPTY);
+      return;
+    }
+    const at = (a: CardFlightAnchor, b?: CardFlightAnchor) =>
+      measureAnchorRect(container, box, a, cachedServersRef.current) ?? (b ? measureAnchorRect(container, box, b, cachedServersRef.current) : null);
+    const next: MeasuredSabotage[] = [];
+    for (const ev of sabotages) {
+      const from = at(ev.from, ev.fallbackFrom);
+      const hq = at('server:hq', 'hand-corp');
+      const rd = at('pile-rd', 'server:rd');
+      if (!from || (!hq && !rd)) continue;
+      next.push({ ev, from, hq, rd, boxH: box.height });
+    }
+    setMeasuredSabotage(next);
+  }, [sabotages, containerRef]);
+
   // Measure Floating Token Hops (Bad Publicity newspaper & Advancement token)
   useIsoLayoutEffect(() => {
     if (tokenHops.length === 0 || shouldReduceMotion()) {
@@ -1390,6 +1420,7 @@ export const TabletopFxStage: React.FC<{
     measuredTagBeams.length === 0 &&
     measuredCoins.length === 0 &&
     measuredHops.length === 0 &&
+    measuredSabotage.length === 0 &&
     measuredMulligan.length === 0 &&
     measuredReveals.length === 0 &&
     measuredMoves.length === 0 &&
@@ -1635,6 +1666,9 @@ export const TabletopFxStage: React.FC<{
 
       {/* 2b. Damage hits: strike from the source, then each lost card breaks in place */}
       <DamageHitLayer hits={measuredDamage} />
+
+      {/* 2b'. Sabotage: demolition charges on HQ / R&D go off, cards blown to Archives (card flights) */}
+      <SabotageLayer items={measuredSabotage} />
 
       {/* 2c. Tag lock-on: brackets frame the source, fly to the tag counter and close onto the lock ring */}
       {measuredTagBeams.map(({ beam, from, x2, y2 }) =>
