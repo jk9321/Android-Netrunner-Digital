@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes } from './hiddenPool';
+import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
@@ -1779,7 +1779,7 @@ function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, 
  */
 export function bestOfRdWorth(state: GameState, seen: number): number {
   if (seen <= 0 || state.corp.rd.length === 0) return 0;
-  const any = rdWin(state, seen, agendaOdds(state).odds, 0, undefined, () => true);
+  const any = rdWin(state, seen, zoneAgendaOdds(state).rd, 0, undefined, () => true);
   return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
 
@@ -1869,7 +1869,7 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
 
 /**
  * The chance a random HQ access is an agenda, counting the cards the Runner knows are in HQ (accessed there,
- * or revealed) at what they are and only the rest at the deck's odds.
+ * or revealed) at what they are and only the rest at `odds`, an unseen HQ card's (hiddenPool.ts zoneAgendaOdds).
  */
 export function hqAgendaOdds(state: GameState, odds: number): number {
   const size = state.corp.hq.length;
@@ -2358,7 +2358,7 @@ interface BreachWin {
 }
 function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, repeat: number, rest?: BreachRest, grip = state.runner.grip.length, out?: BreachWin): number {
   const server = state.corp.servers[serverId];
-  const { odds } = agendaOdds(state);
+  const odds = serverId === 'hq' ? zoneAgendaOdds(state).hq : serverId === 'rd' ? zoneAgendaOdds(state).rd : agendaOdds(state).odds; // by zone (hiddenPool.ts zoneAgendaOdds); facedown Archives the pool's
   const { points } = unseenAgendas(state);
   const under = rest?.under;
   const purse = rest?.purse;

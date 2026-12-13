@@ -531,7 +531,8 @@ const RECORDED: Record<string, unknown> = {
   // remember 122 to 127, frozen 215 to 221; the answer is the same
   // Level-up 4a (top 3 + 3 reply budget, Jeff 12-11): 1 sample on every line and 3 more on the top 3, so more reply Runners
   // (instances 10 to 14, rank, start and played 50 to 70, remember 127 to 163, frozen 221 to 289); the answer is the same
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":289,"byRole":{"reply.plannerOff":{"instances":14,"remember":163,"rank":70,"start":70,"played":70}}},
+  // Zone odds (hiddenPool.ts zoneAgendas): the answers are the same; the reply Runners remember 7 more reads (frozen 289 -> 296)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":296,"byRole":{"reply.plannerOff":{"instances":14,"remember":170,"rank":70,"start":70,"played":70}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -553,7 +554,8 @@ const RECORDED: Record<string, unknown> = {
   // Level-up 4a (top 3 + 3 reply budget): the reply plays more samples (plannerOff played 50 to 70, instances 16 to 18,
   // remember 132 to 179, rank and start 102 to 106) and the oracle's planner-on playout Runner is asked on one fewer line
   // (instances 3 to 2; live 57 to 41, frozen 264 to 323); the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":41,"frozen":323,"byRole":{"nested.plannerOff":{"instances":18,"remember":179,"rank":106,"start":106,"played":70},"nested.plannerOn":{"instances":2,"remember":24,"rank":10,"start":10,"played":10}}},
+  // Zone odds: the answer is the same; 2 fewer reads remembered (frozen 323 -> 321)
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":40,"frozen":321,"byRole":{"nested.plannerOff":{"instances":18,"remember":177,"rank":106,"start":106,"played":70},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads
@@ -572,7 +574,9 @@ const RECORDED: Record<string, unknown> = {
   // holds; the faults still change the list as before
   // Learned round 2, Corp half (triage V): inst-48's install moves from -5.197076 to -5.198365 under the published Corp
   // round 2 table; every other score and the order are the same
-  bar2ReplyMemory: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",4.651303],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-1\"}",0.526021],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",-0.364855],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",-0.364855],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-1.46566],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-2.172001],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-2.686629],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-5.198365],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-6.229361],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-7.088891],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],
+  // Zone odds (hiddenPool.ts zoneAgendas): HQ and R&D read by the count, lean on this board (R&D -0.41, HQ -0.67, both
+  // -0.36 at the pooled odds); every other score and the order of the first two rows are the same
+  bar2ReplyMemory: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",4.651303],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-1\"}",0.526021],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",-0.406336],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",-0.6674],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-1.46566],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-2.172001],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-2.686629],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-5.198365],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-6.229361],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-7.292317],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],
 };
 function check(key: string, got: unknown) {
   if (process.env.RECORD) return void writeFileSync(`node_modules/.cache/runner-core-${key}.json`, JSON.stringify(got));

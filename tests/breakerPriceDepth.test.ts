@@ -47,18 +47,22 @@ describe('a hosted breaker is priced at most one level deep', () => {
   it('with at most one breaker priced this way, the values are beta\'s exactly', () => {
     // Untangle U5 V1-5 (arm Ab) moved both rig values by the same 2.448 (beta: 53.51356564066562, 54.46956564066562): the
     // central agenda count leaves installed ice out, so the rig's access worth rises; the depth bar (their difference, the
-    // one hosted breaker's price) and the Mayfly's own worth are unchanged
-    expect(runnerRigValue(hangState(0))).toBe(55.9614473480561);
+    // one hosted breaker's price) and the Mayfly's own worth are unchanged. Zone odds (hiddenPool.ts zoneAgendas): both move
+    // by the same -2.340 (HQ and R&D read by the count; were 55.9614473480561, 56.9174473480561); the difference holds
+    expect(runnerRigValue(hangState(0))).toBe(53.62156093137109);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(56.9174473480561);
+    expect(runnerRigValue(hangState(1))).toBe(54.57756093137108);
     clearHandCaches();
-    // the one hosted Mayfly's own played worth
+    // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
+    // amount, so it is the same to 1e-12, its last bits a float's)
     const s = hangState(1);
-    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBe(0.1157142857142901);
+    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(0.1157142857142901, 12);
     clearHandCaches();
     // a Mayfly in the grip, nothing hosted beside it: two rig values, as on beta
     const [g, m] = gripMayfly(0);
-    expect(counted(() => playedWorth(g, m))).toEqual([0.1157142857142901, 2]);
+    const [w0, n0] = counted(() => playedWorth(g, m));
+    expect(n0).toBe(2);
+    expect(w0).toBeCloseTo(0.1157142857142901, 12);
   });
 
   it('a breaker in the grip beside a hosted one prices the rig twice, the hosted one rule-based (beta: 6 calls)', () => {

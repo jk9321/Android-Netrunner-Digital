@@ -1,7 +1,9 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
-import { stateEntries } from './valueModel';
+import { memo, sideCards, stateEntries } from './valueModel';
+import { P } from './pricing';
+import { K } from './params';
 import { corpSeenGrip } from './oracle';
 
 /**
@@ -115,6 +117,93 @@ const share = (x: number, n: number): number => (n > 0 ? Math.min(1, Math.max(0,
 export function centralOdds(p: HiddenPool): { odds: number; unseen: number } {
   const { unseen } = centralBase(p);
   return { odds: share(poolAgendas(p).length, unseen), unseen };
+}
+
+/** An unseen HQ card's and an unseen R&D card's agenda odds, Runner view (zoneAgendaOdds). */
+export interface ZoneOdds {
+  hq: number;
+  rd: number;
+}
+
+/**
+ * The one owner of the Runner view's agenda odds by central zone (registry row "Agenda odds, Runner view"): the chance an
+ * HQ card the Runner can't place is an agenda, and the same for an R&D card. Every Runner-view reader of an HQ or R&D
+ * card's odds (runs.ts serverWorth, hqAgendaOdds' unseen part, bestOfRdWorth; effectValues.ts accessWorth by zone) and the
+ * Runner's dealt view (runnerReply.ts guessRunnerView) read it; the sure cards (hqKnown, certainRdMarks) stay their
+ * readers' own. Kept per board (memo), a function of the board's public facts alone (zoneAgendas).
+ */
+export function zoneAgendaOdds(state: GameState): ZoneOdds {
+  return memo(state, 'zoneAgendaOdds', () => {
+    const z = zoneAgendas(state);
+    // a zone the count prices at the pool's odds (the opening board: the cards out of R&D are a fair share) reads the
+    // pool's own number, so float noise from the count never splits an HQ/R&D tie the pooled odds left even
+    const near = (x: number): number => (Math.abs(x - z.pooled) < 1e-9 ? z.pooled : x);
+    return { hq: near(z.hqUnseen > 0 ? z.hq / z.hqUnseen : z.pooled), rd: near(z.rdUnseen > 0 ? Math.min(1, z.rd / z.rdUnseen) : z.pooled) };
+  });
+}
+
+/**
+ * The agendas the Runner expects among the cards it can't place, by zone (R-308; step 0 r-d/r308/step0.md), from open
+ * facts only: the Corp's decklist (N cards, A agendas; both lists are known, RULE-HIDDEN-INFO), R&D's size (rule 4.2.4,
+ * so K = N - |R&D| cards are out of R&D, whatever moved them), HQ's size (4.3.4), and the pool (onePool: the decklist less
+ * the public cards and the marks). The one assumption is the rules' own: R&D is shuffled (a random subset of the deck), so
+ * the K cards out of it hold a ~ HG(N, A, K) agendas, bounded by what is public: at least the agendas known out of R&D
+ * (A less the pool's and the seen cards' agendas: scored, stolen, faceup in Archives, known facedown, removed),
+ * at most those plus the hidden places out of R&D that can hold one (HQ's unseen cards, facedown roots that need not be an
+ * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
+ * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). Which non-agendas the Corp revealed is not read: the Corp plays its ice and
+ * operations and holds its agendas, so a type-blind spread (the pool's centralOdds) prices HQ like R&D and HQ low.
+ * The hidden agendas out of R&D go to the facedown roots at their root odds (an advanced root counted 1) and to facedown
+ * Archives at the Archives price (runs.ts archivesChosenOdds: the pool's odds times the learnable share); HQ takes the
+ * rest, within its unseen cards, count by count; R&D's unseen cards take the pool's agendas left. The zones sum to the
+ * pool's agendas.
+ * Named approximations: a search that pulls a card from R&D (8.7) and a shuffle of hidden HQ cards into R&D break the
+ * random subset; the root odds read here are the pool's (no ice bump).
+ */
+export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number } {
+  const corp = state.corp;
+  const p = onePool(state, 'runner');
+  const pooled = centralOdds(p).odds;
+  const deck = [...sideCards(state, 'corp'), ...state.removedFromGame.filter(c => getCardDefinition(c.cardCode).side_code === 'corp')];
+  const all = deck.length;
+  const agendas = deck.filter(c => isAgenda(c.cardCode)).length;
+  const marks = certainRdMarks(state);
+  const sure = sureHqCodes(state);
+  const hidden = poolAgendas(p).length;
+  // The cards the Runner saw where they are (HQ's sure cards, R&D's certain marks) were shown by a random access, not
+  // chosen by the Corp, so they condition as themselves: out of the deck the count draws from (and HQ's out of the draw)
+  const seenAgendas = sure.filter(isAgenda).length + marks.filter(e => isAgenda(e.code)).length;
+  const deckLeft = all - sure.length - marks.length;
+  const agendasLeft = agendas - seenAgendas;
+  const known = Math.max(0, agendasLeft - hidden);
+  const hqUnseen = Math.max(0, corp.hq.length - sure.length);
+  const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
+  const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
+  const inRoots = roots.reduce((n, c) => n + (c.advancementCounters > 0 ? 1 : rootAgendaOdds(state, p, c)), 0);
+  const inArchives = archives * pooled * (corp.servers.archives.ice.length === 0 ? P(K.archivesChosenOdds) : P(K.archivesChosenOddsIced));
+  // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
+  const hq = drawnAgendas(deckLeft, agendasLeft, all - corp.rd.length - sure.length, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)));
+  return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
+}
+
+/**
+ * The mean of `f(x)` over x ~ HG(n, a, k) (agendas among k cards drawn from n holding a) given lo <= x <= hi; `f` at the
+ * bound nearest the plain mean if no count fits.
+ */
+function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number): number {
+  const lnC = (x: number, y: number) => {
+    let v = 0;
+    for (let i = 0; i < y; i++) v += Math.log(x - i) - Math.log(i + 1);
+    return v;
+  };
+  let weight = 0;
+  let sum = 0;
+  for (let x = Math.max(lo, 0, k - (n - a)); x <= Math.min(hi, a, k); x++) {
+    const w = Math.exp(lnC(a, x) + lnC(n - a, k - x) - lnC(n, k));
+    weight += w;
+    sum += w * f(x);
+  }
+  return weight > 0 ? sum / weight : f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
 }
 
 /**

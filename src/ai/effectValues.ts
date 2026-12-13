@@ -8,7 +8,7 @@ import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
-import { centralOdds, onePool } from './hiddenPool';
+import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { laterTurns, rezBudget } from './iceValues';
@@ -368,11 +368,11 @@ function deckAgendas(state: GameState): { points: number } {
  */
 export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
   const { odds, points } = agendaOdds(state, viewer);
-  const at = viewer === 'corp' || zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, odds) : rdAgendaOddsKnown(state, odds);
+  const at = viewer === 'corp' || zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, zoneAgendaOdds(state).hq) : rdAgendaOddsKnown(state, zoneAgendaOdds(state).rd);
   return at * pointGain(progress(state, 'runner'), points);
 }
 
-/** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds`. */
+/** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds` (an unseen R&D card's, zoneAgendaOdds). */
 function rdAgendaOddsKnown(state: GameState, odds: number): number {
   const size = state.corp.rd.length;
   if (size === 0) return odds;

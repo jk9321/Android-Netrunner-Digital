@@ -130,16 +130,19 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
   // (asked not-wary; the wary walk play asks, the only one since tuning.wary folded in cleanup lane 1, reads R&D 2.63).
   // Before 2c-2 the chain answered "no" from one dealt R&D (Archives 25.27, R&D 21.96, HQ 21.77 on its board scale;
   // r-d/2c2/baker-prompt-2001-t12.txt): R-230's Baker case
-  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: R&D', () => {
+  // Zone odds (hiddenPool.ts zoneAgendas): the Corp at 5 points with 3 cards in HQ, 0.77 of HQ's 2 unseen cards are
+  // agendas by the count (0.38 a card, R&D 0.15, pooled 0.16), and the walk's line is HQ; the prompt is answered from it
+  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: HQ', () => {
     const s = JSON.parse(readFileSync(new URL('./fixtures/rd2c2/baker-2001-t12.json', import.meta.url), 'utf8')) as GameState;
     const view = runnerDecisionView(s);
     const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined))));
-    expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
+    expect(a.line).toEqual([{ kind: 'redirect', server: 'hq' }]);
     // Learned round 1 part 7 (pin-gate triage V #15): still R&D; the line's worth under the Runner's shipped round 1 table is
     // 1.32 (2.63 at round 0). Learned round 2 (triage V): still R&D, 1.33 under the round 2 table
-    expect(a.worth).toBeCloseTo(1.3336, 3);
+    // Zone odds: HQ's line is worth 3.03
+    expect(a.worth).toBeCloseTo(3.0268, 3);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
-    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
   });
 
   // Commit 3 (red team S4): in the run, the server it breaches is breachedServer's (runs.ts: breachInstead, else the

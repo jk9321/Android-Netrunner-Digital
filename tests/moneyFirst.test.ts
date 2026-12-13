@@ -38,9 +38,12 @@ function turn(ai: Agent): { picks: string[]; credits: number } {
 // sample kept it in HQ (-12.56, under the advance's -9.68); dealt again with R&D in each sample it reads -3.77, the
 // planner picks the draw, and M1 then takes the click for Hedge Fund (gain 9). A behaviour change named in the U1d hand-off.
 describe('money step M1: a netting econ operation is the counted pick', () => {
-  it('the Normal Corp installs the held line, then M1 takes the spare click for Hedge Fund', { timeout: 120_000 }, () => {
+  // Zone odds (hiddenPool.ts zoneAgendas; recorded as found, for the Corp side to judge): with the Corp's model of the
+  // Runner reading HQ by the count, the spare click advances Superconducting Hub (the order's line 3) and M1 keeps out of
+  // a pick that moves an agenda, as at Stage C7
+  it('the Normal Corp installs the held line, then advances Superconducting Hub on the spare click', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ }));
-    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
+    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'ADVANCE_CARD:Superconducting Hub']);
   });
   // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
   it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {
@@ -104,17 +107,19 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   // Learned round 2 (pin-gate triage V, Corp coordinator): with the Runner's round 2 table published, the Corp's model of
   // the Runner moves and both arms pick Brân 1.0 on remote-4 again, in front of the bare Offworld Office (the look-ahead
   // protects the remote and the money step yields to it, E1 protectsAgenda): this board's pick before R-D 2b. The two
-  // arms agree here; the on/off difference is pinned by the Hedge Fund tests above
-  it('on, the look-ahead protects the remote: Brân 1.0 on remote-4 (E1; Government Subsidy from R-D 2b to round 1)', { timeout: 120_000 }, () => {
-    expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+  // arms agree here; the on/off difference is pinned by the Hedge Fund tests above. Zone odds (hiddenPool.ts zoneAgendas;
+  // recorded as found, for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the picks are
+  // R-D 2b's again: on, Government Subsidy; off, Karunā on R&D
+  it('on, the money step plays Government Subsidy (Brân 1.0 on remote-4 under round 2 at the pooled odds)', { timeout: 120_000 }, () => {
+    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
   });
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
-  it("off, the Corp installs Brân 1.0 on remote-4 (ad3768f's tree's pick; Karunā on R&D from R-D 2b to round 1)", { timeout: 120_000 }, () => {
+  it("off, the Corp installs Karunā on R&D (Brân 1.0 on remote-4, ad3768f's tree's pick, under round 2 at the pooled odds)", { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.moneyStep');
-      expect(pick()).toBe('INSTALL_CARD:Brân 1.0:remote-4');
+      expect(pick()).toBe('INSTALL_CARD:Karunā:rd');
     } finally {
       tuning.plan = was;
     }

@@ -4,8 +4,9 @@
  * without building the view (viewShownBeforePrompts for its inputs). Bar: on played games, every prompt's shown set by
  * the helper equals the one viewFor's own view gives (what promptShownIds read before), for both sides.
  * Sized to its 120 s budget: 3 games of 70 steps give 25 prompts (23 shown) under the shipped tables, in about the time
- * 60 steps took before (60 steps now give 20); 90 steps gave 37 but took 111.8 s of the 120 s in CI. The floor stays more
- * than 20 prompts. A slow file: in ci.yml's and the fast-checks hook's SLOW_TESTS.
+ * 60 steps took before (60 steps now give 20); 90 steps gave 37 but took 111.8 s of the 120 s in CI. Zone odds
+ * (hiddenPool.ts zoneAgendas): 70 steps give 17 prompts; 80 give 26 (30 shown) in the same local time (53 s). The floor
+ * stays more than 20 prompts. A slow file: in ci.yml's and the fast-checks hook's SLOW_TESTS.
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createInitialGameState, newViewIds, viewFor } from '../src/core';
@@ -51,7 +52,7 @@ describe('F117: the prompt face rule, one copy', () => {
     let shown = 0;
     for (let k = 0; k < 3; k++) {
       const g = new GameRunner(deal(3001 + k, corps[(5 * k) % corps.length].name, runners[(7 * k + 3) % runners.length].name), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
-      for (let i = 0; i < 70 && g.step(); i++) {
+      for (let i = 0; i < 80 && g.step(); i++) {
         const s = g.state;
         if (!s.pendingPrompts.length) continue;
         for (const side of ['corp', 'runner'] as const) {

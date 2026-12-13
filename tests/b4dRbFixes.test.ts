@@ -159,12 +159,12 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   // R-D 2b (R-209, rule 10.3.1c): on the recorded board (Runner 5) any 2-point agenda stolen wins, and remote-5 holds an
   // unseen root card behind two rezzed ice: at 7 credits the Runner runs it, steals Orbital Superiority and wins. The
   // counter-pin is kept on the board at Runner 3, where no steal wins, so it still reads the trash on the credits left
-  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) the Runner runs remote-6 and trashes Spin Doctor', () => {
+  // Zone odds (hiddenPool.ts zoneAgendas): the count puts 2.4 of HQ's 5 cards as agendas (pooled 1.0); the turn runs R&D
+  // and not remote-6 (the ranking's price of remote-6 is -0.12), so the counter-pin is the fruitless form the pins above use
+  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) no run on remote-6 leaves Spin Doctor', () => {
     const s = seed217(7);
     s.runner.score = 3;
-    const { runs, end } = playTurn(s);
-    expect(runs).toContain('remote-6');
-    expect(spinDoctorLeft(end, 'remote-6')).toBe(false);
+    expect(fruitless(s, 'remote-6')).toBe(false);
   });
   it('seed 217 at 7 credits as recorded (Runner 5): the Runner runs remote-5 for the steal that wins (R-209)', () => {
     const { runs, end } = playTurn(seed217(7));
