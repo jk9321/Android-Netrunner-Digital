@@ -595,10 +595,11 @@ export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm };
 /**
  * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
  * stage0Budget, those whose phase 1 finished (`measured`) and the sum of their W0, the phase 2 samples, the decisions
- * that reached their target, the decisions whose phase 1 the scaled cap stopped, and arm W's lines opened after phase 1
- * (`opened`) over the decisions that opened any (`openedDecisions`).
+ * that reached their target, the decisions whose phase 1 the scaled cap stopped, arm W's and T's lines opened after
+ * phase 1 (`opened`) over the decisions that opened any (`openedDecisions`), the first moves arm T tried to vary, and
+ * the opened lines that reached the pick level by the end (`openedPickable`).
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
@@ -615,6 +616,7 @@ const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage
 export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.workCap.corp): Stage0Budget {
   let w0: number | null = null;
   let level = 0;
+  let todays = 0;
   let reached = false;
   stage0Stats.decisions++;
   const budget: Stage0Budget = {
@@ -624,6 +626,7 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
         const asks = today.next(lines, spent, open, meter);
         if (asks || open) return asks;
         w0 = meter;
+        todays = lines.length;
         level = lines.reduce((m, l) => Math.max(m, l.n), 0);
         stage0Stats.measured++;
         stage0Stats.w0 += w0;
@@ -644,7 +647,12 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
       if (over && w0 === null) stage0Stats.phase1Capped++;
       return over;
     },
-    pickable: lines => (w0 === null ? (today.pickable?.(lines) ?? null) : lines.flatMap((l, i) => (l.n >= level ? [i] : []))),
+    pickable: lines => {
+      if (w0 === null) return today.pickable?.(lines) ?? null;
+      const out = lines.flatMap((l, i) => (l.n >= level ? [i] : []));
+      stage0Stats.openedPickable += out.filter(i => i >= todays).length;
+      return out;
+    },
   };
   return budget;
 }
@@ -657,5 +665,5 @@ export interface Stage0Budget extends ReplyBudget {
 /** Arm W's intake K: the Corp's intake at this K, minus today's lines, is opened after phase 1 (planTurn). */
 export const STAGE0_WIDE_K = 8;
 
-/** The decision's budget opens arm W's extra lines after phase 1 (a stage0Budget, arm W). */
-export const stage0Opens = (budget: ReplyBudget | null): budget is Stage0Budget => !!budget && STAGE0.arm === 'W' && 'hold' in budget;
+/** The decision's budget opens more lines after phase 1 (a stage0Budget, arm W or T). */
+export const stage0Opens = (budget: ReplyBudget | null): budget is Stage0Budget => !!budget && (STAGE0.arm === 'W' || STAGE0.arm === 'T') && 'hold' in budget;

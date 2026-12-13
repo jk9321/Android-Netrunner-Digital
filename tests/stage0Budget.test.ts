@@ -160,6 +160,68 @@ describe('stage 0 work-target budget', () => {
     for (let i = today.actions.length; i < W.actions.length; i++) expect(W.calls.some(c => c.line === i)).toBe(true);
   }, 120000);
 
+  it('arm T in planTurn: each first move gets one variant line (same first action, another kind at one later click), followed by plan memory when it wins', () => {
+    const s: GameState = structuredClone(newGame(1));
+    s.corp.clicks = 3;
+    const rollout = new HeuristicCorpAI({ planner: false });
+    const ranked = inDecision(s, 'corp', () => rollout.rankMainActions(s));
+    // `favour(i, action)`: sample values rise with it (a line's index in its order of play, and its first action)
+    const run = (arm: 'S' | 'T', mult: number, favour: (i: number, first: GameAction) => number) => {
+      Object.assign(STAGE0, { mult, arm });
+      const calls: { line: number; from: number }[] = [];
+      const order = new Map<GameState, number>();
+      let actions: GameAction[] = [];
+      const memory = { line: [] as { key: string; action: GameAction }[] };
+      const ai: PlannerAI = {
+        rank: x => rollout.rankMainActions(x),
+        answer: x => rollout.chooseAction(x),
+        intake: (open, k) => plannerIntake(open, k),
+        reply: (st, leaf, call?: ReplyCall) => {
+          if (!order.has(st)) order.set(st, order.size);
+          const i = order.get(st)!;
+          const { from, count } = call!.range!;
+          calls.push({ line: i, from });
+          const values = Array.from({ length: count }, () => leaf(st) * 0 + favour(i, actions[i] ?? ({} as GameAction)));
+          return { mean: values[0], values, work: count };
+        },
+      };
+      const tried = stage0Stats.variantTried;
+      const opened = stage0Stats.opened;
+      const pick = withDiagnostics(d => {
+        d.onCandidates = (side, _values, acts) => {
+          if (side === 'corp') actions = acts;
+        };
+        return inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory }));
+      });
+      return { calls, actions, pick, line: memory.line, tried: stage0Stats.variantTried - tried, opened: stage0Stats.opened - opened };
+    };
+    const today = run('S', 1, i => i);
+    const n0 = today.actions.length;
+    // Variant lines come after today's and score highest: the pick is a variant's first action, and its line is kept
+    // At 8x every line reaches the pick level (at 2x the opened lines may not, and are then out of the pick)
+    const T = run('T', 8, i => (i >= n0 ? 100 + i : i));
+    expect(T.actions.slice(0, n0)).toEqual(today.actions);
+    expect(T.tried).toBeGreaterThan(0);
+    expect(T.opened).toBe(T.actions.length - n0);
+    expect(T.opened).toBeGreaterThan(0);
+    // Each variant's first action is one of today's first moves
+    const firsts = today.actions.map(a => JSON.stringify(a));
+    for (const a of T.actions.slice(n0)) expect(firsts).toContain(JSON.stringify(a));
+    // Phase 1 is today's look-ahead, call for call
+    expect(T.calls.slice(0, today.calls.length)).toEqual(today.calls);
+    // The rule line of the picked first move (today, favouring it), against the kept variant line: same prefix, then another kind
+    const at = firsts.indexOf(JSON.stringify(T.pick));
+    const rule = run('S', 1, i => (i === at ? 100 : i));
+    expect(JSON.stringify(rule.pick)).toBe(JSON.stringify(T.pick));
+    expect(T.line.length).toBeGreaterThan(0);
+    expect(JSON.stringify(T.line)).not.toBe(JSON.stringify(rule.line));
+    const k = T.line.findIndex((x, j) => JSON.stringify(x.action) !== JSON.stringify(rule.line[j]?.action));
+    expect(k).toBeGreaterThanOrEqual(0);
+    expect(T.line.slice(0, k)).toEqual(rule.line.slice(0, k));
+    expect(T.line[k].key).toBe(rule.line[k].key);
+    expect(T.line[k].action.type === rule.line[k].action.type && T.line[k].action.type !== 'INSTALL_CARD').toBe(false);
+  }, 120000);
+
   it('the batch switches set STAGE0 (scripts/reply-env.ts) and refuse what this tree has not built', () => {
     expect(applyReplyEnv({ STAGE0_MULT: '16' })).toBe('mult=16 arm=S');
     expect(STAGE0).toEqual({ mult: 16, arm: 'S' });

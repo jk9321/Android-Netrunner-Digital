@@ -10,7 +10,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0_WIDE_K, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0, STAGE0_WIDE_K, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -158,6 +158,43 @@ const clicksOf = (state: GameState, side: SideCode) => (side === 'corp' ? state.
 /** A playout's main-phase actions after the first, each with the position it was chosen in. */
 export type Line = { key: string; action: GameAction }[];
 
+/**
+ * Stage 0 arm T (measurement, ai-tree-stage0): a candidate's other turn ending. `rule` is the candidate's rule line;
+ * `at` is set to the step that varied (null: the line found no click with a choice of another kind, and is dropped).
+ */
+export interface Variant {
+  rule: Line;
+  at: number | null;
+  done: boolean;
+}
+
+/** An action's kind for arm T: its type, and for an install its card type and server (a new remote is one kind). */
+function actionKind(state: GameState, action: GameAction): string {
+  if (action.type !== 'INSTALL_CARD') return action.type;
+  const card = findCardAnywhere(state, action.cardInstanceId);
+  return `${action.type}:${card ? cardDef(card).type_code : '?'}:${action.asNewRemote ? 'new' : (action.targetServerId ?? '?')}`;
+}
+
+/**
+ * Arm T's step: at the variant line's main step `line.length` (the rule line's step of the same index, on the same
+ * board until the line varies), the order's best open action of a kind other than the rule's pick; undefined to play
+ * the rule's (no such action here, or the line already varied or left the rule line's boards).
+ */
+function variantStep(now: GameState, side: SideCode, ranked: ScoredAction[], line: Line, v: Variant): GameAction | undefined {
+  if (v.done) return undefined;
+  const rule = v.rule[line.length];
+  if (!rule || rule.key !== positionKey(now, side)) {
+    v.done = true;
+    return undefined;
+  }
+  const kind = actionKind(now, rule.action);
+  const alt = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && actionKind(now, r.action) !== kind);
+  if (!alt) return undefined;
+  v.done = true;
+  v.at = line.length;
+  return alt.action;
+}
+
 /** A position as the planner tells them apart: the turn, clicks, credits and the cards in hand and play (exported for tests/positionKey.test.ts). */
 export function positionKey(state: GameState, side: SideCode): string {
   const p = side === 'corp' ? state.corp : state.runner;
@@ -249,7 +286,7 @@ type Played = { state: GameState; bonus: number; leaf: (state: GameState) => num
  * decision's work cap (the Runner's, R-270), asked after every step: once true the line stops and is null, as a line whose
  * first action failed (not eligible), so a pick is never read off a line cut short.
  */
-function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean): Played {
+function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean, variant?: Variant): Played {
   const hold = mode === 'hold';
   // A1: the Corp's own held line for this playout, on the rule line only ('hold' and 'finish' are S1's measurement as it was)
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
@@ -355,8 +392,12 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
+    // Stage 0 arm T: a variant line's first later click with a choice of another kind plays that choice, a new step
+    // the held line only catches up with (as a first action); every other click is the rule's
+    const alt = variant && !outOfClicks ? variantStep(now, side, ranked, line, variant) : undefined;
+    if (alt) corpLine?.first(now, alt);
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
-    const played = corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action;
+    const played = alt ?? (corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action);
     if (!played) break;
     if (ends && agendaInstall(now, played)) ends.installedAgenda = true;
     if (!ran) line.push({ key: positionKey(state, side), action: played }); // after a run the position can't be foreseen
@@ -676,34 +717,47 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
-    const playOut = (c: ScoredAction) => {
+    const playOut = (c: ScoredAction, variant?: Variant) => {
       const line: Line = [];
       const ends: Ends = {};
-      const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
+      const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop, variant);
+      // Arm T: a variant that found no click to vary is not a line
+      if (variant && variant.at === null) return false;
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
+      return true;
     };
     // Once the cap has stopped the decision, the candidates left are not played out
     for (const c of candidates) {
       if (rounds?.capped || runnerStop?.()) break;
       playOut(c);
     }
-    // Stage 0 arm W (measurement, ai-tree-stage0): once phase 1 (today's look-ahead) is done, the Corp's intake at
-    // STAGE0_WIDE_K opens the lines today's did not hold (a greedy prefix: it holds today's), and phase 2 levels them all
+    // Stage 0 arms W and T (measurement, ai-tree-stage0): once phase 1 (today's look-ahead) is done, more lines open and
+    // phase 2 levels them all. W: the Corp's intake at STAGE0_WIDE_K, the lines today's did not hold (a greedy prefix:
+    // it holds today's). T: one other turn ending for each first move whose line went to the reply (variantStep)
     if (rounds && intake && stage0Opens(budget) && !rounds.capped) {
       budget.hold = true;
       rounds.settle();
       budget.hold = false;
-      const held = new Set(candidates.map(c => JSON.stringify(c.action)));
-      const wide = rounds.capped ? [] : ai.intake!(open, STAGE0_WIDE_K).picked.filter(c => !held.has(JSON.stringify(c.action)));
       const before = candidates.length;
-      for (const c of wide) {
-        if (rounds.capped) break;
-        candidates = [...candidates, c];
-        playOut(c);
+      if (STAGE0.arm === 'W') {
+        const held = new Set(candidates.map(c => JSON.stringify(c.action)));
+        const wide = rounds.capped ? [] : ai.intake!(open, STAGE0_WIDE_K).picked.filter(c => !held.has(JSON.stringify(c.action)));
+        for (const c of wide) {
+          if (rounds.capped) break;
+          candidates = [...candidates, c];
+          playOut(c);
+        }
+      } else {
+        const firsts = toReply.map(r => ({ c: candidates[r.at], rule: scored[r.at].line }));
+        for (const { c, rule } of firsts) {
+          if (rounds.capped) break;
+          stage0Stats.variantTried++;
+          if (playOut(c, { rule, at: null, done: false })) candidates = [...candidates, c];
+        }
       }
       if (candidates.length > before) {
         stage0Stats.opened += candidates.length - before;

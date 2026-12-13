@@ -75,7 +75,7 @@ const newTally = () => ({
   corp: { n: 0, ms: 0 },
   runner: { n: 0, ms: 0 },
   look: 0, capped: 0, work: 0, planMs: 0, samples: 0, replyMs: 0, lines: 0,
-  s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0 },
+  s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
 
