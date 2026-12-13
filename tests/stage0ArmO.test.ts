@@ -83,6 +83,9 @@ describe('stage 0 arm O: the imagined Runner', () => {
     const r = b.corp.rd.findIndex(c => cardDef(c).type_code !== cardDef(b.corp.hq[h]).type_code);
     [b.corp.hq[h], b.corp.rd[r]] = [b.corp.rd[r], b.corp.hq[h]];
     expect(key(b).hq).not.toEqual(key(a).hq);
+    // The pin that bites (R-D co-read S1): the view the planner-on path decides on deals the same Corp cards from both boards
+    const view = (s: GameState) => inCorpLookahead(() => imaginedDecision(0, () => key(runnerDecisionView(structuredClone(s)))));
+    expect(view(b)).toEqual(view(a));
     const decide = (s: GameState) => inCorpLookahead(() => JSON.stringify(imaginedRunner(new HeuristicRunnerAI({ planner: true }), 0).chooseAction(s)));
     expect(decide(b)).toBe(decide(a));
   }, 120000);
