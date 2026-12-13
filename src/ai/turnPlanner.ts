@@ -178,9 +178,10 @@ function actionKind(state: GameState, action: GameAction): string {
 /**
  * Arm T's step: at the variant line's main step `line.length` (the rule line's step of the same index, on the same
  * board until the line varies), the order's best open action of a kind other than the rule's pick; undefined to play
- * the rule's (no such action here, or the line already varied or left the rule line's boards).
+ * the rule's (no such action here, or the line already varied or left the rule line's boards). `allowed`: the rule
+ * line's own test of an open action at this step (playLine), so a variant never plays a step the rule line excludes.
  */
-function variantStep(now: GameState, side: SideCode, ranked: ScoredAction[], line: Line, v: Variant): GameAction | undefined {
+function variantStep(now: GameState, side: SideCode, ranked: ScoredAction[], allowed: (r: ScoredAction) => boolean, line: Line, v: Variant): GameAction | undefined {
   if (v.done) return undefined;
   const rule = v.rule[line.length];
   if (!rule || rule.key !== positionKey(now, side)) {
@@ -188,10 +189,12 @@ function variantStep(now: GameState, side: SideCode, ranked: ScoredAction[], lin
     return undefined;
   }
   const kind = actionKind(now, rule.action);
-  const alt = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && actionKind(now, r.action) !== kind);
+  const alt = ranked.find(r => allowed(r) && actionKind(now, r.action) !== kind);
   if (!alt) return undefined;
   v.done = true;
   v.at = line.length;
+  const t = alt.action.type;
+  stage0Stats[t === 'INSTALL_CARD' ? 'variantInstall' : t === 'GAIN_CREDIT' ? 'variantCredit' : t === 'DRAW_CARD' ? 'variantDraw' : t === 'ADVANCE_CARD' ? 'variantAdvance' : t === 'PLAY_OPERATION_OR_EVENT' ? 'variantOperation' : 'variantOther']++;
   return alt.action;
 }
 
@@ -389,12 +392,13 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);
     // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on (R-184)
-    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
+    const allowed = (r: ScoredAction) => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action));
+    const ruled = ranked.find(allowed);
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
     // Stage 0 arm T: a variant line's first later click with a choice of another kind plays that choice, a new step
     // the held line only catches up with (as a first action); every other click is the rule's
-    const alt = variant && !outOfClicks ? variantStep(now, side, ranked, line, variant) : undefined;
+    const alt = variant && !outOfClicks ? variantStep(now, side, ranked, allowed, line, variant) : undefined;
     if (alt) corpLine?.first(now, alt);
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
     const played = alt ?? (corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action);

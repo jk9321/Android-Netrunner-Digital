@@ -597,9 +597,9 @@ export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm };
  * stage0Budget, those whose phase 1 finished (`measured`) and the sum of their W0, the phase 2 samples, the decisions
  * that reached their target, the decisions whose phase 1 the scaled cap stopped, arm W's and T's lines opened after
  * phase 1 (`opened`) over the decisions that opened any (`openedDecisions`), the first moves arm T tried to vary, and
- * the opened lines that reached the pick level by the end (`openedPickable`).
+ * the opened lines that reached the pick level by the end (`openedPickable`), and arm T's varied steps by type.
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
