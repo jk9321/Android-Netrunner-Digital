@@ -1,0 +1,46 @@
+name: Card art
+
+# Card art cache upkeep (scripts/card-art-cache.ts, RULE-SET-ART-CACHE). Run by hand:
+#   warm  - copies every card image not yet in the R2 bucket from NetrunnerDB (through the site)
+#   check - lists cached images that differ from NetrunnerDB's current ones
+#   fix   - check, then rewrites the ones that differ (needs R2 edit rights on CLOUDFLARE_API_TOKEN)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: warm, check or fix
+        required: true
+        default: warm
+      site:
+        description: Site whose art route to use (main and beta share one bucket)
+        required: true
+        default: https://android-netrunner-digital.jk9321.workers.dev
+
+permissions:
+  contents: read
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run
+        env:
+          MODE: ${{ inputs.mode }}
+          SITE: ${{ inputs.site }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          case "$MODE" in
+            warm) npx vite-node scripts/card-art-cache.ts -- warm --site "$SITE" ;;
+            check) npx vite-node scripts/card-art-cache.ts -- check --site "$SITE" ;;
+            fix) npx vite-node scripts/card-art-cache.ts -- check --site "$SITE" --fix ;;
+            *) echo "::error::mode must be warm, check or fix"; exit 1 ;;
+          esac

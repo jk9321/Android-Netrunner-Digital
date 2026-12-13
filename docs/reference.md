@@ -40,7 +40,7 @@ UI work builds on Gemini's light UI.
 ## Hosting
 ### RULE-HOSTING: Hosting
 - Cloudflare Worker serves static assets. GitHub Actions deploys it (`.github/workflows/deploy.yml`, wrangler, secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID) after CI passes on a push to `main` (live: stackheap.run / android-netrunner-digital.jk9321.workers.dev) or `beta` (beta preview + game Workers). Cloudflare's own Workers Builds are off (they billed build minutes for every branch); no other branch deploys by itself. `beta` has its own preview (beta-android-netrunner-digital.jk9321.workers.dev) with separate localStorage, so decks don't carry over.
-- Card art loads from card-images.netrunnerdb.com; card backs are our own.
+- Card art loads through the site Worker's R2 cache (`/api/art/<code>.jpg`, bucket `netrunner-card-art`, `worker/cardArt.ts`): served from R2, NetrunnerDB fetched only on a miss; never art in git. Card backs are our own. Upkeep: `RULE-SET-ART-CACHE` (`docs/new-card-set.md`).
 
 ## Audits
 ### RULE-AUDIT-SKILL: Audit skill and reports
