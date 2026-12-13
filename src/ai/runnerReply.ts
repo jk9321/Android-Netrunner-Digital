@@ -6,7 +6,7 @@ import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth, progress } from './valueModel';
-import { runnerHidden } from './hiddenPool';
+import { centralOdds, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
@@ -287,7 +287,7 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
  * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
  * (ai-honest-runner-view): guessRunnerView and the Hard AI's determinize both call it.
  */
-export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>): void {
+export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>, hqOdds?: number): void {
   const all = runnerUnknownSlots(s, memory);
   // A pinned card (one the Runner's prompt shows) keeps its identity and leaves the slots; the rest are dealt
   // around it (dealSlots counts it toward what the Runner surely knows). No pins: the slots, so the deal, unchanged
@@ -297,7 +297,7 @@ export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: 
   const cards = [...slots.ice, ...slots.root, ...slots.loose];
   const was = cards.map(c => c.cardCode);
   try {
-    dealSlots(s, slots, random, canonical, true, pinned);
+    dealSlots(s, slots, random, canonical, true, pinned, hqOdds);
   } catch (e) {
     if (!(e instanceof Error && e.message.startsWith(NO_CODE))) throw e;
     // Recorded first, so a catch in a play-out can't hide it; a throw under the tests and fuzzer (frameChecks)
@@ -306,7 +306,7 @@ export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: 
     dealFallbacks.count++;
     console.warn(`[deal-fallback] ${e.message}; this guess is dealt without the Runner's knowledge (${dealFallbacks.count} so far)`);
     cards.forEach((c, i) => (c.cardCode = was[i]));
-    dealSlots(s, slots, random, canonical, false, pinned);
+    dealSlots(s, slots, random, canonical, false, pinned, hqOdds);
   }
 }
 
@@ -324,7 +324,7 @@ export const dealFallbacks = { count: 0 };
  * certain counts and the R&D marks they meet (else the zone would get a phantom extra copy), and a pinned
  * agenda or asset holds its remote root's one (3.3.1).
  */
-function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerUnknownSlots>, random: () => number, canonical: boolean, keepKnown: boolean, pinned: CardInstance[] = []): void {
+function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerUnknownSlots>, random: () => number, canonical: boolean, keepKnown: boolean, pinned: CardInstance[] = [], hqOdds?: number): void {
   const codes = [...ice, ...root, ...loose].map(c => c.cardCode);
   if (canonical) codes.sort();
   for (let i = codes.length - 1; i > 0; i--) {
@@ -395,7 +395,21 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
   const advanced = root.filter(c => c.advancementCounters > 0 && !upgradeOnly.has(c));
   for (const card of advanced) deal(card, code => isRoot(code) && isAdvanceable({ cardCode: code } as CardInstance));
   for (const card of root.filter(c => c.advancementCounters <= 0 && !upgradeOnly.has(c))) deal(card, isRoot);
-  loose.filter(c => !kept.has(c)).forEach((card, i) => (card.cardCode = codes[i]));
+  const rest = loose.filter(c => !kept.has(c));
+  // R-308: `hqOdds` (guessRunnerView: an unseen HQ card's agenda odds, hiddenPool.ts zoneAgendaOdds, where above the
+  // pool's spread): each unseen HQ card is an agenda at those odds while one is left, so a playout's HQ breach steals what
+  // the price expects; R&D and facedown Archives take the codes left in their shuffled order. Without it every loose card
+  // takes the next code (a type-blind deal)
+  if (hqOdds !== undefined) {
+    const isAgenda = (code: string) => typeOf(code) === 'agenda';
+    for (const card of rest.filter(c => s.corp.hq.includes(c))) {
+      const agenda = random() < hqOdds;
+      card.cardCode = dealt(take(code => isAgenda(code) === agenda) ?? take(() => true));
+    }
+    rest.filter(c => !s.corp.hq.includes(c)).forEach((card, i) => (card.cardCode = codes[i]));
+    return;
+  }
+  rest.forEach((card, i) => (card.cardCode = codes[i]));
 }
 
 /** A copy of `state` whose Corp cards outside the identity are new objects (so a deal can recode them in place). */
@@ -422,7 +436,9 @@ export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemo
   const { rng, order } = dealFor(state, k);
   const stack = shuffleInPlace(rng, order([...state.runner.stack]));
   const view = withCorpCardCopies(state);
-  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state));
+  // R-308: HQ dealt by its zone odds where they are above the pool's spread (read on the real board, before the deal)
+  const hq = zoneAgendaOdds(state).hq;
+  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined);
   // The Corp's memory of R&D is not the Runner's to read (4.2.2)
   return { ...view, rng: createRng(rng.state), runner: { ...state.runner, stack }, corp: { ...view.corp, rdKnownToCorp: undefined } };
 }

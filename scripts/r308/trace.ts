@@ -18,7 +18,7 @@ import type { Agent } from '../../src/ai/agent';
 import { GameRunner } from '../../src/ai/playout';
 import { agendaOdds } from '../../src/ai/effectValues';
 import { hqAgendaOdds, remoteAgendaOdds } from '../../src/ai/runs';
-import { onePool, poolAgendas, rootAgendaOdds } from '../../src/ai/hiddenPool';
+import { onePool, poolAgendas, rootAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
 import { sideCards } from '../../src/ai/valueModel';
 import { installDiagnostics } from '../../src/ai/diagnostics';
 import { P } from '../../src/ai/pricing';
@@ -84,7 +84,7 @@ export function board(state: GameState) {
     pooled: +odds.toFixed(3), hqToday: +hqToday.toFixed(3), rdToday: +rdToday.toFixed(3),
     hqCount: +hqCount.toFixed(3), hqUnseenCount: +hqUnseenCount.toFixed(3), rdCount: +rdCount.toFixed(3),
     hqTrueAg, hqTrue: corp.hq.length ? +(hqTrueAg / corp.hq.length).toFixed(3) : 0, rdTrueAg, rdTrue: corp.rd.length ? +(rdTrueAg / corp.rd.length).toFixed(3) : 0,
-    rootTrueAg, eHq: +eHq.toFixed(2), eHqBase: +eHqBase.toFixed(2), eRootsBase: +eRootsBase.toFixed(2), scored: corp.scoreArea.length, runnerScore: state.runner.score ?? 0, corpScore: state.corp.score ?? 0,
+    rootTrueAg, eHq: +eHq.toFixed(2), eHqBase: +eHqBase.toFixed(2), owner: +zoneAgendas(state).hq.toFixed(2), eRootsBase: +eRootsBase.toFixed(2), scored: corp.scoreArea.length, runnerScore: state.runner.score ?? 0, corpScore: state.corp.score ?? 0,
   };
 }
 
