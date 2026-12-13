@@ -182,7 +182,7 @@ export function stateFromView(view: GameView): GameState {
     ...(vc.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: vc.bonusClicksNextTurn }),
     ...(vc.lockdown && { lockdown: fromCard(vc.lockdown, 'corp') }),
     ...(vc.secrets && { secrets: { ...vc.secrets } }),
-    ...(vc.hq.known.length > 0 && { knownToRunner: vc.hq.known.map((code, i) => ({ id: `known-hq-${i}`, code })) }),
+    ...(vc.hq.known.length > 0 && { knownToRunner: vc.hq.known.map((k, i) => ({ id: `known-hq-${i}`, code: k.code, ...(k.lost && { lost: { ...k.lost } }) })) }),
     ...(vc.rd.known?.length && {
       rdKnownToRunner: vc.rd.known.map((k, i) => ({ id: `known-rd-${i}`, code: k.code, lo: k.lo, hi: k.hi, ...(k.left && { left: k.left }) })),
     }),
@@ -203,7 +203,7 @@ export function stateFromView(view: GameView): GameState {
     stack: placeholders('stack', vr.stack.count, 'runner'),
     heap: cardsOf(vr.heap, 'runner'),
     rig: { programs: cardsOf(vr.rig.programs, 'runner'), hardware: cardsOf(vr.rig.hardware, 'runner'), resources: cardsOf(vr.rig.resources, 'runner') },
-    ...(vr.grip.known.length > 0 && { knownToCorp: vr.grip.known.map((code, i) => ({ id: `known-grip-${i}`, code })) }),
+    ...(vr.grip.known.length > 0 && { knownToCorp: vr.grip.known.map((k, i) => ({ id: `known-grip-${i}`, code: k.code, ...(k.lost && { lost: { ...k.lost } }) })) }),
     ...(vr.bonusClicksNextTurn !== undefined && { bonusClicksNextTurn: vr.bonusClicksNextTurn }),
   };
 

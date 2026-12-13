@@ -35,6 +35,8 @@ import type {
   TurnStep,
   EncounterState,
   ServerState,
+  KnownHandCard,
+  KnownLosses,
 } from './types/state';
 import type { GameAction } from './types/actions';
 import type { Prompt, PromptChoice, ShuffleIntent } from './types/prompts';
@@ -88,12 +90,22 @@ export interface CardView {
   losesAbilitiesThroughCorpTurn?: number;
 }
 
+/** A card seen in a hand: its code and the departures since (KnownHandCard without its instance id). */
+export interface KnownCardView {
+  code: string;
+  lost?: KnownLosses;
+}
+
 /** A hand: the owner gets every card; the opponent gets the count and the names they know (rules 4.3.2, 4.3.4). */
 export interface HandView {
   count: number;
   cards: CardView[];
-  /** Cards the opponent has seen in this hand, by code only (see KnownHandCard). */
-  known: string[];
+  /**
+   * Cards the opponent has seen in this hand, by code only, with the unseen departures since each sighting (see
+   * KnownHandCard; the departures are open, rules 4.6.6a, 10.2.3a), so a client reads the same certainty
+   * (certainInHand) as the engine.
+   */
+  known: KnownCardView[];
 }
 
 /** R&D or the stack: hidden from both players, only the count is open (rules 4.2.2, 4.2.4). */
@@ -716,10 +728,10 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
 
   // --- Everything else, now that every card shown has its id ---
 
-  const hand = (cards: CardView[], count: number, known: { code: string }[] | undefined): HandView => ({
+  const hand = (cards: CardView[], count: number, known: KnownHandCard[] | undefined): HandView => ({
     count,
     cards,
-    known: (known ?? []).map(e => e.code),
+    known: (known ?? []).map(e => ({ code: e.code, ...(e.lost && { lost: { ...e.lost } }) })),
   });
 
   const corp: CorpView = {
