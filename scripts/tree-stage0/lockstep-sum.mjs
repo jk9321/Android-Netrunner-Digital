@@ -74,7 +74,7 @@ for (const a of arms) {
   console.log(`  Corp ms: ${f1(corpMs / 1000 / deals.length)} s a game, ${pct(corpMs / bCorp)} of the base's (sums); per decision ${f1(corpMs / Math.max(1, asked('corp')))} vs ${f1(bCorp / Math.max(1, sum('base', x => x.corp.n)))} ms; paired per game ${m >= 0 ? '+' : ''}${f1(m)} ± ${f1(se)} s`);
   console.log(`  look-ahead: ${t('look')} decisions, work ${pct(t('work') / b('work'))} of the base's, ${f1(t('work') / t('look'))} a decision; capped ${t('capped')} (${pct(t('capped') / t('look'))}); reply samples a decision ${f2(t('samples') / t('look'))} (base ${f2(bSamples / b('look'))}); ms per sample ${f2(t('replyMs') / t('samples'))}`);
   const s0 = k => sum(a, x => x.s0?.[k] ?? 0);
-  if (s0('decisions')) console.log(`  stage 0: ${s0('decisions')} decisions, W0 measured on ${s0('measured')} (mean ${f1(s0('w0') / s0('measured'))}), phase 2 samples ${s0('phase2')} (${f2(s0('phase2') / s0('decisions'))} a decision), reached the target ${s0('reached')}, phase 1 capped ${s0('phase1Capped')}`);
+  if (s0('decisions')) console.log(`  stage 0: ${s0('decisions')} decisions, W0 measured on ${s0('measured')} (mean ${f1(s0('w0') / s0('measured'))}), phase 2 samples ${s0('phase2')} (${f2(s0('phase2') / s0('decisions'))} a decision), reached the target ${s0('reached')}, phase 1 capped ${s0('phase1Capped')}${s0('openedDecisions') ? `; arm W opened ${s0('opened')} lines on ${s0('openedDecisions')} decisions (${f2(s0('opened') / s0('openedDecisions'))} each)` : ''}`);
   // Capped share by Corp deck
   const by = new Map();
   for (const d of deals) {

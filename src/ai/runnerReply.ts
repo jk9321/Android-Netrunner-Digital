@@ -595,9 +595,10 @@ export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm };
 /**
  * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
  * stage0Budget, those whose phase 1 finished (`measured`) and the sum of their W0, the phase 2 samples, the decisions
- * that reached their target, and the decisions whose phase 1 the scaled cap stopped.
+ * that reached their target, the decisions whose phase 1 the scaled cap stopped, and arm W's lines opened after phase 1
+ * (`opened`) over the decisions that opened any (`openedDecisions`).
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
@@ -611,12 +612,13 @@ const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage
  * lines that reached phase 1's top level (with top 3 + 3, every line once phase 2 has levelled them to 4; before
  * that, the same top lines as today); while phase 1 is unfinished (capped), today's rule.
  */
-export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.workCap.corp): ReplyBudget {
+export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.workCap.corp): Stage0Budget {
   let w0: number | null = null;
   let level = 0;
   let reached = false;
   stage0Stats.decisions++;
-  return {
+  const budget: Stage0Budget = {
+    hold: false,
     next: (lines, spent, open, meter) => {
       if (w0 === null) {
         const asks = today.next(lines, spent, open, meter);
@@ -626,6 +628,8 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
         stage0Stats.measured++;
         stage0Stats.w0 += w0;
       }
+      // Lines still coming (arm W's, opened once phase 1 is done): phase 2 waits for them all
+      if (open || budget.hold) return null;
       if (!lines.length || meter >= mult * w0) {
         if (!reached && lines.length) stage0Stats.reached++;
         reached = true;
@@ -642,4 +646,16 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
     },
     pickable: lines => (w0 === null ? (today.pickable?.(lines) ?? null) : lines.flatMap((l, i) => (l.n >= level ? [i] : []))),
   };
+  return budget;
 }
+
+/** stage0Budget's own: `hold` set, phase 1 ends without phase 2, so lines can still be added (arm W, planTurn). */
+export interface Stage0Budget extends ReplyBudget {
+  hold: boolean;
+}
+
+/** Arm W's intake K: the Corp's intake at this K, minus today's lines, is opened after phase 1 (planTurn). */
+export const STAGE0_WIDE_K = 8;
+
+/** The decision's budget opens arm W's extra lines after phase 1 (a stage0Budget, arm W). */
+export const stage0Opens = (budget: ReplyBudget | null): budget is Stage0Budget => !!budget && STAGE0.arm === 'W' && 'hold' in budget;

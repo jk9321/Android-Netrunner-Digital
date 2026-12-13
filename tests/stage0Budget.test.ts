@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameState } from '../src/core';
-import { REPLY, STAGE0, type ReplyBudget, decisionBudget, stage0Budget, topBudget } from '../src/ai/runnerReply';
+import { REPLY, STAGE0, type ReplyBudget, type ReplyCall, decisionBudget, stage0Budget, stage0Stats, topBudget } from '../src/ai/runnerReply';
+import { HeuristicCorpAI } from '../src/ai/corpAI';
+import { plannerIntake } from '../src/ai/corp/candidates';
+import { withDiagnostics } from '../src/ai/diagnostics';
+import type { GameAction } from '../src/core';
+import { planTurn } from '../src/ai/turnPlanner';
+import { newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
 import { type PlannerAI, replyRounds } from '../src/ai/turnPlanner';
 import { applyReplyEnv } from '../scripts/reply-env';
 
@@ -18,7 +25,7 @@ afterEach(() => {
 });
 
 /** Plays a decision of `n` lines through replyRounds with `budget`; the meter is the samples played (1 unit each) plus `fixed`. */
-function decide(budget: ReplyBudget, n: number, fixed = 0) {
+function decide(budget: ReplyBudget, n: number, fixed = 0, later = 0) {
   let played = 0;
   const order = new Map<GameState, number>();
   const ai: PlannerAI = {
@@ -33,13 +40,23 @@ function decide(budget: ReplyBudget, n: number, fixed = 0) {
     },
   };
   const r = replyRounds(ai, budget, () => fixed + played);
-  for (let i = 0; i < n; i++) {
+  const add = (i: number) => {
     const st = { turnNumber: i } as GameState;
     order.set(st, i);
     r.add(st, () => 0);
+  };
+  for (let i = 0; i < n; i++) add(i);
+  // Arm W's order: phase 1 on the first n lines, held, then `later` lines added before close
+  let afterPhase1 = -1;
+  if (later) {
+    (budget as ReturnType<typeof stage0Budget>).hold = true;
+    r.settle();
+    (budget as ReturnType<typeof stage0Budget>).hold = false;
+    afterPhase1 = played;
+    for (let i = n; i < n + later; i++) add(i);
   }
   const lines = r.close();
-  return { lines, played, capped: r.capped, pickable: budget.pickable?.(lines) ?? null };
+  return { lines, played, afterPhase1, capped: r.capped, pickable: budget.pickable?.(lines) ?? null };
 }
 
 describe('stage 0 work-target budget', () => {
@@ -81,6 +98,67 @@ describe('stage 0 work-target budget', () => {
     expect(r.capped).toBe(true);
     expect(r.pickable).toBeNull();
   });
+
+  it('arm W: held, phase 1 ends as today\'s; lines added after it wait for close, then all are levelled', () => {
+    // 6 lines, top 3 + 3: phase 1 = 15 samples (W0 = 20 with 5 fixed); 2 lines opened after it; 2x target = 40
+    const r = decide(stage0Budget(topBudget(3, 3), 2), 6, 5, 2);
+    expect(r.afterPhase1).toBe(15);
+    expect(r.played).toBe(35);
+    // 20 phase 2 samples, lowest first: the 2 new lines to 1 (2), the five lines at 1 to 4 (15), then lines 0 to 2 (3)
+    expect(r.lines.map(l => l.n)).toEqual([5, 5, 5, 4, 4, 4, 4, 4]);
+    expect(r.pickable).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    // The opened lines' values start at their own sample 0 (each line's deals are its own)
+    expect(r.lines[6].values[0]).toBe(6);
+    expect(r.lines[7].values[0]).toBe(7);
+  });
+
+  it('arm W in planTurn: phase 1 plays today\'s lines as S does, then opens the wider intake\'s other lines (counted)', () => {
+    const s: GameState = structuredClone(newGame(1));
+    s.corp.clicks = 3;
+    const rollout = new HeuristicCorpAI({ planner: false });
+    const run = (arm: 'S' | 'W', mult: number) => {
+      Object.assign(STAGE0, { mult, arm });
+      const calls: { line: number; from: number }[] = [];
+      const order = new Map<GameState, number>();
+      let actions: GameAction[] = [];
+      const ai: PlannerAI = {
+        rank: x => rollout.rankMainActions(x),
+        answer: x => rollout.chooseAction(x),
+        intake: (open, k) => plannerIntake(open, k),
+        // Each sample evaluates the line's end board once, so the decision's meter grows with the samples
+        reply: (st, leaf, call?: ReplyCall) => {
+          if (!order.has(st)) order.set(st, order.size);
+          const { from, count } = call!.range!;
+          calls.push({ line: order.get(st)!, from });
+          const values = Array.from({ length: count }, (_, k) => leaf(st) - (from + k));
+          return { mean: values.reduce((a, b) => a + b, 0) / count, values, work: count };
+        },
+      };
+      const ranked = inDecision(s, 'corp', () => rollout.rankMainActions(s));
+      const opened = stage0Stats.opened;
+      withDiagnostics(d => {
+        d.onCandidates = (side, _values, acts) => {
+          if (side === 'corp') actions = acts;
+        };
+        return inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory: { line: [] } }));
+      });
+      return { calls, actions: actions.map(a => JSON.stringify(a)), opened: stage0Stats.opened - opened };
+    };
+    const today = run('S', 1);
+    const S = run('S', 2);
+    const W = run('W', 2);
+    // Today's lines first, in today's order; S keeps them, W adds lines after them
+    expect(S.actions).toEqual(today.actions);
+    expect(W.actions.slice(0, today.actions.length)).toEqual(today.actions);
+    expect(W.actions.length).toBeGreaterThan(today.actions.length);
+    expect(W.opened).toBe(W.actions.length - today.actions.length);
+    expect(S.opened).toBe(0);
+    // Phase 1 is today's look-ahead in both arms: their first reply calls are today's, call for call
+    expect(S.calls.slice(0, today.calls.length)).toEqual(today.calls);
+    expect(W.calls.slice(0, today.calls.length)).toEqual(today.calls);
+    // The opened lines got samples
+    for (let i = today.actions.length; i < W.actions.length; i++) expect(W.calls.some(c => c.line === i)).toBe(true);
+  }, 120000);
 
   it('the batch switches set STAGE0 (scripts/reply-env.ts) and refuse what this tree has not built', () => {
     expect(applyReplyEnv({ STAGE0_MULT: '16' })).toBe('mult=16 arm=S');

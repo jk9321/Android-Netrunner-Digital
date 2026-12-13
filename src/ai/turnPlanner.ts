@@ -10,7 +10,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0_WIDE_K, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -434,6 +434,10 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
       drain(false);
       return acc;
     },
+    /** Plays the budget's rounds as at close, but more lines may still be added (stage 0 arm W, after phase 1). */
+    settle(): void {
+      drain(false);
+    },
     /** The budget's cap stopped the decision (no further line is played; planTurn scores the lines it has as capped). */
     get capped(): boolean {
       return capped;
@@ -654,7 +658,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // The Corp: the first K of the order under the two caps, with the two candidates always in
   // K (best agenda, best build pair) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
   const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
-  const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  let candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
   for (const slot of intake?.slots.values() ?? []) tally('planner', slot === 'agenda' ? 'agendaSlot' : 'buildSlot');
@@ -672,9 +676,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
-    for (const c of candidates) {
-      // Once the cap has stopped the decision, the candidates left are not played out
-      if (rounds?.capped || runnerStop?.()) break;
+    const playOut = (c: ScoredAction) => {
       const line: Line = [];
       const ends: Ends = {};
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
@@ -683,6 +685,30 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
+    };
+    // Once the cap has stopped the decision, the candidates left are not played out
+    for (const c of candidates) {
+      if (rounds?.capped || runnerStop?.()) break;
+      playOut(c);
+    }
+    // Stage 0 arm W (measurement, ai-tree-stage0): once phase 1 (today's look-ahead) is done, the Corp's intake at
+    // STAGE0_WIDE_K opens the lines today's did not hold (a greedy prefix: it holds today's), and phase 2 levels them all
+    if (rounds && intake && stage0Opens(budget) && !rounds.capped) {
+      budget.hold = true;
+      rounds.settle();
+      budget.hold = false;
+      const held = new Set(candidates.map(c => JSON.stringify(c.action)));
+      const wide = rounds.capped ? [] : ai.intake!(open, STAGE0_WIDE_K).picked.filter(c => !held.has(JSON.stringify(c.action)));
+      const before = candidates.length;
+      for (const c of wide) {
+        if (rounds.capped) break;
+        candidates = [...candidates, c];
+        playOut(c);
+      }
+      if (candidates.length > before) {
+        stage0Stats.opened += candidates.length - before;
+        stage0Stats.openedDecisions++;
+      }
     }
     const replied = rounds ? rounds.close() : [];
     const capped = !!rounds?.capped || runnerCapped;
