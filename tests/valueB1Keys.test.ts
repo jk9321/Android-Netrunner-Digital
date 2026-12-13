@@ -207,6 +207,7 @@ const NOT_READ: Record<string, string> = {
   plan: "named by its side in the pricing key (sideOff: the switches are the same for every position in a run); leafHandByCard reads its identity, pinned by the leaves case",
   diagnostics: 'no decision reads it (diagnostics.ts writes only)',
   depth: 'how many scopes deep the frame is: read by installTop only',
+  imagined: 'stage 0 arm O (branch ai-tree-stage0 only): acts through the salted decisionSeed (context key) and the R-270 meter; a value read under it is a top-level Runner decision\'s on the same board',
   rootSide: 'acts only through `table` (learned round 1 part 1: which table a side reads; pricing.ts asSide, modelling)',
   tables: 'acts only through `table` (the roles\' tables the top frame carries: setTables, withParams)',
   // Not fields: the other side's leftover known slot and a leftover anchor (an earlier decision's) were in the

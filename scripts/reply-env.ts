@@ -9,7 +9,7 @@
 import { REPLY, STAGE0, type Stage0Arm } from '../src/ai/runnerReply';
 
 /** Tree search stage 0's arms built so far on this branch (runnerReply.ts STAGE0; the rest refuse until their commit). */
-const STAGE0_ARMS: readonly Stage0Arm[] = ['S', 'W', 'T', 'D'];
+const STAGE0_ARMS: readonly Stage0Arm[] = ['S', 'W', 'T', 'D', 'O', 'O0'];
 
 /** Sets REPLY from the environment; returns what it set ('' for nothing), also printed to stderr once. */
 export function applyReplyEnv(env: NodeJS.ProcessEnv = process.env): string {

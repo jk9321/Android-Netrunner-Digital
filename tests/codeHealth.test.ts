@@ -99,6 +99,9 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function allRoundZero': 'roundZeroRead: every table a frame can read is round-0 (part 7 review R1)',
   'function checkTable': 'frameChecks helper: a table written in place throws',
   'function agentDecision': 'a side scope (asSide), counted in rootFrames',
+  'function imaginedDecision': 'a frame scope (stage 0 arm O, branch ai-tree-stage0 only)',
+  'const NO_KNOWN': 'a constant: no hand known (the top frame\'s)',
+  'const NO_REZZING': 'a constant: a sealed empty set',
   'function modelling': 'a table-only scope (a frame through withPricing)',
 };
 

@@ -57,8 +57,9 @@ if (args.includes('--noise')) {
     const v = values.filter(Number.isFinite).sort((a, b) => b - a);
     if (side === 'corp' && v.length >= 2) gaps.push(v[0] - v[1]);
   };
-  diag.onReplySamples = values => {
-    if (values.length >= 2) spreads.push(Math.abs(values[0] - values[1]));
+  // The Corp's reply samples only (a Runner-side reply's carry side 'runner')
+  diag.onReplySamples = (values, side) => {
+    if (side !== 'runner' && values.length >= 2) spreads.push(Math.abs(values[0] - values[1]));
   };
 }
 

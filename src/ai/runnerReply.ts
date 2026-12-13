@@ -13,8 +13,8 @@ import { runnerHidden } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
-import { frameChecks, plan } from './pricing';
+import { PLANNER, currentDecisionSeed, imaginedSalt, overWorkCap } from './turnPlanner';
+import { frameChecks, imaginedDecision, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, replySamples, setOraclePlayout, thinking } from './oracle';
 
@@ -233,7 +233,7 @@ const byId = <T extends { instanceId: string }>(cards: T[]): T[] => [...cards].s
 
 /** The deal's shuffler for sample `k` and the order the cards are dealt from (shared by both sides' guesses). */
 function dealFor(state: GameState, k: number) {
-  const rng = createRng(((currentDecisionSeed() ?? turnSeed(state)) ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(((currentDecisionSeed() ?? imaginedSalt(turnSeed(state))) ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0);
   return { rng, order: byId };
 }
 
@@ -485,7 +485,7 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 export interface ReplySide {
   mover: SideCode;
   deal(end: GameState, k: number, redeal?: ReadonlySet<string>): GameState;
-  players(call?: ReplyCall): { corp: Agent; runner: Agent };
+  players(call?: ReplyCall, k?: number): { corp: Agent; runner: Agent };
   watch?(start: GameState, call?: ReplyCall): { saw(s: GameState): void; done(last: GameState): () => number; between?(s: GameState): GameState };
   /** Stage 0 arm D: the mover's turns a sample plays (default 1); at the end of each but the last, the watch's `between` makes the next board. */
   turns?: number;
@@ -609,6 +609,40 @@ export const CORP_REPLY_DEEP: ReplySide = {
   },
 };
 
+/**
+ * Stage 0 arm O's imagined Runner (measurement, ai-tree-stage0): `runner`'s decisions, each in a top-level decision's
+ * frame (pricing.ts imaginedDecision; imagined = the sample's index), so the Corp's frozen look-ahead frame does not
+ * reach them and their deals are salted (imaginedSalt). Only the Runner's
+ * entry points that GameRunner calls are wrapped; the sample's rule Corp keeps answering on the Corp's frame.
+ */
+export function imaginedRunner(runner: Agent, k: number): Agent {
+  const own = <T>(fn: () => T): T => {
+    stage0Stats.oRunnerDecisions++;
+    return imaginedDecision(k, fn);
+  };
+  return {
+    side: runner.side,
+    chooseAction: s => own(() => runner.chooseAction(s)),
+    ...(runner.chooseOffTurn && { chooseOffTurn: (s: GameState) => own(() => runner.chooseOffTurn!(s)) }),
+  };
+}
+
+/** Stage 0 arm O: the Corp's reply sample with the imagined Runner's planner on, in its own frame (imaginedRunner). */
+export const CORP_REPLY_O: ReplySide = {
+  ...CORP_REPLY,
+  players: (_call, k = 0) => ({ corp: new HeuristicCorpAI({ planner: false }), runner: imaginedRunner(new HeuristicRunnerAI({ planner: true }), k) }),
+};
+
+/** Stage 0 check arm O0: arm O's frame and salt with the Runner's planner off (what of O is the frame and the seeds). */
+export const CORP_REPLY_O0: ReplySide = {
+  ...CORP_REPLY,
+  players: (_call, k = 0) => ({ corp: new HeuristicCorpAI({ planner: false }), runner: imaginedRunner(new HeuristicRunnerAI({ planner: false }), k) }),
+};
+
+/** Stage 0: the reply side an arm sample plays (arm D, O, O0); today's otherwise. */
+export const armReplySide = (arm: boolean | undefined): ReplySide =>
+  !arm ? CORP_REPLY : STAGE0.arm === 'D' ? CORP_REPLY_DEEP : STAGE0.arm === 'O' ? CORP_REPLY_O : STAGE0.arm === 'O0' ? CORP_REPLY_O0 : CORP_REPLY;
+
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
 export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
   return replySampled(end, leaf, { range, redeal }).mean;
@@ -634,7 +668,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
         stopped = true;
         break;
       }
-      const gr = new GameRunner(side.deal(end, k, call.redeal), side.players(call), true);
+      const gr = new GameRunner(side.deal(end, k, call.redeal), side.players(call, k), true);
       let moved = false;
       let turn = 1;
       const turns = side.turns ?? 1;
@@ -708,7 +742,7 @@ export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false };
  * turn 2 ran it, the turn-2 Corp scored, lines holding a two-turn score line and those completed, samples at the step
  * limit), and the decisions an arm's samples could not cover every line, which fell back to phase 1 (`armFallback`).
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
@@ -728,7 +762,7 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
   let todays = 0;
   let reached = false;
   // Arm D: phase 2 plays the arm's own samples from deal 0 on every line, scored apart from phase 1's (scored)
-  const deep = STAGE0.arm === 'D';
+  const deep = STAGE0.arm === 'D' || STAGE0.arm === 'O' || STAGE0.arm === 'O0';
   let usedArm = false;
   stage0Stats.decisions++;
   const budget: Stage0Budget = {

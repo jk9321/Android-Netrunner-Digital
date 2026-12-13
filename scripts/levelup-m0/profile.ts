@@ -367,8 +367,9 @@ function playDeal(t: Loaded, d: Deal, measure: boolean) {
     T.diag.onCandidates = (_side: string, values: number[]) => {
       if (S.on && !S.depth.replySampled && S.depth.planTurn === 1) cands.push(values.map(v => (Number.isFinite(v) ? r1(v * 10) / 10 : null)) as number[]);
     };
-    T.diag.onReplySamples = (values: number[]) => {
-      if (S.on) S.cnt.samples = (S.cnt.samples ?? 0) + values.length;
+    // The Corp's reply samples only (a Runner-side reply's carry side 'runner')
+    T.diag.onReplySamples = (values: number[], side?: string) => {
+      if (S.on && side !== 'runner') S.cnt.samples = (S.cnt.samples ?? 0) + values.length;
     };
     (globalThis as any).__m0R = (lines: number[][]) => {
       if (S.on && S.depth.planTurn === 1) samples.push(lines.map(l => l.map(v => r1(v * 10) / 10)) as unknown as number[]);

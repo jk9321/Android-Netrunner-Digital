@@ -547,8 +547,14 @@ export const HIDDEN_DRAW_SAMPLE = 4096;
 
 /** The seed a decision of `side` at `state` deals its guesses from (plannerSeed: the game, turn and clicks left). */
 export function decisionSeedFor(state: GameState, side: SideCode): number {
-  return (turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
+  return (imaginedSalt(turnSeed(state)) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
 }
+
+/** Stage 0 arm O: `seed` salted by the imagined Runner's sample index (pricing imagined), so its deals are its own; unchanged outside one. */
+export const imaginedSalt = (seed: number): number => {
+  const k = pricing().imagined;
+  return k === null ? seed : (seed ^ Math.imul(k + 1, 0xc2b2ae35) ^ 0x27d4eb2f) >>> 0;
+};
 
 /**
  * The Runner's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a): the same deal its planner's
