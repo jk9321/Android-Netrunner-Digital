@@ -3,7 +3,8 @@ import { cardDef } from '../src/core/cards';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
 import { counters, trashInstalledCard, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
 import { dealDamage } from '../src/core/engine/damage';
-import { breakerStrength, iceStrength } from '../src/core/engine/ice';
+import { breakerStrength, breakUseCost, iceStrength } from '../src/core/engine/ice';
+import { planBreakerEncounter } from '../src/ui/encounterPlan';
 import { linkValue } from '../src/core/scripts/effects';
 import { answer, cont, giveCard, installIceForTest, keepGoing, newGame, passTurn, play, run, runnerInstall, setIdentity, startRunnerTurn, useAbility } from './helpers';
 
@@ -375,6 +376,35 @@ describe('Uprising: Runner programs', () => {
     s = cont(run(s, 'hq'));
     s = breakSubs(s, id, [0]);
     expect(s.runner.credits).toBe(5);
+  });
+
+  it('26087 Euler installed mid-run by Self-modifying Code breaks every subroutine for free that turn, and the encounter panel prices it so', () => {
+    // Card text: "0[credit]: Break 1 code gate subroutine. Use this ability only if this program was installed this turn."
+    // Interface abilities are used at step 6.9.3b (rule 3.9.5f), any number of times in a paid ability window (9.2.7f):
+    // one free use per subroutine the turn it was installed, an install during the run included.
+    let s = newGame();
+    installIceForTest(s, SG.whitespace, 'hq');
+    startRunnerTurn(s);
+    const smc = rig(s, U.smc, 'programs');
+    const euler = createCardInstance(s, U.euler);
+    s.runner.stack.push(euler);
+    s.runner.credits = 10;
+    s = cont(run(s, 'hq'));
+    s = useAbility(s, 'runner', smc);
+    s = pick(s, [euler.instanceId]);
+    const ice = s.corp.servers.hq.ice[0];
+    const installed = card(s, euler.instanceId);
+    expect(installed.installedTurn).toBeDefined();
+    const credits = s.runner.credits;
+    // The panel's labels and "Break all" read the same cost the engine charges
+    expect(breakUseCost(s, installed, 1)).toBe(0);
+    expect(breakUseCost(s, installed, 2)).toBe(2);
+    const plan = planBreakerEncounter(s, ice, installed)!;
+    expect(plan.breakSteps).toEqual([[0], [1]]);
+    expect(plan.breakCredits).toBe(0);
+    for (const step of plan.breakSteps) s = breakSubs(s, euler.instanceId, step);
+    expect(s.activeRun?.encounter?.broken.every(Boolean)).toBe(true);
+    expect(s.runner.credits).toBe(credits);
   });
 
   it('26088 Mantle has 1 recurring credit for hardware and program abilities', () => {
