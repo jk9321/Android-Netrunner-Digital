@@ -32,6 +32,7 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',
   'oracle.rd': 'measurement oracle, never a default',
+  intakeEcon: 'tree stage 0 measurement (branch ai-tree-stage0 only): draw and credit always in the Corp intake',
   'oracle.think': 'measurement oracle (decision-quality ceiling), never a default',
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',

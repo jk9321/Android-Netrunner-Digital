@@ -4,7 +4,8 @@
  *
  * Trees, each its own module graph: `base` plays the deals (BASE=<full sha>, git archive of its src; BASE=self, a copy
  * of this checkout's src with every stage 0 switch off). Each arm of ARMS is a copy of this checkout's src with its
- * switches set in its own runnerReply.ts STAGE0 (name:mult:arm, e.g. off:1:S,S4:4:S,S16:16:S). At every decision of a side
+ * switches set in its own runnerReply.ts STAGE0 (name:mult:arm, e.g. off:1:S,S4:4:S,S16:16:S), and its own PLAN_OFF keys in an
+ * optional fourth field, '/'-separated (D16p:16:D:corpDebts.placementRules/+intakeEcon). At every decision of a side
  * in SIDES (default corp) each arm is asked the same board with a fresh agent holding the playing agent's fields from
  * before the ask (its plan memory and held line), so a moved pick does not carry into later asks; whether the arms
  * are asked before or after the base alternates. A moved pick is an arm's answer that differs from the base's.
@@ -35,9 +36,10 @@ const env = process.env;
 const BASE = env.BASE ?? '';
 if (BASE !== 'self' && !/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full sha> or BASE=self is required');
 const ARMS = (env.ARMS ?? '').split(',').filter(Boolean).map(x => {
-  const [name, mult, arm] = x.split(':');
-  if (!name || !Number.isInteger(Number(mult)) || Number(mult) < 1 || !arm) throw new Error(`ARMS: ${x} needs name:mult:arm`);
-  return { name, mult: Number(mult), arm };
+  const [name, mult, arm, off = ''] = x.split(':');
+  if (!name || !Number.isInteger(Number(mult)) || Number(mult) < 1 || !arm) throw new Error(`ARMS: ${x} needs name:mult:arm[:planOff]`);
+  // An optional fourth field: the arm's own PLAN_OFF keys, '/'-separated (e.g. corpDebts.placementRules/+intakeEcon)
+  return { name, mult: Number(mult), arm, off: off.split('/').filter(Boolean).join(',') };
 });
 if (!ARMS.length) throw new Error('ARMS=name:mult:arm,... is required');
 const SIDES = new Set((env.SIDES ?? 'corp').split(','));
@@ -75,11 +77,11 @@ const newTally = () => ({
   corp: { n: 0, ms: 0 },
   runner: { n: 0, ms: 0 },
   look: 0, capped: 0, work: 0, planMs: 0, samples: 0, replyMs: 0, lines: 0,
-  s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0 },
+  s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
 
-async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }) {
+async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }, planOff = '') {
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -98,6 +100,7 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
     if (!rr.STAGE0) throw new Error(`${name}: this tree has no STAGE0 (runnerReply.ts)`);
     Object.assign(rr.STAGE0, stage0);
   }
+  if (planOff) (await m('ai/synergy')).applyPlanOff(planOff);
   const tree = { name, ai, po, core, decks, pool, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
   const sink = diag.installDiagnostics();
   sink.onWork = (work: number, capped: boolean, side: Side, ms: number) => {
@@ -233,7 +236,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
 async function main() {
   const base = await load('base', BASE === 'self' ? null : BASE, BASE === 'self' ? { mult: 1, arm: 'S' } : undefined);
   const arms: Tree[] = [];
-  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }));
+  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }, a.off));
   const decks: any[] = POOL === 'std' ? base.pool.STANDARD_POOL_DECKS : (await import('../nsg-sample-decks')).ALL_DECKS;
   const corps = decks.filter(x => x.side === 'corp');
   const runners = decks.filter(x => x.side === 'runner');

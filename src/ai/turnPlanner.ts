@@ -130,7 +130,7 @@ export interface PlannerAI {
    * The Corp's candidates the planner plays out, from the order (corp/candidates.ts plannerIntake,
    * passed in by corpAI.ts so that this file reads no Corp owner). Without it (the Runner): its ranking's first few.
    */
-  intake?(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, 'agenda' | 'build'> };
+  intake?(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, 'agenda' | 'build' | 'econ'> };
   /**
    * The Corp: a fresh Corp line for one playout (corp/core.ts playoutLine, passed in by
    * corpAI.ts): its own copy of the held two-turn line, the order read with it, and Q4/Q5 at each later main-phase step.
@@ -717,7 +717,10 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   let candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
-  for (const slot of intake?.slots.values() ?? []) tally('planner', slot === 'agenda' ? 'agendaSlot' : 'buildSlot');
+  for (const slot of intake?.slots.values() ?? []) {
+    if (slot === 'econ') stage0Stats.econSlot++;
+    else tally('planner', slot === 'agenda' ? 'agendaSlot' : 'buildSlot');
+  }
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
   const decisionSeed = decisionSeedFor(state, side);
   const started = performance.now();
@@ -815,7 +818,8 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     });
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
-    if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : 'buildSlotWins');
+    if (slot === 'econ') stage0Stats.econSlotWins++;
+    else if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : 'buildSlotWins');
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
     if (!capped) memory.line = best.line;
     return best.action;

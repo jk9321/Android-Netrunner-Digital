@@ -742,7 +742,7 @@ export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false };
  * turn 2 ran it, the turn-2 Corp scored, lines holding a two-turn score line and those completed, samples at the step
  * limit), and the decisions an arm's samples could not cover every line, which fell back to phase 1 (`armFallback`).
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);

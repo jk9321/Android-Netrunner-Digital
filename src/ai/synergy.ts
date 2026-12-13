@@ -82,6 +82,12 @@ export const tuning = {
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
     /**
+     * Tree search stage 0 (measurement, branch ai-tree-stage0 only; plan_off=+intakeEcon): the Corp planner's intake always
+     * holds the draw and the credit click as well as its two always-in candidates (corp/candidates.ts plannerIntake), so
+     * a search can pick economy the order put past K. Off in play.
+     */
+    intakeEcon: false,
+    /**
      * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
      * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over

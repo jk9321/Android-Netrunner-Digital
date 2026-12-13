@@ -345,13 +345,13 @@ export interface RankedCandidate extends ScoredAction {
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
 /** Which of the two always-in-K slots a candidate fills. */
-export type IntakeSlot = 'agenda' | 'build';
+export type IntakeSlot = 'agenda' | 'build' | 'econ';
 
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the two
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
- * else 9) and the best build pair (line 8). `open` is the order as the planner filtered it (no turn end, nothing
+ * else 9) and the best build pair (line 8); with plan.intakeEcon also the draw and the credit click. `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
  */
@@ -376,7 +376,10 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
   const build = list.find(c => c.line === 8);
-  for (const [slot, c] of [['agenda', agenda], ['build', build]] as const) {
+  // plan.intakeEcon (tree stage 0, measurement, ai-tree-stage0): the draw and the credit click always in K too, after the two
+  const draw = plan().intakeEcon ? list.find(c => c.action.type === 'DRAW_CARD') : undefined;
+  const credit = plan().intakeEcon ? list.find(c => c.action.type === 'GAIN_CREDIT') : undefined;
+  for (const [slot, c] of [['agenda', agenda], ['build', build], ['econ', draw], ['econ', credit]] as const) {
     if (!c || picked.includes(c)) continue;
     picked.push(c);
     slots.set(c, slot);
