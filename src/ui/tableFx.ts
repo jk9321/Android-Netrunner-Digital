@@ -207,14 +207,14 @@ export type ChallengeFx =
 
 /** Psi Game reveal: chips flip at 0, the result lands at PSI_RESULT_AT_MS; the whole reveal runs PSI_REVEAL_MS. */
 export const PSI_RESULT_AT_MS = 520;
-export const PSI_REVEAL_MS = 1900;
+export const PSI_REVEAL_MS = 3600;
 /** Trace resolve: the signal waits TRACE_HOP_START_MS, then hops one relay each TRACE_HOP_MS (at most TRACE_MAX_RELAYS drawn). */
 export const TRACE_HOP_START_MS = 420;
-export const TRACE_HOP_MS = 220;
+export const TRACE_HOP_MS = 280;
 export const TRACE_MAX_RELAYS = 8;
 /** When a resolving trace's result lands (the signal reaches the Runner or dies at the last relay). */
 export const traceResultAtMs = (link: number) => TRACE_HOP_START_MS + (Math.min(Math.max(link, 0), TRACE_MAX_RELAYS) + 1) * TRACE_HOP_MS;
-export const traceResolveMs = (link: number) => traceResultAtMs(link) + 1250;
+export const traceResolveMs = (link: number) => traceResultAtMs(link) + 2400;
 
 export interface TokenHopEvent {
   id: number;

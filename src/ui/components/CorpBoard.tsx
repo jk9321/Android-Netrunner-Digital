@@ -5,6 +5,7 @@ import type { Seat } from '../seatLegality';
 import { useRemoteCollapses } from '../tableFx';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { useAutoFit } from '../useAutoFit';
+import { useStickToBottom } from '../useStickToBottom';
 import { CardView } from './CardView';
 import { Pile } from './Pile';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
@@ -63,6 +64,8 @@ export function CorpBoard({
   const serverSnapshotRef = useRef<Map<string, ServerSlotSnapshot>>(new Map());
   const svgId = useId().replace(/:/g, '');
   useAutoFit(serversScrollRef);
+  // Corp at the bottom: servers grow up from their roots, so a board too tall for its box keeps the roots in view
+  useStickToBottom(serversScrollRef, mirrored);
   const { corp, runner, activePlayer, activeRun, winner } = gameState;
   const isCorpTurn = activePlayer === 'corp' && !winner;
   const remoteCollapses = useRemoteCollapses();
@@ -350,7 +353,11 @@ export function CorpBoard({
           itemSignatures={serverSignatures}
           scrollRef={serversScrollRef}
           className="flex-1 min-w-0 min-h-0"
-          scrollClassName="auto-fit-area flex items-start gap-2 overflow-auto pt-2 pb-1"
+          scrollClassName={`auto-fit-area ${
+            // Corp at the bottom: one grid row as tall as the tallest server, servers on its floor, so when the
+            // board is taller than its box every root sits at the bottom edge together (useStickToBottom)
+            mirrored ? 'grid grid-flow-col auto-cols-max items-end' : 'flex items-start'
+          } gap-2 overflow-auto pt-2 pb-1`}
           testId="auto-fit-area"
         >
           {serversView}

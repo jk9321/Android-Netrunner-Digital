@@ -130,18 +130,19 @@ const PsiReveal: React.FC<{
   const mine = mineSide === "corp" ? fx.corpBid : fx.runnerBid;
   const theirs = mineSide === "corp" ? fx.runnerBid : fx.corpBid;
   const theirTone = mineSide === "corp" ? "runner" : "corp";
+  // Every psi card fires its Corp effect when the bids differ, so a match is the Runner reading the Corp
   const sub =
     viewer === null
       ? fx.match
-        ? "the Corp read the Runner"
-        : "the Runner stayed hidden"
+        ? "the Runner read the Corp"
+        : "the Corp outguessed the Runner"
       : fx.match
         ? viewer === "runner"
-          ? "they read you"
-          : "you read them"
+          ? "you read them"
+          : "they read you"
         : viewer === "runner"
-          ? "you stayed hidden"
-          : "they stayed hidden";
+          ? "they outguessed you"
+          : "you outguessed them";
   const result = fx.match ? "MATCH" : "DIFFER";
   return (
     <Panel durationMs={PSI_REVEAL_MS} testId="psi-reveal">
