@@ -18,6 +18,7 @@ import {
   breakerScript,
   breakerStrength,
   breakBlocker,
+  breakUseCost,
   encounteredIce,
   iceStrength,
   iceSubtypes,
@@ -89,8 +90,7 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     markSubroutinesBroken(state, indices, breaker);
     return;
   }
-  const alt = script.altBreak?.(state, breaker);
-  const cost = alt && indices.length <= alt.max ? Math.min(alt.cost, script.breakCost(state, breaker)) : script.breakCost(state, breaker);
+  const cost = breakUseCost(state, breaker, indices.length);
   const purpose = { kind: 'program', card: breaker } as const;
   if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   spendCredits(state, 'runner', cost, purpose);
