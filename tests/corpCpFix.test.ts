@@ -48,10 +48,23 @@ const agents = (f: Hunt, alarmYes = false) => {
 };
 
 /** The first run of the board's turn, played on: the Corp's pick at each approach-ice rez window (by ice title), its LEO uses, and the end. */
-function firstRun(f: Hunt, mod?: (s: GameState) => void, alarmYes = false) {
+function firstRun(f: Hunt, mod?: (s: GameState) => void, alarmYes = false, runTo?: string) {
   const s = structuredClone(f.state);
   mod?.(s);
   const { corp, runner } = agents(f, alarmYes);
+  if (runTo) {
+    // the Runner's run goes to `runTo` (a Corp pin on a server the Runner's own pick no longer runs first)
+    const choose = runner.chooseAction.bind(runner);
+    runner.chooseAction = st => {
+      const a = choose(st);
+      if (a.type === 'INITIATE_RUN') return { ...a, targetServerId: runTo };
+      // a run event's server choice (the board opens on one)
+      const p = activePrompt(st);
+      const servers = p?.kind === 'effect_choice' ? p.options.map(o => o.id) : [];
+      if (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && servers.includes(runTo) && servers.includes(a.choice.optionId)) return { ...a, choice: { ...a.choice, optionId: runTo } };
+      return a;
+    };
+  }
   const picks: Record<string, 'rez' | 'pass'> = {};
   let window: GameState | undefined;
   const orig = corp.chooseRez!.bind(corp);
@@ -88,8 +101,10 @@ describe('F195: LEO on the rez model\'s end board, final only where the server h
   });
   // The pre-existing board: S-Dobrado bypasses Brân; LEO trashes Brân and the Runner (0 credits, Sleipnir rezzed inside)
   // can't come back: the game goes on, where the pass lost it
+  // Zone odds (hiddenPool.ts zoneAgendas): the Runner reads HQ's one unseen card as 0.89 of an agenda and runs HQ first,
+  // so the run is sent to R&D to keep the Corp's pick in its window
   it('cln969 T16 (R&D: Brân outer, Sleipnir rezzed inner): the Corp rezzes Brân, and LEO ends the run', { timeout: T }, () => {
-    const r = firstRun(hunt('cln969-T16-rd'));
+    const r = firstRun(hunt('cln969-T16-rd'), undefined, false, 'rd');
     expect(r.picks['Brân 1.0']).toBe('rez');
     expect(r.leo).toBe(1);
     expect(r.state.winner).toBeFalsy();

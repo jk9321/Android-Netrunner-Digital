@@ -359,7 +359,10 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     // price, rev 1 S4 (i)): the walk reads Event Horizon's use at its iceWorth plus its later stops (K.stopCardKept), so
     // after both subroutines are paid the Corp's worst case for the Runner is Event Horizon kept: the line breaches
     const stopped = inDecision(s, 'runner', () => runLine(s, 'hq', o));
-    expect(stopped.end?.stop).toBeUndefined();
+    // Zone odds (hiddenPool.ts zoneAgendas): HQ's 5 cards read 0.64 a card (pooled 0.24), so the walk now prices Event
+    // Horizon fired (its stop is worth its cost to the Corp); the Runner runs HQ again and the line still breaches
+    expect(stopped.end?.stop).toEqual(['0.0']);
+    expect(stopped.end).toMatchObject({ kind: 'breach', reran: true });
     expect(stopped.reaches).toBe(true);
     const a = inDecision(s, 'runner', () => runLine(s, 'hq', { ...o, noStoppers: true }));
     expect(a.reaches).toBe(true);

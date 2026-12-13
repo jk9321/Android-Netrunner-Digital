@@ -70,8 +70,9 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // Learned round 1 part 7 (triage V #7): re-recorded under the Runner's shipped round 1 table (beta's round-0 values: hq
     // 7.055695275787623, rd 5.2, archives 1.6, remote-1 1.0757522123893812, remote-2 13.177)
     // Learned round 2 (triage V): re-recorded under the Runner's round 2 table (round 1: hq and rd 3.46684, remote-2
-    // 8.913426399999999; archives and remote-1 unchanged)
-    const beta: Record<string, number> = { hq: 3.403728795770311, rd: 3.403728795770311, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.758172837594964 };
+    // 8.913426399999999; archives and remote-1 unchanged). Zone odds (hiddenPool.ts zoneAgendas): HQ and R&D read by the
+    // count (round 2 at the pooled odds: both 3.403728795770311); the rest unchanged
+    const beta: Record<string, number> = { hq: 11.834775399800941, rd: 2.842395459049929, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.758172837594964 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
@@ -162,14 +163,16 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
     const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
     expect(r.end?.kind).toBe('breach');
-    // Learned round 1 part 7 (triage V #14): the breach is the win at the Runner's shipped point steps (x0.667): 12.5 to 8.33375
-    expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
+    // Learned round 1 part 7 (triage V #14): the breach is the win at the Runner's shipped point steps (x0.667): 12.5 to 8.33375.
+    // Zone odds (hiddenPool.ts zoneAgendas): HQ's odds by the count are 0.666 (pooled 0.25), so the breach is 22.22 and the
+    // spends are charged at 1 - 0.666
+    expect(r.parts?.breach).toBeCloseTo(22.216343, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(5, 6);
-    expect(q.win).toBeCloseTo(0.25, 9);
+    expect(q.win).toBeCloseTo(0.666457, 6);
     expect(q.sure).toBe(false);
-    expect(r.worth).toBeCloseTo(q.breach - 0.75 * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
+    expect(r.worth).toBeCloseTo(q.breach - (1 - q.win) * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
     expect(r.worth).toBeGreaterThan(0);
   });
 });

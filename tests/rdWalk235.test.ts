@@ -127,8 +127,10 @@ describe('R-235: the Corp run stoppers on a redirected run', () => {
     expect(stopSteps(a.line).map(x => (x as { ice?: string }).ice)).toEqual([voidId]);
     // Learned round 1 part 7 (pin-gate triage D #26): Anoetic Void is still asked on the redirected line, but under the
     // Runner's shipped round 1 table the walk predicts no Corp stop (consistent with the Corp's own read), so the line
-    // breaches HQ (round 0: out at HQ, the run unsuccessful); the run record still names HQ
-    expect(a.end).toMatchObject({ kind: 'breach', dest: 'hq' });
+    // breaches HQ (round 0: out at HQ, the run unsuccessful); the run record still names HQ. Zone odds (hiddenPool.ts
+    // zoneAgendas): HQ's 6 cards read 0.34 a card (pooled 0.30), the Corp's stop is worth its cost again, and the line is
+    // out at HQ
+    expect(a.end).toMatchObject({ kind: 'out', dest: 'hq' });
     const o = asSide('runner', () => runOutcome(structuredClone(s), 'archives', runEventOptions(MA, s)))!;
     expect(o.after.runsThisTurn.at(-1)).toMatchObject({ server: 'hq' });
   });

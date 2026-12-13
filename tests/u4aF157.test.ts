@@ -23,13 +23,14 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // Learned round 1 part 7 (Corp triage D, recorded as found): with the Corp's model of the Runner reading the Runner's
   // shipped round 1 table, the Corp installs Manegarm Skunkworks into remote-3 (4 rezzed ice) with the debt on or off; round
   // 0's answers (Superconducting Hub in a new, unprotected remote with the Runner on 4 points and 6 credits, debt on; in
-  // remote-3, debt off) were the naked agenda, the worse answer
-  it('placementRules on: Manegarm Skunkworks in remote-3; off: the same (round 0: Superconducting Hub in a new remote / in remote-3)', () => {
-    expect(corpPick(board())).toBe('INSTALL_CARD:Manegarm Skunkworks:remote-3');
+  // remote-3, debt off) were the naked agenda, the worse answer. Zone odds (hiddenPool.ts zoneAgendas; recorded as found,
+  // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp draws, debt on or off
+  it('placementRules on: a draw; off: the same (Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+    expect(corpPick(board())).toBe('DRAW_CARD::');
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.placementRules');
-      expect(corpPick(board())).toBe('INSTALL_CARD:Manegarm Skunkworks:remote-3');
+      expect(corpPick(board())).toBe('DRAW_CARD::');
     } finally {
       tuning.plan = was;
     }

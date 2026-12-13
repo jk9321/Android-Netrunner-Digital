@@ -49,16 +49,16 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     expect(['GAIN_CREDIT', 'DRAW_CARD']).toContain(ranked[0].action.type);
     // Learned round 1 part 7 (pin-gate triage V #21): under the Runner's shipped round 1 table the click action scores 0.43
     // (hand group x1.41), above 0 (below 0 at round 0); the pin is Hannah's run cut, and a click action the pick. Learned
-    // round 2 (triage V): 0.87 under the round 2 table
-    expect(ranked[0].score).toBeCloseTo(0.8696, 3);
+    // round 2 (triage V): 0.87 under the round 2 table. Zone odds (hiddenPool.ts zoneAgendas): 0.53
+    expect(ranked[0].score).toBeCloseTo(0.5304, 3);
     // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
     const full = rank(structuredClone(board.state));
     expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
     const top = full[0].action as { type: string; cardInstanceId?: string };
     expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
     // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0);
-    // learned round 2 (triage V): -0.04
-    expect(full[0].score).toBeCloseTo(-0.0401, 3);
+    // learned round 2 (triage V): -0.04; zone odds: -0.38
+    expect(full[0].score).toBeCloseTo(-0.3793, 3);
   });
 
   // Learned round 1 part 7 (pin-gate triage D #22): at 6 credits the run is no longer the pick under the Runner's shipped
@@ -241,7 +241,9 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
     const live = inDecision(at, 'runner', () => runLine(at, 'hq', o));
     const plain = inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o));
-    expect(live.end?.reran).toBe(true);
+    // Zone odds (hiddenPool.ts zoneAgendas): Beatriz's breach is R&D's, read below the pool's odds on this board, and the
+    // Corp lets it in (no LEO stop, no rerun); live and cleared still agree. Jailbreak's HQ breach is still stopped and rerun
+    expect(live.end?.reran).toBe(code === '30028' ? true : undefined);
     expect(live.end).toEqual(plain.end);
     expect(live.parts?.breach).toBe(plain.parts?.breach);
   }, 300_000);

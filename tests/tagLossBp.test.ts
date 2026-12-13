@@ -143,6 +143,8 @@ function recordedRigValues(): Record<string, number[]> {
 }
 
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
+  // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: zone odds
+  // (hiddenPool.ts zoneAgendas), HQ and R&D read by the count
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
