@@ -2,7 +2,7 @@ import { CardInstance, SideCode } from '../core/types/card';
 import { shownImageCode } from './flipSides';
 
 export { ALL_CARDS, CARD_SETS, getCardDefinition, cardDef } from '../core/cards';
-export { FLIP_CARDS, shownCardDef } from './flipSides';
+export { FLIP_CARDS, shownCardDef, faceCardDef, faceImageCode, faceCount, shownFace } from './flipSides';
 
 // Card art belongs to Null Signal Games and isn't shipped with the app; it is
 // loaded from NetrunnerDB's image host at runtime.

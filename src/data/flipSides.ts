@@ -42,29 +42,51 @@ export function splitFaces(text: string): string[] {
   return text.split(/\n(?:Flip side|Side \d):\s*/);
 }
 
-/** The card as printed on the side that is up: title, text, flavor and keywords. */
-export function shownCardDef(card: Pick<CardInstance, 'cardCode' | 'flipped'>, state?: FaceState | null): CardDefinition {
-  const def = getCardDefinition(card.cardCode);
-  const flip = FLIP_CARDS[card.cardCode];
+/**
+ * The card as printed on one face: 0 is the front, i + 1 is back i (NetrunnerDB image order).
+ * Cards without a flip side have only face 0.
+ */
+export function faceCardDef(code: string, face: number): CardDefinition {
+  const def = getCardDefinition(code);
+  const flip = FLIP_CARDS[code];
   if (!flip) return def;
   const texts = splitFaces(def.text ?? '');
   const flavors = (def.flavor ?? '').split('\n');
-  if (!card.flipped) {
-    return { ...def, text: texts[0], flavor: flip.frontFlavor ? flavors[0] : undefined };
-  }
-  const i = backIndex(card, state);
+  if (face <= 0) return { ...def, text: texts[0], flavor: flip.frontFlavor ? flavors[0] : undefined };
+  const i = Math.min(face, flip.backs.length) - 1;
   const title = flip.backs[i];
   return {
     ...def,
     title,
-    stripped_title: title.normalize('NFD').replace(/[̀-ͯ]/g, ''),
+    stripped_title: title.normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
     text: texts[i + 1] ?? texts[texts.length - 1],
     flavor: flavors[i + (flip.frontFlavor ? 1 : 0)] || undefined,
     keywords: flip.backKeywords ?? def.keywords,
   };
 }
 
+/** The art code for one face (see faceCardDef): <code> for the front, <code>-<i> for back i. */
+export function faceImageCode(code: string, face: number): string {
+  const flip = FLIP_CARDS[code];
+  return flip && face > 0 ? `${code}-${Math.min(face, flip.backs.length) - 1}` : code;
+}
+
+/** Number of faces a card has (1 for an ordinary card). */
+export function faceCount(code: string): number {
+  return 1 + (FLIP_CARDS[code]?.backs.length ?? 0);
+}
+
+/** The face a card shows now (faceCardDef numbering). */
+export function shownFace(card: Pick<CardInstance, 'cardCode' | 'flipped'>, state?: FaceState | null): number {
+  return card.flipped && FLIP_CARDS[card.cardCode] ? backIndex(card, state) + 1 : 0;
+}
+
+/** The card as printed on the side that is up: title, text, flavor and keywords. */
+export function shownCardDef(card: Pick<CardInstance, 'cardCode' | 'flipped'>, state?: FaceState | null): CardDefinition {
+  return faceCardDef(card.cardCode, shownFace(card, state));
+}
+
 /** The art for the side a card shows now (getCardImageUrl's code, with -<back> when flipped). */
 export function shownImageCode(card: Pick<CardInstance, 'cardCode' | 'flipped'>, state?: FaceState | null): string {
-  return card.flipped && FLIP_CARDS[card.cardCode] ? `${card.cardCode}-${backIndex(card, state)}` : card.cardCode;
+  return faceImageCode(card.cardCode, shownFace(card, state));
 }
