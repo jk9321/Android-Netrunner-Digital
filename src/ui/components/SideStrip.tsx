@@ -1,6 +1,6 @@
 import React from 'react';
 import { Ban } from 'lucide-react';
-import { CardInstance, GameState, SideCode, cardDef, knownInHand } from '../../core';
+import { CardInstance, GameState, SideCode, cardDef, knownInHandMarked } from '../../core';
 import { HandLimit } from './DamageHitFx';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { AgendaDiamondIcon, BadPublicityIcon, ClickIcon, CoreDamageIcon, CreditIcon, MuIcon, TagIcon } from './CreditIcon';
@@ -44,14 +44,15 @@ function OpponentHandBadge({
   side,
   count,
   limit,
-  knownCount,
+  known,
   onOpenKnown,
   calloutPos,
 }: {
   side: SideCode;
   count: number;
   limit: number;
-  knownCount: number;
+  /** The seen cards, each marked sure or not (knownInHandMarked). */
+  known: { sure: boolean }[];
   onOpenKnown: () => void;
   calloutPos: 'above' | 'below';
 }) {
@@ -122,7 +123,7 @@ function OpponentHandBadge({
         </span>
         <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
       </div>
-      {knownCount > 0 && <KnownInHandButton count={knownCount} onOpen={onOpenKnown} />}
+      <KnownInHandButton count={known.filter(k => k.sure).length} maybe={known.filter(k => !k.sure).length} onOpen={onOpenKnown} />
     </div>
   );
 }
@@ -321,7 +322,7 @@ export function SideStrip({
                 side="corp"
                 count={corp.hq.length}
                 limit={corp.handSizeLimit}
-                knownCount={knownInHand(state, 'corp').length}
+                known={knownInHandMarked(state, 'corp')}
                 onOpenKnown={() => onOpenZone('known-hq')}
                 calloutPos={calloutPos}
               />
@@ -421,7 +422,7 @@ export function SideStrip({
                 side="runner"
                 count={runner.grip.length}
                 limit={runner.handSizeLimit}
-                knownCount={knownInHand(state, 'runner').length}
+                known={knownInHandMarked(state, 'runner')}
                 onOpenKnown={() => onOpenZone('known-grip')}
                 calloutPos={calloutPos}
               />

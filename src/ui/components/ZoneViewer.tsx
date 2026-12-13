@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { CardInstance, SideCode } from '../../core/types/card';
 import { GameState } from '../../core/types/state';
-import { RdKnownCard, cardDef, knownInHand, knownInRd } from '../../core';
+import { RdKnownCard, cardDef, knownInHandMarked, knownInRd } from '../../core';
 import { CardView } from './CardView';
 import { X } from 'lucide-react';
 import { Viewer, canSeeRunnerSecrets } from '../viewer';
@@ -43,7 +43,7 @@ const KNOWN_NOTE = 'A card that left this hand unseen (installed facedown, shuff
  * at a real card that may have left the hand unseen.
  */
 const knownCards = (state: GameState, owner: SideCode): CardInstance[] =>
-  knownInHand(state, owner).map((k, i) => ({
+  knownInHandMarked(state, owner).map((k, i) => ({
     instanceId: `known-${owner}-${i}`,
     cardCode: k.code,
     isRezzed: false,
@@ -51,6 +51,9 @@ const knownCards = (state: GameState, owner: SideCode): CardInstance[] =>
     tokens: {},
     hostedCardIds: [],
   }));
+
+/** "May have left" under a seen card that a card leaving the hand unseen could have been (knownInHandMarked). */
+const knownCaptions = (state: GameState, owner: SideCode): string[] => knownInHandMarked(state, owner).map(k => (k.sure ? 'Still there' : 'May have left'));
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -123,9 +126,9 @@ export function zoneContents(zone: ZoneId, state: GameState, viewer?: Viewer): {
       };
     // Cards seen in the opponent's hand (rules 1.21.3): remembered by name, they stay facedown there
     case 'known-hq':
-      return { title: 'SEEN IN HQ', groups: [{ label: 'Seen in HQ', note: KNOWN_NOTE, cards: knownCards(state, 'corp') }] };
+      return { title: 'SEEN IN HQ', groups: [{ label: 'Seen in HQ', note: KNOWN_NOTE, cards: knownCards(state, 'corp'), captions: knownCaptions(state, 'corp') }] };
     case 'known-grip':
-      return { title: 'SEEN IN GRIP', groups: [{ label: 'Seen in the grip', note: KNOWN_NOTE, cards: knownCards(state, 'runner') }] };
+      return { title: 'SEEN IN GRIP', groups: [{ label: 'Seen in the grip', note: KNOWN_NOTE, cards: knownCards(state, 'runner'), captions: knownCaptions(state, 'runner') }] };
   }
 }
 
