@@ -41,6 +41,19 @@ export function boostCostOf(state: GameState, breaker: CardInstance): number {
   return typeof cost === 'function' ? cost(state, breaker) : cost;
 }
 
+/**
+ * The credits one break use pays for `subCount` subroutines: the printed breakCost, or the script's cheaper second
+ * ability where it is usable now and covers that many (altBreak: Euler's 0 the turn it is installed, Odore's 0 with 3
+ * virtual resources). The engine charges this and the UI shows it.
+ */
+export function breakUseCost(state: GameState, breaker: CardInstance, subCount: number): number {
+  const script = breakerScript(breaker);
+  if (!script) return Infinity;
+  const alt = script.altBreak?.(state, breaker);
+  const printed = script.breakCost(state, breaker);
+  return alt && subCount <= alt.max ? Math.min(alt.cost, printed) : printed;
+}
+
 function isFracter(card: CardInstance): boolean {
   return /fracter/i.test(cardDef(card).keywords ?? '');
 }

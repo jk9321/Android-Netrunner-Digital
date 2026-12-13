@@ -3,6 +3,7 @@ import {
   boostCostOf,
   breakerScript,
   breakerStrength,
+  breakUseCost,
   cardDef,
   iceStrength,
   iceSubroutines,
@@ -84,16 +85,22 @@ export function planBreakerEncounter(
       ? subs.map((_, i) => i).filter(i => !encounter.broken[i])
       : subs.map((_, i) => i));
 
-  const breakMax = Math.max(1, script.breakMax);
-  const breakSteps: number[][] = [];
-  for (let i = 0; i < unbroken.length; i += breakMax) {
-    breakSteps.push(unbroken.slice(i, i + breakMax));
-  }
+  const stepsOf = (size: number): number[][] => {
+    const steps: number[][] = [];
+    for (let i = 0; i < unbroken.length; i += size) steps.push(unbroken.slice(i, i + size));
+    return steps;
+  };
+  const stepsCost = (steps: number[][]) => steps.reduce((sum, step) => sum + breakUseCost(state, breaker, step.length), 0);
+  // The printed ability's uses, or the cheaper second ability's where the script offers one now (Euler's 0 the turn it is installed)
+  const printedSteps = stepsOf(Math.max(1, script.breakMax));
+  const alt = script.altBreak?.(state, breaker);
+  const altSteps = alt && alt.max > 0 ? stepsOf(alt.max) : null;
+  const breakSteps = altSteps && stepsCost(altSteps) < stepsCost(printedSteps) ? altSteps : printedSteps;
 
-  const breakCost = script.breakCost(state, breaker);
-  const creditBreakable = !script.breakCounter && Number.isFinite(breakCost);
+  const breakCost = breakUseCost(state, breaker, 1);
+  const creditBreakable = !script.breakCounter && Number.isFinite(script.breakCost(state, breaker));
   const breakCredits =
-    breakSteps.length === 0 ? 0 : creditBreakable ? breakSteps.length * breakCost : Infinity;
+    breakSteps.length === 0 ? 0 : creditBreakable ? stepsCost(breakSteps) : Infinity;
 
   const totalCredits =
     matchesType && !interfaceBlocked && Number.isFinite(boostCredits) && Number.isFinite(breakCredits)
