@@ -272,6 +272,13 @@ export interface RunFacts {
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */
   redirect?: RedirectFacts;
+  /**
+   * The server this card's run ability attacks, where its `run` entry's `breachAs` breaches another one instead
+   * (Eru: Archives, Beatriz: HQ; rules 6.7.4b, 6.9.2-6.9.4: the attacked server's ice is passed, the breach is the other
+   * server's). Read off a run by the Corp's stake owner (corp/pools.ts breachRoutes); tests/f252BreachRoutes.test.ts
+   * checks it against the engine script.
+   */
+  attacks?: string;
 }
 
 /**
