@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
-import { stateEntries } from './valueModel';
+import { memo, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
 
 /**
@@ -115,6 +115,26 @@ const share = (x: number, n: number): number => (n > 0 ? Math.min(1, Math.max(0,
 export function centralOdds(p: HiddenPool): { odds: number; unseen: number } {
   const { unseen } = centralBase(p);
   return { odds: share(poolAgendas(p).length, unseen), unseen };
+}
+
+/** An unseen HQ card's and an unseen R&D card's agenda odds, Runner view (zoneAgendaOdds). */
+export interface ZoneOdds {
+  hq: number;
+  rd: number;
+}
+
+/**
+ * The one owner of the Runner view's agenda odds by central zone (registry row "Agenda odds, Runner view"): the chance an
+ * HQ card the Runner can't place is an agenda, and the same for an R&D card. Every Runner-view reader of an HQ or R&D
+ * card's odds (runs.ts serverWorth, hqAgendaOdds' unseen part, bestOfRdWorth; effectValues.ts accessWorth by zone) reads
+ * it; the sure cards (hqKnown, certainRdMarks) stay their readers' own. Today both zones read the pool's central odds
+ * (centralOdds). Kept per board (memo), a function of the board alone, as onePool.
+ */
+export function zoneAgendaOdds(state: GameState): ZoneOdds {
+  return memo(state, 'zoneAgendaOdds', () => {
+    const { odds } = centralOdds(onePool(state, 'runner'));
+    return { hq: odds, rd: odds };
+  });
 }
 
 /**
