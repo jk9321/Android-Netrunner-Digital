@@ -51,7 +51,7 @@ describe('B4a bar 4: the screen keeps what it showed; view and reconstruction ag
     const s = act(s0, n => n.corp.rd.unshift(...n.corp.hq.splice(2, 1)));
     expect(certainInHand(s, 'corp')).toEqual([]);
     const { v, r } = agrees(s);
-    expect([...v.corp.hq.known].sort()).toEqual([SG.hedgeFund, SG.palisade].sort());
+    expect(v.corp.hq.known.map(k => k.code).sort()).toEqual([SG.hedgeFund, SG.palisade].sort());
     expect((r.corp.knownToRunner ?? []).map(k => k.code).sort()).toEqual([SG.hedgeFund, SG.palisade].sort());
   });
 

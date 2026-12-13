@@ -76,7 +76,7 @@ describe('Per-player views', () => {
     s.corp.knownToRunner = [{ id: s.corp.hq[0].instanceId, code: s.corp.hq[0].cardCode }];
     const { corp, runner } = views(s);
     expect(corp.corp.hq.cards.map(c => c.cardCode)).toEqual(s.corp.hq.map(c => c.cardCode));
-    expect(runner.corp.hq).toEqual({ count: s.corp.hq.length, cards: [], known: [s.corp.hq[0].cardCode] });
+    expect(runner.corp.hq).toEqual({ count: s.corp.hq.length, cards: [], known: [{ code: s.corp.hq[0].cardCode }] });
     expect(runner.runner.grip.cards).toHaveLength(s.runner.grip.length);
     expect(corp.runner.grip.cards).toEqual([]);
     expect(corp.runner.grip.count).toBe(s.runner.grip.length);

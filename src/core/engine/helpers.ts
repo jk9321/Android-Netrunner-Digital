@@ -1065,6 +1065,21 @@ export function seenInHand(state: GameState, owner: SideCode): KnownHandCard[] {
   return knownList(state, owner);
 }
 
+/**
+ * knownInHand, each card marked `sure` when the other side knows it is still there (certainInHand, by code and count:
+ * which copy is the sure one is not theirs to know, 10.2.2b) or not, when a card that left the hand unseen since could
+ * have been it (1.12.3). The UI's count reads the sure ones only, so a facedown card coming back to the hand (Hermes,
+ * which lets one more seen card fit the hand's size) does not read as a newly known card.
+ */
+export function knownInHandMarked(state: GameState, owner: SideCode): { code: string; sure: boolean }[] {
+  const left = new Map(certainInHand(state, owner));
+  return perCodeList(state, owner).map(e => {
+    const n = left.get(e.code) ?? 0;
+    if (n > 0) left.set(e.code, n - 1);
+    return { code: e.code, sure: n > 0 };
+  });
+}
+
 export function isAdvanceable(card: CardInstance): boolean {
   const def = cardDef(card);
   return def.type_code === 'agenda' || /you can advance this/i.test(def.stripped_text ?? def.text ?? '');
