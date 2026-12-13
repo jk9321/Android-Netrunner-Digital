@@ -3,7 +3,7 @@ import { ALL_CARDS } from '../core/cards';
 import { FLIP_CARDS, shownImageCode } from './flipSides';
 
 export { ALL_CARDS, CARD_SETS, getCardDefinition, cardDef } from '../core/cards';
-export { FLIP_CARDS, shownCardDef } from './flipSides';
+export { FLIP_CARDS, shownCardDef, faceCardDef, faceImageCode, faceCount, shownFace } from './flipSides';
 
 // Card art belongs to Null Signal Games and isn't shipped with the app or kept
 // in git. It comes from NetrunnerDB's image host through the site Worker's R2

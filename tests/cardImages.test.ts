@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, FLIP_CARDS, getCardDefinition, getCardFaceImageUrl, getCardImageUrl, shownCardDef } from '../src/data/cards';
-import { splitFaces } from '../src/data/flipSides';
+import { faceCardDef, faceCount, faceImageCode, shownFace, splitFaces } from '../src/data/flipSides';
 
 const melies = (server: 'hq' | 'rd' | 'archives') => ({ corp: { secrets: { meliesServer: server } } });
 
@@ -16,6 +16,23 @@ describe('flip sides of double-sided identities', () => {
     expect(getCardFaceImageUrl({ cardCode: '35023', flipped: false })).toBe(getCardImageUrl('35023'));
     expect(getCardFaceImageUrl({ cardCode: '35023' })).toBe(getCardImageUrl('35023'));
     expect(getCardFaceImageUrl({ cardCode: '30001', flipped: true })).toBe(getCardImageUrl('30001'));
+  });
+
+  it('the full art view can pick any face: 0 is the front, i + 1 is back i', () => {
+    expect(faceCount('30001')).toBe(1);
+    expect(faceCount('26066')).toBe(2);
+    expect(faceCount('36036')).toBe(4);
+    expect(faceImageCode('26066', 0)).toBe('26066');
+    expect(faceImageCode('26066', 1)).toBe('26066-0');
+    expect(faceImageCode('36036', 3)).toBe('36036-2');
+    expect(faceImageCode('30001', 1)).toBe('30001');
+    expect(faceCardDef('26066', 1).title).toBe('Hoshiko Shiro: Mahou Shoujo');
+    expect(faceCardDef('36036', 2).title).toBe('Méliès U: Subsurface Labs');
+    expect(shownFace({ cardCode: '36036', flipped: true }, melies('archives'))).toBe(3);
+    expect(shownFace({ cardCode: '26066', flipped: false })).toBe(0);
+    for (const code of Object.keys(FLIP_CARDS)) {
+      for (let f = 0; f < faceCount(code); f++) expect(faceCardDef(code, f).text).not.toMatch(/Flip side|Side \d:/);
+    }
   });
 
   it('Méliès U shows the back of the copy the Corp set (rules 1.5.2b)', () => {

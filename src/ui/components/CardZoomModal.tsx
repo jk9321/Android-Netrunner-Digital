@@ -1,10 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CardInstance, SideCode } from '../../core/types/card';
 import { findCardAnywhere } from '../../core/engine/helpers';
-import { getCardFaceImageUrl, shownCardDef } from '../../data/cards';
+import { faceCardDef, faceCount, faceImageCode, getCardImageUrl, shownFace } from '../../data/cards';
 import { FACTION_COLOR, FACTION_LABEL, typeLine } from '../cardLabels';
-import { X, Shield, Trash2, AlertCircle } from 'lucide-react';
+import { X, Shield, Trash2, AlertCircle, RefreshCw } from 'lucide-react';
 import { cardTextHtml, flavorTextHtml } from '../cardText';
 import { GLOSSARY, cardKeywords } from '../glossary';
 import { Keyword } from './Keyword';
@@ -39,6 +39,8 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
   const gameState = useLiveGameState();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, !!card);
+  // Face picked with the flip button (faceCardDef numbering); null shows the side that is up.
+  const [pickedFace, setPickedFace] = useState<{ id: string; face: number } | null>(null);
 
   useEffect(() => {
     if (!card) return;
@@ -51,7 +53,11 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
 
   if (!card) return null;
   const liveCard = gameState ? findCardAnywhere(gameState, card.instanceId) ?? card : card;
-  const def = shownCardDef(liveCard, gameState);
+  const faces = faceCount(liveCard.cardCode);
+  const face = pickedFace?.id === liveCard.instanceId ? pickedFace.face : shownFace(liveCard, gameState);
+  const def = faceCardDef(liveCard.cardCode, face);
+  const nextFace = (face + 1) % faces;
+  const flipLabel = faces > 2 ? `Side ${nextFace + 1} of ${faces}` : nextFace === 0 ? 'View front' : 'View flip side';
   const isCorp = def.side_code === 'corp';
   const showUnrezzed = !!gameState && isInstalledCorpCard(gameState, liveCard) && !liveCard.isRezzed && !liveCard.faceUp;
   const mods = gameState ? liveCardModifiers(gameState, liveCard) : undefined;
@@ -96,14 +102,29 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
         </button>
 
         {/* Large Crisp Card Image */}
-        <div className="w-full md:w-72 shrink-0 flex items-center justify-center">
+        <div className="w-full md:w-72 shrink-0 flex flex-col items-center justify-center gap-2">
           <CardArtImage
-            src={getCardFaceImageUrl(liveCard, gameState)}
+            src={getCardImageUrl(faceImageCode(liveCard.cardCode, face))}
             alt={def.title}
             def={def}
             loading="eager"
             className="w-auto max-w-full h-auto max-h-[36dvh] sm:max-h-[42dvh] md:max-h-[460px] aspect-[63/88] object-contain rounded-[2px] shadow-2xl border border-slate-800"
           />
+          {faces > 1 && (
+            <button
+              type="button"
+              data-testid="zoom-flip-face"
+              onClick={() => setPickedFace({ id: liveCard.instanceId, face: nextFace })}
+              title="Show the other side of this card"
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider border active:translate-y-[1px] transition-colors ${
+                isCorpTheme
+                  ? 'bg-white/[0.06] hover:bg-white/[0.12] rounded-[8px] border-sky-300/25 text-sky-200'
+                  : 'bg-[#0e1422]/95 hover:bg-slate-800 rounded-[2px] border-slate-700 text-pink-200'
+              }`}
+            >
+              <RefreshCw className="w-4 h-4" /> {flipLabel}
+            </button>
+          )}
         </div>
 
         {/* Details & Rules Panel */}
