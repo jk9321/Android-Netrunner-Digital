@@ -37,6 +37,15 @@ function allDecksBuild(): boolean {
 }
 
 // https://vitejs.dev/config/
+// No Worker runs under `vite` or `vite preview`: send the card art path (worker/cardArt.ts) straight to NetrunnerDB
+const artProxy = {
+  '/api/art': {
+    target: 'https://card-images.netrunnerdb.com',
+    changeOrigin: true,
+    rewrite: (p: string) => p.replace(/^\/api\/art\//, '/v2/large/'),
+  },
+};
+
 export default defineConfig({
   plugins: [react()],
   define: {
@@ -56,5 +65,8 @@ export default defineConfig({
   server: {
     port: 3000,
     open: true,
+    proxy: artProxy,
   },
+  // e2e runs on vite preview, which has no Worker either
+  preview: { proxy: artProxy },
 });

@@ -33,6 +33,11 @@
     { "binding": "GAMES", "service": "netrunner-games" },
     { "binding": "GAMES_STAGING", "service": "netrunner-games-staging" }
   ],
+  // Card art cache (worker/cardArt.ts). The bucket is created by hand in the Cloudflare
+  // dashboard (R2 -> Create bucket); a deploy fails if it doesn't exist. Art never goes in git.
+  "r2_buckets": [
+    { "binding": "CARD_ART", "bucket_name": "netrunner-card-art" }
+  ],
   "observability": {
     "enabled": true
   },
