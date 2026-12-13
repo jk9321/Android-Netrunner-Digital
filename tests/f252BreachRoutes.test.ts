@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { CARDS } from '../src/ai/cards';
 import { breachRoutes, stake } from '../src/ai/corp/pools';
 import { iceCount } from '../src/ai/corp/placement';
@@ -105,7 +105,7 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     expect(count).toMatchObject({ server: 'archives', improves: true, staked: true });
     // Before F252 Archives was never offered (the order: Tatu-Bola HQ, credit, draw). The planner's lines tie Archives ice
     // now and Archives ice after a credit (108.9 each: the same end board), so the order is pinned, not the margin.
-    const ranked = corp(s, () => (createAgent('corp', 'normal') as unknown as { rankMainActions(s: GameState): { action: GameAction; line: number }[] }).rankMainActions(s));
+    const ranked = corp(s, () => new HeuristicCorpAI().rankMainActions(s));
     expect(ranked[0]).toMatchObject({ action: { type: 'INSTALL_CARD', cardInstanceId: TATU_BOLA, targetServerId: 'archives' }, line: 2 });
   });
 });
