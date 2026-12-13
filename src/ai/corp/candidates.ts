@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -261,6 +261,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         const card = Object.values(corp.servers).flatMap(v => v.root).find(c => c.instanceId === a.cardInstanceId);
         // Ice waits for a run (6.9.2b); a root card only in its window and while it is worth rezzing at all
         if (!card) break;
+        // A second copy of an active unique card trashes the first (rule 10.1.1): not offered, not even behind
+        if (sameNameUniques(state, card).length) break;
         const allowed = rezAllowed(state, card, keep, after => corpCandidates(after, getLegalActions(after, 'corp'), opts)[0]?.action);
         // In the window before the turn begins a no joins the group behind; elsewhere it is not offered
         if (!allowed && state.turnStep?.kind !== 'corp_turn_start') break;

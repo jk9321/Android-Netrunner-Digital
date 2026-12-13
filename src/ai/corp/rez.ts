@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { accessTrap, iceCreditNeed, isTrap } from '../runs';
-import { rezCost } from '../../core/engine/cardEffects';
+import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { deckCount, rezzedWorth, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf } from '../cards';
@@ -195,6 +195,8 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
   for (const card of cards) {
     const def = cardDef(card);
     if (!isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId })) continue;
+    // A second copy of an active unique card would trash the first (rule 10.1.1): never rezzed
+    if (sameNameUniques(state, card).length) continue;
     // Counted rez (step 3): rez, pass, or no opinion (the value model decides)
     if (def.type_code === 'ice' && run.phase === 'approach_ice') {
       const call = countedRez(state, card);
@@ -555,9 +557,11 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  * (`next` is the first candidate after the rez); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
  * rezzed here); an upgrade in a remote with no agenda only while
- * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money).
+ * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money); never a second copy of an
+ * active unique card, whose rez trashes the first (rule 10.1.1).
  */
 export function rezAllowed(state: GameState, card: CardInstance, keep: number, next: (after: GameState) => GameAction | undefined): boolean {
+  if (sameNameUniques(state, card).length) return false;
   if (rezTimingBlocked(state, card)) return false;
   if (clickOnly(card)) return rezToUse(state, card, next);
   if (isEconAsset(card.cardCode)) return true;

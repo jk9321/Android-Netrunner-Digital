@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, SideCode, getCardDefinition, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, SideCode, getCardDefinition, isLegalAction, sameNameUniques } from '../core';
 import { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
@@ -230,7 +230,7 @@ export class SearchAI implements Agent {
   private decideRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (!(this.base instanceof HeuristicCorpAI)) return null;
     // The counted rez (corp/rez.ts countedRez, the same owner as Normal's) is played, not searched over (16:00Z (9))
-    const counted = state.activeRun?.phase === 'approach_ice' ? cards.find(c => getCardDefinition(c.cardCode).type_code === 'ice' && countedRez(state, c) === 'rez') : undefined;
+    const counted = state.activeRun?.phase === 'approach_ice' ? cards.find(c => getCardDefinition(c.cardCode).type_code === 'ice' && !sameNameUniques(state, c).length && countedRez(state, c) === 'rez') : undefined;
     if (counted) return { type: 'REZ_CARD', player: 'corp', cardInstanceId: counted.instanceId };
     const suggested = this.base.chooseRez(state, cards);
     // action null: let the Runner carry on without rezzing
@@ -238,8 +238,8 @@ export class SearchAI implements Agent {
       { action: null, score: suggested ? 0 : 1, first: 'pass-rez' },
       ...cards.flatMap(card => {
         const action: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
-        // Cards the Corp can't afford to rez aren't worth playing out
-        if (!isLegalAction(state, action)) return [];
+        // Cards the Corp can't afford to rez aren't worth playing out, nor a second copy of an active unique (rule 10.1.1)
+        if (!isLegalAction(state, action) || sameNameUniques(state, card).length) return [];
         return [{ action, score: suggested && 'cardInstanceId' in suggested && suggested.cardInstanceId === card.instanceId ? 1 : 0, first: action }];
       }),
     ];
