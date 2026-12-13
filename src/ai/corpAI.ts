@@ -3,7 +3,7 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
-import { type ReplyCall, replySampled } from './runnerReply';
+import { CORP_REPLY, CORP_REPLY_DEEP, type ReplyCall, STAGE0, replySampled } from './runnerReply';
 import { decideRez, letInValue } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
@@ -29,6 +29,9 @@ export interface HeuristicOptions {
    * Runner's Corp reply) sets it with the planner off: the board it plays on holds the Runner's real grip.
    */
   ownView?: boolean;
+  /** Stage 0 arm D's turn-2 Corp: `counted`, the counted questions (default: with the planner); `heldLine`, a playout's held line to start with. */
+  counted?: boolean;
+  heldLine?: CorpMemory['heldLine'];
 }
 
 export class HeuristicCorpAI implements Agent {
@@ -36,13 +39,16 @@ export class HeuristicCorpAI implements Agent {
   private freeActions = new FreeActionGuard(['END_TURN', 'START_TURN']);
   private planner: boolean;
   private ownView: boolean;
+  private counted: boolean;
   private planMemory: PlanMemory = { line: [] };
   /** What the pipeline carries between decisions (corp/core.ts): the held two-turn score line. */
-  private memory: CorpMemory = { heldLine: null };
+  private memory: CorpMemory;
 
   constructor(options: HeuristicOptions = {}) {
     this.planner = options.planner ?? true;
     this.ownView = options.ownView ?? this.planner;
+    this.counted = options.counted ?? this.planner;
+    this.memory = { heldLine: options.heldLine ? structuredClone(options.heldLine) : null };
   }
 
   chooseAction(state: GameState): GameAction {
@@ -52,7 +58,7 @@ export class HeuristicCorpAI implements Agent {
   /** The pipeline (corp/core.ts corpDecide), the order at Q7 and the turn planner over it; the deciding Corp reads its own view for the whole decision (rule 10.2.2a; ownView). */
   private decide(state: GameState): GameAction {
     const view = this.ownView ? corpDecisionView(state) : state;
-    const ctx = { counted: this.planner, memory: this.memory, note: (a: GameAction) => this.notePlayed(a) };
+    const ctx = { counted: this.counted, memory: this.memory, note: (a: GameAction) => this.notePlayed(a) };
     const snapshot = () => {
       const line = [...this.planMemory.line];
       return () => void (this.planMemory.line = line);
@@ -69,7 +75,7 @@ export class HeuristicCorpAI implements Agent {
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI, each on its own copy of this Corp's held line (A1, playoutLine). */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicCorpAI({ planner: false });
-    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call) : undefined;
+    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call, call?.arm && STAGE0.arm === 'D' ? CORP_REPLY_DEEP : CORP_REPLY) : undefined;
     // F136: a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameState } from '../src/core';
-import { REPLY, STAGE0, type ReplyBudget, type ReplyCall, decisionBudget, stage0Budget, stage0Stats, topBudget } from '../src/ai/runnerReply';
+import { CORP_REPLY, CORP_REPLY_DEEP, REPLY, STAGE0, type ReplyBudget, type ReplyCall, decisionBudget, replySampled, stage0Budget, stage0Stats, topBudget } from '../src/ai/runnerReply';
+import { cardDef } from '../src/core';
+import { installCorpForTest } from './helpers';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { plannerIntake } from '../src/ai/corp/candidates';
 import { withDiagnostics } from '../src/ai/diagnostics';
@@ -19,7 +21,7 @@ import { applyReplyEnv } from '../scripts/reply-env';
 
 const saved = { ...STAGE0, top: REPLY.top, samples: REPLY.samples };
 afterEach(() => {
-  Object.assign(STAGE0, { mult: saved.mult, arm: saved.arm });
+  Object.assign(STAGE0, { mult: saved.mult, arm: saved.arm, handHeld: saved.handHeld });
   REPLY.top = saved.top;
   REPLY.samples = saved.samples;
 });
@@ -222,9 +224,85 @@ describe('stage 0 work-target budget', () => {
     expect(T.line[k].action.type === rule.line[k].action.type && T.line[k].action.type !== 'INSTALL_CARD').toBe(false);
   }, 120000);
 
+  it('arm D budget: phase 2 plays arm samples from deal 0 on every line, scored apart from phase 1; a cap before every line has one falls back', () => {
+    STAGE0.arm = 'D';
+    const run = (mult: number, cap: number) => {
+      const asked: { arm: boolean; from: number }[] = [];
+      let units = 0;
+      const ai: PlannerAI = {
+        rank: () => [],
+        answer: () => ({ type: 'END_TURN', player: 'corp' }) as never,
+        reply: (_st, _leaf, call) => {
+          const { from, count } = call!.range!;
+          asked.push({ arm: !!call!.arm, from });
+          units += count;
+          return { mean: 0, values: Array.from({ length: count }, () => (call!.arm ? 50 : 1)), work: count };
+        },
+      };
+      const budget = stage0Budget(topBudget(3, 3), mult, cap);
+      const r = replyRounds(ai, budget, () => units);
+      for (let i = 0; i < 6; i++) r.add({ turnNumber: i } as GameState, () => 0);
+      const lines = r.close();
+      return { asked, lines, pickable: budget.pickable!(lines) };
+    };
+    // Phase 1 = 15 today's samples (W0 15); 3x = 45: 30 arm samples, 5 a line from deal 0
+    const fell = stage0Stats.armFallback;
+    const d = run(3, 1000);
+    expect(d.asked.filter(a => !a.arm)).toHaveLength(15);
+    expect(d.asked.filter(a => a.arm)).toHaveLength(30);
+    expect(d.asked.find(a => a.arm)!.from).toBe(0);
+    expect(d.lines.map(l => l.n)).toEqual([5, 5, 5, 5, 5, 5]);
+    expect(d.lines.every(l => l.values.every(v => v === 50))).toBe(true);
+    expect(d.pickable).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(stage0Stats.armFallback).toBe(fell);
+    // A cap of 6 x 3 = 18 units: 3 arm samples, lines 3 to 5 have none: phase 1's samples and today's top 3
+    const c = run(3, 6);
+    expect([...c.lines.map(l => l.n)].sort()).toEqual([1, 1, 1, 4, 4, 4]);
+    expect([...c.pickable!].sort()).toEqual(c.lines.flatMap((l, i) => (l.n === 4 ? [i] : [])));
+    expect(stage0Stats.armFallback).toBe(fell + 1);
+  });
+
+  it('arm D sample: an agenda naked when the reply began, unrun in Runner turn 1, moves to the Runner\'s score area on a copy; a win there ends the game', () => {
+    const s: GameState = structuredClone(newGame(1));
+    const code = [...s.corp.rd, ...s.corp.hq].map(c => c.cardCode).find(c => cardDef({ cardCode: c } as never).type_code === 'agenda')!;
+    const id = installCorpForTest(s, code, 'remote-9');
+    const points = cardDef(s.corp.servers['remote-9'].root[0]).agenda_points ?? 0;
+    // Run in turn 1: kept
+    const ranWatch = CORP_REPLY_DEEP.watch!(s, {});
+    ranWatch.saw({ ...s, activeRun: { server: 'remote-9' } } as GameState);
+    expect(ranWatch.between!(s)).toBe(s);
+    // Not run: moved, with its points, on a copy
+    const before = s.runner.score;
+    const next = CORP_REPLY_DEEP.watch!(s, {}).between!(s);
+    expect(next).not.toBe(s);
+    expect(next.runner.scoreArea.map(c => c.instanceId)).toContain(id);
+    expect(next.corp.servers['remote-9'].root.some(c => c.instanceId === id)).toBe(false);
+    expect(next.runner.score).toBe(before + points);
+    expect(s.corp.servers['remote-9'].root.some(c => c.instanceId === id)).toBe(true);
+    expect(next.winner ?? null).toBeNull();
+    // The points win the game: the sample ends there
+    const late = structuredClone(s);
+    late.runner.score = 7 - points;
+    expect(CORP_REPLY_DEEP.watch!(late, {}).between!(late).winner).toBe('runner');
+  });
+
+  it('arm D sample: plays the Corp\'s next turn and a second Runner turn before the leaf', () => {
+    const s: GameState = structuredClone(newGame(1));
+    s.corp.clicks = 0;
+    const seen = (side: typeof CORP_REPLY, arm: boolean) => {
+      let at: GameState | null = null;
+      replySampled(s, st => ((at = st), 0), { range: { from: 0, count: 1 }, arm }, side);
+      return at! as GameState;
+    };
+    const one = seen(CORP_REPLY, false);
+    const deep = seen(CORP_REPLY_DEEP, true);
+    expect(deep.turnNumber).toBeGreaterThan(one.turnNumber);
+    expect(deep.activePlayer).toBe('corp');
+  }, 60000);
+
   it('the batch switches set STAGE0 (scripts/reply-env.ts) and refuse what this tree has not built', () => {
     expect(applyReplyEnv({ STAGE0_MULT: '16' })).toBe('mult=16 arm=S');
-    expect(STAGE0).toEqual({ mult: 16, arm: 'S' });
+    expect(STAGE0).toEqual({ mult: 16, arm: 'S', handHeld: false });
     expect(() => applyReplyEnv({ STAGE0_MULT: '16', STAGE0_ARM: 'Q' })).toThrow(/STAGE0_ARM/);
     expect(() => applyReplyEnv({ STAGE0_MULT: '1.5' })).toThrow(/STAGE0_MULT/);
     expect(() => applyReplyEnv({ STAGE0_MULT: '4', REPLY_SAMPLES: '3' })).toThrow(/phase 1/);

@@ -135,7 +135,7 @@ export interface PlannerAI {
    * The Corp: a fresh Corp line for one playout (corp/core.ts playoutLine, passed in by
    * corpAI.ts): its own copy of the held two-turn line, the order read with it, and Q4/Q5 at each later main-phase step.
    */
-  line?(): { rank(state: GameState): ScoredAction[]; first(state: GameState, action: GameAction): void; step(state: GameState, pick: GameAction | null): GameAction | null };
+  line?(): { rank(state: GameState): ScoredAction[]; first(state: GameState, action: GameAction): void; step(state: GameState, pick: GameAction | null): GameAction | null; held?(): ReplyCall['held'] };
 }
 
 /** The rest of the last plan: followed while the game goes as the plan expected. */
@@ -237,7 +237,7 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 
 /** Where a playout ended (the reply is sampled from it) and what it added on the way; installedAgenda: its continuation installed an agenda. */
 /** What a playout hands on: its end board, bonus, and (F117 D1, the line frame) the seen arrivals the line holds at its end. */
-type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
+type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[]; held?: ReplyCall['held'] };
 /** The line's leaf in the line frame (F117 D1): `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
@@ -421,6 +421,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     ends.state = state;
     ends.bonus = bonus;
     ends.seen = seen;
+    ends.held = corpLine?.held?.() ?? null;
   }
   return { state, bonus, leaf };
 }
@@ -434,8 +435,10 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
  * tests/replyBudget.test.ts.
  */
 export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => number = () => 0) {
-  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
+  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string>; held?: ReplyCall['held'] }[] = [];
   const acc: ReplyLine[] = [];
+  // Stage 0 arms O and D: the arm's own samples (asks marked `arm`), kept apart from phase 1's
+  const arm: ReplyLine[] = [];
   let spent = 0;
   // The budget's cap, asked before each ask and (as the reply's stop) after every step of a sample; once
   // over, it stays over
@@ -444,16 +447,16 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   const drain = (open: boolean) => {
     for (;;) {
       if (stop()) return;
-      const asks = budget.next(acc, spent, open, meter());
+      const asks = budget.next(acc, spent, open, meter(), arm);
       if (!asks) return;
       let played = 0;
-      for (const { line, from, count } of asks) {
+      for (const { line, from, count, arm: isArm } of asks) {
         if (count <= 0) continue;
         if (stop()) break;
         const t = performance.now();
-        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal, stop });
+        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal, stop, ...(isArm && { arm: true, held: lines[line].held }) });
         searchClock.replyMs += performance.now() - t;
-        const a = acc[line];
+        const a = (isArm ? arm : acc)[line];
         for (const v of r.values) a.sum += v;
         a.values.push(...r.values);
         // The finished samples only (a stopped one has no value)
@@ -467,17 +470,19 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   };
   return {
     /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
-      lines.push({ state, leaf, redeal });
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0, held?: ReplyCall['held']): number {
+      lines.push({ state, leaf, redeal, held });
       let kept: number | undefined;
-      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: () => (kept ??= leaf(state)) });
+      const read = () => (kept ??= leaf(state));
+      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: read });
+      arm.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: read });
       drain(true);
       return lines.length - 1;
     },
     /** Every line is in: plays the budget's remaining rounds, and returns each line's samples. */
     close(): ReplyLine[] {
       drain(false);
-      return acc;
+      return budget.scored ? budget.scored(acc, arm) : acc;
     },
     /** Plays the budget's rounds as at close, but more lines may still be added (stage 0 arm W, after phase 1). */
     settle(): void {
@@ -729,7 +734,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       if (variant && variant.at === null) return false;
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
-      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
+      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus, ends.held), ...played });
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
       return true;

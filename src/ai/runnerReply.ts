@@ -1,7 +1,9 @@
-import { CardInstance, GameState, RdKnownCard, SideCode, activePrompt, cardDef, createRng, getCardDefinition, nextFloat, shuffleInPlace } from '../core';
-import { certainInArchives, certainInHand, dealTripwire, hiddenFromRunner, isAdvanceable, runnerRootKinds } from '../core/engine/helpers';
+import { CardInstance, GameState, RdKnownCard, SideCode, activePrompt, cardDef, copyBoard, createRng, getCardDefinition, nextFloat, shuffleInPlace } from '../core';
+import { certainInArchives, certainInHand, checkAgendaVictory, dealTripwire, hiddenFromRunner, isAdvanceable, removeCard, runnerRootKinds } from '../core/engine/helpers';
+import { agendaPoints } from '../core/engine/cardEffects';
 import { certainRdMarks, knownToCorpInRd, runnerRdMarksForCorp } from '../core/engine/rdKnowledge';
 import type { RunnerMemory } from './runs';
+import type { HeldLine } from './corp/lines';
 import type { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { GameRunner } from './playout';
@@ -66,7 +68,11 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
-export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
+/**
+ * `arm` (stage 0 arms O and D, measurement): the sample is the arm's kind (CORP_REPLY_DEEP for D), not today's; `held`:
+ * the line's playout's held two-turn score line, for arm D's turn-2 Corp and its counters.
+ */
+export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean; arm?: boolean; held?: HeldLine | null }
 
 /**
  * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
@@ -77,7 +83,7 @@ export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; s
 export interface ReplyLine { sum: number; n: number; values: number[]; work: number; bonus: number; leaf?: () => number }
 
 /** One ask of a budget's round: `count` more samples for line `line` (its index in the lines), dealt from sample `from`. */
-export interface ReplyAsk { line: number; from: number; count: number }
+export interface ReplyAsk { line: number; from: number; count: number; arm?: boolean }
 
 /**
  * The reply budget (the root allocation dial): the one owner of how many Runner-reply samples
@@ -96,9 +102,11 @@ export interface ReplyAsk { line: number; from: number; count: number }
  * leaves every line pickable. Lines with no reply (a game end, a failed first action) are not the budget's.
  */
 export interface ReplyBudget {
-  next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number): ReplyAsk[] | null;
+  next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number, arm?: readonly ReplyLine[]): ReplyAsk[] | null;
   over?(meter: number): boolean;
   pickable?(lines: readonly ReplyLine[]): readonly number[] | null;
+  /** Stage 0 arms O and D: which samples the decision scores, phase 1's or the arm's (asks marked `arm`); default phase 1's. */
+  scored?(phase1: ReplyLine[], arm: ReplyLine[]): ReplyLine[];
 }
 
 /**
@@ -477,8 +485,10 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 export interface ReplySide {
   mover: SideCode;
   deal(end: GameState, k: number, redeal?: ReadonlySet<string>): GameState;
-  players(): { corp: Agent; runner: Agent };
-  watch?(start: GameState): { saw(s: GameState): void; done(last: GameState): () => number };
+  players(call?: ReplyCall): { corp: Agent; runner: Agent };
+  watch?(start: GameState, call?: ReplyCall): { saw(s: GameState): void; done(last: GameState): () => number; between?(s: GameState): GameState };
+  /** Stage 0 arm D: the mover's turns a sample plays (default 1); at the end of each but the last, the watch's `between` makes the next board. */
+  turns?: number;
   rootBoard(end: GameState, leaf: (state: GameState) => number): number;
   endWorth(winner: SideCode, rootBoard: number): number;
 }
@@ -513,6 +523,92 @@ export const CORP_REPLY: ReplySide = {
   endWorth: sampledEndWorth,
 };
 
+/**
+ * Stage 0 arm D (measurement, ai-tree-stage0; brief rev 1.2): the Corp's reply sample two turns deep. Runner turn 1,
+ * then Jeff's open-agenda rule as a steal in the board (the Corp coordinator's revised ruling): each agenda naked when
+ * the reply began, in a remote turn 1 did not run, moves to the Runner's score area with its points, without steal
+ * triggers (openAgendaLoss's approximation), on a copy of the board; if that wins the game, the sample ends there,
+ * priced by sampledEndWorth. Else the Corp's turn 2 (the rule Corp with its counted questions, planner off) and Runner
+ * turn 2; the leaf is read when play returns to the Corp, less openAgendaLoss for the agendas naked when Runner turn 2
+ * began that turn 2 did not run. Draws on turn 2 come from the sample's own dealt R&D (guessHidden), so each sample's
+ * draws are its own deal.
+ */
+export const CORP_REPLY_DEEP: ReplySide = {
+  ...CORP_REPLY,
+  turns: 2,
+  players: call => ({ corp: new HeuristicCorpAI({ planner: false, counted: true, heldLine: STAGE0.handHeld ? call?.held : null }), runner: new HeuristicRunnerAI({ planner: false }) }),
+  watch: (start, call) => {
+    const nakedAt = (s: GameState) => {
+      const naked = nakedAgendaRemotes(s);
+      return { naked, agendas: naked.flatMap(id => s.corp.servers[id].root.filter(c => cardDef(c).type_code === 'agenda').map(c => c.instanceId)) };
+    };
+    const unrunOf = (at: { naked: string[]; agendas: string[] }, ran: Set<string>, last: GameState) => {
+      const unrun = at.naked.filter(id => !ran.has(id)).flatMap(id => last.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
+      return at.agendas.filter(id => unrun.includes(id));
+    };
+    const one = nakedAt(start);
+    let two: { naked: string[]; agendas: string[] } | null = null;
+    let phase = 1;
+    let corpScoreAtTurn2 = 0;
+    const ran = new Set<string>();
+    const ran2 = new Set<string>();
+    stage0Stats.deepSamples++;
+    if (call?.held) stage0Stats.deepHeld++;
+    return {
+      saw: s => {
+        if (phase === 1) {
+          if (s.activeRun) ran.add(s.activeRun.server);
+          return;
+        }
+        if (s.activePlayer === 'runner' && !two) {
+          two = nakedAt(s);
+          if (progress(s, 'corp') > corpScoreAtTurn2) stage0Stats.deepCorpScored++;
+          if (two.agendas.length) stage0Stats.deepNaked2++;
+        }
+        if (two && s.activeRun) ran2.add(s.activeRun.server);
+      },
+      between: s => {
+        phase = 2;
+        const moved = unrunOf(one, ran, s);
+        if (!moved.length) {
+          corpScoreAtTurn2 = progress(s, 'corp');
+          return s;
+        }
+        stage0Stats.deepMoved++;
+        const board = copyBoard(s);
+        for (const id of moved) {
+          for (const server of Object.values(board.corp.servers)) {
+            const card = server.root.find(c => c.instanceId === id);
+            if (!card) continue;
+            removeCard(server.root, card);
+            card.isRezzed = true;
+            delete card.faceUp;
+            card.advancementCounters = 0;
+            board.runner.scoreArea.push(card);
+            board.runner.score += agendaPoints(card);
+          }
+        }
+        checkAgendaVictory(board);
+        if (board.winner) stage0Stats.deepMoveEnded++;
+        corpScoreAtTurn2 = progress(board, 'corp');
+        return board;
+      },
+      done: last => {
+        if (phase === 1) {
+          // The sample ended in Runner turn 1 (a game end, or no turn 2): today's open-agenda loss
+          const lost = unrunOf(one, ran, last);
+          return () => openAgendaLoss(last, lost);
+        }
+        if (call?.held && last.corp.scoreArea.some(c => c.instanceId === call.held!.line.agendaId)) stage0Stats.deepHeldDone++;
+        if (!two) return () => 0;
+        const lost = unrunOf(two, ran2, last);
+        if (two.agendas.length) stage0Stats[lost.length ? 'deepNaked2Penalised' : 'deepNaked2Run']++;
+        return () => openAgendaLoss(last, lost);
+      },
+    };
+  },
+};
+
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
 export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
   return replySampled(end, leaf, { range, redeal }).mean;
@@ -538,11 +634,14 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
         stopped = true;
         break;
       }
-      const gr = new GameRunner(side.deal(end, k, call.redeal), side.players(), true);
+      const gr = new GameRunner(side.deal(end, k, call.redeal), side.players(call), true);
       let moved = false;
-      const watch = side.watch?.(gr.state);
+      let turn = 1;
+      const turns = side.turns ?? 1;
+      const watch = side.watch?.(gr.state, call);
       try {
-        for (let i = 0; i < REPLY.maxSteps && !gr.state.winner; i++) {
+        let i = 0;
+        for (; i < REPLY.maxSteps * turns && !gr.state.winner; i++) {
           work++;
           const stepped = gr.step();
           if (call.stop?.()) {
@@ -553,8 +652,15 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
           const s = gr.state;
           watch?.saw(s);
           if (s.activePlayer === side.mover) moved = true;
-          else if (moved && !s.activeRun) break;
+          else if (moved && !s.activeRun) {
+            if (turn >= turns || !watch?.between) break;
+            // Arm D: the next board, then the deciding side's turn and the mover's next
+            gr.state = watch.between(s);
+            turn++;
+            moved = false;
+          }
         }
+        if (turns > 1 && i >= REPLY.maxSteps * turns) stage0Stats.deepMaxSteps++;
       } catch (e) {
         // A reply that breaks the engine is scored where it stopped
         noteSwallowed(e, 'reply sample');
@@ -590,16 +696,19 @@ export type Stage0Arm = 'S' | 'W' | 'T' | 'O' | 'O0' | 'D';
  * Corp look-ahead decision's work target as a multiple of W0, today's look-ahead on its board (stage0Budget); 1 is
  * today. `arm`: what the work beyond W0 buys. Set by scripts/reply-env.ts (STAGE0_MULT, STAGE0_ARM); play keeps 1.
  */
-export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm };
+export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false };
 
 /**
  * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
  * stage0Budget, those whose phase 1 finished (`measured`) and the sum of their W0, the phase 2 samples, the decisions
  * that reached their target, the decisions whose phase 1 the scaled cap stopped, arm W's and T's lines opened after
  * phase 1 (`opened`) over the decisions that opened any (`openedDecisions`), the first moves arm T tried to vary, and
- * the opened lines that reached the pick level by the end (`openedPickable`), and arm T's varied steps by type.
+ * the opened lines that reached the pick level by the end (`openedPickable`), arm T's varied steps by type, arm D's
+ * sample counts (brief: the turn-1 move fired / ended the game, a naked agenda when Runner turn 2 began and whether
+ * turn 2 ran it, the turn-2 Corp scored, lines holding a two-turn score line and those completed, samples at the step
+ * limit), and the decisions an arm's samples could not cover every line, which fell back to phase 1 (`armFallback`).
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
@@ -618,10 +727,13 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
   let level = 0;
   let todays = 0;
   let reached = false;
+  // Arm D: phase 2 plays the arm's own samples from deal 0 on every line, scored apart from phase 1's (scored)
+  const deep = STAGE0.arm === 'D';
+  let usedArm = false;
   stage0Stats.decisions++;
   const budget: Stage0Budget = {
     hold: false,
-    next: (lines, spent, open, meter) => {
+    next: (lines, spent, open, meter, arm) => {
       if (w0 === null) {
         const asks = today.next(lines, spent, open, meter);
         if (asks || open) return asks;
@@ -638,17 +750,30 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
         reached = true;
         return null;
       }
-      const low = lines.reduce((m, l) => Math.min(m, l.n), Infinity);
+      const pool = deep ? (arm ?? []) : lines;
+      const low = pool.reduce((m, l) => Math.min(m, l.n), Infinity);
       stage0Stats.phase2++;
-      return [{ line: lines.findIndex(l => l.n === low), from: low, count: 1 }];
+      return [{ line: pool.findIndex(l => l.n === low), from: low, count: 1, ...(deep && { arm: true }) }];
     },
     over: meter => {
       const over = overWorkCap('corp', meter, mult * cap);
       if (over && w0 === null) stage0Stats.phase1Capped++;
       return over;
     },
+    scored: (phase1, arm) => {
+      if (!deep || w0 === null) return phase1;
+      // A decision the cap stopped before every line had an arm sample falls back to phase 1's samples and pick
+      if (arm.length && arm.every(l => l.n >= 1)) {
+        usedArm = true;
+        return arm;
+      }
+      stage0Stats.armFallback++;
+      return phase1;
+    },
     pickable: lines => {
-      if (w0 === null) return today.pickable?.(lines) ?? null;
+      if (w0 === null || (deep && !usedArm)) return today.pickable?.(lines) ?? null;
+      // Arm D: every line has its arm samples from deal 0, levelled sample-major
+      if (usedArm) return lines.map((_, i) => i);
       const out = lines.flatMap((l, i) => (l.n >= level ? [i] : []));
       stage0Stats.openedPickable += out.filter(i => i >= todays).length;
       return out;
