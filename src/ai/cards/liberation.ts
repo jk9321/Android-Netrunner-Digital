@@ -79,6 +79,7 @@ export const LIBERATION: Record<string, CardAI> = {
     archivesPayoff: true, // Eru Ayase-Pessoa: run Archives, breach R&D instead
     synergy: { gives: { runs: 1, rd: 1.5, archives: 0.5 }, wants: { tags: 0.5 }, when: ['threat'] },
     value: { rig: 2 },
+    runFacts: { attacks: 'archives' },
     // Once a turn, a tag for an R&D breach past Archives' ice (and 1 more card at threat 3)
     runner: (state, code, card) => {
       const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
@@ -215,6 +216,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34028': {
     synergy: { gives: { runs: 1, rd: 1.5 } },
     value: { rig: 1.5 },
+    runFacts: { attacks: 'hq' },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
     runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - P(K.click)), 'runner'),
     // HQ breaches R&D with 1 more card; the extra click is on the paid board (R-189: rule 1.16.9)

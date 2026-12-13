@@ -3,7 +3,8 @@ import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
-import { stolenPointsOf } from '../cards';
+import { CARDS, stolenPointsOf } from '../cards';
+import { installedRunnerCards } from '../../core/engine/damage';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (registry row
@@ -69,12 +70,50 @@ export interface Stake {
  */
 export const stakeServer = (run: NonNullable<GameState['activeRun']>): string | null => (run.breachInstead === 'none' ? null : breachedServer(run));
 
-/** What one successful run on `server` stakes, by the Corp's own knowledge (see the file comment). */
+/** A run the Runner can make on `attacks` that breaches `breaches` instead, with `extraAccesses` there. */
+export interface BreachRoute {
+  attacks: string;
+  breaches: string;
+  extraAccesses: number;
+}
+
+/**
+ * The breach redirects open to the Runner (rules 6.7.4b, 6.9.2-6.9.4): each installed Runner card whose entry names
+ * the server its run ability attacks (runFacts.attacks) and whose `run` entry breaches another server instead
+ * (`breachAs`, with its `extraAccesses`): Eru's Archives to R&D, Beatriz's HQ to R&D. The Runner's installed cards are
+ * public (nothing hidden is read). Usable means installed: the click, tag and once-per-turn costs are the Runner's next
+ * turn's, and every lost-abilities case ends before it (Klevetnik through the Corp's turn; the rest during a run only).
+ */
+export function breachRoutes(state: GameState): BreachRoute[] {
+  const out: BreachRoute[] = [];
+  for (const c of installedRunnerCards(state)) {
+    const e = CARDS[c.cardCode];
+    const attacks = e?.runFacts?.attacks;
+    if (!attacks || !e.run) continue;
+    const o = e.run(state, attacks);
+    if (o.breachAs && o.breachAs !== attacks) out.push({ attacks, breaches: o.breachAs, extraAccesses: o.extraAccesses ?? 0 });
+  }
+  return out;
+}
+
+/**
+ * What one successful run on `server` stakes, by the Corp's own knowledge (see the file comment). Off a run, with no
+ * access count given, a server some breach route attacks (breachRoutes) stakes the larger of its own breach and
+ * the route's (the route's server at 1 + its extraAccesses), by loss then points, both fields from the same choice: the
+ * Runner picks the run. During a run the run's own breach server reads it (stakeServer, F169).
+ */
 export function stake(state: GameState, server: string, opts: StakeOptions = {}): Stake {
   const run = state.activeRun;
   const accesses = opts.accesses ?? (run && stakeServer(run) === server ? 1 + run.extraAccesses : 1);
   const view = opts.leaving ? { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== opts.leaving) } } : state;
-  return { points: points(view, server, accesses), loss: loss(view, server, accesses) };
+  let best: Stake = { points: points(view, server, accesses), loss: loss(view, server, accesses) };
+  if (run || opts.accesses !== undefined) return best;
+  for (const r of breachRoutes(state)) {
+    if (r.attacks !== server) continue;
+    const via: Stake = { points: points(view, r.breaches, 1 + r.extraAccesses), loss: loss(view, r.breaches, 1 + r.extraAccesses) };
+    if (via.loss > best.loss || (via.loss === best.loss && via.points > best.points)) best = via;
+  }
+  return best;
 }
 
 /**
