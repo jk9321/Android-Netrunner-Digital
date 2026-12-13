@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, GameState, knownInHand, knownInHandMarked, newViewIds, stateFromView, viewFor } from '../src/core';
 
 import { certainInHand, revealInHand } from '../src/core/engine/helpers';
+import { knownSeenLabel } from '../src/ui/knownSeen';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, passTurn, play, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
 
 // Rules 1.21.3: a revealed card is shown, then returns to its previous state.
@@ -148,8 +149,11 @@ describe('cards known in the opponent\'s hand', () => {
       { code: SG.regolith, sure: true },
     ]);
     s = scoreForTest(s, '30067'); // Offworld Office: Hermes fires
+    expect(knownSeenLabel(knownInHandMarked(s, 'corp'))).toBe('2 known');
     s = pick(s, [pal.instanceId]);
     expect(s.corp.hq.map(c => c.instanceId)).toContain(pal.instanceId);
+    // Jeff's wording: "known" is surely still there, "seen" may have left
+    expect(knownSeenLabel(knownInHandMarked(s, 'corp'))).toBe('2 known · 1 seen');
     // The returned card is no new entry: the list is the three sightings, nothing more
     expect(knownInHand(s, 'corp').map(k => k.id)).toEqual([pal.instanceId, hf.instanceId, reg.instanceId]);
     // Two sure; Palisade may be the card that left (the ice install), so it is not counted as known

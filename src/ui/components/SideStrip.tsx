@@ -123,7 +123,7 @@ function OpponentHandBadge({
         </span>
         <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
       </div>
-      <KnownInHandButton count={known.filter(k => k.sure).length} maybe={known.filter(k => !k.sure).length} onOpen={onOpenKnown} />
+      <KnownInHandButton known={known} onOpen={onOpenKnown} />
     </div>
   );
 }

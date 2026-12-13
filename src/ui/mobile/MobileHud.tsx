@@ -1,6 +1,7 @@
 import React from 'react';
 import { Ban, FastForward, Hand, Menu, Play, Wifi, WifiOff } from 'lucide-react';
 import { CardInstance, GameState, SideCode, cardDef, knownInHandMarked } from '../../core';
+import { knownSeenLabel } from '../knownSeen';
 import { AgendaDiamondIcon, BadPublicityIcon, ClickIcon, CoreDamageIcon, CreditIcon, MuIcon, TagIcon } from '../components/CreditIcon';
 import { StatTumbler } from '../components/StatTumbler';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
@@ -181,7 +182,6 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
   const handLimit = player.handSizeLimit;
   const known = showOppHand ? knownInHandMarked(state, side) : [];
   const knownCount = known.length;
-  const sureCount = known.filter(k => k.sure).length;
   const archivesCount = corp.archives.faceUp.length + corp.archives.faceDown.length;
   const removedCount = removedCardsForSide(state, side).length;
   const isTurn = !state.winner && state.activePlayer === side;
@@ -285,7 +285,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           >
             <span>{isCorp ? 'HQ' : 'Grip'}</span>
             <span>{handCount}/{handLimit}</span>
-            {knownCount > 0 && <span className="text-amber-300">({sureCount}{sureCount < knownCount && ` +${knownCount - sureCount}?`})</span>}
+            {knownCount > 0 && <span className="text-amber-300">({knownSeenLabel(known)})</span>}
           </button>
         )}
 
