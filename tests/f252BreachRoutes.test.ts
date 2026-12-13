@@ -18,6 +18,7 @@ import { iceCount } from '../src/ai/corp/placement';
 import { builtBoard } from '../src/ai/boards';
 import { inDecision } from '../src/ai/handValues';
 import { asSide } from '../src/ai/pricing';
+import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { newGame, runnerInstall, startRunnerTurn, withPriority } from './helpers';
 
 const ERU = '34007';
@@ -66,6 +67,11 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     const archives = corp(s, () => stake(s, 'archives'));
     expect(archives).toEqual(corp(s, () => stake(s, 'rd', { accesses: 2 })));
     expect(archives.loss).toBeGreaterThan(corp(s, () => stake(s, 'archives', { accesses: 1 })).loss);
+  });
+
+  it('the shipped decks (the default batch pool) hold no card with a route, so their play is unchanged by construction', () => {
+    const titles = new Set(Object.keys(CARDS).filter(c => CARDS[c].runFacts?.attacks).map(c => cardDef({ cardCode: c } as never).title));
+    expect(ALL_DECKS.flatMap(d => Object.keys(d.cards).filter(t => titles.has(t)))).toEqual([]);
   });
 
   it('with no redirect card installed every server stakes what it did before (its own breach, one access)', () => {
