@@ -107,3 +107,22 @@ for (const c of cardsB) {
   const b = bb[c] ?? {}, a = ab[c] ?? {};
   console.log(`${c.slice(0, 29).padEnd(30)}${DEP[Math.min(b.dep ?? 2, a.dep ?? 2)].padEnd(9)}${F.map(f => `${b[f] ?? 0}->${a[f] ?? 0}`.padEnd(12)).join('')}`);
 }
+// Placers in the real game (count.ts placers): plays, by whom, on an agenda, that agenda scored by the Corp's next turn
+const placerSum = recs => {
+  const out = {};
+  for (const k of keys) for (const [t, p] of Object.entries(recs.get(k).placers ?? {})) {
+    const o = (out[t] ??= { played: 0, line: 0, onAgenda: 0, scoredNext: 0 });
+    o.played += p.played; o.line += p.by?.lineStep ?? 0; o.onAgenda += p.onAgenda; o.scoredNext += p.scoredNext;
+  }
+  return out;
+};
+const pb = placerSum(base), pa = placerSum(arm);
+const titlesP = [...new Set([...Object.keys(pb), ...Object.keys(pa)])].sort();
+if (titlesP.length) {
+  console.log('Placers in play (base -> arm): played, by a two-turn line (lineStep), counters on an agenda, that agenda scored by the next Corp turn');
+  for (const t of titlesP) {
+    const b = pb[t] ?? {}, a = pa[t] ?? {};
+    const f = k => `${b[k] ?? 0} -> ${a[k] ?? 0}`;
+    console.log(`  ${t.padEnd(34)} played ${f('played')}, line ${f('line')}, on agenda ${f('onAgenda')}, scored ${f('scoredNext')}`);
+  }
+}

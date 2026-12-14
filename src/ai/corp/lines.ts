@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getLegalActions } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, findCardAnywhere, getLegalActions } from '../../core';
 import { kept } from './legal';
 import { withIceInstalled } from '../board';
 import { countersOneUsePlaces, dividendsOf, scoreCreditsOf, turnStartPlacesOf } from '../cards';
@@ -182,8 +182,11 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
  * The try's line with a placer this turn (plan.linePlacers): on an engine copy, the agenda's install ('install'), `a`
  * advances, then a card that places counters (placerActions), its own prompts answered as the Corp answers them; counted
  * only where the counters went on the agenda and it is not scored this turn (a + placed <= left - 1). The end clicks
- * and credits, the hold and the spend are read from the copy. The first that finishes for each placer, the least spend
- * over the placers. Not on the install+ice form (its view is a built board, not a played one).
+ * and credits, the hold and the spend are read from the copy. The fewest advances first, as the plain line; at that
+ * count the least spend over the placers. Not on the install+ice form (its view is a built board, not a played one).
+ * The copy's own prompt answer is the cost (the Corp's answer to the placer's target question), so before it: a try
+ * whose line could not finish with the card's most counters (countersOneUsePlaces) and the play's printed cost is not
+ * played, and a card whose counters missed the agenda or scored it at fewer advances is not tried again at more.
  */
 function placerLine(state: GameState, t: { agenda: CardInstance; server: string; at: string; clicks: number; form: TwoTurnLine['form'] }, left: number, start: number, finishes: (agenda: CardInstance, view: GameState, end: number, rez: number, r: number) => boolean): { line: TwoTurnLine; spend: number } | null {
   // Asked twice a decision on the same board (Q5's lineStep, then scoreInTwoPick): kept per board, try and frame (frameKeys)
@@ -204,12 +207,23 @@ function placerLineOf(state: GameState, t: { agenda: CardInstance; server: strin
   if (t.form === 'install') root = played(state, getLegalActions(state, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === t.server && !a.trashFirst?.length && !a.faceUp));
   let best: { line: TwoTurnLine; spend: number } | null = null;
   const counters = (s: GameState) => installedAgendas(s).find(x => x.card.instanceId === id)?.card.advancementCounters;
-  for (let a = 0, at: GameState | null = root; at && a <= Math.min(left - 1, C - t.clicks); a++) {
+  const missed = new Set<string>();
+  for (let a = 0, at: GameState | null = root; at && !best && a <= Math.min(left - 1, C - t.clicks); a++) {
     for (const p of placerActions(at)) {
+      const card = findCardAnywhere(at, (p as { cardInstanceId: string }).cardInstanceId);
+      if (!card || missed.has(card.cardCode)) continue;
+      // The most the line can hope for: the card's most counters, its click and printed cost paid, no rez
+      const rMost = Math.max(0, left - a - countersOneUsePlaces(card.cardCode, at) - start);
+      const endMost = at.corp.credits + at.corp.clicks - (p.type === 'PLAY_OPERATION_OR_EVENT' ? 1 + (cardDef(card).cost ?? 0) : 0);
+      const nextMost = nextTurnCredits(state, endMost, 0, rMost);
+      if (rMost > N || nextMost < rMost || nextMost - rMost + scoreCreditsOf(t.agenda.cardCode) + knownIncome(state) < lineFloor(at, id, true)) continue;
       const after = played(at, p);
       const before = counters(at) ?? 0;
       const now = after && !after.winner ? counters(after) : undefined;
-      if (!after || now === undefined || now <= before || a + (now - before) > left - 1) continue;
+      if (!after || now === undefined || now <= before || a + (now - before) > left - 1) {
+        missed.add(card.cardCode);
+        continue;
+      }
       const r = Math.max(0, left - a - (now - before) - start);
       if (r > N) continue;
       const end = after.corp.credits + after.corp.clicks;

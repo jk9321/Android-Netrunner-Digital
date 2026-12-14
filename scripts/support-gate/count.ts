@@ -28,6 +28,7 @@ import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { readArgs } from '../untangle/trees';
 import { TurnFlag, turnFlag } from '../../src/core/engine/cardEffects';
+import { turnKey } from '../../src/core/engine/helpers';
 import { countersOneUsePlaces } from '../../src/ai/cards';
 import { scoreNowLine } from '../../src/ai/winNow';
 
@@ -71,11 +72,13 @@ function supportOf(s: GameState, a: GameAction): { title: string; kind: Kind } |
 /**
  * The chance a conditional card is for (coordinator 12-14: judge RD1/RD2 on the chances, not on turns in HQ), asked at a
  * main decision where the card's play is legal: Neurospike with X > 0 (points scored this turn), Flood the Market placing
- * 2 or more counters, Nanomanagement where its clicks make a score this turn possible that the turn has not without it.
+ * 2 or more counters, Nanomanagement where its clicks make a score this turn possible that the turn has not without it,
+ * Seamless Launch with an agenda installed on an earlier turn (its target list skips this turn's installs).
  */
 const CHANCE: Record<string, (s: GameState, card: CardInstance) => boolean> = {
   Neurospike: s => turnFlag(s, TurnFlag.agendaPointsScored) > 0,
   'Flood the Market': (s, c) => countersOneUsePlaces(c.cardCode, s) >= 2,
+  'Seamless Launch': s => Object.values(s.corp.servers).some(v => v.root.some(c => cardDef(c).type_code === 'agenda' && c.installedTurn !== turnKey(s))),
   Nanomanagement: (s, c) => !!scoreNowLine(s) && !scoreNowLine({ ...s, corp: { ...s.corp, hq: s.corp.hq.filter(x => x.instanceId !== c.instanceId) } }),
 };
 const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
@@ -114,6 +117,12 @@ for (let i = 0; i < deals.length; i++) {
   const uncastable = (st: GameState) => econOps(st).filter(c => (cardDef(c).cost ?? 0) > st.corp.credits);
   const money = { mainDecisions: 0, heldUncastable: 0, corpTurns: 0, brokeTurns: 0, stayedBroke: 0, spendThenStuck: 0 };
   let lastBroke = false;
+  // Placers (part 1b): each real play or use of a card that places counters (countersOneUsePlaces), who took the click,
+  // the installed agenda whose counters rose by the next main decision, and whether the Corp scored it by its next turn
+  const placers: Record<string, { played: number; by: Record<string, number>; onAgenda: number; scoredNext: number }> = {};
+  let placing: { title: string; turn: number; counters: Map<string, number> } | null = null;
+  const watch: { title: string; id: string; turn: number }[] = [];
+  const agendaCounters = (st: GameState) => new Map(Object.values(st.corp.servers).flatMap(v => v.root).filter(c => typeOf(c) === 'agenda').map(c => [c.instanceId, c.advancementCounters] as const));
   // The Corp turn under way: econ ops castable at its start, and whether it spent credits on a non-econ play
   let turn: { n: number; castable: Set<string>; spentOther: boolean } | null = null;
   const closeTurn = (st: GameState) => {
@@ -148,6 +157,23 @@ for (let i = 0; i < deals.length; i++) {
         }
       }
       if (turn && s.activePlayer !== 'corp') closeTurn(s);
+      if (main && placing) {
+        const now = agendaCounters(s);
+        const id = [...now].find(([k, n]) => n > (placing!.counters.get(k) ?? 0))?.[0];
+        // Scored at once (Big Deal, an agenda finished by its counters): on the agenda and scored
+        const scored = [...placing.counters.keys()].some(k => s.corp.scoreArea.some(c => c.instanceId === k));
+        if (id || scored) placers[placing.title].onAgenda++;
+        if (scored) placers[placing.title].scoredNext++;
+        else if (id) watch.push({ title: placing.title, id, turn: placing.turn });
+        placing = null;
+      }
+      for (let w = watch.length - 1; w >= 0; w--) {
+        const x = watch[w];
+        if (s.corp.scoreArea.some(c => c.instanceId === x.id)) {
+          placers[x.title].scoredNext++;
+          watch.splice(w, 1);
+        } else if (s.turnNumber > x.turn + 1) watch.splice(w, 1);
+      }
       if (main) {
         money.mainDecisions++;
         if (uncastable(s).length) money.heldUncastable++;
@@ -166,6 +192,16 @@ for (let i = 0; i < deals.length; i++) {
       }
       const after = gr.state;
       const pick = gr.last;
+      const placerId = main && (pick?.type === 'PLAY_OPERATION_OR_EVENT' || pick?.type === 'USE_ABILITY') ? pick.cardInstanceId : undefined;
+      const placerCard = placerId ? [...s.corp.hq, ...installed(s)].find(c => c.instanceId === placerId) : undefined;
+      if (placerCard && typeOf(placerCard) !== 'agenda' && countersOneUsePlaces(placerCard.cardCode, s) > 0) {
+        const title = cardDef(placerCard).title;
+        const p = (placers[title] ??= { played: 0, by: {}, onAgenda: 0, scoredNext: 0 });
+        p.played++;
+        const who = step === 'lookahead' && !cands ? `memory:${memFrom ?? '?'}` : (step ?? 'other');
+        p.by[who] = (p.by[who] ?? 0) + 1;
+        placing = { title, turn: s.turnNumber, counters: agendaCounters(s) };
+      }
       // A credit spent on anything but an econ operation's own play (installs, rezzes, advances, other operations, abilities)
       if (turn && after.corp.credits < s.corp.credits) {
         const id = pick && 'cardInstanceId' in pick ? (pick.cardInstanceId as string | undefined) : undefined;
@@ -279,7 +315,7 @@ for (let i = 0; i < deals.length; i++) {
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
   closeTurn(gr.state);
-  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, lines: { ...diag.scoreInTwo }, rows, boards };
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, lines: { ...diag.scoreInTwo }, placers, rows, boards };
   const line = JSON.stringify(rec);
   console.log(line);
   if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);
