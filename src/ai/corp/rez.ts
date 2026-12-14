@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { accessTrap, asRezzed, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
-import { deckCount, rezzedWorth, runTimed } from '../effectValues';
+import { deckCount, rezzedWorth, rootSlot, runTimed } from '../effectValues';
 import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf, turnStartPlacesOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
@@ -217,7 +217,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
     } else if (def.type_code === 'upgrade') {
       // Upgrades: by what they do here (model), up to the 2 an upgrade gives up against ice;
       // one that does nothing in a run waits for the Corp's turn, keeping the money for ice
-      const [remote, central] = upgradeValue(card.cardCode, state);
+      const [remote, central] = upgradeValue(card.cardCode, state, rootSlot(state, card));
       score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
       score = 3; // Spin Doctor (Jeff's rule): the Runner came anyway, so the same 2 cards cost it a run

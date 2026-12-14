@@ -2,7 +2,7 @@ import { CardInstance, GameState } from '../core';
 import { payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectAt, effectsOn, runnerEffect } from './effectValues';
 import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
-import { CARD_VALUES } from './cards';
+import { CARD_VALUES, type RootSlot } from './cards';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -40,22 +40,22 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  * (CorpEffect.upgrade). Without it (a card in HQ or R&D, a hidden card's odds): the bare risk and the formula's keep.
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>
-  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced), at?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.central);
+  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced, at?.slot), at?.slot?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.slot?.server);
 /**
- * Where a root card sits, as its worth reads it: ice in front of its server, and a central (HQ, R&D, Archives) or a
- * remote (effectValues.ts rootCentral: undefined for an upgrade that moves itself).
+ * Where a root card sits, as its worth reads it: ice in front of its server, and its server's slot (effectValues.ts
+ * rootSlot: central or remote, the runs made there and an access there; undefined for an upgrade that moves itself).
  */
 export interface RootPlace {
   iced: boolean;
-  central: boolean | undefined;
+  slot: RootSlot | undefined;
 }
 /** A card's worth from what it does (effectValues.ts). */
-const effect = (state: GameState, code: string, rezzed = false, iced = false) => (effectsOn() ? corpEffect(state, code, rezzed, iced) : undefined);
+const effect = (state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot) => (effectsOn() ? corpEffect(state, code, rezzed, iced, slot) : undefined);
 /** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
 export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_VALUES[code]?.econ !== undefined;
-/** An upgrade's worth in a scoring remote and on HQ or R&D. */
-export const upgradeValue = (code: string, state?: GameState): [number, number] => {
-  const fx = state ? effect(state, code)?.upgrade : undefined;
+/** An upgrade's worth in a scoring remote and on HQ or R&D; at `slot` (an installed one, effectValues.ts rootSlot) both read that server. */
+export const upgradeValue = (code: string, state?: GameState, slot?: RootSlot): [number, number] => {
+  const fx = state ? effect(state, code, false, false, slot)?.upgrade : undefined;
   const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [1, 0.5]; // never reached in the pool (learned round 1 proof 7: 0 reads in 690 games; part 0 rows 18/19 deleted)
   logValue('cardBeforeInstall', 'upgradeValue', state, pair[0], code, pair[1]);
   return pair;

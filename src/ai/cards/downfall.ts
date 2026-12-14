@@ -1,7 +1,7 @@
-import { cardDef, type CardInstance, type GameState } from '../../core';
+import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn } from '../effectValues';
+import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, rootRunShare } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -19,20 +19,6 @@ const stings = (area: { cardCode: string }[]): number => area.filter(c => c.card
 const ICE_MET = 0.3;
 /** Share of turns an install or once-a-turn trigger comes up (a rough guess, new-set rule). */
 const SOME_TURNS = 0.5;
-
-/** The share of the Runner's runs on the server whose root holds `card`: 0 there with nothing else to protect. */
-function runShareOf(state: GameState, card: CardInstance): number {
-  const servers = Object.values(state.corp.servers);
-  const server = servers.find(s => s.root.some(c => c.instanceId === card.instanceId));
-  if (!server) return 0;
-  if (server.id === 'hq') return PACE.hqShare;
-  if (server.id === 'rd') return PACE.rdShare;
-  const guarded = (root: CardInstance[]) => root.some(c => c.instanceId !== card.instanceId);
-  if (server.id === 'archives') return state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 || guarded(server.root) ? PACE.archivesShare : 0;
-  if (!guarded(server.root)) return 0;
-  return PACE.remoteShare / servers.filter(s => s.isRemote && s.root.length > 0).length;
-}
-
 
 /** Khusyuk's X (its text): the installed Runner cards sharing a printed install cost above 0, up to 6; the cost with most. */
 function khusyukCost(state: GameState): { cost: number; x: number } {
@@ -235,16 +221,17 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26038': {
     synergy: { gives: { denial: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1] },
-    corp: (_state, _code, { cost }) => {
-      // A counter makes each run on its server cost a click and a credit more until the Corp's next turn
+    corp: (_state, _code, { cost, slot }) => {
+      // A counter makes each run on its server cost a click and a credit more until the Corp's next turn: on the runs its
+      // server draws (slot.share), else a remote's and the mean of HQ's and R&D's
       const tax = PACE.runs * (clickRate() + 1);
-      const remote = Math.max(0.3, PACE.remoteShare * tax - clickRate() - cost);
-      const central = Math.max(0.3, (PACE.hqShare + PACE.rdShare) * 0.5 * tax - clickRate() - cost);
+      const remote = Math.max(0.3, (slot?.share ?? PACE.remoteShare) * tax - clickRate() - cost);
+      const central = Math.max(0.3, (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * tax - clickRate() - cost);
       return { keep: remote, upgrade: [remote, central] };
     },
     // A click and a credit on each Runner run here before the Corp's next turn: the runs that server draws (the measured
     // shares; a remote's split over the remotes with a card to protect), none with nothing else in its root
-    counters: { power: (state, card) => PACE.runs * runShareOf(state, card) * (clickRate() + 1) },
+    counters: { power: (state, card) => PACE.runs * rootRunShare(state, card) * (clickRate() + 1) },
   },
   // Hyoubu Institute: Absolute Clarity (a credit on the first reveal each turn; [click]: reveal a grip or stack card)
   '26039': { synergy: { gives: { econ: 0.5 } } },
