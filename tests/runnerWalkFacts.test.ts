@@ -238,6 +238,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // Learned round 1 part 7 (pin-gate triage V #70): the golden values re-recorded under the Runner's shipped round 1 table
   // (82 of 127 move; recorded at beta e1efe7e on round 0). Learned round 2 (triage V): re-recorded under the Runner's round 2
   // table (63 of 127 move). Zone odds (hiddenPool.ts zoneAgendas): re-recorded with HQ and R&D read by the count (38 of 127)
+  // Support build 2 (ledger class 2): Humanoid Resources' formula reads the owner's trash risk instead of its own 0.9, so the
+  // Runner's worth of an unseen HR server falls (4 of 127: bug-report-2-turn17 and humanoid-resources-idle remote-7/8)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
