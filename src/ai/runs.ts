@@ -52,6 +52,15 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   const met = enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
   return runFactsOf(ice.cardCode)?.damageByGripType ? typedDamage(met, gripTypeMost(state)) : met;
 }
+/**
+ * This ice as it will be once rezzed: the one place an unrezzed ice is read as rezzed (the Corp's rez and its ice worth,
+ * the walk's rez sets, the Runner's known unrezzed ice). A rezzed ice is itself; `counters` reads it at that many hosted
+ * advancement counters instead of its own (an advance asked about ahead).
+ */
+export function asRezzed(_state: GameState, ice: CardInstance, counters?: number): CardInstance {
+  if (ice.isRezzed && counters === undefined) return ice;
+  return { ...ice, isRezzed: true, ...(counters !== undefined ? { advancementCounters: counters } : {}) };
+}
 const NET_DAMAGE = /^Do (\d+) net damage\.$/;
 /**
  * RunFacts.damageByGripType (Saisentan): each "Do N net damage" does up to N more, one for each card of the chosen type it
