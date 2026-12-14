@@ -23,6 +23,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { installDiagnostics } from '../../src/ai/diagnostics';
 import { applyPlanOff } from '../../src/ai/synergy';
+import { cardSynergy } from '../../src/ai/synergyTags';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { readArgs } from '../untangle/trees';
@@ -91,6 +92,19 @@ for (let i = 0; i < deals.length; i++) {
   const gr = new GameRunner(createInitialGameState(deckGameSetup(deal.seed, deckOf(deal.corp), deckOf(deal.runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   let corpMs = 0, corpSteps = 0, lookaheads = 0, tollAgendas = 0, crashed: string | null = null;
   let turnSeen = '';
+  // Money (Jeff 12-14, moneyStep on/off): econ operations (the econ tag, as Q6's moneyPick reads it) held but not castable
+  const econOps = (st: GameState) => st.corp.hq.filter(c => typeOf(c) === 'operation' && (cardSynergy(cardDef(c)).gives?.econ ?? 0) > 0);
+  const uncastable = (st: GameState) => econOps(st).filter(c => (cardDef(c).cost ?? 0) > st.corp.credits);
+  const money = { mainDecisions: 0, heldUncastable: 0, corpTurns: 0, brokeTurns: 0, stayedBroke: 0, spendThenStuck: 0 };
+  let lastBroke = false;
+  // The Corp turn under way: econ ops castable at its start, and whether it spent credits on a non-econ play
+  let turn: { n: number; castable: Set<string>; spentOther: boolean } | null = null;
+  const closeTurn = (st: GameState) => {
+    if (!turn) return;
+    const stuck = uncastable(st).some(c => turn!.castable.has(c.instanceId));
+    if (turn.spentOther && stuck) money.spendThenStuck++;
+    turn = null;
+  };
   try {
     for (let n = 0; n < 8000 && !gr.state.winner && gr.state.turnNumber <= 60; n++) {
       const s = gr.state;
@@ -98,6 +112,12 @@ for (let i = 0; i < deals.length; i++) {
       // Turns started with the card in HQ (operations) or installed (cards with abilities or advances), once a turn by title
       if (main && turnSeen !== `${s.turnNumber}`) {
         turnSeen = `${s.turnNumber}`;
+        money.corpTurns++;
+        const broke = s.corp.credits < 5;
+        if (broke) money.brokeTurns++;
+        if (broke && lastBroke) money.stayedBroke++;
+        lastBroke = broke;
+        turn = { n: s.turnNumber, castable: new Set(econOps(s).filter(c => (cardDef(c).cost ?? 0) <= s.corp.credits).map(c => c.instanceId)), spentOther: false };
         const titles = new Set<string>();
         for (const c of s.corp.hq) if (typeOf(c) === 'operation') titles.add(`play|${cardDef(c).title}`);
         for (const a of getLegalActions(s, 'corp')) {
@@ -108,6 +128,11 @@ for (let i = 0; i < deals.length; i++) {
           const [kind, title] = k.split('|') as [Kind, string];
           row(title, kind).turns++;
         }
+      }
+      if (turn && s.activePlayer !== 'corp') closeTurn(s);
+      if (main) {
+        money.mainDecisions++;
+        if (uncastable(s).length) money.heldUncastable++;
       }
       const legal = main ? getLegalActions(s, 'corp') : [];
       cands = null;
@@ -123,6 +148,12 @@ for (let i = 0; i < deals.length; i++) {
       }
       const after = gr.state;
       const pick = gr.last;
+      // A credit spent on anything but an econ operation's own play (installs, rezzes, advances, other operations, abilities)
+      if (turn && after.corp.credits < s.corp.credits) {
+        const id = pick && 'cardInstanceId' in pick ? (pick.cardInstanceId as string | undefined) : undefined;
+        const econPlay = pick?.type === 'PLAY_OPERATION_OR_EVENT' && econOps(s).some(c => c.instanceId === id);
+        if (!econPlay) turn.spentOther = true;
+      }
       // The Corp's own install over a root agenda or asset trashes it (rule 8.5.6a): counted under the trashed card
       if (pick?.type === 'INSTALL_CARD' && s.activePlayer === 'corp' && pick.targetServerId) {
         for (const c of s.corp.servers[pick.targetServerId]?.root ?? []) {
@@ -222,7 +253,8 @@ for (let i = 0; i < deals.length; i++) {
     const c = findCardAnywhere(gr.state, id);
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
-  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, planner: { ...tallies }, rows, boards };
+  closeTurn(gr.state);
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, rows, boards };
   const line = JSON.stringify(rec);
   console.log(line);
   if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);

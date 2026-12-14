@@ -51,21 +51,27 @@ const bb = {}, ab = {};
 const B = sumRows(base, bb), A = sumRows(arm, ab);
 const game = recs => {
   let ms = 0, steps = 0, wins = 0, look = 0, crashed = 0;
-  const planner = {};
+  const planner = {}, money = {};
   for (const k of keys) {
     const r = recs.get(k);
+    for (const [f, n] of Object.entries(r.money ?? {})) money[f] = (money[f] ?? 0) + n;
     for (const [f, n] of Object.entries(r.planner ?? {})) planner[f] = (planner[f] ?? 0) + n;
     ms += r.corpMs; steps += r.corpSteps; look += r.lookaheads; wins += r.winner === 'corp' ? 1 : 0; crashed += r.crashed ? 1 : 0;
   }
-  return { ms, steps, wins, look, crashed, planner };
+  return { ms, steps, wins, look, crashed, planner, money };
 };
 const gb = game(base), ga = game(arm);
 let flips = 0;
 for (const k of keys) if (base.get(k).winner !== arm.get(k).winner) flips++;
 console.log(`${keys.length} deals in both (base ${base.size}, arm ${arm.size}). Corp wins ${gb.wins} -> ${ga.wins}; winners changed ${flips}; crashed ${gb.crashed} / ${ga.crashed}.`);
 console.log(`Corp time ${(gb.ms / 1000).toFixed(0)} s -> ${(ga.ms / 1000).toFixed(0)} s (x${(ga.ms / gb.ms).toFixed(2)}); ms per Corp step ${(gb.ms / gb.steps).toFixed(0)} -> ${(ga.ms / ga.steps).toFixed(0)}; look-ahead decisions ${gb.look} -> ${ga.look}.`);
+if (gb.money.corpTurns || ga.money.corpTurns) {
+  const m = (g, f) => g.money[f] ?? 0;
+  const per = (g, f, d) => (m(g, d) ? (m(g, f) / m(g, d)).toFixed(3) : '-');
+  console.log(`Money (count.ts money): main decisions holding an econ op it cannot cast ${m(gb, 'heldUncastable')}/${m(gb, 'mainDecisions')} -> ${m(ga, 'heldUncastable')}/${m(ga, 'mainDecisions')} (${(m(gb, 'heldUncastable') / keys.length).toFixed(2)} -> ${(m(ga, 'heldUncastable') / keys.length).toFixed(2)} a game); Corp turns started below 5 credits ${m(gb, 'brokeTurns')}/${m(gb, 'corpTurns')} -> ${m(ga, 'brokeTurns')}/${m(ga, 'corpTurns')}, of them after a broke turn ${m(gb, 'stayedBroke')} -> ${m(ga, 'stayedBroke')}; spend-then-stuck turns ${m(gb, 'spendThenStuck')} -> ${m(ga, 'spendThenStuck')} (${per(gb, 'spendThenStuck', 'corpTurns')} -> ${per(ga, 'spendThenStuck', 'corpTurns')} a turn).`);
+}
 const pl = (g, f) => g.planner[f] ?? 0;
-console.log(`Planner decisions ${pl(gb, 'decisions')} -> ${pl(ga, 'decisions')}; support slot filled ${pl(gb, 'supportSlot')} -> ${pl(ga, 'supportSlot')}, won ${pl(gb, 'supportSlotWins')} -> ${pl(ga, 'supportSlotWins')}; capped ${pl(gb, 'capped')} -> ${pl(ga, 'capped')}.`);
+console.log(`Planner decisions ${pl(gb, 'decisions')} -> ${pl(ga, 'decisions')}; support slot filled ${pl(gb, 'supportSlot')} -> ${pl(ga, 'supportSlot')}, won ${pl(gb, 'supportSlotWins')} -> ${pl(ga, 'supportSlotWins')}; redecided ${pl(gb, 'supportRedecide')} -> ${pl(ga, 'supportRedecide')}; capped ${pl(gb, 'capped')} -> ${pl(ga, 'capped')}.`);
 console.log('');
 console.log('Operations (play), abilities (use), ice and asset advances (advance). Per cell: base -> arm.');
 console.log('legal = Corp main decisions it was legal at; behind = of those, the order filed it behind the credit click; offered = a first move of the search; played = taken.');
