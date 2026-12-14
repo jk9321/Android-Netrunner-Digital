@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
@@ -1699,18 +1699,15 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
   return { won: stealWins(state, taken), taken: taken - from, steps, purse: at, grip, flatlined, value: steps.reduce((n, x) => n + x.net, 0) };
 }
 
-/** Chance an unseen card in a remote's root is an agenda (Jeff's rule: higher the more the Corp has put into the server). */
-export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
+/** Chance an unseen card in a remote's root is an agenda: an advanced card unless it is a trap, else rootAgendaOdds (low in a remote with no ice). */
+export function remoteAgendaOdds(state: GameState, _server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
-  // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
+  // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds: the joint shape, and the measured bare-remote share)
+  return rootAgendaOdds(state, onePool(state, 'runner'), card);
 }
-
-/** Ice in front of it: the Corp guards agendas more than assets. */
-const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(P(K.iceBumpCap), base + (1 - base) * Math.min(P(K.iceBumpMax), P(K.iceBumpPerIce) * server.ice.length));
 
 /**
  * The R&D accesses priced card by card from what the Runner remembers (rules
@@ -1782,17 +1779,6 @@ export function bestOfRdWorth(state: GameState, seen: number): number {
   const any = rdWin(state, seen, zoneAgendaOdds(state).rd, 0, undefined, () => true);
   return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
-
-/**
- * Share of the deck's agenda odds a facedown card in an Archives with no ice keeps: low, since the Corp rarely
- * discards an agenda (a Corp flooded with agendas still discards one now and then).
- */
-const archivesChosenOdds = (): number => P(K.archivesChosenOdds);
-/**
- * The same with ice on Archives: the AI Corp discards the same way behind ice (the 57 included cards behind
- * ice, which the Runner still valued at the deck's full agenda odds); a human Corp may trust ice a little more.
- */
-const archivesChosenOddsIced = (): number => P(K.archivesChosenOddsIced);
 
 /** serverValue in credits. */
 /** Stands in for an agenda the Runner can't see: only other cards' additional costs to steal count (Magistrate Revontulet). */
@@ -2406,7 +2392,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
     // Facedown cards are ones the Corp chose to put there (discards,
     // Hansei Review); a Corp rarely chooses an agenda, with or without ice there
-    const chosen = state.corp.servers.archives.ice.length === 0 ? archivesChosenOdds() : archivesChosenOddsIced();
+    const chosen = archivesChosenShare(state);
     // A facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);

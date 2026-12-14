@@ -69,11 +69,11 @@ export function bareAssetRisk(state: GameState): number {
 }
 
 /**
- * Measured turns left: the turns each side
- * really had left in self-play by the higher score, 1,280 games over every deck (scripts/turns-left.ts, logged
- * docs/batch-logs/2026-11-05-turns-left-report.txt): 13.6 at 0 points, 11.6, 9.9, 8.6, 6.9, 4.9, 4.3 at 6.
+ * Measured turns left: the turns each side really had left (this one included) in self-play by the higher score, 900
+ * Standard-pool games (ai-script run 49150347767, scripts/odds-recount.ts, 2026-12-14): 11.6 at 0 points, 10.0, 7.9,
+ * 7.5, 5.3, 4.0, 3.8 at 6.
  */
-const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
+const MEASURED_TURNS_LEFT = [12, 10, 8, 8, 5, 4, 4];
 
 /** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
 export function turnsLeft(state: GameState): number {

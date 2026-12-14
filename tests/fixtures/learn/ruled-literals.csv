@@ -87,11 +87,6 @@ row,entry,file,line,text,name
 212,unknownIceCreditsBroke,src/ai/runs.ts,815,0.5,
 215,denyRemote,src/ai/runs.ts,1266,0.6,DENY.remote
 216,denyCentral,src/ai/runs.ts,1266,0.3,DENY.central
-218,iceBumpCap,src/ai/runs.ts,1364,0.9,
-219,iceBumpMax,src/ai/runs.ts,1364,0.45,
-220,iceBumpPerIce,src/ai/runs.ts,1364,0.15,
-221,archivesChosenOdds,src/ai/runs.ts,1428,0.05,ARCHIVES_CHOSEN_ODDS
-222,archivesChosenOddsIced,src/ai/runs.ts,1433,0.1,ARCHIVES_CHOSEN_ODDS_ICED
 224,archivesUnseenCap,src/ai/runs.ts,2049,3,
 225,archivesUnseenCap,src/ai/runs.ts,2050,3,
 228,weakIce,src/ai/runs.ts,2519,2,WEAK_ICE
@@ -102,10 +97,7 @@ row,entry,file,line,text,name
 254,blockedPass,src/ai/effectValues.ts,137,0.1,BLOCKED_PASS
 255,tankedPass,src/ai/effectValues.ts,139,0.85,TANKED_PASS
 256,tankShare,src/ai/effectValues.ts,151,0.5,
-257,unrezzedPassRich,src/ai/effectValues.ts,155,0.55,UNREZZED_PASS.rich
-258,unrezzedPassBroke,src/ai/effectValues.ts,155,0.9,UNREZZED_PASS.broke
 259,unknownIceRichAt,src/ai/effectValues.ts,200,3,
-260,passTrim,src/ai/effectValues.ts,206,0.95,
 261,stealRun,src/ai/effectValues.ts,224,0.45,STEAL.run
 266,flatlineLands,src/ai/effectValues.ts,475,0.5,FLATLINE_LANDS
 267,flatlinePresence,src/ai/effectValues.ts,481,4,

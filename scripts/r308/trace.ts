@@ -18,11 +18,9 @@ import type { Agent } from '../../src/ai/agent';
 import { GameRunner } from '../../src/ai/playout';
 import { agendaOdds } from '../../src/ai/effectValues';
 import { hqAgendaOdds, remoteAgendaOdds } from '../../src/ai/runs';
-import { onePool, poolAgendas, rootAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
+import { archivesChosenShare, onePool, poolAgendas, rootAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
 import { sideCards } from '../../src/ai/valueModel';
 import { installDiagnostics } from '../../src/ai/diagnostics';
-import { P } from '../../src/ai/pricing';
-import { K } from '../../src/ai/params';
 
 const isAg = (code: string) => getCardDefinition(code).type_code === 'agenda';
 const lnC = (n: number, k: number) => { let s = 0; for (let i = 0; i < k; i++) s += Math.log(n - i) - Math.log(i + 1); return s; };
@@ -65,7 +63,7 @@ export function board(state: GameState) {
   const eHidden = Math.max(0, eOut - aMin);
   const eRoots = roots.reduce((n, r) => n + remoteAgendaOdds(state, r.s, r.c, 0), 0);
   const eRootsBase = roots.reduce((n, r) => n + (r.c.advancementCounters > 0 ? 1 : rootAgendaOdds(state, pool, r.c)), 0);
-  const chosen = state.corp.servers.archives.ice.length === 0 ? P(K.archivesChosenOdds) : P(K.archivesChosenOddsIced);
+  const chosen = archivesChosenShare(state);
   const eArch = archUnseen * odds * chosen;
   const eHq = hqUnseen > 0 ? Math.min(hqUnseen, Math.max(0, eHidden - eRoots - eArch)) : 0;
   const eHqBase = hqUnseen > 0 ? Math.min(hqUnseen, Math.max(0, eHidden - eRootsBase - eArch)) : 0;
