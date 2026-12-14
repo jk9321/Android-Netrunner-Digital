@@ -198,8 +198,10 @@ const tagUnless = (f: SubFacts, n: number) => f.unless?.credits === n && !f.when
 const TRASH_ZONE: Partial<Record<Effect<'trashInstalled'>['what'], 'programs' | 'resources' | 'hardware'>> = { program: 'programs', resource: 'resources', hardware: 'hardware', resourceOrHardware: 'resources', nonBreakerProgram: 'programs' };
 /** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
 const install = (): number => P(K.subInstall);
-// The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs
-const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 card from archives or hq, ignoring all costs', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance']);
+// The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs.
+// Akhet's "place 1 advancement counter on an installed card" is here too, so the walk's label for that part (walkWorth
+// labelPrice) and row gainAdvance price it alike
+const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 card from archives or hq, ignoring all costs', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance', 'place 1 advancement counter on an installed card']);
 const DRAWS = new Set(['draw 1 card', 'you may draw 1 card', 'you may add 1 card from archives to hq']);
 /**
  * HQ and the grip as `facts` resolves on `host` (endRunIfHqBigger's row): its subroutines before it all fire, so the Corp's
