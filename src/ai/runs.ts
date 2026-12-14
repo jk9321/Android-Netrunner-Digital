@@ -1699,15 +1699,18 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
   return { won: stealWins(state, taken), taken: taken - from, steps, purse: at, grip, flatlined, value: steps.reduce((n, x) => n + x.net, 0) };
 }
 
-/** Chance an unseen card in a remote's root is an agenda: an advanced card unless it is a trap, else rootAgendaOdds (low in a remote with no ice). */
-export function remoteAgendaOdds(state: GameState, _server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
+/** Chance an unseen card in a remote's root is an agenda (Jeff's rule: higher the more the Corp has put into the server). */
+export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
-  // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds: the joint shape, and the measured bare-remote share)
-  return rootAgendaOdds(state, onePool(state, 'runner'), card);
+  // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
+  return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
 }
+
+/** Ice in front of it: the Corp guards agendas more than assets. */
+const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(P(K.iceBumpCap), base + (1 - base) * Math.min(P(K.iceBumpMax), P(K.iceBumpPerIce) * server.ice.length));
 
 /**
  * The R&D accesses priced card by card from what the Runner remembers (rules

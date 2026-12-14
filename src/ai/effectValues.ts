@@ -28,14 +28,14 @@ import { K } from './params';
 
 /**
  * How often things happen, per Runner turn, in self-play. Measured averages,
- * not guesses (Jeff's rule): runs, shares, success, breaches, trashes and program installs from scripts/odds-recount.ts
- * (2026-12-14); agenda events, rezzes, ice in hand and draws from older counts (scripts/pace.ts, the behaviour logs).
+ * not guesses (Jeff's rule): runs, shares, success, breaches, trashes and program installs from scripts/odds-recount.ts;
+ * agenda events, rezzes, ice in hand and draws from older counts (scripts/pace.ts, the behaviour logs).
  * Re-measure after every Corp or Runner AI change.
  */
 export const PACE = {
   /**
    * Runs a turn and the share of them on HQ, R&D, Archives and a remote: 14,527 runs in 10,957 Runner turns of 900
-   * Standard-pool self-play games (ai-script run 49150347767, scripts/odds-recount.ts, 2026-12-14;
+   * Standard-pool self-play games (scripts/odds-recount.ts;
    * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md). A Conduit run counts at rdShare (Conduit's own share
    * was too rare to count, and was never above rdShare).
    */
@@ -149,7 +149,7 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
 }
 
 /**
- * Measured pass rates per ice approach (900 Standard-pool self-play games, ai-script run 49150347767, scripts/odds-recount.ts;
+ * Measured pass rates per ice approach (900 Standard-pool self-play games, scripts/odds-recount.ts;
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md): `passed` for rezzed ice the Runner can pay for (96.7% of
  * 3,350) and for unrezzed ice when the Corp is broke, under unknownIceRichAt credits (93.2% of 1,252: it rezzed 8.9%);
  * `unrezzedRich` for unrezzed ice when the Corp has the credits (65.3% of 4,424: it rezzed 58.5%, which then held 59%).

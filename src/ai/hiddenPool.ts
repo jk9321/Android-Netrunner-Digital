@@ -205,16 +205,8 @@ function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f
 }
 
 /**
- * How often a facedown card in a remote with no ice is an agenda, against the pool's type share: measured 3.3% of 2,901
- * such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (ai-script run 49150347767,
- * scripts/odds-recount.ts, /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md); Jeff's own Corp games: 0 of 35.
- * Behind ice the pool share matched the count (1 ice 36.8% for 37.3% real, 2 ice 35.5% for 38.5%), so ice adds nothing.
- */
-export const BARE_REMOTE_AGENDA_SHARE = 0.09;
-
-/**
  * The share of the pool's agenda odds a facedown Archives card keeps (the Corp chose to discard it, so rarely an agenda):
- * open Archives and Archives behind ice. Measured in the same count (run 49150347767): open 1.0% agendas of 23,411
+ * open Archives and Archives behind ice. Measured in the odds re-count (scripts/odds-recount.ts): open 1.0% agendas of 23,411
  * card-turns, where pool odds x 0.05 forecast 1.0%; iced 5.7% of 1,025, where x 0.10 forecast 2.0% (so 0.28).
  */
 export const ARCHIVES_CHOSEN_SHARE = { open: 0.05, iced: 0.28 };
@@ -224,8 +216,7 @@ export const archivesChosenShare = (state: GameState): number => (state.corp.ser
 
 /**
  * A facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool (k facedown cards of one
- * root share its one agenda or asset, 4.6.6e; runnerRootKinds: none where the root allows only an upgrade, 3.6.1, 3.2.1, 3.3.1),
- * times BARE_REMOTE_AGENDA_SHARE in a remote with no ice (a Corp does not leave an agenda open to a free run).
+ * root share its one agenda or asset, 4.6.6e; runnerRootKinds: none where the root allows only an upgrade, 3.6.1, 3.2.1, 3.3.1).
  */
 export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstance): number {
   const fact = runnerRootKinds(state, card);
@@ -234,8 +225,7 @@ export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstan
   const agendas = kinds.filter(t => t === 'agenda').length;
   const k = 1 + (fact?.joint.length ?? 0);
   const share = kinds.filter(t => t === 'upgrade').length + k * kinds.filter(t => t === 'agenda' || t === 'asset').length;
-  const bare = Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
-  return share > 0 ? (agendas / share) * (bare ? BARE_REMOTE_AGENDA_SHARE : 1) : 0;
+  return share > 0 ? agendas / share : 0;
 }
 
 /** What a facedown installed root card could be: the agenda share of the pool's root kinds, those agendas' typical cost and points, and the rest's mean `keep`. */
