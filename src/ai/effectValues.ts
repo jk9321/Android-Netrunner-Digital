@@ -132,7 +132,7 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
  * Shares of run outcomes (guesses), entries: lockdown, the share of a server's openness left each turn as the Corp adds
  * ice (about one ice in ten turns per server); blockedPass, a rezzed ice the rig can't afford to get past (the run mostly
  * ends there); tankedPass, rezzed ice the Runner walks through, taking its subroutines (it has none that end the run, or
- * it breaks those); passTrim, rezzed ice the rig pays to break.
+ * it breaks those). Rezzed ice the rig pays to break passes at the measured ICE_PASS.passed below.
  */
 /**
  * The Runner tanks an ice's subroutines on the way to an agenda when it can pay to break the ones
@@ -153,6 +153,8 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md): `passed` for rezzed ice the Runner can pay for (96.7% of
  * 3,350) and for unrezzed ice when the Corp is broke, under unknownIceRichAt credits (93.2% of 1,252: it rezzed 8.9%);
  * `unrezzedRich` for unrezzed ice when the Corp has the credits (65.3% of 4,424: it rezzed 58.5%, which then held 59%).
+ * The first two are pooled into one `passed` (3.5 points apart): the keep tests measured the pooled price, and splitting
+ * them is a price change of its own.
  */
 export const ICE_PASS = { passed: 0.95, unrezzedRich: 0.65 };
 

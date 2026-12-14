@@ -196,6 +196,9 @@ describe('R-261b item 7b: Nanisivik Grid on the approach, as the Runner can know
     };
     const withGrid = worth(board(false, [false, false, false]), 'remote1') - worth(board(false, []), 'remote1');
     expect(Math.abs(withGrid - (noGrid([false, false, false]) - noGrid([])))).toBeLessThan(0.02);
+    // and the tolerance is far below the move a rezzed grid makes on the same board, so the guard can fail
+    const rezzedMove = worth(board(true, []), 'remote1') - worth(board(true, [false, false, false]), 'remote1');
+    expect(rezzedMove - (noGrid([]) - noGrid([false, false, false]))).toBeGreaterThan(10 * 0.02);
   });
 
   it('guard: the same answer whether the facedown card is an End the run ice or not (the Runner cannot see which)', () => {

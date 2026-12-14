@@ -12,8 +12,10 @@ import { CardInstance, GameState, getCardDefinition } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { bareLiveThreat, remoteAgendaOdds } from '../src/ai/runs';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
+import { knownIncome } from '../src/ai/nextTurnMoney';
 
 const PALISADE = '30072';
+const PUBLIC_HEALTH_PORTAL = '26042';
 const isAsset = (c: CardInstance) => getCardDefinition(c.cardCode).type_code === 'asset';
 
 /** Three assets taken from R&D, facedown and unadvanced, each alone in a remote (iced or not), on the Runner's turn. */
@@ -49,12 +51,29 @@ describe('the bare-remote share is the belief (R1)', () => {
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0)).toBe(rootAgendaOdds(s, p, firstRoot(s)));
   });
 
-  it('one it could not reaches the belief: a broke Corp with no fast advance in its pool', () => {
+  it('one it could not reaches the belief: a broke Corp (Seamless Launch in its pool costs the credit an advance needs)', () => {
     const s = assetsOut(1, false);
     s.corp.credits = 0;
     const p = onePool(s, 'runner');
     expect(bareLiveThreat(s, p)).toBe(false);
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0)).toBeCloseTo(rootAgendaOdds(s, p, firstRoot(s)) * BARE_REMOTE_AGENDA_SHARE, 12);
+  });
+
+  it('the threat counts the Corp\'s turn-start income: a broke Corp with a rezzed Public Health Portal can score next turn', () => {
+    const broke = assetsOut(1, false);
+    broke.corp.credits = 0;
+    expect(bareLiveThreat(broke, onePool(broke, 'runner'))).toBe(false);
+    const s = structuredClone(broke);
+    const portal = { ...firstRoot(s), instanceId: 'inst-portal', cardCode: PUBLIC_HEALTH_PORTAL, isRezzed: true };
+    s.corp.servers['remote-4'] = { id: 'remote-4', name: 'Server 4', isRemote: true, ice: [], root: [portal] };
+    expect(knownIncome(s)).toBe(2);
+    expect(bareLiveThreat(s, onePool(s, 'runner'))).toBe(true);
+  });
+
+  it('the threat pays Seamless Launch first and trades clicks for credits: 1 credit is a threat, 0 is not', () => {
+    const s = assetsOut(1, false);
+    s.corp.credits = 1;
+    expect(bareLiveThreat(s, onePool(s, 'runner'))).toBe(true);
   });
 
   it('an advanced bare card and an iced card are priced as before', () => {

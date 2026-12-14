@@ -5,8 +5,7 @@ import { CardInstance, GameAction, GameState, activePrompt, executeAction, getLe
 import { revealInHand } from '../src/core/engine/helpers';
 import { HeuristicCorpAI } from '../src/ai';
 import { rezCandidates } from '../src/ai/playout';
-import { asSide, plan, pricing, withParams, withPricing } from '../src/ai/pricing';
-import { ROUND_0_TABLE } from '../src/ai/params';
+import { asSide, plan, pricing, withPricing } from '../src/ai/pricing';
 import { clearHandCaches, inDecision } from '../src/ai/handValues';
 import { decideRez } from '../src/ai/corp/rez';
 import { corpSeenGrip } from '../src/ai/oracle';
@@ -162,6 +161,16 @@ const REZ: [string, () => GameState][] = [
       return s;
     },
   ],
+  // Under the re-counted run pace the witness moves to the Runner 3 credits more: the real grip rezzes inst-49, the view
+  // passes (under the shipped tables)
+  [
+    '(d) deal 1841 #87, the Runner 3 credits more',
+    () => {
+      const s = read('honest-corp-rez-1841-87.json');
+      s.runner.credits += 3;
+      return s;
+    },
+  ],
 ];
 const MONEY: [string, () => GameState][] = [['(e) the money step with plays that draw (deal 1001 T10)', drawPlays]];
 
@@ -285,13 +294,11 @@ describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)
       };
       const view = on(honest(() => planner.corpDecisionView(s)));
       expect(answer(s), name).toBe(view);
-      // The witness that the view decides: under the shipped Corp table no fixture's view and real-state answers differ, so
-      // it is read with round-0's table in every role, where deal 1841 #87 rezzes on the real state and passes on the view
-      if (withParams(ROUND_0_TABLE, () => on(s) !== on(honest(() => planner.corpDecisionView(s))))) differs++;
+      // The witness that the view decides: a fixture whose view and real-state answers differ under the shipped tables
+      // (deal 1841 #87 with the Runner 3 credits more: rez on the real state, pass on the view)
+      if (on(s) !== on(honest(() => planner.corpDecisionView(s)))) differs++;
     }
-    // Under the re-counted run pace no fixture's view and real-state answers differ, even with round-0's table: the witness
-    // is lost until a new rez board is found where they do (the first assertion, the agent answers on the view, stands)
-    expect(differs).toBe(0);
+    expect(differs).toBeGreaterThan(0);
   }, 600_000);
 
   // Fix 4 (red team: decideRez never set its context): the deciding Corp's rez runs under its own decision's context

@@ -11,7 +11,7 @@ import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPositi
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
-import { allottedClicks } from './nextTurnMoney';
+import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
@@ -1719,11 +1719,12 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
 }
 
 /**
- * Whether the Corp could score an agenda from an unadvanced card on its next turn: its next turn's clicks, as many
- * advances as its credits pay, or one of them spent on the operation in the Runner's unseen pool that places the most
- * counters (Seamless Launch: 2), reach the lowest printed advancement requirement among the pool's agendas.
- * Named approximations: the credits are today's (no turn income), the requirement is the printed one, and the
- * operation's own cost is not taken off (an upper bound: a threat is never missed). A function of the board alone.
+ * Whether the Corp could score an agenda from an unadvanced card on its next turn: its next turn's clicks (nextClicks,
+ * bonus clicks included), as many advances as its credits pay (today's credits plus its known turn-start income), a click
+ * for a credit where credits run short (5.2.6a, f: floor((clicks + credits) / 2) advances), or one click spent on the
+ * operation in the Runner's unseen pool that places counters (Seamless Launch: 2, its printed cost paid first), reach the
+ * lowest printed advancement requirement among the pool's agendas. The requirement is the printed one and the
+ * operation's own play conditions are not read, so it errs toward a threat. A function of the board alone.
  */
 export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
   return memo(state, 'bareLiveThreat', () => liveThreat(state, p));
@@ -1731,10 +1732,17 @@ export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
 function liveThreat(state: GameState, p: HiddenPool): boolean {
   const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
   if (!needs.length) return false;
-  const clicks = allottedClicks(state, 'corp');
-  const credits = state.corp.credits;
-  const fast = Math.max(0, ...p.codes.filter(code => getCardDefinition(code).type_code === 'operation').map(code => countersOneUsePlaces(code, state)));
-  const reach = Math.max(Math.min(clicks, credits), fast > 1 ? Math.min(clicks - 1, credits) + fast : 0);
+  const clicks = nextClicks(state);
+  const credits = state.corp.credits + knownIncome(state);
+  // Advances from c clicks and cr credits, a click for a credit where credits run short; -1 where cr cannot be paid at all
+  const advances = (c: number, cr: number) => (c + cr < 0 ? -1 : Math.max(0, Math.min(c, Math.floor((c + cr) / 2))));
+  let reach = advances(clicks, credits);
+  for (const code of p.codes) {
+    const def = getCardDefinition(code);
+    const places = def.type_code === 'operation' ? countersOneUsePlaces(code, state) : 0;
+    const rest = places > 1 && clicks > 0 ? advances(clicks - 1, credits - (def.cost ?? 0)) : -1;
+    if (rest >= 0) reach = Math.max(reach, rest + places);
+  }
   return reach >= Math.min(...needs);
 }
 
