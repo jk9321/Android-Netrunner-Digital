@@ -16,6 +16,7 @@ import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardC
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
+import { allottedClicks } from './nextTurnMoney';
 import { CARDS } from './cards';
 import { K } from './params';
 
@@ -247,7 +248,7 @@ export function agendaWorth(
 
 /**
  * The Runner turns an agenda waits before the Corp has the clicks (and the credits, a click each short)
- * to finish it: on the Runner's turn it is exposed now, then the Corp's next turn has 3 clicks.
+ * to finish it: on the Runner's turn it is exposed now, then each Corp turn has its allotted clicks.
  */
 function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budget: { clicks: number; credits: number }): number {
   const short = Math.max(0, need - budget.credits);
@@ -255,12 +256,14 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
 }
 
 /**
- * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (3 a
- * later turn, rule 5.6.1a): on the Corp's turn none if this turn's clicks cover them; on the Runner's turn the one under
- * way first. One statement for an agenda's wait (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
+ * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (its
+ * allotted clicks a later turn, rule 5.6.1a; allottedClicks, the one-turn bonus left out): on the Corp's turn none if
+ * this turn's clicks cover them; on the Runner's turn the one under way first. One statement for an agenda's wait
+ * (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
  */
 function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
-  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / 3) : 1 + Math.ceil(Math.max(0, clicks - 3) / 3);
+  const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
+  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
 }
 
 /**
@@ -292,17 +295,17 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
  * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
  * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
- * turn while it has a click left. Owner of an agenda lost to an HQ access (registry).
+ * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
   const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
-  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: charged while the
-  // Runner has a click left to run with (rule 1.11.2), not by the clicks' share, so a branch that costs the Runner clicks
-  // (a paid bypass) is not read as fewer runs on an HQ it has just opened
-  const turnLeft = state.activePlayer === 'runner' && state.runner.clicks <= 0 ? 0 : 1;
+  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
+  // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
+  // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
   return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
 }
 
