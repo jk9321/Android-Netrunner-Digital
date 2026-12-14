@@ -231,6 +231,8 @@ const NEWER_LABELS = new Set([
   'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).',
   'Trace[4]. If successful, trash 1 installed program.',
   'Trace[3]. If successful, trash 1 installed piece of hardware.',
+  // PF3 (R-277): the tags row prices the tags the label gives (Cloud Eater's 2), where the code replaced read 1
+  'Give the Runner 2 tags.',
 ]);
 
 describe('planner speed 3+4: same values as the code replaced', () => {

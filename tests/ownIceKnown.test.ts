@@ -68,7 +68,9 @@ describe('the Corp prices its own unrezzed ice as it knows it (plan.ownIceKnown,
     // model's (it ran this remote for sure: steal > 0.95 before). The pass odds carry the fix: the rig gets in for sure
     expect(odds(true, s, 'remote-2').success).toBeGreaterThan(0.95);
     expect(odds(true, s, 'remote-2').steal).toBeCloseTo(P(K.stealRun) * odds(true, s, 'remote-2').success);
-    expect(odds(false, s, 'remote-2').steal).toBeLessThan(0.4 * P(K.stealRun));
+    // Without the plan the guess is the measured pass rate (effectValues.ts ICE_PASS), nearer the truth than the older
+    // guesses: still under half the sure steal
+    expect(odds(false, s, 'remote-2').steal).toBeLessThan(0.5 * P(K.stealRun));
   });
 
   it('report #41 turn 16: HQ’s three ice, the ones the budget covers priced as the real ice, keep the Runner out more', () => {
@@ -78,7 +80,9 @@ describe('the Corp prices its own unrezzed ice as it knows it (plan.ownIceKnown,
 
   it('report #39 turn 8: on 2 credits the unrezzed Tatu-Bola behind the rezzed Boto is passed', () => {
     const s = installed(39, 8, 'Sericulture Expansion', 'remote-1');
-    expect(odds(true, s, 'remote-1').success).toBeGreaterThan(odds(false, s, 'remote-1').success);
+    // The measured guess for a broke Corp's unrezzed ice is the rezzed-ice pass rate (ICE_PASS.passed), so knowing the ice
+    // can't be rezzed now reads the same as the guess, never less
+    expect(odds(true, s, 'remote-1').success).toBeGreaterThanOrEqual(odds(false, s, 'remote-1').success);
   });
 
   it('with no unrezzed ice nothing changes', () => {

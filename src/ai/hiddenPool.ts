@@ -2,8 +2,6 @@ import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
-import { P } from './pricing';
-import { K } from './params';
 import { corpSeenGrip } from './oracle';
 
 /**
@@ -154,11 +152,11 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). Which non-agendas the Corp revealed is not read: the Corp plays its ice and
  * operations and holds its agendas, so a type-blind spread (the pool's centralOdds) prices HQ like R&D and HQ low.
  * The hidden agendas out of R&D go to the facedown roots at their root odds (an advanced root counted 1) and to facedown
- * Archives at the Archives price (runs.ts archivesChosenOdds: the pool's odds times the learnable share); HQ takes the
+ * Archives at the Archives price (archivesChosenShare: the pool's odds times the measured share); HQ takes the
  * rest, within its unseen cards, count by count; R&D's unseen cards take the pool's agendas left. The zones sum to the
  * pool's agendas.
  * Named approximations: a search that pulls a card from R&D (8.7) and a shuffle of hidden HQ cards into R&D break the
- * random subset; the root odds read here are the pool's (no ice bump).
+ * random subset; the root odds read here are the belief's (rootAgendaBelief: the pool's, the bare share on a bare remote, no ice bump).
  */
 export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number } {
   const corp = state.corp;
@@ -179,8 +177,8 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const hqUnseen = Math.max(0, corp.hq.length - sure.length);
   const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
   const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
-  const inRoots = roots.reduce((n, c) => n + (c.advancementCounters > 0 ? 1 : rootAgendaOdds(state, p, c)), 0);
-  const inArchives = archives * pooled * (corp.servers.archives.ice.length === 0 ? P(K.archivesChosenOdds) : P(K.archivesChosenOddsIced));
+  const inRoots = roots.reduce((n, c) => n + (c.advancementCounters > 0 ? 1 : rootAgendaBelief(state, p, c)), 0);
+  const inArchives = archives * pooled * archivesChosenShare(state);
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
   const hq = drawnAgendas(deckLeft, agendasLeft, all - corp.rd.length - sure.length, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)));
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
@@ -205,6 +203,34 @@ function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f
   }
   return weight > 0 ? sum / weight : f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
 }
+
+/**
+ * The share of the pool's agenda odds a facedown Archives card keeps (the Corp chose to discard it, so rarely an agenda):
+ * open Archives and Archives behind ice. Measured in the odds re-count (scripts/odds-recount.ts): open 1.0% agendas of 23,411
+ * card-turns, where pool odds x 0.05 forecast 1.0%; iced 5.7% of 1,025, where x 0.10 forecast 2.0% (so 0.28).
+ */
+export const ARCHIVES_CHOSEN_SHARE = { open: 0.05, iced: 0.28 };
+
+/** archivesChosenShare for the board's Archives (iced or not). */
+export const archivesChosenShare = (state: GameState): number => (state.corp.servers.archives.ice.length === 0 ? ARCHIVES_CHOSEN_SHARE.open : ARCHIVES_CHOSEN_SHARE.iced);
+
+/**
+ * How often a facedown unadvanced card in a remote with no ice is an agenda, against the pool's share: measured 3.3% of
+ * 2,901 such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (scripts/odds-recount.ts,
+ * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md); Jeff's own Corp games 0 of 35. Read by the BELIEF only
+ * (rootAgendaBelief: where the Corp's agendas are), never as the price of checking a card the Corp could score next turn
+ * (runs.ts remoteAgendaOdds, bareLiveThreat): the share is the Corp's answer to a Runner that checks (red team
+ * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md F1, F2).
+ */
+export const BARE_REMOTE_AGENDA_SHARE = 0.09;
+
+/** A card in the root of a remote with no ice in front of it. */
+export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
+  Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
+
+/** Where the Corp's agendas are: rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE for an unadvanced card in a bare remote. */
+export const rootAgendaBelief = (state: GameState, p: HiddenPool, card: CardInstance): number =>
+  rootAgendaOdds(state, p, card) * (card.advancementCounters === 0 && inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);
 
 /**
  * A facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool (k facedown cards of one

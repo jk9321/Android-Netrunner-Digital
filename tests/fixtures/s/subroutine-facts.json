@@ -949,6 +949,18 @@
    "base": 3
   }
  },
+ "Trash 1 installed program. Trash 1 installed resource.": {
+  "does": [
+   {
+    "kind": "trashInstalled",
+    "what": "program"
+   },
+   {
+    "kind": "trashInstalled",
+    "what": "resource"
+   }
+  ]
+ },
  "Do 2 net damage": {
   "does": [
    {

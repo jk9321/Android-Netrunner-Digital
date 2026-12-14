@@ -74,14 +74,14 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
     expect(after.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Doomscroll', 'Offworld Office', 'Ping']);
   });
 
-  // The two plans are what lift Manuel. On this board tagTrashNow off alone changes no rank; hqTrashCost is the plan that
-  // lifts him (F108 step 0.5, 2026-11-25). Without both, the other two trashes still rank first
-  it('without tagTrashNow and hqTrashCost, Manuel ranks below a credit and a card, and Arruaceiras Crew and Lago rank first', () => {
+  // What the two plans change on this board. Under the re-counted run pace Manuel's trash ranks above a credit and a card
+  // on its own price; without the plans Arruaceiras Crew and Lago still rank first
+  it('without tagTrashNow and hqTrashCost, Manuel ranks above a credit and a card, and Arruaceiras Crew and Lago rank first', () => {
     for (const p of PLANS) tuning.plan[p] = false;
     try {
       const list = ranked(position());
-      expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(false);
-      expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(false);
+      expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(true);
+      expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(true);
       expect(list.slice(0, 2).sort()).toEqual(['trash Arruaceiras Crew', 'trash Lago Paranoá Shelter']);
     } finally {
       for (const p of PLANS) tuning.plan[p] = true;

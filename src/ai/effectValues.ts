@@ -9,7 +9,7 @@ import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
@@ -30,41 +30,39 @@ import { K } from './params';
 
 /**
  * How often things happen, per Runner turn, in self-play. Measured averages,
- * not guesses (Jeff's rule): runs, shares, success, agenda events and
- * rezzes from scripts/pace.ts (1,980 games over every deck, with Vantage Point);
- * the rest from the behaviour logs. Re-measure after every Corp or Runner AI change.
+ * not guesses (Jeff's rule): runs, shares, success, breaches, trashes and program installs from scripts/odds-recount.ts;
+ * agenda events, rezzes, ice in hand and draws from older counts (scripts/pace.ts, the behaviour logs).
+ * Re-measure after every Corp or Runner AI change.
  */
 export const PACE = {
   /**
-   * Runs a turn (1.01) and the share of them on HQ, R&D, Archives and a remote. Runs: beta 34391e2 with scripts/pace.ts,
-   * 2,210 games, 31,878 Runner turns (docs/batch-logs/2026-11-06-pace-report-beta-34391e2.txt). Shares: where the AI's
-   * runs really go, 23,039 runs in 1,280 self-play games over every deck (scripts/run-odds.ts,
-   * docs/batch-logs/2026-11-05-run-odds-report-v2-run-log.txt).
+   * Runs a turn and the share of them on HQ, R&D, Archives and a remote: 14,527 runs in 10,957 Runner turns of 900
+   * Standard-pool self-play games (scripts/odds-recount.ts;
+   * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md). A Conduit run counts at rdShare (Conduit's own share
+   * was too rare to count, and was never above rdShare).
    */
-  runs: 1.01,
-  hqShare: 0.18,
-  rdShare: 0.21,
+  runs: 1.33,
+  hqShare: 0.37,
+  rdShare: 0.17,
   archivesShare: 0.05,
-  remoteShare: 0.56,
-  /** Share of runs on R&D while Conduit is installed (844 runs measured). */
-  conduitRdShare: 0.19,
-  /** Share of runs that succeed (beta 34391e2, as runs). */
-  success: 0.77,
+  remoteShare: 0.41,
+  /** Share of runs that succeed (same count, 84.4%). */
+  success: 0.84,
   /**
-   * Runner turns that breach Archives while it holds facedown cards (10.4% of 1,471 such turns in 221 games at beta
-   * 34391e2, scripts/pace.ts): twice the average Archives run rate, as the Runner goes where cards are. An agenda
-   * discarded to Archives is priced on this, not the average Archives run (evaluate.ts archivedAgendaLoss).
+   * Runner turns that breach Archives while it holds facedown cards (8.4% of 6,561 such turns, same count): above the
+   * average Archives run rate, as the Runner goes where cards are. An agenda discarded to Archives is priced on this, not
+   * the average Archives run (evaluate.ts archivedAgendaLoss).
    */
-  facedownBreach: 0.1,
-  /** Turns the Runner steals or trashes a Corp card, and trashes something it pays for. */
-  stealOrTrash: 0.35,
-  paidTrashes: 0.3,
+  facedownBreach: 0.08,
+  /** Turns the Runner steals or trashes a Corp card (35.6%), and pays to trash one (21.9%): same count. */
+  stealOrTrash: 0.36,
+  paidTrashes: 0.22,
   /** Agendas scored or stolen a Runner turn, both sides together (beta 34391e2, as runs). */
   agendaEvents: 0.31,
   /** Ice rezzed a turn. */
   rezzes: 0.39,
-  /** Turns the Runner installs a program, and has ice in hand (Corp). */
-  programInstalls: 0.3,
+  /** Turns the Runner installs a program (24.1%, same count), and has ice in hand (Corp; older count). */
+  programInstalls: 0.24,
   iceInHand: 0.6,
   /** Times the Runner clicks to draw on a turn it draws at all. */
   drawTurns: 0.7,
@@ -85,7 +83,7 @@ export const virusWait = (): number => P(K.payoutClickWait) * P(K.virusWait);
  */
 export function conduitCounterWorth(state: GameState): number {
   let runsLeft = 0;
-  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * P(K.lockdown) ** (t - 1);
+  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * P(K.lockdown) ** (t - 1);
   return accessWorth(state, 'rd') * Math.min(4, runsLeft) * virusWait();
 }
 
@@ -136,7 +134,7 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
  * Shares of run outcomes (guesses), entries: lockdown, the share of a server's openness left each turn as the Corp adds
  * ice (about one ice in ten turns per server); blockedPass, a rezzed ice the rig can't afford to get past (the run mostly
  * ends there); tankedPass, rezzed ice the Runner walks through, taking its subroutines (it has none that end the run, or
- * it breaks those); passTrim, rezzed ice the rig pays to break.
+ * it breaks those). Rezzed ice the rig pays to break passes at the measured ICE_PASS.passed below.
  */
 /**
  * The Runner tanks an ice's subroutines on the way to an agenda when it can pay to break the ones
@@ -152,10 +150,15 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
   return tank < P(K.tankShare) * pointGain(progress(state, 'runner'), agendaOdds(state).points);
 }
 
-/*
- * Unrezzed ice: the Corp rezzes it when it can afford to (at least unknownIceRichAt credits), about half the time: the
- * entries unrezzedPassRich and unrezzedPassBroke.
+/**
+ * Measured pass rates per ice approach (900 Standard-pool self-play games, scripts/odds-recount.ts;
+ * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md): `passed` for rezzed ice the Runner can pay for (96.7% of
+ * 3,350) and for unrezzed ice when the Corp is broke, under unknownIceRichAt credits (93.2% of 1,252: it rezzed 8.9%);
+ * `unrezzedRich` for unrezzed ice when the Corp has the credits (65.3% of 4,424: it rezzed 58.5%, which then held 59%).
+ * The first two are pooled into one `passed` (3.5 points apart): the keep tests measured the pooled price, and splitting
+ * them is a price change of its own.
  */
+export const ICE_PASS = { passed: 0.95, unrezzedRich: 0.65 };
 
 /** Ice is being priced against the rig (pricing context): run odds are the flat guesses inside. */
 export const pricingIce = (): boolean => pricing().pricingIce;
@@ -186,7 +189,7 @@ function ownIce(state: GameState, server: GameState['corp']['servers'][string]):
   return server.ice.flatMap(ice => {
     if (ice.isRezzed) return [ice];
     const share = budget.get(ice.instanceId);
-    return share !== undefined && share >= P(K.rezNowShare) ? [{ ...ice, isRezzed: true }] : [];
+    return share !== undefined && share >= P(K.rezNowShare) ? [asRezzed(state, ice)] : [];
   });
 }
 
@@ -200,13 +203,13 @@ function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
   let pass = 1;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
-      pass *= state.corp.credits >= P(K.unknownIceRichAt) ? P(K.unrezzedPassRich) : P(K.unrezzedPassBroke);
+      pass *= state.corp.credits >= P(K.unknownIceRichAt) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
       continue;
     }
     const cost = iceCost(state, ice);
     if (cost <= credits) {
       credits -= cost;
-      pass *= P(K.passTrim);
+      pass *= ICE_PASS.passed;
     } else if (canTank(state, ice, credits)) {
       // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
       credits -= iceCreditNeed(state, ice);

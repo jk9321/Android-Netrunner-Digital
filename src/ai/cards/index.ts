@@ -66,6 +66,21 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */
 export const placesCountersOf = (code: string): CardAI['placesCounters'] => CARDS[code]?.placesCounters;
+const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const textPlaces = new Map<string, number>();
+/** Advancement counters a card's text places at most in one use (1 when it names none), 0 when it places none. */
+export function textPlacesCounters(code: string): number {
+  let n = textPlaces.get(code);
+  if (n === undefined) {
+    const text = getCardDefinition(code).stripped_text ?? '';
+    const found = [...text.matchAll(/place (\d+|an?|one|two|three|four) advancement counters?/gi)].map(m => WORDS[m[1].toLowerCase()] ?? Number(m[1]));
+    n = found.length ? Math.max(...found) : /advancement counter/i.test(text) ? 1 : 0;
+    textPlaces.set(code, n);
+  }
+  return n;
+}
+/** What one use of `code` places at most on this board: the card entry's board count (placesCounters), else its text. */
+export const countersOneUsePlaces = (code: string, state: GameState): number => placesCountersOf(code)?.(state) ?? textPlacesCounters(code);
 /** What a card pays its owner when its turn begins (CardAI turnIncome), or undefined. */
 export const turnIncomeOf = (code: string): CardAI['turnIncome'] => CARDS[code]?.turnIncome;
 /** A Runner card that pays off an Archives run (CardAI archivesPayoff). */

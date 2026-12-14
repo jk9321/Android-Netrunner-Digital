@@ -2,7 +2,7 @@ import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalA
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
-import { approachFacts, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, rezzableAside, runFirstIceUses, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../runs';
+import { approachFacts, asRezzed, bioroidBreakClicks, breakPlans, selfBreakCredits, breakRoom, clickBreaks, iceFacts, bypassModes, lowerView, plannedSubroutines, rezzableAside, runFirstIceUses, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../runs';
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
@@ -321,7 +321,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     const facts = iceFacts(state, c);
     const choices = rezzed ? undefined : facts?.rezChoosesSubtypes;
     // An ice whose subtypes the Corp chooses at its rez is met without an earlier choice (the derez clears it)
-    const up = choices ? { ...c, isRezzed: true, chosenSubtypes: undefined } : c.isRezzed ? c : { ...c, isRezzed: true };
+    const up = choices ? { ...asRezzed(state, c), chosenSubtypes: undefined } : asRezzed(state, c);
     const view = withIce(state, up);
     const hostedHere = (f: (x: CardInstance) => boolean) => start.rig.flatMap((r, i) => (r.hostedOnId === c.instanceId && f(r) ? [i] : []));
     const bypassers = hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.hostBypass).map(i => {
@@ -1355,7 +1355,7 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
     // The fit read without the encounter under way (a strength fit reads its boosts; 3.9.5b): the ice further in is met
     // in encounters of its own, and the encountered ice's bypass is offered as its encounter begins (6.9.3a, 6.5.8b),
     // before any boost; once that encounter is past its beginning (WalkIce.begun) the walk offers it no bypass
-    const view = outsideEncounter(withServerIce(state, sv.id, sv.ice.map(c => (up.has(c.instanceId) ? { ...c, isRezzed: true } : c))));
+    const view = outsideEncounter(withServerIce(state, sv.id, sv.ice.map(c => (up.has(c.instanceId) ? asRezzed(state, c) : c))));
     const fits = fitMasks(view, sv.id);
     sets.push({ cost, up: [...up], ...(fits ? { fits } : {}) });
   }

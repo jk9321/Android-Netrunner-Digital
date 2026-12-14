@@ -1,6 +1,6 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
-import { iceCost, isTrap, rezzableAside } from './runs';
+import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
 import { corpPointScale, freezeAsked, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
@@ -86,7 +86,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const share = rezBudget(state).get(ice.instanceId) ?? 0;
   // (No share, nothing to scale: ice in HQ skips protects' look over every server. The break cost
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
-  const stop = Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }));
+  const stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)));
   return P(K.ice) + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);
 }
 
@@ -105,7 +105,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
     if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
     const share = rezBudget(state, { ice: at, install }).get(at.instanceId) ?? 0;
     if (share <= 0) return P(K.ice) - install;
-    const stop = Math.min(iceStop(state), iceCost(state, { ...at, isRezzed: true }));
+    const stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, at)));
     return P(K.ice) + share * stop * protectsAt(original, at, server, stop) - install;
   }), ice, 'corp');
 }
@@ -140,7 +140,7 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
   // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
-    const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, { ...ice, isRezzed: true }))));
+    const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
     return Math.max(P(K.iceUnguarded), found, ...existing);
   });
 }
@@ -149,7 +149,7 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
 function protectsIn(state: GameState, server: ServerState, extra?: CardInstance): number {
   return memo(state, `iceProtects:${server.id}:${extra?.cardCode ?? ''}:${unseenKey(state)}`, () => {
     const ice = extra ? [...server.ice, extra] : server.ice;
-    const breaks = ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, { ...c, isRezzed: true })), 0);
+    const breaks = ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, asRezzed(state, c))), 0);
     if (breaks <= 0) return 1;
     return Math.max(P(K.iceUnguarded), Math.min(1, serverStake(state, server) / breaks));
   });
@@ -251,7 +251,7 @@ function countRezBudget(state: GameState, placed?: { ice: CardInstance; install:
     return shares;
   }
   for (const w of waiting) {
-    w.stop = Math.min(iceStop(state), iceCost(state, { ...w.ice, isRezzed: true }));
+    w.stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, w.ice)));
   }
   waiting.sort((a, b) => b.stop / Math.max(1, b.cost) - a.stop / Math.max(1, a.cost));
   // As the Corp prices it, the ice of the owner's holding rezzes (rez money's

@@ -3,7 +3,7 @@
  * Runner's price can be asked about, with the cards it comes from. The set the red team's probe/labels.ts builds:
  *  - every ice's printed subroutines (`ice.subroutines`);
  *  - every `grantedSubroutines` entry (Stick and Poke 36008, Thunderbolt Armaments 34096, Starlit Knight's gained sub);
- *  - every entry's `holdFacts.rezDuringRun.anyIce.gains`;
+ *  - every entry's `holdFacts.rezDuringRun.anyIce.gains` and `subroutinesAtCounters.labels` (PF3: Colossus at 3);
  *  - Mycoweb's borrowed labels (the printed subroutines of the ice it borrows from: already in the first list);
  *  - the substrings the old price rules 6 and 7 recurse on (`pays[1]`, `jacks[1]`), found here with those rules' own
  *    patterns (this script keeps them so the set is the same on the base and the branch);
@@ -32,6 +32,7 @@ export function labelSet(): LabelSource[] {
   for (const [code, e] of Object.entries(CARDS)) {
     const g = e?.holdFacts?.rezDuringRun?.anyIce?.gains;
     if (g) add(g, `${code} anyIce`);
+    for (const l of e?.subroutinesAtCounters?.labels ?? []) add(l, `${code} at ${e!.subroutinesAtCounters!.atLeast} counters`);
   }
   for (const label of [...out.keys()]) {
     const m = label.match(PAYS) ?? label.match(JACKS);
