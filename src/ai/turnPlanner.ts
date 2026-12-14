@@ -639,7 +639,11 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
   const next = memory.line[0];
-  if (next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action))) {
+  // plan.supportRedecide: a remembered rule-continuation step gives way to a fresh decision where the order marks a
+  // support play other than that step (the slot then plays it out); a step the held two-turn line chose is still followed
+  const redecide = side === 'corp' && plan().supportRedecide && next?.key === key && next.from === 'rule' && ranked.some(r => (r as { support?: boolean }).support && !sameAction(r.action, next.action));
+  if (redecide) tally('planner', 'supportRedecide');
+  if (next && !redecide && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action))) {
     memory.line.shift();
     note(d => d.onMemoryStep?.(next.from ?? 'rule', ranked.some(r => (r as { support?: boolean }).support)));
     return next.action;

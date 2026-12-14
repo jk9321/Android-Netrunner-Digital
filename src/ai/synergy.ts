@@ -73,10 +73,17 @@ export const tuning = {
     /**
      * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
      * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
-     * econ) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
+     * a play that only gains credits on this board: candidates.ts supportPlay) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
      * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only.
      */
     supportSlot: true,
+    /**
+     * Plan memory (turnPlanner.ts planTurn) does not follow a remembered step that came from the rule continuation (a step
+     * no search compared) while the order marks a support play at that board: the click gets a fresh decision, support
+     * slot included, so the slot reaches clicks 2 and 3. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, read with
+     * supportSlot. Off: memory followed as before. Corp only.
+     */
+    supportRedecide: true,
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
