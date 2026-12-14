@@ -8,7 +8,7 @@ import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess } from './threatModel';
 import { actingSide } from './synergy';
-import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
@@ -376,7 +376,7 @@ function deckAgendas(state: GameState): { points: number } {
  */
 export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
   if (viewer === 'corp' && zone !== 'any') {
-    const { hqNow, density } = centralAccess(state);
+    const { hqNow, density } = centralAccess(state, 'runner');
     return zone === 'hq' ? hqNow : density;
   }
   const { odds, points } = agendaOdds(state, viewer);
@@ -770,7 +770,7 @@ export function rootRunShare(state: GameState, card: CardInstance): number {
 function slotAccess(state: GameState, server: ServerState, self: string): number {
   if (server.id === 'hq' || server.id === 'rd') return accessWorth(state, server.id, 'corp');
   const cards = server.id === 'archives' ? [...state.corp.archives.faceDown, ...state.corp.archives.faceUp] : server.root.filter(c => c.instanceId !== self);
-  return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? pointGain(progress(state, 'runner'), cardDef(c).agenda_points ?? 1) : 0), 0);
+  return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
 }
 
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */

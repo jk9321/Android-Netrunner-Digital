@@ -31,6 +31,11 @@ export const tuning = {
      */
     iceProtects: true,
     /**
+     * The Corp prices the agendas it holds in HQ by the Runner's next turn's runs there (evaluate.ts hqAgendasExposure).
+     * Corp only. Remove after the combined support-build batch reads it.
+     */
+    hqExposure: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -181,7 +186,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

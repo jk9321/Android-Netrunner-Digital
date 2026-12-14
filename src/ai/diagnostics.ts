@@ -34,7 +34,7 @@ export interface Diagnostics {
   /** winNow.ts scoreNow searches. */
   scoreNow: { searches: number; found: number; choices: number; nodes: number };
   /** runnerReply.ts: naked agenda remotes in the reply, and how many it ran. */
-  reply: { nakedAgendaTurns: number; nakedAgendaRuns: number };
+  reply: { nakedAgendaTurns: number; nakedAgendaRuns: number; hqAgendaTurns: number; hqAgendaRuns: number };
   /** oracle.ts: oracle turns played out, hits, time. */
   oracle: { turns: number; hits: number; ms: number };
   /**
@@ -81,7 +81,7 @@ export const newDiagnostics = (): Diagnostics => ({
   money: { ops: 0, supportKept: 0 },
   selfDeck: { actions: 0, answers: 0, realActions: 0, realAnswers: 0 },
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
-  reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },
+  reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0, hqAgendaTurns: 0, hqAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
   planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
