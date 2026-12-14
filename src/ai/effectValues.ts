@@ -5,7 +5,8 @@ import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf } from './cards';
 import { actingSide } from './synergy';
-import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
+import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
@@ -648,9 +649,10 @@ export function rezzedWorth(state: GameState, card: CardInstance, rezCost: numbe
 /**
  * A root card that places an advancement counter on a card in its root as each Corp turn begins (CardAI placesAdvancement
  * turnStart: La Costa Grid; rule 5.6.1), once rezzed: the counters it would place on the best card in its root now, one a
- * turn, each priced by the placed-counter owner (placedCounterWorth) but never above the advance it saves (a click and a
- * credit), and kept a turn more at the server's trash risk (assetRisk), up to what that card still needs (an agenda: its
- * requirement less its counters; another card: one) and the turns left. Nothing in its root that a counter helps: 0, so
+ * turn, each priced by the placed-counter owner (placedCounterWorth) but never above the advance it saves (a click at
+ * clickPrice and a credit at creditsLessCost, the Corp's own owners), and kept a turn more at the server's trash risk
+ * (assetRisk), up to what that card still needs (an agenda: its requirement less its counters; another card: one) and
+ * the turns left. Nothing in its root that a counter helps: 0, so
  * the rez waits for an agenda. Later agendas in the same server are not counted. Read by rezzedWorth (the rez gate) and,
  * in the Corp's view, by evaluate.ts corpCardWorth (so an agenda installed with it is worth its counters to come).
  */
@@ -664,7 +666,7 @@ export function turnStartPlacerWorth(state: GameState, card: CardInstance): numb
     if (target.instanceId === card.instanceId) continue;
     const left = cardDef(target).type_code === 'agenda' ? advancementRequirement(state, target) - target.advancementCounters : 1;
     let worth = 0;
-    const advance = P(K.click) + 1;
+    const advance = clickPrice(state, 'corp', 'corp') + creditsLessCost(state, 'corp', 'corp', 1);
     for (let k = 0; k < Math.min(left, turns); k++) worth += Math.min(advance, placedCounterWorth(state, { ...target, advancementCounters: target.advancementCounters + k })) * kept ** (k + 1);
     best = Math.max(best, worth);
   }
