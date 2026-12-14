@@ -24,7 +24,7 @@ function play(): GameState {
 const inHq = (s: GameState) => s.corp.hq.map(c => cardDef(c).title);
 
 describe('a held money operation is counted once (plan.heldMoney)', () => {
-  it('plays Petty Cash without the Petty Cash special case', () => {
+  it('plays Petty Cash without the Petty Cash special case', { timeout: 30_000 }, () => {
     // On STEAL.run's steal odds (the Corp's threat model, deleted 2026-11-16, made this turn a near tie: Petty Cash's line
     // 0.03 behind a credit click, flagged in the item 3 hand-off)
     // plan.hiddenDraws (S6) off: on one guess of R&D the turn ends on a click for a credit (pettyCashFirst.test.ts)

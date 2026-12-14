@@ -247,6 +247,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34032': { synergy: { gives: { denial: 0.5, econ: 0.5 } } },
   // Wage Workers
   '34033': {
+    // Wage Workers: a click after the third of one action (an upper bound)
+    clicksGiven: 1,
     synergy: { gives: { econ: 0.5, bioroid: 0.5 } },
     value: { keep: 1.5, econ: 1 },
     // A click back on turns it takes one action 3 times
@@ -270,6 +272,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34036': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Greasing the Palm
   '34037': {
+    // Greasing the Palm: 1 on the card it installs, for a tag
+    placesCounters: () => 1,
     synergy: { gives: { econ: 1.5, install: 0.5, advance: 0.5 }, wants: { tags: 0.5 } },
     tagUse: {
       // F119: "Gain 5 credits. You may install 1 card from HQ. You may remove 1 tag to place 1 advancement counter on that card."
@@ -409,7 +413,8 @@ export const LIBERATION: Record<string, CardAI> = {
   // Your Digital Life
   '34056': { synergy: { gives: { econ: 1.5 } } },
   // Slash and Burn Agriculture
-  '34057': { synergy: { gives: { advance: 1.5 } } },
+  // Slash and Burn Agriculture: 2, from HQ
+  '34057': { synergy: { gives: { advance: 1.5 } }, placesCounters: () => 2 },
   // Cybersand Harvester
   '34058': {
     synergy: { gives: { econ: 1.5 }, wants: { ice: 1 } },
@@ -830,9 +835,12 @@ export const LIBERATION: Record<string, CardAI> = {
     holdFacts: { encounter: { toll: { loses: 3 }, unless: { netDamage: 2, tags: 1 } } },
   },
   // Sudden Commandment
-  '34119': { synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] } },
+  // Sudden Commandment: a click for 3 credits at threat 3 (an upper bound)
+  '34119': { synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] }, clicksGiven: 1 },
   // The Holo Man
   '34120': {
+    // The Holo Man: 2, or 3 with no install from HQ this turn
+    placesCounters: () => 3,
     synergy: { gives: { advance: 1.5 } },
     value: { keep: 2, upgrade: [3, 1] },
     // 2 advancement counters for a click and 4 credits; moves each turn
@@ -867,7 +875,8 @@ export const LIBERATION: Record<string, CardAI> = {
   // Logjam
   '34127': { synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1, discard: 0.5 } }, rezEffect: true },
   // Business As Usual
-  '34128': { synergy: { gives: { advance: 1 }, when: ['threat'] } },
+  // Business As Usual: 1 on each of up to 2
+  '34128': { synergy: { gives: { advance: 1 }, when: ['threat'] }, placesCounters: () => 2 },
   // Isaac Liberdade
   '34129': {
     synergy: { gives: { ice: 0.5 }, wants: { advance: 1 } },

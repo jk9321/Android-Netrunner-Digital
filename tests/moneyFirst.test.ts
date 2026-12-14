@@ -110,8 +110,15 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   // arms agree here; the on/off difference is pinned by the Hedge Fund tests above. Zone odds (hiddenPool.ts zoneAgendas;
   // recorded as found, for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the picks are
   // R-D 2b's again: on, Government Subsidy; off, Karunā on R&D
+  // The switch defaults off since build 1 (Jeff 12-14), so this arm turns it on by name
   it('on, the money step plays Government Subsidy (Brân 1.0 on remote-4 under round 2 at the pooled odds)', { timeout: 120_000 }, () => {
-    expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
+    const was = tuning.plan;
+    try {
+      applyPlanOff('+corpDebts.moneyStep');
+      expect(pick()).toBe('PLAY_OPERATION_OR_EVENT:Government Subsidy:');
+    } finally {
+      tuning.plan = was;
+    }
   });
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again

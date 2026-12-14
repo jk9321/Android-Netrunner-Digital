@@ -71,6 +71,34 @@ export const tuning = {
      */
     hiddenDraws: true,
     /**
+     * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
+     * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
+     * a play that only gains credits on this board: candidates.ts supportPlay) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
+     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only. It also switches RD1
+     * (turnPlanner.ts planTurn: a remembered step is decided afresh once a support play the plan never saw is legal).
+     */
+    supportSlot: true,
+    /**
+     * The support slot's line is always among the lines the pick may come from and gets the top-k lines' extra reply
+     * samples (runnerReply.ts topBudget `pinned`), so a support line valued above the pick is not left out on its one
+     * first sample. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, kept or deleted with the combined batch. Off:
+     * topBudget's top k alone. Corp only.
+     */
+    supportPickable: true,
+    /**
+     * Part 1b of build 1: the counted two-turn line (corp/lines.ts scoreInTwo, lineHolds) counts counters a card places on
+     * the agenda this turn (a placer played on an engine copy after the advances: Flood the Market, Seamless Launch) and
+     * La Costa Grid's counter as the next turn begins. Temporary (RULE-NUMBERS-SWITCHES): kept or deleted with the
+     * combined batch. Off: advances only. Corp only.
+     */
+    linePlacers: true,
+    /**
+     * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
+     * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
+     * Petty Cash). Temporary (RULE-NUMBERS-SWITCHES): the combined batch keeps or deletes it. Off: Q6 as before. Corp only.
+     */
+    supportMoneyYield: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
@@ -106,7 +134,9 @@ export const tuning = {
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
      *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
-     *              deletion arm, which cost strength when measured
+     *              deletion arm. ON: on the re-counted odds (hiddenPool.ts) the look-ahead alone leaves the econ operations
+     *              in HQ and the Corp goes broke (support-gate count, 161 deals: off 54 Corp wins, on 66, all build
+     *              switches off 68)
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
      *              trashes lost)
