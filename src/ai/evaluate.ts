@@ -193,9 +193,6 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
 // odds for a facedown root card through this port, its trap input at the no-memory value
 setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card, card.advancementCounters > 0 ? trapOdds(state) : 0));
 
-/** Chance the Runner runs a remote holding an advanced agenda on its turn (measured, scripts/pace.ts at b72eb3d: 40% of 6,689 turns). */
-export const AGENDA_RUN = 0.4;
-
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
  * advancing, registry V16; scripts/human-agreement.ts sweeps it through a table, pricing.ts withParams).
@@ -269,7 +266,7 @@ export function archivedAgendaLoss(state: GameState, points: number): number {
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
-  // facedown Archives card as one the Corp rarely chose to discard (runs.ts ARCHIVES_CHOSEN_ODDS), so read as safety the
+  // facedown Archives card as one the Corp rarely chose to discard (hiddenPool.ts ARCHIVES_CHOSEN_SHARE), so read as safety the
   // Corp would discard agendas into the Runner AI's blind spot, the first thing a person checks
   const perTurn = PACE.facedownBreach;
   return gain * (1 - (1 - perTurn) ** turnsLeft(state));

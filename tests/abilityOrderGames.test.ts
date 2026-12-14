@@ -43,10 +43,12 @@ function play(seed: number, corpId: string, runnerId: string, off: boolean) {
 describe('X-05: the order question does not change self-play (red team S7)', () => {
   // Learned round 1 part 7: under the Runner's shipped round 1 table seed 8105's game no longer asks the question, so the
   // seed is re-picked (8100-8117 scanned: 8103, 8108 and 8115 ask it; 8115 the shortest game). Zone odds (hiddenPool.ts
-  // zoneAgendas): 8115 no longer asks; 8100-8116 scanned again: 8111 and 8114 ask it, 8114 the shorter game (134 moves)
-  it('seed 8114, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8114, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8114, 'core-fashion-lab', 'core-dashing-mad', false);
+  // zoneAgendas): 8115 no longer asks; 8100-8116 scanned again: 8111 and 8114 ask it, 8114 the shorter game (134 moves).
+  // The bare-remote belief (hiddenPool.ts rootAgendaBelief): 8114 no longer asks; 8100-8109 scanned: 8100 and 8106 ask it,
+  // 8100 the shorter game (238 moves)
+  it('seed 8100, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8100, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8100, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

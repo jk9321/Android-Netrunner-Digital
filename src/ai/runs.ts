@@ -10,21 +10,22 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
+import { CARDS, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { traceMatch } from './walk/traversal';
 import { DRAWS_2, corpDraws, hqEndsRun } from './walk/hq';
-import { isCentral, isStealthCard } from './walk/runCredits';
+import { isCentral, isStealthCard, runCreditKind, successCredits } from './walk/runCredits';
 import { K } from './params';
 
 /**
@@ -787,10 +788,13 @@ function boostCredits(state: GameState, breaker: CardInstance, boosts: number): 
 }
 
 /**
- * Credits the Runner can spend on a run it is planning: what it can spend
+ * Credits the Runner can spend on a run it is planning, on its ice: what it can spend
  * now, plus, before the run starts, the credits on cards that pay only
  * during runs (Methuselah, Touchstone), which availableCredits leaves out then: on a run on `server` (when given) not
- * a central, not those that pay only during runs on central servers (Cezve; runCreditKind's rule).
+ * a central, not those that pay only during runs on central servers (Cezve; runCreditKind's rule), and not those that
+ * pay only once the run is successful (Fencer Fueno, runCreditKind's `success`: no ice is met after 6.9.5a; the access's
+ * money adds them, accessCredits). Not read here (a named approximation): the bad publicity
+ * fund (6.9.1b) and the money a run brings as it begins (Side Hustle; hold.ts runBegins owns it), which the walk reads.
  */
 export function runBudget(state: GameState, server?: string): number {
   const now = availableCredits(state, 'runner');
@@ -799,7 +803,7 @@ export function runBudget(state: GameState, server?: string): number {
   const central = server === undefined || isCentral(server);
   return now + rig.filter(c => {
     const script = getCardScript(c.cardCode);
-    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) && runCreditKind(c, central) !== 'success';
   }).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
@@ -1724,14 +1728,50 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
   return { won: stealWins(state, taken), taken: taken - from, steps, purse: at, grip, flatlined, value: steps.reduce((n, x) => n + x.net, 0) };
 }
 
-/** Chance an unseen card in a remote's root is an agenda (Jeff's rule: higher the more the Corp has put into the server). */
+/**
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (Jeff's rule: higher the more the
+ * Corp has put into the server). An unadvanced card in a remote with no ice reads the belief (hiddenPool.ts
+ * rootAgendaBelief, the measured bare share) unless the Corp could score from it on its next turn (bareLiveThreat):
+ * there the check keeps the pool's share, so no agenda left bare is a free score (red team
+ * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
+  const p = onePool(state, 'runner');
+  if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
+  return iceBump(rootAgendaOdds(state, p, card), server);
+}
+
+/**
+ * Whether the Corp could score an agenda from an unadvanced card on its next turn: its next turn's clicks (nextClicks,
+ * bonus clicks included), as many advances as its credits pay (today's credits plus its known turn-start income), a click
+ * for a credit where credits run short (5.2.6a, f: floor((clicks + credits) / 2) advances), or one click spent on the
+ * operation in the Runner's unseen pool that places counters (Seamless Launch: 2, its printed cost paid first), reach the
+ * lowest printed advancement requirement among the pool's agendas. The requirement is the printed one and the
+ * operation's own play conditions are not read, so it errs toward a threat. A function of the board alone.
+ */
+export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
+  return memo(state, 'bareLiveThreat', () => liveThreat(state, p));
+}
+function liveThreat(state: GameState, p: HiddenPool): boolean {
+  const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
+  if (!needs.length) return false;
+  const clicks = nextClicks(state);
+  const credits = state.corp.credits + knownIncome(state);
+  // Advances from c clicks and cr credits, a click for a credit where credits run short; -1 where cr cannot be paid at all
+  const advances = (c: number, cr: number) => (c + cr < 0 ? -1 : Math.max(0, Math.min(c, Math.floor((c + cr) / 2))));
+  let reach = advances(clicks, credits);
+  for (const code of p.codes) {
+    const def = getCardDefinition(code);
+    const places = def.type_code === 'operation' ? countersOneUsePlaces(code, state) : 0;
+    const rest = places > 1 && clicks > 0 ? advances(clicks - 1, credits - (def.cost ?? 0)) : -1;
+    if (rest >= 0) reach = Math.max(reach, rest + places);
+  }
+  return reach >= Math.min(...needs);
 }
 
 /** Ice in front of it: the Corp guards agendas more than assets. */
@@ -1808,17 +1848,6 @@ export function bestOfRdWorth(state: GameState, seen: number): number {
   return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
 
-/**
- * Share of the deck's agenda odds a facedown card in an Archives with no ice keeps: low, since the Corp rarely
- * discards an agenda (a Corp flooded with agendas still discards one now and then).
- */
-const archivesChosenOdds = (): number => P(K.archivesChosenOdds);
-/**
- * The same with ice on Archives: the AI Corp discards the same way behind ice (the 57 included cards behind
- * ice, which the Runner still valued at the deck's full agenda odds); a human Corp may trust ice a little more.
- */
-const archivesChosenOddsIced = (): number => P(K.archivesChosenOddsIced);
-
 /** serverValue in credits. */
 /** Stands in for an agenda the Runner can't see: only other cards' additional costs to steal count (Magistrate Revontulet). */
 const UNSEEN_AGENDA = { instanceId: '', cardCode: '' } as CardInstance;
@@ -1868,7 +1897,9 @@ function accessClicks(state: GameState, serverId: string): number {
  *  - The purse: runBudget (the credits that pay only during runs count before one: Methuselah, Touchstone, Trick
  *    Shot), plus, for a trash, the credits that pay only a trash (Azimat's paysFor; Bahia Bands' during a run): the
  *    engine's spendCredits pays the ice from the run-only and hosted credits first, then the pool, and the trash from
- *    its own sources first.
+ *    its own sources first. Plus, after the ice, the credits that pay once the run is successful (walk/runCredits.ts
+ *    successCredits: Fencer Fueno before the success; once it is successful, runBudget's availableCredits holds them).
+ *    Before a run the bad publicity fund is not counted (runBudget's named approximation).
  */
 function accessCredits(state: GameState, serverId: string, trash?: CardInstance): { left: number; pool: number } {
   const server = state.corp.servers[serverId];
@@ -1889,7 +1920,7 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
   const budget = runBudget(state, serverId);
   const only = trash ? availableCredits(state, 'runner', { kind: 'trash', card: trash }) - availableCredits(state, 'runner') : 0;
   const pool = state.runner.credits - Math.max(0, spend - Math.max(0, budget - state.runner.credits));
-  return { left: Math.max(0, budget - spend) + only, pool: Math.max(0, pool) };
+  return { left: Math.max(0, budget - spend) + only + successCredits(state, isCentral(serverId)), pool: Math.max(0, pool) };
 }
 
 /**
@@ -2431,7 +2462,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
     // Facedown cards are ones the Corp chose to put there (discards,
     // Hansei Review); a Corp rarely chooses an agenda, with or without ice there
-    const chosen = state.corp.servers.archives.ice.length === 0 ? archivesChosenOdds() : archivesChosenOddsIced();
+    const chosen = archivesChosenShare(state);
     // A facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);

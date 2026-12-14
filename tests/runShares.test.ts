@@ -10,7 +10,7 @@ const shares = () => [PACE.hqShare, PACE.rdShare, PACE.archivesShare, PACE.remot
 
 describe('the share of runs on each server (plan.measuredRunShares)', () => {
   it('is the measured mix', () => {
-    expect(shares()).toEqual([0.18, 0.21, 0.05, 0.56]);
+    expect(shares()).toEqual([0.37, 0.17, 0.05, 0.41]);
   });
 
   it('adds up to every run', () => {
