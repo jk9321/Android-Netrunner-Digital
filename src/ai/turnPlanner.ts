@@ -639,11 +639,15 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
   const next = memory.line[0];
-  // plan.supportRedecide: a remembered rule-continuation step gives way to a fresh decision where the order marks a
-  // support play other than that step (the slot then plays it out); a step the held two-turn line chose is still followed
-  const redecide = side === 'corp' && plan().supportRedecide && next?.key === key && next.from === 'rule' && ranked.some(r => (r as { support?: boolean }).support && !sameAction(r.action, next.action));
+  // plan.supportRedecide: where the order marks a support play other than a remembered rule-continuation step, the click is
+  // decided afresh (the slot plays the support play out); the fresh pick replaces the step only when it is a support
+  // play, otherwise the remembered step and the rest of its line stand. A step the held two-turn line chose is followed
+  const isSupport = (a: GameAction) => ranked.some(r => (r as { support?: boolean }).support && sameAction(r.action, a));
+  const following = !!next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action));
+  const redecide = side === 'corp' && plan().supportRedecide && following && next!.from === 'rule' && ranked.some(r => (r as { support?: boolean }).support && !sameAction(r.action, next!.action));
+  const kept = redecide ? memory.line.slice(1) : null;
   if (redecide) tally('planner', 'supportRedecide');
-  if (next && !redecide && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action))) {
+  if (following && !redecide) {
     memory.line.shift();
     note(d => d.onMemoryStep?.(next.from ?? 'rule', ranked.some(r => (r as { support?: boolean }).support)));
     return next.action;
@@ -726,6 +730,13 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
     });
+    // plan.supportRedecide: a fresh pick that is not a support play leaves the remembered line as it was
+    if (kept && next && (!best || best.value === -Infinity || !isSupport(best.action))) {
+      memory.line = kept;
+      note(d => d.onMemoryStep?.(next.from ?? 'rule', true));
+      return next.action;
+    }
+    if (kept) tally('planner', 'supportRedecideTaken');
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
     if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : slot === 'build' ? 'buildSlotWins' : 'supportSlotWins');

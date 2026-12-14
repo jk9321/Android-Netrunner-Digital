@@ -79,11 +79,12 @@ export const tuning = {
     supportSlot: true,
     /**
      * Plan memory (turnPlanner.ts planTurn) does not follow a remembered step that came from the rule continuation (a step
-     * no search compared) while the order marks a support play at that board: the click gets a fresh decision, support
-     * slot included, so the slot reaches clicks 2 and 3. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, read with
-     * supportSlot. Off: memory followed as before. Corp only.
+     * no search compared) while the order marks another support play at that board: the click gets a fresh decision,
+     * support slot included, and its pick replaces the step only when it is a support play, so the slot reaches clicks
+     * 2 and 3 and nothing else moves. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, OFF until its paired count
+     * (plan_off=+supportRedecide) shows plays and Corp time. Off: memory followed as before. Corp only.
      */
-    supportRedecide: true,
+    supportRedecide: false,
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
