@@ -62,8 +62,23 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
   const t = CARDS[code]?.holdFacts?.runnerTurnStart?.counters;
   return t?.kind === kind ? t.n : 0;
 };
-/** Clicks one use of the card gives beyond its own click (CardAI clicksGiven), 0 when none. */
-export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
+const textClicks = new Map<string, number>();
+/**
+ * Clicks a card's text gains at most at once ("gain [click][click]": Wage Workers, Otto Campaign, Petty Cash, Sudden
+ * Commandment, Red Level Clearance), 0 when none: an upper bound for winNow.ts's count (its condition and the click
+ * it costs are the search's).
+ */
+export function textClicksGiven(code: string): number {
+  let n = textClicks.get(code);
+  if (n === undefined) {
+    const found = [...(getCardDefinition(code).text ?? '').matchAll(/gain ((?:\[click\])+)/gi)].map(m => m[1].length / '[click]'.length);
+    n = found.length ? Math.max(...found) : 0;
+    textClicks.set(code, n);
+  }
+  return n;
+}
+/** Clicks one use of the card gives beyond its own click (CardAI clicksGiven), else what its text gains (textClicksGiven). */
+export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? textClicksGiven(code);
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */
 export const placesCountersOf = (code: string): CardAI['placesCounters'] => CARDS[code]?.placesCounters;
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };

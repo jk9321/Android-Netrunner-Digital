@@ -13,6 +13,8 @@ import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asRanked, corpCandidates, plannerIntake, supportPlay } from '../src/ai/corp/candidates';
 import { plan, withPricing } from '../src/ai/pricing';
+import { scoreNowLine } from '../src/ai/winNow';
+import { clicksGivenOf } from '../src/ai/cards';
 
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
 
@@ -97,5 +99,32 @@ describe('support slot (plan.supportSlot)', () => {
     expect(played).toContain('PLAY_OPERATION_OR_EVENT Nanomanagement');
     expect(played.filter(p => p === 'ADVANCE_CARD Méliès City Luxury Line')).toHaveLength(4);
     expect(g.state.corp.scoreArea.some(c => c.instanceId === mel.instanceId)).toBe(true);
+  }, 120_000);
+  it("counts a click a card's text gains in the score-this-turn bound (RD2): Wage Workers' fourth click scores Offworld Office", () => {
+    // Every card that gains clicks, by its text where its entry has no clicksGiven (Nanomanagement's entry nets 1)
+    const titles = ['Wage Workers', 'Otto Campaign', 'Petty Cash', 'Sudden Commandment', 'Red Level Clearance', 'Nanomanagement', 'Hedge Fund'];
+    const codes: Record<string, string> = { 'Wage Workers': '34033', 'Otto Campaign': '35040', 'Petty Cash': '35081', 'Sudden Commandment': '34119', 'Red Level Clearance': '26037', Nanomanagement: '35043', 'Hedge Fund': '30075' };
+    expect(titles.map(t => clicksGivenOf(codes[t]))).toEqual([1, 2, 1, 1, 1, 1, 0]);
+    // Wage Workers rezzed, Offworld Office (4 to score) installed with no counters, 3 clicks, no operation in HQ: the
+    // third advance gains the fourth click (Wage Workers), so the turn scores; before, the bound (3 clicks for 4
+    // counters) cut the line and Q3 found none
+    let b = s;
+    const ww = b.corp.hq.find(c => cardDef(c).title === 'Wage Workers')!;
+    b = executeAction(b, getLegalActions(b, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === ww.instanceId && a.asNewRemote)!);
+    while (activePrompt(b)) b = executeAction(b, getLegalActions(b, 'corp')[0]);
+    b = structuredClone(b);
+    const office = createCardInstance(b, '30067');
+    b.corp.hq.push(office);
+    b = executeAction(b, getLegalActions(b, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === office.instanceId && a.asNewRemote)!);
+    while (activePrompt(b)) b = executeAction(b, getLegalActions(b, 'corp')[0]);
+    b = structuredClone(b);
+    b.corp.clicks = 3;
+    b.corp.credits = 15;
+    b.corp.hq = b.corp.hq.filter(c => cardDef(c).type_code !== 'operation' && cardDef(c).type_code !== 'agenda');
+    Object.values(b.corp.servers).flatMap(v => v.root).find(c => c.instanceId === ww.instanceId)!.isRezzed = true;
+    expect(scoreNowLine(b)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: office.instanceId });
+    const g = new GameRunner(b, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) g.step();
+    expect(g.state.corp.scoreArea.some(c => c.instanceId === office.instanceId)).toBe(true);
   }, 120_000);
 });
