@@ -61,9 +61,19 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     const full = hqAgendasExposure(board({ clicks: 0 }), 'corp');
     expect(hqAgendasExposure(board({ clicks: 3 }), 'corp')).toBe(0);
     expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
-    const runnerTurn = board({ clicks: 3 });
-    runnerTurn.activePlayer = 'runner';
-    expect(hqAgendasExposure(runnerTurn, 'corp')).toBeGreaterThan(0);
+  });
+
+  it('on the Runner’s turn, every agenda waits out the rest of it: the turn’s share of runs by its clicks left (rule 1.11.2)', () => {
+    const at = (clicks: number) => {
+      const s = board({ clicks: 3 });
+      s.activePlayer = 'runner';
+      s.runner.clicks = clicks;
+      return s;
+    };
+    const whole = hqAgendasExposure(at(4), 'corp');
+    expect(whole).toBeCloseTo(expected(at(4), 1), 6);
+    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole / 4, 6);
+    expect(hqAgendasExposure(at(0), 'corp')).toBe(0);
   });
 
   it('a card the Corp drew in a look-ahead is priced by R&D’s make-up before the draw, whatever it is (RULE-HIDDEN-INFO)', () => {
