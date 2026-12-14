@@ -115,4 +115,38 @@ describe('the Corp never draws itself out', () => {
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind).toBe('effect_cards');
     expect(executeAction(looked, a).corp.rd.length).toBe(0);
   });
+
+  // The turn's mandatory draw is still to come while "when your turn begins" resolves (rules 5.6.1d-e): the guard reads
+  // R&D after it (valueModel.ts rdAfterDraw). Standard self-play seed 1651 (Ca Phe Trung v Emerald Tablet), Corp T13
+  const turnStart = () => JSON.parse(readFileSync(new URL('./fixtures/corp-turnstart-draw-due-1651-t13.json', import.meta.url), 'utf8'));
+  const answer = (s: GameState) => {
+    const a = answerPrompt(structuredClone(s), 'corp');
+    return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : null;
+  };
+
+  it('AU Co. at R&D 4 before the turn\'s draw: looking (3 cards off R&D) would leave the draw the last card, so it declines', () => {
+    const s: GameState = turnStart().auCoUse;
+    expect(s.corp.rd.length).toBe(4);
+    expect(s.turnStep?.kind).toBe('corp_draw');
+    expect(answer(s)).toBe('no');
+    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
+  });
+
+  it('Cohort Guidance at R&D 1 before the turn\'s draw: its draw would lose now, so it takes neither', () => {
+    const s: GameState = turnStart().cohortSecond;
+    expect(s.corp.rd.length).toBe(1);
+    expect(answer(s)).toBe('no');
+    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
+  });
+
+  it('selfDecks reads R&D after a mandatory draw still to come', () => {
+    const s: GameState = turnStart().cohortSecond;
+    const one = { ...s, corp: { ...s.corp, rd: s.corp.rd.slice(0, 1) } };
+    const none = { ...s, corp: { ...s.corp, rd: [] } };
+    expect(selfDecks(one, none)).toBe(true);
+    expect(selfDecks({ ...one, turnStep: null }, { ...one, turnStep: null })).toBe(false);
+    const two = { ...s, corp: { ...s.corp, rd: [...s.corp.rd, ...s.corp.hq].slice(0, 2) } };
+    expect(selfDecks(two, one)).toBe(true);
+    expect(selfDecks({ ...two, turnStep: null }, { ...one, turnStep: null })).toBe(false);
+  });
 });

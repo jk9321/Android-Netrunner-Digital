@@ -21,7 +21,7 @@ import { corpInstallOptions } from '../core/scripts/effects';
 import { hasKeyword } from '../core/scripts/cardHelpers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
-import { cardRate, corpDecksOut, memo, selfDecks } from './valueModel';
+import { cardRate, corpDecksOut, memo, rdAfterDraw, selfDecks } from './valueModel';
 import { tally } from './diagnostics';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
@@ -68,24 +68,26 @@ export function settled(state: GameState, action: GameAction, where: string, mor
 }
 
 /**
- * The no-self-deck guard's one test of a Corp step (corp/legal.ts kept, keptAnswer): `action` played out with the prompts
- * `more` names answered decks the Corp (valueModel.ts selfDecks). First with the engine's first answers (no AI work); a
- * path that does not deck shows the step need not, and the Corp's own answers keep clear of a deck-out where one can
- * (keptAnswer). Only when it decks is the step played out again with each side's own answers, the guard itself off on
- * that path (`guardPass`): a later question of the same card is answered as the Corp would without it, so a test never
- * nests another (one level, not one per question).
+ * The no-self-deck guard's one test of a Corp step (corp/legal.ts kept, keptAnswer): how far `action`, played out with the
+ * prompts `more` names answered, decks the Corp (valueModel.ts selfDecks): 0 not, 1 R&D left empty (the Corp loses at its
+ * next draw), 2 the Runner wins now or at this turn's mandatory draw (rdAfterDraw). First with the engine's first
+ * answers (no AI work); a path that does not deck shows the step need not, and the Corp's own answers keep clear of a
+ * deck-out where one can (keptAnswer). Only when it decks is the step played out again with each side's own answers, the guard itself off on that path (`guardPass`): a later
+ * question of the same card is answered as the Corp would without it, so a test never nests another (one level, not one
+ * per question).
  */
-export function corpDecks(state: GameState, action: GameAction, where: string, more = anyPrompt): boolean {
+export function deckLevel(state: GameState, action: GameAction, where: string, more = anyPrompt): 0 | 1 | 2 {
   const quick = settled(state, action, where, more, firstAnswer);
-  if (!quick || !selfDecks(state, quick)) return false;
+  if (!quick || !selfDecks(state, quick)) return 0;
   guardPass.own++;
   try {
     const own = settled(state, action, where, more);
-    return !!own && selfDecks(state, own);
+    return !own || !selfDecks(state, own) ? 0 : own.winner === 'runner' || rdAfterDraw(own) < 0 ? 2 : 1;
   } finally {
     guardPass.own--;
   }
 }
+export const corpDecks = (state: GameState, action: GameAction, where: string, more = anyPrompt): boolean => deckLevel(state, action, where, more) > 0;
 const guardPass = { own: 0 };
 
 const rdText = new Map<string, boolean>();
@@ -459,29 +461,42 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
 /**
  * The no-self-deck guard's prompt seam: the Corp never answers a prompt of its own card that draws or reaches
  * into R&D (takesFromRd) with an answer whose resolution decks it (valueModel.ts selfDecks; rules 1.7.2c, 4.2.7b, the
- * turn's mandatory draw after the turn-begins triggers 5.6.1d-e) while another answer does not: the best of those by the
- * generic chain (scoredAnswer), else the first. An answer is followed through the same card's next questions (AU Co.'s
- * look to its pick, Cohort Guidance's swap to its HQ card and the draw). Every answer decking it (a forced draw) keeps the
- * Corp's own; an ability order (abilityOrderAnswer) is never replaced. Asked of a prompt answered on its own (depth 0):
+ * turn's mandatory draw after the turn-begins triggers 5.6.1d-e) while another answer decks it less (deckLevel: losing
+ * now is worse than R&D left empty): the best of the least decking by the generic chain (scoredAnswer), else the first.
+ * An answer is followed through the same card's next questions (AU Co.'s look to its pick, Cohort Guidance's swap to its
+ * HQ card and the draw). Where no answer decks it less (a forced draw) the Corp's own stands; an ability order
+ * (abilityOrderAnswer) is never replaced. Asked of a prompt answered on its own (depth 0):
  * inside a chain the chain prices each answer's board, a decked one at evaluate's deck-out sentinel.
  */
 function keptAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const chosen = legalAnswer(state, side, memory, at);
+  if (side !== 'corp' || at.depth > 0) return chosen;
+  const level = answerLevel(state, chosen);
+  if (!level) return chosen;
+  const levels = promptAnswers(state, side).map(a => [JSON.stringify(a), answerLevel(state, a)] as const);
+  const least = Math.min(level, ...levels.map(([, l]) => l));
+  if (least === level) return chosen;
+  const safe = new Set(levels.filter(([, l]) => l === least).map(([k]) => k));
+  tally('selfDeck', 'answers');
+  if (!pricing().frozen) tally('selfDeck', 'realAnswers');
+  return scoredAnswer(state, side, activePrompt(state)!, memory, at, a => safe.has(JSON.stringify(a))) ?? (JSON.parse([...safe][0]) as GameAction);
+}
+
+/**
+ * The prompt seam's test (keptAnswer): how far `answer` decks the Corp (deckLevel), where it answers a prompt of the
+ * Corp's own card that draws or reaches into R&D (takesFromRd), not an ability order, followed through the same card's
+ * next questions; 0 otherwise, and on the guard's own-answer pass.
+ */
+function answerLevel(state: GameState, answer: GameAction | null | undefined): number {
   const prompt = activePrompt(state);
-  if (side !== 'corp' || guardPass.own || at.depth > 0 || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
+  if (guardPass.own || answer?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return 0;
   const code = prompt.source.cardCode;
-  if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return chosen;
+  if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return 0;
   const sameCard = (board: GameState) => {
     const p = activePrompt(board);
     return p?.side === 'corp' && 'source' in p && p.source.cardCode === code;
   };
-  const decks = (a: GameAction) => corpDecks(state, a, 'keptAnswer', sameCard);
-  if (!decks(chosen)) return chosen;
-  const safe = new Set(promptAnswers(state, side).filter(a => !decks(a)).map(a => JSON.stringify(a)));
-  if (!safe.size) return chosen;
-  tally('selfDeck', 'answers');
-  if (!pricing().frozen) tally('selfDeck', 'realAnswers');
-  return scoredAnswer(state, side, prompt, memory, at, a => safe.has(JSON.stringify(a))) ?? (JSON.parse([...safe][0]) as GameAction);
+  return deckLevel(state, answer, 'keptAnswer', sameCard);
 }
 
 /**
