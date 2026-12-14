@@ -306,3 +306,7 @@ From project memory (2026-11-26). UI work builds on Gemini's light UI.
 ## RULE-CHANGE-COURSE (live in `docs/ai/coordinating.md`)
 
 Jeff 2026-12-12, after a week that tuned the one-turn look-ahead and then trained a net with no teacher instead of building the search: on Dec 10 the tree was moved behind a net in chat, on a cost worry with no test attached, and nobody wrote down what the net would learn from. He asked for level-up plans that think through downstream effects, and accepted the rules on the tree search plan page (question 8, 2026-12-12 14:56Z). The red team of that page added the brief fields (passes a decision, the number the next stage needs) and the fifth question (the CI queue, and which side or budget a later step trains on).
+
+## RULE-PER-CARD-DATA (live in `docs/ai/core.md`)
+
+Jeff 2026-12-14 17:49-17:57Z, after support builds 1 and 2 found classes of cards by matching card text ("gain [click]", "may move this upgrade") instead of marking the existing CardAI facts, and the review passed it: facts are named in the rule and card-text matches join the review skill's layer check. The older stripped_text reads in src/ai outside cards/ wait for the post-level-up code-health sweep (tracker F261).

@@ -62,7 +62,7 @@ write down what you checked even if it was clean.
   the list missed, or one marked "update" that the diff does not touch, is a Must fix unless it is marked "leave"
   with a reason that holds or has a tracker row.
 - **Fix in the right layer.** A symptom fixed in a caller, an override, or a special case (`if (code ===
-  '3xxxx')` outside `src/core/scripts/` or the card's own `src/ai/cards/<set>.ts` entry) when a general rule or
+  '3xxxx')` or a card-text match (`stripped_text`) outside `src/core/scripts/` or the card's own `src/ai/cards/<set>.ts` entry) when a general rule or
   the card's own entry is the right place. AI: is it fixed once, in the layer that owns it (rule ranking,
   planner leaf, override), or patched in a second layer too?
 - **Weakened types and checks.** New `any`, `as` casts (especially `as unknown as`), `!` non-null assertions on
