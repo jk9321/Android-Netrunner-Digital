@@ -13,7 +13,7 @@ import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedS
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { laterTurns, rezBudget } from './iceValues';
+import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -762,12 +762,15 @@ export function firesOnIceApproach(card: CardInstance): boolean {
   return cardDef(card).type_code !== 'ice' && !!getCardScript(card.cardCode)?.triggers?.approach_ice;
 }
 
-/** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */
+/**
+ * plan.iceCounters' off path (deleted with the switch after the combined support-build batch; the owner is iceValues.ts
+ * counteredCost): one more advancement counter on a piece of ice that grows with them, as a share of the jump left.
+ */
 export function iceAdvanceWorth(state: GameState, card: CardInstance, iceCostAt: (counters: number) => number): number {
   const left = 3 - card.advancementCounters;
   if (left <= 0) return 0;
-  const own = CARDS[card.cardCode]?.advanceCounter;
-  if (own) return own(state, card, left);
+  const own = CARDS[card.cardCode]?.thresholdWorth;
+  if (own) return own(state, card) / left;
   return Math.max(0, iceCostAt(3) - iceCostAt(card.advancementCounters)) / left;
 }
 
@@ -781,10 +784,12 @@ export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && 
 
 /**
  * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
- * worth(n + count) - worth(n); any other card's one-counter worth taken a counter at a time.
+ * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; plan.iceCounters); any other
+ * card's one-counter worth taken a counter at a time.
  */
 export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
+  if (def.type_code === 'ice' && plan().iceCounters) return logValue('ice', 'placedCounterWorth', state, iceCounterStep(state, card, count), card, count);
   if (def.type_code === 'agenda') {
     // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;

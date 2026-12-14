@@ -235,14 +235,21 @@ export function agendaWorth(
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
-  const runnerTurns = agendaRunnerTurns(state, need, inHand, budget);
-  const late = 1 - 1 / turnsLeft(state);
-  const waited = (turns: number) => late ** turns;
-  // The clicks still needed are clicks a later turn can't spend
-  // building; priced at the flat click rate, building now and scoring next turn would always beat scoring now and building next
-  const click = P(K.agendaClick);
-  const standing = (1 - steal) ** runnerTurns;
-  return logValue('agenda', 'agendaWorth', state, gain * standing * waited(runnerTurns) - need * (click + 1), counters, cost, points, serverId, success, inHand, budget, stealChance);
+  const tempo = advanceTempo(state, need, inHand, budget);
+  const standing = (1 - steal) ** tempo.turns;
+  return logValue('agenda', 'agendaWorth', state, gain * standing * tempo.waited - tempo.price, counters, cost, points, serverId, success, inHand, budget, stealChance);
+}
+
+/**
+ * Finishing `need` more advances from this board (agendaWorth's tempo; the ice counter owner, iceValues.ts counteredCost):
+ * `turns` the Runner turns before the Corp has the clicks and credits (agendaRunnerTurns), `waited` the share of the game
+ * still going after them (about 1 turn in turnsLeft ends it), and `price` the advances themselves, a click and a credit each
+ * (rule 5.2.6). The clicks still needed are clicks a later turn can't spend building; priced at the flat click rate,
+ * building now and scoring next turn would always beat scoring now and building next (agendaClick).
+ */
+export function advanceTempo(state: GameState, need: number, inHand = false, budget: { clicks: number; credits: number } = state.corp): { turns: number; waited: number; price: number } {
+  const turns = agendaRunnerTurns(state, need, inHand, budget);
+  return { turns, waited: (1 - 1 / turnsLeft(state)) ** turns, price: need * (P(K.agendaClick) + 1) };
 }
 
 /**

@@ -1207,9 +1207,9 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
     for (const card of [...server.root, ...server.ice]) {
       if (!candidateIds.includes(card.instanceId)) continue;
       const def = cardDef(card);
-      // Model: what the counter adds on this card (Pharos and Syailendra use theirs; other ice, little)
+      // What the counter adds on this card (placedCounterWorth; ice: its owner's step). plan.iceCounters off: ice by card code, as before
       const value =
-        def.type_code !== 'ice' ? placedCounterWorth(state, card) : card.cardCode === '30063' || card.cardCode === '35076' ? 0.5 : 0.3;
+        def.type_code !== 'ice' || plan().iceCounters ? placedCounterWorth(state, card) : card.cardCode === '30063' || card.cardCode === '35076' ? 0.5 : 0.3;
       if (!best || value > best.value) best = { id: card.instanceId, value };
     }
   }

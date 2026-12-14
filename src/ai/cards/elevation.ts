@@ -11,7 +11,7 @@ import { accessWorth, anySuccess, threatReach, counterWorthOf, damageWorth, lock
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
-import { P } from '../pricing';
+import { P, plan } from '../pricing';
 import { K } from '../params';
 
 /**
@@ -64,13 +64,12 @@ function ingatanAgenda(state: GameState): number {
 }
 
 /**
- * Sericulture Expansion: 2 advancement counters on the root card they are worth most on (placedCounterWorth), 0 with none
- * worth anything. Named residuals: a card installed on a later turn is not priced, and neither is advanceable ice (its
- * price, corp/cardRules.ts iceAdvanceValue, can't be read from cards/: the corp/ import guard; Dividends hand-off).
+ * Sericulture Expansion: 2 advancement counters on the installed card they are worth most on (placedCounterWorth; ice by
+ * its owner's step, plan.iceCounters), 0 with none worth anything. Named residual: a card installed on a later turn is not priced.
  */
 function sericultureAgenda(state: GameState): number {
-  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
-  return Math.max(0, ...roots.map(c => placedCounterWorth(state, c, 2)));
+  const cards = Object.values(state.corp.servers).flatMap(s => (plan().iceCounters ? [...s.root, ...s.ice] : s.root));
+  return Math.max(0, ...cards.map(c => placedCounterWorth(state, c, 2)));
 }
 
 /** A Dividends agenda's hosted counters are used one a discard phase (each card's text): each `worth` waits its turn. */
@@ -639,7 +638,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35076': {
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
-    advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
+    thresholdWorth: state => perTurn(state, 0.3 * (P(K.click) + 1), 'corp'),
   },
   // Key Performance Indicators
   // Key Performance Indicators: 1 in one of its modes
