@@ -74,15 +74,18 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     // worth less than the 5 credits to it), so the run is not offered either way and that half of the pin is dropped
   });
 
+  // Under the re-counted run pace and turns left the Runner with a full grip jacks out past Bumi (its clicks buy plays), so
+  // these boards empty the grip before the run (clicks are priced by the best plays in hand, plan.clickByPlay)
+  const emptyGrip = (s: GameState) => ((s.runner.grip = []), s);
   it('values the server it is running while the run is on', () => {
-    const s = runToManegarm(manegarmGame(5, 7));
+    const s = runToManegarm(emptyGrip(manegarmGame(5, 7)));
     expect(s.activeRun).toBeTruthy();
     expect(serverValue(s, 'rd')).toBeGreaterThan(3);
   });
 
   it('pays Manegarm with its spare clicks instead of ending the run', () => {
     // Jeff's game: Bumi broken with 2 clicks, 2 clicks and credits left at Manegarm
-    const s = runToManegarm(manegarmGame(5, 7));
+    const s = runToManegarm(emptyGrip(manegarmGame(5, 7)));
     const prompt = activePrompt(s)!;
     expect(prompt.kind === 'effect_choice' && prompt.source.cardCode).toBe(MANEGARM);
     // Clicks are priced by the best plays in hand (plan.clickByPlay): with nothing to play they are cheap

@@ -15,6 +15,7 @@
  * savedHq -3.08 to -3.76, savedRemote2 -1.73 to -2.63, A1, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
  * Learned round 2 (pin-gate triage V): every board's worth recorded again under the Runner's round 2 table (savedHq -3.76 to
  * -3.07, savedRemote2 -2.63 to -1.72, A1 -5.54 to -7.5, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
+ * Re-counted run pace and turns left: D1's worth recorded again (-8.544 to -8.523); lines, ends and end boards as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -122,6 +123,9 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     const s = board([PALISADE, ANSEL], [UNITY, CLEAVER, GOURMAND, LEECH, DZMZ], st => {
       advanced(st);
       st.corp.credits = 10;
+      // Re-counted run pace and turns left: at the red team's 5 credits the Runner makes no run on this board (either table),
+      // so the Corp's rez is never asked; at 8 credits it runs, and the Corp's answers are the ones recorded below
+      st.runner.credits = 8;
       const sv = st.corp.servers['remote-9'];
       sv.ice[1].isRezzed = false;
       sv.ice[1].runnerKnows = false;
@@ -144,11 +148,10 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(r0.log).toEqual(['4/0']);
     expect(r0.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
     expect(r0.dropped).toBeGreaterThan(0);
-    // Under the Runner's shipped round 2 table (pin-gate triage D, the Corp coordinator's co-read) the Runner plays Tread
-    // Lightly on remote-9, and the Corp's answer is round 0's: it rezzes Ansel to protect the agenda (10 -> 1 with Tread
-    // Lightly's +3), Ansel trashes Cleaver, and nothing is stolen
+    // Under the shipped tables the Corp's answer is round 0's: it rezzes Ansel to protect the agenda (10 -> 4), Ansel
+    // trashes Cleaver, and nothing is stolen (at 5 credits the round 2 Runner played Tread Lightly: 10 -> 1)
     const r1 = turn();
-    expect(r1.log).toEqual(['1/0']);
+    expect(r1.log).toEqual(['4/0']);
     expect(r1.programs).toEqual([UNITY, GOURMAND, LEECH]);
   }, 120_000); // two whole Runner and Corp turns
 });

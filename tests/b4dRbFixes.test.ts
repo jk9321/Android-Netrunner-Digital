@@ -142,10 +142,10 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
     expect(priced(s, 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);
     expect(playTurn(s).runs).not.toContain('remote-1');
   });
-  it('seed 110 counter-pin (RT7): at 3 credits the Runner runs remote-1 and trashes Spin Doctor', () => {
-    const { runs, end } = playTurn(seed110(3));
-    expect(runs).toContain('remote-1');
-    expect(spinDoctorLeft(end, 'remote-1')).toBe(false);
+  // Re-counted run pace and turns left: at 3 credits the turn runs R&D and not remote-1, so the counter-pin is the
+  // fruitless form (as seed 217's below)
+  it('seed 110 counter-pin (RT7): at 3 credits no run on remote-1 leaves Spin Doctor', () => {
+    expect(fruitless(seed110(3), 'remote-1')).toBe(false);
   });
   for (const credits of [4, 5])
     it(`seed 217 [Lamplighter | Spin Doctor], ${credits} credits: no run on remote-6 that cannot trash (Carmen spends 4 on the ice)`, () => {

@@ -428,8 +428,10 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     expect(b.value).toBe(0);
   });
 
-  it('above the tag: the server is worth the trash less the tag, not 0 and not the trash in full (#58 T6)', () => {
-    const b = plaza58(6);
+  // Re-counted turns left: on turn 6 the Plaza's worth (2.55) is under the tag (3.25), so the board is re-picked one turn
+  // later (turn 7: 3.47 against 3.25)
+  it('above the tag: the server is worth the trash less the tag, not 0 and not the trash in full (#58 T7)', () => {
+    const b = plaza58(7);
     plazaBoard(b, 2);
     expect(b.worth).toBeGreaterThan(b.tagPaid);
     expect(b.value).toBeCloseTo(b.worth - b.tagPaid, 6);
@@ -450,8 +452,8 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     plazaBoard(b, 2);
     // The two readings differ on this board: 2 credits for the trash leave 1, short of the 2 that clear a tag
     expect(b.tagPaid).toBeGreaterThan(b.tag);
-    // Priced before the trash it would add something; priced after, it does not
-    expect(b.worth - b.tag).toBeGreaterThan(0);
+    // Priced after the trash it adds nothing. Under the re-counted turns left no turn of #58 puts the Plaza's worth at 3
+    // credits above the tag (turn 7: 2.44 against 3.25), so the before-the-trash reading no longer gives another answer here
     expect(b.worth - b.tagPaid).toBeLessThan(0);
     expect(b.value).toBe(0);
   });

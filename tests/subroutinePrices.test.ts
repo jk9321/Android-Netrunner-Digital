@@ -27,7 +27,8 @@ const labels = labelSet();
 // the Corp's (the Corp's credit slide); re-recorded
 // under the shipped tables, the fault label kept as it was (hashed with this file's tests alone: a golden-price pass
 // earlier in the same worker moves the grid's cached values). Zone odds (hiddenPool.ts zoneAgendas): 19 labels move with
-// HQ and R&D read by the count; re-recorded the same way
+// HQ and R&D read by the count; re-recorded the same way. Re-counted run pace and turns left (scripts/odds-recount.ts):
+// 24 labels move; re-recorded the same way
 const FAULT_LABELS: Record<string, string> = {
   'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
 };

@@ -203,11 +203,15 @@ describe("a planner-off Corp's rez in the frame around it", () => {
     }, 120_000);
   }
   const firstMoved = (a: string[], b: string[]) => b[b.findIndex((x, k) => x !== a[k])];
-  it("rez toll: the Corp's leftover hand (an earlier board's) is read: its cards count as unseen in iceWorth", () => {
-    const s = read('rez-toll.json');
+  // Under the re-counted run pace the rez-toll board's ice is worth its full stop whatever HQ holds (protects is capped
+  // at 1), so the hand shows on the Biawak board, in the worth of the ice HQ could still place
+  it("rez (Biawak): the Corp's leftover hand (an earlier board's) is read: its cards count as unseen in the ice values", () => {
+    const s = read('stage-b-rez-biawak-r20-42.json');
     const alone = stream(s, {});
-    expect(firstMoved(alone, stream(s, { known: { corp: valueSet(newGame(7).corp.hq.map(c => c.instanceId)), runner: null } }))).toMatch(/^ice@iceWorth=/);
-    expect(stream(s, { known: { corp: valueSet(s.corp.hq.map(c => c.instanceId)), runner: null } })).toEqual(alone);
+    expect(firstMoved(alone, stream(s, { known: { corp: valueSet(newGame(7).corp.hq.map(c => c.instanceId)), runner: null } }))).toMatch(/^ice@placedIceWorth=/);
+    // Its own hand marked known changes nothing (on the rez-toll board, as recorded)
+    const toll = read('rez-toll.json');
+    expect(stream(toll, { known: { corp: valueSet(toll.corp.hq.map(c => c.instanceId)), runner: null } })).toEqual(stream(toll, {}));
   }, 120_000);
   it("deal 1841 #87: a leftover anchor is read (the Runner's, on this board), and moves the answer", () => {
     const s = read('honest-corp-rez-1841-87.json');

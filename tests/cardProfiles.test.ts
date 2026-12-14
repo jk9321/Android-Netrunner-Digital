@@ -35,8 +35,8 @@ describe('money cards are worth what they will still pay out (value model step 4
   it('payouts after the game is likely over count for nothing', () => {
     expect(payoutWorth(CARD_PROFILES['35022'], 2)).toBeCloseTo(0.85 + 0.85 ** 2);
     const s = newGame();
-    // plan.measuredTurnsLeft: the turns self-play games really had left (scripts/turns-left.ts)
-    expect(turnsLeft(s)).toBe(14);
+    // plan.measuredTurnsLeft: the turns self-play games really had left (scripts/odds-recount.ts)
+    expect(turnsLeft(s)).toBe(12);
     s.runner.score = 6;
     expect(turnsLeft(s)).toBe(4);
   });

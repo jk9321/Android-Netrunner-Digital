@@ -146,9 +146,9 @@ describe('Corp Dividends: score now or advance first (the root compare, no searc
     expect(advancesBeforeScore(steps, SERICULTURE)).toBeGreaterThanOrEqual(1);
   });
 
-  it('pin 3: with no credit to advance, it scores now', () => {
-    const { steps } = corpTurn(probeBoard({ credits: 0 }).s0);
-    expect(mainSteps(steps)[0]).toMatchObject({ action: 'SCORE_AGENDA', card: SERICULTURE });
+  // The click order is free: on 0 credits it may take a credit first, then score the agenda unadvanced this turn
+  it('pin 3: with no credit to advance, it scores this turn unadvanced', () => {
+    expect(advancesBeforeScore(corpTurn(probeBoard({ credits: 0 }).s0).steps, SERICULTURE)).toBe(0);
   });
 
   // 3 credits: SCORE 34.75, ADVANCE 31.54 (the advance leaves too little for the Runner turn)

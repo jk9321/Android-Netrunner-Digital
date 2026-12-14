@@ -264,7 +264,8 @@ describe("the golden boards (leg 1c)", () => {
   // so breakPlans' value and the readers over it move on the Hantu, Lobisomem and Audrey boards (and Mayfly's ice it does
   // not break, through the board's other plans). Recorded on the branch, reader by reader, with WRITE_R253=1
   // (tests/fixtures/r253/golden-readers.json); the golden file is not edited. The same overlay holds every later move
-  // (WRITE_R253=1 rewrites it whole): zone odds (hiddenPool.ts zoneAgendas) moved the HQ and R&D readers on 12 boards
+  // (WRITE_R253=1 rewrites it whole): zone odds (hiddenPool.ts zoneAgendas) moved the HQ and R&D readers on 12 boards; the
+  // re-counted run pace and turns left (scripts/odds-recount.ts) moved readers on most boards, corpRez's pick on some
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
@@ -330,15 +331,17 @@ describe("the golden boards (leg 1c)", () => {
       // W0b: where the moved needs make the board and its twin read alike (or apart), serverHold leaves (or joins) the
       // live readers, by the file's own rule (a reader whose output differs from its twin's)
       // U7b: on a board whose corpRez moved, corpRez is live by the same rule
+      // Re-counted run pace and turns left: where the overlay moves corpRez, it is live by the same rule
+      const rezMoved = U7B_READERS[name] !== undefined || R253_READERS[name]?.readers?.corpRez !== undefined || R253_READERS[name]?.twin?.corpRez !== undefined;
       const moved = (k: string) =>
-        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && U7B_READERS[name] !== undefined);
+        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && rezMoved);
       const w0bLive = Object.keys(readers).filter((k) =>
         moved(k)
           ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])
           : U1CLive(B3BLive(want.live)).includes(k),
       );
       expect(got.live).toEqual(
-        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined || U7B_READERS[name] !== undefined
+        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined || rezMoved
           ? w0bLive
           : U1CLive(B3BLive(want.live)),
       );
