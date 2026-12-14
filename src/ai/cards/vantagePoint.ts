@@ -238,7 +238,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     runner: state => 0.6 * (4 + cardRate(state, 'runner', 'later')) + 0.5,
   },
   // Méliès City Luxury Line
-  '36026': { synergy: { when: ['onScore'] } },
+  '36026': { synergy: { when: ['onScore'] }, clicksGiven: 1 }, // When you score this agenda, gain 1 click
   // Synchrocyclotron
   '36027': {
     synergy: { wants: { operations: 1.5 } },

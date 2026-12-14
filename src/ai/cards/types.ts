@@ -393,7 +393,8 @@ export interface CardAI {
    * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
    * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
   placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
-  /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
+  /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it; an agenda's score costs no click: Luminal
+   * Transubstantiation 3), read by winNow.ts's count of what this turn can still score and effectValues.ts threatReach. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:
    * one per remote with a card in its root and ice), read by winNow.ts's count of what this turn can still score. Absent: the

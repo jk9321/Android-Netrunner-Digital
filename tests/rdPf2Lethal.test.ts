@@ -282,3 +282,34 @@ describe('PF2b gap 2: the draw-backs need cards in the stack (rule 5.2.7c: a cli
     expect(flatlineOdds(s, 4)).toBe(flatlineOdds(s, 4, false, { credits: 8 }));
   });
 });
+
+describe('PF2b gap 1: an agenda that gives clicks when scored (Luminal Transubstantiation: gain 3 clicks; Méliès City Luxury Line: 1)', () => {
+  const LUMINAL = '30036'; // advancement requirement 3, 2 points
+
+  it('threat 2, an unknown remote card at 0 counters, the Corp\'s 3 clicks: scoring Luminal gives the clicks back, so the threat reaches 4 and a sure Measured Response is a hit', () => {
+    const s = board(3, 0);
+    knownInHq(s, MR);
+    s.corp.rd.push(createCardInstance(s, LUMINAL));
+    installCorpForTest(s, LUMINAL, 'remote1', false);
+    s.corp.score = 2;
+    s.runner.score = 0;
+    expect(threatReach(s)).toBeGreaterThanOrEqual(4);
+    expect(certainHit(s, 0)).toBe(4);
+  });
+
+  it('win-now only loosens: the Corp on 2 with Luminal installed at 0 counters scores it with its 3 clicks and kills with Measured Response on its 3 new ones', () => {
+    const s = structuredClone(newGame(1));
+    s.corp.rd.push(...s.corp.hq.splice(0));
+    s.runner.stack.push(...s.runner.grip.splice(0));
+    s.corp.clicks = 3;
+    s.corp.credits = 8;
+    s.corp.score = 2;
+    s.runner.score = 0;
+    s.runnerLastTurnRuns = [{ server: 'hq', successful: true }] as GameState['runnerLastTurnRuns'];
+    giveCard(s, 'corp', MR);
+    giveCard(s, 'runner', SURE_GAMBLE);
+    giveCard(s, 'runner', SURE_GAMBLE);
+    installCorpForTest(s, LUMINAL, 'remote1', false);
+    expect(inDecision(s, 'corp', () => winNowAction(s))).not.toBeNull();
+  });
+});

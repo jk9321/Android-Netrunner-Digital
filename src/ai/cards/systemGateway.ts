@@ -378,7 +378,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // HB: Precision Design
   '30035': { synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
   // Luminal Transubstantiation
-  '30036': { synergy: { gives: { advance: 0.5 }, when: ['onScore'] } },
+  '30036': { synergy: { gives: { advance: 0.5 }, when: ['onScore'] }, clicksGiven: 3 }, // When you score this agenda, gain 3 clicks
   // Nico Campaign
   '30037': {
     turnIncome: { credits: 3, hosted: true }, // When your turn begins, take 3 credits from this asset

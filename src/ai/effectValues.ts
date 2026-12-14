@@ -1,11 +1,11 @@
-import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
+import { CardDefinition, CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { assetRisk, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
-import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
+import { CARDS, advancePayloadOf, clicksGivenOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
@@ -641,14 +641,14 @@ export function threatReach(state: GameState): number {
   const agendas = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => cardDef(c));
   if (agendas.length === 0) return now;
   let reach = now;
-  const advance = Math.max(0, nextClicks(state) - 1);
+  // One click is kept for the threat card, unless the agenda's score gives a click back (clicksGivenOf: Luminal)
+  const advance = (a: CardDefinition) => Math.max(0, nextClicks(state) - 1 + Math.min(1, clicksGivenOf(a.code)));
   for (const sv of Object.values(state.corp.servers)) {
     if (!sv.isRemote) continue;
     for (const c of sv.root) {
       const known = openInstalled(c) ? cardDef(c) : undefined;
       if (known && known.type_code !== 'agenda') continue;
-      const can = (c.advancementCounters ?? 0) + advance;
-      const points = Math.max(0, ...agendas.filter(a => (a.advancement_cost ?? 0) <= can).map(a => a.agenda_points ?? 0));
+      const points = Math.max(0, ...agendas.filter(a => (a.advancement_cost ?? 0) <= (c.advancementCounters ?? 0) + advance(a)).map(a => a.agenda_points ?? 0));
       reach = Math.max(reach, state.corp.score + points);
     }
   }
