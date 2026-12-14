@@ -298,7 +298,8 @@ export const stealWins = (state: GameState, points: number): boolean => {
  * game, 1.7.2c). `rd` is R&D's size on the board asked about (default now). Named approximation: on the Corp's own turn
  * after its draw an empty R&D is read as lost too, though a card that shuffles Archives back could still save it. Read by
  * evaluate (the board is the lost game), the Corp's mill answers (prompts.ts sabotagePick), so a later card that
- * mills R&D is priced the same way, and runnerReply (a sampled reply that decks the Corp is a game end, sampledEndWorth).
+ * mills R&D is priced the same way, runnerReply (a sampled reply that decks the Corp is a game end, sampledEndWorth) and
+ * selfDecks (the Corp's own steps that deck it).
  */
 export const corpDecksOut = (state: GameState, rd = state.corp.rd.length): boolean => rd < RD_FLOOR;
 const RD_FLOOR = 1;
@@ -307,6 +308,15 @@ const RD_FLOOR = 1;
  * floor; 5.6.1e, 1.7.2c): its "may" draws during a run take no more (the Corp AI's answer prices the decked board).
  */
 export const corpDrawRoom = (state: GameState): number => Math.max(0, state.corp.rd.length - RD_FLOOR);
+
+/**
+ * A step of the Corp's own leaves it decked, `before` to `after`: the
+ * Runner wins on it (the Corp had to draw from an empty R&D, rules 1.7.2c, 4.2.7b), or R&D falls below corpDecksOut's
+ * floor (the next mandatory draw loses, 5.6.1d-e) where it was not, unless the step won the game first. The one test of
+ * the Corp's no-self-deck guard (corp/legal.ts keptActions for its actions, prompts.ts keptAnswer for its answers).
+ */
+export const selfDecks = (before: GameState, after: GameState): boolean =>
+  !before.winner && (after.winner === 'runner' || (after.winner !== 'corp' && corpDecksOut(after) && !corpDecksOut(before)));
 
 /**
  * The Corp's points scale for `viewer` (default the frame's side): P(K.corpPoints) in the Corp's own view only, 1 in the

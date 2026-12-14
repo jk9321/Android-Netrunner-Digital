@@ -8,6 +8,7 @@ import { HeldLine, heldLaterStep } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
+import { keptActions } from './legal';
 
 /**
  * The Corp's decision pipeline, Q0 to Q7, one function for the
@@ -107,7 +108,8 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   }
   // Q0. A prompt
   if (activePrompt(view)) return { action: answerPrompt(view, 'corp'), note: false };
-  const legal = getLegalActions(state, 'corp');
+  // The no-self-deck guard (corp/legal.ts): every layer below reads the list without the actions that deck the Corp
+  const legal = keptActions(view, getLegalActions(state, 'corp'));
   const ranked = ctx.rank(view, legal);
   const turnStart = view.turnStep?.kind === 'corp_turn_start';
   // Planner speed P1: the count has decided this click, so the look-ahead is not run. A scoreNow line: the Corp's pick

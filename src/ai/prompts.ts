@@ -21,7 +21,8 @@ import { corpInstallOptions } from '../core/scripts/effects';
 import { hasKeyword } from '../core/scripts/cardHelpers';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
-import { cardRate, corpDecksOut, memo } from './valueModel';
+import { cardRate, corpDecksOut, memo, selfDecks } from './valueModel';
+import { tally } from './diagnostics';
 import { builtBoard } from './boards';
 import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
@@ -35,6 +36,37 @@ export function simulate(state: GameState, action: GameAction): GameState | null
     noteSwallowed(e, 'simulate');
     return null;
   }
+}
+
+/** The most prompts `settled` answers after one step. */
+const SETTLE_STEPS = 20;
+
+/**
+ * The board after `action` with the prompts it leaves answered as each side answers them, while `more` holds of the board
+ * (default: a prompt waits) and the game goes on; null when the engine refuses a step (noted at `where`). Read by
+ * incomeLine.ts (an econ play's net), corp/legal.ts and keptAnswer (the no-self-deck guard).
+ */
+export function settled(state: GameState, action: GameAction, where: string, more: (board: GameState) => boolean = board => !!activePrompt(board)): GameState | null {
+  try {
+    let n = builtBoard(state, action);
+    for (let i = 0; i < SETTLE_STEPS && !n.winner && more(n); i++) n = builtBoard(n, answerPrompt(n, activePrompt(n)!.side));
+    return n;
+  } catch (e) {
+    noteSwallowed(e, where);
+    return null;
+  }
+}
+
+const rdText = new Map<string, boolean>();
+/**
+ * The card's text draws or reaches into R&D (its printed text, the engine's card data): the only cards whose play, use,
+ * rez, score or prompt the no-self-deck guard simulates (corp/legal.ts, keptAnswer), so a board none of them touch pays
+ * nothing for it.
+ */
+export function takesFromRd(code: string): boolean {
+  let out = rdText.get(code);
+  if (out === undefined) rdText.set(code, (out = /\bdraws?\b|R&D/i.test(getCardDefinition(code)?.stripped_text ?? '')));
+  return out;
 }
 
 const hand = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.hq : state.runner.grip);
@@ -390,7 +422,37 @@ export function runEventOptions(cardCode: string, state?: GameState, serverId?: 
  */
 export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMemory, at?: ChainAt): GameAction {
   // The answering side's table (pricing.ts modelling): another side's answer inside a decision is that side modelled
-  return modelling(side, () => (at ? legalAnswer(state, side, memory, at) : withChainWork(state, w => legalAnswer(state, side, memory, w))));
+  return modelling(side, () => (at ? keptAnswer(state, side, memory, at) : withChainWork(state, w => keptAnswer(state, side, memory, w))));
+}
+
+/**
+ * The no-self-deck guard's prompt seam: the Corp never answers a prompt of its own card that draws or reaches
+ * into R&D (takesFromRd) with an answer whose resolution decks it (valueModel.ts selfDecks; rules 1.7.2c, 4.2.7b, the
+ * turn's mandatory draw after the turn-begins triggers 5.6.1d-e) while another answer does not: the best of those by the
+ * generic chain (scoredAnswer), else the first. An answer is followed through the same card's next questions (AU Co.'s
+ * look to its pick, Cohort Guidance's swap to its HQ card and the draw). Every answer decking it (a forced draw) keeps the
+ * Corp's own; an ability order (abilityOrderAnswer) is never replaced.
+ */
+function keptAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
+  const chosen = legalAnswer(state, side, memory, at);
+  const prompt = activePrompt(state);
+  if (side !== 'corp' || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
+  const code = prompt.source.cardCode;
+  if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return chosen;
+  const sameCard = (board: GameState) => {
+    const p = activePrompt(board);
+    return p?.side === 'corp' && 'source' in p && p.source.cardCode === code;
+  };
+  const decks = (a: GameAction) => {
+    const after = settled(state, a, 'keptAnswer', sameCard);
+    return !!after && selfDecks(state, after);
+  };
+  if (!decks(chosen)) return chosen;
+  const safe = new Set(promptAnswers(state, side).filter(a => !decks(a)).map(a => JSON.stringify(a)));
+  if (!safe.size) return chosen;
+  tally('selfDeck', 'answers');
+  if (!pricing().frozen) tally('selfDeck', 'realAnswers');
+  return scoredAnswer(state, side, prompt, memory, at, a => safe.has(JSON.stringify(a))) ?? (JSON.parse([...safe][0]) as GameAction);
 }
 
 /**
@@ -587,18 +649,15 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     }
   }
   // The Corp's turn-start draws (turnStartDraw: Cohort Guidance Program's mode, its 'trash' followed past the HQ pick to the
-  // 2 credits and the draw by CardAI.chainUse) are the chain's, with no answer that leaves R&D below the floor of the turn's
-  // mandatory draw, which comes after the turn-begins triggers (a certain loss, not a forecast: valueModel.ts corpDecksOut;
-  // rules 5.6.1d-e, 1.7.2c)
+  // 2 credits and the draw by CardAI.chainUse) are the chain's; an answer that decks the Corp is keptAnswer's to refuse
   // Jeff's Archives rule: its 'trash' is offered only while HQ holds a card that is not an agenda, its 'flip' only while a
   // facedown card that is not an agenda can go faceup, and each pick (the HQ card, the Archives card) leaves the agendas
   // out while another card can go (the score prices a faceup agenda in Archives as a facedown one, not at the Runner's
   // odds of stealing it, until the board prices it); a flip only ties 'no' (keepsFacedown)
   const draws = side === 'corp' && prompt.kind === 'effect_choice' ? turnStartDraw(prompt) : undefined;
   if (draws) {
-    const decks = corpDecksOut(state, state.corp.rd.length - draws.cards);
     const agendasOnly = (cards: CardInstance[]) => cards.every(c => cardDef(c).type_code === 'agenda');
-    const barred = new Set([...(decks || agendasOnly(state.corp.hq) ? [draws.option] : []), ...(agendasOnly(state.corp.archives.faceDown) ? ['flip'] : [])]);
+    const barred = new Set([...(agendasOnly(state.corp.hq) ? [draws.option] : []), ...(agendasOnly(state.corp.archives.faceDown) ? ['flip'] : [])]);
     return scoredAnswer(state, side, prompt, memory, at, a => !barred.has(optionOf(a) ?? '')) ?? { ...base, choice: { kind: 'effect_choice', optionId: 'no' } };
   }
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === COHORT && (prompt.source.step === 'flip' || prompt.source.step === 'hq')) {
@@ -694,10 +753,9 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // AU Co.: the power counters do nothing else, so 2 cards now beat 2 cards later. (Scored as an outcome
-  // the cards drawn count for nothing: cards from R&D stay hidden.) Never when the 3 cards leave R&D below the floor of
-  // the turn's mandatory draw, which comes after the turn-begins triggers (valueModel.ts corpDecksOut; rules 5.6.1d-e, 1.7.2c)
+  // the cards drawn count for nothing: cards from R&D stay hidden.) A look that decks the Corp is keptAnswer's to refuse
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '35046' && prompt.source.step === 'use') {
-    return { ...base, choice: { kind: 'effect_choice', optionId: corpDecksOut(state, state.corp.rd.length - 3) ? 'no' : 'use' } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: 'use' } };
   }
 
   // Sabotage (rules 10.12): the Corp's own pick of HQ cards, the rest off the top of R&D
@@ -1130,10 +1188,9 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
 /** A card whose yes/no "use" followChain follows into its own next question (Dividends agendas; CardAI.chainUse: Gaslight). */
 const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[code]?.chainUse;
 
-/** The Corp's optional turn-start draws the chain answers: the option that draws and how many cards it takes from R&D
- *  (Cohort Guidance Program's 'trash' draws 1). */
-function turnStartDraw(prompt: Extract<Prompt, { kind: 'effect_choice' }>): { option: string; cards: number } | undefined {
-  if (prompt.source.cardCode === COHORT && prompt.source.step === 'mode') return { option: 'trash', cards: 1 };
+/** The Corp's optional turn-start draws the chain answers: the option that draws (Cohort Guidance Program's 'trash'). */
+function turnStartDraw(prompt: Extract<Prompt, { kind: 'effect_choice' }>): { option: string } | undefined {
+  if (prompt.source.cardCode === COHORT && prompt.source.step === 'mode') return { option: 'trash' };
   return undefined;
 }
 

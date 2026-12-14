@@ -13,6 +13,7 @@ import { thinnestCentrals } from './corp/placement';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
 import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgePass } from './corp/candidates';
+import { keptActions } from './corp/legal';
 
 /**
  * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the
@@ -69,13 +70,14 @@ export class HeuristicCorpAI implements Agent {
   }
 
   /** Main-phase actions in the order (corp/candidates.ts); the position in it is the only number (asRanked). `held`: the line place reads (a playout's own copy, playoutLine; this Corp's by default). */
-  rankMainActions(state: GameState, legal = getLegalActions(state, 'corp'), held: CorpMemory['heldLine'] = this.memory.heldLine): ScoredAction[] {
+  rankMainActions(state: GameState, legal?: GameAction[], held: CorpMemory['heldLine'] = this.memory.heldLine): ScoredAction[] {
     // rule 10.2.2a: the deciding Corp's own deal (a rollout plays on it already); the legal list is the real state's. Read
-    // in the decision's pricing frame (corp/core.ts decideOn); asked on its own, the ranking opens it (inDecision)
+    // in the decision's pricing frame (corp/core.ts decideOn); asked on its own, the ranking opens it (inDecision). By
+    // default the list is the guard's (corp/legal.ts keptActions: no action that decks the Corp)
     const view = this.planner ? corpDecisionView(state) : state;
     return inDecision(view, 'corp', () => {
       this.freeActions.start(state, state.corp.clicks);
-      return asRanked(view, corpCandidates(view, legal, { held, freeExhausted: this.freeActions.exhausted }));
+      return asRanked(view, corpCandidates(view, legal ?? keptActions(view, getLegalActions(state, 'corp')), { held, freeExhausted: this.freeActions.exhausted }));
     });
   }
 
