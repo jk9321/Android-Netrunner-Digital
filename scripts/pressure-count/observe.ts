@@ -19,6 +19,8 @@ export interface TurnRow {
   advTargets: number;
   /** runs this turn on those remotes (a remote counted per run) */
   unadvRuns: number;
+  /** of unadvRuns, runs on a remote with ice at turn start */
+  unadvRunsIced: number;
   advRuns: number;
   /** at least one run on a server holding a card the Runner cannot see */
   pressure: boolean;
@@ -27,6 +29,8 @@ export interface GameRow {
   turns: number;
   points: Record<Zone | 'other', number>;
   winner: string | null;
+  /** Corp agenda installs into a remote root, by whether that remote had ice when the agenda went in */
+  agendaInstalls: { iced: number; bare: number };
 }
 
 const facedownRoot = (s: GameState, id: string) => (s.corp.servers[id]?.root ?? []).filter(hiddenFromRunner);
@@ -40,7 +44,7 @@ const points = (cards: CardInstance[]) => cards.reduce((n, c) => n + (cardDef(c)
 
 export class PressureObserver {
   turns: TurnRow[] = [];
-  game: GameRow = { turns: 0, points: { hq: 0, rd: 0, archives: 0, remote: 0, other: 0 }, winner: null };
+  game: GameRow = { turns: 0, points: { hq: 0, rd: 0, archives: 0, remote: 0, other: 0 }, winner: null, agendaInstalls: { iced: 0, bare: 0 } };
   private cur: TurnRow | null = null;
   private start: GameState | null = null;
 
@@ -52,9 +56,17 @@ export class PressureObserver {
       if (unseenAt(before, id)) this.cur.pressure = true;
       if (zone(id) === 'remote' && this.start) {
         const roots = facedownRoot(this.start, id);
-        if (roots.some(c => (c.advancementCounters ?? 0) === 0)) this.cur.unadvRuns++;
+        if (roots.some(c => (c.advancementCounters ?? 0) === 0)) {
+          this.cur.unadvRuns++;
+          if ((this.start.corp.servers[id]?.ice.length ?? 0) > 0) this.cur.unadvRunsIced++;
+        }
         if (roots.some(c => (c.advancementCounters ?? 0) > 0)) this.cur.advRuns++;
       }
+    }
+    const had = new Set(Object.values(before.corp.servers).filter(v => v.isRemote).flatMap(v => v.root.map(c => c.instanceId)));
+    for (const v of Object.values(after.corp.servers)) {
+      if (!v.isRemote) continue;
+      for (const c of v.root) if (!had.has(c.instanceId) && cardDef(c).type_code === 'agenda') this.game.agendaInstalls[v.ice.length > 0 ? 'iced' : 'bare']++;
     }
     const gained = points(after.runner.scoreArea) - points(before.runner.scoreArea);
     if (gained > 0) {
@@ -70,7 +82,7 @@ export class PressureObserver {
     const roots = (adv: boolean) => remotes.filter(v => v.root.filter(hiddenFromRunner).some(c => ((c.advancementCounters ?? 0) > 0) === adv)).length;
     this.cur = {
       turn: s.turnNumber, hqSize: s.corp.hq.length, hqIce: s.corp.servers.hq.ice.length,
-      runs: { hq: 0, rd: 0, archives: 0, remote: 0 }, unadvTargets: roots(false), advTargets: roots(true), unadvRuns: 0, advRuns: 0, pressure: false,
+      runs: { hq: 0, rd: 0, archives: 0, remote: 0 }, unadvTargets: roots(false), advTargets: roots(true), unadvRuns: 0, unadvRunsIced: 0, advRuns: 0, pressure: false,
     };
   }
   private close() {

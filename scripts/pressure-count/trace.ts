@@ -8,7 +8,7 @@
  * rankings and the picks.
  *   MODE=unadv|adv CAP=25 npx vite-node scripts/pressure-count/trace.ts
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GameAction, GameState, createInitialGameState } from '../../src/core';
 import { hiddenFromRunner } from '../../src/core/engine/helpers';
@@ -21,9 +21,12 @@ import { onePool, rootAgendaBelief, rootAgendaOdds, inBareRemote } from '../../s
 import { bareLiveThreat, remoteAgendaOdds, trapOdds } from '../../src/ai/runs';
 
 type Ranked = { action: GameAction; score: number }[];
-const mode = process.env.MODE ?? 'unadv';
-const CAP = Number(process.env.CAP ?? 25);
-const SEEDS = Number(process.env.SEEDS ?? 1);
+// On CI (ai-script) only ARGS reaches the script: "MODE=adv SEEDS=8 CAP=999" there, env vars locally.
+const argv = Object.fromEntries((process.env.ARGS ?? process.argv.slice(2).filter(a => a !== '--').join(' ')).split(/\s+/).filter(x => x.includes('=')).map(x => x.split('=')));
+const opt = (k: string, d: string) => process.env[k] ?? argv[k] ?? d;
+const mode = opt('MODE', 'unadv');
+const CAP = Number(opt('CAP', '25'));
+const SEEDS = Number(opt('SEEDS', '1'));
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 let job = 0;
 const dir = 'tests/fixtures/human-games';
@@ -80,9 +83,10 @@ outer: for (let k = 0; k < SEEDS; k++) for (const r of deals) {
           const b = asSide('runner', () => beta.chooseAction(structuredClone(before))) as { type: string; targetServerId?: string };
           if (b.type === 'INITIATE_RUN' && b.targetServerId && targets.includes(b.targetServerId)) {
             tally.hits++;
+            const full = rank(new HeuristicRunnerAI({ planner: false }), structuredClone(before));
+            const at = full.findIndex(x => (x.action as { type: string; targetServerId?: string }).type === 'INITIATE_RUN' && (x.action as { targetServerId?: string }).targetServerId === b.targetServerId);
             const top = (ag: unknown) => rank(ag, structuredClone(before)).slice(0, 6).map(x => ({ a: label(before, x.action), score: +x.score.toFixed(2) }));
-            out.push({ seed, turn: before.turnNumber, clicks: before.runner.clicks, credits: before.runner.credits, corpCredits: before.corp.credits, noplanPick: label(before, a as GameAction), betaPick: label(before, b as GameAction), odds: odds(before, b.targetServerId), noplanRanked: top(new HeuristicRunnerAI({ planner: false })), betaRanked: top(createAgent('runner', 'normal')) });
-            process.stderr.write('ROW ' + JSON.stringify(out[out.length - 1]) + '\n');
+            out.push({ seed, turn: before.turnNumber, clicks: before.runner.clicks, credits: before.runner.credits, corpCredits: before.corp.credits, noplanPick: label(before, a as GameAction), betaPick: label(before, b as GameAction), trap: +asSide('runner', () => trapOdds(before)).toFixed(3), odds: odds(before, b.targetServerId), runRank: at, runScore: at >= 0 ? +full[at].score.toFixed(2) : null, topScore: full.length ? +full[0].score.toFixed(2) : null, noplanRanked: top(new HeuristicRunnerAI({ planner: false })), betaRanked: top(createAgent('runner', 'normal')) });
             process.stderr.write('ROW ' + JSON.stringify(out[out.length - 1]) + '\n');
           if (out.length >= CAP) break outer;
           }
@@ -94,3 +98,7 @@ outer: for (let k = 0; k < SEEDS; k++) for (const r of deals) {
   }
 }
 console.log(JSON.stringify({ mode, tally, rows: out }));
+if (process.env.OUT_DIR) {
+  mkdirSync(process.env.OUT_DIR, { recursive: true });
+  writeFileSync(join(process.env.OUT_DIR, `trace-${mode}-${shard}.json`), JSON.stringify({ mode, tally, rows: out }));
+}

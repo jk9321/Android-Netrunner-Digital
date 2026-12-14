@@ -23,6 +23,7 @@ const rows = [
   ['HQ runs/turn, HQ <=3 cards', t => t.runs.hq, t => t.hqSize <= 3], ['HQ runs/turn, HQ 4-5', t => t.runs.hq, t => t.hqSize >= 4 && t.hqSize <= 5], ['HQ runs/turn, HQ 6+', t => t.runs.hq, t => t.hqSize >= 6],
   ['HQ runs/turn, HQ ice 0', t => t.runs.hq, t => t.hqIce === 0], ['HQ runs/turn, HQ ice 1', t => t.runs.hq, t => t.hqIce === 1], ['HQ runs/turn, HQ ice 2+', t => t.runs.hq, t => t.hqIce >= 2],
   ['remote runs on unadvanced facedown / such turn', t => t.unadvRuns, t => t.unadvTargets > 0], ['remote runs on advanced facedown / such turn', t => t.advRuns, t => t.advTargets > 0],
+  ['  of which on iced remotes', t => t.unadvRunsIced ?? NaN, t => t.unadvTargets > 0],
   ['pressure turns (a run on an unseen card)', t => (t.pressure ? 1 : 0), all],
 ];
 const fmt = x => (Number.isFinite(x.r) ? `${x.r.toFixed(3)} ± ${x.se.toFixed(3)}` : 'n/a');
@@ -40,5 +41,8 @@ const out = (name, calc) => {
 };
 for (const [name, num, den] of rows) out(name, gs => ratio(gs, num, den));
 for (const z of ['hq', 'rd', 'remote', 'archives']) out(`points/game from ${z}`, gs => perGame(gs, g => g.game.points[z]));
+out('Corp agenda installs/game into iced remotes', gs => perGame(gs, g => g.game.agendaInstalls?.iced ?? NaN));
+out('Corp agenda installs/game into bare remotes', gs => perGame(gs, g => g.game.agendaInstalls?.bare ?? NaN));
+out('iced share of remote agenda installs', gs => { const i = gs.reduce((a, g) => a + (g.game.agendaInstalls?.iced ?? NaN), 0), b = gs.reduce((a, g) => a + (g.game.agendaInstalls?.bare ?? NaN), 0); return { r: i / (i + b), se: 0, n: i + b, g: gs.length }; });
 out('Runner turns/game', gs => perGame(gs, g => g.turns.length));
 out('Runner win share (finished games)', gs => perGame(gs.filter(g => g.finished), g => (g.game.winner === 'runner' ? 1 : 0)));
