@@ -15,8 +15,6 @@ import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
-import { cardSynergy } from '../synergyTags';
-import { profileOf } from '../cardProfiles';
 
 
 /**
@@ -76,18 +74,33 @@ const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
 /**
  * A support play: an operation, an ability or an advance on a card other than an agenda, other than money the Corp
- * already plays by its own rules: an econ operation (cardSynergy gives.econ; Q6's moneyPick options) or a click-money
- * ability (a profile paid a click at a time: F136's moneyClick). Its worth is often past the one step the order values
+ * already plays by its own rules (Q6's moneyPick, F136's moneyClick): a play whose one step (`after`, its prompts
+ * answered) changes nothing on this board but the played card itself and gains credits, with no click gained. Judged by what
+ * the play does here, not by its econ tag, so an econ-tagged card with another mode in use (Key Performance
+ * Indicators' install, Humanoid Resources' draw) is support. Its worth is often past the one step the order values
  * (counters, clicks, a card fetched, an asset's use after its rez), so the credit test files it behind and the planner's
  * support slot plays it out.
  */
-function supportPlay(state: GameState, a: GameAction): boolean {
+export function supportPlay(state: GameState, a: GameAction, after: GameState): boolean {
   if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'ADVANCE_CARD') return false;
   const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId);
   if (!card || (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda')) return false;
-  if (a.type === 'PLAY_OPERATION_OR_EVENT') return !((cardSynergy(cardDef(card)).gives?.econ ?? 0) > 0);
-  if (a.type === 'USE_ABILITY') return profileOf(card.cardCode)?.every !== 'click';
-  return true;
+  if (a.type === 'ADVANCE_CARD' || boardBesidesMoney(state, card.instanceId) !== boardBesidesMoney(after, card.instanceId)) return true;
+  // The board is unchanged: money unless it gave clicks (Nanomanagement) or cost credits for nothing
+  return after.corp.clicks > state.corp.clicks || after.corp.credits < state.corp.credits;
+}
+
+/**
+ * The board as a support play can change it, leaving out the Corp's credits and clicks and the played card (where it
+ * went, its hosted credits): installed cards with their rez state and counters, HQ, R&D, Archives, the score areas,
+ * bad publicity, and the Runner's credits, tags, grip, rig and damage.
+ */
+function boardBesidesMoney(state: GameState, played: string): string {
+  const ids = (cards: CardInstance[]) => cards.filter(c => c.instanceId !== played).map(c => c.instanceId).join();
+  const installed = Object.values(state.corp.servers).map(v => `${v.id}:${[...v.root, ...v.ice].filter(c => c.instanceId !== played).map(c => `${c.instanceId}${c.isRezzed ? 'r' : ''}${c.advancementCounters}${JSON.stringify(c.tokens)}`).join(',')}`);
+  const { corp, runner } = state;
+  const rig = Object.values(runner.rig ?? {}).flat() as CardInstance[];
+  return [installed.join('|'), ids(corp.hq), ids(corp.rd), ids([...corp.archives.faceUp, ...corp.archives.faceDown]), ids(corp.scoreArea), corp.badPublicity, runner.credits, runner.tags, runner.grip.length, ids(rig), runner.coreDamage, runner.scoreArea.length].join('#');
 }
 
 /** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
@@ -224,7 +237,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     if (r.clicks <= 0 && opts.freeExhausted) return;
     const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
-    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(byCredit && !belowKeep && supportPlay(state, a) ? { support: true } : {}) });
+    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(byCredit && !belowKeep && supportPlay(state, a, r.after) ? { support: true } : {}) });
   };
 
   // Installs, grouped by card so each card gets place's destinations

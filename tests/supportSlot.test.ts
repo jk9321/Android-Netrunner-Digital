@@ -6,12 +6,12 @@
  * legal and filed behind at about -8, and the first four plus the agenda slot leave it out.
  */
 import { describe, expect, it } from 'vitest';
-import { activePrompt, cardDef, createInitialGameState, getLegalActions, type GameState } from '../src/core';
+import { activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, getLegalActions, type GameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { asRanked, corpCandidates, plannerIntake } from '../src/ai/corp/candidates';
+import { asRanked, corpCandidates, plannerIntake, supportPlay } from '../src/ai/corp/candidates';
 import { plan, withPricing } from '../src/ai/pricing';
 
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
@@ -60,5 +60,18 @@ describe('support slot (plan.supportSlot)', () => {
     expect(on.picked.slice(0, off.picked.length).map(p => p.action)).toEqual(off.picked.map(p => p.action));
     expect(on.picked.length).toBe(off.picked.length + 1);
     expect([...off.slots.values()]).not.toContain('support');
+  });
+
+  it('judges money by what the play does on this board, not by the econ tag', () => {
+    const b = structuredClone(s);
+    const hedge = createCardInstance(b, '30075');
+    b.corp.hq.push(hedge);
+    const play = (id: string) => getLegalActions(b, 'corp').find(a => a.type === 'PLAY_OPERATION_OR_EVENT' && a.cardInstanceId === id)!;
+    // Hedge Fund: credits only, so money (Q6's), not support
+    expect(cardDef(hedge).title).toBe('Hedge Fund');
+    expect(supportPlay(b, play(hedge.instanceId), executeAction(b, play(hedge.instanceId)))).toBe(false);
+    // Nanomanagement: the board is unchanged but it gives clicks, so support
+    const nano = b.corp.hq.find(c => cardDef(c).title === 'Nanomanagement')!;
+    expect(supportPlay(b, play(nano.instanceId), executeAction(b, play(nano.instanceId)))).toBe(true);
   });
 });
