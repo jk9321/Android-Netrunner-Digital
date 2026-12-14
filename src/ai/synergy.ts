@@ -93,6 +93,12 @@ export const tuning = {
      */
     linePlacers: true,
     /**
+     * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
+     * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
+     * Petty Cash). Temporary (RULE-NUMBERS-SWITCHES): the combined batch keeps or deletes it. Off: Q6 as before. Corp only.
+     */
+    supportMoneyYield: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole

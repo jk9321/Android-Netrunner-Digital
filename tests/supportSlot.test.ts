@@ -14,6 +14,7 @@ import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asRanked, corpCandidates, plannerIntake, supportPlay } from '../src/ai/corp/candidates';
 import { plan, withPricing } from '../src/ai/pricing';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { scoreNowLine } from '../src/ai/winNow';
 import { clicksGivenOf } from '../src/ai/cards';
 
@@ -175,5 +176,14 @@ describe('forward boards (build 1: the support play won when played forward to a
   // look-ahead's Sudden Commandment; Q6 now keeps the click where the look-ahead's pick is a support play. Forward: 3/3 v 1/3
   it('board 7: plays Sudden Commandment (the money step keeps the look-ahead\'s support pick)', () => {
     expect(pick(board(7))).toBe('PLAY_OPERATION_OR_EVENT Sudden Commandment');
+  }, 180_000);
+  it('board 7, plan.supportMoneyYield off: the money step plays Petty Cash', () => {
+    const saved = tuning.plan;
+    try {
+      applyPlanOff('supportMoneyYield');
+      expect(pick(board(7))).toBe('PLAY_OPERATION_OR_EVENT Petty Cash');
+    } finally {
+      tuning.plan = saved;
+    }
   }, 180_000);
 });
