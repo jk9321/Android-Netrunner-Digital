@@ -588,6 +588,19 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
  */
 export const effectAt = (fx: CorpEffect | undefined, central: boolean | undefined): number | undefined => (fx?.upgrade && central !== undefined ? fx.upgrade[central ? 1 : 0] : fx?.keep);
 
+/**
+ * The place effectAt prices an installed root card at: true in the root of HQ, R&D or Archives, false in a remote
+ * (rule 4.6.2: its server is open information); undefined when not in a root, or for an upgrade that moves itself to
+ * another server's root (its text: The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac Liberdade), which is
+ * worth what it is where it will go, its keep. Undefined too with plan.rezPlacement.upgradeWorth off.
+ */
+export function rootCentral(state: GameState, card: CardInstance): boolean | undefined {
+  if (!plan().rezPlacement.upgradeWorth) return undefined;
+  if (/may move this upgrade to the root of another server/i.test(cardDef(card).stripped_text ?? '')) return undefined;
+  const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
+  return server ? !server.isRemote : undefined;
+}
+
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */
 export function runnerEffect(state: GameState, code: string, card?: CardInstance): number | undefined {
   return runnerFormula(state, code, card);
@@ -623,9 +636,8 @@ export const effectsOn = (): boolean => true;
  */
 export function rezzedWorth(state: GameState, card: CardInstance, rezCost: number): number {
   const own = CARDS[card.cardCode]?.rezzed;
-  const fx = own ? undefined : corpEffect(state, card.cardCode, true, inIcedServer(state, card));
-  const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
-  const worth = effectAt(fx, server && !server.isRemote);
+  const fx = own ? undefined : corpEffect(state, card.cardCode, true, plan().rezPlacement.assetRisk && inIcedServer(state, card));
+  const worth = effectAt(fx, rootCentral(state, card));
   return logValue('cardBeforeInstall', 'rezzedWorth', state, own ? own(state, card, rezCost) : worth !== undefined ? worth - rezCost : -1, card, rezCost);
 }
 

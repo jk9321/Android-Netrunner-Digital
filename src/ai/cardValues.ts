@@ -41,10 +41,13 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>
   logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced), at?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.central);
-/** Where a root card sits, as its worth reads it: ice in front of its server, and a central (HQ, R&D, Archives) or a remote. */
+/**
+ * Where a root card sits, as its worth reads it: ice in front of its server, and a central (HQ, R&D, Archives) or a
+ * remote (effectValues.ts rootCentral: undefined for an upgrade that moves itself).
+ */
 export interface RootPlace {
   iced: boolean;
-  central: boolean;
+  central: boolean | undefined;
 }
 /** A card's worth from what it does (effectValues.ts). */
 const effect = (state: GameState, code: string, rezzed = false, iced = false) => (effectsOn() ? corpEffect(state, code, rezzed, iced) : undefined);

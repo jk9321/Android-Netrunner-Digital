@@ -414,7 +414,7 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
   // assetPartner's econ case: an iced remote waiting with an open root (3.3.1) takes the asset, one click; not the
   // scoring remote while an agenda waits in HQ
   const reserved = reservedForAgenda(state);
-  const waiting = remotes(state).find(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
+  const waiting = waitingRemotes(state, reserved)[0];
   if (waiting && state.corp.credits + (state.corp.clicks - 1) + income >= rezCost) return line(waiting.id, 'install');
   if (reserved && scoringShort(state)) return (tally('assetCover', 'scoringShort'), null);
   if (state.corp.clicks < 2) return (tally('assetCover', 'clicks'), null);
@@ -431,25 +431,30 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
  * Asset partner (else the Corp puts assets into new bare remotes beside an iced remote with an empty root, and the
  * Runner trashes them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
  * remote with ice and no agenda or asset in its root waits (one agenda or asset per root, 3.3.1; any number of upgrades,
- * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote
- * while an agenda waits in HQ, nor a remote whose root holds an upgrade that wants an agenda there (an upgrade worth
- * something in a scoring remote that does not work on a root asset, upgradeForAgenda): the asset would take the
- * agenda's slot. A pure redirect: no click or credit more (installing in a remote costs nothing for a
+ * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote while it is reserved
+ * for an agenda (waitingRemotes). A pure redirect: no click or credit more (installing in a remote costs nothing for a
  * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. An upgrade
  * (upgradePartner) and the ice of a build pair (iceForUpgrades) have their own case. Null: no change.
  */
 export function assetPartner(state: GameState, pick: GameAction): GameAction | null {
   if (!isCorpMain(state) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
   const card = state.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
-  if (card && typeOf(card) === 'ice') return iceForUpgrades(state, card);
+  const joins = plan().rezPlacement.upgradeJoins;
+  if (card && typeOf(card) === 'ice') return joins ? iceForUpgrades(state, card) : null;
   if (!card || (typeOf(card) !== 'asset' && typeOf(card) !== 'upgrade')) return null;
-  if (typeOf(card) === 'upgrade') return upgradePartner(state, card);
-  const reserved = reservedForAgenda(state);
-  const waiting = remotes(state)
-    .filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset' || upgradeForAgenda(state, c)) && v.id !== reserved?.id)
-    .sort((x, y) => y.ice.length - x.ice.length)[0];
+  if (typeOf(card) === 'upgrade' && joins) return upgradePartner(state, card);
+  const waiting = waitingRemotes(state, reservedForAgenda(state)).sort((x, y) => y.ice.length - x.ice.length)[0];
   const move = waiting ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: waiting.id }) : undefined;
   return move ?? null;
+}
+
+/**
+ * Remotes waiting for an asset (assetPartner, and assetCover's econ case): ice in front, no agenda or asset in the root
+ * (one per root, 3.3.1), not the scoring remote while it is reserved for an agenda (reservedForAgenda: a counted line
+ * could use it; upgrades there do not reserve it beyond that). In server order.
+ */
+function waitingRemotes(state: GameState, reserved: ServerLike | null | undefined): ServerLike[] {
+  return remotes(state).filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
 }
 
 /** An upgrade that works on a root asset (its text names assets in the root of its server: Mahkota Langit Grid). */

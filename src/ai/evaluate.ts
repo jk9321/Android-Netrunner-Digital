@@ -11,7 +11,7 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootCentral, runSuccess, stealOdds } from './effectValues';
 import { remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
@@ -182,14 +182,15 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
 /**
  * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
  * (an asset's trash risk, assetRisk) and a central or a remote (an upgrade's value). The server is public (rule 4.6.2:
- * the location of each card in the play area is open information). The iced risk is the Corp's own reading: the Runner's
- * viewers (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave reader, which prices the card as left alone)
- * keep the bare input.
+ * the location of each card in the play area is open information). The Corp's own reading only: the Runner's viewers
+ * (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave reader, which prices the card as left alone) keep
+ * today's place-blind price (undefined), the Runner's half being R-D's.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
+  if (viewer !== 'corp' || left) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: viewer === 'corp' && !left && at.server.ice.length > 0, central: !at.server.isRemote };
+  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, central: rootCentral(state, card) };
 }
 
 /**

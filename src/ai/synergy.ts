@@ -86,6 +86,19 @@ export const tuning = {
      */
     supportRedecide: false,
     /**
+     * Support build 2 (assets and upgrades used on board), one switch per part, each the base switch of the build's count
+     * and keep (RULE-NUMBERS-SWITCHES: temporary; removed once the combined batch reads, kept on, or the part is dropped).
+     * Off: today's play for that part. Corp only.
+     *   assetRisk     an installed asset behind ice is priced at the iced trash risk in the Corp's view (evaluate.ts
+     *                 rootPlace, effectValues.ts rezzedWorth)
+     *   upgradeWorth  an installed upgrade is priced at its server's slot, central or remote (effectValues.ts rootCentral)
+     *   upgradeJoins  an upgrade bound for a new remote joins the agendas' remote, and a paid build pair's ice goes in front
+     *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
+     *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);
+     *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
+     */
+    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true },
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole

@@ -6,7 +6,7 @@ import { PACE, accessWorth, corpEffect, damageWorth, runSuccess, runnerEffect } 
 import { EFFECT_CODES } from '../src/ai/cards';
 import { corpKeepValue, isEconAsset, runnerCardValue, upgradeValue } from '../src/ai/cardValues';
 import { installIceForTest, newGame } from './helpers';
-import { turnsLeft } from '../src/ai/cardProfiles';
+import { assetRisk, turnsLeft } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
@@ -80,8 +80,10 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
     expect(keep('30053')).toBeCloseTo(2 * cardRate(newGame(), 'corp', 'now') + 0.5);
   });
 
-  it('Humanoid Resources: 4 credits and 3 cards, its 3 clicks paid back by 3 free actions', () => {
-    expect(keep('35039')).toBeCloseTo(0.9 * (4 + 3 * cardRate(newGame(), 'corp', 'now')) - 1);
+  it('Humanoid Resources: 4 credits and 3 cards, its 3 clicks paid back by 3 free actions, if it lives to be used (the owner\'s risk)', () => {
+    const s = newGame();
+    expect(keep('35039', s)).toBeCloseTo((1 - assetRisk(s, false)) * (4 + 3 * cardRate(s, 'corp', 'now')) - 1);
+    expect(corpEffect(s, '35039', false, true)!.keep).toBeGreaterThan(keep('35039', s)); // behind ice it is safer
   });
 
   it('Phật Gioan Baotixita: counters still to come, used up within 3 turns', () => {

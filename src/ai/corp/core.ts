@@ -190,7 +190,7 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
     },
     step(state: GameState, pick: GameAction | null): GameAction | null {
       if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), rezOf(pick), pick);
-      const use = rezzed ? rezzedUse(state, rezzed) : undefined;
+      const use = rezzed && plan().rezPlacement.rezThenUse ? rezzedUse(state, rezzed) : undefined;
       if (use) return (tally('playoutLine', 'rezzedUse'), rezOf(use), use);
       const two = unsunk(() => lineAsk(state, line, lineFirst => lineFirst ?? pick));
       tally('playoutLine', two.later ? 'q4Asks' : 'q5Asks');

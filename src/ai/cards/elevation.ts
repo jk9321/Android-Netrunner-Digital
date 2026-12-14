@@ -398,9 +398,10 @@ export const ELEVATION: Record<string, CardAI> = {
   '35039': {
     synergy: { gives: { econ: 1, draw: 1, install: 1 } },
     value: { keep: 3, econ: 2, draws: 3 },
-    // 3 clicks for 4 credits, 3 cards and 3 free actions (2 installs, 1 operation)
-    corp: (_state, _code, { cost, card }) => {
-      const keep = 0.9 * (4 + 3 * card + 3 * P(K.click) - 3 * P(K.click)) - cost;
+    // 3 clicks for 4 credits, 3 cards and 3 free actions (2 installs, 1 operation), if it lives to the turn it is used:
+    // the owner's trash risk where it sits (assetRisk: bare or iced), not a guess of its own
+    corp: (_state, _code, { cost, card, risk }) => {
+      const keep = (1 - risk) * (4 + 3 * card + 3 * P(K.click) - 3 * P(K.click)) - cost;
       return { keep, econ: keep };
     },
   },

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, getLegalActions } from '../src/core';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
-import { asSide } from '../src/ai/pricing';
+import { type Plan, asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
 import { corpEffect } from '../src/ai/effectValues';
@@ -195,5 +195,39 @@ describe('R: a click-only asset is rezzed when its use is legal after the rez, a
     expect(inCorp(after, () => line.step(after, credit))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: HR });
     // Only right after the rez: a later step is the order's pick again
     expect(rezzedUse(s, HR)).toBeUndefined(); // not rezzed yet
+  });
+});
+
+describe('one switch per part (plan.rezPlacement), each off is today\'s play', () => {
+  const off = <T>(part: keyof Plan['rezPlacement'], f: () => T): T => withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, [part]: false } } }, f);
+  it('assetRisk off: an asset behind ice is priced at the bare risk', () => {
+    const iced = assetBoard(NICO, true);
+    const bare = assetBoard(NICO, false);
+    expect(off('assetRisk', () => corpCardValue(iced.card, iced.s))).toBeCloseTo(off('assetRisk', () => corpCardValue(bare.card, bare.s)), 1);
+  });
+  it('upgradeWorth off: an upgrade is priced at its keep wherever it sits', () => {
+    const s = newGame();
+    const onHq = installCorpForTest(s, MANEGARM, 'hq');
+    expect(off('upgradeWorth', () => corpCardValue(rootCard(s, onHq), s))).toBeCloseTo(corpEffect(s, MANEGARM)!.keep);
+  });
+  it('upgradeJoins off: the upgrade keeps the pick\'s new remote (the scoring remote reserved for an agenda)', () => {
+    const s = newGame();
+    installIceForTest(s, ICE, 'remote-9', true);
+    installIceForTest(s, ICE, 'remote-9', true);
+    s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-agenda', cardCode: '30068' });
+    s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-up', cardCode: MANEGARM });
+    const pick = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-up', asNewRemote: true } as GameAction;
+    expect(off('upgradeJoins', () => inCorp(s, () => assetPartner(s, pick)))).toBeNull();
+  });
+  it('rezThenUse off: the line\'s step after the rez is the order\'s', () => {
+    const s = read('b2-hsr-303-t15-hr.json');
+    const rez = { type: 'REZ_CARD', player: 'corp', cardInstanceId: 'inst-29' } as GameAction;
+    const after = simulate(s, rez)!;
+    const credit = { type: 'GAIN_CREDIT', player: 'corp' } as GameAction;
+    off('rezThenUse', () => {
+      const line = playoutLine(null, () => []);
+      line.first(s, rez);
+      expect(inCorp(after, () => line.step(after, credit))?.type).not.toBe('USE_ABILITY');
+    });
   });
 });
