@@ -73,7 +73,7 @@ export function bareAssetRisk(state: GameState): number {
  * Standard-pool games (scripts/odds-recount.ts): 11.6 at 0 points, 10.0, 7.9,
  * 7.5, 5.3, 4.0, 3.8 at 6.
  */
-const MEASURED_TURNS_LEFT = [12, 10, 8, 8, 5, 4, 4];
+const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
 
 /** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
 export function turnsLeft(state: GameState): number {
