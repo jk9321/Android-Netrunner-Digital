@@ -5,6 +5,7 @@
  * butts in seats v KhusYUM, seed 101, the Corp's first main decision (support-builds/build1 board A): Nanomanagement is
  * legal and filed behind at about -8, and the first four plus the agenda slot leave it out.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, getLegalActions, type GameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
@@ -127,4 +128,25 @@ describe('support slot (plan.supportSlot)', () => {
     for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) g.step();
     expect(g.state.corp.scoreArea.some(c => c.instanceId === office.instanceId)).toBe(true);
   }, 120_000);
+});
+
+describe('forward boards (build 1: the support play won when played forward to a finish, 3 seeds each)', () => {
+  const board = (n: number): GameState => JSON.parse(readFileSync(new URL(`./fixtures/support-forward-${n}.json`, import.meta.url), 'utf8'));
+  const pick = (s: GameState) => {
+    const a = createAgent('corp', 'normal').chooseAction(s) as { type: string; cardInstanceId?: string };
+    const card = a.cardInstanceId ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => v.root)].find(c => c.instanceId === a.cardInstanceId) : undefined;
+    return `${a.type} ${card ? cardDef(card).title : ''}`.trim();
+  };
+  // Board 4 (A Perfect Flag v Bling, seed 202, turn 2, 1 click): Spin Doctor's one sample (25.89) was above Logjam on
+  // R&D (22.35) but outside the top 3 first samples. plan.supportPickable gives its line the extras, and its mean falls to
+  // 20.62: the one-turn reply prices it below Logjam, while forward play to a finish won 3/3 with it v 1/3. Known-failing
+  // until the reply's valuation sees what forward play sees (value net, hand-off follow-up row)
+  it.fails('board 4: uses Spin Doctor', () => {
+    expect(pick(board(4))).toBe('USE_ABILITY Spin Doctor');
+  }, 180_000);
+  // Board 7 (A Kingly Gift v Pop Sound, seed 101, turn 2, 3 clicks): the money step played Petty Cash; with it off
+  // (plan.corpDebts.moneyStep) the look-ahead's Sudden Commandment. Forward: 3/3 v 1/3
+  it('board 7: plays Sudden Commandment (money step off)', () => {
+    expect(pick(board(7))).toBe('PLAY_OPERATION_OR_EVENT Sudden Commandment');
+  }, 180_000);
 });
