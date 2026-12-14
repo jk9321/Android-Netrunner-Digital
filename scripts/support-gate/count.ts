@@ -13,7 +13,8 @@
  *    main decision, of those the order filed it behind, offered to the search (a first move of the look-ahead's
  *    candidates), decided with no look-ahead, played; turns started in HQ (operations) or installed (abilities, advances).
  *  - assets and upgrades: installs, of those into an iced server, rezzes, ability uses, trashed or stolen by the Runner,
- *    and for upgrades whether an agenda shared their server at any point while installed.
+ *    and for upgrades whether an agenda shared their server at any point while installed; trashed by the Corp's own
+ *    install over them (ownTrash, rule 8.5.6a); for upgrades, agendas installed into their iceless remote (tollAgenda).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, findCardAnywhere, getLegalActions } from '../../src/core';
@@ -43,7 +44,7 @@ const deals = readFileSync(dealFile, 'utf8').split('\n').filter(l => l.trim()).f
 
 type Kind = 'play' | 'use' | 'advance';
 type Row = { turns: number; legal: number; behind: number; offered: number; noSearch: number; played: number; playedBehind: number; by: Record<string, number> };
-type Board = { installs: number; iced: number; newRemote: number; agendaRoot: number; rezzes: number; uses: number; fired: number; trashed: number; withAgenda: number; upgrades: number };
+type Board = { installs: number; iced: number; newRemote: number; agendaRoot: number; rezzes: number; uses: number; fired: number; trashed: number; withAgenda: number; upgrades: number; ownTrash: number; tollAgenda: number };
 const SUPPORT_TYPES = new Set(['PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'ADVANCE_CARD']);
 const servers = (s: GameState) => Object.values(s.corp.servers);
 const installed = (s: GameState) => servers(s).flatMap(v => [...v.ice, ...v.root]);
@@ -70,7 +71,7 @@ for (let i = 0; i < deals.length; i++) {
   const rows: Record<string, Row> = {};
   const row = (title: string, kind: Kind) => (rows[`${kind}|${title}`] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, by: {} });
   const boards: Record<string, Board> = {};
-  const board = (title: string) => (boards[title] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0 });
+  const board = (title: string) => (boards[title] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0, ownTrash: 0, tollAgenda: 0 });
   const upgradeWithAgenda = new Map<string, boolean>();
   const diag = installDiagnostics();
   let cands: GameAction[] | null = null;
@@ -85,7 +86,7 @@ for (let i = 0; i < deals.length; i++) {
     if (!order) order = ranked.map(r => ({ action: r.action, behind: !!r.behind, line: r.line ?? 0 }));
   };
   const gr = new GameRunner(createInitialGameState(deckGameSetup(deal.seed, deckOf(deal.corp), deckOf(deal.runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
-  let corpMs = 0, corpSteps = 0, lookaheads = 0, crashed: string | null = null;
+  let corpMs = 0, corpSteps = 0, lookaheads = 0, tollAgendas = 0, crashed: string | null = null;
   let turnSeen = '';
   try {
     for (let n = 0; n < 8000 && !gr.state.winner && gr.state.turnNumber <= 60; n++) {
@@ -118,6 +119,21 @@ for (let i = 0; i < deals.length; i++) {
       }
       const after = gr.state;
       const pick = gr.last;
+      // The Corp's own install over a root agenda or asset trashes it (rule 8.5.6a): counted under the trashed card
+      if (pick?.type === 'INSTALL_CARD' && s.activePlayer === 'corp' && pick.targetServerId) {
+        for (const c of s.corp.servers[pick.targetServerId]?.root ?? []) {
+          if ((typeOf(c) === 'agenda' || typeOf(c) === 'asset') && !findInstalled(after, c.instanceId)) board(cardDef(c).title).ownTrash++;
+        }
+        // An agenda into a remote with no ice whose root holds an upgrade (the upgrade as the only toll), by the upgrade
+        const card = s.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
+        const v = serverOf(after, pick.cardInstanceId);
+        if (card && typeOf(card) === 'agenda' && v?.isRemote && v.ice.length === 0) {
+          for (const u of v.root.filter(c => typeOf(c) === 'upgrade')) {
+            board(cardDef(u).title).tollAgenda++;
+            tollAgendas++;
+          }
+        }
+      }
       // Assets and upgrades on the board
       if (pick?.type === 'INSTALL_CARD' && s.activePlayer === 'corp') {
         const card = s.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
@@ -202,7 +218,7 @@ for (let i = 0; i < deals.length; i++) {
     const c = findCardAnywhere(gr.state, id);
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
-  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, planner: { ...tallies }, rows, boards };
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, planner: { ...tallies }, rows, boards };
   const line = JSON.stringify(rec);
   console.log(line);
   if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);

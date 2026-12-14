@@ -38,7 +38,7 @@ const sumRows = (recs, cls) => {
       o.dep = Math.min(o.dep, dep(r.corp));
     }
     if (cls) for (const [card, v] of Object.entries(r.boards ?? {})) {
-      const o = (cls[card] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0, dep: 2 });
+      const o = (cls[card] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0, ownTrash: 0, tollAgenda: 0, dep: 2 });
       for (const f of Object.keys(v)) o[f] += v[f];
       o.dep = Math.min(o.dep, dep(r.corp));
     }
@@ -86,10 +86,10 @@ const whoAll = rows => WHO.map(w => Object.values(rows).reduce((n, r) => n + (r.
 const wb = whoAll(B), wa = whoAll(A);
 console.log(`\nWho took the click where a support play was legal (all cards): ${WHO.map((w, i) => `${w} ${wb[i]}->${wa[i]}`).join(', ')}`);
 console.log('\nAssets and upgrades on the board. Per cell: base -> arm. iced = installed into a server with ice; new = into a new remote; agenda = into a root holding an agenda;');
-console.log('uses = abilities and answers to its prompts; fired = log lines naming it while rezzed (triggers); trashed = gone during a Runner turn or run; w/agenda = upgrades whose server held an agenda while installed.');
-const cardsB = [...new Set([...Object.keys(bb), ...Object.keys(ab)])].filter(c => Math.max(bb[c]?.installs ?? 0, ab[c]?.installs ?? 0) >= 2);
+console.log('uses = abilities and answers to its prompts; fired = log lines naming it while rezzed (triggers); trashed = gone during a Runner turn or run; withAgenda = upgrades whose server held an agenda while installed;\nownTrash = trashed by the Corp own install over it (8.5.6a); tollAgenda = agendas installed into its iceless remote (upgrades).');
+const cardsB = [...new Set([...Object.keys(bb), ...Object.keys(ab)])].filter(c => Math.max(bb[c]?.installs ?? 0, ab[c]?.installs ?? 0, bb[c]?.ownTrash ?? 0, ab[c]?.ownTrash ?? 0) >= 2);
 cardsB.sort((x, y) => (bb[x]?.dep ?? 2) - (bb[y]?.dep ?? 2) || (bb[y]?.installs ?? 0) - (bb[x]?.installs ?? 0));
-const F = ['installs', 'iced', 'newRemote', 'agendaRoot', 'rezzes', 'uses', 'fired', 'trashed', 'withAgenda'];
+const F = ['installs', 'iced', 'newRemote', 'agendaRoot', 'rezzes', 'uses', 'fired', 'trashed', 'withAgenda', 'ownTrash', 'tollAgenda'];
 console.log(`${'card'.padEnd(30)}${'deck'.padEnd(9)}${F.map(f => f.padEnd(12)).join('')}`);
 for (const c of cardsB) {
   const b = bb[c] ?? {}, a = ab[c] ?? {};
