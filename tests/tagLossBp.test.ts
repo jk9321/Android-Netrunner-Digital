@@ -31,6 +31,10 @@
  *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
  *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,
  *   the parked abilities resolving after the question that used to come first.
+ *   Support build 2 merged with build 1 rewrote it again: 14 of 1,883 boards moved (report-106 only, by at most 1.5%):
+ *   Humanoid Resources' entry reads the owner's trash risk instead of its own 0.9 (value-net ledger class 2), and the
+ *   odds re-count's readers price that deck's unseen root cards through it (with the 0.9 back the merge gives build 1's
+ *   numbers exactly).
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
