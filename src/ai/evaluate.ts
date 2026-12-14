@@ -16,7 +16,6 @@ import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardC
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { allottedClicks } from './nextTurnMoney';
 import { CARDS } from './cards';
 import { K } from './params';
 
@@ -293,16 +292,17 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
  * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
  * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
- * turn for the clicks it has left. Owner of an agenda lost to an HQ access (registry).
+ * turn while it has a click left. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
   const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
-  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: that turn's share of
-  // its runs, by the clicks it has left of those its turn gives (rule 1.11.2)
-  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / Math.max(1, allottedClicks(state, 'runner'))) : 1;
+  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: charged while the
+  // Runner has a click left to run with (rule 1.11.2), not by the clicks' share, so a branch that costs the Runner clicks
+  // (a paid bypass) is not read as fewer runs on an HQ it has just opened
+  const turnLeft = state.activePlayer === 'runner' && state.runner.clicks <= 0 ? 0 : 1;
   return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
 }
 

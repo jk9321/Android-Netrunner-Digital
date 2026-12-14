@@ -63,7 +63,7 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
   });
 
-  it('on the Runner’s turn, every agenda waits out the rest of it: the turn’s share of runs by its clicks left (rule 1.11.2)', () => {
+  it('on the Runner’s turn, every agenda waits out the rest of it: charged while the Runner has a click left (rule 1.11.2)', () => {
     const at = (clicks: number) => {
       const s = board({ clicks: 3 });
       s.activePlayer = 'runner';
@@ -72,7 +72,7 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     };
     const whole = hqAgendasExposure(at(4), 'corp');
     expect(whole).toBeCloseTo(expected(at(4), 1), 6);
-    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole / 4, 6);
+    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole, 6);
     expect(hqAgendasExposure(at(0), 'corp')).toBe(0);
   });
 
