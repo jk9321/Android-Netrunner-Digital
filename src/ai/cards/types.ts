@@ -386,8 +386,10 @@ export interface CardAI {
   scoresArchivedAgenda?: true;
   /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
    * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
-   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter. */
-  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number };
+   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter.
+   * turnStart (La Costa Grid): 1 on a card in its own root as the Corp's turn begins, read by corp/lines.ts
+   * turnStartPlaced for a two-turn line (placedBeforeAccess skips it). */
+  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number } | { when: 'turnStart' };
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), read by winNow.ts's count of what this turn can still score. */
   clicksGiven?: number;
   /** The most advancement counters one use can place when the card's text counts something on the board (Flood the Market:

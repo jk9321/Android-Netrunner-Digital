@@ -85,7 +85,8 @@ const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
  */
 export function supportPlay(state: GameState, a: GameAction, after: GameState): boolean {
   if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'ADVANCE_CARD') return false;
-  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId);
+  // A scored agenda's ability too (Next Big Thing, Oracle Thinktank)
+  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId) ?? state.corp.scoreArea.find(c => c.instanceId === a.cardInstanceId);
   if (!card || (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda')) return false;
   if (a.type === 'ADVANCE_CARD' || boardBesidesMoney(state, card.instanceId) !== boardBesidesMoney(after, card.instanceId)) return true;
   // The board is unchanged: support only if it gave clicks (Nanomanagement) or waits on a choice; otherwise money, or a

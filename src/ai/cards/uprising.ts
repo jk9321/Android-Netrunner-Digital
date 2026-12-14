@@ -271,6 +271,8 @@ export const UPRISING: Record<string, CardAI> = {
   // La Costa Grid: an advancement counter on a card in its root as each Corp turn begins
   '26112': {
     synergy: { gives: { advance: 1.5 } },
+    // "When your turn begins, place 1 advancement counter on a card in the root of this server"
+    placesAdvancement: { when: 'turnStart' },
     value: { keep: 2, upgrade: [2.5, 0] },
     corp: (_state, _code, { cost }) => {
       const remote = Math.max(0.3, 2.5 - cost);

@@ -88,12 +88,16 @@ export function textPlacesCounters(code: string): number {
   let n = textPlaces.get(code);
   if (n === undefined) {
     const text = getCardDefinition(code).stripped_text ?? '';
-    const found = [...text.matchAll(/place (\d+|an?|one|two|three|four) advancement counters?/gi)].map(m => WORDS[m[1].toLowerCase()] ?? Number(m[1]));
+    // "a total of 4" (Shipment from Vladisibirsk), and "on each of up to 2" times its count (Business As Usual)
+    const num = (w: string) => WORDS[w.toLowerCase()] ?? Number(w);
+    const found = [...text.matchAll(/place (?:a total of )?(\d+|an?|one|two|three|four) advancement counters?(?: on each of up to (\d+|two|three|four))?/gi)].map(m => num(m[1]) * (m[2] ? num(m[2]) : 1));
     n = found.length ? Math.max(...found) : /advancement counter/i.test(text) ? 1 : 0;
     textPlaces.set(code, n);
   }
   return n;
 }
+/** A rezzed card that places 1 advancement counter on a card in its own root as the Corp's turn begins (placesAdvancement turnStart: La Costa Grid). */
+export const turnStartPlacesOf = (code: string): boolean => CARDS[code]?.placesAdvancement?.when === 'turnStart';
 /** What one use of `code` places at most on this board: the card entry's board count (placesCounters), else its text. */
 export const countersOneUsePlaces = (code: string, state: GameState): number => placesCountersOf(code)?.(state) ?? textPlacesCounters(code);
 /** What a card pays its owner when its turn begins (CardAI turnIncome), or undefined. */

@@ -115,6 +115,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
+  'corp/lines:placerMemo': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',

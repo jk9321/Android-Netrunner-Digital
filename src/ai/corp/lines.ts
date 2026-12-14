@@ -1,8 +1,10 @@
-import { CardInstance, GameAction, GameState, advancementRequirement, cardDef, getLegalActions } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getLegalActions } from '../../core';
 import { kept } from './legal';
 import { withIceInstalled } from '../board';
-import { dividendsOf, scoreCreditsOf } from '../cards';
-import { plan } from '../pricing';
+import { countersOneUsePlaces, dividendsOf, scoreCreditsOf, turnStartPlacesOf } from '../cards';
+import { settled } from '../prompts';
+import { frameKeys, plan } from '../pricing';
+import { stateEntries } from '../valueModel';
 import { tally } from '../diagnostics';
 import { serverHold } from './hold';
 import { lineFloor } from './rezMoney';
@@ -43,6 +45,11 @@ export interface TwoTurnLine {
   advanceNow: number;
   advanceNext: number;
   rez: number;
+  /**
+   * plan.linePlacers: a card played this turn after the advances that places `placed` counters on the agenda (Flood the
+   * Market, Seamless Launch on an agenda from an earlier turn), its action's type and ability.
+   */
+  placer?: { id: string; type: 'PLAY_OPERATION_OR_EVENT' | 'USE_ABILITY'; abilityIndex?: number; placed: number };
 }
 
 /**
@@ -58,7 +65,39 @@ export interface HeldLine {
   server: string | null;
   /** Counters on the agenda when the line began (0 for an agenda from HQ). */
   counters: number;
+  /** The line's placer has been played (scoreInTwoPick sets it as it plays the step). */
+  placed?: boolean;
 }
+
+/**
+ * plan.linePlacers: counters placed on a card in `server`'s root as the Corp's turn begins (a rezzed card there whose
+ * entry has placesAdvancement turnStart: La Costa Grid; rule 5.6.1, rezzed only, which is conservative: an unrezzed one
+ * could be rezzed before the turn begins).
+ */
+export function turnStartPlaced(state: GameState, server: string): number {
+  if (!plan().linePlacers) return 0;
+  return (state.corp.servers[server]?.root ?? []).filter(c => c.isRezzed && turnStartPlacesOf(c.cardCode)).length;
+}
+
+/** The Corp's plays and abilities on `state` whose card places advancement counters (countersOneUsePlaces, a prune), one per card code and type. */
+function placerActions(state: GameState): GameAction[] {
+  const seen = new Set<string>();
+  return getLegalActions(state, 'corp').filter(a => {
+    if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY') return false;
+    const card = a.type === 'PLAY_OPERATION_OR_EVENT' ? state.corp.hq.find(c => c.instanceId === a.cardInstanceId) : Object.values(state.corp.servers).flatMap(v => v.root).find(c => c.instanceId === a.cardInstanceId);
+    if (!card || countersOneUsePlaces(card.cardCode, state) <= 0) return false;
+    const k = `${a.type}:${card.cardCode}:${(a as { abilityIndex?: number }).abilityIndex ?? ''}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return kept(state, a);
+  });
+}
+
+/** Whether a card in HQ or an installed card could place counters this turn (countersOneUsePlaces, the prune before any copy is played). */
+const canPlace = (state: GameState): boolean => [...state.corp.hq, ...Object.values(state.corp.servers).flatMap(v => v.root)].some(c => cardDef(c).type_code !== 'agenda' && countersOneUsePlaces(c.cardCode, state) > 0);
+
+/** `action` played on `state` with the Corp's own prompts after it answered as the Corp answers them (prompts.ts settled), or null. */
+const played = (state: GameState, action: GameAction | undefined): GameState | null => (action ? settled(state, action, 'linePlacers', b => activePrompt(b)?.side === 'corp') : null);
 
 /** The rez spend that holds `server` through the Runner's next turn with `credits` to spend (serverHold), or null. */
 const holdingSpend = (state: GameState, server: string, credits: number): number | null => {
@@ -100,28 +139,89 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
       tries.push({ agenda, server: 'new remote', at: 'remote-placed', clicks: 2, credits: 0, form: 'install+ice', iceId: ice.instanceId, view });
     }
   }
+  // The next turn's money and floor for a line ending this turn on `end` credits with `rez` to hold and r advances left
+  const finishes = (agenda: CardInstance, view: GameState, end: number, rez: number, r: number): boolean => {
+    const nextCredits = nextTurnCredits(state, end, rez, r);
+    if (nextCredits < r) return false;
+    // The money once it scores (the agenda's own score credits and the turn after's income with it) keeps the board held
+    if (nextCredits - r + scoreCreditsOf(agenda.cardCode) + income < lineFloor(view, agenda.instanceId)) {
+      tally('scoreInTwo', 'floorRefused');
+      return false;
+    }
+    return true;
+  };
   let best: TwoTurnLine | null = null;
   for (const t of tries) {
     const left = advancementRequirement(state, t.agenda) - t.agenda.advancementCounters;
     if (left <= 0) continue; // scorable now: the this-turn check's case
+    // La Costa Grid in the agenda's root places one as next turn begins (plan.linePlacers)
+    const start = t.form === 'install+ice' && t.server === 'new remote' ? 0 : turnStartPlaced(state, t.server);
+    let plain: { line: TwoTurnLine; spend: number } | null = null;
     for (let a = 0; a <= Math.min(left - 1, C - t.clicks); a++) {
-      const r = left - a;
+      const r = Math.max(0, left - a - start);
       if (r > N) continue;
       const end = K - t.credits - a + (C - t.clicks - a);
       if (end < 0) continue;
       const rez = holdingSpend(t.view, t.at, end);
       if (rez === null) continue;
-      const nextCredits = nextTurnCredits(state, end, rez, r);
-      if (nextCredits < r) continue;
-      // The money once it scores (the agenda's own score credits and the turn after's income with it) keeps the board held
-      if (nextCredits - r + scoreCreditsOf(t.agenda.cardCode) + income < lineFloor(t.view, t.agenda.instanceId)) {
-        tally('scoreInTwo', 'floorRefused');
-        continue;
-      }
-      const line: TwoTurnLine = { agenda: cardDef(t.agenda).title, agendaId: t.agenda.instanceId, server: t.server, form: t.form, ...(t.iceId ? { iceId: t.iceId } : {}), advanceNow: a, advanceNext: r, rez };
-      if (!best || r < best.advanceNext) best = line;
+      if (!finishes(t.agenda, t.view, end, rez, r)) continue;
+      // What the line spends over both turns, a click at the credit click's rate (5.2.6a): the plain line's clicks and credits
+      plain = { line: { agenda: cardDef(t.agenda).title, agendaId: t.agenda.instanceId, server: t.server, form: t.form, ...(t.iceId ? { iceId: t.iceId } : {}), advanceNow: a, advanceNext: r, rez }, spend: t.clicks + a + t.credits + a + 2 * r };
       break;
     }
+    const placed = t.form !== 'install+ice' && plan().linePlacers && canPlace(state) ? placerLine(state, t, left, start, finishes) : null;
+    // A placer line replaces the plain one only where the plain one cannot finish, or where it spends less (or the same
+    // for fewer advances next turn): the card's own worth stays the look-ahead's (1b red team S4c)
+    const line = placed && (!plain || placed.spend < plain.spend || (placed.spend === plain.spend && placed.line.advanceNext < plain.line.advanceNext)) ? placed.line : plain?.line;
+    if (line && (!best || line.advanceNext < best.advanceNext)) best = line;
+  }
+  return best;
+}
+
+/**
+ * The try's line with a placer this turn (plan.linePlacers): on an engine copy, the agenda's install ('install'), `a`
+ * advances, then a card that places counters (placerActions), its own prompts answered as the Corp answers them; counted
+ * only where the counters went on the agenda and it is not scored this turn (a + placed <= left - 1). The end clicks
+ * and credits, the hold and the spend are read from the copy. The first that finishes for each placer, the least spend
+ * over the placers. Not on the install+ice form (its view is a built board, not a played one).
+ */
+function placerLine(state: GameState, t: { agenda: CardInstance; server: string; at: string; clicks: number; form: TwoTurnLine['form'] }, left: number, start: number, finishes: (agenda: CardInstance, view: GameState, end: number, rez: number, r: number) => boolean): { line: TwoTurnLine; spend: number } | null {
+  // Asked twice a decision on the same board (Q5's lineStep, then scoreInTwoPick): kept per board, try and frame (frameKeys)
+  const memo = stateEntries(placerMemo, state);
+  const k = `${t.agenda.instanceId}|${t.server}|${t.form}|${frameKeys().pricing}|${frameKeys().context}`;
+  if (!memo.has(k)) memo.set(k, placerLineOf(state, t, left, start, finishes));
+  return memo.get(k)!;
+}
+const placerMemo = new WeakMap<GameState, Map<string, { line: TwoTurnLine; spend: number } | null>>();
+
+function placerLineOf(state: GameState, t: { agenda: CardInstance; server: string; at: string; clicks: number; form: TwoTurnLine['form'] }, left: number, start: number, finishes: (agenda: CardInstance, view: GameState, end: number, rez: number, r: number) => boolean): { line: TwoTurnLine; spend: number } | null {
+  const C = state.corp.clicks;
+  const K = state.corp.credits;
+  const N = nextClicks(state);
+  const id = t.agenda.instanceId;
+  let root: GameState | null = state;
+  // The line's own install (its step is placement.ts startTurnStep's): the legal one into the try's server, read not built
+  if (t.form === 'install') root = played(state, getLegalActions(state, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === t.server && !a.trashFirst?.length && !a.faceUp));
+  let best: { line: TwoTurnLine; spend: number } | null = null;
+  const counters = (s: GameState) => installedAgendas(s).find(x => x.card.instanceId === id)?.card.advancementCounters;
+  for (let a = 0, at: GameState | null = root; at && a <= Math.min(left - 1, C - t.clicks); a++) {
+    for (const p of placerActions(at)) {
+      const after = played(at, p);
+      const before = counters(at) ?? 0;
+      const now = after && !after.winner ? counters(after) : undefined;
+      if (!after || now === undefined || now <= before || a + (now - before) > left - 1) continue;
+      const r = Math.max(0, left - a - (now - before) - start);
+      if (r > N) continue;
+      const end = after.corp.credits + after.corp.clicks;
+      const rez = holdingSpend(after, t.server, end);
+      if (rez === null || !finishes(t.agenda, after, end, rez, r)) continue;
+      const spend = C - after.corp.clicks + (K - after.corp.credits) + 2 * r;
+      if (best && spend >= best.spend) continue;
+      const ability = (p as { abilityIndex?: number }).abilityIndex;
+      const placer = { id: (p as { cardInstanceId: string }).cardInstanceId, type: p.type as 'PLAY_OPERATION_OR_EVENT' | 'USE_ABILITY', ...(ability !== undefined ? { abilityIndex: ability } : {}), placed: now - before };
+      best = { line: { agenda: cardDef(t.agenda).title, agendaId: id, server: t.server, form: t.form, advanceNow: a, advanceNext: r, rez, placer }, spend };
+    }
+    at = played(at, legalShape(at, { type: 'ADVANCE_CARD', cardInstanceId: id }));
   }
   return best;
 }
@@ -137,7 +237,7 @@ export function lineHolds(state: GameState, agendaId: string): boolean {
   const server = installedAgendas(state).find(a => a.card.instanceId === agendaId);
   if (!server) return false;
   const card = server.card;
-  const r = advancementRequirement(state, card) - card.advancementCounters;
+  const r = advancementRequirement(state, card) - card.advancementCounters - turnStartPlaced(state, server.server);
   const N = nextClicks(state);
   if (r <= 0) return true;
   if (r > N) return false;

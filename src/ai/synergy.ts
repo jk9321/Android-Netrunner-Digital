@@ -86,6 +86,13 @@ export const tuning = {
      */
     supportPickable: true,
     /**
+     * Part 1b of build 1: the counted two-turn line (corp/lines.ts scoreInTwo, lineHolds) counts counters a card places on
+     * the agenda this turn (a placer played on an engine copy after the advances: Flood the Market, Seamless Launch) and
+     * La Costa Grid's counter as the next turn begins. Temporary (RULE-NUMBERS-SWITCHES): kept or deleted with the
+     * combined batch. Off: advances only. Corp only.
+     */
+    linePlacers: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole

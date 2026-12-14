@@ -130,6 +130,33 @@ describe('support slot (plan.supportSlot)', () => {
   }, 120_000);
 });
 
+describe('Neurospike after a score (tracker F260, valuation: known-failing)', () => {
+  // Méliès installed at 4 of 5, 3 clicks, 10 credits, Neurospike in HQ: the turn scores Méliès (3 points), then on its
+  // last click the support slot plays Neurospike out (3 net damage, the Runner's grip 5 -> 2) and the look-ahead prices it
+  // 39.1 against a draw's 45.0, so the Corp draws. Routed after PF2 (the Runner's damage clock may move the grip price)
+  it.fails('plays Neurospike for 3 once Méliès is scored', () => {
+    let b = firstCorpMain();
+    const mel = b.corp.hq.find(c => cardDef(c).title === 'Méliès City Luxury Line')!;
+    b = executeAction(b, getLegalActions(b, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === mel.instanceId && a.asNewRemote)!);
+    while (activePrompt(b)) b = executeAction(b, getLegalActions(b, 'corp')[0]);
+    b = structuredClone(b);
+    b.corp.clicks = 3;
+    b.corp.credits = 10;
+    Object.values(b.corp.servers).flatMap(v => v.root).find(c => c.instanceId === mel.instanceId)!.advancementCounters = 4;
+    const neuro = createCardInstance(b, '30049');
+    b.corp.hq.push(neuro);
+    const g = new GameRunner(b, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const played: string[] = [];
+    for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) {
+      g.step();
+      const a = g.last as { type: string; cardInstanceId?: string } | undefined;
+      if (a?.cardInstanceId) played.push(a.cardInstanceId);
+    }
+    expect(g.state.corp.scoreArea.some(c => c.instanceId === mel.instanceId)).toBe(true);
+    expect(played).toContain(neuro.instanceId);
+  }, 120_000);
+});
+
 describe('forward boards (build 1: the support play won when played forward to a finish, 3 seeds each)', () => {
   const board = (n: number): GameState => JSON.parse(readFileSync(new URL(`./fixtures/support-forward-${n}.json`, import.meta.url), 'utf8'));
   const pick = (s: GameState) => {
