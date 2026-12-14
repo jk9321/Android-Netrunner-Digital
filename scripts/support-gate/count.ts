@@ -279,7 +279,7 @@ for (let i = 0; i < deals.length; i++) {
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
   closeTurn(gr.state);
-  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, rows, boards };
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, lines: { ...diag.scoreInTwo }, rows, boards };
   const line = JSON.stringify(rec);
   console.log(line);
   if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);

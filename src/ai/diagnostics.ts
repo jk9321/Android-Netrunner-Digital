@@ -12,7 +12,7 @@ import { installTop, pricing, withPricing } from './pricing';
  */
 export interface Diagnostics {
   /** corp/placement.ts scoreInTwoPick and corp/rezMoney.ts lineFloor: two-turn agenda lines begun, stepped, dropped, finished. */
-  scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number };
+  scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number; placerBegun: number; placerPlayed: number };
   /**
    * corp/core.ts playoutLine (A1): Q4/Q5 asked at the planner's playout steps (the deciding Corp's scoreInTwo counters
    * leave these out), the steps a held line played instead of the order's pick, the asset lines begun from the pick, the scores first.
@@ -72,7 +72,7 @@ export interface Diagnostics {
 type CounterGroups = { [K in keyof Diagnostics as Diagnostics[K] extends Record<string, number> ? K : never]: Diagnostics[K] };
 
 export const newDiagnostics = (): Diagnostics => ({
-  scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0 },
+  scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0, placerBegun: 0, placerPlayed: 0 },
   playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, assetSteps: 0, assetFromPick: 0, scoreFirst: 0 },
   scoreInTwoLines: [],
   assetCover: { asked: 0, scoringShort: 0, iced: 0, clicks: 0, noIce: 0, rezMoney: 0, begun: 0 },

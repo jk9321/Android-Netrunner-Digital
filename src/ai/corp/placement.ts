@@ -264,7 +264,7 @@ export function lineStep(state: GameState, held: HeldLine | null): GameAction | 
 /** scoreInTwoPick's body; with no pick (lineStep), no asset line is begun and the spare clicks return null. */
 function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | null, veto = false): { action: GameAction | null; held: HeldLine | null } {
   const quiet = !pick;
-  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished') => void (quiet || tally(a, b));
+  const say = (a: 'scoreInTwo', b: 'dropped' | 'begun' | 'steps' | 'finished' | 'placerBegun' | 'placerPlayed') => void (quiet || tally(a, b));
   if (!plan().scoreInTwo || !isCorpMain(state) || state.corp.clicks <= 0) return { action: pick, held: held && held.game === state.id ? held : null };
   let h = held && held.game === state.id && held.turn <= state.turnNumber ? held : null;
   if (h && h.turn < state.turnNumber && h.line.kind !== 'asset') {
@@ -299,6 +299,7 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     h = { game: state.id, turn: state.turnNumber, line, server: line.server === 'new remote' ? null : line.server, counters: card?.advancementCounters ?? 0 };
     if (!line.kind && !quiet) {
       say('scoreInTwo', 'begun');
+      if (line.placer) say('scoreInTwo', 'placerBegun');
       note(d => d.scoreInTwoLines.push({ turn: state.turnNumber, agendaId: line.agendaId, form: line.form }));
     }
   }
@@ -313,7 +314,10 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     if (agendaLine && pick && !sameAction(pick, step as unknown as Record<string, unknown>)) say('scoreInTwo', 'steps');
     // The placer's step: the line records it as played (startTurnStep then reads its counters off the advances)
     const placer = h.line.placer;
-    if (placer && step.type === placer.type && (step as { cardInstanceId?: string }).cardInstanceId === placer.id) h = { ...h, placed: true };
+    if (placer && step.type === placer.type && (step as { cardInstanceId?: string }).cardInstanceId === placer.id) {
+      h = { ...h, placed: true };
+      say('scoreInTwo', 'placerPlayed');
+    }
     return { action: step, held: h };
   }
   // The spare clicks: the Corp's pick, as picked. At place (`veto`, plan.corpDebts.placementRules, B2, an L-48 debt): a credit when the pick breaks the line's hold

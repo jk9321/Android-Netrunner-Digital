@@ -54,6 +54,7 @@ const game = recs => {
   const planner = {}, money = {};
   for (const k of keys) {
     const r = recs.get(k);
+    for (const [f, n] of Object.entries(r.lines ?? {})) planner[`line.${f}`] = (planner[`line.${f}`] ?? 0) + n;
     for (const [f, n] of Object.entries(r.money ?? {})) money[f] = (money[f] ?? 0) + n;
     for (const [f, n] of Object.entries(r.planner ?? {})) planner[f] = (planner[f] ?? 0) + n;
     ms += r.corpMs; steps += r.corpSteps; look += r.lookaheads; wins += r.winner === 'corp' ? 1 : 0; crashed += r.crashed ? 1 : 0;
@@ -72,6 +73,7 @@ if (gb.money.corpTurns || ga.money.corpTurns) {
 }
 const pl = (g, f) => g.planner[f] ?? 0;
 console.log(`Planner decisions ${pl(gb, 'decisions')} -> ${pl(ga, 'decisions')}; support slot filled ${pl(gb, 'supportSlot')} -> ${pl(ga, 'supportSlot')}, won ${pl(gb, 'supportSlotWins')} -> ${pl(ga, 'supportSlotWins')}, valued above the pick but not pickable ${pl(gb, 'supportOutOfPick')} -> ${pl(ga, 'supportOutOfPick')}; re-decided on a newly legal support play (RD1) ${pl(gb, 'supportEnabled')} -> ${pl(ga, 'supportEnabled')} (support taken ${pl(gb, 'supportEnabledTaken')} -> ${pl(ga, 'supportEnabledTaken')}); capped ${pl(gb, 'capped')} -> ${pl(ga, 'capped')}.`);
+console.log(`Two-turn lines (Q5): begun ${pl(gb, 'line.begun')} -> ${pl(ga, 'line.begun')}, with a placer ${pl(gb, 'line.placerBegun')} -> ${pl(ga, 'line.placerBegun')}, placer played ${pl(gb, 'line.placerPlayed')} -> ${pl(ga, 'line.placerPlayed')}; finished ${pl(gb, 'line.finished')} -> ${pl(ga, 'line.finished')}, dropped ${pl(gb, 'line.dropped')} -> ${pl(ga, 'line.dropped')}.`);
 console.log('');
 console.log('Operations (play); abilities (use: assets and upgrades; use-ice; use-agenda: scored agendas); advances (advance: assets; advance-ice). Per cell: base -> arm.');
 console.log('legal = Corp main decisions it was legal at; behind = of those, the order filed it behind the credit click; offered = a first move of the search; played = taken.');
