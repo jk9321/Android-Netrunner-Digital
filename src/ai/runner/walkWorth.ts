@@ -153,7 +153,7 @@ function drawBackBoard(state: GameState, clicks: number): GameState {
  */
 export function damageMark(state: GameState, cards: number, clicks: number, lost = 0): number {
   const n = cards + lost;
-  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost) : 0;
+  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
 }
 /** The question's card-credit payers (cardCredits.ts runPayers), once per board. */
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
@@ -358,7 +358,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   // ice's guessed credits, in one call. R-146: the hosted and stealth credits the line spent are not on
   // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
   const spent = pool0 - e.pool + outside.credits;
-  const money = spent >= 0 ? spendCost(state, spent) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
+  // The spend at the end's grip and clicks left (drawBackBoard, as damageMark reads them): the clock's credit step
+  const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
   const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);

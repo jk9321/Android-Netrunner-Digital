@@ -200,6 +200,8 @@ function canStillWin(state: GameState, need?: number): boolean {
 function canStillKill(state: GameState, sources: CardInstance[], agendas: { card: CardInstance; cost: number }[], budget: number, points: number): boolean {
   const most: GameState = {
     ...state,
+    // The score at its most too: a threat card (Measured Response, Angelique) reads the threat level the turn can reach
+    corp: { ...state.corp, score: state.corp.score + points },
     runner: { ...state.runner, tags: Infinity },
     turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: turnFlag(state, TurnFlag.agendaPointsScored) + points },
   };

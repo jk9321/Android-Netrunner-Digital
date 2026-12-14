@@ -31,6 +31,8 @@
  *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
  *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,
  *   the parked abilities resolving after the question that used to come first.
+ *   The damage clock's certain hits rewrote it again: 3 of 1,717 boards moved (report-21 boards 17, 24 and 25, by at most
+ *   16%), a Measured Response the Runner surely knows in HQ read as a certain 4 meat on the Corp's next turn.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -143,8 +145,8 @@ function recordedRigValues(): Record<string, number[]> {
 }
 
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
-  // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: zone odds
-  // (hiddenPool.ts zoneAgendas), HQ and R&D read by the count
+  // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the damage
+  // clock's certain hits (effectValues.ts certainHit)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
