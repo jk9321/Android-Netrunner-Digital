@@ -79,7 +79,7 @@ for (let i = 0; i < deals.length; i++) {
   diag.onCandidates = (side, _values, actions) => {
     if (side === 'corp' && !cands) cands = [...actions];
   };
-  let step: string | null = null;
+  let step: string | null | undefined;
   diag.onDecided = by => (step = by);
   diag.onOrder = (_state, ranked) => {
     if (!order) order = ranked.map(r => ({ action: r.action, behind: !!r.behind, line: r.line ?? 0 }));
