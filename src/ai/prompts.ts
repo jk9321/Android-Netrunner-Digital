@@ -71,14 +71,22 @@ export function settled(state: GameState, action: GameAction, where: string, mor
  * The no-self-deck guard's one test of a Corp step (corp/legal.ts kept, keptAnswer): `action` played out with the prompts
  * `more` names answered decks the Corp (valueModel.ts selfDecks). First with the engine's first answers (no AI work); a
  * path that does not deck shows the step need not, and the Corp's own answers keep clear of a deck-out where one can
- * (keptAnswer). Only when it decks is the step played out again with each side's own answers.
+ * (keptAnswer). Only when it decks is the step played out again with each side's own answers, the guard itself off on
+ * that path (`guardPass`): a later question of the same card is answered as the Corp would without it, so a test never
+ * nests another (one level, not one per question).
  */
 export function corpDecks(state: GameState, action: GameAction, where: string, more = anyPrompt): boolean {
   const quick = settled(state, action, where, more, firstAnswer);
   if (!quick || !selfDecks(state, quick)) return false;
-  const own = settled(state, action, where, more);
-  return !!own && selfDecks(state, own);
+  guardPass.own++;
+  try {
+    const own = settled(state, action, where, more);
+    return !!own && selfDecks(state, own);
+  } finally {
+    guardPass.own--;
+  }
 }
+const guardPass = { own: 0 };
 
 const rdText = new Map<string, boolean>();
 /**
@@ -460,7 +468,7 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
 function keptAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const chosen = legalAnswer(state, side, memory, at);
   const prompt = activePrompt(state);
-  if (side !== 'corp' || at.depth > 0 || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
+  if (side !== 'corp' || guardPass.own || at.depth > 0 || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
   const code = prompt.source.cardCode;
   if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return chosen;
   const sameCard = (board: GameState) => {

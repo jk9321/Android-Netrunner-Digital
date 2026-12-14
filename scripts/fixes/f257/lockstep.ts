@@ -43,6 +43,7 @@ const DEALS = (process.env.DEALS ?? '').split(',').filter(Boolean);
 const MAX_STEPS = Number(process.env.MAX_STEPS ?? 6000);
 const MAX_MIN = Number(process.env.MAX_MIN ?? 100);
 const KEEP = Number(process.env.KEEP ?? 20);
+const SLOW = Number(process.env.SLOW ?? 0);
 const HUMAN_DIR = process.env.HUMAN_DIR ?? 'tests/fixtures/human-games';
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
@@ -213,6 +214,7 @@ async function main() {
         D.tipMs += res.tip.ms;
         D.parentMax = Math.max(D.parentMax, res.parent.ms);
         D.tipMax = Math.max(D.tipMax, res.tip.ms);
+        if (SLOW && res.tip.ms > SLOW) { const pr = core.activePrompt(s) as any; out({ kind: 'slow', step, T: s.turnNumber, rd: s.corp.rd.length, k, side, how, parentMs: Math.round(res.parent.ms), tipMs: Math.round(res.tip.ms), prompt: pr ? `${pr.side}:${pr.type}:${pr.sourceCardCode ?? pr.cardCode ?? ''}:${(pr.message ?? '').slice(0, 80)}` : null, step0: s.turnStep ?? null, parent: res.parent.pick.slice(0, 160), tip: res.tip.pick.slice(0, 160) }); }
         if (real !== undefined && res.parent.pick !== pickKey(JSON.parse(real))) copyDiff++;
         if (res.parent.pick === res.tip.pick) return;
         nDiff++;
