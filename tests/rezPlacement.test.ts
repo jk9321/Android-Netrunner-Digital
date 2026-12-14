@@ -5,8 +5,7 @@ import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
 import { type Plan, asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
-import { corpEffect } from '../src/ai/effectValues';
-import { upgradeValue } from '../src/ai/cardValues';
+import { PACE, corpEffect, runShare } from '../src/ai/effectValues';
 import { assetCover, assetPartner } from '../src/ai/corp/placement';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { rezAllowed, rezzedUse } from '../src/ai/corp/rez';
@@ -95,15 +94,43 @@ describe('A: an installed asset is priced by whether ice protects its server (as
 });
 
 describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: [scoring remote, HQ or R&D])', () => {
-  it('Manegarm Skunkworks on HQ is worth its central value, in a remote its remote value', () => {
+  it('Manegarm Skunkworks is priced on the runs its own server draws (runShare): HQ, R&D, Archives, a remote', () => {
     const s = newGame();
-    const onHq = installCorpForTest(s, MANEGARM, 'hq');
-    const inRemote = installCorpForTest(s, MANEGARM, 'remote-9');
-    const [remote, central] = upgradeValue(MANEGARM, s);
-    expect(remote).toBeGreaterThan(central + 1);
-    const fx = corpEffect(s, MANEGARM)!.upgrade!;
-    expect(corpCardValue(rootCard(s, onHq), s)).toBeCloseTo(fx[1]);
-    expect(corpCardValue(rootCard(s, inRemote), s)).toBeCloseTo(fx[0]);
+    const AGENDA = '30067'; // any agenda: a remote with something to run for
+    const at = { hq: installCorpForTest(s, MANEGARM, 'hq'), rd: installCorpForTest(s, MANEGARM, 'rd'), archives: installCorpForTest(s, MANEGARM, 'archives'), alone: installCorpForTest(s, MANEGARM, 'remote-8'), withAgenda: installCorpForTest(s, MANEGARM, 'remote-9') };
+    installCorpForTest(s, AGENDA, 'remote-9');
+    const worth = Object.fromEntries(Object.entries(at).map(([k, id]) => [k, corpCardValue(rootCard(s, id), s)])) as Record<keyof typeof at, number>;
+    // Each is its formula at that server's share: HQ 0.37, R&D 0.17, an empty Archives 0, a remote alone 0, the one
+    // remote with a root card the whole remotes' share 0.41 (the alone remote holds only Manegarm itself)
+    const priced = (share: number) => corpEffect(s, MANEGARM, false, false, { server: 'x', central: false, share, access: 0 })!.keep;
+    expect(worth.hq).toBeCloseTo(priced(PACE.hqShare));
+    expect(worth.rd).toBeCloseTo(priced(PACE.rdShare));
+    expect(worth.archives).toBeCloseTo(priced(0));
+    expect(worth.alone).toBeCloseTo(priced(0));
+    expect(worth.withAgenda).toBeCloseTo(priced(PACE.remoteShare / 2));
+    expect(worth.hq).toBeGreaterThan(worth.rd);
+    expect(worth.rd).toBeGreaterThan(worth.archives);
+    expect(runShare(s, 'remote-9')).toBeCloseTo(PACE.remoteShare / 2);
+    expect(runShare(s, 'remote-8', at.alone)).toBe(0);
+    // Off: today's flat price, one number wherever it sits
+    withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, upgradeWorth: false } } as Plan }, () => {
+      const flat = Object.values(at).map(id => corpCardValue(rootCard(s, id), s));
+      for (const v of flat) expect(v).toBeCloseTo(flat[0]);
+    });
+  });
+
+  it('Anoetic Void is priced on the runs its server draws at an access there, not two accesses anywhere (bug report #4 board)', () => {
+    const s = read('bug-report-4-turn13.json');
+    const [inRd, alone] = [s.corp.servers.rd.root[0], s.corp.servers['remote-1'].root[0]];
+    expect([cardDef(inRd).title, cardDef(alone).title]).toEqual(['Anoetic Void', 'Anoetic Void']);
+    // R&D: 1.33 runs x 0.17 x (an R&D access, as the Corp knows R&D, less the use) a turn; was 12.34 (2 accesses at the
+    // pool's odds less the use). remote-1 holds nothing else: no run to stop, 0
+    expect(inCorp(s, () => corpCardValue(inRd, s))).toBeCloseTo(3.82, 1);
+    expect(inCorp(s, () => corpCardValue(alone, s))).toBe(0);
+    // With an agenda beside it in its remote, the runs there are worth stopping
+    const t = structuredClone(s);
+    installCorpForTest(t, '30067', 'remote-1');
+    expect(inCorp(t, () => corpCardValue(t.corp.servers['remote-1'].root[0], t))).toBeGreaterThan(0);
   });
 
   it('the Runner\'s board view never prices a facedown upgrade by its code: corpCardValue is not asked for it (R-D)', () => {

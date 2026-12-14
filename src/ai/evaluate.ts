@@ -11,7 +11,7 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootCentral, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
@@ -186,19 +186,19 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
 
 /**
  * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
- * (an asset's trash risk, assetRisk) and a central or a remote (an upgrade's value). The server is public (rule 4.6.2:
- * the location of each card in the play area is open information; a server's ice count is open too). Ice in front is
- * read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave),
- * so the run, the trash and the Corp's own price of an asset agree (plan.rezPlacement.runnerPlace; off, the Runner's
- * viewers and `left` read no place, as before). Central or remote is the Corp's view only: the Runner's reads of an
- * upgrade stay place-blind. It reads no facedown card's identity.
+ * (an asset's trash risk, assetRisk) and its server's slot (an upgrade's value: central or remote, its server's runs).
+ * The server is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice
+ * count is open too). Ice in front is read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and
+ * `left` (the Runner's trash-or-leave), so the run, the trash and the Corp's own price of an asset agree
+ * (plan.rezPlacement.runnerPlace; off, the Runner's viewers and `left` read no place, as before). The slot is the Corp's
+ * view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's identity.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
   const corpView = viewer === 'corp' && !left;
   if (!corpView && !plan().rezPlacement.runnerPlace) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, central: corpView ? rootCentral(state, card) : undefined };
+  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
 }
 
 /**

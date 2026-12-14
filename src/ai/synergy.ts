@@ -99,7 +99,8 @@ export const tuning = {
      *   assetRisk     an installed asset behind ice is priced at the iced trash risk in the Corp's view (evaluate.ts
      *                 rootPlace, effectValues.ts rezzedWorth), and the iced risk never above the bare one (cardProfiles.ts
      *                 assetRisk: every iced reader, the Runner's too)
-     *   upgradeWorth  an installed upgrade is priced at its server's slot, central or remote (effectValues.ts rootCentral)
+     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
+     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess)
      *   upgradeJoins  an upgrade bound for a new remote joins the agendas' remote, and a paid build pair's ice goes in front
      *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
      *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);

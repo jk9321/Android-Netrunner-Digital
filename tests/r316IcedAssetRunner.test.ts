@@ -16,7 +16,7 @@ import { createAgent } from '../src/ai';
  */
 const NICO = '30037';
 const REFUGE = '33033';
-const MANEGARM = '30042'; // an upgrade: the Corp's view prices it by its server, a central or a remote (effectValues.ts rootCentral)
+const MANEGARM = '30042'; // an upgrade: the Corp's view prices it by its server, a central or a remote (effectValues.ts rootSlot)
 const ICE = '33043'; // Anemone: any ice; only its presence in front of the server is read
 const rootCard = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id)!;
 const inRunner = <T>(s: GameState, f: () => T): T => asSide('runner', () => inDecision(s, 'runner', () => f()));

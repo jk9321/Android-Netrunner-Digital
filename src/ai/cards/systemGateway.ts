@@ -401,11 +401,13 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30042': {
     synergy: { gives: { denial: 1, ice: 0.5 } },
     value: { keep: 4, upgrade: [2.5, 2] },
-    // Each run here costs the Runner 2 clicks or 5 credits
-    corp: (state, _code, { cost }) => {
+    // Each run here costs the Runner 2 clicks or 5 credits: on the runs its server draws (slot.share), else a remote's
+    // and R&D's
+    corp: (state, _code, { cost, slot }) => {
       const tax = Math.min(2 * P(K.click), 5);
-      const remote = perTurn(state, PACE.runs * PACE.remoteShare * tax, 'corp') - cost;
-      const central = perTurn(state, PACE.runs * PACE.rdShare * tax, 'corp') - cost;
+      const at = (share: number) => perTurn(state, PACE.runs * share * tax, 'corp') - cost;
+      const remote = at(slot?.share ?? PACE.remoteShare);
+      const central = at(slot?.share ?? PACE.rdShare);
       return { keep: remote, upgrade: [remote, central] };
     },
     // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
@@ -447,8 +449,14 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda. R-268: its use is optional and it
     // costs nothing to keep (rez 0), so it is never worth less than 0 to the Corp (a negative worth read the Runner's
     // trash as a loss); its worth as an option on later runs is tracker R-269
-    corp: (state, _code, { agenda, card }) => {
+    // Installed (slot): each run its server draws that it stops is an access there kept (slot.access), less the use, when
+    // the access is worth the use; not installed, the old guesses (half an agenda in a remote, two accesses on a central)
+    corp: (state, _code, { agenda, card, slot }) => {
       const use = 2 + 2 * card;
+      if (slot) {
+        const stops = perTurn(state, PACE.runs * slot.share * Math.max(0, slot.access - use), 'corp');
+        return { keep: stops, upgrade: [stops, stops] };
+      }
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
     // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
