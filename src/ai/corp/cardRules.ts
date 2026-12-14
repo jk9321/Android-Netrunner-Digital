@@ -1,6 +1,6 @@
 import { CardInstance, GameState } from '../../core';
 import { iceStop } from '../iceValues';
-import { iceCost } from '../runs';
+import { asRezzed, iceCost } from '../runs';
 import { iceAdvanceWorth } from '../effectValues';
 
 /**
@@ -12,6 +12,6 @@ import { iceAdvanceWorth } from '../effectValues';
 
 /** What an advance on ice is worth (iceAdvanceWorth on the Runner's cost to get past it; Pharos, Syailendra and the like). */
 export function iceAdvanceValue(state: GameState, card: CardInstance): number {
-  const at = (n: number) => Math.min(iceStop(state), iceCost(state, { ...card, isRezzed: true, advancementCounters: n }));
+  const at = (n: number) => Math.min(iceStop(state), iceCost(state, asRezzed(state, card, n)));
   return iceAdvanceWorth(state, card, at);
 }

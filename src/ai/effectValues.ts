@@ -7,7 +7,7 @@ import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
@@ -187,7 +187,7 @@ function ownIce(state: GameState, server: GameState['corp']['servers'][string]):
   return server.ice.flatMap(ice => {
     if (ice.isRezzed) return [ice];
     const share = budget.get(ice.instanceId);
-    return share !== undefined && share >= P(K.rezNowShare) ? [{ ...ice, isRezzed: true }] : [];
+    return share !== undefined && share >= P(K.rezNowShare) ? [asRezzed(state, ice)] : [];
   });
 }
 

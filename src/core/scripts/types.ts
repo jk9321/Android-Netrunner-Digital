@@ -462,6 +462,12 @@ export interface IceScript {
   ownGains?(state: GameState, ice: Card): { subroutine: Subroutine; count: number; before: boolean } | null;
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
+  /**
+   * Advancement counters this ice places on itself as it is rezzed, by the state now (Logjam: 1, plus 1 for each card type
+   * among faceup cards in Archives). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
+   * (src/ai/runs.ts asRezzed).
+   */
+  countersOnRez?(state: GameState, ice: Card): number;
   /** "When the Runner encounters this ice" (Funhouse). */
   onEncounter?(ctx: EffectContext): void;
   /** "When you rez this ice during a run against this server" (Ping). */

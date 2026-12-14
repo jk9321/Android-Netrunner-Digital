@@ -24,7 +24,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
-import { runFire, runFirstIceUses, subroutineFacts } from '../runs';
+import { asRezzed, runFire, runFirstIceUses, subroutineFacts } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
@@ -286,7 +286,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // sees, rezzed ice only). A known unrezzed ice is met only if the Corp rezzes it, so its fit is read
   // with it rezzed, as runTarget reads a rez set's (bypassBoard)
   const known = sv.ice.filter(c => !c.isRezzed && !hiddenFromRunner(c));
-  const fitBoard = known.length ? { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (known.includes(c) ? { ...c, isRezzed: true } : c)) } } } } : state;
+  const fitBoard = known.length ? { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (known.includes(c) ? asRezzed(state, c) : c)) } } } } : state;
   const fits = gathering.fitMasks(fitBoard, server);
   // A known ice's rez cost is the engine's (rezCostOf: the modifiers of the cards in play and the run under way). A run
   // planned under Tread Lightly ("the rez cost of each piece of ice is increased by 3 credits", 6.9.1: its run begins
