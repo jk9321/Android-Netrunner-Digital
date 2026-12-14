@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, findCardAnywhere, type GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
 import '../src/ai';
-import { breakPlans, breakRoom, knownSubroutineCost } from '../src/ai/runs';
+import { asRezzed, breakPlans, breakRoom, knownSubroutineCost } from '../src/ai/runs';
+import { walkIce, walkStart } from '../src/ai/corp/hold';
+import { iceStrength } from '../src/core/engine/ice';
 import { labelPrice } from '../src/ai/runner/walkWorth';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
-import { cont, installIceForTest, installProgramForTest, newGame, run, startRunnerTurn } from './helpers';
+import { cont, installIceForTest, installProgramForTest, newGame, rezForTest, run, startRunnerTurn } from './helpers';
 
 const AKHET = '26123'; // barrier; at 3+ counters +3 strength, only 1 printed subroutine broken each encounter
 const CLEAVER = '30006'; // fracter: 1 credit, break up to 2 barrier subroutines; 2 credits, +1 strength
@@ -21,6 +23,9 @@ const BUZZSAW = '30005'; // decoder: 1 credit, break up to 2 code gate subroutin
 const TSAREVNA = '33117'; // its limit is a run flag set as it is rezzed during a run
 const ANVIL = '33124'; // its limit is an encounter flag (the Corp's choice as it is encountered)
 const MAYFLY = '30032';
+const LOGJAM = '34127'; // strength 0, +1 per counter; as it is rezzed, 1 counter plus 1 per card type faceup in Archives
+const HEDGE_FUND = '30075';
+const NICO = '30037';
 
 const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 
@@ -120,5 +125,45 @@ describe('PF3 B: printed per-encounter break limits read before the run', () => 
       const s = oneIce(code, 'remote1', MAYFLY);
       honest(() => expect(breakRoom(s, iceOn(s, 'remote1'), s.runner.rig.programs[0])).toBe(Infinity));
     }
+  });
+});
+
+describe('PF3 C: an unrezzed ice read as it will be once rezzed (asRezzed), Logjam\'s rez counters', () => {
+  /** An unrezzed Logjam on HQ, an operation and an asset faceup in Archives (2 types). */
+  function logjamBoard(): { s: GameState; id: string } {
+    const s = newGame();
+    s.corp.archives.faceUp.push(createCardInstance(s, HEDGE_FUND), createCardInstance(s, NICO));
+    const id = installIceForTest(s, LOGJAM, 'hq', false);
+    return { s, id };
+  }
+
+  it('the read matches the engine played forward: 3 counters, strength 3 (liberationCorp Logjam board)', () => {
+    const { s, id } = logjamBoard();
+    const read = asRezzed(s, findCardAnywhere(s, id)!);
+    const t = rezForTest(run(structuredClone(s), 'hq'), id);
+    const rezzed = findCardAnywhere(t, id)!;
+    expect(rezzed.advancementCounters).toBe(3);
+    expect(read.advancementCounters).toBe(rezzed.advancementCounters);
+    expect(iceStrength(s, read)).toBe(iceStrength(t, rezzed));
+    expect(findCardAnywhere(s, id)!.advancementCounters).toBe(0); // the board is not written
+  });
+
+  it("the Corp's hold walk meets the unrezzed Logjam at its rez strength", () => {
+    const { s } = logjamBoard();
+    const [w] = walkIce(s, walkStart(s, true), s.corp.servers.hq.ice);
+    expect(w.card.advancementCounters).toBe(3);
+    expect(iceStrength(s, w.card)).toBe(3);
+  });
+
+  it('a rezzed ice is itself; an asked count replaces its own; ice with no rez counters gains none', () => {
+    const { s, id } = logjamBoard();
+    const t = rezForTest(run(structuredClone(s), 'hq'), id);
+    const rezzed = findCardAnywhere(t, id)!;
+    expect(asRezzed(t, rezzed)).toBe(rezzed);
+    expect(asRezzed(t, rezzed, 5).advancementCounters).toBe(5);
+    expect(asRezzed(s, findCardAnywhere(s, id)!, 1).advancementCounters).toBe(4);
+    const u = newGame();
+    const afshar = installIceForTest(u, AFSHAR, 'hq', false);
+    expect(asRezzed(u, findCardAnywhere(u, afshar)!).advancementCounters).toBe(0);
   });
 });

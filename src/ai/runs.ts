@@ -55,11 +55,13 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
 /**
  * This ice as it will be once rezzed: the one place an unrezzed ice is read as rezzed (the Corp's rez and its ice worth,
  * the walk's rez sets, the Runner's known unrezzed ice). A rezzed ice is itself; `counters` reads it at that many hosted
- * advancement counters instead of its own (an advance asked about ahead).
+ * advancement counters instead of its own (an advance asked about ahead). An unrezzed ice gains the counters it places on
+ * itself as it is rezzed (IceScript.countersOnRez, by the state now: Logjam), none while it has lost its abilities (Hush).
  */
-export function asRezzed(_state: GameState, ice: CardInstance, counters?: number): CardInstance {
+export function asRezzed(state: GameState, ice: CardInstance, counters?: number): CardInstance {
   if (ice.isRezzed && counters === undefined) return ice;
-  return { ...ice, isRezzed: true, ...(counters !== undefined ? { advancementCounters: counters } : {}) };
+  const onRez = ice.isRezzed ? 0 : (activeIceScript(state, ice)?.countersOnRez?.(state, ice) ?? 0);
+  return { ...ice, isRezzed: true, advancementCounters: (counters ?? ice.advancementCounters) + onRez };
 }
 const NET_DAMAGE = /^Do (\d+) net damage\.$/;
 /**
