@@ -30,6 +30,7 @@ const FAULT_CODES: Record<string, string> = {
   '35053': 'R-10c: Mycoweb alone on the board, its "another rezzed code gate" lends nothing from its host',
   '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
   '34117': 'R-290: Piranhas, "more cards in HQ than in the grip" read after its draw and its net damage (issue #96)',
+  '34126': 'PF3 B: Hammer, "only 1 of its printed subroutines broken except with killers" read before the run begins (6.9.3a, 9.8.4a)',
 };
 
 describe('run prices: golden table', () => {

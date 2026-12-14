@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, findCardAnywhere, type GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
 import '../src/ai';
-import { knownSubroutineCost } from '../src/ai/runs';
+import { breakPlans, breakRoom, knownSubroutineCost } from '../src/ai/runs';
 import { labelPrice } from '../src/ai/runner/walkWorth';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
@@ -16,6 +16,11 @@ import { cont, installIceForTest, installProgramForTest, newGame, run, startRunn
 const AKHET = '26123'; // barrier; at 3+ counters +3 strength, only 1 printed subroutine broken each encounter
 const CLEAVER = '30006'; // fracter: 1 credit, break up to 2 barrier subroutines; 2 credits, +1 strength
 const HEADLINE = '30052'; // Tomorrow's Headline, a 2-point agenda
+const AFSHAR = '26058'; // code gate; protecting HQ, only 1 printed subroutine broken each encounter
+const BUZZSAW = '30005'; // decoder: 1 credit, break up to 2 code gate subroutines
+const TSAREVNA = '33117'; // its limit is a run flag set as it is rezzed during a run
+const ANVIL = '33124'; // its limit is an encounter flag (the Corp's choice as it is encountered)
+const MAYFLY = '30032';
 
 const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 
@@ -52,5 +57,68 @@ describe('PF3 S1: Akhet at 3, one subroutine broken', () => {
     const a = honest(() => runLine(t, 'hq'));
     expect(a.reaches).toBe(true);
     expect(a.line[0]).toMatchObject({ kind: 'break', broken: [1] });
+  });
+});
+
+/** `ice` rezzed on `server`, the Runner with `breaker` and 20 credits, no run under way. */
+function oneIce(ice: string, server: string, breaker: string): GameState {
+  const s = newGame(1);
+  startRunnerTurn(s);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.memoryUnitsUsed = 0;
+  installIceForTest(s, ice, server);
+  installProgramForTest(s, breaker);
+  s.runner.credits = 20;
+  s.corp.credits = 10;
+  return s;
+}
+const iceOn = (s: GameState, server: string) => s.corp.servers[server].ice[0];
+
+// Rules 6.9.3a and 9.8.4a: each encounter begins with every subroutine unbroken, so a printed "during each encounter"
+// limit holds for every encounter, the first included; 1.2.2: the "cannot" wins. Read before the run begins too.
+describe('PF3 B: printed per-encounter break limits read before the run', () => {
+  it('Afshar on HQ, no run under way: one subroutine at a time (breakRoom 1, no 2-subroutine plan), the board left as it was', () => {
+    const s = oneIce(AFSHAR, 'hq', BUZZSAW);
+    const ice = iceOn(s, 'hq');
+    const breaker = s.runner.rig.programs[0];
+    honest(() => {
+      expect(breakRoom(s, ice, breaker)).toBe(1);
+      expect(breakPlans(s, ice, 2)).toEqual([]);
+      expect(breakPlans(s, ice, 2, { nextRun: true })).toEqual([]);
+      expect(breakPlans(s, ice, 1).length).toBe(1);
+    });
+    expect(s.activeRun).toBeNull();
+  });
+
+  it('Afshar on HQ: the line planned before the run is the one the run plays (break the End the run, let the loss resolve)', () => {
+    const s = oneIce(AFSHAR, 'hq', BUZZSAW);
+    const before = honest(() => runLine(s, 'hq'));
+    const inRun = honest(() => runLine(cont(run(structuredClone(s), 'hq')), 'hq'));
+    expect(inRun.line[0]).toMatchObject({ kind: 'break', broken: [1] });
+    expect(before.line[0]).toMatchObject({ kind: 'break', broken: [1] });
+  });
+
+  it('Afshar on a remote has no limit (its text: while protecting HQ)', () => {
+    const s = oneIce(AFSHAR, 'remote1', BUZZSAW);
+    honest(() => expect(breakRoom(s, iceOn(s, 'remote1'), s.runner.rig.programs[0])).toBe(Infinity));
+  });
+
+  it('Akhet at 3 with a known agenda in HQ: planned before the run, the line breaks the End the run only and reaches', () => {
+    const a = honest(() => runLine(akhetBoard(3, true), 'hq'));
+    expect(a.reaches).toBe(true);
+    expect(a.line[0]).toMatchObject({ kind: 'break', broken: [1] });
+  });
+
+  it('Akhet at 2: no limit, both broken together before and in the run', () => {
+    const s = akhetBoard(2, true);
+    const before = honest(() => runLine(s, 'hq'));
+    expect(before.line[0]).toMatchObject({ kind: 'break', broken: [0, 1] });
+  });
+
+  it('limits a run makes stay out of a run not begun: Unsmiling Tsarevna (rez flag), Anvil (encounter flag)', () => {
+    for (const code of [TSAREVNA, ANVIL]) {
+      const s = oneIce(code, 'remote1', MAYFLY);
+      honest(() => expect(breakRoom(s, iceOn(s, 'remote1'), s.runner.rig.programs[0])).toBe(Infinity));
+    }
   });
 });
