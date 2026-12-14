@@ -416,7 +416,7 @@ function addLosses(list: KnownHandCard[], kinds: LossKind[]): KnownHandCard[] {
 }
 
 /** The departures since `e` was seen that could have been a card of type `type`. */
-function lossesFor(e: KnownHandCard, type: string): number {
+export function lossesFor(e: KnownHandCard, type: string): number {
   const l = e.lost;
   if (!l) return 0;
   const root = type === 'agenda' || type === 'asset' || type === 'upgrade';

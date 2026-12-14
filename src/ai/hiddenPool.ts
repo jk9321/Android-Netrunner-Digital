@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
-import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, hiddenFromRunner, knownInHand, lossesFor, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
@@ -287,4 +287,32 @@ export function corpRd(state: GameState): { odds: number; points: number; agenda
   const agendas = poolAgendas(p);
   const points = agendas.length ? agendas.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / agendas.length : 0;
   return { odds: p.codes.length > 0 ? Math.min(1, agendas.length / p.codes.length) : 0, points, agendas };
+}
+
+/**
+ * The cards the other side has seen in `owner`'s hand that are no longer sure to be there (a card left the hand unseen
+ * since, which could have been it: rules 1.12.3, 5.5.2a's facedown discard), each with the chance it is still there,
+ * most likely first; the sure ones (certainInHand) are not listed. By code, the entries with the fewest departures that
+ * could have been them are the sure ones; each other entry with L such departures is still there with chance
+ * h / (h + L), h the hand's size now: L cards leaving a hand of h + L at random miss a given card that often. Named
+ * approximations: draws in between are not counted, and the owner chooses what leaves (a Corp keeps a live Measured
+ * Response), so the uniform pick under-states "still there" and errs toward the Runner spending. Codes only, no
+ * instance: which copy is the seen one is not the viewer's to know (10.2.2b).
+ */
+export function stillThere(state: GameState, owner: SideCode): { code: string; p: number }[] {
+  const h = (owner === 'corp' ? state.corp.hq : state.runner.grip).length;
+  if (h === 0) return [];
+  const sure = new Map(certainInHand(state, owner));
+  const byCode = new Map<string, number[]>();
+  for (const e of knownInHand(state, owner)) {
+    const ls = byCode.get(e.code) ?? [];
+    ls.push(lossesFor(e, getCardDefinition(e.code)?.type_code ?? ''));
+    byCode.set(e.code, ls);
+  }
+  const out: { code: string; p: number }[] = [];
+  for (const [code, ls] of byCode) {
+    ls.sort((a, b) => a - b);
+    for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) out.push({ code, p: h / (h + l) });
+  }
+  return out.sort((a, b) => b.p - a.p);
 }

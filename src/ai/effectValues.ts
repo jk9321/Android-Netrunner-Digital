@@ -10,7 +10,7 @@ import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
-import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
+import { centralOdds, onePool, stillThere, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { laterTurns, rezBudget } from './iceValues';
@@ -525,7 +525,22 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
-  const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + spareClicks(state));
+  // A seen card no longer sure in HQ (maybeUses) is a hit with the chance it is still there: the odds are the mix over
+  // which of them are there, each read as above
+  if (at.certain === false) return oddsAfterHit(state, grip, corpTurn, 0);
+  const credits = at.credits ?? state.runner.credits + spareClicks(state);
+  const maybe = maybeUses(state);
+  if (maybe.length === 0) return oddsAfterHit(state, grip, corpTurn, certainHit(state, credits));
+  let odds = 0;
+  for (let mask = 0; mask < 1 << maybe.length; mask++) {
+    const weight = maybe.reduce((w, u, i) => w * (mask & (1 << i) ? u.p! : 1 - u.p!), 1);
+    if (weight > 0) odds += weight * oddsAfterHit(state, grip, corpTurn, certainHit(state, credits, mask));
+  }
+  return odds;
+}
+
+/** flatlineOdds with the next turn's sure hit `hit` known: 1 past the grip, else the deck's chance on what is left. */
+function oddsAfterHit(state: GameState, grip: number, corpTurn: boolean, hit: number): number {
   if (hit > 0 && hit > grip) return 1;
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
@@ -544,12 +559,16 @@ export interface ClockAt {
   certain?: boolean;
 }
 
-/** One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off. */
+/**
+ * One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off;
+ * `p`, a maybe use's chance its card is still in HQ (stillThere).
+ */
 interface CertainUse {
   damage: number;
   clicks: number;
   credits: number;
   pays?: number;
+  p?: number;
 }
 
 /**
@@ -571,10 +590,10 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  * pay-offs left; the rest is the hit. Named approximations: the paid credits are not charged here; the known copy stays
  * in damageThreat's share; an operation's printed cost is its credits.
  */
-export function certainHit(state: GameState, credits: number): number {
+export function certainHit(state: GameState, credits: number, mask = 0): number {
   let left = credits;
   let hit = 0;
-  const uses = certainUsesOf(state);
+  const uses = certainUsesOf(state, mask);
   for (const u of uses) {
     if (u.pays !== undefined && left >= u.pays) left -= u.pays;
     else hit += u.damage;
@@ -582,12 +601,46 @@ export function certainHit(state: GameState, credits: number): number {
   return hit;
 }
 
-/** Whether a certain use on the board can be paid off (unlessPays): only then do the Runner's credits move the clock. */
-export const payableHit = (state: GameState): boolean => certainUsesOf(state).some(u => u.pays !== undefined);
+/**
+ * Whether a certain use on the board, or a maybe use (maybeUses), can be paid off (unlessPays): only then do the Runner's
+ * credits move the clock.
+ */
+export const payableHit = (state: GameState): boolean => certainUsesOf(state, (1 << maybeUses(state).length) - 1).some(u => u.pays !== undefined);
 
-function certainUsesOf(state: GameState): CertainUse[] {
+/** A Corp-turn damage operation in HQ the Runner surely knows of or has seen (the hand uses' one filter), or null. */
+function handUse(state: GameState, code: string): CertainUse | null {
+  const def = getCardDefinition(code);
+  // Only an operation whose entry states its own-turn damage: a text read (cardDamage) counts ice subroutines and
+  // access damage, and an installable card's damage is its board entry's once installed
+  if (def.type_code !== 'operation' || CARDS[code]?.corpTurnDamage === undefined) return null;
+  const damage = ownTurnDamage(state, code);
+  return damage > 0 ? { damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[code]?.unlessPays } : null;
+}
+
+/**
+ * The Corp-turn damage operations the Runner has seen in HQ that are no longer sure there (stillThere), each with the
+ * chance it is: on the Runner's turn, as the sure ones; the 2 most likely (a named cap: 4 mixes at most, a third is
+ * left to the deck's share).
+ */
+function maybeUses(state: GameState): CertainUse[] {
   const entries = stateEntries(certainUses, state);
-  const cached = entries.get('');
+  const cached = entries.get('maybe');
+  if (cached) return cached;
+  const out: CertainUse[] = [];
+  if (state.activePlayer === 'runner') {
+    for (const { code, p } of stillThere(state, 'corp')) {
+      const u = handUse(state, code);
+      if (u && out.length < 2) out.push({ ...u, p });
+    }
+  }
+  entries.set('maybe', out);
+  return out;
+}
+
+/** The uses the Corp can make next turn, sure ones and the maybe uses in `mask` (bit i: maybeUses' i-th is there). */
+function certainUsesOf(state: GameState, mask = 0): CertainUse[] {
+  const entries = stateEntries(certainUses, state);
+  const cached = entries.get(`${mask}`);
   if (cached) return cached;
   const free: CertainUse[] = [];
   const clicked: CertainUse[] = [];
@@ -600,14 +653,11 @@ function certainUsesOf(state: GameState): CertainUse[] {
     }
   }
   if (state.activePlayer === 'runner') {
-    // Only an operation whose entry states its own-turn damage: a text read (cardDamage) counts ice subroutines and
-    // access damage, and an installable card's damage is its board entry's once installed
     for (const c of certainHandCards(state, 'corp')) {
-      const def = getCardDefinition(c.cardCode);
-      if (def.type_code !== 'operation' || CARDS[c.cardCode]?.corpTurnDamage === undefined) continue;
-      const damage = ownTurnDamage(state, c.cardCode);
-      if (damage > 0) clicked.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[c.cardCode]?.unlessPays });
+      const u = handUse(state, c.cardCode);
+      if (u) clicked.push(u);
     }
+    maybeUses(state).forEach((u, i) => mask & (1 << i) && clicked.push(u));
   }
   let clicks = nextClicks(state);
   let money = state.corp.credits + knownIncome(state);
@@ -627,7 +677,7 @@ function certainUsesOf(state: GameState): CertainUse[] {
   }
   // The Runner pays off the biggest payable hits first
   picked.sort((a, b) => (b.pays !== undefined ? b.damage : -1) - (a.pays !== undefined ? a.damage : -1));
-  entries.set('', picked);
+  entries.set(`${mask}`, picked);
   return picked;
 }
 

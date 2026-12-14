@@ -33,6 +33,8 @@
  *   the parked abilities resolving after the question that used to come first.
  *   The damage clock's certain hits rewrote it again: 3 of 1,883 boards moved (report-21 boards 17, 24 and 25, by at most
  *   16%), a Measured Response the Runner surely knows in HQ read as a certain 4 meat on the Corp's next turn.
+ *   The "still there" chance rewrote it again: 1 of 1,883 boards moved (report-106 board 19, by 1.0%), a Measured
+ *   Response seen in HQ and no longer sure (still there at 2/5) read as that share of a 4 meat hit.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -147,7 +149,8 @@ function recordedRigValues(): Record<string, number[]> {
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
   // run pace (scripts/odds-recount.ts), then the bare-remote belief (hiddenPool.ts rootAgendaBelief: bare root cards hold
-  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit)
+  // fewer of the agendas, so HQ and R&D hold more), the damage clock's certain hits (effectValues.ts certainHit), then the
+  // "still there" chance (hiddenPool.ts stillThere)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

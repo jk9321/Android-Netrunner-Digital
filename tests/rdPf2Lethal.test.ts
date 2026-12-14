@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, clearBuildTargets, creditNeed, creditSlide, flatlineWorth } from '../src/ai/valueModel';
 import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/effectValues';
+import { stillThere } from '../src/ai/hiddenPool';
 import { creditCost } from '../src/ai/runs';
 import { winNowAction } from '../src/ai/winNow';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -311,5 +313,53 @@ describe('PF2b gap 1: an agenda that gives clicks when scored (Luminal Transubst
     giveCard(s, 'runner', SURE_GAMBLE);
     installCorpForTest(s, LUMINAL, 'remote1', false);
     expect(inDecision(s, 'corp', () => winNowAction(s))).not.toBeNull();
+  });
+});
+
+describe('PF2b R-317: a seen pay-or-damage card no longer sure in HQ is still there by a chance (hiddenPool.ts stillThere)', () => {
+  /** Measured Response seen in HQ, then one card left HQ unseen (a facedown hand-size discard, rule 5.5.2a), HQ of `h`. */
+  function seenNotSure(s: GameState, h: number): void {
+    const id = giveCard(s, 'corp', MR);
+    s.corp.knownToRunner = [...(s.corp.knownToRunner ?? []), { id, code: MR, lost: { any: 1 } }];
+    for (let i = 1; i < h; i++) giveCard(s, 'corp', PALISADE);
+  }
+
+  it('the chance: one unseen departure from a hand of 5 after it was seen: 5/6; a sure copy is 1 and not listed', () => {
+    const s = board(3, 10);
+    seenNotSure(s, 5);
+    expect(stillThere(s, 'corp')).toEqual([{ code: MR, p: 5 / 6 }]);
+    const t = board(3, 10);
+    knownInHq(t, MR);
+    expect(stillThere(t, 'corp')).toEqual([]);
+  });
+
+  it('the clock is the mix: grip 3, no money: 5/6 of a certain flatline and 1/6 of the deck\'s chance', () => {
+    const s = board(3, 0);
+    s.runner.clicks = 0;
+    seenNotSure(s, 5);
+    const deck = flatlineOdds(s, 3, false, { certain: false });
+    expect(flatlineOdds(s, 3)).toBeCloseTo((5 / 6) * 1 + (1 / 6) * deck, 6);
+  });
+
+  it('game 42\'s spend: 10 credits, no clicks, grip 3: spending 3 (below the 8) costs 5/6 of the clock\'s step more than spending 2', () => {
+    const s = board(3, 10);
+    s.runner.clicks = 0;
+    seenNotSure(s, 5);
+    const deck = flatlineOdds(s, 3, false, { certain: false });
+    // The clock's step (5/6 x (a flatline less the deck's chance)) on top of the slide's own step, which is positive
+    expect(creditCost(s, 3) - creditCost(s, 2)).toBeGreaterThan((5 / 6) * (1 - deck) * flatlineWorth(s));
+    expect(creditCost(s, 3) - creditCost(s, 2)).toBeGreaterThan(0.6 * flatlineWorth(s));
+  });
+});
+
+describe('PF2b R-317 played forward: game 42 of the PF2b count (gimme-that-pin v learning-to-adapt, seed 1042)', () => {
+  // T25 start: 10 credits, grip 1, an empty stack; Measured Response seen in HQ and not sure after the Corp's facedown
+  // hand-size discard (5.5.2a). On the PF2 tip the Runner ran HQ for 7 credits and was flatlined on T26
+  it('the Runner keeps the 8 and is not flatlined on the Corp\'s next turn', { timeout: 120_000 }, () => {
+    const s0 = JSON.parse(readFileSync(new URL('./fixtures/pf2/mr-42-t25.json', import.meta.url), 'utf8')) as GameState;
+    expect(stillThere(s0, 'corp').find(e => e.code === MR)?.p).toBeCloseTo(5 / 6, 6);
+    const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner') });
+    for (let i = 0; i < 600 && !g.state.winner && g.state.turnNumber <= s0.turnNumber + 1; i++) if (!g.step()) break;
+    expect(g.state.winner ?? null).toBeNull();
   });
 });
