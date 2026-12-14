@@ -318,3 +318,7 @@ Jeff 2026-12-14 18:18Z, after an hour of overstated claims (a ranking by copy co
 ## RULE-ADVERSARIAL, level-up deferral (live in `docs/ai/review.md`)
 
 Jeff 2026-12-14 21:04-21:05Z: we are at the level-ups, so "park for a later level-up" is gone; the only deferral is to a named later net stage that fixes the card by itself, with a check planned when it lands. After the net stages everything is a fix. Replaces the same day's 13:5xZ wording ("parked for a later level-up only if that level-up fixes it by itself").
+
+## RULE-BAR-BEFORE-BATCH, ladder confirmation (live in `docs/ai/batches.md`)
+
+Jeff 2026-12-14 21:43Z, from Gemini's review of the stage 0 stock-take: a 10-arm ladder read at mean - 2 SE > 0 picks a lucky arm about 1 time in 5 (1 - 0.977^10, independent arms), so the stage 0 practice (DP16 screened on games 0-9, confirmed on games 10-19) becomes standing: the best arm of a ladder is confirmed on fresh deals before it counts.
