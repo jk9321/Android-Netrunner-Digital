@@ -251,8 +251,16 @@ export function agendaWorth(
  */
 function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budget: { clicks: number; credits: number }): number {
   const short = Math.max(0, need - budget.credits);
-  const clicks = need + (inHand ? 1 : 0) + short;
-  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget.clicks) / 3) : 1 + Math.ceil(Math.max(0, clicks - 3) / 3);
+  return runnerTurnsUntil(state, need + (inHand ? 1 : 0) + short, budget.clicks);
+}
+
+/**
+ * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (3 a
+ * later turn, rule 5.6.1a): on the Corp's turn none if this turn's clicks cover them; on the Runner's turn the one under
+ * way first. One statement for an agenda's wait (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
+ */
+function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
+  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / 3) : 1 + Math.ceil(Math.max(0, clicks - 3) / 3);
 }
 
 /**
