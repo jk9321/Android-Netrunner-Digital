@@ -116,11 +116,14 @@ describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.
   // Off is the deletion (U3-del commit 2, a31d1c7) on this tree: fe06b59, the branch with tagFirst deleted, plays Caveat
   // Emptor here too. a31d1c7's own tree purges instead; it has the money step deleted (ad3768f, since reverted) and
   // predates beta's U1d, R-146 and I83.
+  // Build 1 (plan.corpDebts.moneyStep off by default) on the re-counted odds: with the money step off as well, the Corp
+  // purges here, as a31d1c7's tree did (the support slot changes nothing); fe06b59 had the money step, so this arm turns it on
   it('plan.corpDebts.tagFirst off plays as tagFirst deleted (fe06b59): Caveat Emptor', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
     const saved = tuning.plan;
     try {
       applyPlanOff('corpDebts.tagFirst');
+      applyPlanOff('+corpDebts.moneyStep');
       const a = createAgent('corp', 'normal').chooseAction(s);
       expect(a.type === 'PLAY_OPERATION_OR_EVENT' ? title(s, a.cardInstanceId) : a.type).toBe('Caveat Emptor');
     } finally {

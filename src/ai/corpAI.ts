@@ -48,7 +48,8 @@ export class HeuristicCorpAI implements Agent {
     const ctx = { counted: this.planner, memory: this.memory, note: (a: GameAction) => this.notePlayed(a) };
     const snapshot = () => {
       const line = [...this.planMemory.line];
-      return () => void (this.planMemory.line = line);
+      const seen = this.planMemory.seen;
+      return () => void Object.assign(this.planMemory, { line, seen });
     };
     const lookahead = this.planner ? (s: GameState, ranked: ScoredAction[]) => (plannerOn('corp') ? this.plan(s, ranked) : null) : undefined;
     return corpDecide(state, { ...ctx, rank: (s, legal) => this.rankMainActions(s, legal), lookahead, snapshot }, view, promptCardsInPlace(state, view));

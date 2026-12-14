@@ -74,17 +74,17 @@ export const tuning = {
      * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
      * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
      * a play that only gains credits on this board: candidates.ts supportPlay) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
-     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only.
+     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only. It also switches RD1
+     * (turnPlanner.ts planTurn: a remembered step is decided afresh once a support play the plan never saw is legal).
      */
     supportSlot: true,
     /**
-     * Plan memory (turnPlanner.ts planTurn) does not follow a remembered step that came from the rule continuation (a step
-     * no search compared) while the order marks another support play at that board: the click gets a fresh decision,
-     * support slot included, and its pick replaces the step only when it is a support play, so the slot reaches clicks
-     * 2 and 3 and nothing else moves. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, OFF until its paired count
-     * (plan_off=+supportRedecide) shows plays and Corp time. Off: memory followed as before. Corp only.
+     * The support slot's line is always among the lines the pick may come from and gets the top-k lines' extra reply
+     * samples (runnerReply.ts topBudget `pinned`), so a support line valued above the pick is not left out on its one
+     * first sample. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, kept or deleted with the combined batch. Off:
+     * topBudget's top k alone. Corp only.
      */
-    supportRedecide: false,
+    supportPickable: true,
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read

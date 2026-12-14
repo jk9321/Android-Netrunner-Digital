@@ -141,7 +141,12 @@ export interface PlannerAI {
 /** The rest of the last plan: followed while the game goes as the plan expected. */
 export interface PlanMemory {
   line: Line;
+  /** The support plays (playKey) the order marked at the decision that made the line (RD1 reads it); undefined before the first plan. */
+  seen?: ReadonlySet<string>;
 }
+
+/** A play as RD1 tells support plays apart: its type and card (a target or server left out). */
+const playKey = (a: GameAction) => `${a.type}:${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}`;
 
 export const plannerOn = (side: SideCode): boolean => !!plan().turnPlanner?.[side];
 
@@ -639,15 +644,20 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
   const next = memory.line[0];
-  // plan.supportRedecide: where the order marks a support play other than a remembered rule-continuation step, the click is
-  // decided afresh (the slot plays the support play out); the fresh pick replaces the step only when it is a support
-  // play, otherwise the remembered step and the rest of its line stand. A step the held two-turn line chose is followed
-  const isSupport = (a: GameAction) => ranked.some(r => (r as { support?: boolean }).support && sameAction(r.action, a));
+  // Build 1 (plan.supportSlot; RD1): a remembered step is decided afresh where the order marks a support play (`effect`,
+  // corp/candidates.ts supportPlay) that was none at the decision that made the plan (a score, an install or a draw since
+  // made it one: Neurospike after a score, Flood after an install, an op drawn mid-turn). The fresh pick replaces the
+  // step only when it is a support play; otherwise the remembered step and the rest of its line stand, and the play
+  // counts as seen
+  const effect = (r: ScoredAction) => !!(r as { effect?: boolean }).effect;
+  const isSupport = (a: GameAction) => ranked.some(r => effect(r) && sameAction(r.action, a));
   const following = !!next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action));
-  const redecide = side === 'corp' && plan().supportRedecide && following && next!.from === 'rule' && ranked.some(r => (r as { support?: boolean }).support && !sameAction(r.action, next!.action));
-  const kept = redecide ? memory.line.slice(1) : null;
-  if (redecide) tally('planner', 'supportRedecide');
-  if (following && !redecide) {
+  const seen = memory.seen;
+  const supportNow = () => new Set(ranked.filter(effect).map(r => playKey(r.action)));
+  const enabled = side === 'corp' && plan().supportSlot && following && !!seen && ranked.some(r => effect(r) && !seen.has(playKey(r.action)));
+  const kept = enabled ? memory.line.slice(1) : null;
+  if (enabled) tally('planner', 'supportEnabled');
+  if (following && !enabled) {
     memory.line.shift();
     note(d => d.onMemoryStep?.(next.from ?? 'rule', ranked.some(r => (r as { support?: boolean }).support)));
     return next.action;
@@ -680,7 +690,9 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     // R&D or the stack (rule 10.2.2a)
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);
     // The reply's samples come from the decision's budget, built here, in the decision's frame
-    const budget = ai.reply ? decisionBudget() : null;
+    // plan.supportPickable: the support slot's line joins topBudget's k (its index, added as it is played)
+    const pinned = new Set<number>();
+    const budget = ai.reply ? decisionBudget(pinned) : null;
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
@@ -692,7 +704,11 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
-      if (played && rounds && !played.state.winner) toReply.push({ at: scored.length, index: rounds.add(played.state, played.leaf, redeal, played.bonus), ...played });
+      if (played && rounds && !played.state.winner) {
+        const index = rounds.add(played.state, played.leaf, redeal, played.bonus);
+        toReply.push({ at: scored.length, index, ...played });
+        if (plan().supportPickable && intake?.slots.get(c) === 'support') pinned.add(index);
+      }
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
     }
@@ -734,18 +750,22 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
     });
-    // plan.supportRedecide: a fresh pick that is not a support play leaves the remembered line as it was
+    // RD1: a fresh pick that is not a support play leaves the remembered line as it was
     if (kept && next && (!best || best.value === -Infinity || !isSupport(best.action))) {
       memory.line = kept;
+      memory.seen = new Set([...(seen ?? []), ...supportNow()]);
       note(d => d.onMemoryStep?.(next.from ?? 'rule', true));
       return next.action;
     }
-    if (kept) tally('planner', 'supportRedecideTaken');
+    if (kept) tally('planner', 'supportEnabledTaken');
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
     if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : slot === 'build' ? 'buildSlotWins' : 'supportSlotWins');
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
-    if (!capped) memory.line = best.line;
+    if (!capped) {
+      memory.line = best.line;
+      memory.seen = supportNow();
+    }
     return best.action;
   });
 }

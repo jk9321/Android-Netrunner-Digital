@@ -535,7 +535,8 @@ const RECORDED: Record<string, unknown> = {
   // Re-counted run pace (scripts/odds-recount.ts): the same answer; frozen 296 -> 298
   // The bare-remote belief (hiddenPool.ts rootAgendaBelief): the same answer; frozen 298 -> 307, live 2 -> 2
   // Build 1 support slot (plan.supportSlot), on the re-counted odds: one more Corp candidate played out, so one more reply Runner (instances 14 -> 15, frozen 307 -> 329); the answer is the same
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":329,"byRole":{"reply.plannerOff":{"instances":15,"remember":197,"rank":75,"start":75,"played":75}}},
+  // plan.supportPickable: the support slot's line gets the top 3's extra samples (3 more reply Runners, frozen 329 -> 379); the answer is the same
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":379,"byRole":{"reply.plannerOff":{"instances":18,"remember":226,"rank":90,"start":90,"played":90}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
