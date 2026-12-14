@@ -39,12 +39,16 @@ export interface Diagnostics {
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
-  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
+  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
+  /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): which step took a counted Corp's main-phase decision (winNow, scoreNow, heldLater, lineStep, linePick, money, lookahead, order). */
+  onDecided?: (step: string) => void;
+  /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): the order the deciding Corp read at a main-phase decision, with each entry's line and filing. */
+  onOrder?: (state: GameState, ranked: readonly { action: GameAction; line?: number; behind?: boolean }[]) => void;
   /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
@@ -75,7 +79,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
-  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
+  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
 });
 

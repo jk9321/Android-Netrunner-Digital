@@ -71,6 +71,13 @@ export const tuning = {
      */
     hiddenDraws: true,
     /**
+     * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
+     * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
+     * econ) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
+     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only.
+     */
+    supportSlot: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole

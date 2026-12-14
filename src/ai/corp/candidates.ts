@@ -15,6 +15,7 @@ import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
+import { cardSynergy } from '../synergyTags';
 
 
 /**
@@ -55,6 +56,8 @@ export interface Candidate {
   keys: number[];
   /** The card the move installs, plays or uses (the planner's "two placements of one card" cap). */
   card?: string;
+  /** A support play the credit test filed behind (plannerIntake's support slot; see supportPlay). */
+  support?: boolean;
 }
 
 export interface CandidateOptions {
@@ -69,6 +72,18 @@ const idNum = (id: string | undefined) => Number((id ?? '').replace(/\D/g, '')) 
 const cardIdOf = (a: GameAction): string | undefined => ('cardInstanceId' in a ? (a.cardInstanceId as string | undefined) : undefined);
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean; faceUp?: boolean; trashFirst?: string[] };
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
+
+/**
+ * A support play: an operation, an ability or an advance on a card other than an agenda, of a card that is not econ
+ * (cardSynergy gives.econ: the money Q6 and the order already play freely). Its worth is often past the one step the order
+ * values (counters, clicks, a card fetched), so the credit test files it behind and the planner's support slot plays it out.
+ */
+function supportPlay(state: GameState, a: GameAction): boolean {
+  if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'ADVANCE_CARD') return false;
+  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId);
+  if (!card || (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda')) return false;
+  return !((cardSynergy(cardDef(card)).gives?.econ ?? 0) > 0);
+}
 
 /** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
 const RESOLVE_STEPS = 3;
@@ -202,8 +217,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     if (!r0) return;
     const r = { ...r0, v: r0.v + extra };
     if (r.clicks <= 0 && opts.freeExhausted) return;
-    const below = (creditTest && r.v <= Math.max(0, r.clicks) * creditValue) || (r.after.corp.credits < keep && r.after.corp.credits < corp.credits);
-    add({ action: a, line, behind: below, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a) });
+    const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
+    const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
+    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(byCredit && !belowKeep && supportPlay(state, a) ? { support: true } : {}) });
   };
 
   // Installs, grouped by card so each card gets place's destinations
@@ -334,6 +350,7 @@ export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[]
     line: c.line,
     behind: c.behind,
     card: c.card,
+    ...(c.support ? { support: true } : {}),
     ...(i === 0 && c.line === 1 && !c.behind && c.action.type === 'TRASH_RESOURCE' && state.runner.tags > 0 ? { tagFirst: true } : {}),
   }));
 }
@@ -343,18 +360,19 @@ export interface RankedCandidate extends ScoredAction {
   line: number;
   behind: boolean;
   card?: string;
+  support?: boolean;
 }
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
-/** Which of the two always-in-K slots a candidate fills. */
-export type IntakeSlot = 'agenda' | 'build';
+/** Which of the always-in-K slots a candidate fills. */
+export type IntakeSlot = 'agenda' | 'build' | 'support';
 
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
- * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the two
+ * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
- * else 9) and the best build pair (line 8). `open` is the order as the planner filtered it (no turn end, nothing
+ * else 9), the best build pair (line 8) and (plan.supportSlot) the first support play the credit test filed behind. `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
  */
@@ -379,7 +397,9 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
   const build = list.find(c => c.line === 8);
-  for (const [slot, c] of [['agenda', agenda], ['build', build]] as const) {
+  // plan.supportSlot: the first support play the credit test filed behind (supportPlay), which the first K never reach
+  const support = plan().supportSlot ? list.find(c => c.support && !picked.includes(c)) : undefined;
+  for (const [slot, c] of [['agenda', agenda], ['build', build], ['support', support]] as const) {
     if (!c || picked.includes(c)) continue;
     picked.push(c);
     slots.set(c, slot);

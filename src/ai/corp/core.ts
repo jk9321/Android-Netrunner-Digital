@@ -94,7 +94,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // Q1. plan.winNow (bug report #33): a line that wins the game this turn is played before any judgement (winNow.ts)
   if (ctx.counted) {
     const win = winNowAction(view);
-    if (win) return { action: win, note: true };
+    if (win) return tookClick('winNow', { action: win, note: true });
   }
   // Q3. plan.scoreNow (counted scoring C1): a line that scores an agenda this turn, the same search (winNow.ts); the
   // Corp's own pick stands while it keeps the score (keepsScore), the line's action is played otherwise
@@ -111,12 +111,14 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // The no-self-deck guard (corp/legal.ts): every layer below reads the list without the actions that deck the Corp
   const legal = keptActions(view, getLegalActions(state, 'corp'));
   const ranked = ctx.rank(view, legal);
+  note(d => d.onOrder?.(view, ranked));
   const turnStart = view.turnStep?.kind === 'corp_turn_start';
   // Planner speed P1: the count has decided this click, so the look-ahead is not run. A scoreNow line: the Corp's pick
   // is then the order's first, kept while it keeps the score (keepsScore), the line's action otherwise. A held two-turn
   // line on a later turn (Q4): its step (advance or score, heldLaterStep) does not depend on the pick, and scoreInTwoPick
   // plays it (lineAsk). Spec 1.3 authority 2: the step a two-turn line plays now (Q5) is the line's, asked before the
   // look-ahead and never weighed by it.
+  let by = 'order';
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
@@ -125,12 +127,13 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
     if (!lineFirst && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
+    by = chosen === lineFirst ? 'lineStep' : chosen === money ? 'money' : chosen === planned ? 'lookahead' : 'order';
     return chosen;
   };
   if (score) {
     let picked = choose(true, null);
     if (!keepsScore(view, picked, score)) picked = score.first;
-    return { action: picked, note: true };
+    return tookClick('scoreNow', { action: picked, note: true });
   }
   // Q4, Q5. plan.scoreInTwo (counted scoring C2): a held two-turn score line's step, else the pick (lineAsk, shared with
   // the planner's playouts: playoutLine)
@@ -139,7 +142,16 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     tally('scoreInTwo', 'rolloutDecisions');
     if (two.lineFirst || two.action !== two.chosen) tally('scoreInTwo', 'rolloutTaken');
   }
+  // Who took the click (measurement): Q4's later step, Q5's step, Q6 money, the look-ahead, the order's first; 'linePick'
+  // when scoreInTwoPick played its line's step in place of the pick
+  if (ctx.counted) tookClick(two.later ? 'heldLater' : two.action !== two.chosen ? 'linePick' : by, two);
   return { action: two.action!, note: true, held: two.held };
+}
+
+/** Tells the measurement hook (diagnostics onDecided) which step of the pipeline took a main-phase decision; returns `out`. */
+function tookClick<T>(step: string, out: T): T {
+  note(d => d.onDecided?.(step));
+  return out;
 }
 
 /**

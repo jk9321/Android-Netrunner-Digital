@@ -1,0 +1,209 @@
+/**
+ * Build 1 and 2 of the Corp support-card roadmap: the per-card count Jeff asked for (12-14, "visibility"), before vs
+ * after on the same deals. Extends weak-decks-1214/support-count/support.ts (same per-decision questions) with
+ * installed cards' abilities and advances, the order's filing (diagnostics onOrder: the order the deciding Corp read),
+ * and on-board use of assets and upgrades. One JSON line per deal.
+ *
+ *   SHARD=k/n npx vite-node scripts/support-gate/count.ts -- [DEALS=scripts/support-gate/deals-142.txt] [PLAN_OFF=a,b] [GAMES=1]
+ *   node scripts/support-gate/count-sum.mjs base=<dir or files> arm=<dir or files>
+ * On CI: AI script, script support-gate/count, split 256, plan_off as the arm needs; OUT_DIR gets <seed>.json per deal.
+ *
+ * Per card title, by kind:
+ *  - play (operations), use (abilities of installed cards), advance (ice and assets): decisions it was legal at a Corp
+ *    main decision, of those the order filed it behind, offered to the search (a first move of the look-ahead's
+ *    candidates), decided with no look-ahead, played; turns started in HQ (operations) or installed (abilities, advances).
+ *  - assets and upgrades: installs, of those into an iced server, rezzes, ability uses, trashed or stolen by the Runner,
+ *    and for upgrades whether an agenda shared their server at any point while installed.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, getLegalActions } from '../../src/core';
+import { deckGameSetup } from '../../src/data/decks';
+import { createAgent } from '../../src/ai';
+import { GameRunner } from '../../src/ai/playout';
+import { installDiagnostics } from '../../src/ai/diagnostics';
+import { applyPlanOff } from '../../src/ai/synergy';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { ALL_DECKS } from '../nsg-sample-decks';
+import { readArgs } from '../untangle/trees';
+
+readArgs();
+applyPlanOff(process.env.PLAN_OFF ?? '');
+const deckOf = (id: string) => {
+  const d = [...STANDARD_POOL_DECKS, ...ALL_DECKS].find(x => x.id === id);
+  if (!d) throw new Error(`no deck ${id}`);
+  return d;
+};
+const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const dealFile = process.env.DEALS ?? 'scripts/support-gate/deals-142.txt';
+const games = Number(process.env.GAMES ?? 1);
+const deals = readFileSync(dealFile, 'utf8').split('\n').filter(l => l.trim()).flatMap(l => {
+  const [corp, runner, seed] = l.trim().split(/\s+/);
+  return Array.from({ length: games }, (_, g) => ({ corp, runner, seed: Number(seed) + 1000 * g }));
+});
+
+type Kind = 'play' | 'use' | 'advance';
+type Row = { turns: number; legal: number; behind: number; offered: number; noSearch: number; played: number; playedBehind: number; by: Record<string, number> };
+type Board = { installs: number; iced: number; newRemote: number; agendaRoot: number; rezzes: number; uses: number; fired: number; trashed: number; withAgenda: number; upgrades: number };
+const SUPPORT_TYPES = new Set(['PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'ADVANCE_CARD']);
+const servers = (s: GameState) => Object.values(s.corp.servers);
+const installed = (s: GameState) => servers(s).flatMap(v => [...v.ice, ...v.root]);
+const findInstalled = (s: GameState, id: string) => installed(s).find(c => c.instanceId === id);
+const serverOf = (s: GameState, id: string) => servers(s).find(v => [...v.ice, ...v.root].some(c => c.instanceId === id));
+const typeOf = (c: CardInstance) => cardDef(c).type_code;
+const idOf = (a: GameAction) => (a as { cardInstanceId?: string }).cardInstanceId;
+/** The card a support action names and its kind, or null (an advance on an agenda is the agenda's line, not support). */
+function supportOf(s: GameState, a: GameAction): { title: string; kind: Kind } | null {
+  if (!SUPPORT_TYPES.has(a.type)) return null;
+  const id = idOf(a);
+  const card = id ? (s.corp.hq.find(c => c.instanceId === id) ?? findInstalled(s, id)) : undefined;
+  if (!card) return null;
+  if (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda') return null;
+  return { title: cardDef(card).title, kind: a.type === 'PLAY_OPERATION_OR_EVENT' ? 'play' : a.type === 'USE_ABILITY' ? 'use' : 'advance' };
+}
+const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
+
+const outDir = process.env.OUT_DIR;
+if (outDir) mkdirSync(outDir, { recursive: true });
+for (let i = 0; i < deals.length; i++) {
+  if (i % shards !== shard) continue;
+  const deal = deals[i];
+  const rows: Record<string, Row> = {};
+  const row = (title: string, kind: Kind) => (rows[`${kind}|${title}`] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, by: {} });
+  const boards: Record<string, Board> = {};
+  const board = (title: string) => (boards[title] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0 });
+  const upgradeWithAgenda = new Map<string, boolean>();
+  const diag = installDiagnostics();
+  let cands: GameAction[] | null = null;
+  let order: { action: GameAction; behind: boolean; line: number }[] | null = null;
+  const tallies = diag.planner;
+  diag.onCandidates = (side, _values, actions) => {
+    if (side === 'corp' && !cands) cands = [...actions];
+  };
+  let step: string | null = null;
+  diag.onDecided = by => (step = by);
+  diag.onOrder = (_state, ranked) => {
+    if (!order) order = ranked.map(r => ({ action: r.action, behind: !!r.behind, line: r.line ?? 0 }));
+  };
+  const gr = new GameRunner(createInitialGameState(deckGameSetup(deal.seed, deckOf(deal.corp), deckOf(deal.runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  let corpMs = 0, corpSteps = 0, lookaheads = 0, crashed: string | null = null;
+  let turnSeen = '';
+  try {
+    for (let n = 0; n < 8000 && !gr.state.winner && gr.state.turnNumber <= 60; n++) {
+      const s = gr.state;
+      const main = s.activePlayer === 'corp' && !s.activeRun && !activePrompt(s) && !s.priority && s.corp.clicks > 0 && s.turnStep?.kind !== 'corp_turn_start';
+      // Turns started with the card in HQ (operations) or installed (cards with abilities or advances), once a turn by title
+      if (main && turnSeen !== `${s.turnNumber}`) {
+        turnSeen = `${s.turnNumber}`;
+        const titles = new Set<string>();
+        for (const c of s.corp.hq) if (typeOf(c) === 'operation') titles.add(`play|${cardDef(c).title}`);
+        for (const a of getLegalActions(s, 'corp')) {
+          const sup = supportOf(s, a);
+          if (sup && sup.kind !== 'play') titles.add(`${sup.kind}|${sup.title}`);
+        }
+        for (const k of titles) {
+          const [kind, title] = k.split('|') as [Kind, string];
+          row(title, kind).turns++;
+        }
+      }
+      const legal = main ? getLegalActions(s, 'corp') : [];
+      cands = null;
+      order = null;
+      step = null;
+      const acting = s.activePlayer === 'corp' || activePrompt(s)?.side === 'corp' || s.priority === 'corp';
+      const t0 = performance.now();
+      if (!gr.step()) break;
+      if (acting) {
+        corpMs += performance.now() - t0;
+        corpSteps++;
+      }
+      const after = gr.state;
+      const pick = gr.last;
+      // Assets and upgrades on the board
+      if (pick?.type === 'INSTALL_CARD' && s.activePlayer === 'corp') {
+        const card = s.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
+        if (card && (typeOf(card) === 'asset' || typeOf(card) === 'upgrade')) {
+          const b = board(cardDef(card).title);
+          b.installs++;
+          if (pick.asNewRemote) b.newRemote++;
+          else if (pick.targetServerId && s.corp.servers[pick.targetServerId]?.root.some(c => typeOf(c) === 'agenda')) b.agendaRoot++;
+          if ((serverOf(after, card.instanceId)?.ice.length ?? 0) > 0) b.iced++;
+          if (typeOf(card) === 'upgrade') {
+            b.upgrades++;
+            upgradeWithAgenda.set(card.instanceId, false);
+          }
+        }
+      }
+      for (const c of installed(after)) {
+        const was = findInstalled(s, c.instanceId);
+        const t = typeOf(c);
+        if ((t === 'asset' || t === 'upgrade') && c.isRezzed && was && !was.isRezzed) board(cardDef(c).title).rezzes++;
+      }
+      // Used: an ability, or a Corp answer to a prompt the card raised (Humanoid Resources' picks)
+      const source = pick?.type === 'RESOLVE_PROMPT' && activePrompt(s)?.side === 'corp' ? (activePrompt(s) as { source?: { instanceId?: string } }).source?.instanceId : undefined;
+      const usedId = pick?.type === 'USE_ABILITY' ? pick.cardInstanceId : source;
+      const usedCard = usedId ? findInstalled(s, usedId) : undefined;
+      if (usedCard && (typeOf(usedCard) === 'asset' || typeOf(usedCard) === 'upgrade')) board(cardDef(usedCard).title).uses++;
+      // Fired: new log lines naming a rezzed asset or upgrade, other than its install, rez and trash lines (triggers)
+      const lastId = s.log.at(-1)?.id;
+      const from = lastId ? after.log.findIndex(e => e.id === lastId) + 1 : 0;
+      const rezzed = installed(s).filter(c => c.isRezzed && (typeOf(c) === 'asset' || typeOf(c) === 'upgrade'));
+      for (const e of after.log.slice(from)) {
+        if (/install|rez|trash|access/i.test(e.message)) continue;
+        const c = rezzed.find(x => (e as { cardCode?: string }).cardCode === x.cardCode || e.message.includes(cardDef(x).title));
+        if (c) board(cardDef(c).title).fired++;
+      }
+      for (const [id, had] of upgradeWithAgenda) {
+        if (had) continue;
+        const v = serverOf(after, id);
+        if (v?.root.some(c => typeOf(c) === 'agenda')) upgradeWithAgenda.set(id, true);
+      }
+      // Trashed or stolen by the Runner: an installed asset or upgrade gone during the Runner's turn or a run
+      if (s.activePlayer === 'runner' || s.activeRun) {
+        for (const c of installed(s)) {
+          const t = typeOf(c);
+          if ((t === 'asset' || t === 'upgrade') && !findInstalled(after, c.instanceId)) board(cardDef(c).title).trashed++;
+        }
+      }
+      if (!main) continue;
+      const cc = cands as GameAction[] | null;
+      const ord = order as { action: GameAction; behind: boolean; line: number }[] | null;
+      if (cc) lookaheads++;
+      // Per support card legal here: filed behind, offered, decided with no look-ahead, played
+      const seen = new Set<string>();
+      for (const a of legal) {
+        const sup = supportOf(s, a);
+        if (!sup) continue;
+        const key = `${sup.kind}|${sup.title}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const mine = legal.filter(x => {
+          const o = supportOf(s, x);
+          return o && o.kind === sup.kind && o.title === sup.title;
+        });
+        const r = row(sup.title, sup.kind);
+        r.legal++;
+        const behind = !!ord && mine.every(m => ord.find(o => same(o.action, m))?.behind ?? true);
+        if (behind) r.behind++;
+        if (cc && cc.some(c => mine.some(m => same(m, c)))) r.offered++;
+        if (!cc) r.noSearch++;
+        // Who took the click: the pipeline's step; a look-ahead pick with no search here followed the plan of an earlier click
+        const who = step === 'lookahead' && !cc ? 'memory' : (step ?? 'other');
+        r.by[who] = (r.by[who] ?? 0) + 1;
+        if (pick && mine.some(m => same(m, pick))) {
+          r.played++;
+          if (behind) r.playedBehind++;
+        }
+      }
+    }
+  } catch (e) {
+    crashed = String(e).slice(0, 300);
+  }
+  for (const [id, had] of upgradeWithAgenda) {
+    const c = findInstalled(gr.state, id) ?? [...gr.state.corp.archives, ...gr.state.corp.hq, ...gr.state.corp.rd].find(x => x.instanceId === id);
+    if (had && c) board(cardDef(c).title).withAgenda++;
+  }
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, planner: { ...tallies }, rows, boards };
+  const line = JSON.stringify(rec);
+  console.log(line);
+  if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);
+}
