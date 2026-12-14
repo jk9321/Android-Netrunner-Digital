@@ -28,6 +28,7 @@ const CODES_IN_VALUE_FILES: Record<string, string> = {
 
 /** Plan switches that are off, each with why it stays in the code. */
 const OFF_SWITCHES: Record<string, string> = {
+  'corpDebts.moneyStep': 'build 1 (Jeff 12-14): Q6 off; the combined batch can turn it back on; kept off, its code is deleted',
   supportRedecide: 'build 1 (support cards): off until its paired count (plan_off=+supportRedecide) shows plays and Corp time',
   // Oracles (spec-round2.md) measure headroom; they can never ship on
   'oracle.grip': 'measurement oracle, never a default',
