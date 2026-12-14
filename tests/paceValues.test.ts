@@ -7,21 +7,20 @@ import { PACE } from '../src/ai/effectValues';
  * the values those getters returned, so the rewrite plays the same.
  */
 describe('PACE is the measured pace in use', () => {
-  it('pins every rate to the value in effect before the getters went', () => {
+  it('pins every rate to its measured value (odds re-count 2026-12-14 for runs, shares, success, breaches, trashes, programs)', () => {
     expect({ ...PACE }).toEqual({
-      runs: 1.01,
-      hqShare: 0.18,
-      rdShare: 0.21,
+      runs: 1.33,
+      hqShare: 0.37,
+      rdShare: 0.17,
       archivesShare: 0.05,
-      remoteShare: 0.56,
-      conduitRdShare: 0.19,
-      success: 0.77,
-      facedownBreach: 0.1,
-      stealOrTrash: 0.35,
-      paidTrashes: 0.3,
+      remoteShare: 0.41,
+      success: 0.84,
+      facedownBreach: 0.08,
+      stealOrTrash: 0.36,
+      paidTrashes: 0.22,
       agendaEvents: 0.31,
       rezzes: 0.39,
-      programInstalls: 0.3,
+      programInstalls: 0.24,
       iceInHand: 0.6,
       drawTurns: 0.7,
     });

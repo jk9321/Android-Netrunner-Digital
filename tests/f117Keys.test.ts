@@ -18,7 +18,10 @@ afterEach(() => {
   memoAudit.reset();
 });
 
-/** HQ holds Send a Message (3 points), two ice and Funhouse; HQ's own ice is a rezzed Palisade. */
+/**
+ * HQ holds Send a Message (3 points), two ice and Funhouse; HQ's own ice is three rezzed Palisades (with fewer, under the
+ * re-counted run pace, the stake covers its whole break cost in both frames and the two readings meet).
+ */
 function board(): { state: GameState; agenda: string } {
   const state = newGame(3);
   state.corp.hq = [];
@@ -26,6 +29,8 @@ function board(): { state: GameState; agenda: string } {
   giveCard(state, 'corp', '30072');
   giveCard(state, 'corp', '30073');
   giveCard(state, 'corp', '30054');
+  installIceForTest(state, '30072', 'hq', true);
+  installIceForTest(state, '30072', 'hq', true);
   installIceForTest(state, '30072', 'hq', true);
   return { state, agenda };
 }
