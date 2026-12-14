@@ -1,6 +1,6 @@
 import { GameAction, GameState, findCardAnywhere, getLegalActions } from '../../core';
-import { settled, takesFromRd } from '../prompts';
-import { memo, selfDecks } from '../valueModel';
+import { corpDecks, takesFromRd } from '../prompts';
+import { memo } from '../valueModel';
 import { frameKeys, pricing } from '../pricing';
 import { tally } from '../diagnostics';
 
@@ -24,17 +24,14 @@ function mayDraw(state: GameState, action: GameAction): boolean {
 }
 
 /**
- * Whether the Corp may take `action` on `state` by the guard: false when, played out with the prompts it opens answered as
- * each side answers them (prompts.ts settled; the Corp's own answers already keep clear of a deck-out where one can,
- * keptAnswer), it decks the Corp (valueModel.ts selfDecks: rules 1.7.2c, 4.2.7b, 5.6.1d-e) and does not win first. Read
+ * Whether the Corp may take `action` on `state` by the guard: false when, played out with the prompts it opens answered
+ * (prompts.ts corpDecks), it decks the Corp (valueModel.ts selfDecks: rules 1.7.2c, 4.2.7b, 5.6.1d-e) and does not win
+ * first. Read
  * on the deciding Corp's view (R&D's size is public, rule 10.2.2a), remembered per board and pricing frame (memo).
  */
 export function kept(state: GameState, action: GameAction): boolean {
   if (!mayDraw(state, action)) return true;
-  return memo(state, `kept:${frameKeys().context}:${JSON.stringify(action)}`, () => {
-    const after = settled(state, action, 'corp legal');
-    return !after || !selfDecks(state, after);
-  });
+  return memo(state, `kept:${frameKeys().context}:${JSON.stringify(action)}`, () => !corpDecks(state, action, 'corp legal'));
 }
 
 /** `legal` (the engine's list on the real board) less the actions the guard refuses, read on `view` (kept). */

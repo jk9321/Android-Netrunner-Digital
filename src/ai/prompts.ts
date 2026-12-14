@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, isLegalAction, executeAction } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { corpBoardValue, evaluate, handCount, keepValue } from './evaluate';
 import { CARDS, breachAccessOf, dividendsOf } from './cards';
@@ -40,21 +40,44 @@ export function simulate(state: GameState, action: GameAction): GameState | null
 
 /** The most prompts `settled` answers after one step. */
 const SETTLE_STEPS = 20;
+const anyPrompt = (board: GameState) => !!activePrompt(board);
+/** Each side's own answer (answerPrompt). */
+const ownAnswer = (board: GameState): GameAction | undefined => answerPrompt(board, activePrompt(board)!.side);
+/** The engine's first legal answer: no AI work, so it reads and fills no AI cache. */
+const firstAnswer = (board: GameState): GameAction | undefined => getLegalActions(board, activePrompt(board)!.side).find(a => a.type === 'RESOLVE_PROMPT');
 
 /**
- * The board after `action` with the prompts it leaves answered as each side answers them, while `more` holds of the board
- * (default: a prompt waits) and the game goes on; null when the engine refuses a step (noted at `where`). Read by
- * incomeLine.ts (an econ play's net), corp/legal.ts and keptAnswer (the no-self-deck guard).
+ * The board after `action` (executeAction: a new board, never a served one) with the prompts it leaves answered by
+ * `answer` (default each side's own, answerPrompt), while `more` holds of the board (default: a prompt waits) and the game
+ * goes on; null when the engine refuses a step (noted at `where`). Read by incomeLine.ts (an econ play's net) and
+ * corpDecks (the no-self-deck guard).
  */
-export function settled(state: GameState, action: GameAction, where: string, more: (board: GameState) => boolean = board => !!activePrompt(board)): GameState | null {
+export function settled(state: GameState, action: GameAction, where: string, more = anyPrompt, answer = ownAnswer): GameState | null {
   try {
-    let n = builtBoard(state, action);
-    for (let i = 0; i < SETTLE_STEPS && !n.winner && more(n); i++) n = builtBoard(n, answerPrompt(n, activePrompt(n)!.side));
+    let n = executeAction(state, action);
+    for (let i = 0; i < SETTLE_STEPS && !n.winner && more(n); i++) {
+      const a = answer(n);
+      if (!a) break;
+      n = executeAction(n, a);
+    }
     return n;
   } catch (e) {
     noteSwallowed(e, where);
     return null;
   }
+}
+
+/**
+ * The no-self-deck guard's one test of a Corp step (corp/legal.ts kept, keptAnswer): `action` played out with the prompts
+ * `more` names answered decks the Corp (valueModel.ts selfDecks). First with the engine's first answers (no AI work); a
+ * path that does not deck shows the step need not, and the Corp's own answers keep clear of a deck-out where one can
+ * (keptAnswer). Only when it decks is the step played out again with each side's own answers.
+ */
+export function corpDecks(state: GameState, action: GameAction, where: string, more = anyPrompt): boolean {
+  const quick = settled(state, action, where, more, firstAnswer);
+  if (!quick || !selfDecks(state, quick)) return false;
+  const own = settled(state, action, where, more);
+  return !!own && selfDecks(state, own);
 }
 
 const rdText = new Map<string, boolean>();
@@ -431,22 +454,20 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
  * turn's mandatory draw after the turn-begins triggers 5.6.1d-e) while another answer does not: the best of those by the
  * generic chain (scoredAnswer), else the first. An answer is followed through the same card's next questions (AU Co.'s
  * look to its pick, Cohort Guidance's swap to its HQ card and the draw). Every answer decking it (a forced draw) keeps the
- * Corp's own; an ability order (abilityOrderAnswer) is never replaced.
+ * Corp's own; an ability order (abilityOrderAnswer) is never replaced. Asked of a prompt answered on its own (depth 0):
+ * inside a chain the chain prices each answer's board, a decked one at evaluate's deck-out sentinel.
  */
 function keptAnswer(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const chosen = legalAnswer(state, side, memory, at);
   const prompt = activePrompt(state);
-  if (side !== 'corp' || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
+  if (side !== 'corp' || at.depth > 0 || chosen?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return chosen;
   const code = prompt.source.cardCode;
   if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return chosen;
   const sameCard = (board: GameState) => {
     const p = activePrompt(board);
     return p?.side === 'corp' && 'source' in p && p.source.cardCode === code;
   };
-  const decks = (a: GameAction) => {
-    const after = settled(state, a, 'keptAnswer', sameCard);
-    return !!after && selfDecks(state, after);
-  };
+  const decks = (a: GameAction) => corpDecks(state, a, 'keptAnswer', sameCard);
   if (!decks(chosen)) return chosen;
   const safe = new Set(promptAnswers(state, side).filter(a => !decks(a)).map(a => JSON.stringify(a)));
   if (!safe.size) return chosen;
