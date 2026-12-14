@@ -12,7 +12,7 @@ import { installTop, pricing, withPricing } from './pricing';
  */
 export interface Diagnostics {
   /** corp/placement.ts scoreInTwoPick and corp/rezMoney.ts lineFloor: two-turn agenda lines begun, stepped, dropped, finished. */
-  scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number };
+  scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number; placerBegun: number; placerPlayed: number };
   /**
    * corp/core.ts playoutLine (A1): Q4/Q5 asked at the planner's playout steps (the deciding Corp's scoreInTwo counters
    * leave these out), the steps a held line played instead of the order's pick, the asset lines begun from the pick, the scores first, the uses played
@@ -40,7 +40,7 @@ export interface Diagnostics {
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
-  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; supportRedecide: number; supportRedecideTaken: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
+  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
   /** Hooks, called with what the site saw. */
@@ -73,7 +73,7 @@ export interface Diagnostics {
 type CounterGroups = { [K in keyof Diagnostics as Diagnostics[K] extends Record<string, number> ? K : never]: Diagnostics[K] };
 
 export const newDiagnostics = (): Diagnostics => ({
-  scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0 },
+  scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0, placerBegun: 0, placerPlayed: 0 },
   playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, assetSteps: 0, assetFromPick: 0, scoreFirst: 0, rezzedUse: 0 },
   scoreInTwoLines: [],
   assetCover: { asked: 0, scoringShort: 0, iced: 0, clicks: 0, noIce: 0, rezMoney: 0, begun: 0 },
@@ -82,7 +82,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
-  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, supportRedecide: 0, supportRedecideTaken: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
+  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
 });
 

@@ -44,17 +44,8 @@ const typeOf = (state: GameState, id: string | undefined) => {
   return card ? cardDef(card).type_code : undefined;
 };
 
-const WORDS: Record<string, number> = {
-  a: 1,
-  an: 1,
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-};
-/** Advancement counters a card's text can place at most in one use (1 when it names none), 0 when it places none. */
-const placesOf = new Map<string, number>();
-function places(code: string, text: string, state: GameState): number {
+/** Advancement counters one use of a card can place at most (its entry's placesCounters fact), 0 when the entry has none. */
+function places(code: string, state: GameState): number {
   // A text that counts the board (Flood the Market) is a fact of the card entry, read on this board: never cached by code.
   // It can grow inside the search: steps() installs an agenda into an empty iced remote while such a card is usable
   // (row 26), and each such install adds one to every later use. The bound, re-derived for that (n: the fact now; k:
@@ -67,14 +58,7 @@ function places(code: string, text: string, state: GameState): number {
   // k - 1 more, k at most the empty iced remotes and at most the agendas in HQ (the search installs only agendas).
   // Limit: a no-click effect that fills a root.
   const fact = placesCountersOf(code);
-  if (fact) return fact(state) + Math.max(0, icedInstalls(state) - 1);
-  let n = placesOf.get(code);
-  if (n === undefined) {
-    const found = [...text.matchAll(/place (\d+|an?|one|two|three|four) advancement counters?/gi)].map(m => WORDS[m[1].toLowerCase()] ?? Number(m[1]));
-    n = found.length ? Math.max(...found) : /advancement counter/i.test(text) ? 1 : 0;
-    placesOf.set(code, n);
-  }
-  return n;
+  return fact ? fact(state) + Math.max(0, icedInstalls(state) - 1) : 0;
 }
 /** Agenda installs this turn can make into an empty iced remote (steps(), row 26): the fewer of those remotes and agendas in HQ. */
 function icedInstalls(state: GameState): number {
@@ -122,9 +106,8 @@ function canStillWin(state: GameState, need?: number): boolean {
   let budget = corp.clicks;
   const own = new Map<string, number>();
   for (const card of sources) {
-    const text = cardDef(card).stripped_text ?? '';
     // Clicks from the card entry (the stripped text spells "[click]" as "click", so a text match would miss Nanomanagement)
-    const gives = clicksGivenOf(card.cardCode) + Math.max(0, places(card.cardCode, text, state) - 1);
+    const gives = clicksGivenOf(card.cardCode) + Math.max(0, places(card.cardCode, state) - 1);
     budget += gives;
     own.set(card.instanceId, gives);
   }

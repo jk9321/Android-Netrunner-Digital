@@ -34,8 +34,8 @@ const sumRows = (recs, cls) => {
   for (const k of keys) {
     const r = recs.get(k);
     for (const [card, v] of Object.entries(r.rows ?? {})) {
-      const o = (out[card] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, by: {}, dep: 2 });
-      for (const f of Object.keys(v)) if (f !== 'by') o[f] += v[f];
+      const o = (out[card] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, chanceTurns: 0, playedChance: 0, by: {}, dep: 2 });
+      for (const f of Object.keys(v)) if (f !== 'by') o[f] = (o[f] ?? 0) + v[f];
       for (const [w, n] of Object.entries(v.by ?? {})) o.by[w] = (o.by[w] ?? 0) + n;
       o.dep = Math.min(o.dep, dep(r.corp));
     }
@@ -54,6 +54,7 @@ const game = recs => {
   const planner = {}, money = {};
   for (const k of keys) {
     const r = recs.get(k);
+    for (const [f, n] of Object.entries(r.lines ?? {})) planner[`line.${f}`] = (planner[`line.${f}`] ?? 0) + n;
     for (const [f, n] of Object.entries(r.money ?? {})) money[f] = (money[f] ?? 0) + n;
     for (const [f, n] of Object.entries(r.planner ?? {})) planner[f] = (planner[f] ?? 0) + n;
     ms += r.corpMs; steps += r.corpSteps; look += r.lookaheads; wins += r.winner === 'corp' ? 1 : 0; crashed += r.crashed ? 1 : 0;
@@ -71,9 +72,10 @@ if (gb.money.corpTurns || ga.money.corpTurns) {
   console.log(`Money (count.ts money): main decisions holding an econ op it cannot cast ${m(gb, 'heldUncastable')}/${m(gb, 'mainDecisions')} -> ${m(ga, 'heldUncastable')}/${m(ga, 'mainDecisions')} (${(m(gb, 'heldUncastable') / keys.length).toFixed(2)} -> ${(m(ga, 'heldUncastable') / keys.length).toFixed(2)} a game); Corp turns started below 5 credits ${m(gb, 'brokeTurns')}/${m(gb, 'corpTurns')} -> ${m(ga, 'brokeTurns')}/${m(ga, 'corpTurns')}, of them after a broke turn ${m(gb, 'stayedBroke')} -> ${m(ga, 'stayedBroke')}; spend-then-stuck turns ${m(gb, 'spendThenStuck')} -> ${m(ga, 'spendThenStuck')} (${per(gb, 'spendThenStuck', 'corpTurns')} -> ${per(ga, 'spendThenStuck', 'corpTurns')} a turn).`);
 }
 const pl = (g, f) => g.planner[f] ?? 0;
-console.log(`Planner decisions ${pl(gb, 'decisions')} -> ${pl(ga, 'decisions')}; support slot filled ${pl(gb, 'supportSlot')} -> ${pl(ga, 'supportSlot')}, won ${pl(gb, 'supportSlotWins')} -> ${pl(ga, 'supportSlotWins')}; redecided ${pl(gb, 'supportRedecide')} -> ${pl(ga, 'supportRedecide')} (support taken ${pl(gb, 'supportRedecideTaken')} -> ${pl(ga, 'supportRedecideTaken')}); capped ${pl(gb, 'capped')} -> ${pl(ga, 'capped')}.`);
+console.log(`Planner decisions ${pl(gb, 'decisions')} -> ${pl(ga, 'decisions')}; support slot filled ${pl(gb, 'supportSlot')} -> ${pl(ga, 'supportSlot')}, won ${pl(gb, 'supportSlotWins')} -> ${pl(ga, 'supportSlotWins')}, valued above the pick but not pickable ${pl(gb, 'supportOutOfPick')} -> ${pl(ga, 'supportOutOfPick')}; re-decided on a newly legal support play (RD1) ${pl(gb, 'supportEnabled')} -> ${pl(ga, 'supportEnabled')} (support taken ${pl(gb, 'supportEnabledTaken')} -> ${pl(ga, 'supportEnabledTaken')}); capped ${pl(gb, 'capped')} -> ${pl(ga, 'capped')}.`);
+console.log(`Two-turn lines (Q5): begun ${pl(gb, 'line.begun')} -> ${pl(ga, 'line.begun')}, with a placer ${pl(gb, 'line.placerBegun')} -> ${pl(ga, 'line.placerBegun')}, placer played ${pl(gb, 'line.placerPlayed')} -> ${pl(ga, 'line.placerPlayed')}; finished ${pl(gb, 'line.finished')} -> ${pl(ga, 'line.finished')}, dropped ${pl(gb, 'line.dropped')} -> ${pl(ga, 'line.dropped')}.`);
 console.log('');
-console.log('Operations (play), abilities (use), ice and asset advances (advance). Per cell: base -> arm.');
+console.log('Operations (play); abilities (use: assets and upgrades; use-ice; use-agenda: scored agendas); advances (advance: assets; advance-ice). Per cell: base -> arm.');
 console.log('legal = Corp main decisions it was legal at; behind = of those, the order filed it behind the credit click; offered = a first move of the search; played = taken.');
 const pct = (x, n) => (n ? `${Math.round((100 * x) / n)}%` : '-');
 const cell = (b, a) => `${b ?? 0} -> ${a ?? 0}`.padEnd(13);
@@ -86,6 +88,8 @@ for (let d = 0; d < 3; d++) {
   for (const c of cards) {
     const b = B[c] ?? {}, a = A[c] ?? {};
     console.log(`${c.replace('|', ' ').slice(0, 37).padEnd(38)}${cell(b.turns, a.turns)}${cell(b.legal, a.legal)}${`${pct(b.behind, b.legal)} -> ${pct(a.behind, a.legal)}`.padEnd(13)}${`${pct(b.offered, b.legal)} -> ${pct(a.offered, a.legal)}`.padEnd(13)}${cell(b.played, a.played)}${pct(b.played, b.turns)} -> ${pct(a.played, a.turns)}`);
+    // The conditional cards' chances (count.ts CHANCE): turns with the chance, and plays taken at one
+    if (b.chanceTurns || a.chanceTurns) console.log(`${''.padEnd(6)}chance turns ${b.chanceTurns ?? 0} -> ${a.chanceTurns ?? 0}, played on a chance ${b.playedChance ?? 0} -> ${a.playedChance ?? 0}`);
     if (args.BY) console.log(`${''.padEnd(6)}who took the click: ${WHO.map(w => `${w} ${byOf(b.by, w)}->${byOf(a.by, w)}`).join(', ')}`);
   }
 }

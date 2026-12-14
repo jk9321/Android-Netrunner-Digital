@@ -228,7 +228,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Fully Operational: 2 credits or 2 cards, again for each iced remote with a root card
   '26036': { synergy: { gives: { econ: 1.5, draw: 1 } } },
   // Red Level Clearance: 2 of draw 2, gain 2, an install, gain a click
-  '26037': { synergy: { gives: { econ: 1, draw: 1, install: 0.5 } } },
+  // Red Level Clearance: a click in one of its modes (an upper bound)
+  '26037': { synergy: { gives: { econ: 1, draw: 1, install: 0.5 } }, clicksGiven: 1 },
   // Cold Site Server: [click]: a power counter; each is an additional [click] and 1 credit to run this server (the engine's
   // runCost, read by the walk); all removed as the Corp's turn begins
   '26038': {
@@ -295,6 +296,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Remastered Edition: an agenda counter as it is scored, spent for an advancement counter
   '26047': {
+    // Remastered Edition: 1 a hosted agenda counter
+    placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
     counters: { agenda: () => clickRate() + 1 }, // An advancement counter: the click and the credit it saves
   },
@@ -322,7 +325,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Loot Box
   '26051': { synergy: { gives: { ice: 1, econ: 0.5 } } },
   // Focus Group: advancement counters paid for, by the grip's cards of a type (after a successful run)
-  '26052': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] } },
+  // Focus Group: X, at most the revealed cards of one type, so at most the grip
+  '26052': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] }, placesCounters: state => state.runner.grip.length },
   // Game Over: the Runner's installed non-icebreakers of a type trashed, 3 credits each to keep one (after a steal)
   '26053': { synergy: { gives: { denial: 2 } } },
   // Increased Drop Rates: revealed in R&D; a bad publicity removed on access unless the Runner takes a tag

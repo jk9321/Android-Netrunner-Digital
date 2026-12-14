@@ -256,7 +256,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Wave
   '33037': { synergy: { gives: { ice: 1, econ: 0.5 } }, rezEffect: true },
   // Big Deal: 4 advancement counters on one card, which may be scored
-  '33038': { synergy: { gives: { advance: 3 } } },
+  // Big Deal: 4 on 1 card
+  '33038': { synergy: { gives: { advance: 3 } }, placesCounters: () => 4 },
   // Blood in the Water: its advancement requirement is the Runner's grip (the engine's advancementRequirement)
   '33039': { synergy: { wants: { damage: 1 } } },
   // Regenesis: a facedown agenda in Archives scored as it is scored, if no Corp card went to Archives this turn
@@ -272,6 +273,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
+    // Moon Pool: 1 for each agenda of up to 2 revealed
+    placesCounters: () => 2,
     synergy: { gives: { advance: 0.5, discard: 1 } },
     value: { keep: 1 },
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') - cost) }),
@@ -346,6 +349,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Vladisibirsk City Grid: 2 hosted advancement counters moved onto another card in its root once a turn
   '33056': {
+    // Vladisibirsk City Grid: 2 on another card in its root
+    placesCounters: () => 2,
     synergy: { gives: { advance: 1.5 } },
     value: { keep: 1.5, upgrade: [2.5, 0] },
     corp: (_state, _code, { cost }) => {

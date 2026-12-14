@@ -74,17 +74,24 @@ export const tuning = {
      * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
      * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
      * a play that only gains credits on this board: candidates.ts supportPlay) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
-     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only.
+     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only. It also switches RD1
+     * (turnPlanner.ts planTurn: a remembered step is decided afresh once a support play the plan never saw is legal).
      */
     supportSlot: true,
     /**
-     * Plan memory (turnPlanner.ts planTurn) does not follow a remembered step that came from the rule continuation (a step
-     * no search compared) while the order marks another support play at that board: the click gets a fresh decision,
-     * support slot included, and its pick replaces the step only when it is a support play, so the slot reaches clicks
-     * 2 and 3 and nothing else moves. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, OFF until its paired count
-     * (plan_off=+supportRedecide) shows plays and Corp time. Off: memory followed as before. Corp only.
+     * The support slot's line is always among the lines the pick may come from and gets the top-k lines' extra reply
+     * samples (runnerReply.ts topBudget `pinned`), so a support line valued above the pick is not left out on its one
+     * first sample. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, kept or deleted with the combined batch. Off:
+     * topBudget's top k alone. Corp only.
      */
-    supportRedecide: false,
+    supportPickable: true,
+    /**
+     * Part 1b of build 1: the counted two-turn line (corp/lines.ts scoreInTwo, lineHolds) counts counters a card places on
+     * the agenda this turn (a placer played on an engine copy after the advances: Flood the Market, Seamless Launch) and
+     * La Costa Grid's counter as the next turn begins. Temporary (RULE-NUMBERS-SWITCHES): kept or deleted with the
+     * combined batch. Off: advances only. Corp only.
+     */
+    linePlacers: true,
     /**
      * Support build 2 (assets and upgrades used on board), one switch per part, each the base switch of the build's count
      * and keep (RULE-NUMBERS-SWITCHES: temporary; removed once the combined batch reads, kept on, or the part is dropped).
@@ -135,7 +142,9 @@ export const tuning = {
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
      *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
-     *              deletion arm, which cost strength when measured
+     *              deletion arm. OFF since build 1 (Jeff 12-14: support counts 61 -> 69 Corp wins, x0.91 Corp time, no more
+     *              broke or stuck turns); the combined batch can turn it back on (plan_off=+corpDebts.moneyStep); kept
+     *              off there, the code is deleted (RULE-REPLACE-DONT-STACK)
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
      *              trashes lost)
@@ -150,7 +159,7 @@ export const tuning = {
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands
      */
-    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
+    corpDebts: { moneyStep: false, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 

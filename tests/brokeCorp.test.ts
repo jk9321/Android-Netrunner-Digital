@@ -103,8 +103,9 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
     const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(s);
     const petty = ranked.findIndex(r => r.action.type === 'PLAY_OPERATION_OR_EVENT');
     expect(petty).toBeGreaterThanOrEqual(0);
-    // In the first five: support build 2 A prices Anthill Excavation Contract behind Bumi 1.0 (remote-3) above it, and it
-    // was fourth before (the two installs ahead of it over Méliès City Luxury Line and Project Ingatan are a tracker lead)
+    // In the first five: under the re-counted run pace a third Anthill Excavation Contract install (one card, another
+    // server) ranks above it, and support build 2 A prices Anthill behind Bumi 1.0 above it too, so Petty Cash is fifth;
+    // the planned turn above still scores and keeps the credits
     expect(petty).toBeLessThan(5);
   });
 

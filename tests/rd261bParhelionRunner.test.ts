@@ -185,8 +185,20 @@ describe('R-261b item 7b: Nanisivik Grid on the approach, as the Runner can know
     expect(worth(board(true, [false, false, false]), 'remote1')).toBeLessThan(worth(board(true, []), 'remote1'));
   });
 
+  // Under the re-counted run pace the facedown cards move the run's worth by about 0.05 with no grid at all (the cards
+  // taken from R&D, through the line's end board), so the guard compares against that board: the unrezzed grid adds no
+  // risk of its own (within 0.02; the rezzed grid's risk above is the real move)
   it('guard: an unrezzed grid the Runner has not seen is no risk it can price', () => {
-    expect(worth(board(false, [false, false, false]), 'remote1')).toBe(worth(board(false, []), 'remote1'));
+    const noGrid = (facedown: boolean[]) => {
+      const s = board(false, facedown);
+      s.corp.servers.remote1.root = s.corp.servers.remote1.root.filter(c => c.cardCode !== NANISIVIK);
+      return worth(s, 'remote1');
+    };
+    const withGrid = worth(board(false, [false, false, false]), 'remote1') - worth(board(false, []), 'remote1');
+    expect(Math.abs(withGrid - (noGrid([false, false, false]) - noGrid([])))).toBeLessThan(0.02);
+    // and the tolerance is far below the move a rezzed grid makes on the same board, so the guard can fail
+    const rezzedMove = worth(board(true, []), 'remote1') - worth(board(true, [false, false, false]), 'remote1');
+    expect(rezzedMove - (noGrid([]) - noGrid([false, false, false]))).toBeGreaterThan(10 * 0.02);
   });
 
   it('guard: the same answer whether the facedown card is an End the run ice or not (the Runner cannot see which)', () => {

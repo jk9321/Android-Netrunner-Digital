@@ -56,6 +56,8 @@ export interface Candidate {
   card?: string;
   /** A support play the credit test filed behind (plannerIntake's support slot; see supportPlay). */
   support?: boolean;
+  /** A support play wherever the order files it (supportPlay; plan.supportSlot): what turnPlanner.ts's RD1 compares. */
+  effect?: boolean;
 }
 
 export interface CandidateOptions {
@@ -82,11 +84,13 @@ const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
  */
 export function supportPlay(state: GameState, a: GameAction, after: GameState): boolean {
   if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'ADVANCE_CARD') return false;
-  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId);
+  // A scored agenda's ability too (Next Big Thing, Oracle Thinktank)
+  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId) ?? state.corp.scoreArea.find(c => c.instanceId === a.cardInstanceId);
   if (!card || (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda')) return false;
   if (a.type === 'ADVANCE_CARD' || boardBesidesMoney(state, card.instanceId) !== boardBesidesMoney(after, card.instanceId)) return true;
-  // The board is unchanged: money unless it gave clicks (Nanomanagement) or cost credits for nothing
-  return after.corp.clicks > state.corp.clicks || after.corp.credits < state.corp.credits;
+  // The board is unchanged: support only if it gave clicks (Nanomanagement) or waits on a choice; otherwise money, or a
+  // play that does nothing here (Neurospike before a score), which stays out of the slot until it does something
+  return after.corp.clicks > state.corp.clicks || !!activePrompt(after);
 }
 
 /**
@@ -236,7 +240,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     if (r.clicks <= 0 && opts.freeExhausted) return;
     const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
-    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(byCredit && !belowKeep && supportPlay(state, a, r.after) ? { support: true } : {}) });
+    const effect = plan().supportSlot && supportPlay(state, a, r.after);
+    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...(effect && byCredit && !belowKeep ? { support: true } : {}) });
   };
 
   // Installs, grouped by card so each card gets place's destinations
@@ -368,6 +373,7 @@ export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[]
     behind: c.behind,
     card: c.card,
     ...(c.support ? { support: true } : {}),
+    ...(c.effect ? { effect: true } : {}),
     ...(i === 0 && c.line === 1 && !c.behind && c.action.type === 'TRASH_RESOURCE' && state.runner.tags > 0 ? { tagFirst: true } : {}),
   }));
 }
@@ -378,6 +384,7 @@ export interface RankedCandidate extends ScoredAction {
   behind: boolean;
   card?: string;
   support?: boolean;
+  effect?: boolean;
 }
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';

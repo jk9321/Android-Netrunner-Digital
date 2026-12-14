@@ -63,7 +63,9 @@ describe('assetCover: an econ asset behind the cheapest ice in HQ', () => {
     const pick = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-18', asNewRemote: true } as GameAction;
     expect(inCorp(s, () => assetCover(s, pick))).toMatchObject({ kind: 'asset', agendaId: 'inst-18', server: 'new remote', iceId: 'inst-29' });
     expect(inCorp(s, () => scoreInTwoPick(s, pick, null).action)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-29', asNewRemote: true });
-  });
+    // Business As Usual in HQ: the two-turn count plays it on a copy (plan.linePlacers), whose first prompt answers fill
+    // the AI's caches (about 4 s cold, 45 ms warm)
+  }, 30_000);
 
   it('leaves the bare install without the money for the ice and the rez, or with one click', () => {
     for (const s of [position(x => (x.corp.credits = 1)), position(x => (x.corp.clicks = 1))]) {

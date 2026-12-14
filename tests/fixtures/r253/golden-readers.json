@@ -1,4 +1,44 @@
 {
+ "Malandragem / counter, strength 3 ice, flag unset": {
+  "readers": {
+   "corpRez": "rez"
+  }
+ },
+ "Malandragem / counter, its once-per-turn flag set": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Malandragem / threat 4, no counter (remove from game)": {
+  "readers": {
+   "corpRez": "rez"
+  }
+ },
+ "Malandragem / counter, ice of strength 4 (does not fit)": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Banner / mixed barrier": {
+  "readers": {
+   "corpRez": "rez"
+  }
+ },
+ "Laser Pointer / destroyer ice": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Fransofia Ward / Corp 14 credits": {
+  "readers": {
+   "corpRez": "rez"
+  }
+ },
+ "Fransofia Ward / Corp 15 credits": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
  "Lobisomem / barrier, a counter": {
   "readers": {
    "breakPlans": [
@@ -38,6 +78,40 @@
     }
    ],
    "iceCost": 4.5,
+   "corpRez": "rez"
+  }
+ },
+ "Lobisomem / code gate, a counter": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "S-Dobrado / first ice": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "S-Dobrado / second ice at threat 4 with a click": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Alarm Clock / first ice with 2 clicks": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Alarm Clock / first ice without the clicks": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
    "corpRez": "rez"
   }
  },
@@ -105,6 +179,9 @@
     }
    ],
    "iceCost": 2.75
+  },
+  "twin": {
+   "corpRez": "rez"
   }
  },
  "Audrey v2 / an ice it does not break": {
@@ -128,24 +205,30 @@
    "iceCost": 2.75
   }
  },
+ "Corsair / an ice it breaks": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
  "Botulus / in grip, 0 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1776
+     "score": 2.1323
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1289
+     "score": -0.1686
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": -0.2488
+     "score": -0.2941
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6557
+     "score": -0.7011
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -158,6 +241,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -188,6 +272,7 @@
  },
  "Botulus / in grip, 1 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -216,6 +301,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
@@ -250,6 +336,7 @@
  },
  "Botulus / in grip, 2 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
@@ -282,6 +369,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -312,22 +400,23 @@
  },
  "Tranquilizer / in grip, 0 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1776
+     "score": 2.1323
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1289
+     "score": -0.1686
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6557
+     "score": -0.7011
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -8.4658
+     "score": -8.5112
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -340,6 +429,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
@@ -370,6 +460,7 @@
  },
  "Tranquilizer / in grip, 1 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
@@ -398,6 +489,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
@@ -432,6 +524,7 @@
  },
  "Tranquilizer / in grip, 2 rezzed targets": {
   "readers": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
@@ -464,6 +557,7 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
@@ -492,16 +586,93 @@
    ]
   }
  },
- "Window of Opportunity / in grip with a program": {
+ "Physarum Entangler / hosted on a code gate": {
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Physarum Entangler / hosted on a barrier": {
+  "readers": {
+   "corpRez": "rez"
+  }
+ },
+ "Manegarm Skunkworks / rezzed, clicks cover it": {
+  "readers": {
+   "approachCost": {
+    "cost": 3.6087,
+    "credits": 0
+   }
+  }
+ },
+ "Manegarm Skunkworks / rezzed, 2 clicks: credits": {
+  "twin": {
+   "approachCost": {
+    "cost": 3.6087,
+    "credits": 0
+   }
+  }
+ },
+ "Chain Reaction / two centrals run, Archives left": {
   "readers": {
    "rankMainActions": [
     {
+     "a": "INITIATE_RUN:rd",
+     "score": 2.0508
+    },
+    {
+     "a": "INITIATE_RUN:hq",
+     "score": -0.0292
+    },
+    {
+     "a": "DRAW_CARD",
+     "score": -0.1561
+    },
+    {
+     "a": "GAIN_CREDIT",
+     "score": -0.8862
+    },
+    {
+     "a": "INITIATE_RUN:archives",
+     "score": "-Inf"
+    }
+   ]
+  },
+  "twin": {
+   "rankMainActions": [
+    {
+     "a": "INITIATE_RUN:rd",
+     "score": 1.7808
+    },
+    {
+     "a": "DRAW_CARD",
+     "score": -0.1561
+    },
+    {
+     "a": "INITIATE_RUN:hq",
+     "score": -0.2992
+    },
+    {
+     "a": "GAIN_CREDIT",
+     "score": -1.1561
+    },
+    {
+     "a": "INITIATE_RUN:archives",
+     "score": "-Inf"
+    }
+   ]
+  }
+ },
+ "Window of Opportunity / in grip with a program": {
+  "readers": {
+   "corpRez": "rez",
+   "rankMainActions": [
+    {
      "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
-     "score": 14.5357
+     "score": 14.7304
     },
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 13.037
+     "score": 13.2318
     },
     {
      "a": "INITIATE_RUN:rd",
@@ -526,10 +697,11 @@
    ]
   },
   "twin": {
+   "corpRez": "rez",
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 12.742
+     "score": 12.9367
     },
     {
      "a": "INITIATE_RUN:rd",
@@ -563,15 +735,15 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 1.9873
+     "score": 1.9224
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.4286
+     "score": -0.4854
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.8461
+     "score": -0.911
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -587,15 +759,15 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 1.8332
+     "score": 1.7682
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2954
+     "score": -0.3522
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -1.0002
+     "score": -1.0651
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -613,31 +785,31 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 4.394
+     "score": 4.3232
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 1.947
+     "score": 1.8761
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1327
+     "score": -0.1947
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5443
+     "score": -0.6152
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "USE_ABILITY:Read-Write Share#0",
@@ -649,31 +821,31 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.9473
+     "score": 3.8764
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0564
+     "score": 1.9855
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1384
+     "score": -0.1995
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5498
+     "score": -0.6206
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "USE_ABILITY:Read-Write Share#0",
@@ -687,31 +859,31 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.9473
+     "score": 3.8764
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0564
+     "score": 1.9855
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1384
+     "score": -0.1995
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5498
+     "score": -0.6206
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.117
+     "score": -1.5491
     },
     {
      "a": "USE_ABILITY:Read-Write Share#0",
@@ -723,31 +895,31 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 4.394
+     "score": 4.3232
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 1.947
+     "score": 1.8761
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.1327
+     "score": -0.1947
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5443
+     "score": -0.6152
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "PLAY_OPERATION_OR_EVENT:VRcation",
-     "score": -1.0609
+     "score": -1.4971
     },
     {
      "a": "USE_ABILITY:Read-Write Share#0",

@@ -27,6 +27,9 @@ import { cardSynergy } from '../../src/ai/synergyTags';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { readArgs } from '../untangle/trees';
+import { TurnFlag, turnFlag } from '../../src/core/engine/cardEffects';
+import { countersOneUsePlaces } from '../../src/ai/cards';
+import { scoreNowLine } from '../../src/ai/winNow';
 
 readArgs();
 applyPlanOff(process.env.PLAN_OFF ?? '');
@@ -43,8 +46,9 @@ const deals = readFileSync(dealFile, 'utf8').split('\n').filter(l => l.trim()).f
   return Array.from({ length: games }, (_, g) => ({ corp, runner, seed: Number(seed) + 1000 * g }));
 });
 
-type Kind = 'play' | 'use' | 'advance';
-type Row = { turns: number; legal: number; behind: number; offered: number; noSearch: number; played: number; playedBehind: number; by: Record<string, number> };
+// Abilities and advances by the card's type: ice and scored agendas apart (the agenda + ice count, 12-14)
+type Kind = 'play' | 'use' | 'use-ice' | 'use-agenda' | 'advance' | 'advance-ice';
+type Row = { turns: number; legal: number; behind: number; offered: number; noSearch: number; played: number; playedBehind: number; chanceTurns: number; playedChance: number; by: Record<string, number> };
 type Board = { installs: number; iced: number; newRemote: number; agendaRoot: number; rezzes: number; uses: number; fired: number; trashed: number; withAgenda: number; upgrades: number; ownTrash: number; tollAgenda: number };
 const SUPPORT_TYPES = new Set(['PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'ADVANCE_CARD']);
 const servers = (s: GameState) => Object.values(s.corp.servers);
@@ -57,11 +61,23 @@ const idOf = (a: GameAction) => (a as { cardInstanceId?: string }).cardInstanceI
 function supportOf(s: GameState, a: GameAction): { title: string; kind: Kind } | null {
   if (!SUPPORT_TYPES.has(a.type)) return null;
   const id = idOf(a);
-  const card = id ? (s.corp.hq.find(c => c.instanceId === id) ?? findInstalled(s, id)) : undefined;
+  const card = id ? (s.corp.hq.find(c => c.instanceId === id) ?? findInstalled(s, id) ?? s.corp.scoreArea.find(c => c.instanceId === id)) : undefined;
   if (!card) return null;
   if (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda') return null;
-  return { title: cardDef(card).title, kind: a.type === 'PLAY_OPERATION_OR_EVENT' ? 'play' : a.type === 'USE_ABILITY' ? 'use' : 'advance' };
+  const t = typeOf(card);
+  const kind: Kind = a.type === 'PLAY_OPERATION_OR_EVENT' ? 'play' : a.type === 'USE_ABILITY' ? (t === 'ice' ? 'use-ice' : t === 'agenda' ? 'use-agenda' : 'use') : t === 'ice' ? 'advance-ice' : 'advance';
+  return { title: cardDef(card).title, kind };
 }
+/**
+ * The chance a conditional card is for (coordinator 12-14: judge RD1/RD2 on the chances, not on turns in HQ), asked at a
+ * main decision where the card's play is legal: Neurospike with X > 0 (points scored this turn), Flood the Market placing
+ * 2 or more counters, Nanomanagement where its clicks make a score this turn possible that the turn has not without it.
+ */
+const CHANCE: Record<string, (s: GameState, card: CardInstance) => boolean> = {
+  Neurospike: s => turnFlag(s, TurnFlag.agendaPointsScored) > 0,
+  'Flood the Market': (s, c) => countersOneUsePlaces(c.cardCode, s) >= 2,
+  Nanomanagement: (s, c) => !!scoreNowLine(s) && !scoreNowLine({ ...s, corp: { ...s.corp, hq: s.corp.hq.filter(x => x.instanceId !== c.instanceId) } }),
+};
 const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
 
 const outDir = process.env.OUT_DIR;
@@ -70,7 +86,7 @@ for (let i = 0; i < deals.length; i++) {
   if (i % shards !== shard) continue;
   const deal = deals[i];
   const rows: Record<string, Row> = {};
-  const row = (title: string, kind: Kind) => (rows[`${kind}|${title}`] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, by: {} });
+  const row = (title: string, kind: Kind) => (rows[`${kind}|${title}`] ??= { turns: 0, legal: 0, behind: 0, offered: 0, noSearch: 0, played: 0, playedBehind: 0, chanceTurns: 0, playedChance: 0, by: {} });
   const boards: Record<string, Board> = {};
   const board = (title: string) => (boards[title] ??= { installs: 0, iced: 0, newRemote: 0, agendaRoot: 0, rezzes: 0, uses: 0, fired: 0, trashed: 0, withAgenda: 0, upgrades: 0, ownTrash: 0, tollAgenda: 0 });
   const upgradeWithAgenda = new Map<string, boolean>();
@@ -92,6 +108,7 @@ for (let i = 0; i < deals.length; i++) {
   const gr = new GameRunner(createInitialGameState(deckGameSetup(deal.seed, deckOf(deal.corp), deckOf(deal.runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   let corpMs = 0, corpSteps = 0, lookaheads = 0, tollAgendas = 0, crashed: string | null = null;
   let turnSeen = '';
+  const chanceSeen = new Set<string>();
   // Money (Jeff 12-14, moneyStep on/off): econ operations (the econ tag, as Q6's moneyPick reads it) held but not castable
   const econOps = (st: GameState) => st.corp.hq.filter(c => typeOf(c) === 'operation' && (cardSynergy(cardDef(c)).gives?.econ ?? 0) > 0);
   const uncastable = (st: GameState) => econOps(st).filter(c => (cardDef(c).cost ?? 0) > st.corp.credits);
@@ -112,6 +129,7 @@ for (let i = 0; i < deals.length; i++) {
       // Turns started with the card in HQ (operations) or installed (cards with abilities or advances), once a turn by title
       if (main && turnSeen !== `${s.turnNumber}`) {
         turnSeen = `${s.turnNumber}`;
+        chanceSeen.clear();
         money.corpTurns++;
         const broke = s.corp.credits < 5;
         if (broke) money.brokeTurns++;
@@ -233,6 +251,12 @@ for (let i = 0; i < deals.length; i++) {
         });
         const r = row(sup.title, sup.kind);
         r.legal++;
+        const card = s.corp.hq.find(c => c.instanceId === idOf(a));
+        const chance = sup.kind === 'play' && !!card && !!CHANCE[sup.title]?.(s, card);
+        if (chance && !chanceSeen.has(key)) {
+          chanceSeen.add(key);
+          r.chanceTurns++;
+        }
         const behind = !!ord && mine.every(m => ord.find(o => same(o.action, m))?.behind ?? true);
         if (behind) r.behind++;
         if (cc && cc.some(c => mine.some(m => same(m, c)))) r.offered++;
@@ -242,6 +266,7 @@ for (let i = 0; i < deals.length; i++) {
         r.by[who] = (r.by[who] ?? 0) + 1;
         if (pick && mine.some(m => same(m, pick))) {
           r.played++;
+          if (chance) r.playedChance++;
           if (behind) r.playedBehind++;
         }
       }
@@ -254,7 +279,7 @@ for (let i = 0; i < deals.length; i++) {
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
   closeTurn(gr.state);
-  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, rows, boards };
+  const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, tollAgendas, money, planner: { ...tallies }, lines: { ...diag.scoreInTwo }, rows, boards };
   const line = JSON.stringify(rec);
   console.log(line);
   if (outDir) writeFileSync(`${outDir}/${deal.corp}__${deal.runner}__${deal.seed}.json`, line);

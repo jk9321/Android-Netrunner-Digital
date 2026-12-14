@@ -28,7 +28,7 @@ const CODES_IN_VALUE_FILES: Record<string, string> = {
 
 /** Plan switches that are off, each with why it stays in the code. */
 const OFF_SWITCHES: Record<string, string> = {
-  supportRedecide: 'build 1 (support cards): off until its paired count (plan_off=+supportRedecide) shows plays and Corp time',
+  'corpDebts.moneyStep': 'build 1 (Jeff 12-14): Q6 off; the combined batch can turn it back on; kept off, its code is deleted',
   // Oracles (spec-round2.md) measure headroom; they can never ship on
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',
@@ -115,6 +115,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
+  'corp/lines:placerMemo': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
@@ -817,7 +818,6 @@ describe('AI code health (audit guards)', () => {
     'handValues:clearHandCaches': 'test and script cache reset',
     'effectValues:clearDamageThreats': 'test and script cache reset',
     'iceValues:clearDeckShares': 'test and script cache reset',
-    'evaluate:AGENDA_RUN': 'scripts only (a measured rate, logged)',
   };
   it('has a src reader for every valuation export but the listed ones (V-A; shrink only)', () => {
     const VALUATION = ['valueModel', 'handValues', 'effectValues', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];

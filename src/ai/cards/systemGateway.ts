@@ -304,7 +304,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 4 },
     runner: state => {
       // A counter for each successful R&D run, each one more card on every Conduit run after it; counters gained later have fewer runs left
-      const success = (t: number) => PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
+      const success = (t: number) => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
       let value = 0;
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;
@@ -393,7 +393,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Brân 1.0
   '30039': { synergy: { gives: { bioroid: 1, ice: 1 } } },
   // Seamless Launch
-  '30040': { synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] } },
+  // Seamless Launch: 2 on a card not installed this turn (the engine's target list keeps that limit)
+  '30040': { synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] }, placesCounters: () => 2 },
   // Sprint
   '30041': { synergy: { gives: { draw: 1.5 } } },
   // Manegarm Skunkworks
