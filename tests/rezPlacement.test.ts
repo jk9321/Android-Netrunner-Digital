@@ -231,3 +231,44 @@ describe('one switch per part (plan.rezPlacement), each off is today\'s play', (
     });
   });
 });
+
+describe('card facts the placement and upgrade worth read (CardAI movesItself, servesRootAsset)', () => {
+  // The facts live on the card entries; the text here only checks that no upgrade in the card pool was missed
+  it('marks every upgrade that moves itself, and only those', async () => {
+    const { ALL_CARDS } = await import('../src/core/cards');
+    const { movesItselfOf } = await import('../src/ai/cards');
+    const upgrades = ALL_CARDS.filter(c => c.type_code === 'upgrade');
+    const byText = upgrades.filter(c => /move this upgrade to the root of|this upgrade moves to the root/i.test(c.stripped_text ?? '')).map(c => c.stripped_title).sort();
+    expect(upgrades.filter(c => movesItselfOf(c.code)).map(c => c.stripped_title).sort()).toEqual(byText);
+    expect(byText).toEqual(['Adrian Seis', 'Isaac Liberdade', 'Mercia B4LL4RD', 'The Holo Man', 'Vovo Ozetti'].sort());
+  });
+
+  it('marks the upgrades that work on the asset in their root', async () => {
+    const { ALL_CARDS } = await import('../src/core/cards');
+    const { servesRootAssetOf } = await import('../src/ai/cards');
+    const upgrades = ALL_CARDS.filter(c => c.type_code === 'upgrade');
+    const byText = upgrades.filter(c => /assets? in the root of this server/i.test(c.stripped_text ?? '')).map(c => c.stripped_title).sort();
+    expect(upgrades.filter(c => servesRootAssetOf(c.code)).map(c => c.stripped_title).sort()).toEqual(byText);
+    expect(byText).toEqual(['Mahkota Langit Grid']);
+  });
+
+  it('lists the marked cards our deck pools hold', async () => {
+    const { STANDARD_POOL_DECKS } = await import('../src/data/testDecks/standardPool');
+    const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
+    const { ALL_CARDS } = await import('../src/core/cards');
+    const { movesItselfOf, servesRootAssetOf } = await import('../src/ai/cards');
+    const titles = new Set([...STANDARD_POOL_DECKS, ...ALL_DECKS].flatMap(d => Object.keys(d.cards)));
+    const inPools = (f: (code: string) => boolean) => ALL_CARDS.filter(c => f(c.code) && (titles.has(c.title) || titles.has(c.stripped_title ?? c.title))).map(c => c.stripped_title).sort();
+    expect({ movesItself: inPools(movesItselfOf), servesRootAsset: inPools(servesRootAssetOf) }).toMatchInlineSnapshot(`
+      {
+        "movesItself": [
+          "Mercia B4LL4RD",
+          "The Holo Man",
+        ],
+        "servesRootAsset": [
+          "Mahkota Langit Grid",
+        ],
+      }
+    `);
+  });
+});

@@ -3,7 +3,7 @@ import { certainHandCards } from '../core/engine/helpers';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
-import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
+import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
@@ -591,12 +591,12 @@ export const effectAt = (fx: CorpEffect | undefined, central: boolean | undefine
 /**
  * The place effectAt prices an installed root card at: true in the root of HQ, R&D or Archives, false in a remote
  * (rule 4.6.2: its server is open information); undefined when not in a root, or for an upgrade that moves itself to
- * another server's root (its text: The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac Liberdade), which is
+ * another server's root (CardAI movesItself: The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac Liberdade), which is
  * worth what it is where it will go, its keep. Undefined too with plan.rezPlacement.upgradeWorth off.
  */
 export function rootCentral(state: GameState, card: CardInstance): boolean | undefined {
   if (!plan().rezPlacement.upgradeWorth) return undefined;
-  if (/may move this upgrade to the root of another server/i.test(cardDef(card).stripped_text ?? '')) return undefined;
+  if (movesItselfOf(card.cardCode)) return undefined;
   const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
   return server ? !server.isRemote : undefined;
 }

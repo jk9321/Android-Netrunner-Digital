@@ -9,6 +9,7 @@ import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
 import { upgradeValue } from '../cardValues';
+import { servesRootAssetOf } from '../cards';
 import { entriesUpTo, serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
@@ -457,8 +458,8 @@ function waitingRemotes(state: GameState, reserved: ServerLike | null | undefine
   return remotes(state).filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
 }
 
-/** An upgrade that works on a root asset (its text names assets in the root of its server: Mahkota Langit Grid). */
-const worksOnRootAsset = (card: CardInstance): boolean => /assets? in the root of this server/i.test(cardDef(card).stripped_text ?? '');
+/** An upgrade that works on a root asset (CardAI servesRootAsset: Mahkota Langit Grid). */
+const worksOnRootAsset = (card: CardInstance): boolean => servesRootAssetOf(card.cardCode);
 
 /**
  * An upgrade that wants an agenda in its server's root: worth something in a scoring remote (upgradeValue's first

@@ -364,6 +364,12 @@ export interface CardAI {
   /** Runner card that pays off an Archives run, or turns one into a run on something else (Maintenance Access, Baker):
    * the Corp ices and rezzes Archives only against these, or with an agenda there (rezModel.ts archivesWantsIce). */
   archivesPayoff?: true;
+  /** Upgrade that moves itself to the root of another server (The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac
+   * Liberdade): worth its keep wherever it sits now, not its server's slot (effectValues.ts rootCentral). */
+  movesItself?: true;
+  /** Upgrade that works on the asset in its own root (Mahkota Langit Grid): not moved in with an agenda (corp/placement.ts
+   * upgradeForAgenda, upgradePartner). */
+  servesRootAsset?: true;
   /** Agenda that gains the Corp credits when it is scored (Offworld Office 7): counted scoring's money left after a
    * two-turn line (countedScore.ts afterLineFloor). */
   scoreCredits?: number;
