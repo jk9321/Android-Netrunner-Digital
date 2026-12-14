@@ -24,7 +24,7 @@ import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, Redirec
 import { serverApproachTolls } from './walk/tolls';
 import { traceMatch } from './walk/traversal';
 import { DRAWS_2, corpDraws, hqEndsRun } from './walk/hq';
-import { isCentral, isStealthCard } from './walk/runCredits';
+import { isCentral, isStealthCard, runCreditKind, successCredits } from './walk/runCredits';
 import { K } from './params';
 
 /**
@@ -762,10 +762,13 @@ function boostCredits(state: GameState, breaker: CardInstance, boosts: number): 
 }
 
 /**
- * Credits the Runner can spend on a run it is planning: what it can spend
+ * Credits the Runner can spend on a run it is planning, on its ice: what it can spend
  * now, plus, before the run starts, the credits on cards that pay only
  * during runs (Methuselah, Touchstone), which availableCredits leaves out then: on a run on `server` (when given) not
- * a central, not those that pay only during runs on central servers (Cezve; runCreditKind's rule).
+ * a central, not those that pay only during runs on central servers (Cezve; runCreditKind's rule), and not those that
+ * pay only once the run is successful (Fencer Fueno, runCreditKind's `success`: no ice is met after 6.9.5a; the access's
+ * money adds them, accessCredits). Not read here (a named approximation): the bad publicity
+ * fund (6.9.1b) and the money a run brings as it begins (Side Hustle; hold.ts runBegins owns it), which the walk reads.
  */
 export function runBudget(state: GameState, server?: string): number {
   const now = availableCredits(state, 'runner');
@@ -774,7 +777,7 @@ export function runBudget(state: GameState, server?: string): number {
   const central = server === undefined || isCentral(server);
   return now + rig.filter(c => {
     const script = getCardScript(c.cardCode);
-    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly);
+    return script?.paysDuringRuns && (central || !script.paysDuringCentralRunsOnly) && runCreditKind(c, central) !== 'success';
   }).reduce((n, c) => n + counters(c, 'credit'), 0);
 }
 
@@ -1843,7 +1846,9 @@ function accessClicks(state: GameState, serverId: string): number {
  *  - The purse: runBudget (the credits that pay only during runs count before one: Methuselah, Touchstone, Trick
  *    Shot), plus, for a trash, the credits that pay only a trash (Azimat's paysFor; Bahia Bands' during a run): the
  *    engine's spendCredits pays the ice from the run-only and hosted credits first, then the pool, and the trash from
- *    its own sources first.
+ *    its own sources first. Plus, after the ice, the credits that pay once the run is successful (walk/runCredits.ts
+ *    successCredits: Fencer Fueno before the success; once it is successful, runBudget's availableCredits holds them).
+ *    Before a run the bad publicity fund is not counted (runBudget's named approximation).
  */
 function accessCredits(state: GameState, serverId: string, trash?: CardInstance): { left: number; pool: number } {
   const server = state.corp.servers[serverId];
@@ -1864,7 +1869,7 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
   const budget = runBudget(state, serverId);
   const only = trash ? availableCredits(state, 'runner', { kind: 'trash', card: trash }) - availableCredits(state, 'runner') : 0;
   const pool = state.runner.credits - Math.max(0, spend - Math.max(0, budget - state.runner.credits));
-  return { left: Math.max(0, budget - spend) + only, pool: Math.max(0, pool) };
+  return { left: Math.max(0, budget - spend) + only + successCredits(state, isCentral(serverId)), pool: Math.max(0, pool) };
 }
 
 /**

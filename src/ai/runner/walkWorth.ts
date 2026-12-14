@@ -159,16 +159,20 @@ export function damageMark(state: GameState, cards: number, clicks: number, lost
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
 
 /**
- * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`): the fund with the credits
+ * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`, and the after-success
+ * credits `success`, payers of kind `success` the line did not trash, `gone`): the fund with the credits
  * that vanish as the run ends, and each kept credit's worth in the engine's order (runs.ts BreachPurse.keptRates). A part
  * of the end board's sums no payer holds is kept at the default rate (cardCredits.ts cardTakes).
  */
-function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard): { fund: number; keptRates: number[] } {
-  const left = leftAfter(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth);
-  const kept = e.hosted + e.stealth - Math.min(left.vanishing, e.hosted + e.stealth);
+function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard, gone: ReadonlySet<string>): { fund: number; keptRates: number[]; success: number } {
+  const payers = payersOf(state).filter(p => p.kind !== 'success' || !gone.has(p.card.instanceId));
+  const success = payers.reduce((n, p) => n + (p.kind === 'success' ? p.n : 0), 0);
+  const left = leftAfter(afterEncounter(state), payers, first.hosted - e.hosted, first.stealth - e.stealth);
+  const cards = e.hosted + e.stealth + success;
+  const kept = cards - Math.min(left.vanishing, cards);
   const rates = left.rates.slice(0, kept);
   while (rates.length < kept) rates.push(takeRate(state, { card: null, kept: true }));
-  return { fund: e.fund + (e.hosted + e.stealth - kept), keptRates: rates };
+  return { fund: e.fund + (cards - kept), keptRates: rates, success };
 }
 
 /**
@@ -184,8 +188,10 @@ export function accessPurse(state: GameState): BreachPurse {
   const run = state.activeRun;
   const total = availableCredits(state, 'runner');
   if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
-  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them
-  const payers = payersOf(state).filter(p => p.kind !== 'programs');
+  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them;
+  // the after-success payers are listed only before the success (walk/runCredits.ts successPayers), when the engine's
+  // total holds none of them either
+  const payers = payersOf(state).filter(p => p.kind !== 'programs' && p.kind !== 'success');
   const hosted = payers.reduce((n, p) => n + p.n, 0);
   const fund = run.bonusCredits + (run.badPublicityCredits ?? 0);
   const left = leftAfter(state, payers, 0, 0);
@@ -338,7 +344,10 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
     // R-146: the card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as the purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
-    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
+    // The credits that pay once the run is successful (Fencer Fueno; rules 1.10.4c, 6.9.5a-b) join the purse here,
+    // at the breach, and nowhere in the walk: no ice is met after the success
+    const { success, ...left } = leftPurse(state, first, e, gone);
+    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth + success, clicks: e.clicks, ...left };
     // R-204: an end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
