@@ -31,6 +31,8 @@
  *   together now resolve one at a time (rules 9.2.8d) and the rewritten replays answer an order question as an extra
  *   move, so the every-sixth-move boards are other boards; in report-32, -33 and -34 (no move added) one board each moved,
  *   the parked abilities resolving after the question that used to come first.
+ *   The damage clock's certain hits rewrote it again: 3 of 1,883 boards moved (report-21 boards 17, 24 and 25, by at most
+ *   16%), a Measured Response the Runner surely knows in HQ read as a certain 4 meat on the Corp's next turn.
  *   Support build 2 merged with build 1 rewrote it again: 14 of 1,883 boards moved (report-106 only, by at most 1.5%):
  *   Humanoid Resources' entry reads the owner's trash risk instead of its own 0.9 (value-net ledger class 2), and the
  *   odds re-count's readers price that deck's unseen root cards through it (with the 0.9 back the merge gives build 1's
@@ -148,8 +150,8 @@ function recordedRigValues(): Record<string, number[]> {
 
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
-  // run pace (scripts/odds-recount.ts), then the bare-remote belief
-  // (hiddenPool.ts rootAgendaBelief: bare root cards hold fewer of the agendas, so HQ and R&D hold more)
+  // run pace (scripts/odds-recount.ts), then the bare-remote belief (hiddenPool.ts rootAgendaBelief: bare root cards hold
+  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

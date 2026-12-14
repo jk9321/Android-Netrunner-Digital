@@ -35,13 +35,15 @@ describe('Parhelion subroutine prices', () => {
     const s = newGame(3);
     s.runner.credits = 10;
     const one = asSide('runner', () => knownSubroutineCost(s, PULSE_LOSS))!;
-    installIceForTest(s, PULSE, 'remote1', true);
-    installIceForTest(s, BLOOP, 'remote2', true);
-    installIceForTest(s, BLOOP, 'remote3', false);
-    const two = asSide('runner', () => knownSubroutineCost(s, PULSE_LOSS))!;
+    // A priced board is frozen (RULE-NO-MUTATE-AFTER-LEGALITY): the ice goes on a copy
+    const t = structuredClone(s);
+    installIceForTest(t, PULSE, 'remote1', true);
+    installIceForTest(t, BLOOP, 'remote2', true);
+    installIceForTest(t, BLOOP, 'remote3', false);
+    const two = asSide('runner', () => knownSubroutineCost(t, PULSE_LOSS))!;
     expect(one).toBeGreaterThan(0);
     expect(two).toBeGreaterThan(one);
-    expect(two).toBe(asSide('runner', () => knownSubroutineCost(s, 'The Runner loses 2 [credit].')));
+    expect(two).toBe(asSide('runner', () => knownSubroutineCost(t, 'The Runner loses 2 [credit].')));
   });
 
   it("Pulse's end: a click while the Runner has one on its turn, else the run ends", () => {

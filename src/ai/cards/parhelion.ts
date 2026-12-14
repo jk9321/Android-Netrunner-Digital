@@ -321,6 +321,8 @@ export const PARHELION: Record<string, CardAI> = {
   // Reaper Function
   '33107': {
     synergy: { gives: { damage: 1.5 } },
+    // "When your turn begins, you may trash this asset to do 2 net damage" (5.6.1d)
+    boardDamage: () => [{ damage: 2, clicks: 0 }],
     value: { keep: 1.5 },
     // 2 net damage as a turn begins, the asset trashed
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.8 * damageWorth(state, 2) - cost) }),

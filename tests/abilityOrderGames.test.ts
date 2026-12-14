@@ -44,11 +44,14 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // Learned round 1 part 7: under the Runner's shipped round 1 table seed 8105's game no longer asks the question, so the
   // seed is re-picked (8100-8117 scanned: 8103, 8108 and 8115 ask it; 8115 the shortest game). Zone odds (hiddenPool.ts
   // zoneAgendas): 8115 no longer asks; 8100-8116 scanned again: 8111 and 8114 ask it, 8114 the shorter game (134 moves).
-  // The bare-remote belief (hiddenPool.ts rootAgendaBelief) and support build 2 (Corp assets and upgrades used on board):
-  // 8114 no longer asks; 8100-8117 scanned on the merge of both: 8108 and 8110 ask it, 8108 the shorter game (261 moves)
-  it('seed 8108, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8108, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8108, 'core-fashion-lab', 'core-dashing-mad', false);
+  // The bare-remote belief (hiddenPool.ts rootAgendaBelief): 8114 no longer asks; 8100-8109 scanned: 8100 and 8106 ask it,
+  // 8100 the shorter game (238 moves). Support build 1 (RD1, the support slot): 8100 no longer asks; 8100-8111 scanned:
+  // 8103, 8106 and 8109 ask it, 8103 the shortest game (322 moves). Support build 2 (assets and upgrades used on board)
+  // merged with build 1: 8103 no longer asks; 8100-8117 scanned: 8100, 8101, 8102, 8108 and 8113 ask it, 8102 the
+  // shortest game (205 moves)
+  it('seed 8102, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8102, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8102, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

@@ -4,7 +4,7 @@ import { keepsScore, scoreNowPlan, winNowAction } from '../winNow';
 import { answerPrompt, archivesRuleAnswers, promptAnswers } from '../prompts';
 import { inDecision } from '../handValues';
 import { note, tally, unsunk } from '../diagnostics';
-import { HeldLine, heldLaterStep } from './lines';
+import { HeldLine, heldLaterStep, sameAction } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
@@ -123,8 +123,12 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
-    // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click
-    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep ? moneyPick(view, planned ?? ranked[0]?.action) : null;
+    // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click.
+    // So does a look-ahead pick that is a support play (plan.supportMoneyYield; candidates.ts supportPlay: the order's `effect`):
+    // the look-ahead played it out against the other candidates, the econ plays among them
+    const ownSupport = !!planned && plan().supportSlot && plan().supportMoneyYield && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
+    if (ownSupport && !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep) tally('money', 'supportKept');
+    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep && !ownSupport ? moneyPick(view, planned ?? ranked[0]?.action) : null;
     let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
     if (!lineFirst && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;

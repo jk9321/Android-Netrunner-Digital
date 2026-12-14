@@ -37,7 +37,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { asRezzed, bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -153,22 +153,26 @@ function drawBackBoard(state: GameState, clicks: number): GameState {
  */
 export function damageMark(state: GameState, cards: number, clicks: number, lost = 0): number {
   const n = cards + lost;
-  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost) : 0;
+  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
 }
 /** The question's card-credit payers (cardCredits.ts runPayers), once per board. */
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
 
 /**
- * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`): the fund with the credits
+ * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`, and the after-success
+ * credits `success`, payers of kind `success` the line did not trash, `gone`): the fund with the credits
  * that vanish as the run ends, and each kept credit's worth in the engine's order (runs.ts BreachPurse.keptRates). A part
  * of the end board's sums no payer holds is kept at the default rate (cardCredits.ts cardTakes).
  */
-function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard): { fund: number; keptRates: number[] } {
-  const left = leftAfter(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth);
-  const kept = e.hosted + e.stealth - Math.min(left.vanishing, e.hosted + e.stealth);
+function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard, gone: ReadonlySet<string>): { fund: number; keptRates: number[]; success: number } {
+  const payers = payersOf(state).filter(p => p.kind !== 'success' || !gone.has(p.card.instanceId));
+  const success = payers.reduce((n, p) => n + (p.kind === 'success' ? p.n : 0), 0);
+  const left = leftAfter(afterEncounter(state), payers, first.hosted - e.hosted, first.stealth - e.stealth);
+  const cards = e.hosted + e.stealth + success;
+  const kept = cards - Math.min(left.vanishing, cards);
   const rates = left.rates.slice(0, kept);
   while (rates.length < kept) rates.push(takeRate(state, { card: null, kept: true }));
-  return { fund: e.fund + (e.hosted + e.stealth - kept), keptRates: rates };
+  return { fund: e.fund + (cards - kept), keptRates: rates, success };
 }
 
 /**
@@ -184,8 +188,10 @@ export function accessPurse(state: GameState): BreachPurse {
   const run = state.activeRun;
   const total = availableCredits(state, 'runner');
   if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
-  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them
-  const payers = payersOf(state).filter(p => p.kind !== 'programs');
+  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them;
+  // the after-success payers are listed only before the success (walk/runCredits.ts successPayers), when the engine's
+  // total holds none of them either
+  const payers = payersOf(state).filter(p => p.kind !== 'programs' && p.kind !== 'success');
   const hosted = payers.reduce((n, p) => n + p.n, 0);
   const fund = run.bonusCredits + (run.badPublicityCredits ?? 0);
   const left = leftAfter(state, payers, 0, 0);
@@ -338,7 +344,10 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
     // R-146: the card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as the purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
-    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth, clicks: e.clicks, ...leftPurse(state, first, e) };
+    // The credits that pay once the run is successful (Fencer Fueno; rules 1.10.4c, 6.9.5a-b) join the purse here,
+    // at the breach, and nowhere in the walk: no ice is met after the success
+    const { success, ...left } = leftPurse(state, first, e, gone);
+    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth + success, clicks: e.clicks, ...left };
     // R-204: an end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
@@ -358,7 +367,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   // ice's guessed credits, in one call. R-146: the hosted and stealth credits the line spent are not on
   // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
   const spent = pool0 - e.pool + outside.credits;
-  const money = spent >= 0 ? spendCost(state, spent) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
+  // The spend at the end's grip and clicks left (drawBackBoard, as damageMark reads them): the clock's credit step
+  const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
   const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
@@ -441,7 +451,7 @@ function successRiders(state: GameState, options: RunOptions): number {
 export function rezzedOn(state: GameState, up: string[]): GameState['corp']['servers'] {
   const ids = new Set(up);
   const servers = { ...state.corp.servers };
-  for (const [id, sv] of Object.entries(servers)) if (sv.ice.some(c => ids.has(c.instanceId))) servers[id] = { ...sv, ice: sv.ice.map(c => (ids.has(c.instanceId) ? { ...c, isRezzed: true, runnerKnows: true } : c)) };
+  for (const [id, sv] of Object.entries(servers)) if (sv.ice.some(c => ids.has(c.instanceId))) servers[id] = { ...sv, ice: sv.ice.map(c => (ids.has(c.instanceId) ? { ...asRezzed(state, c), runnerKnows: true } : c)) };
   return servers;
 }
 

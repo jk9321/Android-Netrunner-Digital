@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
-import { accessTrap, iceCreditNeed, isTrap } from '../runs';
+import { accessTrap, asRezzed, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { deckCount, rezzedWorth, runTimed } from '../effectValues';
@@ -53,7 +53,7 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   const at = stakeServer(run);
   // R5: Archives ice with no agenda there and no Runner Archives card is not rezzed
   if (at === 'archives' && !archivesWantsIce(state)) return 'pass';
-  const up = { ...ice, isRezzed: true };
+  const up = asRezzed(state, ice);
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
   // The run bypasses this ice once rezzed (runBypassed; rezReading's walk, no unrezzed ice further in): its subroutines
   // never resolve (6.5.8a-b, 6.9.2b). Ice with a rez effect (Ping's tag) or a bypass the walk pays for (F155) goes to modelRez

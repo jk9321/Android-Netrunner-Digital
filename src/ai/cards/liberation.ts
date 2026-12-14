@@ -2,7 +2,7 @@ import { cardDef, GameState, getCardScript } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES } from '../valueModel';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
@@ -439,8 +439,9 @@ export const LIBERATION: Record<string, CardAI> = {
   '34062': { synergy: { gives: { draw: 0.5, operations: 0.5 }, when: ['threat'] } },
   // Angelique Garza Correa
   '34063': {
-    // Its HQ ability (1 meat) is the Corp's; the 2 is on access
-    corpTurnDamage: 1,
+    // Its HQ ability (1 meat, "Threat 3": active at threat level 3 or more, 1.17.1a, the most it can reach: threatReach)
+    // is the Corp's; the 2 is on access
+    corpTurnDamage: state => (threatReach(state) >= 3 ? 1 : 0),
     synergy: { gives: { damage: 1 }, when: ['threat'] },
     value: { keep: 1, upgrade: [1, 1] },
     // A trap: pay 2 on access for meat damage. Her worth is that threat on a later access, read at the grip the Runner

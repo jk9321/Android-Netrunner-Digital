@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef } from '../core';
 import { evaluate } from './evaluate';
 import { answerPrompt, simulate } from './prompts';
-import { BLOCK, bypassesAhead, iceCost, iceCreditNeed, rezzableAside } from './runs';
+import { BLOCK, asRezzed, bypassesAhead, iceCost, iceCreditNeed, rezzableAside } from './runs';
 import { rezCost } from '../core/engine/cardEffects';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
@@ -87,7 +87,7 @@ function restOfRun(state: GameState, position: number): number {
     const pass = restOfRun(state, position - 1);
     const cost = rezCost(state, ice);
     if (cost > state.corp.credits || !rezzableAside(state, ice)) return pass;
-    const rezzed = { ...ice, isRezzed: true };
+    const rezzed = asRezzed(state, ice);
     const after: GameState = {
       ...state,
       corp: { ...state.corp, credits: state.corp.credits - cost, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map((c, i) => (i === position ? rezzed : c)) } } },
@@ -313,7 +313,7 @@ function rezEnd(B: GameState, server: string, l: Extract<RezLine, { line: LineSt
       heap: [...B.runner.heap, ...B.runner.grip.slice(B.runner.grip.length - lost), ...rig.filter(c => gone.has(c.instanceId))],
       rig: { ...B.runner.rig, programs: keep(B.runner.rig.programs), hardware: keep(B.runner.rig.hardware), resources: keep(B.runner.rig.resources) },
     },
-    corp: { ...B.corp, credits: E.corp, servers: { ...B.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (up.has(c.instanceId) ? { ...c, isRezzed: true } : c)) } } },
+    corp: { ...B.corp, credits: E.corp, servers: { ...B.corp.servers, [server]: { ...sv, ice: sv.ice.map(c => (up.has(c.instanceId) ? asRezzed(B, c) : c)) } } },
   };
 }
 

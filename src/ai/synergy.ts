@@ -111,6 +111,12 @@ export const tuning = {
      */
     rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true },
     /**
+     * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
+     * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
+     * Petty Cash). Temporary (RULE-NUMBERS-SWITCHES): the combined batch keeps or deletes it. Off: Q6 as before. Corp only.
+     */
+    supportMoneyYield: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
@@ -146,9 +152,9 @@ export const tuning = {
      * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
      * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
      *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
-     *              deletion arm. OFF since build 1 (Jeff 12-14: support counts 61 -> 69 Corp wins, x0.91 Corp time, no more
-     *              broke or stuck turns); the combined batch can turn it back on (plan_off=+corpDebts.moneyStep); kept
-     *              off there, the code is deleted (RULE-REPLACE-DONT-STACK)
+     *              deletion arm. ON: on the re-counted odds (hiddenPool.ts) the look-ahead alone leaves the econ operations
+     *              in HQ and the Corp goes broke (support-gate count, 161 deals: off 54 Corp wins, on 66, all build
+     *              switches off 68)
      *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
      *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
      *              trashes lost)
@@ -163,7 +169,7 @@ export const tuning = {
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands
      */
-    corpDebts: { moneyStep: false, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
+    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
   },
 };
 

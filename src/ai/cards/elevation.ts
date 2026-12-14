@@ -7,7 +7,7 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
@@ -647,7 +647,14 @@ export const ELEVATION: Record<string, CardAI> = {
   // Key Performance Indicators: 1 in one of its modes
   '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
-  '35078': { synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] } },
+  // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
+  // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
+  // approximation); the Runner stops it by paying 8 (unlessPays, effectValues.ts certainHit)
+  '35078': {
+    synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },
+    corpTurnDamage: state => (threatReach(state) >= 4 && (state.activePlayer === 'runner' || state.runnerLastTurnRuns.some(r => r.successful)) ? 4 : 0),
+    unlessPays: 8,
+  },
   // Flyswatter
   // "When you rez this ice during a run against this server, purge virus counters"
   '35079': { synergy: { gives: { ice: 1 } }, rezEffect: true, holdFacts: { rezDuringRun: { purgeVirus: true } } },

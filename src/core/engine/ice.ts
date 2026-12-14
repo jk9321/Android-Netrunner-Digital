@@ -7,7 +7,8 @@ import { BreakerScript, IceScript, IceSubtype, Subroutine } from '../scripts/typ
 import { addLog } from './log';
 import { endRun } from './runEnd';
 import { eachActiveCard, fireTrigger } from './triggers';
-import { findCardAnywhere, iceAtPosition } from './helpers';
+import { findCardAnywhere, findInstalledCorpCard, iceAtPosition } from './helpers';
+import { newRunState } from './actions/run';
 import { bumpRunFlag, cannotBreakKey, clearRunFlag, EncounterFlag, encounterFlag, encounterGainedSubtypes, RunFlag, runFlagOf, turnStrengthKey } from './flags';
 import { dealDamage } from './damage';
 import { activeIceScript, iceHushed } from './lostAbilities';
@@ -102,8 +103,12 @@ export function onlyIcebreakersBlocker(state: GameState): string | null {
  * breakRestriction allows of that encounter, the indices already broken left out. The encounter with this ice under way
  * is asked as it stands; else an encounter that begins now with nothing broken (rules 6.9.3: each encounter is new), so a
  * run flag set as the ice was rezzed (Unsmiling Tsarevna's: "during each encounter with this ice for the remainder of that
- * run") reads ahead of the encounter, and an encounter's own flag (Anvil's, set as it is encountered) does not.
- * breakRestriction answers only inside an encounter; the AI reads this ahead of one (its break plans, rules 1.2.2).
+ * run") reads ahead of the encounter, and an encounter's own flag (Anvil's, set as it is encountered) does not. With no
+ * run under way, a run just initiated on the ice's server (newRunState) with that fresh encounter: the printed "during each
+ * encounter" limits hold for every encounter, the first included (6.9.3a, 9.8.4a; Afshar on HQ, Akhet at 3 counters,
+ * Hammer), and a run's own flags are none yet. An ice on no server: every subroutine.
+ * breakRestriction answers only inside an encounter; the AI reads this ahead of one (its break plans, rules 1.2.2). The
+ * run and encounter asked on are an overlay on a copy of the state: the state is never written.
  */
 export function breakableTogether(state: GameState, ice: CardInstance, breaker: CardInstance | null, candidates?: number[]): number[] {
   if (breakBlocker(state, ice, breaker)) return [];
@@ -112,10 +117,13 @@ export function breakableTogether(state: GameState, ice: CardInstance, breaker: 
   const subs = live ? run!.encounter!.broken.length : iceSubroutines(state, ice).length;
   const list = candidates ?? Array.from({ length: subs }, (_, i) => i);
   const restrict = activeIceScript(state, ice)?.breakRestriction;
-  if (!run || !restrict) return live ? list.filter(i => !run!.encounter!.broken[i]) : list;
+  if (!restrict) return live ? list.filter(i => !run!.encounter!.broken[i]) : list;
+  const server = run ? null : findInstalledCorpCard(state, ice.instanceId)?.server.id;
+  if (!run && !server) return list;
+  const base = run ?? newRunState(server!);
   const asked: GameState = live
     ? state
-    : { ...state, activeRun: { ...run, encounter: { iceId: ice.instanceId, broken: Array.from({ length: subs }, () => false), boosts: {}, resolvingIndex: null, iceStrengthModifier: 0 } } };
+    : { ...state, activeRun: { ...base, encounter: { iceId: ice.instanceId, broken: Array.from({ length: subs }, () => false), boosts: {}, resolvingIndex: null, iceStrengthModifier: 0 } } };
   const broken = asked.activeRun!.encounter!.broken;
   const chosen: number[] = [];
   for (const i of list) if (!broken[i] && !restrict(asked, ice, breaker, [...chosen, i])) chosen.push(i);
