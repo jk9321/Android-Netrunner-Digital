@@ -717,6 +717,10 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const x = scored[at];
       if (!outOfPick.has(at) && (!best || x.value > best.value)) best = { action: x.action, value: x.value, line: x.line };
     }
+    // Measurement (build 1): the support slot's line valued above the pick but left out of the pickable lines (topBudget:
+    // its one sample was not among the top k first samples)
+    const supportAt = intake ? scored.findIndex(x => [...intake.slots].some(([c, slot]) => slot === 'support' && c.action === x.action)) : -1;
+    if (supportAt >= 0 && outOfPick.has(supportAt) && best && scored[supportAt].value > best.value) tally('planner', 'supportOutOfPick');
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
