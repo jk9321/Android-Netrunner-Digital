@@ -38,13 +38,15 @@ describe('an agenda in HQ that would win the Runner the game (plan.lethalHq, bug
   // Stage D item 4 (2026-11-17, counted, not built; netrunner-ai/stage-d/item4-game-end/design-answer.md sections 7 and 8):
   // neither ordering a game-ending access first nor pricing a near loss moves this board. The reply's Runner never runs HQ
   // here (found-list row 44) and plays with its planner off (row 36), and the count says the third ice does not hold HQ
-  // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the Runner rework
-  it.fails('gets HQ another layer of ice, and no HQ ice is trashed (Normal and Hard)', () => {
+  // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the re-counted run pace (HQ 37% of
+  // runs, 1.33 runs a turn), as its twin in tests/stageDPins.test.ts: both arms now ice HQ (Palisade, then the
+  // Clearinghouse advances and Hansei without trashing HQ ice)
+  it('gets HQ another layer of ice, and no HQ ice is trashed (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
       const s = playTurn(turn13(), agent);
       // plan.plannerSearch (item 4): Normal may lay a fourth layer (plannerBuild tries the ice on a central the threat runs); at least one more is the point
       expect(hqIce(s)).toBeGreaterThanOrEqual(3);
       expect(s.corp.servers.hq.ice.filter(c => c.isRezzed).map(c => c.cardCode).sort()).toEqual(['30046', '30074']) // Diviner, Whitespace;
     }
-  }, 170_000); // 170 s: twice the slowest of the last five beta CI runs (85 s, run 43508803367; audit Step 0d)
+  }, 320_000); // 320 s: twice the slowest CI body (159 s, run 49361871056); at 170 s a slow runner timed out
 });

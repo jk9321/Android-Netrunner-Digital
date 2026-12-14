@@ -4,6 +4,7 @@ import { cardRate } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
+import { knownIncome } from '../nextTurnMoney';
 import { CardAI, TagUse } from './types';
 
 /**
@@ -264,6 +265,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Bladderwort: 1 credit as a turn begins, then 1 net damage at 4 credits or less
   '33041': {
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
+    // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp's credits with its known turn-begin income
+    boardDamage: state => (state.corp.credits + knownIncome(state) <= 4 ? [{ damage: 1, clicks: 0 }] : []),
     // Hostile, but nothing happens on access: not a trap (runs.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },

@@ -13,9 +13,9 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
@@ -208,7 +208,7 @@ const numeric = (n: number | string): n is number => typeof n === 'number';
 const corpSide = (f: SubFacts, texts: Set<string>) => bare(f) && f.does.every(e => e.kind === 'corpSide') && texts.has(first(f, 'corpSide').text);
 const endRunIf = (f: SubFacts, kind: SubCondition['kind']) => plain(f, 'endRun') && first(f, 'endRun').if?.kind === kind;
 const condOf = <K extends SubCondition['kind']>(sel: SubSelection) => first(sel.facts, 'endRun').if as Extract<SubCondition, { kind: K }>;
-const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state)));
+const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state), undefined, true));
 const innerPrice = (state: GameState, sel: SubSelection) => (sel.inner ? sel.inner.row.price(state, sel.inner) : undefined);
 const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.inner.row.blocks(state, sel.inner);
 /** "If this ice is a ..." is not read (kept: tracker R-126, Lycian Multi-Munition). */
@@ -275,7 +275,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   gainGives: {
     for: ['Gain 2 [credit]. The Runner gains 1 [credit].'],
     fits: f => plain(f, 'corpGainsCredits', 'runnerGainsCredits') && numeric(nOf(f, 'corpGainsCredits')),
-    price: (state, sel) => Math.max(0, P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number) - creditCost(state, first(sel.facts, 'runnerGainsCredits').n)),
+    price: (state, sel) => Math.max(0, P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number) - gainWorth(state, first(sel.facts, 'runnerGainsCredits').n)),
     blocks: never,
   },
   // Loot Box: a card from the Runner's stack to its grip, the Corp gaining its cost, the ice trashed: about even, priced 0
@@ -323,7 +323,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     price: state => {
       const x = state.runner.tags;
       if (x === 0) return 0;
-      return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state)) + tagCost(state) * x;
+      return x > state.runner.grip.length ? BLOCK : damageWorth(state, x, ownRun(state), undefined, true) + tagCost(state) * x;
     },
     blocks: state => state.runner.tags > 0 && lethal(state, state.runner.tags),
   },
@@ -342,7 +342,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
     price: (state, sel) => {
       const n = nOf(sel.facts, 'damage') as number;
-      return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n);
+      return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n, false, undefined, true);
     },
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
@@ -394,7 +394,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   },
   // Engram Flush: the grip revealed, and the Corp may trash 1 revealed card of the type it chose as the ice was encountered:
   // at most a card, priced as 1 card's damage (a reveal never flatlines: never a block)
-  revealGrip: { for: ['Reveal the grip.'], fits: f => plain(f, 'revealGrip'), price: state => (state.runner.grip.length > 0 ? damageWorth(state, 1, ownRun(state)) : 0), blocks: never },
+  revealGrip: { for: ['Reveal the grip.'], fits: f => plain(f, 'revealGrip'), price: state => (state.runner.grip.length > 0 ? damageWorth(state, 1, ownRun(state), undefined, true) : 0), blocks: never },
   // Akhet: a credit and an advancement counter on an installed card (gain1's and install's prices)
   gainAdvance: {
     for: ['Gain 1 [credit]. Place 1 advancement counter on an installed card.'],
@@ -684,20 +684,38 @@ export function subroutineFacts(label: string): SubFacts {
 
 /**
  * Worth to the Runner of spending `credits` now, on the credit slide its
- * board score uses.
+ * board score uses, and the step the spend takes on the damage clock when a certain hit can be paid off (Measured
+ * Response's 8: credits are then life). `grip`: the grip the Runner holds when the spend is done (the walk's end
+ * grip), so the walk's damage step (damageWorth, at the question's credits) and this credit step add up to the clock's
+ * whole move. A gain is priced on the board after it (creditCost on the shifted board, as walkWorth's payoff).
  */
-export function creditCost(state: GameState, credits: number): number {
+export function creditCost(state: GameState, credits: number, grip = state.runner.grip.length): number {
   if (credits <= 0) return 0;
   const have = state.runner.credits;
   const need = creditNeed(state, 'runner');
-  return creditSlide(have, need) - creditSlide(have - credits, need);
+  return creditSlide(have, need) - creditSlide(have - credits, need) + creditClock(state, have - credits, have, grip);
 }
+
+/**
+ * The damage clock's step between two credit counts (the V18 owner flatlineOdds read at both, as damageWorth reads it
+ * across the grip: corpTurn off, lifeGrip without draws, the clicks left as credits for the pay-off), computed only when
+ * a certain hit on the board can be paid off (payableHit); 0 on every other board.
+ */
+function creditClock(state: GameState, from: number, to: number, grip: number): number {
+  if (!payableHit(state)) return 0;
+  const back = drawBackClicks(state);
+  const g = lifeGrip(state, grip, false);
+  return flatlineWorth(state) * (flatlineOdds(state, g, false, { credits: from + back }) - flatlineOdds(state, g, false, { credits: to + back }));
+}
+
+/** Worth to the Runner of gaining `credits`: creditCost on the board after the gain (the slide and the clock read upward). */
+const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
 
 /** traceMatch (walk/traversal.ts) on this board: the Corp's credits and the Runner's link now. */
 export const traceNeed = (state: GameState, base: number): number => traceMatch(base, availableCredits(state, 'corp'), linkValue(state));
 
 /** Credits spent on a run, in the run prices' units (the credit slide). */
-export const spendCost = (state: GameState, credits: number): number => creditCost(state, credits);
+export const spendCost = (state: GameState, credits: number, grip?: number): number => creditCost(state, credits, grip);
 
 /** A click spent on a run, in the run prices' units. */
 export const runClick = (state?: GameState): number => (state ? clickPrice(state, 'runner', 'runner') : clickRate());
@@ -1033,7 +1051,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const discards = perCard ? boosts : 0;
     if (uses > counters(breaker, byCounter.kind) || discards > (view.gripCards ?? state.runner.grip.length)) return plans;
     // Counters and discards (or the script's boost credits)
-    const plan = valueOnRead({ breaker, credits: perCard ? 0 : boostCredits(state, breaker, boosts), boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (discards > 0 ? damageWorth(state, discards, discardDrawBack(state)) : 0));
+    const plan = valueOnRead({ breaker, credits: perCard ? 0 : boostCredits(state, breaker, boosts), boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (discards > 0 ? damageWorth(state, discards, discardDrawBack(state), undefined, true) : 0));
     plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: discards } });
     return plans;
   }
@@ -1162,7 +1180,7 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
     });
   });
   if (damages.length === 0) return 0;
-  return damages.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false) : 0), 0) / damages.length;
+  return damages.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, undefined, true) : 0), 0) / damages.length;
 }
 
 /** Estimated cost to get past one piece of ice, as the Runner sees it: icePrice's credits and value together. */
@@ -1570,7 +1588,7 @@ export function trapHit(state: GameState, advancements: number, grip: number, pu
 function trapCost(state: GameState, code: string, advancements: number, zone: AccessZone, grip: number, purse?: BreachPurse): number {
   const hit = accessHit(state, code, advancements, zone);
   if (hit.damage === 0 && hit.tags === 0 && hit.credits === 0) return 0;
-  const damage = hit.damage > 0 ? damageWorth(state, hit.damage, false, grip) : 0;
+  const damage = hit.damage > 0 ? damageWorth(state, hit.damage, false, grip, true) : 0;
   if (hit.damage > grip) return damage;
   const tags = hit.tags > 0 ? hit.tags * (purse ? accessTag(state, purse, purse.pool) : tagCost(state)) : 0;
   const credits = hit.credits > 0 ? (purse ? creditCost(spentBoard(state, purse), Math.min(hit.credits, purse.pool)) : creditCost(state, Math.min(hit.credits, state.runner.credits))) : 0;
@@ -2072,7 +2090,7 @@ const spendOn = (purse: BreachPurse, spend: { clicks: number; credits: number })
 export function stealHit(state: GameState, serverId: string, agenda: CardInstance, grip: number, purse?: BreachPurse, at: StealAt = {}, cost0?: ReturnType<typeof stealCost>): StealHit {
   const own = agenda.cardCode ? stealDamage(agenda.cardCode, state) : 0;
   const tolls = freshStealTolls(state, at.tolled);
-  if (!tolls.length) return own > 0 ? { price: damageWorth(state, own, false, grip), damage: own } : NO_STEAL_HIT;
+  if (!tolls.length) return own > 0 ? { price: damageWorth(state, own, false, grip, true), damage: own } : NO_STEAL_HIT;
   fire('toll');
   const cost = cost0 ?? stealCost(state, agenda);
   let n = own;
@@ -2275,7 +2293,7 @@ const tollDamage = (t: { card: CardInstance; toll: AccessToll }): number =>
  * grip, rule 10.4.4), each core damage's hand slot (coreDamageWorth), each tag at `tag`.
  */
 function hurtPrice(state: GameState, n: number, core: number, tags: number, grip: number, tag: () => number): number {
-  return (n > 0 ? damageWorth(state, n, false, grip) : 0) + (core > 0 ? core * coreDamageWorth(state) : 0) + (tags > 0 ? tags * tag() : 0);
+  return (n > 0 ? damageWorth(state, n, false, grip, true) : 0) + (core > 0 ? core * coreDamageWorth(state) : 0) + (tags > 0 ? tags * tag() : 0);
 }
 
 /** R-247: what a trash does to the Runner: its price and the first-each-turn tolls it uses (a breach's `tolled`). */
@@ -2521,7 +2539,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId)));
       // On the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
-      value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip) + bangun.tags * tag : 0);
+      value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip, true) + bangun.tags * tag : 0);
       continue;
     }
     // Seen by the engine's mark too (hiddenFromRunner: runnerKnows, set on access), as the one hidden-card

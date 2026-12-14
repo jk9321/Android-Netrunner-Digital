@@ -61,6 +61,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'effectValues:NO_HIT': STATIC,
   'effectValues:threats': 'NONE: damage a Corp could deal (card text and the hidden pool: facts); its audit (threatsAudit) runs in proof 3',
   'effectValues:threatsAudit': STATS,
+  'effectValues:certainUses': 'NONE: the certain hits on a board (card text, public counters and the HQ cards the Runner surely knows: facts)',
   'evaluate:ICE_TYPES': STATIC,
   'evaluate:evalCalls': STATS,
   'handValues:deckAverage': FRAME,
