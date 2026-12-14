@@ -16,7 +16,7 @@
  *    and for upgrades whether an agenda shared their server at any point while installed.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, getLegalActions } from '../../src/core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, findCardAnywhere, getLegalActions } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
@@ -199,7 +199,7 @@ for (let i = 0; i < deals.length; i++) {
     crashed = String(e).slice(0, 300);
   }
   for (const [id, had] of upgradeWithAgenda) {
-    const c = findInstalled(gr.state, id) ?? [...gr.state.corp.archives, ...gr.state.corp.hq, ...gr.state.corp.rd].find(x => x.instanceId === id);
+    const c = findCardAnywhere(gr.state, id);
     if (had && c) board(cardDef(c).title).withAgenda++;
   }
   const rec = { ...deal, winner: gr.state.winner, turns: gr.state.turnNumber, crashed, corpMs: Math.round(corpMs), corpSteps, lookaheads, planner: { ...tallies }, rows, boards };
