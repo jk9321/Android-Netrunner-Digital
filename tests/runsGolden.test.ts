@@ -31,6 +31,7 @@ const FAULT_CODES: Record<string, string> = {
   '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
   '34117': 'R-290: Piranhas, "more cards in HQ than in the grip" read after its draw and its net damage (issue #96)',
   '34126': 'PF3 B: Hammer, "only 1 of its printed subroutines broken except with killers" read before the run begins (6.9.3a, 9.8.4a)',
+  '34110': 'PF3 A: Cloud Eater, "Give the Runner 2 tags." priced as 2 tags (the tags row read 1)',
 };
 
 describe('run prices: golden table', () => {

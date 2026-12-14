@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, findCardAnywhere, type GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
 import '../src/ai';
-import { asRezzed, breakPlans, breakRoom, knownSubroutineCost } from '../src/ai/runs';
+import { asRezzed, breakPlans, breakRoom, knownSubroutineCost, plannedSubroutines, subroutineRowsFor, tagCost, trashedCardCost } from '../src/ai/runs';
 import { walkIce, walkStart } from '../src/ai/corp/hold';
 import { iceStrength } from '../src/core/engine/ice';
 import { labelPrice } from '../src/ai/runner/walkWorth';
@@ -26,6 +26,8 @@ const MAYFLY = '30032';
 const LOGJAM = '34127'; // strength 0, +1 per counter; as it is rezzed, 1 counter plus 1 per card type faceup in Archives
 const HEDGE_FUND = '30075';
 const NICO = '30037';
+const COLOSSUS = '26124'; // sentry, +1 strength a counter; at 3+ its subroutines give 2 tags, trash a program and a resource
+const DAILY_CASTS = '26094';
 
 const honest = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', f));
 
@@ -165,5 +167,61 @@ describe('PF3 C: an unrezzed ice read as it will be once rezzed (asRezzed), Logj
     const u = newGame();
     const afshar = installIceForTest(u, AFSHAR, 'hq', false);
     expect(asRezzed(u, findCardAnywhere(u, afshar)!).advancementCounters).toBe(0);
+  });
+});
+
+describe('PF3 A: Colossus read at its counters (uprisingCorp pins the engine: at 3, 2 tags, a program and a resource trashed)', () => {
+  /** HQ behind a rezzed Colossus with `counters`; the Runner with Cleaver (no killer), Daily Casts and 5 credits; HQ one known agenda. */
+  function colossusBoard(counters: number): GameState {
+    const s = newGame(1);
+    startRunnerTurn(s);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    s.runner.memoryUnitsUsed = 0;
+    installIceForTest(s, COLOSSUS, 'hq');
+    s.corp.servers.hq.ice[0].advancementCounters = counters;
+    installProgramForTest(s, CLEAVER);
+    s.runner.rig.resources.push(createCardInstance(s, DAILY_CASTS));
+    s.runner.credits = 5;
+    s.corp.credits = 10;
+    s.corp.rd.push(...s.corp.hq.splice(0));
+    const card = createCardInstance(s, HEADLINE);
+    s.corp.hq.push(card);
+    revealInHand(s, 'corp', [card]);
+    return s;
+  }
+
+  it('at 3 the subroutines are read as the engine resolves them and priced so: 2 tags, a program and a resource', () => {
+    const s = colossusBoard(3);
+    const labels = plannedSubroutines(s, s.corp.servers.hq.ice[0]).map(x => x.label);
+    expect(labels).toEqual(['Give the Runner 2 tags.', 'Trash 1 installed program. Trash 1 installed resource.']);
+    honest(() => {
+      expect(knownSubroutineCost(s, labels[0])).toBe(tagCost(s, 2));
+      expect(knownSubroutineCost(s, labels[1])).toBe(2 * trashedCardCost(s));
+    });
+    // The Runner's line lets both fire (no killer): its end board carries 2 tags and both rig cards lost
+    const a = honest(() => runLine(s, 'hq'));
+    expect(a.line.filter(x => x.kind === 'corp')).toHaveLength(2);
+    expect(a.end).toMatchObject({ tags: 2 });
+    expect(a.end!.gone).toHaveLength(2);
+  });
+
+  it('at 2 the printed subroutines and their prices are unchanged: 1 tag, a program', () => {
+    const s = colossusBoard(2);
+    const labels = plannedSubroutines(s, s.corp.servers.hq.ice[0]).map(x => x.label);
+    expect(labels[0]).toBe('Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).');
+    honest(() => {
+      expect(knownSubroutineCost(s, labels[0])).toBe(tagCost(s));
+      expect(knownSubroutineCost(s, labels[1])).toBe(trashedCardCost(s));
+    });
+    const a = honest(() => runLine(s, 'hq'));
+    expect(a.end).toMatchObject({ tags: 1 });
+    expect(a.end!.gone).toHaveLength(1);
+  });
+
+  it('the widened trash row takes only labels whose every effect is a known-zone trash (a trash and a gain keeps its row)', () => {
+    const row = (label: string) => subroutineRowsFor(label).find(r => r.selected)?.id;
+    expect(row('Trash 1 installed program. Trash 1 installed resource.')).toBe('trashType');
+    expect(row('Trash 1 installed Runner card. Gain 3 [credit].')).not.toBe('trashType');
+    expect(row('Trash 1 installed program or end the run.')).not.toBe('trashType');
   });
 });

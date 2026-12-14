@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
-import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
+import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, grantedBefore, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
 import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf } from '../core/engine/flags';
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
@@ -42,7 +42,7 @@ export const BLOCK = Infinity;
  * this the Runner chose the run and its price against the printed subroutines alone.
  */
 export function plannedSubroutines(state: GameState, ice: CardInstance): Subroutine[] {
-  const subs = iceSubroutines(state, ice);
+  const subs = atCounters(state, ice, iceSubroutines(state, ice));
   if (!ice.isRezzed) return subs;
   const gains = CARDS[ice.cardCode]?.gainsOnEncounter?.(state, ice) ?? [];
   const all = gains.length ? [...subs, ...gains] : subs;
@@ -51,6 +51,16 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   const enc = state.activeRun?.encounter;
   const met = enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
   return runFactsOf(ice.cardCode)?.damageByGripType ? typedDamage(met, gripTypeMost(state)) : met;
+}
+/**
+ * The printed subroutines as the ice's hosted advancement counters make them (CardAI subroutinesAtCounters: Colossus at 3),
+ * on the printed range only (grantedBefore: subroutines granted or gained before the printed ones keep their own text).
+ */
+function atCounters(state: GameState, ice: CardInstance, subs: Subroutine[]): Subroutine[] {
+  const at = CARDS[ice.cardCode]?.subroutinesAtCounters;
+  if (!at || ice.advancementCounters < at.atLeast) return subs;
+  const first = grantedBefore(state, ice);
+  return subs.map((sub, i) => (i >= first && i - first < at.labels.length ? { ...sub, label: at.labels[i - first] } : sub));
 }
 /**
  * This ice as it will be once rezzed: the one place an unrezzed ice is read as rezzed (the Corp's rez and its ice worth,
@@ -371,7 +381,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
   gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => P(K.subGainPerTag) * state.runner.tags, blocks: never }, // Capacitor: Corp credits
-  tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.', 'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: state => tagCost(state), blocks: never },
+  tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.', 'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: (state, sel) => tagCost(state, nOf(sel.facts, 'tags') as number), blocks: never },
   tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
   trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
   // Týr: the trashed card and the Corp's credits (gainN's price a credit)
@@ -406,9 +416,11 @@ const SUB_ROWS: Record<string, SubRow> = {
   trashSelf: { for: ['Trash this ice.'], fits: f => plain(f, 'trashThisIce'), price: () => 0, blocks: never },
   // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type
   trashType: {
-    for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.'],
-    fits: f => iceWhen(f) && f.does.length === 1 && f.does[0].kind === 'trashInstalled' && !!TRASH_ZONE[f.does[0].what],
-    price: (state, sel) => (state.runner.rig[TRASH_ZONE[first(sel.facts, 'trashInstalled').what]!].length > 0 ? trashedCardCost(state) : install()),
+    for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.', 'Trash 1 installed program. Trash 1 installed resource.'],
+    // Every effect a trash of a known zone (Colossus at 3: a program and a resource), each priced as one: a card lost
+    // when the zone has one, else install()'s price
+    fits: f => iceWhen(f) && f.does.length > 0 && f.does.every(e => e.kind === 'trashInstalled' && !!TRASH_ZONE[e.what]),
+    price: (state, sel) => sel.facts.does.reduce((n, e) => n + (state.runner.rig[TRASH_ZONE[(e as Effect<'trashInstalled'>).what]!].length > 0 ? trashedCardCost(state) : install()), 0),
     blocks: never,
   },
   draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: () => 0.8, blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two of draw's cards, rough (new-set rule)
@@ -689,13 +701,13 @@ export const spendCost = (state: GameState, credits: number): number => creditCo
 /** A click spent on a run, in the run prices' units. */
 export const runClick = (state?: GameState): number => (state ? clickPrice(state, 'runner', 'runner') : clickRate());
 
-/** A tag taken (Jeff's rule): the cheaper of clearing it (a click and 2 credits) and what it costs to keep it. */
-export function tagCost(state: GameState): number {
+/** A tag taken (Jeff's rule): the cheaper of clearing it (a click and 2 credits) and what it costs to keep it; `n` tags given at once (the owner's difference for n). */
+export function tagCost(state: GameState, n = 1): number {
   // A run still to start takes its click first (what's left to clear the tag with)
   const s = !state.activeRun ? { ...state, runner: { ...state.runner, clicks: state.runner.clicks - 1 } } : state;
   // The clock's loss is kept on the original board (keyed with the copy's clicks), so a copy per call costs no re-pricing
   const home = s === state ? undefined : state;
-  return tagTaken(s, home); // both priced as given (plan.tagTrashNow)
+  return tagTaken(s, home, n); // both priced as given (plan.tagTrashNow)
 }
 
 /** One installed Runner card trashed by a subroutine: its install cost and the time to replace it, at most 8 (read by trashedCardCost and cheapestRigCard). */
