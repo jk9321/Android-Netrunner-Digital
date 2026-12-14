@@ -310,3 +310,7 @@ Jeff 2026-12-12, after a week that tuned the one-turn look-ahead and then traine
 ## RULE-PER-CARD-DATA (live in `docs/ai/core.md`)
 
 Jeff 2026-12-14 17:49-17:57Z, after support builds 1 and 2 found classes of cards by matching card text ("gain [click]", "may move this upgrade") instead of marking the existing CardAI facts, and the review passed it: facts are named in the rule and card-text matches join the review skill's layer check. The older stripped_text reads in src/ai outside cards/ wait for the post-level-up code-health sweep (tracker F261).
+
+## RULE-POINT-AT-FILES (live in `docs/ai/core.md`)
+
+Jeff 2026-12-14 18:18Z, after an hour of overstated claims (a ranking by copy counts, a leaf said to ignore HQ risk where the in-run stop prices it): claims about AI behaviour cite code and say checked vs inferred; rankings name their measure.
