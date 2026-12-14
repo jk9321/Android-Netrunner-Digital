@@ -25,7 +25,9 @@ const dep = deck => (DEPENDS.includes(deck) ? 0 : PARTLY.includes(deck) ? 1 : 2)
 const DEP = ['depends', 'partly', 'extras'];
 // The pipeline step that took a decision where the card was legal (count.ts; corp/core.ts tookClick): memory = a click
 // that followed an earlier click's plan with no search
-const WHO = ['lookahead', 'memory', 'lineStep', 'linePick', 'heldLater', 'money', 'scoreNow', 'winNow', 'order'];
+const WHO = ['lookahead', 'memory', 'memory:rule', 'memory:rule+slot', 'memory:line', 'memory:line+slot', 'lineStep', 'linePick', 'heldLater', 'money', 'scoreNow', 'winNow', 'order'];
+// 'memory' sums every plan-memory step (count.ts tags them memory:<from in the remembered line>[+slot: the order marked a support play there])
+const byOf = (by, w) => (w === 'memory' ? Object.entries(by ?? {}).reduce((n, [k, v]) => n + (k.startsWith('memory') ? v : 0), 0) : (by?.[w] ?? 0));
 
 const sumRows = (recs, cls) => {
   const out = {};
@@ -78,11 +80,11 @@ for (let d = 0; d < 3; d++) {
   for (const c of cards) {
     const b = B[c] ?? {}, a = A[c] ?? {};
     console.log(`${c.replace('|', ' ').slice(0, 37).padEnd(38)}${cell(b.turns, a.turns)}${cell(b.legal, a.legal)}${`${pct(b.behind, b.legal)} -> ${pct(a.behind, a.legal)}`.padEnd(13)}${`${pct(b.offered, b.legal)} -> ${pct(a.offered, a.legal)}`.padEnd(13)}${cell(b.played, a.played)}${pct(b.played, b.turns)} -> ${pct(a.played, a.turns)}`);
-    if (args.BY) console.log(`${''.padEnd(6)}who took the click: ${WHO.map(w => `${w} ${b.by?.[w] ?? 0}->${a.by?.[w] ?? 0}`).join(', ')}`);
+    if (args.BY) console.log(`${''.padEnd(6)}who took the click: ${WHO.map(w => `${w} ${byOf(b.by, w)}->${byOf(a.by, w)}`).join(', ')}`);
   }
 }
 // Who took the click, over every support-legal decision in the table (BY=1 prints it per card)
-const whoAll = rows => WHO.map(w => Object.values(rows).reduce((n, r) => n + (r.by?.[w] ?? 0), 0));
+const whoAll = rows => WHO.map(w => Object.values(rows).reduce((n, r) => n + byOf(r.by, w), 0));
 const wb = whoAll(B), wa = whoAll(A);
 console.log(`\nWho took the click where a support play was legal (all cards): ${WHO.map((w, i) => `${w} ${wb[i]}->${wa[i]}`).join(', ')}`);
 console.log('\nAssets and upgrades on the board. Per cell: base -> arm. iced = installed into a server with ice; new = into a new remote; agenda = into a root holding an agenda;');

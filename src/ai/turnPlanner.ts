@@ -156,7 +156,11 @@ export const currentDecisionSeed = (): number | null => pricing().decisionSeed;
 const clicksOf = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.clicks : state.runner.clicks);
 
 /** A playout's main-phase actions after the first, each with the position it was chosen in. */
-export type Line = { key: string; action: GameAction }[];
+/**
+ * `from` (measurement): 'rule' when the step is the rule continuation's own pick, 'line' when the Corp's held two-turn
+ * line (Q4/Q5, corpLine.step) played another.
+ */
+export type Line = { key: string; action: GameAction; from?: 'rule' | 'line' }[];
 
 /** A position as the planner tells them apart: the turn, clicks, credits and the cards in hand and play (exported for tests/positionKey.test.ts). */
 export function positionKey(state: GameState, side: SideCode): string {
@@ -359,7 +363,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const played = corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action;
     if (!played) break;
     if (ends && agendaInstall(now, played)) ends.installedAgenda = true;
-    if (!ran) line.push({ key: positionKey(state, side), action: played }); // after a run the position can't be foreseen
+    if (!ran) line.push({ key: positionKey(state, side), action: played, from: played === best?.action ? 'rule' : 'line' }); // after a run the position can't be foreseen
     pick = { board: now, ranked, action: played, seen };
     const next = advance(state, played) || back();
     if (!next) break;
@@ -637,6 +641,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const next = memory.line[0];
   if (next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action))) {
     memory.line.shift();
+    note(d => d.onMemoryStep?.(next.from ?? 'rule', ranked.some(r => (r as { support?: boolean }).support)));
     return next.action;
   }
   memory.line = [];

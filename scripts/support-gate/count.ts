@@ -82,6 +82,9 @@ for (let i = 0; i < deals.length; i++) {
   };
   let step: string | null | undefined;
   diag.onDecided = by => (step = by);
+  // A plan-memory step: where it came from in the remembered line, and whether the order marked a support play at it
+  let memFrom: string | null | undefined;
+  diag.onMemoryStep = (from, support) => (memFrom = `${from}${support ? '+slot' : ''}`);
   diag.onOrder = (_state, ranked) => {
     if (!order) order = ranked.map(r => ({ action: r.action, behind: !!r.behind, line: r.line ?? 0 }));
   };
@@ -110,6 +113,7 @@ for (let i = 0; i < deals.length; i++) {
       cands = null;
       order = null;
       step = null;
+      memFrom = null;
       const acting = s.activePlayer === 'corp' || activePrompt(s)?.side === 'corp' || s.priority === 'corp';
       const t0 = performance.now();
       if (!gr.step()) break;
@@ -203,7 +207,7 @@ for (let i = 0; i < deals.length; i++) {
         if (cc && cc.some(c => mine.some(m => same(m, c)))) r.offered++;
         if (!cc) r.noSearch++;
         // Who took the click: the pipeline's step; a look-ahead pick with no search here followed the plan of an earlier click
-        const who = step === 'lookahead' && !cc ? 'memory' : (step ?? 'other');
+        const who = step === 'lookahead' && !cc ? `memory:${memFrom ?? '?'}` : (step ?? 'other');
         r.by[who] = (r.by[who] ?? 0) + 1;
         if (pick && mine.some(m => same(m, pick))) {
           r.played++;
