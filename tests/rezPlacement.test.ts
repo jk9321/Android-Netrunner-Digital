@@ -7,13 +7,13 @@ import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
 import { corpEffect } from '../src/ai/effectValues';
 import { upgradeValue } from '../src/ai/cardValues';
-import { assetPartner } from '../src/ai/corp/placement';
+import { assetCover, assetPartner } from '../src/ai/corp/placement';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { rezAllowed, rezzedUse } from '../src/ai/corp/rez';
 import { playoutLine } from '../src/ai/corp/core';
 import { simulate } from '../src/ai/prompts';
 import { installDiagnostics } from '../src/ai/diagnostics';
-import { installCorpForTest, installIceForTest, newGame } from './helpers';
+import { giveCard, installCorpForTest, installIceForTest, newGame } from './helpers';
 
 /**
  * Support build 2 (rez and placement wiring; brief netrunner-ai/support-builds/build2/brief.md). Boards from AI v AI
@@ -22,6 +22,8 @@ import { installCorpForTest, installIceForTest, newGame } from './helpers';
  *    alone in remote-1, Manegarm Skunkworks (rezzed) alone in remote-2, Malapert Data Vault alone in remote-3, Fujii
  *    Asset Retrieval in HQ. Beta installed the agenda in a new remote.
  *  - b2-flower-606-t8-lacosta: the same game, turn 8: a second La Costa Grid (inst-3) in HQ. Beta put it in a new remote.
+ *  - b2-ob-202-t1-hr: std-efficiency-ob v std-bling-seb-is-new seed 202, Corp turn 1, 2 clicks (loop 2 branch, coverWorth
+ *    off): Humanoid Resources (inst-37) and ice (inst-26) in HQ, no remote. The game installed HR in a new bare remote.
  *  - b2-hsr-303-t15-hr: std-high-speed-rail-3 v std-girl-wants-her-third seed 303, turn 15, 3 clicks, 2 credits:
  *    Humanoid Resources (inst-29) unrezzed in remote-6. Beta rezzes and uses it that turn.
  */
@@ -308,5 +310,38 @@ describe('La Costa Grid reads the card in its root (plan.rezPlacement.rootReads;
     expect(worth(withAgenda, 'corp')).toBeGreaterThan(worth(alone, 'corp') + 1);
     expect(worth(withAgenda, 'runner')).toBe(worth(alone, 'runner'));
     expect(off(() => worth(withAgenda, 'corp'))).toBe(off(() => worth(alone, 'corp')));
+  });
+});
+
+describe('the asset line covers an asset worth more behind ice (plan.rezPlacement.coverWorth)', () => {
+  const HR = '35039'; // Humanoid Resources: no money profile, a click ability
+  const off = <T>(f: () => T): T => withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, coverWorth: false } } }, f);
+  /** An empty HQ but for `code` and one ice; 3 clicks, 8 credits, no remote: nothing reserved for an agenda. */
+  function board(code: string): { s: GameState; pick: GameAction } {
+    const s = newGame();
+    s.corp.hq = [];
+    const id = giveCard(s, 'corp', code);
+    giveCard(s, 'corp', ICE);
+    s.corp.clicks = 3;
+    s.corp.credits = 8;
+    return { s, pick: { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: id, asNewRemote: true } as GameAction };
+  }
+
+  it('Humanoid Resources bound for a new bare remote begins the ice-first line (beta: only money assets did)', () => {
+    const { s, pick } = board(HR);
+    expect(inCorp(s, () => assetCover(s, pick))).toMatchObject({ kind: 'asset', server: 'new remote', form: 'install+ice' });
+    expect(off(() => inCorp(s, () => assetCover(s, pick)))).toBeNull();
+  });
+
+  it('Efficiency Ob T1 (b2-ob-202-t1-hr): Humanoid Resources begins the line behind the ice in HQ; with the switch off no line, and the game put it in a bare remote', () => {
+    const s = read('b2-ob-202-t1-hr.json');
+    const pick = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-37', asNewRemote: true } as GameAction;
+    expect(inCorp(s, () => assetCover(s, pick))).toMatchObject({ agendaId: 'inst-37', form: 'install+ice', iceId: 'inst-26' });
+    expect(off(() => inCorp(s, () => assetCover(s, pick)))).toBeNull();
+  });
+
+  it('a trap is not covered: it wants the run', () => {
+    const { s, pick } = board('35050'); // Byte!
+    expect(inCorp(s, () => assetCover(s, pick))).toBeNull();
   });
 });

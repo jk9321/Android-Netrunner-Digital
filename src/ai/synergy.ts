@@ -106,8 +106,10 @@ export const tuning = {
      *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
      *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed for the counters
      *                 it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not its flat keep
+     *   coverWorth    the asset line (corpDebts.assetCover: ice from HQ in front first) covers an asset with no money
+     *                 profile too when it is worth more behind ice and worth its rez there (corp/placement.ts coverPays)
      */
-    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true },
+    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true },
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read

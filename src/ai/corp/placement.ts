@@ -15,7 +15,8 @@ import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
-import { rezzableAside } from '../runs';
+import { isTrap, rezzableAside } from '../runs';
+import { corpEffect, effectAt } from '../effectValues';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -411,13 +412,27 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
  * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (iceRedirect's count), the ice
  * goes there and no line begins. No line: the pick stands. Null: no change.
  */
+/**
+ * plan.rezPlacement.coverWorth (support build 2 loop 2): an asset with no money profile that the asset line covers too,
+ * since it is worth more behind ice once rezzed (its formula at the iced risk against the bare one: effectValues.ts
+ * corpEffect, effectAt on a remote) and worth its rez there (Humanoid Resources, Synchrocyclotron). Not a trap: it wants
+ * the run (runs.ts isTrap).
+ */
+function coverPays(state: GameState, asset: CardInstance, rezCost: number): boolean {
+  if (!plan().rezPlacement.coverWorth || isTrap(asset.cardCode)) return false;
+  const at = (iced: boolean) => effectAt(corpEffect(state, asset.cardCode, true, iced), false);
+  const [iced, bare] = [at(true), at(false)];
+  return iced !== undefined && bare !== undefined && iced > bare && iced - rezCost > 0;
+}
+
 export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | null {
   if (pick.type !== 'INSTALL_CARD') return null;
   const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
   const asset = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
   const p = asset && typeOf(asset) === 'asset' ? profileOf(asset.cardCode) : undefined;
   const rezCost = asset ? (cardDef(asset).cost ?? 0) : 0;
-  if (!asset || !p || p.pay <= 0 || p.load <= rezCost) return null;
+  if (!asset || typeOf(asset) !== 'asset') return null;
+  if (!(p && p.pay > 0 && p.load > rezCost) && !coverPays(state, asset, rezCost)) return null;
   tally('assetCover', 'asked');
   const target = a.asNewRemote ? null : a.targetServerId ? state.corp.servers[a.targetServerId] : null;
   const scoring = scoringRemote(state);
