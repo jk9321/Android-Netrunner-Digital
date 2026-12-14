@@ -3,7 +3,7 @@
  * (deals.txt: corp deck, runner deck, seed), each played by the normal agents, with per-game readings of where agendas
  * sit and where they are stolen. Run once as is and once with PLAN_OFF=hqExposure; pair by seed.
  *
- *   SHARD=k/n [SHADOW=1] npx vite-node scripts/hq-exposure/count.ts
+ *   SHARD=k/n [SHADOW=1] npx vite-node scripts/hq-exposure/count.ts [-- shadow]
  *
  * SHADOW=1: at every Corp main-phase decision a second Corp agent decides the same state with plan.hqExposure flipped;
  * the game prints how many picks differ (the fire count: decisions changed a game). Its asks are not tallied.
@@ -26,7 +26,7 @@ const clock = agentClock(diag);
 const deckOf = (id: string) => [...STANDARD_POOL_DECKS, ...ALL_DECKS].find(d => d.id === id);
 const deals = readFileSync(new URL('./deals.txt', import.meta.url), 'utf8').trim().split('\n').map(l => l.trim().split(/\s+/));
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
-const shadowOn = process.env.SHADOW === '1';
+const shadowOn = process.env.SHADOW === '1' || process.argv.includes('shadow');
 
 const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 'agenda';
 const hqPoints = (s: GameState) => s.corp.hq.filter(isAgenda).reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0);
