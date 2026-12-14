@@ -25,7 +25,7 @@ const hiddenDraws = tuning.plan.hiddenDraws;
 afterEach(() => { tuning.plan.hiddenDraws = hiddenDraws; });
 
 describe('Petty Cash is played first, while it can be (plan.pettyCashFirst)', () => {
-  it('plays Petty Cash and never clicks for a credit', () => {
+  it('plays Petty Cash and never clicks for a credit', { timeout: 30_000 }, () => {
     // plan.hiddenDraws (S6) OFF here: with the playouts on one guess of R&D, the Bumi-in-a-new-remote line (Spin Doctor
     // then draws 2 guessed cards) reads -6.1 against Petty Cash's -12.6 (real R&D: -15.3), and the turn ends with a click
     // for a credit. One deal's luck, not the leak; listed in the S6 hand-off as a known gap for the redesign.

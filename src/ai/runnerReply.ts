@@ -134,29 +134,35 @@ export function topLines(lines: readonly ReplyLine[], k: number): number[] {
  * today's picks at 82% of the samples, top 3 +3 came near 4 a line at 147%). Every line plays sample 0 as it comes;
  * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
  * them, and the pick is among those k only (`pickable`): a line left on 1 sample would otherwise win on a lucky draw.
- * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). Under plan.oracle.think the
+ * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). `pinned` lines (by index, filled as
+ * the lines come) join the k for the extras and the pick (plan.supportPickable). Under plan.oracle.think the
  * decision plays THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
  */
-export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp): ReplyBudget {
+export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp, pinned: ReadonlySet<number> = new Set()): ReplyBudget {
+  // The k best by first sample, then the pinned lines (plan.supportPickable: the support slot's line) not among them
+  const topOf = (lines: readonly ReplyLine[]) => {
+    const top = topLines(lines, k);
+    return [...top, ...[...pinned].filter(i => i < lines.length && !top.includes(i)).sort((a, b) => a - b)];
+  };
   return {
     next: (lines, _spent, open) => {
       const fresh = lines.flatMap((l, line) => (l.n ? [] : [{ line, from: 0, count: 1 }]));
       if (fresh.length || open) return fresh.length ? fresh : null;
-      const top = topLines(lines, k);
+      const top = topOf(lines);
       const low = Math.min(...top.map(i => lines[i].n));
       if (low >= 1 + extra) return null;
       return top.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
     },
     // Not decided while a line has no sample (a cap in the first pass): every line, as today's capped rule
-    pickable: lines => (lines.length <= k || lines.some(l => !l.n) ? null : topLines(lines, k)),
+    pickable: lines => (lines.length <= k || lines.some(l => !l.n) ? null : topOf(lines)),
     over: meter => overWorkCap('corp', meter, cap),
   };
 }
 
-/** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
-export function decisionBudget(): ReplyBudget {
+/** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top with the decision's `pinned` lines; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
+export function decisionBudget(pinned?: ReadonlySet<number>): ReplyBudget {
   const p = REPLY.top;
-  return p && !thinking() ? topBudget(p.k, p.extra) : replyBudget();
+  return p && !thinking() ? topBudget(p.k, p.extra, undefined, pinned) : replyBudget();
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */

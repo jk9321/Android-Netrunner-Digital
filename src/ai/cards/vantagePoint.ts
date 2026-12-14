@@ -238,7 +238,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     runner: state => 0.6 * (4 + cardRate(state, 'runner', 'later')) + 0.5,
   },
   // Méliès City Luxury Line
-  '36026': { synergy: { when: ['onScore'] } },
+  // Méliès City Luxury Line: a click when scored, for a second score
+  '36026': { synergy: { when: ['onScore'] }, clicksGiven: 1 },
   // Synchrocyclotron
   '36027': {
     synergy: { wants: { operations: 1.5 } },
@@ -363,6 +364,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36054': { synergy: {} },
   // Hype Machine
   '36055': {
+    // Hype Machine: trash, 1 in its root
+    placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [1.5, 0] }, // A free advancement counter after an agenda
     // Free to rez after an agenda; trash for an advancement counter in this root

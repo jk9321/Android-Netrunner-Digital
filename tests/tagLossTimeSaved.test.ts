@@ -57,6 +57,10 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // shuffled back are chosen departures priced by their owner's difference at the board before's limit (HQ 7 of 5:
     // about nothing), where base took the count and the half keep; the draw's line rises from -39.20 to -33.70 against
     // the click for a credit's -37.35, so the pick moves. The counts below are what this pin is for
+    // Build 1 support slot (plan.supportSlot): Sprint (inst-26), filed behind the credit click, is played out as a first
+    // move and beats the draw whose line played it second; 11,365 prices, 5,596 rig values, 0 inside, 3,548 rez budgets,
+    // 11,730 hold counts, all under the caps
+    // The re-counted odds (beta c8f8f1f) merged into build 1: the pick is DRAW_CARD again (the counts below are the pin)
     expect(action).toEqual({ player: 'corp', type: 'DRAW_CARD' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by

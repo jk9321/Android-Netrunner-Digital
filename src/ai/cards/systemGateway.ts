@@ -393,7 +393,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Brân 1.0
   '30039': { synergy: { gives: { bioroid: 1, ice: 1 } } },
   // Seamless Launch
-  '30040': { synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] } },
+  // Seamless Launch: 2 on a card not installed this turn (the engine's target list keeps that limit)
+  '30040': { synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] }, placesCounters: () => 2 },
   // Sprint
   '30041': { synergy: { gives: { draw: 1.5 } } },
   // Manegarm Skunkworks

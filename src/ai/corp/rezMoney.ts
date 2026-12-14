@@ -159,12 +159,13 @@ const bits = (mask: number): number => (mask ? (mask & 1) + bits(mask >>> 1) : 0
 
 /**
  * The credits a counted two-turn line must leave once it has scored (F1): rezMoney's keep with the line's agenda out of the
- * pools. A staked server no set holds adds 0 and is counted in the diagnostics' scoreInTwo.unholdable.
+ * pools. A staked server no set holds adds 0 and is counted in the diagnostics' scoreInTwo.unholdable (not when `quiet`: a
+ * prune's read).
  */
-export function lineFloor(state: GameState, agendaId: string): number {
+export function lineFloor(state: GameState, agendaId: string, quiet = false): number {
   state = nextTurnBoard(state);
   const money = holdingRez(state, [agendaId]);
-  for (let i = 0; i < money.unholdable.length; i++) tally('scoreInTwo', 'unholdable');
+  if (!quiet) for (let i = 0; i < money.unholdable.length; i++) tally('scoreInTwo', 'unholdable');
   const sum = Object.values(money.byServer).reduce((a, b) => a + b, 0);
   // One floor (SB-TWO-FLOORS): the line reads keep as the placement rules do; floorLog counts the states where keep and
   // the byServer sum differ

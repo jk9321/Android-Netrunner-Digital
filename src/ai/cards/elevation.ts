@@ -575,6 +575,8 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // IP Enforcement
   '35066': {
+    // IP Enforcement: 1 on the agenda it installs while the Runner is tagged
+    placesCounters: () => 1,
     synergy: { wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: {
       // F119: "As an additional cost to play this operation, remove X tags. Install 1 agenda from the Runner's score area with a
@@ -590,7 +592,8 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Touch-ups
-  '35067': { synergy: { gives: { advance: 2 } } },
+  // Touch-ups: 2
+  '35067': { synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
   // BANGUN
   // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (runs.ts serverWorth)
   '35068': {
@@ -639,7 +642,8 @@ export const ELEVATION: Record<string, CardAI> = {
     advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
   },
   // Key Performance Indicators
-  '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } } },
+  // Key Performance Indicators: 1 in one of its modes
+  '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
   // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
@@ -660,7 +664,8 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Petty Cash
   // Petty Cash: from Archives, a click plays it again (net 2 credits and the click back), then it is removed from the game
-  '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay() },
+  // Petty Cash: a click when played from Archives (an upper bound: that play costs one)
+  '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay(), clicksGiven: 1 },
   // Mahkota Langit Grid
   '35082': {
     synergy: { gives: { econ: 1 } },
