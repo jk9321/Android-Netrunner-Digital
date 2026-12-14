@@ -1,5 +1,7 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards } from '../core/engine/helpers';
+import { certainHandCards, openInstalled } from '../core/engine/helpers';
+import { threatLevel } from '../core/engine/cardEffects';
+import { knownIncome, nextClicks } from './nextTurnMoney';
 import { assetRisk, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
@@ -7,7 +9,7 @@ import { CARDS, advancePayloadOf, corpFormula, runnerFormula } from './cards';
 import { actingSide } from './synergy';
 import { cardRate, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress } from './valueModel';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
@@ -187,7 +189,7 @@ function ownIce(state: GameState, server: GameState['corp']['servers'][string]):
   return server.ice.flatMap(ice => {
     if (ice.isRezzed) return [ice];
     const share = budget.get(ice.instanceId);
-    return share !== undefined && share >= P(K.rezNowShare) ? [{ ...ice, isRezzed: true }] : [];
+    return share !== undefined && share >= P(K.rezNowShare) ? [asRezzed(state, ice)] : [];
   });
 }
 
@@ -388,19 +390,22 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
  * Worth of n net or meat damage to the Runner: the cards lost, or the game if it flatlines. `drawBack`: damage the Runner
  * chooses to take in its own run (runs.ts subroutineCost, read by the Runner on its own turn, during the run or choosing
  * it), which leaves it the clicks after the run to draw cards back (drawBackClicks); every other reader (the Corp's
- * board, a known trap, the clock at a leaf) leaves it off. Owner of damage, both views (registry, valuation table).
+ * board, a known trap, the clock at a leaf) leaves it off. `certain`: the clock reads the Corp's certain hits next turn
+ * (certainHit), for damage taken now on the Runner's turn (the run prices in runs.ts and the walk). A card's worth over
+ * turns leaves it off: its own hit is already among the certain hits (Prāna's counters), so reading them again
+ * would price one more counter as the game. Owner of damage, both views (registry, valuation table).
  */
-export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length): number {
+export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length, certain = false): number {
   // With no click left the Runner can't run again this turn, so cards over its hand size are
   // discarded before they can soak up any damage (it drew to 6 with its last click and discarded, for +6)
   // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage)
   const spent = state.activePlayer === 'runner' && !state.activeRun && state.runner.clicks === 0;
   const held = spent ? Math.min(state.runner.handSizeLimit ?? 5, grip) : grip;
-  if (n > held) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip);
+  if (n > held) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip, certain);
   const card = cardRate(state, 'runner', 'now');
   // The damage clock: the cards, and the step closer to a flatline the smaller grip leaves
   // Cards over the hand limit are discarded before the Corp's turn: they are no life against its damage
-  const life = (g: number) => flatlineOdds(state, lifeGrip(state, g, false));
+  const life = (g: number) => flatlineOdds(state, lifeGrip(state, g, false), false, { certain });
   const now = life(held);
   // Draw-back (Runner audit RUNNER-DAMAGE-NO-DRAWBACK): damage taken in the Runner's own run leaves it the clicks after the
   // run to draw cards back before the Corp's turn (rule 5.2.7c: a click draws a card). Drawing k of the n back costs k
@@ -409,7 +414,7 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
   const back = drawBack ? drawBackClicks(state, true) : 0;
   let best = Infinity;
   for (let k = 0; k <= Math.min(n, back); k++) best = Math.min(best, (n - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - n + k) - now));
-  return logValue('damage', 'damageWorth', state, best, n, drawBack, grip);
+  return logValue('damage', 'damageWorth', state, best, n, drawBack, grip, certain);
 }
 
 /**
@@ -511,25 +516,142 @@ export function ownTurnDamage(state: GameState, code: string): number {
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
-export function flatlineOdds(state: GameState, grip: number, corpTurn = false): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
-  // A rezzed card whose own-turn damage is on the board (CardAI boardDamage: Prāna Condenser's counters) needs no draw.
-  // `grip` can be below 0 (lifeGrip less damage to come), so a board with no such card (hit 0) keeps the odds below
-  if (corpTurn) {
-    const hit = boardHit(state);
-    if (hit > 0 && hit > grip) return 1;
-  }
+export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+  // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
+  // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
+  // `grip` can be below 0 (lifeGrip less damage to come)
+  const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + drawBackClicks(state));
+  if (hit > 0 && hit > grip) return 1;
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
   // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
   const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
-  return presence / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread)));
+  return presence / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread)));
 }
 
-/** The most own-turn damage a rezzed installed Corp card with CardAI boardDamage can deal on the Corp's next turn (public). */
-function boardHit(state: GameState): number {
-  let most = 0;
-  for (const sv of Object.values(state.corp.servers)) for (const c of sv.root) if (c.isRezzed && CARDS[c.cardCode]?.boardDamage) most = Math.max(most, ownTurnDamage(state, c.cardCode));
-  return most;
+/**
+ * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
+ * and the clicks it has left to take credits with, drawBackClicks; the same clicks also count as draws in lifeGrip, a
+ * named approximation). `certain: false`: the deck's chance alone (coreDamageWorth's rest-of-game slot).
+ */
+export interface ClockAt {
+  credits?: number;
+  certain?: boolean;
+}
+
+/** One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off. */
+interface CertainUse {
+  damage: number;
+  clicks: number;
+  credits: number;
+  pays?: number;
+}
+
+/**
+ * The certain uses on a board, by position (valueModel stateEntries, as damageThreat's map): they read only the state,
+ * so only the pay-off against the Runner's credits is worked out per call.
+ */
+const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
+
+/**
+ * The Corp's damage on its next turn that needs no draw, as the Runner sees it (rules 1.7.2b, 10.4.4):
+ * - installed cards whose entry has boardDamage, rezzed or known to the Runner with the rez cost payable (5.6.1b: the
+ *   Corp rezzes non-ice before its "turn begins" abilities, 5.6.1d);
+ * - while the Corp's next turn is the one that follows (the Runner's turn), the HQ cards the Runner surely knows are
+ *   there (certainHandCards, the marks: rules 10.2.2b, 1.12.3) that are operations whose entry's own-turn damage
+ *   (corpTurnDamage) is live.
+ * Turn-begin uses come first (no click); click uses after, most damage a click first, within the Corp's next-turn clicks
+ * and its credits with its known income (nextClicks, knownIncome; spare clicks take a credit each, 5.2.6a). Then the
+ * Runner pays off the biggest payable hits it can (unlessPays, a nested cost: 1.16.11b), each from what the earlier
+ * pay-offs left; the rest is the hit. Named approximations: the paid credits are not charged here; the known copy stays
+ * in damageThreat's share; an operation's printed cost is its credits.
+ */
+export function certainHit(state: GameState, credits: number): number {
+  let left = credits;
+  let hit = 0;
+  const uses = certainUsesOf(state);
+  for (const u of uses) {
+    if (u.pays !== undefined && left >= u.pays) left -= u.pays;
+    else hit += u.damage;
+  }
+  return hit;
+}
+
+/** Whether a certain use on the board can be paid off (unlessPays): only then do the Runner's credits move the clock. */
+export const payableHit = (state: GameState): boolean => certainUsesOf(state).some(u => u.pays !== undefined);
+
+function certainUsesOf(state: GameState): CertainUse[] {
+  const entries = stateEntries(certainUses, state);
+  const cached = entries.get('');
+  if (cached) return cached;
+  const free: CertainUse[] = [];
+  const clicked: CertainUse[] = [];
+  for (const sv of Object.values(state.corp.servers)) {
+    for (const c of sv.root) {
+      const uses = CARDS[c.cardCode]?.boardDamage;
+      if (!uses || !openInstalled(c)) continue;
+      const rez = c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0);
+      for (const u of uses(state, c)) if (u.damage > 0) (u.clicks === 0 ? free : clicked).push({ damage: u.damage, clicks: u.clicks, credits: rez });
+    }
+  }
+  if (state.activePlayer === 'runner') {
+    // Only an operation whose entry states its own-turn damage: a text read (cardDamage) counts ice subroutines and
+    // access damage, and an installable card's damage is its board entry's once installed
+    for (const c of certainHandCards(state, 'corp')) {
+      const def = getCardDefinition(c.cardCode);
+      if (def.type_code !== 'operation' || CARDS[c.cardCode]?.corpTurnDamage === undefined) continue;
+      const damage = ownTurnDamage(state, c.cardCode);
+      if (damage > 0) clicked.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[c.cardCode]?.unlessPays });
+    }
+  }
+  let clicks = nextClicks(state);
+  let money = state.corp.credits + knownIncome(state);
+  const picked: CertainUse[] = [];
+  for (const u of free) {
+    if (u.credits > money) continue;
+    money -= u.credits;
+    picked.push(u);
+  }
+  clicked.sort((a, b) => b.damage / Math.max(1, b.clicks) - a.damage / Math.max(1, a.clicks));
+  for (const u of clicked) {
+    if (u.clicks > clicks || u.credits > money + (clicks - u.clicks)) continue;
+    const short = Math.max(0, u.credits - money);
+    clicks -= u.clicks + short;
+    money += short - u.credits;
+    picked.push(u);
+  }
+  // The Runner pays off the biggest payable hits first
+  picked.sort((a, b) => (b.pays !== undefined ? b.damage : -1) - (a.pays !== undefined ? a.damage : -1));
+  entries.set('', picked);
+  return picked;
+}
+
+/**
+ * The most the threat level (1.17.1a) can be when the Corp's next turn plays a threat card, from public cards and the
+ * Corp's decklist (RULE-HIDDEN-INFO): the threat now; the Corp scoring first (free in its paid-ability windows, 5.6.1b,
+ * 5.6.2a) an installed card it can advance to an agenda's requirement with all but one of its next-turn clicks, worth
+ * the most such an agenda is; and, on the Runner's turn, its own steal this turn of the deck's biggest agenda still live.
+ * An upper bound on purpose (the steal and the score are not on the boards the Runner prices: the walk's, runOutcome's).
+ */
+export function threatReach(state: GameState): number {
+  const now = threatLevel(state);
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  const agendas = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => cardDef(c));
+  if (agendas.length === 0) return now;
+  let reach = now;
+  const advance = Math.max(0, nextClicks(state) - 1);
+  for (const sv of Object.values(state.corp.servers)) {
+    if (!sv.isRemote) continue;
+    for (const c of sv.root) {
+      const known = openInstalled(c) ? cardDef(c) : undefined;
+      if (known && known.type_code !== 'agenda') continue;
+      const can = (c.advancementCounters ?? 0) + advance;
+      const points = Math.max(0, ...agendas.filter(a => (a.advancement_cost ?? 0) <= can).map(a => a.agenda_points ?? 0));
+      reach = Math.max(reach, state.corp.score + points);
+    }
+  }
+  if (state.activePlayer === 'runner') reach = Math.max(reach, state.runner.score + Math.max(0, ...agendas.map(a => a.agenda_points ?? 0)));
+  return reach;
 }
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
@@ -546,7 +668,8 @@ export function coreSlotWorth(state: GameState): number {
  */
 export function coreDamageWorth(state: GameState): number {
   const limit = state.runner.handSizeLimit ?? 5;
-  const clock = Math.max(0, flatlineOdds(state, limit - 1, true) - flatlineOdds(state, limit, true));
+  // The deck's clock alone: a rest-of-game slot, not next turn's certain hit
+  const clock = Math.max(0, flatlineOdds(state, limit - 1, true, { certain: false }) - flatlineOdds(state, limit, true, { certain: false }));
   return coreSlotWorth(state) + flatlineWorth(state) * clock;
 }
 

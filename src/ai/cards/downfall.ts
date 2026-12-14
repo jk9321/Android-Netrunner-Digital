@@ -277,6 +277,8 @@ export const DOWNFALL: Record<string, CardAI> = {
     value: { keep: 1.5 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, SOME_TURNS * (damageWorth(state, 1) - clickRate()), risk) - cost) }),
     counters: { power: state => damageWorth(state, 1) }, // A net damage
+    // "[click], hosted power counter: Do 1 net damage": a click a counter
+    boardDamage: (_state, card) => Array.from({ length: card.tokens.power ?? 0 }, () => ({ damage: 1, clicks: 1 })),
   },
   // Saisentan: 1 more net damage for each trashed card of the type the Corp chooses (runFacts.damageByGripType)
   '26044': { synergy: { gives: { ice: 1, damage: 1.5 } }, runFacts: { damageByGripType: true } },

@@ -538,6 +538,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30061': {
     synergy: { gives: { damage: 1 }, wants: { advance: 1 } },
     advancePayload: true,
+    // "When your turn begins, you may trash this asset to do 1 meat damage for each hosted advancement counter" (5.6.1d)
+    boardDamage: (_state, card) => [{ damage: card.advancementCounters ?? 0, clicks: 0 }],
     // A placed counter: its step in damage
     placedCounter: (state, _card, bluff) => bluff + 0.6 * damageWorth(state, 1),
     value: { keep: 2 }, // Meat damage once advanced

@@ -329,15 +329,27 @@ export interface CardAI {
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
    * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
+  /**
+   * Ice whose printed subroutines say more at a count of hosted advancement counters (Colossus: "If there are 3 or more
+   * hosted advancement counters, instead ..."): at `atLeast` or more, the printed subroutines in order read as `labels`,
+   * the card's text at that count. Read in one place, runs.ts plannedSubroutines, so the walk and the subroutine prices see
+   * the ice at its counters (counters are open information, rules 10.2.3a).
+   */
+  subroutinesAtCounters?: { atLeast: number; labels: string[] };
   /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
   /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
    * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
   successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };
-  /** Corp card whose own-turn damage (corpTurnDamage) is public and needs no draw while it is rezzed and installed
-   * (Prāna Condenser's counters): a certain hit in the flatline odds (effectValues.ts flatlineOdds). */
-  boardDamage?: boolean;
+  /** Installed Corp card whose own-turn damage is public and needs no draw (Prāna Condenser's counters, Clearinghouse's
+   * advancements, Reaper Function): the uses THIS instance has on the Corp's next turn, each its damage and the clicks
+   * it takes (0: a "when your turn begins" ability, 5.6.1d). A certain hit in the flatline odds (effectValues.ts certainHit)
+   * while the card is rezzed, or known to the Runner and the Corp can pay its rez cost (5.6.1b). */
+  boardDamage?: (state: GameState, card: CardInstance) => { damage: number; clicks: number }[];
+  /** Credits the Runner pays to stop this card's own-turn damage ("Do 4 meat damage unless the Runner pays 8 credits",
+   * a nested cost the Runner chooses to pay, 1.16.11b): read by effectValues.ts certainHit. */
+  unlessPays?: number;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each

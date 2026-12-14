@@ -139,8 +139,9 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     expect(a.line).toEqual([{ kind: 'redirect', server: 'hq' }]);
     // Learned round 1 part 7 (pin-gate triage V #15): still R&D; the line's worth under the Runner's shipped round 1 table is
     // 1.32 (2.63 at round 0). Learned round 2 (triage V): still R&D, 1.33 under the round 2 table
-    // Zone odds: HQ's line is worth 3.03
-    expect(a.worth).toBeCloseTo(3.0268, 3);
+    // Zone odds: HQ's line is worth 3.03. The damage clock's certain hits: 2.97, the Runner knows the advanced Clearinghouse
+    // (1 net damage when the Corp's turn begins) and the line's damage is priced on the grip less that hit
+    expect(a.worth).toBeCloseTo(2.9725, 3);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
   });

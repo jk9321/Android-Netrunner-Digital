@@ -767,18 +767,22 @@ export const hammer: CardScript = {
 // counter. When you rez this ice, place 1 advancement counter on it plus 1 advancement counter for
 // each card type among faceup cards in Archives. Subroutines: Gain 2 credits. End the run. / End
 // the run. / End the run.
+/** Logjam's counters as it is rezzed: 1, plus 1 for each card type among faceup cards in Archives. */
+const logjamRezCounters = (state: GameState): number => 1 + faceUpTypes(state).size;
+
 export const logjam: CardScript = {
-  liveValue: state => `${1 + faceUpTypes(state).size} advancement counters when rezzed`,
+  liveValue: state => `${logjamRezCounters(state)} advancement counters when rezzed`,
   triggers: {
     rezzed: (ctx, e) => {
       if (!isSelf(ctx, e.card)) return;
-      const n = 1 + faceUpTypes(ctx.state).size;
+      const n = logjamRezCounters(ctx.state);
       ctx.card.advancementCounters += n;
       addLog(ctx.state, 'corp', `Logjam: ${n} advancement counter(s) placed on it.`);
     },
   },
   ice: {
     strengthModifier: (_state, ice) => ice.advancementCounters,
+    countersOnRez: logjamRezCounters,
     subroutines: [
       {
         label: 'Gain 2 [credit]. End the run.',
