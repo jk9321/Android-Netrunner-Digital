@@ -6,13 +6,13 @@ import { cardSynergy } from './synergyTags';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
-import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
+import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
-import { remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
+import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -287,6 +287,38 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 }
 
 /**
+ * Agendas held in HQ (Jeff's rule, plan.hqExposure; Corp view only, the Runner can't see HQ): each access to HQ is a
+ * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
+ * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
+ * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
+ * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare). Owner of an agenda lost
+ * to an HQ access (registry).
+ */
+export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
+  if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
+  const held = heldShare(state);
+  if (held <= 0) return 0;
+  const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held, viewer);
+}
+
+/**
+ * The share of HQ's agendas still in HQ on the Runner's next turn, as the hand price assumes them installed (handValues
+ * playedWorth, agendaRunnerTurns): one click each (rule 5.2.6), the Corp's clicks left taken by them in turn, so on the
+ * Corp's turn max(0, a - clicks) of a known agendas; on the Runner's turn all. With no agenda the Corp knows of (HQ's
+ * look-ahead draws only), the wait of one.
+ */
+function heldShare(state: GameState): number {
+  const unseen = new Set(unseenInHand(state, 'corp').map(c => c.instanceId));
+  const known = state.corp.hq.filter(c => !unseen.has(c.instanceId) && cardDef(c).type_code === 'agenda').length;
+  const waits = (i: number) => runnerTurnsUntil(state, 1, state.corp.clicks - i) >= 1;
+  if (known === 0) return waits(0) ? 1 : 0;
+  let held = 0;
+  for (let i = 0; i < known; i++) if (waits(i)) held++;
+  return held / known;
+}
+
+/**
  * One turn's clicks and credits are shared by the agendas on the board: on the Corp's turn, the agendas it can finish are given the clicks and credits
  * they need, nearest to scored first, and the rest get what is left (else two agendas both look scored
  * this turn and every other play, Petty Cash first, looks like it throws a score away).
@@ -334,7 +366,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + archivedAgendasValue(state, viewer);
+  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer);
 }
 
 /**
