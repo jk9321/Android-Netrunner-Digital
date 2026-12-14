@@ -23,7 +23,8 @@ export interface Diagnostics {
   /** corp/placement.ts assetCover: asked, and why it gave no line. */
   assetCover: { asked: number; scoringShort: number; iced: number; clicks: number; noIce: number; rezMoney: number; begun: number };
   /** incomeLine.ts: money operations priced. */
-  money: { ops: number };
+  /** incomeLine.ts moneyPick: money steps asked (ops); Q6 skipped because the look-ahead's pick is a support play (supportKept). */
+  money: { ops: number; supportKept: number };
   /**
    * corp/legal.ts keptActions and prompts.ts keptAnswer (the no-self-deck guard): Corp actions taken off the legal list,
    * Corp answers replaced; `real*`: those outside look-ahead (pricing not frozen).
@@ -76,7 +77,7 @@ export const newDiagnostics = (): Diagnostics => ({
   playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, assetSteps: 0, assetFromPick: 0, scoreFirst: 0 },
   scoreInTwoLines: [],
   assetCover: { asked: 0, scoringShort: 0, iced: 0, clicks: 0, noIce: 0, rezMoney: 0, begun: 0 },
-  money: { ops: 0 },
+  money: { ops: 0, supportKept: 0 },
   selfDeck: { actions: 0, answers: 0, realActions: 0, realAnswers: 0 },
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },

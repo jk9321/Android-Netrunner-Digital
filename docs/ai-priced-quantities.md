@@ -188,7 +188,7 @@ Source: the valuation audit (`/mnt/project-files/audits/2026-11-16-ai-valuation/
 How it is checked:
 - Every location below is written as `NAME` (`path:line`); `node scripts/value-owners/verify-registry.mjs` fails if a line no longer holds its name (`--fix` moves a location only where it can prove the move: the line whose text matched at the merge base appears exactly once in the file now; every other stale location is left for a person; since 2eb8892).
 - The disagreement log (`scripts/value-owners/log.ts`, on `ai-script.yml`) evaluates each copy beside its owner on sampled boards, with the comparison stated below. Its output is the evidence V-B is specified from (`/mnt/project-files/netrunner-ai/valuation-cleanup/stage-va/`).
-- Every owner and every copy in the eight valuation files hands the value it priced, unchanged, to `logValue` (`src/ai/valueModel.ts:623`), which passes it to the diagnostics sink's `onValue` (`src/ai/diagnostics.ts:68`). The sink is null in play.
+- Every owner and every copy in the eight valuation files hands the value it priced, unchanged, to `logValue` (`src/ai/valueModel.ts:623`), which passes it to the diagnostics sink's `onValue` (`src/ai/diagnostics.ts:69`). The sink is null in play.
 - `tests/codeHealth.test.ts` "every valuation export has a reader in src": the exports of the eight valuation files with no reader are an allow-list that may only shrink (VAL-DEAD; for V-B and Jeff).
 
 "Comparable" means the log maps the copy's inputs onto the owner's and both answer in the same unit (credits of worth to the side named); the mapping is written in the row. "Not comparable" means the copy prices a different quantity; it then has its own row below (ruling 4e). "Asks counted" means the copy sits in one of the eight valuation files and the log counts how often it is asked; a copy elsewhere is evaluated at the owner's sampled boards and its static call sites are given (ruling 4a).
@@ -489,7 +489,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 4 |
-| lines of src/ai | 28206 |
+| lines of src/ai | 28211 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 1, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
