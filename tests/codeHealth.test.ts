@@ -111,6 +111,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
  */
 const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'effectValues:threats': 'stateEntries',
+  'effectValues:certainUses': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
@@ -320,12 +321,13 @@ describe('AI code health (audit guards)', () => {
     // is the rule or the key: each count is the file's raw `corp.score` / `runner.score` reads, comments out
     const LEFT: Record<string, [number, string]> = {
       'valueModel.ts': [2, "fingerprint's frameChecks key (with pointsToWin beside it)"],
-      'winNow.ts': [3, "the win target (pointsToWin - score), the search key's score (with pointsToWin), and the win test score >= pointsToWin"],
+      'winNow.ts': [4, "the win target (pointsToWin - score), the search key's score (with pointsToWin), the win test score >= pointsToWin, and the kill side's modelled score (canStillKill: the points it scores this turn added for the threat gates)"],
       'runs.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'rezModel.ts': [2, 'a modelled steal adds points to the score itself, then restores it'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
+      'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
     };
     const dir = new URL('../src/ai/', import.meta.url);

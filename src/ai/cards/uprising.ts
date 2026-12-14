@@ -257,7 +257,7 @@ export const UPRISING: Record<string, CardAI> = {
     counters: { power: state => damageWorth(state, 1) }, // A net damage on its trash
     // "[click][click], [trash]: Do 1 net damage for each hosted power counter": the most hosted on one installed copy
     corpTurnDamage: state => Math.max(0, ...Object.values(state.corp.servers).flatMap(s => s.root).filter(c => c.cardCode === '26107').map(c => c.tokens.power ?? 0)),
-    boardDamage: true,
+    boardDamage: (_state, card) => [{ damage: card.tokens.power ?? 0, clicks: 2 }],
   },
   // Engram Flush
   '26108': { synergy: { gives: { ice: 1, denial: 1 } } },

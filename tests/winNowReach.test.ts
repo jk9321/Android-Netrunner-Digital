@@ -150,6 +150,10 @@ describe("the kill side's cards", () => {
     const s = structuredClone(newGame(1));
     s.runner.tags = 99;
     s.turnFlags[TurnFlag.agendaPointsScored] = 7;
+    // The score at its most as canStillKill raises it (threat cards: Measured Response, Angelique; 1.17.1a), and a
+    // successful run last turn (Measured Response's play condition)
+    s.corp.score = 7;
+    s.runnerLastTurnRuns = [{ server: 'hq', successful: true }] as GameState['runnerLastTurnRuns'];
     const found = ALL_CARDS
       .filter(c => c.side_code === 'corp' && c.type_code !== 'ice' && c.type_code !== 'identity')
       .filter(c => ownTurnDamage(s, c.code) > 0)
