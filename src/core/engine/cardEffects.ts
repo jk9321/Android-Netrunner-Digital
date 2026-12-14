@@ -824,10 +824,6 @@ export function drawForEffect(state: GameState, side: SideCode, count: number, s
 }
 
 /**
- * "Limit 1 console per player" and unique cards: if a newly active card shares
- * the restriction with an older active card, the older one is trashed.
- */
-/**
  * The active cards of `card`'s side that share its name when it is unique: the cards it trashes once it becomes active
  * (rule 10.1.1). Empty for a card that is not unique. Uniqueness is not an ability, so cards that lost theirs count.
  */
@@ -837,6 +833,10 @@ export function sameNameUniques(state: GameState, card: CardInstance): CardInsta
   return activeCards(state, def.side_code, true).filter(c => c.instanceId !== card.instanceId && cardDef(c).title === def.title);
 }
 
+/**
+ * "Limit 1 console per player" and unique cards: if a newly active card shares
+ * the restriction with an older active card, the older one is trashed.
+ */
 export function enforceInstallLimits(state: GameState, newCard: CardInstance): void {
   const def = cardDef(newCard);
   const isConsole = (c: CardInstance) => /\bconsole\b/i.test(cardDef(c).keywords ?? '');

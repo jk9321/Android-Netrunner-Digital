@@ -119,7 +119,7 @@ set's `index.ts` and `helpers.ts`. Where things live and which helper to reach f
 - `drawCardsAndNotify(state, side, count)` Draws cards and fires cards_drawn ("whenever you draw": The Class Act).
 - `drawForEffect(state, side, count, sourceTitle)` Draws cards and logs it (for card effects).
 - `sameNameUniques(state, card)` The active cards of `card`'s side that share its name when it is unique: the cards it trashes once it becomes active (rule 10.1.1).
-- `enforceInstallLimits(state, newCard)`
+- `enforceInstallLimits(state, newCard)` "Limit 1 console per player" and unique cards: if a newly active card shares the restriction with an older active card, the older one is trashed.
 - `swapIce(state, aId, bId)` Swaps two installed pieces of ice (rules 8.8.3): each takes the other's position, keeping what is hosted on it (8.8.3a).
 - `upgradeAllowedIn(state, upgrade, serverId, leaving?)` Can this upgrade be in the root of that server (rules 8.5.12; 3.6.5e: 1 region per server)?
 - `moveUpgrade(state, upgrade, serverId)` Moves an installed upgrade to the root of another server (Lotus Haze).
