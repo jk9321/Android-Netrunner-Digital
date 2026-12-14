@@ -57,7 +57,7 @@ From project memory (2026-11-26). Small decision-time increases are OK for bette
 
 ### RULE-BAR-BEFORE-BATCH: Bar before the batch
 Bar before the batch (Jeff 2026-11-12): before an experiment batch is launched, the spec (or a file in `/mnt/project-files/netrunner-ai/redesign/bars/`) states the expected behaviour change and what counts as pass, fail, borderline and stop, including the behaviour numbers (not only win rate). Every arm reports its local fire count (decisions changed per game) before it gets a batch; an arm that barely fires gets a note, not a batch. Keep tests (Jeff 2026-12-02, both sides): a cleanup or one-owner fix not claiming strength is kept if its paired mean is at least -0.5 point with no named read past 2 SE the wrong way; a new lever or anything claiming strength keeps mean - 2 SE >= -1 (at g6 that bar fails a neutral change about 3 times in 4). Each stage checkpoint's g10 base-to-tip pair must not be worse than -1 point at 2 SE for either side; a failure there is traced to the merged step that carries it.
-- 2026-12-14 (Jeff: "not maintaining status quo. which is a pathetic 35% win rate"): strength and card-use builds finish at a measured gain, not at no loss; within noise merges only as groundwork and the loop continues.
+- 2026-12-14 (Jeff: "not maintaining status quo. which is a pathetic 35% win rate"): strength and card-use builds finish at a measured gain, not at no loss; within noise merges only as groundwork and the loop continues. Same day 14:11Z: no per-build win-rate batch; behaviour tests per build, one combined batch for the gain.
 
 ## RULE-BASELINES (was in `docs/ai-process.md`; live in `docs/ai/batches.md`)
 
