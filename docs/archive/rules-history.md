@@ -314,3 +314,7 @@ Jeff 2026-12-14 17:49-17:57Z, after support builds 1 and 2 found classes of card
 ## RULE-POINT-AT-FILES (live in `docs/ai/core.md`)
 
 Jeff 2026-12-14 18:18Z, after an hour of overstated claims (a ranking by copy counts, a leaf said to ignore HQ risk where the in-run stop prices it): claims about AI behaviour cite code and say checked vs inferred; rankings name their measure.
+
+## RULE-ADVERSARIAL, level-up deferral (live in `docs/ai/review.md`)
+
+Jeff 2026-12-14 21:04-21:05Z: we are at the level-ups, so "park for a later level-up" is gone; the only deferral is to a named later net stage that fixes the card by itself, with a check planned when it lands. After the net stages everything is a fix. Replaces the same day's 13:5xZ wording ("parked for a later level-up only if that level-up fixes it by itself").
