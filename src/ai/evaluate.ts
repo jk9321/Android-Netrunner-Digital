@@ -178,23 +178,27 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   }
   const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
   // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
-  // card, less the rez still to pay
-  if (at && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  // card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which a
+  // facedown card hides from the Runner
+  if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
   return keep;
 }
 
 /**
  * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
  * (an asset's trash risk, assetRisk) and a central or a remote (an upgrade's value). The server is public (rule 4.6.2:
- * the location of each card in the play area is open information). The Corp's own reading only: the Runner's viewers
- * (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave reader, which prices the card as left alone) keep
- * today's place-blind price (undefined), the Runner's half being R-D's.
+ * the location of each card in the play area is open information; a server's ice count is open too). Ice in front is
+ * read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave),
+ * so the run, the trash and the Corp's own price of an asset agree (plan.rezPlacement.runnerPlace; off, the Runner's
+ * viewers and `left` read no place, as before). Central or remote is the Corp's view only: the Runner's reads of an
+ * upgrade stay place-blind. It reads no facedown card's identity.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
-  if (viewer !== 'corp' || left) return undefined;
+  const corpView = viewer === 'corp' && !left;
+  if (!corpView && !plan().rezPlacement.runnerPlace) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, central: rootCentral(state, card) };
+  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, central: corpView ? rootCentral(state, card) : undefined };
 }
 
 /**

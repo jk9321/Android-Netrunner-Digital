@@ -60,7 +60,8 @@ describe('A: an installed asset is priced by whether ice protects its server (as
     expect(Math.abs(corpCardValue(iced.card, iced.s) - corpCardValue(bare.card, bare.s))).toBeLessThan(0.1);
   });
 
-  it('only the Corp\'s view moves: the Runner\'s reads (its view and trash-or-leave, left) are unchanged: on an iced server the formula is still asked at the bare input (R-D)', () => {
+  it('runnerPlace off (R-316\'s switch): the Runner\'s reads (its view and trash-or-leave, left) are as before build 2: on an iced server the formula is asked at the bare input', () => {
+    const runnerOff = <T>(f: () => T): T => withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, runnerPlace: false } } }, f);
     /** The `iced` input each formula or profile read of `code` got while `price` ran (corpEffect's and unrezzedWorth's logs). */
     const icedReads = (code: string, price: () => number): unknown[] => {
       const seen: unknown[] = [];
@@ -78,11 +79,10 @@ describe('A: an installed asset is priced by whether ice protects its server (as
     };
     for (const code of [NICO, REFUGE]) {
       const { s, card } = assetBoard(code, true);
-      const left = icedReads(code, () => corpCardValue(card, structuredClone(s), 'runner', true));
+      const left = icedReads(code, () => runnerOff(() => corpCardValue(card, structuredClone(s), 'runner', true)));
       expect(left.length).toBeGreaterThan(0);
       expect(left.every(x => x === false)).toBe(true);
-      // The Runner's own view of the board is not moved either (red team S3: the Runner half is R-D's)
-      expect(icedReads(code, () => corpCardValue(card, structuredClone(s), 'runner')).every(x => x === false)).toBe(true);
+      expect(icedReads(code, () => runnerOff(() => corpCardValue(card, structuredClone(s), 'runner'))).every(x => x === false)).toBe(true);
       expect(icedReads(code, () => corpCardValue(card, structuredClone(s)))).toContain(true);
     }
   });
