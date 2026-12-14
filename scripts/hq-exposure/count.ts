@@ -53,6 +53,9 @@ for (let i = 0; i < deals.length; i++) {
     corpTurnEnds: 0, hqPointsAtTurnEnd: 0, turnEndsWithHqAgenda: 0,
     steals: { hq: 0, rd: 0, archives: 0, remote: 0, none: 0 } as Record<string, number>, corpScores: 0,
     agendaInstalls: 0, hqIceInstalls: 0, hqTollRezzes: 0,
+    // Cards moved from R&D to HQ: by the Corp's draw click, by the turn-start draw (rule 5.6.1e), by any other effect
+    // (operations, abilities, prompts such as Piranhas)
+    draws: { click: 0, turnStart: 0, effect: 0 },
     shadowDecisions: 0, shadowChanged: 0, changedKinds: {} as Record<string, number>,
     replyHqAgendaTurns: 0, replyHqAgendaRuns: 0, time: {} as object, error: undefined as string | undefined,
   };
@@ -84,6 +87,17 @@ for (let i = 0; i < deals.length; i++) {
         g.corpTurnEnds++;
         g.hqPointsAtTurnEnd += hqPoints(after);
         if (after.corp.hq.some(isAgenda)) g.turnEndsWithHqAgenda++;
+      }
+      const inRd = new Set(before.corp.rd.map(c => c.instanceId));
+      const wasInHq = new Set(before.corp.hq.map(c => c.instanceId));
+      const drawn = after.corp.hq.filter(c => !wasInHq.has(c.instanceId) && inRd.has(c.instanceId)).length;
+      if (drawn > 0) {
+        // The engine logs the turn-start draw as it makes it (turn.ts mandatoryDraw)
+        const turnStart = Math.min(drawn, after.log.slice(before.log.length).filter(e => e.message.includes('(Mandatory Draw)')).length);
+        const click = act?.type === 'DRAW_CARD' && act.player === 'corp' ? drawn - turnStart : 0;
+        g.draws.turnStart += turnStart;
+        g.draws.click += click;
+        g.draws.effect += drawn - turnStart - click;
       }
       const stolen = after.runner.scoreArea.length - before.runner.scoreArea.length;
       if (stolen > 0) g.steals[zoneOf(before.activeRun?.server ?? after.activeRun?.server)] += stolen;
