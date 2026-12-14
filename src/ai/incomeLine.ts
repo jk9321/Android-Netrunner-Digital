@@ -1,10 +1,10 @@
-import { GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere, getLegalActions } from '../core';
-import { answerPrompt } from './prompts';
+import { GameAction, GameState, activePrompt, cardDef, findCardAnywhere } from '../core';
+import { settled } from './prompts';
+import { corpLegal } from './corp/legal';
 import { cardSynergy } from './synergyTags';
 import { knownIncome } from './nextTurnMoney';
 import { scoreNowPlan } from './winNow';
 import { tally } from './diagnostics';
-import { noteSwallowed } from './stepCounts';
 
 /**
  * The counted pick for an econ operation that nets credits (rule 5.2.6: playing an operation is a Corp action, a click).
@@ -17,14 +17,8 @@ const worth = (s: GameState) => s.corp.credits + knownIncome(s);
 
 /** The state after the action with its prompts answered as the Corp would answer them, or null when it does not settle on this Corp turn. */
 function played(s: GameState, a: GameAction): GameState | null {
-  try {
-    let n = executeAction(s, a);
-    for (let i = 0; i < 20 && activePrompt(n); i++) n = executeAction(n, answerPrompt(n, activePrompt(n)!.side));
-    return activePrompt(n) || n.activePlayer !== 'corp' || n.turnNumber !== s.turnNumber || n.activeRun ? null : n;
-  } catch (e) {
-    noteSwallowed(e, 'incomeLine');
-    return null;
-  }
+  const n = settled(s, a, 'incomeLine');
+  return !n || activePrompt(n) || n.activePlayer !== 'corp' || n.turnNumber !== s.turnNumber || n.activeRun ? null : n;
 }
 
 interface Option { action: GameAction; after: GameState; net: number }
@@ -86,7 +80,7 @@ export function moneyPick(state: GameState, own?: GameAction | null): GameAction
   if (own && agendaStep(state, own)) return null;
   // Nor the click that protects an installed agenda (ice or a card on its server, a rez there, an ice advance)
   if (own && protectsAgenda(state, own)) return null;
-  const ops = options(state, getLegalActions(state, 'corp'));
+  const ops = options(state, corpLegal(state));
   if (!ops.length) return null;
   const enables = (o: Option): boolean => {
     if (ops.length < 2) return false;
@@ -94,7 +88,7 @@ export function moneyPick(state: GameState, own?: GameAction | null): GameAction
     // Only cards that were in HQ before the play: one the play drew is the real top of R&D, which the Corp does not know
     // ahead (plan.hiddenDraws)
     const held = new Set(state.corp.hq.map(c => c.instanceId));
-    const now = options(o.after, getLegalActions(o.after, 'corp')).map(x => (x.action as { cardInstanceId: string }).cardInstanceId).filter(id => held.has(id));
+    const now = options(o.after, corpLegal(o.after)).map(x => (x.action as { cardInstanceId: string }).cardInstanceId).filter(id => held.has(id));
     // Hidden information (rules 10.2.2a): the cards the play drew are the real top of R&D, so the score check runs
     // without them in HQ (the Corp could not have counted on them before the play)
     const blind = { ...o.after, corp: { ...o.after.corp, hq: o.after.corp.hq.filter(c => held.has(c.instanceId)) } };

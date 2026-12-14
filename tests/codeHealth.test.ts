@@ -765,6 +765,7 @@ describe('AI code health (audit guards)', () => {
       'search.ts': 'the Hard Corp agent (corpDecide)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
+      'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };

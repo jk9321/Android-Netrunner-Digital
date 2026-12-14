@@ -86,6 +86,8 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'pricing:rootFrames': STATS,
   'pricing:keysOf': 'NONE: frame keys by frame object (a frame never changes)',
   'prompts:NONE': STATIC,
+  'prompts:rdText': 'NONE: whether a card\'s printed text draws or reaches into R&D (takesFromRd), facts',
+  'prompts:guardPass': 'NONE: depth of the no-self-deck guard\'s own-answer pass (corpDecks), always 0 between decisions',
   'prompts:rootRdIds': 'NONE: R&D card ids seen at a root (facts)',
   'prompts:facesShown': 'NONE: faces shown on a board (facts)',
   'prompts:illegalAnswerStats': STATS,

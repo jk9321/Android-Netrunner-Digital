@@ -24,6 +24,11 @@ export interface Diagnostics {
   assetCover: { asked: number; scoringShort: number; iced: number; clicks: number; noIce: number; rezMoney: number; begun: number };
   /** incomeLine.ts: money operations priced. */
   money: { ops: number };
+  /**
+   * corp/legal.ts keptActions and prompts.ts keptAnswer (the no-self-deck guard): Corp actions taken off the legal list,
+   * Corp answers replaced; `real*`: those outside look-ahead (pricing not frozen).
+   */
+  selfDeck: { actions: number; answers: number; realActions: number; realAnswers: number };
   /** winNow.ts scoreNow searches. */
   scoreNow: { searches: number; found: number; choices: number; nodes: number };
   /** runnerReply.ts: naked agenda remotes in the reply, and how many it ran. */
@@ -66,6 +71,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreInTwoLines: [],
   assetCover: { asked: 0, scoringShort: 0, iced: 0, clicks: 0, noIce: 0, rezMoney: 0, begun: 0 },
   money: { ops: 0 },
+  selfDeck: { actions: 0, answers: 0, realActions: 0, realAnswers: 0 },
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },

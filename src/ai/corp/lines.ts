@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, advancementRequirement, cardDef, getLegalActions } from '../../core';
+import { kept } from './legal';
 import { withIceInstalled } from '../board';
 import { dividendsOf, scoreCreditsOf } from '../cards';
 import { plan } from '../pricing';
@@ -153,8 +154,11 @@ export function lineHolds(state: GameState, agendaId: string): boolean {
 export const sameAction = (a: GameAction, want: Partial<GameAction> & Record<string, unknown>) =>
   Object.entries(want).every(([k, v]) => (a as unknown as Record<string, unknown>)[k] === v) && !(a as { trashFirst?: string[] }).trashFirst?.length && !(a as { faceUp?: boolean }).faceUp;
 
-/** The legal Corp action of this shape, if any. */
-export const legalShape = (state: GameState, want: Record<string, unknown>) => getLegalActions(state, 'corp').find(a => sameAction(a, want));
+/** The Corp's legal action of that shape, if the no-self-deck guard keeps it (corp/legal.ts kept). */
+export const legalShape = (state: GameState, want: Record<string, unknown>) => {
+  const action = getLegalActions(state, 'corp').find(a => sameAction(a, want));
+  return action && kept(state, action) ? action : undefined;
+};
 
 /**
  * On a later turn: score the agenda once its counters reach the requirement (1.17.3a), advance it while the turn can
