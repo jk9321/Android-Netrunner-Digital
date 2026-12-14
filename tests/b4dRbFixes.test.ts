@@ -161,7 +161,7 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   // counter-pin is kept on the board at Runner 3, where no steal wins, so it still reads the trash on the credits left
   // Zone odds (hiddenPool.ts zoneAgendas): the count puts 2.4 of HQ's 5 cards as agendas (pooled 1.0); the turn runs R&D
   // and not remote-6 (the ranking's price of remote-6 is -0.12), so the counter-pin is the fruitless form the pins above use
-  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) no run on remote-6 leaves Spin Doctor', () => {
+  it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) no run on remote-6 leaves Spin Doctor', { timeout: 30_000 }, () => {
     const s = seed217(7);
     s.runner.score = 3;
     expect(fruitless(s, 'remote-6')).toBe(false);

@@ -318,8 +318,12 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Akhet (advanceable; at 3 counters +3 strength and 1 printed subroutine broken an encounter: the engine's restriction)
   '26123': { synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1 } } },
-  // Colossus (advanceable; +1 strength a counter, more at 3)
-  '26124': { synergy: { gives: { ice: 1, tags: 1 }, wants: { advance: 1 } } },
+  // Colossus (advanceable; +1 strength a counter: the engine's strength). At 3 or more hosted advancement counters its
+  // subroutines give 2 tags and trash a program and a resource
+  '26124': {
+    synergy: { gives: { ice: 1, tags: 1 }, wants: { advance: 1 } },
+    subroutinesAtCounters: { atLeast: 3, labels: ['Give the Runner 2 tags.', 'Trash 1 installed program. Trash 1 installed resource.'] },
+  },
   // Winchester (traces; on HQ a third: Trace[3] end the run)
   '26125': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Argus Crackdown: lockdown; 2 meat damage on each successful run on a server protected by ice

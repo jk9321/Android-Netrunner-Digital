@@ -193,9 +193,6 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
 // odds for a facedown root card through this port, its trap input at the no-memory value
 setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card, card.advancementCounters > 0 ? trapOdds(state) : 0));
 
-/** Chance the Runner runs a remote holding an advanced agenda on its turn (measured, scripts/pace.ts at b72eb3d: 40% of 6,689 turns). */
-export const AGENDA_RUN = 0.4;
-
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
  * advancing, registry V16; scripts/human-agreement.ts sweeps it through a table, pricing.ts withParams).
@@ -269,7 +266,7 @@ export function archivedAgendaLoss(state: GameState, points: number): number {
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
-  // facedown Archives card as one the Corp rarely chose to discard (runs.ts ARCHIVES_CHOSEN_ODDS), so read as safety the
+  // facedown Archives card as one the Corp rarely chose to discard (hiddenPool.ts ARCHIVES_CHOSEN_SHARE), so read as safety the
   // Corp would discard agendas into the Runner AI's blind spot, the first thing a person checks
   const perTurn = PACE.facedownBreach;
   return gain * (1 - (1 - perTurn) ** turnsLeft(state));
@@ -351,8 +348,8 @@ export function tagsWorth(state: GameState, viewer: SideCode, count?: number, me
   const flat = () => logValue('tag', 'tagsWorth flat (loop)', state, tags * P(K.tagAgainstRunner), viewer, count);
   return logValue('tag', 'tagsWorth', state, guardLoop(state, `tags ${viewer}`, flat, () => tagClock(state, viewer, tags, actual, memoHome)), viewer, count, memoHome);
 }
-/** One tag the Runner takes, and one it removes, as the Runner sees it: the owner's own difference (V-B B5; tagCost's). */
-export const tagTaken = (state: GameState, home?: GameState): number => tagsWorth(state, 'runner', state.runner.tags + 1, home) - tagsWorth(state, 'runner', state.runner.tags, home);
+/** One tag the Runner takes (`n` tags at once), and one it removes, as the Runner sees it: the owner's own difference (V-B B5; tagCost's). */
+export const tagTaken = (state: GameState, home?: GameState, n = 1): number => tagsWorth(state, 'runner', state.runner.tags + n, home) - tagsWorth(state, 'runner', state.runner.tags, home);
 export const tagRemoved = (state: GameState): number => tagsWorth(state, 'runner', state.runner.tags) - tagsWorth(state, 'runner', state.runner.tags - 1);
 /** On the board (B5 arm F): this instance in the rig; with no instance, or counterWorthOf's 'probe', any copy of the code. */
 export const onBoard = (state: GameState, code: string, card?: CardInstance): boolean =>

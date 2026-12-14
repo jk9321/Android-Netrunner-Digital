@@ -163,8 +163,9 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // Stage D item 4 (2026-11-17, counted, not built; netrunner-ai/stage-d/item4-game-end/design-answer.md sections 7 and 8):
   // neither ordering a game-ending access first nor pricing a near loss moves this board. The reply's Runner never runs HQ
   // here (found-list row 44) and plays with its planner off (row 36), and the count says the third ice does not hold HQ
-  // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the Runner rework
-  it.fails('Stage C, bug report #4: with the look-ahead HQ gets its third ice', { timeout: 240_000 }, () => {
+  // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the re-counted run pace
+  // (HQ 37% of runs, 1.33 runs a turn): the Corp now lays the ice
+  it('Stage C, bug report #4: with the look-ahead HQ gets its third ice', { timeout: 240_000 }, () => {
     let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-4-turn13.json', import.meta.url), 'utf8'));
     {
       const corp = createAgent('corp', 'normal');

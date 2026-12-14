@@ -1,7 +1,7 @@
 /**
  * Run pace (Jeff, 2026-10-28): how often the Runner runs, where, and how
  * often it gets in, measured from self-play, for the PACE averages in
- * src/ai/effectValues.ts and AGENDA_RUN in src/ai/evaluate.ts.
+ * src/ai/effectValues.ts (and the old AGENDA_RUN, deleted 2026-12-14).
  *   SHARD=i/n npx vite-node scripts/pace.ts -- [games per pairing] [normal|hard] > pace-i.json
  *   node scripts/pace-sum.mjs pace-*.json
  */

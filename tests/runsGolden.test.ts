@@ -18,7 +18,8 @@
  * at the margin with 30032 on 30073 and 35063); re-recorded on the branch (the fault rows kept as they were).
  * Learned round 2: 49 of 58 rows move with the Runner's round 2 table, then 21 with the Corp's (the Corp's credit slide);
  * re-recorded under the shipped tables (the fault rows kept as they were). Zone odds (hiddenPool.ts zoneAgendas): 13 rows
- * move with HQ and R&D read by the count; re-recorded on the branch (the fault rows kept as they were).
+ * move with HQ and R&D read by the count; re-recorded on the branch (the fault rows kept as they were). Re-counted run pace
+ * (scripts/odds-recount.ts): 50 of 58 rows move; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -30,6 +31,8 @@ const FAULT_CODES: Record<string, string> = {
   '35053': 'R-10c: Mycoweb alone on the board, its "another rezzed code gate" lends nothing from its host',
   '36041': 'F4: Lionsmane, damage behind "unless pays 3" and "unless jacks out"',
   '34117': 'R-290: Piranhas, "more cards in HQ than in the grip" read after its draw and its net damage (issue #96)',
+  '34126': 'PF3 B: Hammer, "only 1 of its printed subroutines broken except with killers" read before the run begins (6.9.3a, 9.8.4a)',
+  '34110': 'PF3 A: Cloud Eater, "Give the Runner 2 tags." priced as 2 tags (the tags row read 1)',
 };
 
 describe('run prices: golden table', () => {

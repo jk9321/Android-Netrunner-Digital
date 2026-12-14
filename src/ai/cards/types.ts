@@ -329,6 +329,13 @@ export interface CardAI {
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
    * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
+  /**
+   * Ice whose printed subroutines say more at a count of hosted advancement counters (Colossus: "If there are 3 or more
+   * hosted advancement counters, instead ..."): at `atLeast` or more, the printed subroutines in order read as `labels`,
+   * the card's text at that count. Read in one place, runs.ts plannedSubroutines, so the walk and the subroutine prices see
+   * the ice at its counters (counters are open information, rules 10.2.3a).
+   */
+  subroutinesAtCounters?: { atLeast: number; labels: string[] };
   /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);

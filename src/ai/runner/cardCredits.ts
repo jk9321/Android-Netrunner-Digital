@@ -3,7 +3,7 @@ import { counters, creditSources } from '../../core/engine/cardEffects';
 import { counterWorth } from '../counterValues';
 import { programRunCreditsOf } from '../cards';
 
-import { isStealthCard, runCreditKind, type RunCreditKind } from '../walk/runCredits';
+import { isStealthCard, runCreditKind, successPayers, type RunCreditKind } from '../walk/runCredits';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -39,7 +39,11 @@ const rigOf = (s: GameState): CardInstance[] => [...s.runner.rig.programs, ...s.
  * payers (creditSources, the hosts and the cards that pay during runs), each by its Stealth keyword, as the walk's first
  * state counts them on a live run (corp/hold.ts runCredits: stealthCredits, and the rest as hosted). Planning (no run under
  * way): the rig cards the walk's first state sums (walk/runCredits.ts runCreditKind). R-284: the cards that pay only
- * programs' costs are kind `programs` in both, by runCreditKind, as the walk's first state sums them.
+ * programs' costs are kind `programs` in both, by runCreditKind, as the walk's first state sums them. The cards whose
+ * credits pay only once the run is successful (Fencer Fueno) are kind `success` while they are not yet the engine's
+ * payers (walk/runCredits.ts successPayers: before the run, and in it before its success), in rig order among the
+ * cards that pay during runs, as the engine pays at the access; once the run is successful they are among the engine's
+ * payers, `hosted` or `stealth` by their keyword like the rest.
  */
 export function runPayers(state: GameState): CardPayer[] {
   const run = state.activeRun;
@@ -47,16 +51,25 @@ export function runPayers(state: GameState): CardPayer[] {
     const rig = new Set(rigOf(state).map(c => c.instanceId));
     // R-284: the credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay a
     // program now: Taka, Mantle) are the walk's `programs` (corp/hold.ts runCredits), after the engine's general payers
-    const general = creditSources(state, 'runner', { kind: 'other' });
-    const programs = rigOf(state).filter(c => runCreditKind(c, true, programRunCreditsOf(c.cardCode)) === 'programs' && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c }) && !general.includes(c));
-    return [
-      ...general.map(card => ({ card, kind: (isStealthCard(card) ? 'stealth' : 'hosted') as RunCreditKind })),
-      ...programs.map(card => ({ card, kind: 'programs' as const })),
-    ].map(({ card, kind }) => ({ card, kind, n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
+    const general: { card: CardInstance; kind: RunCreditKind }[] = creditSources(state, 'runner', { kind: 'other' }).map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted' }));
+    // Before the success, the after-success cards join the engine's own order: the run's credit hosts first, then the
+    // cards that pay during runs in rig order (cardEffects.ts runPayers)
+    const order = new Map(rigOf(state).map((c, i) => [c.instanceId, i]));
+    const hosts = new Set(run.creditHosts ?? []);
+    for (const card of successPayers(state)) {
+      const at = order.get(card.instanceId)!;
+      const i = general.findIndex(g => !hosts.has(g.card.instanceId) && (order.get(g.card.instanceId) ?? -1) > at);
+      general.splice(i < 0 ? general.length : i, 0, { card, kind: 'success' });
+    }
+    const listed = new Set(general.map(g => g.card.instanceId));
+    const programs = rigOf(state).filter(c => runCreditKind(c, true, programRunCreditsOf(c.cardCode)) === 'programs' && counters(c, 'credit') > 0 && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c }) && !listed.has(c.instanceId));
+    return [...general, ...programs.map(card => ({ card, kind: 'programs' as const }))].map(({ card, kind }) => ({ card, kind, n: counters(card, 'credit'), kept: rig.has(card.instanceId) }));
   }
+  const success = new Set(successPayers(state).map(c => c.instanceId));
   return rigOf(state).flatMap(card => {
     const kind = runCreditKind(card, true, programRunCreditsOf(card.cardCode));
     const n = counters(card, 'credit');
+    if (kind === 'success' && !success.has(card.instanceId)) return [];
     return kind && n > 0 ? [{ card, kind, n, kept: true }] : [];
   });
 }
@@ -107,6 +120,7 @@ export function cardSpendWorth(state: GameState, payers: CardPayer[], hosted: nu
  * The credits left on the payers after `hosted` and `stealth` were spent, one entry per credit in the engine's order, as
  * the access's purse spends them (runs.ts purseSpend): the worth of each kept credit, and how many vanish with the run.
  * R-284: not the `programs` payers': an access cost is no program's (rules 1.10.4b), so their credits are no purse money.
+ * The `success` payers' are, all of them (the walk spends none: no ice is met after the success, 6.9.5a).
  */
 export function leftAfter(state: GameState, payers: CardPayer[], hosted: number, stealth: number): { rates: number[]; vanishing: number } {
   const taken = new Map<string, number>();

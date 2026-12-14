@@ -872,10 +872,10 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     const s = toBallista(s0);
     expect(pick(corpMove(s))).toBe(cleaver.instanceId);
     expect(stolenInRun(s)).toBe(0);
-    // M2: the correction is signed. The Corp-view board falls as Unity leaves, so rigMove is negative there and the Unity
-    // answer's price rises; it still loses (the pick above)
+    // M2: the correction is signed. Under the re-counted run pace the Corp-view board rises as Unity leaves (+1.33; it fell
+    // under the older pace), so rigMove is positive there; the Unity answer loses either way (the pick above)
     const { after, back } = boards(s, answer(s, unity.instanceId));
-    expect(inCorp(s, () => corpBoardValue(after, 'corp') - corpBoardValue(back, 'corp'))).toBeLessThan(0);
+    expect(inCorp(s, () => corpBoardValue(after, 'corp') - corpBoardValue(back, 'corp'))).toBeGreaterThan(0);
   });
 
   // Red team M4: the correction keeps the board-blind rig term and drops the board's ice movement, so a trash's margin

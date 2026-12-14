@@ -51,7 +51,8 @@ export interface RunOptions {
   identitiesLoseAbilities?: boolean;
 }
 
-function newRunState(serverId: string, options: RunOptions): RunState {
+/** A run on `serverId` as it is initiated (rules 6.9.1); also the fresh run the AI's break limits are asked on (ice.ts breakableTogether). */
+export function newRunState(serverId: string, options: RunOptions = {}): RunState {
   return {
     server: serverId,
     phase: 'initiation',

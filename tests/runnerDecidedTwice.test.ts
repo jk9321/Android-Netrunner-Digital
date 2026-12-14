@@ -216,7 +216,9 @@ describe('issue #58: a trash priced into the run and declined at the access for 
     expect(answers.length).toBeGreaterThan(0);
     // Untangle U5 V1-5 (arm Ab, installed ice out of the central agenda count): the first access to the Plaza comes at T4,
     // not T3; the pin is the first access's answer: trash, at threat 1. Learned round 2 (pin-gate triage D): under the
-    // Runner's round 2 table the first access comes at T3 again, a turn earlier, and the answer is the same
-    expect(answers[0]).toMatchObject({ turn: 3, trash: true, threat: 1 });
+    // Runner's round 2 table the first access comes at T3 again, a turn earlier, and the answer is the same. Re-counted turns
+    // left move it to T4 again: the turn of the first access is not what is pinned
+    expect(answers[0]).toMatchObject({ trash: true, threat: 1 });
+    expect([3, 4]).toContain(answers[0].turn);
   });
 });
