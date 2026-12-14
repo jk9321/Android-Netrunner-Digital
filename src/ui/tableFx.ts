@@ -207,14 +207,14 @@ export type ChallengeFx =
 
 /** Psi Game reveal: chips flip at 0, the result lands at PSI_RESULT_AT_MS; the whole reveal runs PSI_REVEAL_MS. */
 export const PSI_RESULT_AT_MS = 520;
-export const PSI_REVEAL_MS = 1900;
+export const PSI_REVEAL_MS = 3600;
 /** Trace resolve: the signal waits TRACE_HOP_START_MS, then hops one relay each TRACE_HOP_MS (at most TRACE_MAX_RELAYS drawn). */
 export const TRACE_HOP_START_MS = 420;
-export const TRACE_HOP_MS = 220;
+export const TRACE_HOP_MS = 280;
 export const TRACE_MAX_RELAYS = 8;
 /** When a resolving trace's result lands (the signal reaches the Runner or dies at the last relay). */
 export const traceResultAtMs = (link: number) => TRACE_HOP_START_MS + (Math.min(Math.max(link, 0), TRACE_MAX_RELAYS) + 1) * TRACE_HOP_MS;
-export const traceResolveMs = (link: number) => traceResultAtMs(link) + 1250;
+export const traceResolveMs = (link: number) => traceResultAtMs(link) + 2400;
 
 export interface TokenHopEvent {
   id: number;
@@ -232,6 +232,27 @@ export const BADPUB_MAX_TOKENS = 3;
 export const BADPUB_FUSE_MS = 840;
 export const BADPUB_STAGGER_MS = 240;
 export const badPubLandMs = (i: number) => BADPUB_FUSE_MS + 100 + i * BADPUB_STAGGER_MS + 300;
+/** Sabotage: one demolition charge per card (at most SABOTAGE_MAX_CHARGES drawn) flies to HQ / R&D, they blink, then go off at SABOTAGE_BLAST_MS and the cards are blown to Archives. */
+export const SABOTAGE_MAX_CHARGES = 4;
+export const SABOTAGE_CHARGE_STAGGER_MS = 110;
+export const SABOTAGE_BLAST_MS = 1080;
+export const SABOTAGE_TOTAL_MS = 2300;
+
+export interface SabotageFxEvent {
+  id: number;
+  fromHq: number;
+  fromRd: number;
+  /** Where the charges come from: the sabotaging card, the Runner identity, or the centre for a played event. */
+  from: CardFlightAnchor;
+  fallbackFrom?: CardFlightAnchor;
+}
+
+/** How many charges to draw on HQ and on R&D: one per card, HQ first, at most SABOTAGE_MAX_CHARGES in all. */
+export function sabotageCharges(fromHq: number, fromRd: number): { hq: number; rd: number } {
+  const hq = Math.min(fromHq, SABOTAGE_MAX_CHARGES);
+  return { hq, rd: Math.min(fromRd, SABOTAGE_MAX_CHARGES - hq) };
+}
+
 /** Several tags at once: one lock-on per tag (at most TAG_MAX_LOCKS drawn), TAG_LOCK_STAGGER_MS apart. */
 export const TAG_MAX_LOCKS = 3;
 export const TAG_LOCK_STAGGER_MS = 250;
@@ -394,6 +415,8 @@ interface DetectedTableFx {
   finalPlay: FinalPlaySummary | null;
   /** The Psi Game or trace this step started or resolved (the last one, if several). */
   challenge: DistributiveOmit<ChallengeFx, 'id'> | null;
+  /** Sabotage resolved this step: the HQ / R&D split and where the charges come from. */
+  sabotage: Omit<SabotageFxEvent, 'id'> | null;
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -962,6 +985,7 @@ export function detectTableFx(
   }
   const virusPurged = !isSetup && signals.some(sg => sg.type === 'purge');
   let challenge: DetectedTableFx['challenge'] = null;
+  let sabotage: DetectedTableFx['sabotage'] = null;
   for (const sg of signals) {
     if (sg.type === 'psi') {
       challenge =
@@ -1322,8 +1346,34 @@ export function detectTableFx(
       }
     }
 
+    // Sabotage: its cards are blown out of HQ and R&D after the charges go off (they replace the plain discard / mill flights)
+    const sabotageSignal = signals.find(sg => sg.type === 'sabotage');
+    if (sabotageSignal) {
+      const { fromHq, fromRd, sourceId } = sabotageSignal;
+      const sourceRunner = sourceId ? (nextRunnerCards.get(sourceId) ?? prevRunnerCards.get(sourceId)) : undefined;
+      sabotage =
+        sourceId && sourceId === next.runner.identity.instanceId
+          ? { fromHq, fromRd, from: 'runner-identity' }
+          : sourceId && sourceRunner
+            ? { fromHq, fromRd, from: `card:${sourceId}`, fallbackFrom: `rig-${sourceRunner.bucket}` }
+            : { fromHq, fromRd, from: 'centerline', fallbackFrom: 'runner-identity' };
+      const shown = sabotageCharges(fromHq, fromRd);
+      for (let i = 0; i < shown.hq + shown.rd; i++) {
+        cardFlights.push({
+          kind: 'trash',
+          side: 'corp',
+          from: i < shown.hq ? 'server:hq' : 'pile-rd',
+          fallbackFrom: i < shown.hq ? 'hand-corp' : 'server:rd',
+          to: 'pile-archives',
+          cardCode: null,
+          badge: 'Sabotaged',
+          delayMs: i * 60,
+        });
+      }
+    }
+
     // Corp HQ discard / HQ access-trash
-    const remainingArchGainAfterServer = Math.max(0, archGain - corpServerTrashes - playedCorpArchCount);
+    const remainingArchGainAfterServer = sabotageSignal ? 0 : Math.max(0, archGain - corpServerTrashes - playedCorpArchCount);
     const corpHandDiscards =
       hqShrink > 0 && remainingArchGainAfterServer > 0
         ? Math.min(2, hqShrink, remainingArchGainAfterServer)
@@ -2060,6 +2110,7 @@ export function detectTableFx(
     reveals,
     cardMoves,
     finalPlay,
+    sabotage,
     challenge,
   };
 }
@@ -2275,6 +2326,7 @@ const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
 const flatlineVignette = fxSlot(0);
 const challengeFx = fxSlot<ChallengeFx | null>(null);
+const sabotageFx = fxList<SabotageFxEvent>(2);
 /** A counter shown at a value its effect has not reached yet (tags and bad publicity tick once per lock-on / token). */
 const heldStats = fxKeyed<'runner-tags' | 'corp-badpub', number>();
 
@@ -2553,9 +2605,17 @@ export function emitTableFx(
 
   if (fx.brokenSubs) brokenIce.show(fx.brokenSubs.iceId, { seq: nextId++, ...fx.brokenSubs }, ICE_BROKEN_MS);
 
-  if (fx.cardFlights.length > 0) {
+  // Sabotaged cards stay put until the charges go off, then are blown to Archives
+  const sabotaged = canAnimate && fx.sabotage ? fx.cardFlights.filter(f => f.badge === 'Sabotaged') : [];
+  if (sabotaged.length > 0) {
+    const blown = sabotaged.map(f => ({ id: nextId++, ...f }));
+    later(`sabotage:blast:${blown[0].id}`, SABOTAGE_BLAST_MS + 30, () => cardFlights.add(blown, f => CARD_FLIGHT_MS[f.kind] + (f.delayMs ?? 0)));
+  }
+  const flightsNow = sabotaged.length > 0 ? fx.cardFlights.filter(f => f.badge !== 'Sabotaged') : fx.cardFlights;
+
+  if (flightsNow.length > 0) {
     const added: CardFlightEvent[] = [];
-    for (const flight of fx.cardFlights.slice(0, 6)) {
+    for (const flight of flightsNow.slice(0, 6)) {
       const id = nextId++;
       // Sync secondary damage discards & spotlight-triggered draws with Beat 2
       const extraDelay =
@@ -2889,6 +2949,12 @@ export function emitTableFx(
     }
   }
 
+  if (fx.sabotage && canAnimate) {
+    sabotageFx.add([{ id: nextId++, ...fx.sabotage }], () => SABOTAGE_TOTAL_MS);
+    sequenceEndMs = Math.max(sequenceEndMs, SABOTAGE_TOTAL_MS);
+    if (!next.winner) aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + SABOTAGE_BLAST_MS + 600);
+  }
+
   if (ch) {
     if (!canAnimate) {
       challengeFx.clear();
@@ -2998,6 +3064,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     markCleared,
     flatlineVignette,
     challengeFx,
+    sabotageFx,
     heldStats,
   ]) {
     store.clear();
@@ -3055,6 +3122,7 @@ export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLoc
 export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);
 export const useFlatlineVignette = (): number => useFx(flatlineVignette);
 export const useChallengeFx = (): ChallengeFx | null => useFx(challengeFx);
+export const useSabotageFx = (): readonly SabotageFxEvent[] => useFx(sabotageFx);
 /** The value a counter shows while its effect ticks it up, or undefined to show the real value. */
 export const useHeldStat = (slot: 'runner-tags' | 'corp-badpub'): number | undefined => useFxKey(heldStats, slot);
 export const useGameOverFinale = (): GameOverFinaleState => useFx(gameOverFinale);

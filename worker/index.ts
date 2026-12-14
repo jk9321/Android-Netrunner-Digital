@@ -5,17 +5,20 @@
  */
 import { handleBugReport } from './bugReport';
 import { ForwardEnv, forwardGames, isGamesPath } from '../server/forward';
+import { CardArtEnv, handleCardArt, isArtPath } from './cardArt';
 
-interface Env extends ForwardEnv {
+interface Env extends ForwardEnv, CardArtEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/bug-report') return handleBugReport(request, env);
     // Online games: forwarded to the game Worker through a service binding (server/forward.ts)
     if (isGamesPath(pathname)) return forwardGames(request, env);
+    // Card art from the R2 cache (worker/cardArt.ts)
+    if (isArtPath(pathname)) return handleCardArt(request, env, ctx);
     if (pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     return env.ASSETS.fetch(request);
   },

@@ -37,5 +37,8 @@ After the Runner rework, SET - ROUND - SET - ROUND until all wanted cards are in
 ### RULE-SET-STEP-7
 7. Balance with AI self-play, read in the final rounds with every set in: Corp 50 ± 5%.
 
+### RULE-SET-ART-CACHE: Card art cache
+Once a set is live on main, run the Card art workflow (`.github/workflows/card-art.yml`): `warm` to cache the new set's art, then `fix` to refresh any cached image NetrunnerDB has changed (`scripts/card-art-cache.ts`).
+
 ### RULE-SET-RUN-STOPPERS: With the next set, the Corp's run stoppers
 The Corp's run-stopper one-offs moved into card entries in untangle U8. A new Corp card whose paid ability can stop a run at the approach adds a `stopper` entry (cost, effect, where; `CardAI.stopper` in `src/ai/cards/types.ts`) to its set file; a new cost kind with no step in `STOPPER_POLICY` (`src/ai/corp/rez.ts`) never fires until a brief gives it one.

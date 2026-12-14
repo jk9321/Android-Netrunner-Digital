@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   availableCredits,
   boostCostOf,
+  breakUseCost,
   GameAction,
   GameState,
   breakerScript,
@@ -304,7 +305,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const hasEnoughStrength = bStr >= targetStrength;
     const strGap = Math.max(0, targetStrength - bStr);
     const boostCost = boostCostOf(state, breaker);
-    const breakCost = script ? script.breakCost(state, breaker) : Infinity;
+    const breakCost = script ? breakUseCost(state, breaker, 1) : Infinity;
     const plan = planBreakerEncounter(state, ice, breaker);
     const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
     const showBoostToMatch =
@@ -460,7 +461,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
                       title={`Break with ${titleOf(breaker.instanceId)}`}
                     >
                       <BreakIcon />
-                      Break {key} (<Credits amount={script?.breakCost(state, breaker) ?? 0} />)
+                      Break {key} (<Credits amount={breakUseCost(state, breaker, indices.length)} />)
                     </button>
                   );
                 }
@@ -500,7 +501,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
                     title={`Break with ${titleOf(a.breakerInstanceId)}`}
                   >
                     <BreakIcon />
-                    Break {a.subroutineIndices.map(i => i + 1).join('+')} (<Credits amount={script?.breakCost(state, breaker) ?? 0} />)
+                    Break {a.subroutineIndices.map(i => i + 1).join('+')} (<Credits amount={breakUseCost(state, breaker, a.subroutineIndices.length)} />)
                   </button>
                 ) : null,
               )}

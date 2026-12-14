@@ -16,7 +16,7 @@
  */
 import { GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
 import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
-import { encounteredIce, iceSubroutines } from '../../core/engine/ice';
+import { breakUseCost, encounteredIce, iceSubroutines } from '../../core/engine/ice';
 import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
@@ -388,7 +388,10 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   // The breaker breaks its own part only, the Vial's left for it (R-261a: the plan's count, not the most it can)
   const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)) && a.subroutineIndices.length <= open.length - vial);
   const pool = fitting.length > 0 ? fitting : breaks;
-  return only(pool.sort((a, b) => b.subroutineIndices.length - a.subroutineIndices.length)[0]);
+  // The use the plan priced (breakCredits takes the cheaper ability): least credits a subroutine by the engine's own
+  // charge (breakUseCost: Euler's and Odore's 0-credit 1-sub use where it is usable), ties to more subroutines
+  const perSub = (a: (typeof pool)[number]) => breakUseCost(state, plan.breaker, a.subroutineIndices.length) / a.subroutineIndices.length;
+  return only(pool.sort((a, b) => perSub(a) - perSub(b) || b.subroutineIndices.length - a.subroutineIndices.length)[0]);
 }
 
 /**

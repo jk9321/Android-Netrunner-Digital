@@ -25,7 +25,7 @@ import {
 import { getCardScript } from './index';
 import { activeCards } from '../engine/triggers';
 import { trashInstalledRunnerCard } from '../engine/damage';
-import { emitSignal } from '../engine/signals';
+import { currentSource, emitSignal } from '../engine/signals';
 import type { CardsQuestion, ChoiceQuestion } from './steps';
 import { EffectAnswer, EffectContext, NOTHING_QUALIFIES_STEP } from './types';
 
@@ -385,6 +385,8 @@ export function resolveSabotage(state: GameState, x: number, hqIds: string[]): v
   const fromHq = corpTrashFromHQ(state, hqIds).length;
   const fromRd = corpTrashFromRD(state, x - fromHq);
   addLog(state, 'corp', `Corp trashed ${fromHq} card(s) from HQ and ${fromRd} from the top of R&D.`);
+  const source = currentSource();
+  if (fromHq + fromRd > 0) emitSignal(state, { type: 'sabotage', fromHq, fromRd, ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) });
 }
 
 // --- Searching ----------------------------------------------------------------------

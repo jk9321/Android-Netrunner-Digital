@@ -548,6 +548,8 @@ export type GameSignal =
   | { type: 'trace'; stage: 'start' | 'boost' | 'resolve'; sourceCode: string; sourceId?: string; base: number; strength?: number; link?: number; success?: boolean }
   /** A Psi Game started, or resolved with both bids (rules 10.14: bids are secret until revealed together, so only `resolve` carries them). The card's code is public; `sourceId` only while the viewer sees it. */
   | { type: 'psi'; stage: 'start' | 'resolve'; sourceCode: string; sourceId?: string; corpBid?: number; runnerBid?: number; match?: boolean }
+  /** Sabotage resolved: how many cards the Corp trashed from HQ and from the top of R&D (both counts are public). The Runner card that sabotaged is faceup, so its code is public; `sourceId` only while the viewer sees it. */
+  | { type: 'sabotage'; fromHq: number; fromRd: number; sourceCode?: string; sourceId?: string }
   /** An operation or event was played (revealed: its code is public, 1.12). */
   | { type: 'play'; side: SideCode; cardId?: string; cardCode: string; fromHand: boolean }
   /**

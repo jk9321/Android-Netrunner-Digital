@@ -36,24 +36,22 @@ export function removedCardsForSide(state: GameState, side: SideCode): CardInsta
   return state.removedFromGame.filter(card => cardDef(card).side_code === side);
 }
 
-const KNOWN_NOTE = 'A card that left this hand unseen (installed facedown, shuffled away) could be one of these.';
 
 /**
- * Stand-ins showing only the names of known cards, so the list never points
- * at a real card that may have left the hand unseen.
+ * The cards seen in a hand, as stand-ins showing only their names (so the list never points at a real card that may
+ * have left the hand unseen), in two groups: known (surely still there) and seen (may have left; knownInHandMarked).
  */
-const knownCards = (state: GameState, owner: SideCode): CardInstance[] =>
-  knownInHandMarked(state, owner).map((k, i) => ({
-    instanceId: `known-${owner}-${i}`,
-    cardCode: k.code,
-    isRezzed: false,
-    advancementCounters: 0,
-    tokens: {},
-    hostedCardIds: [],
-  }));
-
-/** "May have left" under a seen card that a card leaving the hand unseen could have been (knownInHandMarked). */
-const knownCaptions = (state: GameState, owner: SideCode): string[] => knownInHandMarked(state, owner).map(k => (k.sure ? 'Still there' : 'May have left'));
+function knownGroups(state: GameState, owner: SideCode): ZoneGroup[] {
+  const hand = owner === 'corp' ? 'HQ' : 'the grip';
+  const marked = knownInHandMarked(state, owner);
+  const stand = (sure: boolean): CardInstance[] =>
+    marked.flatMap((k, i) => (k.sure === sure ? [{ instanceId: `known-${owner}-${i}`, cardCode: k.code, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }] : []));
+  const groups: ZoneGroup[] = [
+    { label: 'Known', note: `Surely still in ${hand}.`, cards: stand(true) },
+    { label: 'Seen', note: `Seen in ${hand}, but a card left it unseen since (installed facedown, shuffled away) and could have been one of these.`, cards: stand(false) },
+  ];
+  return groups.filter(g => g.cards.length > 0);
+}
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -126,9 +124,9 @@ export function zoneContents(zone: ZoneId, state: GameState, viewer?: Viewer): {
       };
     // Cards seen in the opponent's hand (rules 1.21.3): remembered by name, they stay facedown there
     case 'known-hq':
-      return { title: 'SEEN IN HQ', groups: [{ label: 'Seen in HQ', note: KNOWN_NOTE, cards: knownCards(state, 'corp'), captions: knownCaptions(state, 'corp') }] };
+      return { title: 'KNOWN AND SEEN IN HQ', groups: knownGroups(state, 'corp') };
     case 'known-grip':
-      return { title: 'SEEN IN GRIP', groups: [{ label: 'Seen in the grip', note: KNOWN_NOTE, cards: knownCards(state, 'runner'), captions: knownCaptions(state, 'runner') }] };
+      return { title: 'KNOWN AND SEEN IN GRIP', groups: knownGroups(state, 'runner') };
   }
 }
 
