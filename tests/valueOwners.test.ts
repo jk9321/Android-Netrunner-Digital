@@ -49,7 +49,7 @@ const P3_GAPS: Record<string, number> = {
  * same floor unrezzed on this board: Trieste Model Bioroids with no rezzed bioroid, Moon Pool and Vladisibirsk City Grid at
  * both scores, Mavirus at score 4. Moon Pool rezzed is a card's worth (cardRate) less its cost, and the Corp prices an ice in
  * R&D installed where its order would put it, with its share of the money (handValues.ts deckPlayedWorth): on this board
- * the draw is worth 0.60 more at score 0 and 0.28 at score 4, so the gap is 1.56 and 1.89 (triage V).
+ * the draw is worth more at score 0 than at score 4, so the gap is 1.52 and 1.87 (re-counted run pace).
  */
 /*
  * Downfall (rough new-set values, 2026-12-07): its 12 Corp formula cards take their cost off once, and one sits on the
@@ -58,9 +58,13 @@ const P3_GAPS: Record<string, number> = {
  * same floor unrezzed on this board, at both scores: Bass CH1R180G4, La Costa Grid and Cayambe Grid (each worth less than
  * its rez cost here).
  */
+/*
+ * Re-counted run pace (scripts/odds-recount.ts): the floored gaps move (Nanisivik Grid, Letheia Nisei, Moon Pool, Vera
+ * Ivanovna Shuyskaya, Mavirus).
+ */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.52, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.56, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.67, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.52, 'Vera Ivanovna Shuyskaya': 0.89, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.89, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.97, 'Letheia Nisei': 0.67, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.27, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.52, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.27, 'Vera Ivanovna Shuyskaya': 0.73, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.87, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.92, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
 };
 
 describe('valuation V-A known answers', () => {

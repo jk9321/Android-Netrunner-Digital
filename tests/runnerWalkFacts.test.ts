@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -237,14 +237,21 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // winning steal at the game's worth (stealWinWorth), not the point clock's steps past 7
   // Learned round 1 part 7 (pin-gate triage V #70): the golden values re-recorded under the Runner's shipped round 1 table
   // (82 of 127 move; recorded at beta e1efe7e on round 0). Learned round 2 (triage V): re-recorded under the Runner's round 2
-  // table (63 of 127 move). Zone odds (hiddenPool.ts zoneAgendas): re-recorded with HQ and R&D read by the count (38 of 127)
+  // table (63 of 127 move). Zone odds (hiddenPool.ts zoneAgendas): re-recorded with HQ and R&D read by the count (38 of 127).
+  // Re-counted run pace (scripts/odds-recount.ts) and the bare-remote belief (hiddenPool.ts rootAgendaBelief): re-recorded
+  // with WRITE_SERVER_VALUES=1
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
     for (const [f, row] of Object.entries(golden)) {
       const s = JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
-      for (const [id, v] of Object.entries(row)) expect(asSide('runner', () => serverValue(s, id, 0)), `${f} ${id}`).toBe(v);
+      for (const [id, v] of Object.entries(row)) {
+        const got = asSide('runner', () => serverValue(s, id, 0));
+        if (process.env.WRITE_SERVER_VALUES) row[id] = got;
+        else expect(got, `${f} ${id}`).toBe(v);
+      }
     }
+    if (process.env.WRITE_SERVER_VALUES) writeFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), JSON.stringify(golden, null, 1) + '\n');
   });
 });
 
@@ -315,11 +322,13 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
   // Learned round 2 (pin-gate triage D): under the Runner's round 2 table the line at the encounter's start clicks sub 0
   // and pays Hantu for sub 1 (round 0's answer; round 1 paid Hantu for both, plan 2); asked again after the click it still
   // pays Hantu for sub 1: the re-ask keeps its way past
-  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line clicks sub 0 and pays Hantu for sub 1; after the click it still pays Hantu", () => {
+  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line pays Hantu for both subs; after a click it still pays Hantu", () => {
     const b = boards('reask-1951-bumi.json');
     expect(b['0'].runner.clicks).toBe(1);
     expect(b['1'].runner.clicks).toBe(0);
-    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
+    // Re-counted run pace: at the start the line pays Hantu for both subs again (plan 2, round 1's answer);
+    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past
+    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 0, plan: '2' });
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });
 

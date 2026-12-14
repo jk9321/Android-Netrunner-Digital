@@ -304,7 +304,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 4 },
     runner: state => {
       // A counter for each successful R&D run, each one more card on every Conduit run after it; counters gained later have fewer runs left
-      const success = (t: number) => PACE.runs * PACE.conduitRdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
+      const success = (t: number) => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
       let value = 0;
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;

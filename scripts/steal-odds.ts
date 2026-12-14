@@ -17,7 +17,6 @@ import { ALL_DECKS as DECKS } from './nsg-sample-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { PACE, runSuccess, stealOdds } from '../src/ai/effectValues';
-import { AGENDA_RUN } from '../src/ai/evaluate';
 import { applyPlanOff } from '../src/ai/synergy';
 
 applyPlanOff(process.env.PLAN_OFF ?? '');
@@ -31,7 +30,7 @@ const old = vsOld ? ((await import(resolve(process.env.OLD_AI ?? 'old', 'src/ai/
 
 /** The guesses compared: the old one, and stealOdds with 0 to 4 credits of income before the run. */
 const GUESSES: Record<string, (s: GameState, server: string) => number> = {
-  old: (s, v) => AGENDA_RUN * runSuccess(s, v),
+  old: (s, v) => 0.4 * runSuccess(s, v), // AGENDA_RUN, deleted 2026-12-14 (no reader in play)
   income0: (s, v) => stealOdds(s, v, undefined, 0),
   income2: (s, v) => stealOdds(s, v, undefined, 2),
   income3: (s, v) => stealOdds(s, v, undefined, 3),
