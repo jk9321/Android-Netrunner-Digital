@@ -10,14 +10,15 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { allottedClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
+import { CARDS, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
@@ -1699,14 +1700,42 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
   return { won: stealWins(state, taken), taken: taken - from, steps, purse: at, grip, flatlined, value: steps.reduce((n, x) => n + x.net, 0) };
 }
 
-/** Chance an unseen card in a remote's root is an agenda (Jeff's rule: higher the more the Corp has put into the server). */
+/**
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (Jeff's rule: higher the more the
+ * Corp has put into the server). An unadvanced card in a remote with no ice reads the belief (hiddenPool.ts
+ * rootAgendaBelief, the measured bare share) unless the Corp could score from it on its next turn (bareLiveThreat):
+ * there the check keeps the pool's share, so no agenda left bare is a free score (red team
+ * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
+  const p = onePool(state, 'runner');
+  if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return iceBump(rootAgendaOdds(state, onePool(state, 'runner'), card), server);
+  return iceBump(rootAgendaOdds(state, p, card), server);
+}
+
+/**
+ * Whether the Corp could score an agenda from an unadvanced card on its next turn: its next turn's clicks, as many
+ * advances as its credits pay, or one of them spent on the operation in the Runner's unseen pool that places the most
+ * counters (Seamless Launch: 2), reach the lowest printed advancement requirement among the pool's agendas.
+ * Named approximations: the credits are today's (no turn income), the requirement is the printed one, and the
+ * operation's own cost is not taken off (an upper bound: a threat is never missed). A function of the board alone.
+ */
+export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
+  return memo(state, 'bareLiveThreat', () => liveThreat(state, p));
+}
+function liveThreat(state: GameState, p: HiddenPool): boolean {
+  const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
+  if (!needs.length) return false;
+  const clicks = allottedClicks(state, 'corp');
+  const credits = state.corp.credits;
+  const fast = Math.max(0, ...p.codes.filter(code => getCardDefinition(code).type_code === 'operation').map(code => countersOneUsePlaces(code, state)));
+  const reach = Math.max(Math.min(clicks, credits), fast > 1 ? Math.min(clicks - 1, credits) + fast : 0);
+  return reach >= Math.min(...needs);
 }
 
 /** Ice in front of it: the Corp guards agendas more than assets. */

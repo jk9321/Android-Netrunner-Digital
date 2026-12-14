@@ -184,7 +184,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'walk/traversal:INERT': STATIC,
   'winNow:WIN_NOW': 'NONE: structural settings (nodes, depth)',
   'winNow:winNowBound': 'NONE: a test switch',
-  'winNow:WORDS': STATIC,
-  'winNow:placesOf': 'NONE: a card\'s printed places (facts)',
+  'cards/index:WORDS': STATIC,
+  'cards/index:textPlaces': 'NONE: a card\'s printed places (facts)',
   'worker:agent': 'NONE: the web worker\'s one agent',
 };
