@@ -9,8 +9,10 @@
  * with the after-success credits on the board and the run's phase, so it can be read and explained).
  *
  *   OLD_AI=/tmp/wt-base MODE=identical|fire SHARD=0/4 npx vite-node scripts/runner-rework/pf1/lockstep.ts
+ * PAIRS=1,6 plays only those pairs; DUMP_DIR=<dir> writes the board of each differing pick (g<pair>-d<decision>.json).
  * One JSON line per game on stdout.
  */
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type GameAction, type GameState, actingSide, activePrompt, createInitialGameState, executeAction, wantsStop } from '../../../src/core';
 import type { Agent } from '../../../src/ai/agent';
@@ -51,6 +53,7 @@ function ask(agent: Agent, state0: GameState, side: 'corp' | 'runner'): GameActi
 
 for (let i = 0; i < pairs.length; i++) {
   if (i % shards !== shard) continue;
+  if (process.env.PAIRS && !process.env.PAIRS.split(',').map(Number).includes(i)) continue;
   const { r, c } = pairs[i];
   const seed = 5000 + i;
   const t0 = Date.now();
@@ -69,7 +72,8 @@ for (let i = 0; i < pairs.length; i++) {
       const b = ask(ol[side], s, side);
       decisions++;
       if (JSON.stringify(a) !== JSON.stringify(b)) {
-        diffs.push({ turn: s.turnNumber, side, prompt: p?.kind ?? null, phase: s.activeRun ? (s.activeRun.isSuccessful ? 'success' : s.activeRun.phase) : null, server: s.activeRun?.server ?? null, fueno: fueno(s), pool: s.runner.credits, clicks: s.runner.clicks, new: short(a), old: short(b) });
+        if (process.env.DUMP_DIR) writeFileSync(`${process.env.DUMP_DIR}/g${i}-d${decisions}.json`, JSON.stringify(s));
+        diffs.push({ at: decisions, turn: s.turnNumber, side, prompt: p?.kind ?? null, phase: s.activeRun ? (s.activeRun.isSuccessful ? 'success' : s.activeRun.phase) : null, server: s.activeRun?.server ?? null, fueno: fueno(s), pool: s.runner.credits, clicks: s.runner.clicks, new: short(a), old: short(b) });
       }
       s = executeAction(s, a);
     }
