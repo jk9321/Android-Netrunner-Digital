@@ -153,6 +153,7 @@ describe("the kill side's cards", () => {
     // The score at its most as canStillKill raises it (threat cards: Measured Response, Angelique; 1.17.1a), and a
     // successful run last turn (Measured Response's play condition)
     s.corp.score = 7;
+    s.runner.score = 3; // Complete Image's play condition: the Runner on 3 or more points
     s.runnerLastTurnRuns = [{ server: 'hq', successful: true }] as GameState['runnerLastTurnRuns'];
     const found = ALL_CARDS
       .filter(c => c.side_code === 'corp' && c.type_code !== 'ice' && c.type_code !== 'identity')
