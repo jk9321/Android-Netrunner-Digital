@@ -272,3 +272,41 @@ describe('card facts the placement and upgrade worth read (CardAI movesItself, s
     `);
   });
 });
+
+describe('La Costa Grid reads the card in its root (plan.rezPlacement.rootReads; rule 5.6.1: it places as the turn begins)', () => {
+  const LA_COSTA = '26112';
+  const AGENDA = '30067'; // Offworld Office: 4 to advance
+  const off = <T>(f: () => T): T => withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, rootReads: false } } }, f);
+  /** La Costa Grid unrezzed in remote-9 behind one ice, with or without an unadvanced agenda beside it; 10 credits. */
+  function board(agenda: boolean, turnStart: boolean): { s: GameState; grid: CardInstance } {
+    const s = newGame();
+    const id = installCorpForTest(s, LA_COSTA, 'remote-9');
+    installIceForTest(s, ICE, 'remote-9', false);
+    if (agenda) installCorpForTest(s, AGENDA, 'remote-9');
+    s.corp.credits = 10;
+    if (turnStart) s.turnStep = { kind: 'corp_turn_start' } as GameState['turnStep'];
+    return { s, grid: rootCard(s, id) };
+  }
+
+  it('is rezzed in the window before the turn begins when an agenda that needs counters sits in its root (beta: never, its flat 2.5 is below the rez of 3)', () => {
+    const { s, grid } = board(true, true);
+    expect(inCorp(s, () => rezAllowed(s, grid, 0))).toBe(true);
+    expect(off(() => inCorp(s, () => rezAllowed(s, grid, 0)))).toBe(false);
+  });
+
+  it('is not rezzed with nothing in its root, nor in the action phase (it would sit rezzed a whole Runner turn before placing)', () => {
+    const empty = board(false, true);
+    expect(inCorp(empty.s, () => rezAllowed(empty.s, empty.grid, 0))).toBe(false);
+    const main = board(true, false);
+    expect(inCorp(main.s, () => rezAllowed(main.s, main.grid, 0))).toBe(false);
+  });
+
+  it('the Corp prices it with the agenda beside it at the counters to come, so the agenda goes where it is; the Runner view is unchanged', () => {
+    const withAgenda = board(true, false);
+    const alone = board(false, false);
+    const worth = (b: { s: GameState; grid: CardInstance }, viewer: 'corp' | 'runner') => inCorp(b.s, () => corpCardValue(b.grid, b.s, viewer));
+    expect(worth(withAgenda, 'corp')).toBeGreaterThan(worth(alone, 'corp') + 1);
+    expect(worth(withAgenda, 'runner')).toBe(worth(alone, 'runner'));
+    expect(off(() => worth(withAgenda, 'corp'))).toBe(off(() => worth(alone, 'corp')));
+  });
+});

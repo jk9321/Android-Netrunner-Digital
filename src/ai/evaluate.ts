@@ -1,6 +1,6 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { advancementRequirement, counters } from '../core/engine/cardEffects';
+import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
 import { findInstalledCorpCard, hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
@@ -11,12 +11,12 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootCentral, runSuccess, stealOdds } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootCentral, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { CARDS } from './cards';
+import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
 
@@ -176,7 +176,11 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  return corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
+  // card, less the rez still to pay
+  if (at && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  return keep;
 }
 
 /**

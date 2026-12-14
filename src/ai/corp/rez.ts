@@ -3,7 +3,7 @@ import { accessTrap, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { deckCount, rezzedWorth, runTimed } from '../effectValues';
-import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf } from '../cards';
+import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf, turnStartPlacesOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
@@ -540,6 +540,8 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
+  // A root card that places a counter as the turn begins (La Costa Grid) is rezzed in that same window, just before it places
+  if (plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode) && !start) return true;
   // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
   // A click-only asset is rezzed in the paid ability window just

@@ -104,8 +104,10 @@ export const tuning = {
      *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
      *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);
      *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
+     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed for the counters
+     *                 it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not its flat keep
      */
-    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true },
+    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true },
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
