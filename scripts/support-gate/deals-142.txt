@@ -55,13 +55,10 @@ hb-precision-design catalyst-starter 404
 hb-precision-design rene-arcemont 202
 hb-precision-design tao-salonga 101
 hb-precision-design zahya-sadeghi 303
-inject.jsonl
 jinteki-restoring-humanity catalyst-starter 202
 jinteki-restoring-humanity core-enthusiasm 303
 jinteki-restoring-humanity core-sabbatical 404
 jinteki-restoring-humanity zahya-sadeghi 101
-jobs3.txt
-jobs4.txt
 nbn-reality-plus core-dashing-mad 202
 nbn-reality-plus core-tickets-please 101
 nbn-reality-plus core-tickets-please 505
