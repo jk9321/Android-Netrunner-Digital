@@ -12,7 +12,7 @@ import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, poolIce, poolTraps, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { corpCardValue, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, flatlineOdds, lifeGrip, spareClicks, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
@@ -677,7 +677,7 @@ export function creditCost(state: GameState, credits: number, grip = state.runne
  */
 function creditClock(state: GameState, from: number, to: number, grip: number): number {
   if (!payableHit(state)) return 0;
-  const back = drawBackClicks(state);
+  const back = spareClicks(state);
   const g = lifeGrip(state, grip, false);
   return flatlineWorth(state) * (flatlineOdds(state, g, false, { credits: from + back }) - flatlineOdds(state, g, false, { credits: to + back }));
 }

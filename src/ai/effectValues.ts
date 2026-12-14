@@ -429,12 +429,17 @@ export function lifeGrip(state: GameState, grip = state.runner.grip.length, draw
 
 /**
  * The clicks the Runner has left on its own turn to draw cards back before the Corp's turn (rule 5.2.7c: a click draws
- * a card), the one count both draw-backs read (RM-DRAWBACK-TWO): lifeGrip's free draws outside a run, and damageWorth's
- * paid ones (P(K.click) each) for damage taken in a run. `runClick`: a run not yet started still takes its own click.
+ * the top card of the stack, so no more draws than the stack holds), the one count both draw-backs read
+ * (RM-DRAWBACK-TWO): lifeGrip's free draws outside a run, and damageWorth's paid ones (P(K.click) each) for damage
+ * taken in a run. `runClick`: a run not yet started still takes its own click.
  */
 export function drawBackClicks(state: GameState, runClick = false): number {
-  if (state.activePlayer !== 'runner') return 0;
-  return Math.max(0, state.runner.clicks - (runClick && !state.activeRun ? 1 : 0));
+  return Math.min(state.runner.stack.length, Math.max(0, spareClicks(state) - (runClick && !state.activeRun ? 1 : 0)));
+}
+
+/** The clicks the Runner has left on its own turn (0 on the Corp's), each one a credit for a pay-off (5.2.6a). */
+export function spareClicks(state: GameState): number {
+  return state.activePlayer === 'runner' ? state.runner.clicks : 0;
 }
 
 /** Damage a Corp card can deal in one go, from its text ("plus 1 ... for each" counts 2 more). */
@@ -517,7 +522,7 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
-  const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + drawBackClicks(state));
+  const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + spareClicks(state));
   if (hit > 0 && hit > grip) return 1;
   const { burst, share } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
@@ -528,7 +533,7 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
 
 /**
  * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
- * and the clicks it has left to take credits with, drawBackClicks; the same clicks also count as draws in lifeGrip, a
+ * and the clicks it has left to take credits with, spareClicks; the same clicks also count as draws in lifeGrip, a
  * named approximation). `certain: false`: the deck's chance alone (coreDamageWorth's rest-of-game slot).
  */
 export interface ClockAt {

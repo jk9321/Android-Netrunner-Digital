@@ -253,3 +253,32 @@ describe('win-now reads the threat the turn can reach (red team 2)', () => {
     expect(inDecision(s, 'corp', () => winNowAction(s))).not.toBeNull();
   });
 });
+
+describe('PF2b gap 2: the draw-backs need cards in the stack (rule 5.2.7c: a click draws the top card of the stack)', () => {
+  it('grip 1, empty stack, 3 clicks: the life grip is 1, so a sure Measured Response at 3 credits is a certain flatline', () => {
+    const s = board(1, 3);
+    knownInHq(s, MR);
+    s.runner.clicks = 3;
+    s.runner.stack = [];
+    expect(lifeGrip(s)).toBe(1);
+    expect(flatlineOdds(s, lifeGrip(s))).toBe(1);
+  });
+
+  it('with cards in the stack the same board draws back to 4 (unchanged)', () => {
+    const s = board(1, 3);
+    knownInHq(s, MR);
+    s.runner.clicks = 3;
+    expect(lifeGrip(s)).toBe(4);
+  });
+
+  it('an empty stack does not take the clicks for credits: 5 credits and 3 clicks still pay Measured Response off', () => {
+    const s = board(4, 5);
+    knownInHq(s, MR);
+    s.runner.clicks = 3;
+    s.runner.stack = [];
+    expect(flatlineOdds(s, lifeGrip(s))).toBeLessThan(1);
+    expect(certainHit(s, s.runner.credits + 3)).toBe(0);
+    // The default pay-off credits (no `at.credits`) count the 3 clicks as credits
+    expect(flatlineOdds(s, 4)).toBe(flatlineOdds(s, 4, false, { credits: 8 }));
+  });
+});
