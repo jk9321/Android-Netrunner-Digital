@@ -40,7 +40,7 @@ const movedCard = (n: 102 | 105, at: number) => (games[n].moves[at] as { cardIns
 
 function allowed(s: GameState, card: CardInstance): boolean {
   const view = corpDecisionView(s);
-  return inDecision(view, 'corp', () => rezAllowed(view, card, rezMoney(view).keep, () => undefined));
+  return inDecision(view, 'corp', () => rezAllowed(view, card, rezMoney(view).keep));
 }
 
 /** The order's candidates for one card, in the Corp's decision frame. */

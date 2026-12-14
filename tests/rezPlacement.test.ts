@@ -1,0 +1,199 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CardInstance, GameAction, GameState, cardDef, getLegalActions } from '../src/core';
+import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
+import { asSide } from '../src/ai/pricing';
+import { inDecision } from '../src/ai/handValues';
+import { corpCardValue, evaluate } from '../src/ai/evaluate';
+import { corpEffect } from '../src/ai/effectValues';
+import { upgradeValue } from '../src/ai/cardValues';
+import { assetPartner } from '../src/ai/corp/placement';
+import { corpCandidates } from '../src/ai/corp/candidates';
+import { rezAllowed, rezzedUse } from '../src/ai/corp/rez';
+import { playoutLine } from '../src/ai/corp/core';
+import { simulate } from '../src/ai/prompts';
+import { installDiagnostics } from '../src/ai/diagnostics';
+import { installCorpForTest, installIceForTest, newGame } from './helpers';
+
+/**
+ * Support build 2 (rez and placement wiring; brief netrunner-ai/support-builds/build2/brief.md). Boards from AI v AI
+ * games on beta 8ee9c66 (scripts/b2/watch.ts, the state before the move):
+ *  - b2-flower-606-t5-agenda: std-flower-in-a-hurricane v std-pop-sound seed 606, Corp turn 5, 3 clicks: La Costa Grid
+ *    alone in remote-1, Manegarm Skunkworks (rezzed) alone in remote-2, Malapert Data Vault alone in remote-3, Fujii
+ *    Asset Retrieval in HQ. Beta installed the agenda in a new remote.
+ *  - b2-flower-606-t8-lacosta: the same game, turn 8: a second La Costa Grid (inst-3) in HQ. Beta put it in a new remote.
+ *  - b2-hsr-303-t15-hr: std-high-speed-rail-3 v std-girl-wants-her-third seed 303, turn 15, 3 clicks, 2 credits:
+ *    Humanoid Resources (inst-29) unrezzed in remote-6. Beta rezzes and uses it that turn.
+ */
+const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
+const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => f()));
+const rootCard = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id)!;
+const NICO = '30037';
+const REFUGE = '33033';
+const CHARLOTTE = '34107';
+const MANEGARM = '30042';
+const ICE = '33043'; // Anemone: any ice; only its presence in front of the server is read
+
+/** The same asset in remote-9, with or without an ice in front. */
+function assetBoard(code: string, iced: boolean): { s: GameState; card: CardInstance } {
+  const s = newGame();
+  const id = installCorpForTest(s, code, 'remote-9');
+  if (iced) installIceForTest(s, ICE, 'remote-9', false);
+  return { s, card: rootCard(s, id) };
+}
+
+describe('A: an installed asset is priced by whether ice protects its server (assetRisk, rule 4.6.2: its server is public)', () => {
+  for (const code of [NICO, REFUGE]) {
+    it(`${cardDef({ cardCode: code } as CardInstance).title}: worth more behind ice than bare`, () => {
+      const bare = assetBoard(code, false);
+      const iced = assetBoard(code, true);
+      expect(corpCardValue(iced.card, iced.s)).toBeGreaterThan(corpCardValue(bare.card, bare.s));
+    });
+  }
+
+  it('a formula that does not read the risk is unchanged (Charlotte Caçador: a board-blind formula, left for the value net)', () => {
+    const bare = assetBoard(CHARLOTTE, false);
+    const iced = assetBoard(CHARLOTTE, true);
+    // Only other board inputs the ice moves (the Corp's card rate) change it, by a few hundredths
+    expect(Math.abs(corpCardValue(iced.card, iced.s) - corpCardValue(bare.card, bare.s))).toBeLessThan(0.1);
+  });
+
+  it('only the Corp\'s view moves: the Runner\'s reads (its view and trash-or-leave, left) are unchanged: on an iced server the formula is still asked at the bare input (R-D)', () => {
+    /** The `iced` input each formula or profile read of `code` got while `price` ran (corpEffect's and unrezzedWorth's logs). */
+    const icedReads = (code: string, price: () => number): unknown[] => {
+      const seen: unknown[] = [];
+      const diag = installDiagnostics();
+      diag.onValue = (_q, site, _s, _v, args) => {
+        if (site === 'corpEffect' && args[0] === code) seen.push(args[2]);
+        if (site === 'unrezzedWorth' && args[0] === code) seen.push(args[1]);
+      };
+      try {
+        price();
+      } finally {
+        diag.onValue = undefined;
+      }
+      return seen;
+    };
+    for (const code of [NICO, REFUGE]) {
+      const { s, card } = assetBoard(code, true);
+      const left = icedReads(code, () => corpCardValue(card, structuredClone(s), 'runner', true));
+      expect(left.length).toBeGreaterThan(0);
+      expect(left.every(x => x === false)).toBe(true);
+      // The Runner's own view of the board is not moved either (red team S3: the Runner half is R-D's)
+      expect(icedReads(code, () => corpCardValue(card, structuredClone(s), 'runner')).every(x => x === false)).toBe(true);
+      expect(icedReads(code, () => corpCardValue(card, structuredClone(s)))).toContain(true);
+    }
+  });
+
+  it('a card not installed keeps the bare price (corpEffect without iced)', () => {
+    const s = newGame();
+    expect(corpEffect(s, REFUGE)!.keep).toBeCloseTo(corpEffect(s, REFUGE, false, false)!.keep);
+    expect(corpEffect(s, REFUGE, false, true)!.keep).toBeGreaterThan(corpEffect(s, REFUGE)!.keep);
+  });
+});
+
+describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: [scoring remote, HQ or R&D])', () => {
+  it('Manegarm Skunkworks on HQ is worth its central value, in a remote its remote value', () => {
+    const s = newGame();
+    const onHq = installCorpForTest(s, MANEGARM, 'hq');
+    const inRemote = installCorpForTest(s, MANEGARM, 'remote-9');
+    const [remote, central] = upgradeValue(MANEGARM, s);
+    expect(remote).toBeGreaterThan(central + 1);
+    const fx = corpEffect(s, MANEGARM)!.upgrade!;
+    expect(corpCardValue(rootCard(s, onHq), s)).toBeCloseTo(fx[1]);
+    expect(corpCardValue(rootCard(s, inRemote), s)).toBeCloseTo(fx[0]);
+  });
+
+  it('the Runner\'s board view never prices a facedown upgrade by its code: corpCardValue is not asked for it (R-D)', () => {
+    const s = newGame();
+    const id = installCorpForTest(s, MANEGARM, 'remote-9');
+    const asked: unknown[] = [];
+    const diag = installDiagnostics();
+    diag.onValue = (_q, site, _s, _v, args) => { if (site.startsWith('corpCardValue')) asked.push((args[0] as CardInstance | undefined)?.instanceId); };
+    try {
+      evaluate(s, 'runner');
+    } finally {
+      diag.onValue = undefined;
+    }
+    expect(asked).not.toContain(id);
+  });
+});
+
+describe('U1: an upgrade goes where the agendas go, not into a server of its own (rules 3.6.2, 3.6.5)', () => {
+  const lacosta = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-3', asNewRemote: true } as GameAction;
+  it('Flower T8: no remote holds an agenda or ice it may join, so the second La Costa Grid keeps its new remote (bare upgrade-only remotes are not stacked: red team S2)', () => {
+    const s = read('b2-flower-606-t8-lacosta.json');
+    expect(inCorp(s, () => assetPartner(s, lacosta))).toBeNull();
+  });
+
+  it('Flower T8 with ice on remotes 1 and 2: it joins remote-2, never remote-1 (one region per server, 3.6.5), never remote-5 (an asset in its root)', () => {
+    const s: GameState = structuredClone(read('b2-flower-606-t8-lacosta.json'));
+    installIceForTest(s, ICE, 'remote-1', true);
+    installIceForTest(s, ICE, 'remote-2', true);
+    expect(inCorp(s, () => assetPartner(s, lacosta))).toMatchObject({ targetServerId: 'remote-2' });
+  });
+
+  it('an upgrade joins the scoring remote even while it is reserved for an agenda (the reservation keeps the root slot; an upgrade takes none)', () => {
+    const s = newGame();
+    installIceForTest(s, ICE, 'remote-9', true);
+    installIceForTest(s, ICE, 'remote-9', true);
+    s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-agenda', cardCode: '30068' });
+    s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-up', cardCode: MANEGARM });
+    const pick = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-up', asNewRemote: true } as GameAction;
+    expect(inCorp(s, () => assetPartner(s, pick))).toMatchObject({ targetServerId: 'remote-9' });
+  });
+
+  /** Flower T5 with an ice in HQ: the agenda (inst-33) waits in HQ, 3 clicks, 6 credits. */
+  const t5WithIce = (): { s: GameState; pick: GameAction } => {
+    const s: GameState = structuredClone(read('b2-flower-606-t5-agenda.json'));
+    s.corp.hq.push({ ...structuredClone(s.corp.hq[0]), instanceId: 'inst-ice', cardCode: ICE });
+    return { s, pick: { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-ice', asNewRemote: true } as GameAction };
+  };
+
+  it('U1b Flower T5: the ice of a paid build pair goes in front of an upgrades-only remote', () => {
+    const { s, pick } = t5WithIce();
+    expect(['remote-1', 'remote-2', 'remote-3']).toContain((inCorp(s, () => assetPartner(s, pick)) as { targetServerId?: string } | null)?.targetServerId);
+  });
+
+  it('U1b only for a build pair it can pay for (red team S2): not with one click, not with nothing in HQ to go behind it, not unpaid', () => {
+    const oneClick = t5WithIce();
+    oneClick.s.corp.clicks = 1;
+    expect(inCorp(oneClick.s, () => assetPartner(oneClick.s, oneClick.pick))).toBeNull();
+    const noRoot = t5WithIce();
+    noRoot.s.corp.hq = noRoot.s.corp.hq.filter(c => c.instanceId !== 'inst-33');
+    expect(inCorp(noRoot.s, () => assetPartner(noRoot.s, noRoot.pick))).toBeNull();
+    const broke = t5WithIce();
+    broke.s.corp.credits = 0;
+    expect(inCorp(broke.s, () => assetPartner(broke.s, broke.pick))).toBeNull();
+  });
+});
+
+describe('R: a click-only asset is rezzed when its use is legal after the rez, and the planner\'s line uses it next', () => {
+  const HR = 'inst-29';
+  it('HSR T15: Humanoid Resources\' rez is offered first, open, with 3 clicks', () => {
+    const s = read('b2-hsr-303-t15-hr.json');
+    const order = inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
+    expect(order[0]).toMatchObject({ line: 4, behind: false, card: HR });
+    expect(order[0].action.type).toBe('REZ_CARD');
+  });
+
+  it('rezAllowed: with the 3 clicks its use takes, not with 2 (rule 5.6.2a: rezzed in the window before the action that uses it)', () => {
+    const s = read('b2-hsr-303-t15-hr.json');
+    const hr = rootCard(s, HR);
+    expect(inCorp(s, () => rezAllowed(s, hr, 0))).toBe(true);
+    const two: GameState = { ...structuredClone(s), corp: { ...structuredClone(s.corp), clicks: 2 } };
+    expect(inCorp(two, () => rezAllowed(two, rootCard(two, HR), 0))).toBe(false);
+  });
+
+  it('the line that rezzes it plays its use as the next step, whatever the order would pick', () => {
+    const s = read('b2-hsr-303-t15-hr.json');
+    const rez = { type: 'REZ_CARD', player: 'corp', cardInstanceId: HR } as GameAction;
+    const after = simulate(s, rez)!;
+    const line = playoutLine(null, () => []);
+    line.first(s, rez);
+    const credit = { type: 'GAIN_CREDIT', player: 'corp' } as GameAction;
+    expect(inCorp(after, () => line.step(after, credit))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: HR });
+    // Only right after the rez: a later step is the order's pick again
+    expect(rezzedUse(s, HR)).toBeUndefined(); // not rezzed yet
+  });
+});

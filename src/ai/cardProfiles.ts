@@ -47,8 +47,12 @@ export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp'
   return time * (1 - risk);
 }
 
-/** Owner of a Corp asset's risk of being trashed, per Runner turn (V10; read by every asset since V-B B3): measured. */
-export const assetRisk = (state: GameState, iced: boolean): number => (iced ? PAYOUT_RISK.moneyIced : bareAssetRisk(state));
+/**
+ * Owner of a Corp asset's risk of being trashed, per Runner turn (V10; read by every asset since V-B B3): measured. Iced:
+ * the measured iced rate, never above the bare rate (bareAssetRisk follows this game's record and can fall below it
+ * against a Runner who leaves bare assets alone; ice in front of an asset never makes it riskier).
+ */
+export const assetRisk = (state: GameState, iced: boolean): number => (iced ? Math.min(PAYOUT_RISK.moneyIced, bareAssetRisk(state)) : bareAssetRisk(state));
 
 /** Whether a Corp root card sits in a server with ice in front of it. */
 export function inIcedServer(state: GameState, card: CardInstance): boolean {

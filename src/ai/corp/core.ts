@@ -8,6 +8,7 @@ import { HeldLine, heldLaterStep } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
+import { rezzedUse } from './rez';
 import { keptActions } from './legal';
 
 /**
@@ -177,12 +178,20 @@ export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFi
  */
 export function playoutLine(held: HeldLine | null, rank: (state: GameState, held: HeldLine | null) => ScoredAction[]) {
   let line = held;
+  // The card the last step rezzed: a click-only asset's use is the next step (rezzedUse)
+  let rezzed: string | undefined;
+  const rezOf = (a: GameAction | null) => (rezzed = a?.type === 'REZ_CARD' ? a.cardInstanceId : undefined);
   return {
     rank: (state: GameState) => rank(state, line),
     // Only the held line is kept (F146)
-    first: (state: GameState, action: GameAction) => void (line = unsunk(() => scoreInTwoPick(state, action, line)).held),
+    first: (state: GameState, action: GameAction) => {
+      rezOf(action);
+      line = unsunk(() => scoreInTwoPick(state, action, line)).held;
+    },
     step(state: GameState, pick: GameAction | null): GameAction | null {
-      if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);
+      if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), rezOf(pick), pick);
+      const use = rezzed ? rezzedUse(state, rezzed) : undefined;
+      if (use) return (tally('playoutLine', 'rezzedUse'), rezOf(use), use);
       const two = unsunk(() => lineAsk(state, line, lineFirst => lineFirst ?? pick));
       tally('playoutLine', two.later ? 'q4Asks' : 'q5Asks');
       const why = two.later ? 'q4Takes' : two.held?.line.kind === 'asset' ? (two.lineFirst ? 'assetSteps' : 'assetFromPick') : 'q5Steps';
@@ -191,6 +200,7 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
         note(d => d.onPlayoutLine?.(pick, two.action!, why));
       }
       line = two.held;
+      rezOf(two.action);
       return two.action;
     },
   };

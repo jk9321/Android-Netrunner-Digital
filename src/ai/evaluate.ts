@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters } from '../core/engine/cardEffects';
-import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
+import { findInstalledCorpCard, hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
-import { corpKeepValue, runnerCardValue } from './cardValues';
+import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
 import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
@@ -171,11 +171,25 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const hosted = counters(card, 'credit');
   const power = state && card.isRezzed ? countersWorth(state, card, 'power') : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
-  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state); // hosted credits: the owner's, below (V-B B6 item 33)
+  const at = state ? rootPlace(state, card, viewer, left) : undefined;
+  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  return corpKeepValue(card.cardCode, state, card.isRezzed) + power;
+  return corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+}
+
+/**
+ * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
+ * (an asset's trash risk, assetRisk) and a central or a remote (an upgrade's value). The server is public (rule 4.6.2:
+ * the location of each card in the play area is open information). The iced risk is the Corp's own reading: the Runner's
+ * viewers (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave reader, which prices the card as left alone)
+ * keep the bare input.
+ */
+function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
+  const at = findInstalledCorpCard(state, card.instanceId);
+  if (!at || at.location !== 'root') return undefined;
+  return { iced: viewer === 'corp' && !left && at.server.ice.length > 0, central: !at.server.isRemote };
 }
 
 /**

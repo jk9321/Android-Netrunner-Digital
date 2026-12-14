@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
+import { upgradeAllowedIn } from '../../core/engine/cardEffects';
 import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
@@ -7,6 +8,7 @@ import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
+import { upgradeValue } from '../cardValues';
 import { entriesUpTo, serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
@@ -430,19 +432,78 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
  * Runner trashes them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
  * remote with ice and no agenda or asset in its root waits (one agenda or asset per root, 3.3.1; any number of upgrades,
  * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote
- * while an agenda waits in HQ. A pure redirect: no click or credit more (installing in a remote costs nothing for a
- * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. Null: no change.
+ * while an agenda waits in HQ, nor a remote whose root holds an upgrade that wants an agenda there (an upgrade worth
+ * something in a scoring remote that does not work on a root asset, upgradeForAgenda): the asset would take the
+ * agenda's slot. A pure redirect: no click or credit more (installing in a remote costs nothing for a
+ * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. An upgrade
+ * (upgradePartner) and the ice of a build pair (iceForUpgrades) have their own case. Null: no change.
  */
 export function assetPartner(state: GameState, pick: GameAction): GameAction | null {
   if (!isCorpMain(state) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
   const card = state.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
+  if (card && typeOf(card) === 'ice') return iceForUpgrades(state, card);
   if (!card || (typeOf(card) !== 'asset' && typeOf(card) !== 'upgrade')) return null;
+  if (typeOf(card) === 'upgrade') return upgradePartner(state, card);
   const reserved = reservedForAgenda(state);
   const waiting = remotes(state)
-    .filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id)
+    .filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset' || upgradeForAgenda(state, c)) && v.id !== reserved?.id)
     .sort((x, y) => y.ice.length - x.ice.length)[0];
   const move = waiting ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: waiting.id }) : undefined;
   return move ?? null;
+}
+
+/** An upgrade that works on a root asset (its text names assets in the root of its server: Mahkota Langit Grid). */
+const worksOnRootAsset = (card: CardInstance): boolean => /assets? in the root of this server/i.test(cardDef(card).stripped_text ?? '');
+
+/**
+ * An upgrade that wants an agenda in its server's root: worth something in a scoring remote (upgradeValue's first
+ * value) and not one that works on a root asset.
+ */
+function upgradeForAgenda(state: GameState, card: CardInstance): boolean {
+  return typeOf(card) === 'upgrade' && !worksOnRootAsset(card) && upgradeValue(card.cardCode, state)[0] > 0;
+}
+
+/**
+ * assetPartner's upgrade case: an upgrade works on its own server's root and runs on it, and takes no root slot (rule
+ * 3.6.2: no limit on upgrades in a root; the one agenda or asset of 3.2.1 and 3.3.1 is not used), so it goes where the
+ * Corp's agendas go rather than into a new remote of its own: a remote with no asset in its root that it may join
+ * (upgradeAllowedIn: its install restriction and one region per server, 3.6.5), holding an agenda or protected by ice;
+ * first one whose root holds an agenda, then the scoring remote (scoringRemote: reserved for an agenda or not, the
+ * reservation keeps the root slot free and an upgrade leaves it free), then the most ice. Not an upgrade worth more on
+ * HQ or R&D (upgradeValue: [in a scoring remote, on a central]), nor one that works on a root asset (worksOnRootAsset):
+ * the pick stands for those. Null: no such remote, or such an upgrade; the pick's new remote stands.
+ */
+function upgradePartner(state: GameState, card: CardInstance): GameAction | null {
+  const [remote, central] = upgradeValue(card.cardCode, state);
+  if (remote < central || worksOnRootAsset(card)) return null;
+  const scoring = scoringRemote(state)?.id;
+  const rank = (v: ServerLike) => [v.root.some(isAgenda) ? 1 : 0, v.id === scoring ? 1 : 0, v.ice.length];
+  const better = (x: ServerLike, y: ServerLike) => {
+    const [a, b] = [rank(x), rank(y)];
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i < 0 ? 0 : b[i] - a[i];
+  };
+  const to = remotes(state)
+    .filter(v => (v.ice.length > 0 || v.root.some(isAgenda)) && !v.root.some(c => typeOf(c) === 'asset') && upgradeAllowedIn(state, card, v.id))
+    .sort(better)[0];
+  return to ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to.id }) ?? null : null;
+}
+
+/**
+ * assetPartner's ice case, the build pair only: ice the pick puts on a new remote while HQ holds an agenda or asset to
+ * go behind it this turn (2 clicks; iceFallback lets exactly this ice stay in a new remote) and the Corp can also rez it
+ * (icePaidAt, 8.5.11a: no ice there yet, so the same install cost) goes instead in front of a bare remote whose root
+ * holds upgrades that want an agenda there and nothing else (upgradeForAgenda): the server the pair would build, with
+ * those upgrades already in it. The one with the most of them. Null: no such remote, or not a paid build pair.
+ */
+function iceForUpgrades(state: GameState, card: CardInstance): GameAction | null {
+  const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && (typeOf(c) === 'agenda' || typeOf(c) === 'asset'));
+  if (!root || state.corp.clicks < 2 || !icePaidAt(state, card, 0, rezMoney(state).keep)) return null;
+  const wanted = (v: ServerLike) => v.root.filter(c => upgradeForAgenda(state, c)).length;
+  const to = remotes(state)
+    .filter(v => v.ice.length === 0 && v.root.length > 0 && v.root.every(c => typeOf(c) === 'upgrade') && wanted(v) > 0)
+    .sort((x, y) => wanted(y) - wanted(x))[0];
+  return to ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to.id }) ?? null : null;
 }
 
 /**

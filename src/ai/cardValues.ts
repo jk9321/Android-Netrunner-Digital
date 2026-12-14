@@ -1,6 +1,6 @@
 import { CardInstance, GameState } from '../core';
 import { payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
-import { corpEffect, effectsOn, runnerEffect } from './effectValues';
+import { corpEffect, effectAt, effectsOn, runnerEffect } from './effectValues';
 import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
 import { CARD_VALUES } from './cards';
 import { P } from './pricing';
@@ -35,11 +35,19 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
 /**
  * Worth of an installed Corp asset or upgrade (1 if not listed). With a game state, a card profile (step 4) prices it instead.
  * Owner of a Corp card's worth before it is installed (docs/ai-priced-quantities.md, valuation table).
+ * `at`, for a card in a server's root (evaluate.ts corpCardWorth): an asset's trash risk reads whether ice protects
+ * the server (assetRisk), and an upgrade is worth its formula's value for that server, a remote's or a central's
+ * (CorpEffect.upgrade). Without it (a card in HQ or R&D, a hidden card's odds): the bare risk and the formula's keep.
  */
-export const corpKeepValue = (code: string, state?: GameState, rezzed = false): number =>
-  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code) ?? effect(state, code, rezzed)?.keep : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed);
+export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>
+  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced), at?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.central);
+/** Where a root card sits, as its worth reads it: ice in front of its server, and a central (HQ, R&D, Archives) or a remote. */
+export interface RootPlace {
+  iced: boolean;
+  central: boolean;
+}
 /** A card's worth from what it does (effectValues.ts). */
-const effect = (state: GameState, code: string, rezzed = false) => (effectsOn() ? corpEffect(state, code, rezzed) : undefined);
+const effect = (state: GameState, code: string, rezzed = false, iced = false) => (effectsOn() ? corpEffect(state, code, rezzed, iced) : undefined);
 /** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
 export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_VALUES[code]?.econ !== undefined;
 /** An upgrade's worth in a scoring remote and on HQ or R&D. */

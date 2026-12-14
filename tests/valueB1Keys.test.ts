@@ -241,7 +241,6 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     countingHold: [one('countingHold', true)],
     planning: [one('planning', true)],
     decisionSeed: [one('decisionSeed', 7)],
-    rezzingToUse: [['rezzingToUse', {}, { rezzingToUse: new Set(['inst-1']) }]],
     pricingBreaker: [one('pricingBreaker', true)],
     oracleRunning: [one('oracleRunning', true)],
     // A table made apart (same values, another id: params.ts makeTable) keys apart (learned round 1 part 1, red team M4)
@@ -253,7 +252,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
 function CONTEXT_FIELDS(s: GameState): [string, Partial<Pricing>][] {
   return Object.values(FIELD_CASES(s))
     .flat()
-    .filter(([label]) => /^(frozen|known|anchor|decisionSeed|rezzingToUse)/.test(label))
+    .filter(([label]) => /^(frozen|known|anchor|decisionSeed)/.test(label))
     .map(([label, base, changed]) => [label, { ...base, ...changed }]);
 }
 
