@@ -377,6 +377,8 @@ export const PARHELION: Record<string, CardAI> = {
   '33118': { synergy: { gives: { econ: 2 } } },
   // Shipment from Vladisibirsk
   '33119': {
+    // Shipment from Vladisibirsk: a total of 4
+    placesCounters: () => 4,
     synergy: { gives: { advance: 2 }, wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: SHIPMENT_USE,
   },

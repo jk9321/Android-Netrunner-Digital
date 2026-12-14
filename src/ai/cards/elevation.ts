@@ -575,6 +575,8 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // IP Enforcement
   '35066': {
+    // IP Enforcement: 1 on the agenda it installs while the Runner is tagged
+    placesCounters: () => 1,
     synergy: { wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: {
       // F119: "As an additional cost to play this operation, remove X tags. Install 1 agenda from the Runner's score area with a
@@ -590,7 +592,8 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Touch-ups
-  '35067': { synergy: { gives: { advance: 2 } } },
+  // Touch-ups: 2
+  '35067': { synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
   // BANGUN
   // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (runs.ts serverWorth)
   '35068': {
@@ -639,7 +642,8 @@ export const ELEVATION: Record<string, CardAI> = {
     advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
   },
   // Key Performance Indicators
-  '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } } },
+  // Key Performance Indicators: 1 in one of its modes
+  '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
   '35078': { synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] } },
   // Flyswatter
@@ -653,7 +657,8 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Petty Cash
   // Petty Cash: from Archives, a click plays it again (net 2 credits and the click back), then it is removed from the game
-  '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay() },
+  // Petty Cash: a click when played from Archives (an upper bound: that play costs one)
+  '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay(), clicksGiven: 1 },
   // Mahkota Langit Grid
   '35082': {
     synergy: { gives: { econ: 1 } },

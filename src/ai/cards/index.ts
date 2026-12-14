@@ -62,44 +62,14 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
   const t = CARDS[code]?.holdFacts?.runnerTurnStart?.counters;
   return t?.kind === kind ? t.n : 0;
 };
-const textClicks = new Map<string, number>();
-/**
- * Clicks a card's text gains at most at once ("gain [click][click]": Wage Workers, Otto Campaign, Petty Cash, Sudden
- * Commandment, Red Level Clearance), 0 when none: an upper bound for winNow.ts's count (its condition and the click
- * it costs are the search's).
- */
-export function textClicksGiven(code: string): number {
-  let n = textClicks.get(code);
-  if (n === undefined) {
-    const found = [...(getCardDefinition(code).text ?? '').matchAll(/gain ((?:\[click\])+)/gi)].map(m => m[1].length / '[click]'.length);
-    n = found.length ? Math.max(...found) : 0;
-    textClicks.set(code, n);
-  }
-  return n;
-}
-/** Clicks one use of the card gives beyond its own click (CardAI clicksGiven), else what its text gains (textClicksGiven). */
-export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? textClicksGiven(code);
+/** Clicks one use of the card gives beyond its own click (CardAI clicksGiven, an upper bound where conditional), 0 when none. */
+export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */
 export const placesCountersOf = (code: string): CardAI['placesCounters'] => CARDS[code]?.placesCounters;
-const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
-const textPlaces = new Map<string, number>();
-/** Advancement counters a card's text places at most in one use (1 when it names none), 0 when it places none. */
-export function textPlacesCounters(code: string): number {
-  let n = textPlaces.get(code);
-  if (n === undefined) {
-    const text = getCardDefinition(code).stripped_text ?? '';
-    // "a total of 4" (Shipment from Vladisibirsk), and "on each of up to 2" times its count (Business As Usual)
-    const num = (w: string) => WORDS[w.toLowerCase()] ?? Number(w);
-    const found = [...text.matchAll(/place (?:a total of )?(\d+|an?|one|two|three|four) advancement counters?(?: on each of up to (\d+|two|three|four))?/gi)].map(m => num(m[1]) * (m[2] ? num(m[2]) : 1));
-    n = found.length ? Math.max(...found) : /advancement counter/i.test(text) ? 1 : 0;
-    textPlaces.set(code, n);
-  }
-  return n;
-}
 /** A rezzed card that places 1 advancement counter on a card in its own root as the Corp's turn begins (placesAdvancement turnStart: La Costa Grid). */
 export const turnStartPlacesOf = (code: string): boolean => CARDS[code]?.placesAdvancement?.when === 'turnStart';
-/** What one use of `code` places at most on this board: the card entry's board count (placesCounters), else its text. */
-export const countersOneUsePlaces = (code: string, state: GameState): number => placesCountersOf(code)?.(state) ?? textPlacesCounters(code);
+/** What one use of `code` places at most on this board (the card entry's placesCounters), 0 when the entry has none. */
+export const countersOneUsePlaces = (code: string, state: GameState): number => placesCountersOf(code)?.(state) ?? 0;
 /** What a card pays its owner when its turn begins (CardAI turnIncome), or undefined. */
 export const turnIncomeOf = (code: string): CardAI['turnIncome'] => CARDS[code]?.turnIncome;
 /** A Runner card that pays off an Archives run (CardAI archivesPayoff). */

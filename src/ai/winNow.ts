@@ -4,7 +4,7 @@ import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf, textPlacesCounters } from './cards';
+import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf } from './cards';
 import { ownTurnDamage } from './effectValues';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -44,7 +44,7 @@ const typeOf = (state: GameState, id: string | undefined) => {
   return card ? cardDef(card).type_code : undefined;
 };
 
-/** Advancement counters a card's text can place at most in one use (1 when it names none), 0 when it places none. */
+/** Advancement counters one use of a card can place at most (its entry's placesCounters fact), 0 when the entry has none. */
 function places(code: string, state: GameState): number {
   // A text that counts the board (Flood the Market) is a fact of the card entry, read on this board: never cached by code.
   // It can grow inside the search: steps() installs an agenda into an empty iced remote while such a card is usable
@@ -58,8 +58,7 @@ function places(code: string, state: GameState): number {
   // k - 1 more, k at most the empty iced remotes and at most the agendas in HQ (the search installs only agendas).
   // Limit: a no-click effect that fills a root.
   const fact = placesCountersOf(code);
-  if (fact) return fact(state) + Math.max(0, icedInstalls(state) - 1);
-  return textPlacesCounters(code);
+  return fact ? fact(state) + Math.max(0, icedInstalls(state) - 1) : 0;
 }
 /** Agenda installs this turn can make into an empty iced remote (steps(), row 26): the fewer of those remotes and agendas in HQ. */
 function icedInstalls(state: GameState): number {

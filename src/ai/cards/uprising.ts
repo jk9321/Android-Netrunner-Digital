@@ -267,7 +267,8 @@ export const UPRISING: Record<string, CardAI> = {
   // Hyoubu Precog Manifold: lockdown; a psi game on each successful run on the chosen server, ending the run on differing bids
   '26110': { synergy: { gives: { denial: 1 }, when: ['successfulRun'] } },
   // Kakurenbo: HQ trashed into Archives, one card installed from there with 2 advancement counters
-  '26111': { synergy: { gives: { advance: 2, discard: 1 } } },
+  // Kakurenbo: 2 on the card it installs from Archives
+  '26111': { synergy: { gives: { advance: 2, discard: 1 } }, placesCounters: () => 2 },
   // La Costa Grid: an advancement counter on a card in its root as each Corp turn begins
   '26112': {
     synergy: { gives: { advance: 1.5 } },

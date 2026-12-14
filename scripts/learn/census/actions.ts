@@ -40,6 +40,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'client:AIClient.timings': 'NONE: the web client\'s beta timing readout numbers per answered ask (askTiming.ts; measurement, no prices)',
   'corp/candidates:MOVERS': STATIC,
   'corp/core:honestCorpCounts': STATS,
+  'corp/lines:placerMemo': 'KEY: per board (stateEntries) by agenda, server, form and frameKeys pricing + context (the frame key carries the table id)',
   'corp/hold:CHECK': 'NONE: a test-only budget shift (0 in play and training)',
   'corp/hold:corpReading': STATIC,
   'corp/hold:bounded': 'KEY: on the Hold a turnAnswers answer makes (its bounded read walks that answer, so it carries the answer\'s key)',
@@ -186,7 +187,5 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'walk/traversal:INERT': STATIC,
   'winNow:WIN_NOW': 'NONE: structural settings (nodes, depth)',
   'winNow:winNowBound': 'NONE: a test switch',
-  'cards/index:WORDS': STATIC,
-  'cards/index:textPlaces': 'NONE: a card\'s printed places (facts)',
   'worker:agent': 'NONE: the web worker\'s one agent',
 };
