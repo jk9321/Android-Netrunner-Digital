@@ -78,9 +78,9 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       // Untangle U5 V1-5 (arm Ab): installed ice out of the central agenda count raises the HQ breach's worth, -2.41 -> -1.12
       // (the sum is unchanged; tracker R-197: W2's filter now keeps the row and the Normal Runner runs, rc2Pins.test.ts)
       // R-D 2c c1 (R-162): B1's Corp ice is read on the Runner's next turn, not at the clicks the line leaves: -1.12 -> -0.12
-      // Zone odds (hiddenPool.ts zoneAgendas): the HQ breach reads HQ by the count: -0.12 -> 5.36; re-counted run pace and
-      // turns left: 5.10
-      expect(want).toBeCloseTo(5.1, 2);
+      // Zone odds (hiddenPool.ts zoneAgendas): the HQ breach reads HQ by the count: -0.12 -> 5.36; re-counted run
+      // pace: 4.89
+      expect(want).toBeCloseTo(4.892, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,

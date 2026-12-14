@@ -75,14 +75,14 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
   });
 
   // What the two plans change on this board. Under the re-counted run pace Manuel's trash ranks above a credit and a card
-  // on its own price, and the plans are what put Arruaceiras Crew's trash first (without them it leaves the top two)
-  it('without tagTrashNow and hqTrashCost, Lago and Manuel rank first and Arruaceiras Crew leaves the top two', () => {
+  // on its own price; without the plans Arruaceiras Crew and Lago still rank first
+  it('without tagTrashNow and hqTrashCost, Manuel ranks above a credit and a card, and Arruaceiras Crew and Lago rank first', () => {
     for (const p of PLANS) tuning.plan[p] = false;
     try {
       const list = ranked(position());
       expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(true);
       expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(true);
-      expect(list.slice(0, 2).sort()).toEqual(['trash Lago Paranoá Shelter', 'trash Manuel Lattes de Moura']);
+      expect(list.slice(0, 2).sort()).toEqual(['trash Arruaceiras Crew', 'trash Lago Paranoá Shelter']);
     } finally {
       for (const p of PLANS) tuning.plan[p] = true;
     }

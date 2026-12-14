@@ -74,7 +74,7 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     // worth less than the 5 credits to it), so the run is not offered either way and that half of the pin is dropped
   });
 
-  // Under the re-counted run pace and turns left the Runner with a full grip jacks out past Bumi (its clicks buy plays), so
+  // Under the re-counted run pace the Runner with a full grip jacks out past Bumi (its clicks buy plays), so
   // these boards empty the grip before the run (clicks are priced by the best plays in hand, plan.clickByPlay)
   const emptyGrip = (s: GameState) => ((s.runner.grip = []), s);
   it('values the server it is running while the run is on', () => {

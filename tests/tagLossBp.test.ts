@@ -144,7 +144,7 @@ function recordedRigValues(): Record<string, number[]> {
 
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
-  // run pace and turns left (scripts/odds-recount.ts), 1,263 of 1,717 values; then the bare-remote belief
+  // run pace (scripts/odds-recount.ts), then the bare-remote belief
   // (hiddenPool.ts rootAgendaBelief: bare root cards hold fewer of the agendas, so HQ and R&D hold more)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
@@ -204,9 +204,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
     // punisher share over the one hidden-card pool, the cards the engine's marks hold certain taken out)
     // 9.309704 before R-D 2c c1b (Knickknack's term reads runSuccess on the Runner's next turn, not at this board's clicks)
     // 9.514525 before cleanup lane 6 brief A (F177: the central tag punisher share takes the facedown installed ice at the
-    // pool's ice share left over, so the share falls on this board's hidden ice); 9.260839 before the re-counted run pace and
-    // turns left
-    expect(r.now).toBeCloseTo(7.261475, 5);
+    // pool's ice share left over, so the share falls on this board's hidden ice); 9.260839 before the re-counted run pace
+    expect(r.now).toBeCloseTo(9.183954, 5);
     expect(r.today).toBeCloseTo(r.now, 9);
     const programs = (keepRws: boolean) => (keepRws ? rig.programs : rig.programs.filter(c => c.cardCode !== '36022'));
     const lost = (keepRws: boolean) => {

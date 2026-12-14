@@ -49,7 +49,7 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // central agenda count leaves installed ice out, so the rig's access worth rises; the depth bar (their difference, the
     // one hosted breaker's price) and the Mayfly's own worth are unchanged. Zone odds (hiddenPool.ts zoneAgendas): both move
     // by the same -2.340 (HQ and R&D read by the count; were 55.9614473480561, 56.9174473480561); the difference holds.
-    // Re-counted run pace and turns left: both by the same +1.957 (were 53.62156093137109, 54.57756093137108)
+    // Re-counted run pace: both by the same +1.957 (were 53.62156093137109, 54.57756093137108)
     expect(runnerRigValue(hangState(0))).toBe(55.578325672631436);
     clearHandCaches();
     expect(runnerRigValue(hangState(1))).toBe(56.53432567263144);
