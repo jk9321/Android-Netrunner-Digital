@@ -16,6 +16,7 @@ import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
 import { cardSynergy } from '../synergyTags';
+import { profileOf } from '../cardProfiles';
 
 
 /**
@@ -74,15 +75,19 @@ type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targ
 const isInstall = (a: GameAction): a is Install => a.type === 'INSTALL_CARD';
 
 /**
- * A support play: an operation, an ability or an advance on a card other than an agenda, of a card that is not econ
- * (cardSynergy gives.econ: the money Q6 and the order already play freely). Its worth is often past the one step the order
- * values (counters, clicks, a card fetched), so the credit test files it behind and the planner's support slot plays it out.
+ * A support play: an operation, an ability or an advance on a card other than an agenda, other than money the Corp
+ * already plays by its own rules: an econ operation (cardSynergy gives.econ; Q6's moneyPick options) or a click-money
+ * ability (a profile paid a click at a time: F136's moneyClick). Its worth is often past the one step the order values
+ * (counters, clicks, a card fetched, an asset's use after its rez), so the credit test files it behind and the planner's
+ * support slot plays it out.
  */
 function supportPlay(state: GameState, a: GameAction): boolean {
   if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'ADVANCE_CARD') return false;
   const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId) ?? findInstalled(state, a.cardInstanceId);
   if (!card || (a.type === 'ADVANCE_CARD' && typeOf(card) === 'agenda')) return false;
-  return !((cardSynergy(cardDef(card)).gives?.econ ?? 0) > 0);
+  if (a.type === 'PLAY_OPERATION_OR_EVENT') return !((cardSynergy(cardDef(card)).gives?.econ ?? 0) > 0);
+  if (a.type === 'USE_ABILITY') return profileOf(card.cardCode)?.every !== 'click';
+  return true;
 }
 
 /** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
