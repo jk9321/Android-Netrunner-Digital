@@ -610,7 +610,16 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     const ws = toHq(a, C.WHITESPACE);
     expect(installs(a, ws.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1']);
     expect(inCorp(a, () => scoringShort(a)?.id)).toBe('remote-1');
-    expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toEqual([['remote-1', 2]]);
+    // plan.iceOffers (F279): ice is out of the debt; HQ and R&D (line 2 here) are offered beside the scoring remote, and
+    // the fallback's build pair on a new remote (line 8, Offworld Office in HQ to go behind it)
+    expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line]).sort()).toEqual([['hq', 2], ['new', 8], ['rd', 2], ['remote-1', 2]]);
+    const was = tuning.plan;
+    try {
+      applyPlanOff('iceOffers');
+      expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toEqual([['remote-1', 2]]);
+    } finally {
+      tuning.plan = was;
+    }
     rulesOff(() => {
       expect(ofCard(a, ws.instanceId).map(c => [dest(c.action), c.line])).toContainEqual(['remote-1', 2]);
       expect(ofCard(a, ws.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1']);
