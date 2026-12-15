@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cardDef, getLegalActions, type GameAction, type GameState } from '../src/core';
+import { cardDef, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 import { archivedAgendaLoss, evaluate } from '../src/ai/evaluate';
 import { serverStake } from '../src/ai/iceValues';
@@ -17,7 +17,8 @@ import { stolenAgendaCost } from '../src/ai/valueModel';
  * protects no agenda stake (iceValues.ts serverStake). An install over a root agenda trashes it to Archives (CR 8.5.6a); a
  * line that shuffles it back out in the same turn (Spin Doctor) leaves none there and carries no loss.
  * Boards: core-glyph-of-warding v Zahya 101 T15 (Orbital Superiority behind 3 ice, Runner on 6, Phat Gioan Baotixita in HQ,
- * no rescue); std-flower-in-a-hurricane v ESA 404 T6, 1 click (Spin Doctor over Send a Message, then its rez and shuffle).
+ * no rescue); std-flower-in-a-hurricane v ESA 404 T6, 1 click (Spin Doctor over Send a Message, then its rez and shuffle;
+ * under plan.tollStops the Corp advances Send a Message there instead, with this switch on or off).
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const sw = <T>(on: boolean, f: () => T): T => withPricing({ plan: { ...plan(), archivesFound: on } }, f);
@@ -43,11 +44,24 @@ describe('F160: an agenda in Archives is found (plan.archivesFound)', () => {
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId === 'remote-4').toBe(false);
   });
 
-  it('flower 404 T6: the Spin Doctor protect line is still chosen (the agenda leaves Archives in the same turn)', { timeout: 120_000 }, () => {
+  it('flower 404 T6: the switch leaves the Corp\'s pick as it is (Spin Doctor\'s overwrite stays on offer)', { timeout: 240_000 }, () => {
     const s = read('f160-flower-404-t6c1.json');
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s)) as GameAction & { cardInstanceId?: string; targetServerId?: string };
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
-    expect(title(s, pick.cardInstanceId)).toBe('Spin Doctor');
+    const pick = (on: boolean) => sw(on, () => createAgent('corp', 'normal').chooseAction(structuredClone(s)));
+    expect(pick(true)).toEqual(pick(false));
+  });
+
+  it('flower 404 T6: an agenda Spin Doctor shuffles back in the same turn carries no loss (the leaf on equals off)', () => {
+    let s = read('f160-flower-404-t6c1.json');
+    const sam = s.corp.servers['remote-1'].root.find(c => cardDef(c).title === 'Send a Message')!.instanceId;
+    const spin = s.corp.hq.find(c => cardDef(c).title === 'Spin Doctor')!.instanceId;
+    const act = (f: (a: GameAction & { cardInstanceId?: string; targetServerId?: string }) => boolean) => (s = executeAction(s, getLegalActions(s, 'corp').find(f)!));
+    act(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === spin && a.targetServerId === 'remote-1'); // Send a Message to Archives (8.5.6a)
+    act(a => a.type === 'REZ_CARD' && a.cardInstanceId === spin);
+    expect(s.corp.archives.faceDown.some(c => c.instanceId === sam)).toBe(true);
+    act(a => a.type === 'USE_ABILITY' && a.cardInstanceId === spin);
+    s = executeAction(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: s.pendingPrompts[0].id, choice: { kind: 'effect_cards', cardInstanceIds: [sam] } });
+    expect(s.corp.rd.some(c => c.instanceId === sam)).toBe(true);
+    expect(sw(true, () => leaf(s))).toBeCloseTo(sw(false, () => leaf(s)), 9);
   });
 
   it('an agenda in Archives gives Archives\' ice no agenda stake, and the Corp does not ice Archives for it', { timeout: 120_000 }, () => {
