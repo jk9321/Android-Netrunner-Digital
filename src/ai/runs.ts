@@ -7,7 +7,7 @@ import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf }
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { linkValue } from '../core/scripts/effects';
-import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -2419,6 +2419,24 @@ function trashedWorth(state: GameState, card: CardInstance): number {
 }
 
 /**
+ * The damage clock's step (registry V18: flatlineOdds x flatlineWorth) of trashing `card` from HQ: the clock as it stands
+ * less the clock with the card gone from HQ and from the Runner's knowledge of it (the engine's forgetInHand), read as
+ * creditClock reads it (corpTurn off, lifeGrip without draws at `grip`). Only an operation whose entry states its own-turn
+ * damage moves it (Measured Response, Complete Image), as certainHit counts it from HQ: a hand card's worth (heldWorth)
+ * does not price the hit. An installed card's worth is its entry's (corpCardValue; Reaper Function, Clearinghouse price
+ * their damage with damageWorth), so it takes no step here; an R&D card is no certain hit. The walk's end board keeps
+ * the accessed card (runner/read.ts runOutcome), so the playout's leaf does not read the drop a second time.
+ */
+export function trashClockStep(state: GameState, card: CardInstance, grip = state.runner.grip.length): number {
+  if (cardDef(card).type_code !== 'operation' || CARDS[card.cardCode]?.corpTurnDamage === undefined) return 0;
+  if (!state.corp.hq.some(c => c.instanceId === card.instanceId)) return 0;
+  const gone: GameState = { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== card.instanceId) } };
+  forgetInHand(gone, 'corp', [card]);
+  const odds = (b: GameState) => flatlineOdds(b, lifeGrip(b, grip, false), false);
+  return flatlineWorth(state) * Math.max(0, odds(state) - odds(gone));
+}
+
+/**
  * trashNet on the walk's purse: the net, never below 0, and the purse the trash leaves; undefined where the engine offers
  * no trash or the purse can't pay it. Only the part of the cost that is not the fund's is priced on the slide (purseSpend).
  * The tag after the trash is priced at the access's clicks (accessTag). The one owner of a trash at an access, read by the
@@ -2431,7 +2449,7 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
   fire('trash');
   const { slide, cards, after } = purseSpend(at, cost, only);
-  const net = trashedWorth(state, card) - creditCost(state, slide) - cards;
+  const net = trashedWorth(state, card) + trashClockStep(state, card, grip) - creditCost(state, slide) - cards;
   const hit = trashHit(state, card, grip, () => accessTag(state, at, after.pool), tolled);
   return { net: Math.max(0, net - hit.price), after, used: hit.used };
 }
