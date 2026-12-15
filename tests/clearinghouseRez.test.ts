@@ -57,12 +57,16 @@ describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghous
   });
 
   // Under the shipped Corp table the Corp rezzes it and may hold the fire on this turn (the Runner keeps 5 cards and does
-  // not run it), then fires at the next turn start: holding costs nothing and keeps the threat
-  it('then the Corp trashes it for the meat damage, by its next turn start', () => {
+  // not run it), then fires at the next turn start: holding costs nothing and keeps the threat.
+  // Agenda-chance owner b1 (R-318; Corp co-read 12-15): the Runner's turn 3 moved (its leaf prices remote-2's advanced
+  // Orbital Superiority at the check view): Carmen and VRcation, so it ends on 5 cards and 0 credits. At turn 4's start the
+  // Corp holds (3 meat on 5 cards; the Runner, broke, cannot pay Clearinghouse's trash cost 3, and does not run remote-1),
+  // scores Orbital Superiority, and fires at turn 5's start (5 cards to 2). No counter is added in the hold
+  it('then the Corp trashes it for the meat damage, by the start of its turn after next', () => {
     const { s } = corpTurnStart(3);
     const gr = new GameRunner(s, { corp: createAgent('corp'), runner: createAgent('runner') });
     let grip = gr.state.runner.grip.length;
-    for (let i = 0; i < 200 && gr.state.corp.servers['remote-1'] && gr.state.turnNumber <= s.turnNumber + 2; i++) {
+    for (let i = 0; i < 400 && gr.state.corp.servers['remote-1'] && gr.state.turnNumber <= s.turnNumber + 3; i++) {
       grip = gr.state.runner.grip.length;
       gr.step();
     }

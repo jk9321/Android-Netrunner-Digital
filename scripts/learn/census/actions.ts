@@ -172,6 +172,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'valueModel:buildTargets': 'KEY + CLEAR: the frame\'s table id in its key (spec red team S1); clearBuildTargets between training games',
   'valueModel:iceMeans': 'NONE: the decklist\'s mean printed ice cost (facts); cleared with buildTargets',
   'valueModel:agendaOdds': PORT,
+  'hiddenPool:placesOnAny': PORT,
   'valueModel:logged': 'NONE: the diagnostics sink\'s last value (no decision reads it)',
   'valueModel:pricing': 'NONE: the open guardLoop chain (a depth for the diagnostics sink)',
   'valueModel:valueLoops': STATS,

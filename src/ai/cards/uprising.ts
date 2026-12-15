@@ -323,7 +323,7 @@ export const UPRISING: Record<string, CardAI> = {
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1.5, risk) - cost) }),
   },
   // Akhet (advanceable; at 3 counters +3 strength and 1 printed subroutine broken an encounter: the engine's restriction)
-  '26123': { placesOn: 'any', synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1 } } },
+  '26123': { placesOn: 'any', placesAdvancement: { when: 'subroutine' }, synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1 } } },
   // Colossus (advanceable; +1 strength a counter: the engine's strength). At 3 or more hosted advancement counters its
   // subroutines give 2 tags and trash a program and a resource
   '26124': {

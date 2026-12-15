@@ -1,0 +1,130 @@
+/**
+ * One owner of the Runner's agenda chance for a facedown remote root card (R-318; step 0 rev 1,
+ * netrunner-ai/runner-rework/r-d/agenda-chance-owner/step0-rev1.md): hiddenPool.ts rootCounts gives two views of the
+ * same pool counts. The BELIEF (rootAgendaBelief: where the Corp's agendas are) is read by zoneAgendas, boardNeed and
+ * rootCardAccess; the CHECK (runs.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
+ * Runner leaf. An advanced card's counters can come from an any-card placer (rule 1.18.2) only once the Runner has seen
+ * one used, and that moves the belief, never the check (rule 1.18.3 keeps the check at the advanceable cards).
+ */
+import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { CardInstance, GameState } from '../src/core';
+import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
+import { newGame, startRunnerTurn } from './helpers';
+
+const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051', SEAMLESS = '30040', PALISADE = '30072';
+
+/** HQ and R&D rewritten to `codes` (the rest Hedge Fund), and Offworld Office facedown in each of `roots` remotes (advanced `adv`). */
+function board(codes: string[], roots: { adv: number; iced?: boolean }[]): GameState {
+  const s = newGame(1);
+  [...s.corp.hq, ...s.corp.rd].forEach((c, i) => void (c.cardCode = codes[i] ?? HEDGE_FUND));
+  roots.forEach((r, k) => {
+    const card = s.corp.rd.pop()!;
+    card.cardCode = OFFWORLD;
+    card.advancementCounters = r.adv;
+    const ice: CardInstance[] = [];
+    if (r.iced) {
+      const i = s.corp.rd.pop()!;
+      i.cardCode = PALISADE;
+      i.isRezzed = true;
+      i.faceUp = true;
+      ice.push(i);
+    }
+    s.corp.servers[`remote-${k + 1}`] = { id: `remote-${k + 1}`, name: `Server ${k + 1}`, isRemote: true, ice, root: [card] };
+  });
+  startRunnerTurn(s);
+  return s;
+}
+const root = (s: GameState, k = 1) => s.corp.servers[`remote-${k}`].root[0];
+/** A Hedge Fund from R&D played: Seamless Launch faceup in Archives (an any-card placer used, public). */
+const seamlessUsed = (s: GameState) => {
+  const c = s.corp.rd.find(x => x.cardCode === HEDGE_FUND)!;
+  s.corp.rd.splice(s.corp.rd.indexOf(c), 1);
+  c.cardCode = SEAMLESS;
+  c.faceUp = true;
+  s.corp.archives.faceUp.push(c);
+};
+const POOL = [OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH, URTICA, DRAGO];
+
+describe('an advanced card: the belief reads seen any-card placers (1.18.2), the check never does (1.18.3)', () => {
+  it('no placer seen: belief and check are the agendas over the advanceable cards', () => {
+    const s = board(POOL, [{ adv: 2 }]);
+    expect(anyPlacerSeen(s)).toBe(false);
+    // 3 Offworld Office (one the root card) against Urtica Cipher and Drago Ivanov: Byte! and Regolith cannot be advanced
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
+    expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
+  });
+
+  it('Seamless Launch faceup in Archives: the belief is the agendas over every root kind, the check unchanged', () => {
+    const s = board(POOL, [{ adv: 2 }]);
+    seamlessUsed(s);
+    expect(anyPlacerSeen(s)).toBe(true);
+    // 3 agendas, 4 assets (Byte! x2, Regolith, Urtica), 1 upgrade (Drago)
+    expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 8);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
+  });
+
+  it('a placer still unseen (in HQ) has placed nothing: the belief stays at the advanceable cards', () => {
+    const s = board([...POOL, SEAMLESS], [{ adv: 2 }]);
+    expect(anyPlacerSeen(s)).toBe(false);
+    expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
+  });
+});
+
+describe('unadvanced roots read the pool less the advanced roots\' expected cards (S4)', () => {
+  it('the roots never hold more agendas than the pool: small pool, mixed roots and facedown Archives', () => {
+    // 2 agendas in HQ and R&D plus the roots' own Offworld Offices
+    const s = board([OFFWORLD, OFFWORLD, URTICA, DRAGO, REGOLITH], [{ adv: 2 }, { adv: 3 }, { adv: 0 }, { adv: 0, iced: true }]);
+    s.corp.archives.faceDown.push(s.corp.hq.pop()!);
+    const z = zoneAgendas(s);
+    const hidden = poolAgendas(onePool(s, 'runner')).length;
+    expect(z.hq + z.rd + z.roots + z.archives).toBeLessThanOrEqual(hidden + 1e-9);
+  });
+
+  it('an advanced root lowers an unadvanced root\'s share by its expected agenda', () => {
+    const one = board(POOL, [{ adv: 0, iced: true }]);
+    const two = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
+    // The second board has one more Offworld Office in the pool (the advanced root), so compare against the unconditioned count
+    const p = onePool(two, 'runner');
+    const agendas = poolAgendas(p).length;
+    expect(rootAgendaOdds(two, p, root(two))).toBeLessThan(rootAgendaOdds(one, onePool(one, 'runner'), root(one)) * (agendas / (agendas - 1)));
+  });
+});
+
+describe('a bare card the Corp could score from: the check keeps the pool share, the belief the measured bare share', () => {
+  it('belief = 0.09 x the pool share; the check (and serverWorth, corpBoardValue\'s leaf) the pool share', () => {
+    // Seamless Launch in the pool: a click and its 2 counters plus 2 advances reach Offworld Office's 4
+    const s = board([...POOL, SEAMLESS], [{ adv: 0 }]);
+    s.corp.credits = 10;
+    const p = onePool(s, 'runner');
+    expect(bareLiveThreat(s, p)).toBe(true);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(rootAgendaOdds(s, p, root(s)));
+    expect(rootAgendaBelief(s, p, root(s))).toBeCloseTo(rootAgendaOdds(s, p, root(s)) * BARE_REMOTE_AGENDA_SHARE, 12);
+  });
+
+  it('rootCardAccess (an access where an agenda is neither stolen nor trashed) reads the belief', () => {
+    // A pool with no trap: the access is worth 1 less the agenda chance, the belief's
+    const s = board([OFFWORLD, OFFWORLD, REGOLITH, DRAGO, REGOLITH], [{ adv: 0 }, { adv: 0, iced: true }]);
+    const p = onePool(s, 'runner');
+    expect(rootCardAccess(s, 'remote-1', root(s, 1), 'remote-1')).toBeCloseTo(1 - rootAgendaBelief(s, p, root(s, 1)), 12);
+    expect(rootCardAccess(s, 'remote-2', root(s, 2), 'remote-2')).toBeCloseTo(1 - rootAgendaBelief(s, p, root(s, 2)), 12);
+  });
+});
+
+describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
+  it('an unadvanced card\'s trap share is its non-agenda chance over the pool\'s assets and upgrades; an advanced one over the advanceable ones', () => {
+    // Traps: Byte! x2 (cannot be advanced), Urtica Cipher (can); assets Byte! x2, Regolith, Urtica; upgrade Drago (can)
+    const s = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
+    const a1 = remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1));
+    const a2 = remoteAgendaOdds(s, s.corp.servers['remote-2'], root(s, 2));
+    expect(rootTrapShare(s, root(s, 1), a1, 'check')).toBeCloseTo((1 - a1) * (3 / 5), 12);
+    expect(rootTrapShare(s, root(s, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    // With an any-card placer seen, the advanced card's belief splits over every asset and upgrade
+    const t = structuredClone(s); // asked boards are frozen: edit a copy
+    seamlessUsed(t);
+    const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
+    expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
+    expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+  });
+});
