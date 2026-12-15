@@ -52,6 +52,14 @@ export const tuning = {
      */
     iceCounters: true,
     /**
+     * An agenda in Archives is found (Jeff 12-15: a person checks Archives; a breach accesses every card there, 7.3.2, 7.4):
+     * the Corp prices it as stolen the moment it is there at the leaf (evaluate.ts archivedAgendaLoss), so a line that
+     * shuffles it back out (Spin Doctor) carries no loss and ice on Archives buys none back (iceValues.ts serverStake). Off:
+     * the measured AI-Runner breach rate (PACE.facedownBreach) over the turns left. Corp only. Remove after the combined
+     * support-build batch reads it, with PACE.facedownBreach.
+     */
+    archivesFound: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -206,7 +214,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

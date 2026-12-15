@@ -249,6 +249,8 @@ export function serverStake(state: GameState, server: ServerState): number {
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
+    // plan.archivesFound: an agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake
+    if (plan().archivesFound) return 0;
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
   }
   let stake = 0;

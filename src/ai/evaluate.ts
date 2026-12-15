@@ -10,7 +10,7 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
@@ -302,8 +302,11 @@ function runnerTurnsUntil(state: GameState, clicks: number, budget: number): num
  * 7.4), so a discarded agenda is a likely steal: its points to the Runner,
  * by the odds of a successful Archives run (as often as the Runner breaches
  * an Archives that holds facedown cards, scripts/pace.ts) on one of the turns left.
+ * Under plan.archivesFound it is found: the Runner's points, read off the leaf's board.
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
+  // plan.archivesFound: found, the Runner's points on the clock (the Corp's own are gone with the card); no chance read
+  if (plan().archivesFound) return stolenAgendaCost(state, points, 'runner');
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
