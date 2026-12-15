@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
-import { certainInArchives, hiddenFromRunner, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
@@ -164,12 +164,12 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
  * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). Which non-agendas the Corp revealed is not read: the Corp plays its ice and
  * operations and holds its agendas, so a type-blind spread (the pool's centralOdds) prices HQ like R&D and HQ low.
- * The hidden agendas out of R&D go to the facedown roots at their root odds (an advanced root counted 1) and to facedown
- * Archives at the Archives price (archivesChosenShare: the pool's odds times the measured share); HQ takes the
+ * The hidden agendas out of R&D go to the facedown roots at their belief (rootAgendaBelief) and to facedown
+ * Archives at the Archives price (archivesAgendaShare: the pool's odds times the measured share); HQ takes the
  * rest, within its unseen cards, count by count; R&D's unseen cards take the pool's agendas left. The zones sum to the
  * pool's agendas.
  * Named approximations: a search that pulls a card from R&D (8.7) and a shuffle of hidden HQ cards into R&D break the
- * random subset; the root odds read here are the belief's (rootAgendaBelief: the pool's, the bare share on a bare remote, no ice bump).
+ * random subset; the root odds read here are the belief's (rootAgendaBelief).
  */
 export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number } {
   const corp = state.corp;
@@ -190,8 +190,8 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const hqUnseen = hqKnown(state).unseen;
   const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
   const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
-  const inRoots = roots.reduce((n, c) => n + (c.advancementCounters > 0 ? 1 : rootAgendaBelief(state, p, c)), 0);
-  const inArchives = archives * pooled * archivesChosenShare(state);
+  const inRoots = roots.reduce((n, c) => n + rootAgendaBelief(state, p, c), 0);
+  const inArchives = archives * archivesAgendaShare(state);
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
   const hq = drawnAgendas(deckLeft, agendasLeft, all - corp.rd.length - sure.length, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)));
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
@@ -228,6 +228,12 @@ export const ARCHIVES_CHOSEN_SHARE = { open: 0.05, iced: 0.28 };
 export const archivesChosenShare = (state: GameState): number => (state.corp.servers.archives.ice.length === 0 ? ARCHIVES_CHOSEN_SHARE.open : ARCHIVES_CHOSEN_SHARE.iced);
 
 /**
+ * The chance an unseen facedown Archives card is an agenda, Runner view: the pool's central odds times the share the Corp's
+ * choice keeps (archivesChosenShare). Read by runs.ts serverWorth's Archives breach and zoneAgendas.
+ */
+export const archivesAgendaShare = (state: GameState): number => centralOdds(onePool(state, 'runner')).odds * archivesChosenShare(state);
+
+/**
  * How often a facedown unadvanced card in a remote with no ice is an agenda, against the pool's share: measured 3.3% of
  * 2,901 such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (scripts/odds-recount.ts,
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md); Jeff's own Corp games 0 of 35. Read by the BELIEF only
@@ -241,21 +247,106 @@ export const BARE_REMOTE_AGENDA_SHARE = 0.09;
 export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
   Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
 
-/** Where the Corp's agendas are: rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE for an unadvanced card in a bare remote. */
-export const rootAgendaBelief = (state: GameState, p: HiddenPool, card: CardInstance): number =>
-  rootAgendaOdds(state, p, card) * (card.advancementCounters === 0 && inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);
+/**
+ * Whether a card places advancement counters on any installed card (CardAI placesOn 'any'). Filled by evaluate.ts as it
+ * loads (hiddenPool.ts reads no card table directly: cards/ imports the files that import this one, and a direct import
+ * grows their load cycle, tests/codeHealth.test.ts). Unset throws.
+ */
+let placesOnAny: ((code: string) => boolean) | null = null;
+export const setPlacesOnAny = (fn: (code: string) => boolean): void => void (placesOnAny = fn);
 
 /**
- * A facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool (k facedown cards of one
- * root share its one agenda or asset, 4.6.6e; runnerRootKinds: none where the root allows only an upgrade, 3.6.1, 3.2.1, 3.3.1).
+ * Whether the Runner has seen a Corp card that places advancement counters on any installed card (CardAI placesOn 'any':
+ * Seamless Launch, Mitosis, La Costa Grid, Akhet; rule 1.18.2) in use this game: faceup in Archives, removed from the
+ * game, rezzed or faceup installed, or in the Corp's score area. Public cards only (RULE-HIDDEN-INFO). Where one is, the
+ * counters on an advanced facedown card need not come from an advance (rule 1.18.3), so the belief reads that card at
+ * the root kinds' share. A placer still unseen (in HQ or R&D) has not been used, so it placed none. Named
+ * approximation: a use before the card was installed counts too. Owner of the read of public any-card placer uses.
+ */
+export function anyPlacerSeen(state: GameState): boolean {
+  if (!placesOnAny) throw new Error('hiddenPool setPlacesOnAny is not registered: src/ai/evaluate.ts has not loaded');
+  const any = placesOnAny;
+  return memo(state, 'anyPlacerSeen', () => {
+    const installed = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]).filter(c => c.isRezzed || c.faceUp);
+    return [...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.removedFromGame, ...installed].some(c => any(c.cardCode));
+  });
+}
+
+/**
+ * The Runner's hidden-card pool by root kind (agendas, assets, upgrades; the assets and upgrades that can be advanced,
+ * the engine's isAdvanceableCode, rule 1.18.3), and an advanced facedown root card's agenda share in both views: `check`
+ * (the price of checking it, runs.ts remoteAgendaOdds) the agendas over the agendas and the advanceable assets and
+ * upgrades, never ice; `belief` the same, or over every root kind while an any-card placer is seen (anyPlacerSeen). The
+ * kinds an unadvanced root reads are the pool's less what the advanced roots are expected to hold (S4): each takes its
+ * agenda share of an agenda and the rest of a non-agenda, split as the kinds it can be (the advanceable ones, or every
+ * asset and upgrade while an any-card placer is seen), so the roots never hold more agendas than the pool. Memoised per
+ * position and viewer; `p` must be the pool onePool returns for p.viewer.
+ */
+export interface RootCounts {
+  /** An advanced card's agenda share, as checked and as believed. */
+  advanced: { belief: number; check: number };
+  /** The kinds an unadvanced root reads (the pool less the advanced roots' expected cards). */
+  agendas: number;
+  assets: number;
+  upgrades: number;
+  /** The pool's own assets and upgrades, all and those that can be advanced (the trap split's denominators, runs.ts rootTrapShare). */
+  pool: { assets: number; upgrades: number; advAssets: number; advUpgrades: number };
+}
+export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
+  // Keyed by the viewer: `p` is that viewer's onePool for this board, so one entry per side
+  return memo(state, `rootCounts:${p.viewer}`, () => {
+    let agendas = 0, assets = 0, upgrades = 0, advAssets = 0, advUpgrades = 0;
+    for (const code of p.codes) {
+      const t = typeOf(code);
+      if (t === 'agenda') agendas++;
+      else if (t === 'asset') {
+        assets++;
+        if (isAdvanceableCode(code)) advAssets++;
+      } else if (t === 'upgrade') {
+        upgrades++;
+        if (isAdvanceableCode(code)) advUpgrades++;
+      }
+    }
+    const any = anyPlacerSeen(state);
+    const [s, u] = any ? [assets, upgrades] : [advAssets, advUpgrades];
+    const share = (n: number) => (agendas + n > 0 ? agendas / (agendas + n) : 1);
+    const advanced = share(s + u);
+    const roots = Object.values(state.corp.servers).flatMap(sv => sv.root).filter(c => c.advancementCounters > 0 && hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly).length;
+    const rest = roots * (1 - advanced);
+    return {
+      advanced: { belief: advanced, check: share(advAssets + advUpgrades) },
+      agendas: Math.max(0, agendas - roots * advanced),
+      assets: Math.max(0, assets - (s + u > 0 ? (rest * s) / (s + u) : 0)),
+      upgrades: Math.max(0, upgrades - (s + u > 0 ? (rest * u) / (s + u) : 0)),
+      pool: { assets, upgrades, advAssets, advUpgrades },
+    };
+  });
+}
+
+/**
+ * Where the Corp's agendas are, for a facedown remote root card (the BELIEF; zoneAgendas, boardNeed and rootCardAccess
+ * read it): none where the root allows only an upgrade; an advanced card at its advanced share (rootCounts: the agendas
+ * over the advanceable assets and upgrades, or over every root kind while an any-card placer is seen, rule 1.18.2); an
+ * unadvanced one at rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The price of checking a card
+ * (runs.ts remoteAgendaOdds) is the CHECK view of the same counts.
+ */
+export function rootAgendaBelief(state: GameState, p: HiddenPool, card: CardInstance): number {
+  if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
+  if (card.advancementCounters > 0) return rootCounts(state, p).advanced.belief;
+  return rootAgendaOdds(state, p, card) * (inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);
+}
+
+/**
+ * An unadvanced facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool less the
+ * advanced roots' expected cards (rootCounts; k facedown cards of one root share its one agenda or asset, 4.6.6e;
+ * runnerRootKinds: none where the root allows only an upgrade, 3.6.1, 3.2.1, 3.3.1).
  */
 export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstance): number {
   const fact = runnerRootKinds(state, card);
   if (fact?.upgradeOnly) return 0;
-  const kinds = p.codes.map(typeOf);
-  const agendas = kinds.filter(t => t === 'agenda').length;
+  const { agendas, assets, upgrades } = rootCounts(state, p);
   const k = 1 + (fact?.joint.length ?? 0);
-  const share = kinds.filter(t => t === 'upgrade').length + k * kinds.filter(t => t === 'agenda' || t === 'asset').length;
+  const share = upgrades + k * (agendas + assets);
   return share > 0 ? agendas / share : 0;
 }
 

@@ -422,12 +422,17 @@ export interface CardAI {
   /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
    * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
   scoresArchivedAgenda?: true;
-  /** An advancement counter the Corp may place on an installed card it can advance before the Runner accesses it
-   * (Pravdivost: the Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`): read once per
-   * server by effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter.
+  /** An advancement counter the Corp may place on an installed card before the Runner accesses it (Pravdivost: the
+   * Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`; Syailendra: each encounter at
+   * `minHosted` or more hosted advancement counters, and a `subroutine`; Akhet: a subroutine): read once per server by
+   * effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter.
    * turnStart (La Costa Grid): 1 on a card in its own root as the Corp's turn begins, read by corp/lines.ts
-   * turnStartPlaced for a two-turn line (placedBeforeAccess skips it). */
-  placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number } | { when: 'turnStart' };
+   * turnStartPlaced for a two-turn line (placedBeforeAccess skips it). Where the counter can land is placesOn. */
+  placesAdvancement?:
+    | { when: 'firstSuccessfulRun' }
+    | { when: 'encounter'; credits: number; minHosted?: number; subroutine?: true }
+    | { when: 'subroutine' }
+    | { when: 'turnStart' };
   /**
    * Where this card's advancement counters can land (rules 1.18.2, 1.18.3): 'advanceable', only on a card that can be
    * advanced ("a card you can advance"); 'any', on any installed card (Seamless Launch, Mitosis, La Costa Grid's root,
