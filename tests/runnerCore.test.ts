@@ -539,8 +539,8 @@ const RECORDED: Record<string, unknown> = {
   // plan.supportPickable: the support slot's line gets the top 3's extra samples (3 more reply Runners, frozen 329 -> 379); the answer is the same
   // F268 (an upgrade's slot reads its server's runs, effectValues.ts rootSlot): the same answer; 3 fewer reply Runners (instances 18 -> 15, frozen 379 -> 314)
   // No ice bump (R-325), on F268: the reply Runners' iced remote runs priced at the pool's share, 3 fewer remembers (frozen 314 -> 311, remember 182 -> 179); the same answer, the same instances
-  // R-336 (the damage clock reads the Corp's hand chance): the same answer; the reply Runners make 10 more memory reads
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":321,"byRole":{"reply.plannerOff":{"instances":15,"remember":189,"rank":75,"start":75,"played":75}}},
+  // R-336 (the damage clock reads the Corp's hand chance): the same answer; the reply Runners make 4 more memory reads
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":315,"byRole":{"reply.plannerOff":{"instances":15,"remember":183,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -592,9 +592,9 @@ const RECORDED: Record<string, unknown> = {
   // The bare-remote belief (hiddenPool.ts rootAgendaBelief): scores move, the order moves (recorded). Agenda-chance owner
   // b1b (M5): Urtica Cipher's remote reads its trap share over the pool's assets and upgrades (one denominator), less than
   // traps over traps and agendas, so the remote-1 run moves up (the order holds)
-  // R-336 (the damage clock reads the Corp's hand chance): the same order; the remote-1 run 1.527 -> 1.405, the installs and
-  // the draw within 0.13
-  bar2ReplyMemory: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",5.055787],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-1\"}",1.40475],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",0.007579],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",-0.368588],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-1.46566],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-2.122384],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-2.668114],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-3.321286],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-5.17985],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-6.099307],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],
+  // R-336 (the damage clock reads the Corp's hand chance): the same order; the remote-1 run 1.527 -> 1.300, the event's play
+  // -6.228 -> -5.988, the rest within 0.1
+  bar2ReplyMemory: [["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}",5.065385],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"remote-1\"}",1.299662],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"hq\"}",0.007579],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"rd\"}",-0.368588],["{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}",-1.46566],["{\"type\":\"DRAW_CARD\",\"player\":\"runner\"}",-2.079985],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-45\"}",-2.658516],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-43\"}",-3.311688],["{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}",-5.170252],["{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"runner\",\"cardInstanceId\":\"inst-50\"}",-5.988256],["{\"type\":\"INITIATE_RUN\",\"player\":\"runner\",\"targetServerId\":\"archives\"}","-Inf"]],
 };
 function check(key: string, got: unknown) {
   if (process.env.RECORD) return void writeFileSync(`node_modules/.cache/runner-core-${key}.json`, JSON.stringify(got));
