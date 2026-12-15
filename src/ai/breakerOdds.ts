@@ -57,7 +57,7 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 }
 
 /** The chance the first `k` cards of a random order of `n` hold none of `marked` given ones (hypergeometric). */
-function noneFound(n: number, marked: number, k: number): number {
+export function noneFound(n: number, marked: number, k: number): number {
   let p = 1;
   for (let i = 0; i < k && p > 0; i++) p *= Math.max(0, n - marked - i) / (n - i);
   return p;

@@ -118,7 +118,7 @@ export const poolAgendas = (p: HiddenPool): string[] => p.codes.filter(isAgenda)
  * pool's ice share left over: `factor` = (iceIn - hiddenIce) / iceIn (0 with no ice code, or fewer than are hidden: a
  * sure-card removal took one). One denominator for both readings below.
  */
-function centralBase(p: HiddenPool): { unseen: number; factor: number } {
+export function centralBase(p: HiddenPool): { unseen: number; factor: number } {
   const iceIn = p.codes.filter(c => typeOf(c) === 'ice').length;
   return { unseen: Math.max(0, p.codes.length - Math.min(p.hiddenIce, iceIn)), factor: iceIn > 0 ? Math.max(0, iceIn - p.hiddenIce) / iceIn : 0 };
 }

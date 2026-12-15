@@ -96,7 +96,6 @@
   "tankShare": 0.5,
   "stealRun": 0.45,
   "flatlineLands": 0.5,
-  "flatlinePresence": 4.0,
   "flatlineSpread": 1.2,
   "coreSlotUse": 0.5,
   "bluffShare": 0.3,

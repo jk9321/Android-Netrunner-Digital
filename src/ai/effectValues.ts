@@ -12,8 +12,9 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
-import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
+import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { centralBase, centralOdds, centralShare, hqKnown, onePool, zoneAgendaOdds } from './hiddenPool';
+import { noneFound } from './breakerOdds';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -475,7 +476,10 @@ const threats = new WeakMap<GameState, Map<string, { burst: number; share: numbe
 /** damageThreat's on-hit audit (test-only): with `on`, every value served from the map is worked out again and compared. */
 export const threatsAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[], burstErrors: 0 };
 /** Empties damageThreat's map (test-only: scripts/cache-bisect.ts): a WeakMap can't be cleared, so a new generation (valueModel clearStateEntries). */
-export const clearDamageThreats = (): void => clearStateEntries(threats);
+export const clearDamageThreats = (): void => {
+  clearStateEntries(threats);
+  clearStateEntries(handThreats);
+};
 
 /**
  * The Corp's damage threat (the damage clock, Jeff's rule): the biggest
@@ -483,23 +487,13 @@ export const clearDamageThreats = (): void => clearStateEntries(threats);
  * damage, from the decklist less what is scored or trashed faceup. Owner of the Corp's damage threat (registry V20).
  */
 export function damageThreat(state: GameState, corpTurn = false): { burst: number; share: number } {
-  // On the Corp's turn
-  // ice deals no damage (it hits only in the Runner's own runs, rule 6.9, which damageWorth prices when they happen), so
-  // the clock left after the Runner's turn counts the Corp's other cards only (else the Runner holds
-  // Sure Gamble against a damage threat the ice cannot deal on the Corp's turn).
-  const skipIce = corpTurn;
-  // On the Corp's turn only damage the Corp deals itself (see ownTurnHit)
-  const own = corpTurn;
-  const key = `${skipIce}:${own}`;
+  const key = `${corpTurn}:${corpTurn}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
   if (cached && !threatsAudit.on) return cached;
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const live = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
-  const hits = live
-    .filter(c => !skipIce || cardDef(c).type_code !== 'ice')
-    .map(c => (own ? ownTurnDamage(state, c.cardCode) : cardDamage(c.cardCode)))
-    .filter(n => n > 0);
+  const hits = live.map(c => threatDamage(state, c.cardCode, corpTurn)).filter(n => n > 0);
   const threat = { burst: hits.length ? Math.max(...hits) : 0, share: live.length ? hits.length / live.length : 0 };
   if (cached) {
     // The audit (test-only, tests/handCacheAudit.test.ts): a value served from the map, worked out again on the asking board
@@ -513,6 +507,55 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
   }
   entries.set(key, threat);
   return threat;
+}
+
+/**
+ * The damage clock's card test (the one owner of which Corp cards are its threats: damageThreat and the hand chance read
+ * it): the damage `code` can deal. On the Corp's turn (`corpTurn`) ice deals none (it hits only in the Runner's own
+ * runs, rule 6.9, which damageWorth prices when they happen, else the Runner holds Sure Gamble against a damage threat
+ * the ice cannot deal on the Corp's turn), and only the damage the Corp deals itself counts (ownTurnDamage); otherwise
+ * the card's text (cardDamage). 0: not a threat.
+ */
+export function threatDamage(state: GameState, code: string, corpTurn: boolean): number {
+  if (!corpTurn) return cardDamage(code);
+  return getCardDefinition(code).type_code === 'ice' ? 0 : ownTurnDamage(state, code);
+}
+
+/** handThreatOdds' values by position (as damageThreat's map: the inner key is corpTurn). */
+const handThreats = new WeakMap<GameState, Map<string, number>>();
+
+/**
+ * The chance the Corp's hand on its next turn holds at least one of the clock's threats (threatDamage), as the Runner
+ * sees it (rules 10.2.2a, b; 1.12.3): HQ's cards the Runner does not surely know (hqKnown's unseen), and on the Runner's
+ * turn the Corp's mandatory draw, the top card of R&D (rules 5.3.2, 5.6.1; on the Corp's turn it is drawn already).
+ * The unseen cards are drawn without replacement (noneFound) from the central cards the Runner cannot place (onePool,
+ * centralBase), whose share of threats is centralShare's. The drawn card is R&D's top place read against the Runner's
+ * marks (eachRdPlace): a known threat on top is a sure one, a known other card none, an unknown top one more pool card.
+ * Named approximations: only the mandatory draw is counted (a click draw or a draw operation errs low); an HQ card seen
+ * but no longer sure is a pool card; the pool counts the facedown remote root cards among the cards it draws from
+ * (centralBase's convention).
+ */
+export function handThreatOdds(state: GameState, corpTurn = false): number {
+  const entries = stateEntries(handThreats, state);
+  const key = String(corpTurn);
+  const cached = entries.get(key);
+  if (cached !== undefined) return cached;
+  const isThreat = (code: string) => threatDamage(state, code, corpTurn) > 0;
+  const pool = onePool(state, 'runner');
+  const { unseen } = centralBase(pool);
+  const threats = centralShare(pool, isThreat) * unseen;
+  const none = (cards: number) => (unseen > 0 ? noneFound(unseen, threats, Math.min(cards, unseen)) : 1);
+  const n = hqKnown(state).unseen;
+  let noHit = none(n);
+  if (state.activePlayer === 'runner' && state.corp.rd.length > 0) {
+    let marked = 0;
+    let seen = 0;
+    eachRdPlace(state, 0, 1, (e, share) => (marked += isThreat(e.code) ? share : 0), (_, s) => (seen = Math.min(1, s)));
+    noHit = Math.max(0, seen - marked) * none(n) + (1 - seen) * none(n + 1);
+  }
+  const odds = Math.min(1, Math.max(0, 1 - noHit));
+  entries.set(key, odds);
+  return odds;
 }
 
 /**
@@ -540,7 +583,7 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * Chance the Corp flatlines a Runner holding `grip` cards before it can
  * draw back up: near 1 once the grip is below the Corp's biggest hit,
  * falling off over a card or two above it, and only as likely as the Corp
- * is to have a damage card to hand (rule 10.4.4: flatlined on damage beyond the grip).
+ * is to hold a damage card on its next turn (handThreatOdds) and land it (rule 10.4.4: flatlined on damage beyond the grip).
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
@@ -550,10 +593,10 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // `grip` can be below 0 (lifeGrip less damage to come)
   const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + drawBackClicks(state));
   if (hit > 0 && hit > grip) return 1;
-  const { burst, share } = damageThreat(state, corpTurn);
+  const { burst } = damageThreat(state, corpTurn);
   if (burst === 0) return 0;
-  // The Corp has to draw the card and land the hit (the Runner has to access or encounter it): about half the time when it holds one
-  const presence = Math.min(1, P(K.flatlinePresence) * share) * P(K.flatlineLands);
+  // The Corp has to hold a threat (handThreatOdds) and land it (the entry flatlineLands: the clicks, the credits, its choice)
+  const presence = handThreatOdds(state, corpTurn) * P(K.flatlineLands);
   return presence / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread)));
 }
 
