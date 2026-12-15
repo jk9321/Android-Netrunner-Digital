@@ -5,7 +5,7 @@ import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
 import { type Plan, asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
-import { PACE, corpEffect, runShare } from '../src/ai/effectValues';
+import { PACE, corpEffect, rootSlot, runShare } from '../src/ai/effectValues';
 import { assetCover, assetPartner } from '../src/ai/corp/placement';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { rezAllowed, rezzedUse } from '../src/ai/corp/rez';
@@ -102,12 +102,14 @@ describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: 
     const worth = Object.fromEntries(Object.entries(at).map(([k, id]) => [k, corpCardValue(rootCard(s, id), s)])) as Record<keyof typeof at, number>;
     // Each is its formula at that server's share: HQ 0.37, R&D 0.17, an empty Archives 0, a remote alone 0, the one
     // remote with a root card the whole remotes' share 0.41 (the alone remote holds only Manegarm itself)
-    const priced = (share: number) => corpEffect(s, MANEGARM, false, false, { server: 'x', central: false, share, access: 0 })!.keep;
-    expect(worth.hq).toBeCloseTo(priced(PACE.hqShare));
-    expect(worth.rd).toBeCloseTo(priced(PACE.rdShare));
-    expect(worth.archives).toBeCloseTo(priced(0));
-    expect(worth.alone).toBeCloseTo(priced(0));
-    expect(worth.withAgenda).toBeCloseTo(priced(PACE.remoteShare / 2));
+    // plan.tollStops: the toll also reads the access there (effectValues.ts tollWorth), so each slot's own access
+    const slotOf = (id: string) => rootSlot(s, rootCard(s, id))!;
+    const priced = (share: number, id: string) => corpEffect(s, MANEGARM, false, false, { ...slotOf(id), share, access: slotOf(id).access })!.keep;
+    expect(worth.hq).toBeCloseTo(priced(PACE.hqShare, at.hq));
+    expect(worth.rd).toBeCloseTo(priced(PACE.rdShare, at.rd));
+    expect(worth.archives).toBeCloseTo(priced(0, at.archives));
+    expect(worth.alone).toBeCloseTo(priced(0, at.alone));
+    expect(worth.withAgenda).toBeCloseTo(priced(PACE.remoteShare / 2, at.withAgenda));
     expect(worth.hq).toBeGreaterThan(worth.rd);
     expect(worth.rd).toBeGreaterThan(worth.archives);
     expect(runShare(s, 'remote-9')).toBeCloseTo(PACE.remoteShare / 2);
