@@ -9,7 +9,7 @@
 import { REPLY, STAGE0, type Stage0Arm } from '../src/ai/runnerReply';
 
 /** Tree search stage 0's arms built so far on this branch (runnerReply.ts STAGE0; the rest refuse until their commit). */
-const STAGE0_ARMS: readonly Stage0Arm[] = ['S', 'W', 'T', 'D', 'O', 'O0'];
+const STAGE0_ARMS: readonly Stage0Arm[] = ['S', 'W', 'T', 'D', 'O', 'O0', 'R'];
 
 /** Sets REPLY from the environment; returns what it set ('' for nothing), also printed to stderr once. */
 export function applyReplyEnv(env: NodeJS.ProcessEnv = process.env): string {
@@ -39,6 +39,14 @@ export function applyReplyEnv(env: NodeJS.ProcessEnv = process.env): string {
     STAGE0.mult = n;
     STAGE0.arm = arm;
     set.push(`mult=${n} arm=${arm}`);
+  }
+  // Branch ai-tree-teacher: STAGE0_R0=n (arm R's round 0 and the logger's negatives' deep deals), STAGE0_TOP=k (arm R's raced lines)
+  for (const [key, field] of [['STAGE0_R0', 'r0'], ['STAGE0_TOP', 'top']] as const) {
+    if (!env[key]) continue;
+    const n = Number(env[key]);
+    if (!Number.isInteger(n) || n < 1) throw new Error(`${key}=${env[key]}: a whole number, 1 or more`);
+    STAGE0[field] = n;
+    set.push(`${field}=${n}`);
   }
   const said = set.join(' ');
   if (said) console.error(`reply switches: ${said}`);

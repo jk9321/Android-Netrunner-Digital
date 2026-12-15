@@ -673,7 +673,7 @@ export const CORP_REPLY_O0: ReplySide = {
 
 /** Stage 0: the reply side an arm sample plays (arm D, O, O0); today's otherwise. */
 export const armReplySide = (arm: boolean | undefined): ReplySide =>
-  !arm ? CORP_REPLY : STAGE0.arm === 'D' ? CORP_REPLY_DEEP : STAGE0.arm === 'O' ? CORP_REPLY_O : STAGE0.arm === 'O0' ? CORP_REPLY_O0 : CORP_REPLY;
+  !arm ? CORP_REPLY : STAGE0.arm === 'D' || STAGE0.arm === 'R' ? CORP_REPLY_DEEP : STAGE0.arm === 'O' ? CORP_REPLY_O : STAGE0.arm === 'O0' ? CORP_REPLY_O0 : CORP_REPLY;
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
 export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
@@ -755,25 +755,27 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
  * Tree search stage 0's arms (netrunner-ai/tree-search/stage0-brief.md): what a Corp look-ahead decision spends its
  * longer think on. S: more of today's samples. The others come in later commits of the branch.
  */
-export type Stage0Arm = 'S' | 'W' | 'T' | 'O' | 'O0' | 'D';
+export type Stage0Arm = 'S' | 'W' | 'T' | 'O' | 'O0' | 'D' | 'R';
 
 /**
  * The teacher data logger (stage 2, branch ai-tree-teacher; turnPlanner.ts teacherRecord): `r0`, the common deep deals
  * an off-shortlist negative is scored on (deals 0 .. r0 - 1, the first of every line's teacher samples); `negatives`, how
- * many it plays a decision. Placeholders from the teacher-run plan (path-1215 item 5: "2-3"), batch-only, die with the branch.
+ * many it plays a decision. Arm R (Route 4) shares `r0` as its round 0 and races its `top` lines. Placeholders from the
+ * teacher-run plan (path-1215 items 4 and 5: "2-3"), batch-only, die with the branch.
  */
 const TEACHER_R0 = 3;
 const TEACHER_NEGATIVES = 2;
+const ROUTE4_TOP = 3;
 
 /**
  * Tree search stage 0's switches (batch-only; they die with the branch ai-tree-stage0, which never merges): `mult`, a
  * Corp look-ahead decision's work target as a multiple of W0, today's look-ahead on its board (stage0Budget); 1 is
  * today. `arm`: what the work beyond W0 buys. Set by scripts/reply-env.ts (STAGE0_MULT, STAGE0_ARM); play keeps 1.
  */
-export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false, r0: TEACHER_R0, negatives: TEACHER_NEGATIVES };
+export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false, r0: TEACHER_R0, negatives: TEACHER_NEGATIVES, top: ROUTE4_TOP };
 
-/** A decision the teacher logger records: a Corp look-ahead under a deep stage 0 arm at mult > 1 (arm D). */
-export const teacherArm = (): boolean => STAGE0.mult > 1 && STAGE0.arm === 'D';
+/** A decision the teacher logger records: a Corp look-ahead under a two-turn stage 0 arm at mult > 1 (arm D or R). */
+export const teacherArm = (): boolean => STAGE0.mult > 1 && (STAGE0.arm === 'D' || STAGE0.arm === 'R');
 
 /**
  * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
@@ -783,9 +785,10 @@ export const teacherArm = (): boolean => STAGE0.mult > 1 && STAGE0.arm === 'D';
  * the opened lines that reached the pick level by the end (`openedPickable`), arm T's varied steps by type, arm D's
  * sample counts (brief: the turn-1 move fired / ended the game, a naked agenda when Runner turn 2 began and whether
  * turn 2 ran it, the turn-2 Corp scored, lines holding a two-turn score line and those completed, samples at the step
- * limit), and the decisions an arm's samples could not cover every line, which fell back to phase 1 (`armFallback`).
+ * limit), and the decisions an arm's samples could not cover every line, which fell back to phase 1 (`armFallback`); arm R's
+ * decisions, those that finished round 0 and the samples played on the raced lines after it.
  */
-export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0 };
+export const stage0Stats = { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0, raceDecisions: 0, raceRound0: 0, raceTopSamples: 0 };
 
 /** A decision's budget under STAGE0 (decisionBudget): `today` at mult 1, else stage0Budget over it. */
 const withStage0 = (today: ReplyBudget): ReplyBudget => (STAGE0.mult > 1 ? stage0Budget(today, STAGE0.mult) : today);
@@ -805,8 +808,13 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
   let todays = 0;
   let reached = false;
   // Arm D: phase 2 plays the arm's own samples from deal 0 on every line, scored apart from phase 1's (scored)
-  const deep = STAGE0.arm === 'D' || STAGE0.arm === 'O' || STAGE0.arm === 'O0';
+  const race = STAGE0.arm === 'R';
+  const deep = STAGE0.arm === 'D' || STAGE0.arm === 'O' || STAGE0.arm === 'O0' || race;
   let usedArm = false;
+  // Arm R (Route 4): once every line has its round 0 (STAGE0.r0 deep samples, the common deals 0 .. r0 - 1), the
+  // STAGE0.top lines best by their round-0 mean plus bonus (raceTop, fixed then) race on to the target; the rest stop
+  let top: number[] | null = null;
+  if (race) stage0Stats.raceDecisions++;
   stage0Stats.decisions++;
   const budget: Stage0Budget = {
     hold: false,
@@ -828,9 +836,17 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
         return null;
       }
       const pool = deep ? (arm ?? []) : lines;
-      const low = pool.reduce((m, l) => Math.min(m, l.n), Infinity);
+      if (race && !top && pool.length && pool.every(l => l.n >= STAGE0.r0)) {
+        top = raceTop(pool, STAGE0.r0, STAGE0.top);
+        stage0Stats.raceRound0++;
+      }
+      // Arm R after round 0: the lowest of the top lines; before it (and every other arm): the lowest line
+      const among = top ? top : pool.map((_, i) => i);
+      const low = among.reduce((m, i) => Math.min(m, pool[i].n), Infinity);
+      const line = among.find(i => pool[i].n === low)!;
       stage0Stats.phase2++;
-      return [{ line: pool.findIndex(l => l.n === low), from: low, count: 1, ...(deep && { arm: true }) }];
+      if (top) stage0Stats.raceTopSamples++;
+      return [{ line, from: low, count: 1, ...(deep && { arm: true }) }];
     },
     over: meter => {
       const over = overWorkCap('corp', meter, mult * cap);
@@ -850,6 +866,8 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
     armUsed: () => usedArm,
     pickable: lines => {
       if (w0 === null || (deep && !usedArm)) return today.pickable?.(lines) ?? null;
+      // Arm R: the raced lines once round 0 is done (the rest stopped at r0 samples); else as arm D
+      if (usedArm && top) return top;
       // Arm D: every line has its arm samples from deal 0, levelled sample-major
       if (usedArm) return lines.map((_, i) => i);
       const out = lines.flatMap((l, i) => (l.n >= level ? [i] : []));
@@ -858,6 +876,19 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
     },
   };
   return budget;
+}
+
+/**
+ * Arm R's raced lines: the `k` lines best by the mean of their first `r0` samples plus their bonus (the common deals,
+ * so the means compare), ties by line order; every line when there are k or fewer. As topLines, on r0 samples.
+ */
+export function raceTop(lines: readonly ReplyLine[], r0: number, k: number): number[] {
+  const round0 = (i: number) => lines[i].values.slice(0, r0).reduce((a, v) => a + v, 0) / Math.min(r0, lines[i].values.length) + lines[i].bonus;
+  return lines
+    .map((_, i) => i)
+    .sort((a, b) => round0(b) - round0(a) || a - b)
+    .slice(0, k)
+    .sort((a, b) => a - b);
 }
 
 /** stage0Budget's own: `hold` set, phase 1 ends without phase 2, so lines can still be added (arm W, planTurn). */
