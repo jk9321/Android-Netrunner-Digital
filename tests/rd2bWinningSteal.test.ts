@@ -82,6 +82,8 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
       const s = n633(13);
       s.runner.score = r;
       s.corp.score = c;
+      // The pin is about a KNOWN agenda's game worth: an unknown advanced card reads the pool's advanceable share (R-328), not 1
+      s.corp.servers['remote-2'].root[0].runnerKnows = true;
       return [value(s, 'remote-2'), runnerWin(s)];
     };
     for (const [r, c] of [[6, 4], [6, 0]]) {

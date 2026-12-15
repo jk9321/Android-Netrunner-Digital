@@ -1081,7 +1081,12 @@ export function knownInHandMarked(state: GameState, owner: SideCode): { code: st
 }
 
 export function isAdvanceable(card: CardInstance): boolean {
-  const def = cardDef(card);
+  return isAdvanceableCode(card.cardCode);
+}
+
+/** isAdvanceable by card code (rule 1.18.3: agendas, and cards whose text says they can be advanced). */
+export function isAdvanceableCode(code: string): boolean {
+  const def = getCardDefinition(code);
   return def.type_code === 'agenda' || /you can advance this/i.test(def.stripped_text ?? def.text ?? '');
 }
 

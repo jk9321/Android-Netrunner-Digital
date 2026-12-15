@@ -470,8 +470,8 @@ export function boardNeed(state: GameState, side: SideCode): number {
     // ai-honest-runner-view (rule 10.2.2a; valuation audit VAL-RUNNER-BOARDNEED): the Runner reads only what it can know.
     // An unrezzed ice it can't see costs the decklist's typical ice (corpIceMean; public rez-cost modifiers such as
     // Tread Lightly can't be applied to an unknown card: a known gap, docs/ai-priced-quantities.md). A remote counts by
-    // the chance it holds an agenda (the run model's owner, runs.ts remoteAgendaOdds, its trap input at the no-memory
-    // value; several hidden root cards: one minus the product of the misses), not by a look at the facedown card.
+    // the chance it holds an agenda (the run model's owner, runs.ts remoteAgendaOdds; several hidden root cards: one
+    // minus the product of the misses), not by a look at the facedown card.
     let need = 0;
     for (const server of servers) {
       const guard = server.isRemote ? remoteAgendaChance(state, server) : 1;
@@ -490,8 +490,8 @@ export function boardNeed(state: GameState, side: SideCode): number {
 
 type Server = GameState['corp']['servers'][string];
 /**
- * The Runner's chance that a facedown root card is an agenda: runs.ts remoteAgendaOdds, its trap input at the no-memory
- * value (trapOdds without the Runner AI's memory). Filled by evaluate.ts as it loads (valueModel.ts reads no run owner
+ * The Runner's chance that a facedown root card is an agenda: runs.ts remoteAgendaOdds (an advanced card over the pool's
+ * cards that can be advanced, advancedShares). Filled by evaluate.ts as it loads (valueModel.ts reads no run owner
  * directly: runs.ts imports this file, and a direct import puts it in a load cycle, tests/loadOrder.test.ts). Unset throws.
  */
 let agendaOdds: ((state: GameState, server: Server, card: CardInstance) => number) | null = null;

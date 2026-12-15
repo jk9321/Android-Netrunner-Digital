@@ -7,7 +7,7 @@ import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf }
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { linkValue } from '../core/scripts/effects';
-import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -1575,7 +1575,7 @@ const unseenTraps = (state: GameState): { traps: string[]; agendas: number } => 
 export function trapHit(state: GameState, advancements: number, grip: number, purse?: BreachPurse, placed = 0): number {
   const pool = fittingTraps(state, advancements);
   if (pool.length === 0) return 0;
-  return pool.reduce((n, c) => n + trapCost(state, c, advancements + (placed > 0 && canAdvanceCode(c) ? placed : 0), 'remote', grip, purse), 0) / pool.length;
+  return pool.reduce((n, c) => n + trapCost(state, c, advancements + (placed > 0 && isAdvanceableCode(c) ? placed : 0), 'remote', grip, purse), 0) / pool.length;
 }
 
 /**
@@ -1645,11 +1645,8 @@ const sureHqTraps = (state: GameState): string[] =>
     .sort((a, b) => accessDamage(state, a, 0, 'hq') - accessDamage(state, b, 0, 'hq'))
     .slice(0, sureInHand(state, 'corp', isTrap));
 
-/** A trap the Corp can advance (its text: "You can advance this"; the engine's isAdvanceable for a card not in hand). */
-const canAdvanceCode = (code: string): boolean => /you can advance this/i.test(getCardDefinition(code).stripped_text ?? '');
-
 const fittingTraps = (state: GameState, advancements: number): string[] =>
-  unseenTraps(state).traps.filter(c => advancements === 0 || canAdvanceCode(c));
+  unseenTraps(state).traps.filter(c => advancements === 0 || isAdvanceableCode(c));
 
 
 /**
@@ -1747,22 +1744,46 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
 }
 
 /**
- * Chance an unseen card in a remote's root is an agenda, as the price of a run on it. An advanced card is an agenda
- * unless it is a trap. An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it. An advanced card is one of the
+ * cards that can be advanced (advancedShares). An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
  * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
  * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
  * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
  * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
-export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
+export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
-  if (card.advancementCounters > 0) return Math.max(0, 1 - trap);
+  if (card.advancementCounters > 0) return advancedShares(state).agenda;
   const p = onePool(state, 'runner');
   if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
   return rootAgendaOdds(state, p, card);
+}
+
+/**
+ * An advanced unseen root card's shares: only agendas and the cards whose text says they can be advanced can carry
+ * advancement counters (rule 1.18.3), so the card is one of the pool's agendas (A) or its advanceable non-agenda root
+ * codes, assets and upgrades, never ice (N): an agenda at A / (A + N), a trap at the advanceable traps over A + N. With
+ * neither in the pool the card is an agenda. Counters placed on a card that cannot be advanced (rule 1.18.2) are not
+ * read: such a card counts as unadvanced-advanceable here (known gap, tracker R-327). The engine's isAdvanceable is
+ * the one owner of "can be advanced".
+ */
+export function advancedShares(state: GameState): { agenda: number; trap: number } {
+  return memo(state, 'advancedShares', () => {
+    const p = onePool(state, 'runner');
+    const agendas = poolAgendas(p).length;
+    const others = p.codes.filter(c => ['asset', 'upgrade'].includes(getCardDefinition(c).type_code) && isAdvanceableCode(c));
+    const total = agendas + others.length;
+    if (total === 0) return { agenda: 1, trap: 0 };
+    return { agenda: agendas / total, trap: others.filter(isTrap).length / total };
+  });
+}
+
+/** The trap share of an unseen root card: an advanced one over the cards that can be advanced (advancedShares), else trapOdds. */
+export function rootTrapOdds(state: GameState, card: CardInstance): number {
+  return card.advancementCounters > 0 ? advancedShares(state).trap : trapOdds(state);
 }
 
 /**
@@ -2496,7 +2517,6 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     value = set.value + (set.won ? 0 : Math.min(P(K.archivesUnseenCap), unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip, { tolled }));
   }
   if (repeat > 0 && server.isRemote) return 0;
-  const trap = trapOdds(state);
   // Counters the Corp may still place on an advanceable root card before the access (Pravdivost, Vasilisa)
   const placed = placedBeforeAccess(state, serverId);
   const placedOn = (card: CardInstance) => card.advancementCounters + (placed > 0 && isAdvanceable(card) ? placed : 0);
@@ -2560,10 +2580,10 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId, undefined, grip, tolled);
     } else if (!card.isRezzed) {
-      const agenda = remoteAgendaOdds(state, server, card, trap);
+      const agenda = remoteAgendaOdds(state, server, card);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
-      const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
+      const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, rootTrapOdds(state, card));
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
       const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral), purse, grip, { tolled: rootTolled });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
@@ -2591,7 +2611,7 @@ export function serverValue(state: GameState, serverId: string, extraAccesses = 
  * neither stolen nor trashed (Pinhole Threading: "access 1 card in the root of another server"). serverWorth's root-card
  * reads, priced per card with no purse: a seen trap or a rezzed card at what it does (trapCost); a seen non-agenda at its
  * trash net (trashNet) on the credits left after the ice of `runServer`, the server actually run; an unseen card at its
- * shares (remoteAgendaOdds, trapOdds): an agenda adds nothing, a trap costs trapHit, the rest is an asset to trash.
+ * shares (remoteAgendaOdds, rootTrapOdds): an agenda adds nothing, a trap costs trapHit, the rest is an asset to trash.
  */
 export function rootCardAccess(state: GameState, serverId: string, card: CardInstance, runServer: string, grip = state.runner.grip.length): number {
   const server = state.corp.servers[serverId];
@@ -2603,9 +2623,8 @@ export function rootCardAccess(state: GameState, serverId: string, card: CardIns
   if (!hiddenFromRunner(card)) {
     return accessTrap(card.cardCode) ? -trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip) : trashNet(state, card, runServer, undefined, grip);
   }
-  const trap = trapOdds(state);
-  const agenda = remoteAgendaOdds(state, server, card, trap);
-  const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, trap);
+  const agenda = remoteAgendaOdds(state, server, card);
+  const trapShare = runnerRootKinds(state, card)?.upgradeOnly ? 0 : Math.min(1 - agenda, rootTrapOdds(state, card));
   return 1 - agenda - trapShare - trapShare * trapHit(state, card.advancementCounters, grip);
 }
 
