@@ -98,6 +98,7 @@ for (const d of mine) {
   }
   for (const clear of Object.values(aiCacheClears)) clear();
   rows = [];
+  const asks: Record<string, number> = {};
   const runnerPlanner = nextFloat(createRng(d.seed * 7919 + 17)) >= RUNNER_OFF;
   let corpMs = 0;
   const corp = new HeuristicCorpAI();
@@ -114,6 +115,13 @@ for (const d of mine) {
           // The move the Corp played and the step that chose it, on the ask's last logged decision: a pipeline step outside
           // the look-ahead (money step M1, a held line's step, scoreNow, tagFirst) can play other than the planner's pick
           if (prop === 'chooseAction' && rows.length > before) Object.assign(rows[rows.length - 1], { played: out ?? null, by: lastStep });
+          // Every Corp ask, by whether the teacher logged it: 'searched' (a logged decision), else the step that took it
+          // (winNow, scoreNow, lineStep, heldLater: the search never ran), 'memoryStep' (onDecided 'lookahead' with no
+          // logged decision: the plan memory's next step, no fresh search), 'none' (no main-phase step: a prompt answer)
+          if (prop === 'chooseAction') {
+            const kind = rows.length > before ? 'searched' : lastStep === 'lookahead' ? 'memoryStep' : (lastStep ?? 'none');
+            asks[kind] = (asks[kind] ?? 0) + 1;
+          }
           return out;
         } finally {
           corpMs += performance.now() - t;
@@ -130,7 +138,7 @@ for (const d of mine) {
   } catch (e) {
     error = (e as Error).message.slice(0, 300);
   }
-  const game = { kind: 'game', seed: d.seed, corp: d.c.id, runner: d.r.id, runnerPlanner, winner: g.state.winner ?? null, reason: g.state.winReason ?? null, turns: g.state.turnNumber, steps, error, corpMs: Math.round(corpMs), wallMs: Math.round(performance.now() - t0), decisions: rows.length };
+  const game = { kind: 'game', seed: d.seed, corp: d.c.id, runner: d.r.id, runnerPlanner, winner: g.state.winner ?? null, reason: g.state.winReason ?? null, turns: g.state.turnNumber, steps, error, corpMs: Math.round(corpMs), wallMs: Math.round(performance.now() - t0), decisions: rows.length, asks };
   appendFileSync(file, gzipSync([game, ...rows].map(x => JSON.stringify(x)).join('\n') + '\n'));
   console.log(JSON.stringify(game));
 }
