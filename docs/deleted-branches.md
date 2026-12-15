@@ -120,9 +120,37 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 | ai-untangle-umirror-arm5 | 355e162bfc721f842137fde28f1e35fc96bcec14 | 2026-12-01 | U-M split measurement arm |
 | ai-corp-f201-f202-base | c1be3568563e429a06013a9e11d50873af89c617 | 2026-12-04 | F201/F202 measurement base (beta + the corp-losses deck change only); the work merged to beta |
 
-## Parked, not deleted
+## Parked, not deleted (both archived 2026-12-15 in the fifth list; restore from tag `archive/<branch>`)
 
 | Branch | Tip SHA | Parked | Why it stays |
 |---|---|---|---|
 | ai-corp-wide-root | c4d01b5feb83954662bfaed6565dbeb94e00aca7 | 2026-12-12 | Level-up 4a root widening (Corp K=8): no gain (-0.1 ± 1.2 at equal work, -0.8 ± 1.2 at +18%); per-side candidates structure and lockstep TIP_K kept for a re-test once the reply is cheaper. Results: netrunner-ai/levelup-step1/wide-root/results.md. Can go with the next one-time delete list (tag archive/ first). |
 | ai-rd-runner-alloc | 040ef95d67b027eb5f4499e9c9aa7cec9845d851 | 2026-12-12 | Level-up 4b (the Runner's sampled Corp reply with 4a's top-k rule), paused by Jeff before any CI run: the tree search plan comes next. Commit 664ec9f (one reply sampler for both sides, play identical; HeuristicCorpAI ownView) is what the tree's Runner reply would reuse; 040ef95 adds leafTop behind a batch-only switch, tests pass, never measured. Notes: netrunner-ai/levelup-step1/runner-alloc/ (step0.md, ruling-step0.md, parked.md). |
+
+## 2026-12-15: fifth one-time delete list (Jeff asked)
+
+Ran 2026-12-15 (run 49575915145, from main 4c0ed9e): all 15 archived and deleted; list removed afterwards.
+Unmerged leftovers from 12-04 to 12-12: measurement arms, count scripts and parked
+prototypes. Each tip is tagged `archive/<branch>` by the workflow before the delete.
+The same day a manual merged-only run (49574721542) deleted 11 merged branches.
+Kept on purpose: `main`, `beta`, `ai-batch-results`, the active Corp lanes and tree
+branches, the Runner-freeze parks (`ai-rd-r337`, `ai-rd-r338`, `ai-rd-r341`) and the
+count branches from the last two days.
+
+| Branch | Tip SHA | Last commit | Why it could go |
+|---|---|---|---|
+| ai-corp-f201-f202-base | c1be3568563e429a06013a9e11d50873af89c617 | 2026-12-04 | F201/F202 measurement base; the work merged to beta |
+| ai-corp-dividends-step2 | d2ed7c219677549288f9031a8e0a60cae0471357 | 2026-12-05 | Dividends step 2 hold count scripts (measurement only) |
+| ai-corp-parhelion-gaps | 423bbaec5e3c445bda8d9ce3abb3c88e4727c411 | 2026-12-06 | Parhelion Corp gaps leftovers |
+| ai-runner-r272 | e68abe0a08f88ebb0276b4d402e5ea5aeda31c3f | 2026-12-07 | R-272 leftovers |
+| corp-loss-review | 93204306c247708325437b221605f9b539dae930 | 2026-12-07 | Corp loss review observer script |
+| set-midnight-sun-blind-rules | 8b0ea73527e8a59d82c622f2d6a28da3abf63104 | 2026-12-07 | Blind rules test notes |
+| ai-corp-f237-hq | 95524bf5f09036aa9de594601160e087323ad2a8 | 2026-12-09 | Same commit already on beta as ab26aed (merged 2d3db49) |
+| ai-speed-strength | e63caaf3281cebfd13fab839268e702148740efd | 2026-12-11 | M1 strength reads, parked (~1% on Standard) |
+| learn-harness | f4f7900f62a7aeb779b3d5c67f9caea01b7c31bc | 2026-12-11 | Learned-round harness leftovers |
+| ai-corp-net-proto | 3277b2e76a73fe694bc69fda6d5aedaaf4f233e0 | 2026-12-11 | Summary Corp net prototype, parked |
+| ai-measure-reply1 | 8d3128ef7a3b16e397893e6deaafb21a1792a8c1 | 2026-12-11 | Head-to-head measurement script |
+| ai-corp-wide-root | c4d01b5feb83954662bfaed6565dbeb94e00aca7 | 2026-12-11 | 4a root widening arms, parked (no gain) |
+| ai-value-net-feas | cb246292b6d62f35c0aa295602b49c7f1eea5b1d | 2026-12-12 | Value-net feasibility arm; step 2 closed |
+| ai-rd-runner-alloc | 040ef95d67b027eb5f4499e9c9aa7cec9845d851 | 2026-12-12 | 4b Runner reply allocation, paused |
+| measure-ceiling-1212 | bf5397f6d7fbb87bb0e437af626ec9de7318d63a | 2026-12-12 | Ceiling lockstep measurement |

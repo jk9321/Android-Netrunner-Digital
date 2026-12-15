@@ -191,6 +191,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'walk/gathering:gathering': PORT,
   'walk/traversal:walkWork': STATS,
   'walk/traversal:Traversal.swaps': 'NONE: one walk\'s ice with Tsakhia\'s swapped subroutines (facts of its board, made once per walk)',
+  'walk/traversal:Traversal.plansBy': 'NONE: one walk\'s break-plan lists from its board (WalkBoard.plans, looked up once per walk)',
   'walk/traversal:walkTakes': STATS,
   'walk/traversal:walkRedirectStops': STATS,
   'walk/traversal:INERT': STATIC,

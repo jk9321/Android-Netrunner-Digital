@@ -14,7 +14,7 @@ const saved = { ...STAGE0 };
 afterEach(() => void Object.assign(STAGE0, saved));
 
 /** Six lines; a deep sample of line i is worth `deep(i, k)`; phase 1 samples are worth 1. Each sample is 1 unit. */
-function run(mult: number, deep: (line: number, k: number) => number, cap = 1000, bonus: number[] = []) {
+function run(mult: number, deep: (line: number, k: number) => number, cap = 1000, bonus: number[] = [], keys: string[] = []) {
   const asked: { line: number; arm: boolean; from: number }[] = [];
   let units = 0;
   const order = new Map<GameState, number>();
@@ -31,13 +31,19 @@ function run(mult: number, deep: (line: number, k: number) => number, cap = 1000
   };
   const budget = stage0Budget(topBudget(3, 3), mult, cap);
   const r = replyRounds(ai, budget, () => units);
-  for (let i = 0; i < 6; i++) {
+  // With `keys` (F275's end-board keys), a repeated key is the earlier line: `indices` is what each add returned
+  const indices: number[] = [];
+  const firstOf = new Map<string, number>();
+  for (let i = 0; i < Math.max(6, keys.length); i++) {
     const st = { turnNumber: i } as GameState;
-    order.set(st, i);
-    r.add(st, () => 0, undefined, bonus[i] ?? 0);
+    // A new line's index is the count of lines before it (its samples are asked inside add); a repeat is never asked
+    const k = keys[i];
+    if (k === undefined || !firstOf.has(k)) order.set(st, order.size);
+    if (k !== undefined && !firstOf.has(k)) firstOf.set(k, order.size - 1);
+    indices.push(r.add(st, () => 0, undefined, bonus[i] ?? 0, k));
   }
   const lines = r.close();
-  return { asked, lines, pickable: budget.pickable!(lines) };
+  return { asked, lines, indices, pickable: budget.pickable!(lines) };
 }
 
 describe('Route 4: arm R races the top lines after a common round 0', () => {
@@ -69,6 +75,29 @@ describe('Route 4: arm R races the top lines after a common round 0', () => {
     const r = run(2, line => line);
     expect(r.lines.every(l => l.n >= 2 && l.n <= 3)).toBe(true);
     expect(r.pickable).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  // F275 (beta): replyRounds returns an earlier line's index for a line that reaches the same end board, so the stage 0
+  // budget's lines are distinct boards: arm R's round 0 and raced lines, and arm D's levelled asks, never ask a repeat
+  it('lines that reach one end board are one line: arms R and D ask and race distinct lines only', () => {
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'd', 'a'];
+    Object.assign(STAGE0, { arm: 'R', r0: 3, top: 3 });
+    const plain = run(5, line => line);
+    const keyed = run(5, line => line, 1000, [], keys);
+    expect(keyed.indices).toEqual([0, 1, 2, 3, 4, 5, 3, 0]);
+    expect(keyed.lines).toHaveLength(6);
+    expect(keyed.asked.every(a => a.line < 6)).toBe(true);
+    expect(keyed.lines.map(l => l.n)).toEqual(plain.lines.map(l => l.n));
+    expect(keyed.pickable).toEqual([3, 4, 5]);
+    expect(new Set(keyed.pickable).size).toBe(keyed.pickable!.length);
+    Object.assign(STAGE0, { arm: 'D' });
+    const d = run(5, line => line, 1000, [], keys);
+    expect(d.lines).toHaveLength(6);
+    expect(d.asked.every(a => a.line < 6)).toBe(true);
+    // Levelled sample-major: no line more than one deep sample ahead of another
+    const n = d.lines.map(l => l.n);
+    expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1);
+    expect(d.pickable).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it('raceTop: the first r0 values, ties by line order', () => {

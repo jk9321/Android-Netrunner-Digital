@@ -100,6 +100,7 @@ export interface ReplyAsk { line: number; from: number; count: number; arm?: boo
  * planner's pick may come from among the replied lines, or null for all of them. A policy that gives some lines more
  * samples names them, so a line on fewer samples cannot win by a lucky draw (winner's curse). A policy without it
  * leaves every line pickable. Lines with no reply (a game end, a failed first action) are not the budget's.
+ * Lines that reach one end board are one budget line (F275, turnPlanner.ts replyRounds `key`): the budget sees distinct boards.
  */
 export interface ReplyBudget {
   next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number, arm?: readonly ReplyLine[]): ReplyAsk[] | null;

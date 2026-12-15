@@ -158,8 +158,11 @@ describe('stage 0 work-target budget', () => {
     // Phase 1 is today's look-ahead in both arms: their first reply calls are today's, call for call
     expect(S.calls.slice(0, today.calls.length)).toEqual(today.calls);
     expect(W.calls.slice(0, today.calls.length)).toEqual(today.calls);
-    // The opened lines got samples
-    for (let i = today.actions.length; i < W.actions.length; i++) expect(W.calls.some(c => c.line === i)).toBe(true);
+    // The opened lines got samples: W asks more distinct lines than phase 1 (a line that reaches an earlier line's end
+    // board is that line, F275 replyRounds key, so candidate i is not reply line i and the count is of distinct lines)
+    const distinct = (calls: { line: number }[]) => new Set(calls.map(c => c.line)).size;
+    expect(distinct(W.calls)).toBeGreaterThan(distinct(today.calls));
+    expect(distinct(W.calls)).toBeLessThanOrEqual(W.actions.length);
   }, 120000);
 
   it('arm T in planTurn: each first move gets one variant line (same first action, another kind at one later click), followed by plan memory when it wins', () => {
