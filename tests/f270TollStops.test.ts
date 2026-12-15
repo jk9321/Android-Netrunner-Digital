@@ -99,6 +99,19 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
     expect(inDecision(s, 'runner', () => tollWorth(s, slot, { clicks: 2, credits: 5 }, 'runner'))).toBe(0);
   });
 
+  it('with a scoring remote, only its toll reads the planned stake; a toll on another agenda-free remote does not', () => {
+    const s = board(4, 1); // 1 credit: no trash, the toll by clicks
+    installIceForTest(s, '30072', 'remote-1'); // remote-1 iced: the scoring remote (board.ts scoringRemote)
+    const scoring = installCorpForTest(s, '30042', 'remote-1', true);
+    const other = installCorpForTest(s, '30042', 'remote-2', true);
+    const toll = (server: string, id: string) =>
+      inDecision(s, 'corp', () => tollWorth(s, rootSlot(s, s.corp.servers[server].root.find(c => c.instanceId === id)!)!, { clicks: 2, credits: 5 }));
+    const planned = inDecision(s, 'corp', () => plannedStake(s));
+    expect(planned).toBeGreaterThan(0);
+    expect(toll('remote-1', scoring)).toBeCloseTo(Math.min(2 * clickRate(), planned), 9);
+    expect(toll('remote-2', other)).toBe(0);
+  });
+
   // F270's filing board (std-flower-in-a-hurricane v ESA 404 T6, 1 click). Remote-1, no ice: La Costa Grid, Manegarm (rezzed),
   // Send a Message, Manegarm (unrezzed). The Runner's next turn: 4 clicks, 8 credits; a run click, 2 clicks for one Manegarm
   // and 5 credits for the other (3 clicks, 5 credits) reach and steal Send a Message. Read on the toll alone, Spin Doctor over

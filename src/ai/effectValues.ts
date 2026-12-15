@@ -16,7 +16,7 @@ import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedS
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { iceCounterStep, laterTurns, plannedStake, rezBudget } from './iceValues';
+import { iceCounterStep, laterTurns, plannedRemote, plannedStake, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -822,14 +822,16 @@ export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: n
 }
 
 /**
- * A toll on a remote that holds no agenda guards the next agenda the Corp places there (a toll upgrade sits in the server
- * agendas go to): the planned stake (iceValues.ts plannedStake, serverStake's owner for the scoring remote). The Corp's
- * view only: the stake reads the agendas in HQ and R&D as the Corp knows them (rule 10.2.2a).
+ * A toll on the remote the next agenda goes to guards it: the planned stake (iceValues.ts plannedStake, serverStake's
+ * owner). That remote is the scoring remote (iceValues.ts plannedRemote) when there is one; with none (no iced remote),
+ * any remote that holds no agenda, where a toll upgrade marks the server agendas go to. The Corp's view only: the stake
+ * reads the agendas in HQ and R&D as the Corp knows them (rule 10.2.2a).
  */
 function plannedHere(state: GameState, slot: RootSlot, viewer: SideCode): number {
   const server = state.corp.servers[slot.server];
   if (viewer !== 'corp' || !server?.isRemote || server.root.some(c => cardDef(c).type_code === 'agenda')) return 0;
-  return plannedStake(state);
+  const home = plannedRemote(state);
+  return !home || home.id === server.id ? plannedStake(state) : 0;
 }
 
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */

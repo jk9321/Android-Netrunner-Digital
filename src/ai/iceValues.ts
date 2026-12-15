@@ -180,7 +180,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
 function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number, delta = 0): number {
   if (!plan().iceProtects) return 1;
   if (server) return protectsIn(state, server, ice, delta);
-  const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop + delta));
+  const found = plannedRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop + delta));
   return Math.max(P(K.iceUnguarded), found);
 }
 
@@ -207,7 +207,7 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode, delta =
   // assetRootOpen, an agenda in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
-    const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
+    const found = plannedRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
     return Math.max(P(K.iceUnguarded), found, ...existing);
   });
 }
@@ -266,9 +266,16 @@ export function serverStake(state: GameState, server: ServerState): number {
   // average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring the agenda in it
   // doesn't make its ice idle. assetRootOpen (an agenda in HQ): a root holding an asset can be that remote too, the
   // agenda trashing the asset (8.5.6a), so its stake is the more of the two, never less than the remote emptied
-  const open = assetRootOpen(state);
-  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state, open)?.id === server.id) return stake + Math.max(asset, plannedStake(state));
+  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && plannedRemote(state)?.id === server.id) return stake + Math.max(asset, plannedStake(state));
   return stake + asset;
+}
+
+/**
+ * The remote the planned stake sits on: the scoring remote (board.ts scoringRemote), in its asset form while
+ * assetRootOpen holds. Read by serverStake and effectValues.ts tollWorth.
+ */
+export function plannedRemote(state: GameState): ServerState | null {
+  return scoringRemote(state, assetRootOpen(state));
 }
 
 /**
