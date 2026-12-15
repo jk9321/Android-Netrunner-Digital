@@ -509,7 +509,9 @@ const RECORDED: Record<string, unknown> = {
   // Agenda-chance owner (Spin Doctor's Runner branch at the Archives agenda share): the playouts' Runners stop pricing a
   // spent Spin Doctor at the pool's odds, so the Hard Corp installs Spin Doctor in a new remote (inst-18), not Hansei
   // Review (inst-14); the call counts are the same
-  hardCorp: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":49,"frozen":0,"byRole":{"playout":{"instances":2,"remember":21,"rank":10,"start":10,"played":10}}},
+  // R-336 with beta's agenda-chance b2/b3 (for the Corp side): the Hard Corp's opening pick on newGame(1) moves from Spin
+  // Doctor in a new remote to Hansei Review; the playouts read the same
+  hardCorp: {"answer":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\"}","live":49,"frozen":0,"byRole":{"playout":{"instances":2,"remember":21,"rank":10,"start":10,"played":10}}},
   // Untangle U1c commit 1 (arm C): the reply's later rankings and runs read the walk; the answer is the same, frozen 229 to 230, remember 123 to 124
   // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with plan.corpDebts.placementRules on
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board
