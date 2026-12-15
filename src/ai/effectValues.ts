@@ -506,12 +506,14 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
 }
 
 /**
- * "The Runner made a successful run during their last turn" as the Corp's next turn will read it: on the Runner's turn,
- * a successful run made this turn (runsThisTurn, which the hand-over makes runnerLastTurnRuns), else the last turn's.
- * The one read of that gate for the clock's damage cards (Measured Response, Complete Image).
+ * "The Runner made a successful run (on `server`, if given) during their last turn" as the Corp's next turn will read
+ * it: on the Runner's turn, a successful run made this turn (runsThisTurn, which the hand-over makes runnerLastTurnRuns),
+ * else the last turn's. The one read of that gate for the AI (Measured Response, Complete Image, Daily Quest's income).
  */
-export const ranSuccessfully = (state: GameState): boolean =>
-  state.activePlayer === 'runner' ? state.runsThisTurn.some(r => r.successful) : ranSuccessfullyLastTurn(state);
+export const ranSuccessfully = (state: GameState, server?: string): boolean => {
+  if (server === undefined) return state.activePlayer === 'runner' ? state.runsThisTurn.some(r => r.successful) : ranSuccessfullyLastTurn(state);
+  return (state.activePlayer === 'runner' ? state.runsThisTurn : state.runnerLastTurnRuns).some(r => r.successful && r.server === server);
+};
 
 /**
  * The damage a card can deal on the Corp's
@@ -577,7 +579,9 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  *   there (certainHandCards, the marks: rules 10.2.2b, 1.12.3) that are operations whose entry's own-turn damage
  *   (corpTurnDamage) is live.
  * Turn-begin uses come first (no click); click uses after, most damage a click first, within the Corp's next-turn clicks
- * and its credits with its known income (nextClicks, knownIncome; spare clicks take a credit each, 5.2.6a). Then the
+ * and its credits with the most turn-begin income it can take (nextClicks, knownIncome 'most': a payment the Corp may
+ * decline counts, 9.2.8e, since any cost it asks is worth a kill; spare clicks take a credit each, 5.2.6a). So "certain"
+ * is "the Corp can surely do it if it chooses". Then the
  * Runner pays off the biggest payable hits it can (unlessPays, a nested cost: 1.16.11b), each from what the earlier
  * pay-offs left; the rest is the hit. Named approximations: the paid credits are not charged here; the known copy stays
  * in damageThreat's share; an operation's printed cost is its credits.
@@ -621,7 +625,7 @@ function certainUsesOf(state: GameState): CertainUse[] {
     }
   }
   let clicks = nextClicks(state);
-  let money = state.corp.credits + knownIncome(state);
+  let money = state.corp.credits + knownIncome(state, 'most');
   const picked: CertainUse[] = [];
   for (const u of free) {
     if (u.credits > money) continue;

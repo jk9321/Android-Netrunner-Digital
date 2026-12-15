@@ -3,7 +3,7 @@
  * prompt's cards has one copy (core/view.ts promptCardFaces), which viewFor calls and the Runner AI's promptShownIds calls
  * without building the view (viewShownBeforePrompts for its inputs). Bar: on played games, every prompt's shown set by
  * the helper equals the one viewFor's own view gives (what promptShownIds read before), for both sides.
- * Sized to its 120 s budget: 3 games of 70 steps give 25 prompts (23 shown) under the shipped tables, in about the time
+ * Sized to about 120 s on a CI runner (its limit is 300 s: the same code ran 66-127 s on CI runners, 2026-12-15): 3 games of 70 steps give 25 prompts (23 shown) under the shipped tables, in about the time
  * 60 steps took before (60 steps now give 20); 90 steps gave 37 but took 111.8 s of the 120 s in CI. Zone odds
  * (hiddenPool.ts zoneAgendas): 70 steps give 17 prompts; 80 give 26 (30 shown) in the same local time (53 s). The floor
  * stays more than 20 prompts. A slow file: in ci.yml's and the fast-checks hook's SLOW_TESTS.
@@ -67,5 +67,5 @@ describe('F117: the prompt face rule, one copy', () => {
     process.stderr.write(`f117View: ${prompts} prompts, ${shown} shown\n`);
     expect(prompts).toBeGreaterThan(20);
     expect(shown).toBeGreaterThan(0);
-  }, 120_000);
+  }, 300_000);
 });
