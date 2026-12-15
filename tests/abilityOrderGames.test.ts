@@ -47,7 +47,8 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // The bare-remote belief (hiddenPool.ts rootAgendaBelief): 8114 no longer asks; 8100-8109 scanned: 8100 and 8106 ask it,
   // 8100 the shorter game (238 moves). Support build 1 (RD1, the support slot): 8100 no longer asks; 8100-8111 scanned:
   // 8103, 8106 and 8109 ask it, 8103 the shortest game (322 moves). The Corp's price of agendas held in HQ (evaluate.ts
-  // hqAgendasExposure): 8103 no longer asks; 8100-8112 scanned: 8105 and 8109 ask it, 8105 the shorter game (185 moves)
+  // hqAgendasExposure): 8103 no longer asks; 8100-8112 scanned: 8105 and 8109 ask it, 8105 the shorter game (185 moves). Merged with support build 2 and F268: 8100-8117
+  // scanned again, 8105 and 8109 still ask it, 8105 the shorter game (136 moves)
   it('seed 8105, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
     const before = play(8105, 'core-fashion-lab', 'core-dashing-mad', true);
     const after = play(8105, 'core-fashion-lab', 'core-dashing-mad', false);

@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { advancementRequirement, counters } from '../core/engine/cardEffects';
-import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
+import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
+import { findInstalledCorpCard, hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
-import { corpKeepValue, runnerCardValue } from './cardValues';
+import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
 import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
@@ -11,13 +11,13 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { allottedClicks } from './nextTurnMoney';
-import { CARDS } from './cards';
+import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
 
@@ -172,11 +172,30 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const hosted = counters(card, 'credit');
   const power = state && card.isRezzed ? countersWorth(state, card, 'power') : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
-  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state); // hosted credits: the owner's, below (V-B B6 item 33)
+  const at = state ? rootPlace(state, card, viewer, left) : undefined;
+  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  return corpKeepValue(card.cardCode, state, card.isRezzed) + power;
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
+  // card, less the rez still to pay
+  if (at && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  return keep;
+}
+
+/**
+ * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
+ * (an asset's trash risk, assetRisk) and its server's slot (an upgrade's value: central or remote, its server's runs). The server is public (rule 4.6.2:
+ * the location of each card in the play area is open information). The Corp's own reading only: the Runner's viewers
+ * (its leaf, Chain Reaction) and `left` (the Runner's trash-or-leave reader, which prices the card as left alone) keep
+ * today's place-blind price (undefined), the Runner's half being R-D's.
+ */
+function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
+  if (viewer !== 'corp' || left) return undefined;
+  const at = findInstalledCorpCard(state, card.instanceId);
+  if (!at || at.location !== 'root') return undefined;
+  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, slot: rootSlot(state, card) };
 }
 
 /**
