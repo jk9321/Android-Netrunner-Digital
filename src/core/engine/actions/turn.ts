@@ -11,6 +11,7 @@ import { maxHandSize, refillRecurringCredits, turnFlag, TurnFlag } from '../card
 import { flatline } from '../damage';
 import { onWindowClose, openWindow, passPriority } from '../priority';
 import { holdProbeWrite } from '../rdKnowledge';
+import { noteRunnerTurnStart } from '../holdRecord';
 
 export function handSize(state: GameState, side: SideCode): number {
   return side === 'corp' ? state.corp.hq.length : state.runner.grip.length;
@@ -154,6 +155,7 @@ function handOver(state: GameState, side: SideCode): void {
     if (bare > 0) (state.bareAssets ??= { exposed: 0, trashed: 0 }).exposed += bare;
     state.activePlayer = 'runner';
     state.phase = 'runner_turn';
+    noteRunnerTurnStart(state);
     // Caveat Emptor: +1 or -1 allotted click for this turn
     const start = turnStartClicks(state, 'runner');
     state.runner.clicks = Math.max(0, start.allotted + start.bonus);

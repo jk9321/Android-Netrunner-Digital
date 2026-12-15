@@ -4,6 +4,8 @@ import { playAIGame } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from '../scripts/nsg-sample-decks';
 import { startingGame } from '../src/ui/gameStart';
+import { holdRecordOf } from '../src/core/engine/holdRecord';
+import { playout } from './helpers';
 import { GameConfig, SAVE_VERSION, clearSavedGame, loadSavedGame, saveGame } from '../src/ui/savedGame';
 
 function fakeStorage() {
@@ -62,6 +64,20 @@ describe('saved game', () => {
     // card's faceUp before installedTurn in memory, after it on the reloaded copy); the two games are the same
     expect(JSON.parse(JSON.stringify(b))).toEqual(JSON.parse(JSON.stringify(a)));
   }, 60_000); // the whole-turn planner plays out each turn
+
+  it('keeps the Corp hold record, and a save from before it loads with an empty one', () => {
+    fakeStorage();
+    let mid = playout(3, 150);
+    for (let seed = 4; (mid.winner || !mid.corp.holdRecord?.samples.length) && seed < 60; seed++) mid = playout(seed, 150);
+    expect(mid.winner).toBeFalsy();
+    expect(mid.corp.holdRecord?.turns.length).toBeGreaterThan(0);
+    expect(saveGame({ config, state: mid, table })).toBe(true);
+    expect(loadSavedGame()!.state.corp.holdRecord).toEqual(JSON.parse(JSON.stringify(mid.corp.holdRecord)));
+    const old = JSON.parse(JSON.stringify(mid)) as typeof mid;
+    delete old.corp.holdRecord;
+    expect(saveGame({ config, state: old, table })).toBe(true);
+    expect(holdRecordOf(loadSavedGame()!.state)).toEqual({ turns: [], samples: [], origins: [] });
+  });
 
   it('drops finished games, corrupt data and cleared saves', () => {
     const store = fakeStorage();

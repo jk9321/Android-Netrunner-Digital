@@ -1,4 +1,4 @@
-import { CardInstance, SideCode } from './card';
+import { CardInstance, InstallSource, SideCode } from './card';
 import { RngState } from '../rng';
 import { Prompt } from './prompts';
 
@@ -166,6 +166,56 @@ export interface CorpState {
   rdKnownToCorp?: RdCorpKnownCard[];
   /** Notes on R&D for the action being resolved; cleared at the end of every action. */
   rdNotes?: RdNotes;
+  /**
+   * Open facts on how this Corp has held its agendas (rules 10.2.2a, b: both players saw each one happen), read by the
+   * Runner AI's holding estimate. Each list only grows, and the engine assigns a new list on every append, never
+   * `push`: board copies spread `corp` shallowly, so a copy's append must not reach the original. See engine/holdRecord.ts.
+   */
+  holdRecord?: HoldRecord;
+}
+
+/** CorpState.holdRecord. Missing (an older save, or no Runner turn yet): every list empty. */
+export interface HoldRecord {
+  /** One per Runner turn start (rules 5.7.1): the turn number and R&D's size then (4.2.4: the count is open). */
+  turns: { turn: number; rdSize: number }[];
+  /** One per card the Runner accessed at random from HQ (7.3.4a). Cards the Runner chose (a root card) are not here. */
+  samples: HoldSample[];
+  /** One per agenda as it reached a score area, by the place it was in. */
+  origins: HoldOrigin[];
+}
+
+export interface HoldSample {
+  turn: number;
+  /** Counts breaches with an HQ sample, from 1: the samples of one breach share it. */
+  breach: number;
+  /** The cards it was picked from at random (HQ, less the ones already accessed in this breach). */
+  candidates: number;
+  agenda: boolean;
+  /** The Runner had seen this card in HQ before (an entry of knownToRunner, sure or not). */
+  wasKnown: boolean;
+  /** What the Runner could see as it accessed the card. */
+  board: HoldBoard;
+}
+
+/** Counts the Runner can see at a moment (4.5.2, 4.4.6c, 4.6.2), no hidden card named. */
+export interface HoldBoard {
+  /** Agendas in either score area. */
+  scored: number;
+  /** Faceup agendas in Archives. */
+  archivesAgendas: number;
+  /** Facedown cards in remote roots: in a server with no ice, in one with ice, and with advancement counters (any server). */
+  roots: { bare: number; iced: number; advanced: number };
+  archivesFaceDown: number;
+}
+
+export interface HoldOrigin {
+  /** The turn number it was scored or stolen. */
+  turn: number;
+  place: 'root' | 'hq' | 'rd' | 'archives';
+  how: 'scored' | 'stolen';
+  /** From a root: the turn number of its last install (4.6.6a: the install is open) and where that install took it from. */
+  installTurn?: number;
+  from?: InstallSource;
 }
 
 export interface RunnerRig {

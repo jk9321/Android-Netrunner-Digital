@@ -129,7 +129,7 @@ export function reconChecks(checker: LeakChecker, { state, side, view, ids, hidd
   const json = JSON.stringify(recon);
 
   // 1. Nothing the view doesn't hold
-  for (const bad of ['inst-', '"secret"', '"rdNotes"', '"bareAssets"', '"whenSettled"']) {
+  for (const bad of ['inst-', '"secret"', '"rdNotes"', '"bareAssets"', '"whenSettled"', '"holdRecord"', '"installedFrom"']) {
     if (json.includes(bad)) fail('internal', bad, findPaths(recon, s => s.includes(bad.replace(/"/g, '')))[0]);
   }
   if (recon.rng.seed !== 0 || recon.rng.state !== 0 || recon.nextInstanceId !== 0) fail('internal', 'rng or counters are not the dummies');

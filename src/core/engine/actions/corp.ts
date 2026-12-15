@@ -33,6 +33,7 @@ import {
   turnKey,
   iceAtPosition,
 } from '../helpers';
+import { noteAgendaOrigin } from '../holdRecord';
 
 export function advanceCard(state: GameState, action: AdvanceCardAction): void {
   if (action.player !== 'corp') illegal('Only Corp can advance');
@@ -105,6 +106,7 @@ export function completeScore(state: GameState, cardInstanceId: string): void {
   if (!found || found.location !== 'root') return;
   const { card, server } = found;
   const def = cardDef(card);
+  noteAgendaOrigin(state, card, 'root', 'scored');
   removeCard(server.root, card);
   card.isRezzed = true;
   delete card.faceUp;

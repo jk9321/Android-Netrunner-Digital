@@ -55,6 +55,9 @@ export interface CardDefinition {
   uniqueness?: boolean;
 }
 
+/** Where a Corp card was installed from (CardInstance.installedFrom): 'swapped' is a card put in place without an install (8.8.4b). */
+export type InstallSource = 'hq' | 'archives' | 'other' | 'swapped';
+
 export interface CardInstance {
   instanceId: string;
   cardCode: string;
@@ -65,6 +68,8 @@ export interface CardInstance {
   hostedOnId?: string;
   /** Turn key (see turnKey()) when this card was installed, for "this turn" checks. */
   installedTurn?: string;
+  /** Where this card was installed from (Corp cards; the install is open, rules 4.6.6a). Read by holdRecord's origins. */
+  installedFrom?: InstallSource;
   /** An identity turned to its other side (Dewi Subrotoputri, Nebula Talent Management). */
   flipped?: boolean;
   /** An installed Corp card that is faceup without being rezzed (agendas installed with BANGUN). */
