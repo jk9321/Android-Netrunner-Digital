@@ -289,7 +289,6 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Vovô Ozetti
   '34038': {
-    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { econ: 1 }, wants: { ice: 1 }, when: ['threat'] },
     value: { keep: 2, upgrade: [2, 2] },
     // 2 credits off each ice rezzed here (and root cards at threat 4)
@@ -330,7 +329,6 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Adrian Seis
   '34046': {
-    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { denial: 1 }, when: ['successfulRun'] },
     value: { keep: 2, upgrade: [2.5, 2] },
     // A psi game on each successful run here: half the time the Runner only gets this card
@@ -849,7 +847,6 @@ export const LIBERATION: Record<string, CardAI> = {
   // The Holo Man
   '34120': {
     placesOn: 'any',
-    movesItself: true, // moves itself to the root of another server
     // The Holo Man: 2, or 3 with no install from HQ this turn
     placesCounters: () => 3,
     synergy: { gives: { advance: 1.5 } },
@@ -892,7 +889,6 @@ export const LIBERATION: Record<string, CardAI> = {
   // Isaac Liberdade
   '34129': {
     placesOn: 'ice',
-    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 0.5 }, wants: { advance: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // +2 strength on advanced ice here

@@ -48,7 +48,7 @@ function configFromUrl(): GameConfig | null {
     corpDeck: find(params.get('corp'), 'corp', DEFAULT_CORP_DECK),
     runnerDeck: find(params.get('runner'), 'runner', DEFAULT_RUNNER_DECK),
     ai: params.get('ai') === 'corp' || params.get('ai') === 'runner' ? (params.get('ai') as SideCode) : null,
-    // Hard is switched off, so `&difficulty=hard` opens as Normal
+    // Normal is the only level (Hard was deleted), so `&difficulty=hard` opens as Normal
     difficulty: 'normal',
   };
 }

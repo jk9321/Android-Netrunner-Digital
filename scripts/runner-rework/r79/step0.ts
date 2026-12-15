@@ -70,7 +70,7 @@ function play(seed: number, arm: Arm): Game {
   // As corp-losses.ts: fresh agents and value loops per game
   valueLoops.clear();
   const start = createInitialGameState(deckGameSetup(seed, c, r));
-  const agents = { corp: wrap(createAgent('corp', 'normal', {})), runner: wrap(createAgent('runner', 'normal', {})) };
+  const agents = { corp: wrap(createAgent('corp', 'normal')), runner: wrap(createAgent('runner', 'normal')) };
   if (arm === 'plain') {
     const g = new GameRunner(start, agents);
     for (let steps = 0; steps < 4000 && g.state.turnNumber <= 80; steps++) if (!g.step()) break;

@@ -49,10 +49,6 @@ describe('money step M1: a netting econ operation is the counted pick', () => {
     const t = turn(new HeuristicCorpAI({ }));
     expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
   });
-  // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
-  it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {
-    expect(turn(createAgent('corp', 'hard')).picks.slice(0, 2)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub']);
-  });
 });
 
 /**

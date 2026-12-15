@@ -52,8 +52,8 @@ function corpMain(credits: number, clicks = 3): GameState {
 
 /** Normal against Normal from the Corp's decision to the end of its next turn. */
 function throughNextCorpTurn(s: GameState): { state: GameState; corpMoves: GameAction[][] } {
-  const corp = createAgent('corp', 'normal', {});
-  const runner = createAgent('runner', 'normal', {});
+  const corp = createAgent('corp', 'normal');
+  const runner = createAgent('runner', 'normal');
   const corpMoves: GameAction[][] = [[]];
   let corpTurns = 1;
   for (let i = 0; i < 150 && !s.winner; i++) {

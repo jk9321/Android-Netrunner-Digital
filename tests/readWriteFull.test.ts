@@ -25,8 +25,8 @@ const uses = (s: GameState, id: string, agent = createAgent('runner', 'normal'))
 };
 
 describe('a full Read-Write Share is shuffled back (plan.readWriteFull, bug report #8)', () => {
-  it('at 4 hosted cards, Normal and Hard use it', () => {
-    for (const agent of [createAgent('runner', 'normal'), createAgent('runner', 'hard', { samples: 4, seed: 1 })]) {
+  it('at 4 hosted cards, Normal uses it', () => {
+    for (const agent of [createAgent('runner', 'normal')]) {
       const { s, id } = withShare(4);
       expect(uses(s, id, agent)).toBe(true);
     }

@@ -11,7 +11,7 @@ import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, 
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
-import { P, plan } from '../pricing';
+import { P, runnerFrame } from '../pricing';
 import { K } from '../params';
 
 /**
@@ -65,10 +65,10 @@ function ingatanAgenda(state: GameState): number {
 
 /**
  * Sericulture Expansion: 2 advancement counters on the installed card they are worth most on (placedCounterWorth; ice by
- * its owner's step, plan.iceCounters), 0 with none worth anything. Named residual: a card installed on a later turn is not priced.
+ * its owner's step; root cards only in the Runner's frames, pricing.ts runnerFrame), 0 with none worth anything. Named residual: a card installed on a later turn is not priced.
  */
 function sericultureAgenda(state: GameState): number {
-  const cards = Object.values(state.corp.servers).flatMap(s => (plan().iceCounters ? [...s.root, ...s.ice] : s.root));
+  const cards = Object.values(state.corp.servers).flatMap(s => (runnerFrame() ? s.root : [...s.root, ...s.ice]));
   return Math.max(0, ...cards.map(c => placedCounterWorth(state, c, 2)));
 }
 
@@ -424,7 +424,6 @@ export const ELEVATION: Record<string, CardAI> = {
   '35044': { synergy: { gives: { draw: 1, install: 1 } } },
   // Mercia B4LL4RD
   '35045': {
-    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 1, install: 0.5, bioroid: 1 } },
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less
@@ -675,7 +674,6 @@ export const ELEVATION: Record<string, CardAI> = {
   '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay(), clicksGiven: 1 },
   // Mahkota Langit Grid
   '35082': {
-    servesRootAsset: true, // works on the asset in its root
     synergy: { gives: { econ: 1 } },
     value: { keep: 3, upgrade: [2, 0.5] },
     // 2 credits back each turn it gets to pay for a rez here; assets here cost 2 more to trash

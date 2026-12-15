@@ -28,8 +28,7 @@ export const FAULTS: Record<string, Patch[]> = {
     ['ai/runnerReply.ts', `  const undoReply = inReply();`, `  const undoReply = inReply();\n  const __shared = new Map();`],
     ['ai/runnerReply.ts', `      (gr as any).__lkScope = 'reply';`, `      (gr as any).__lkScope = 'reply';\n      (gr as any).agents.runner.memory = __shared;`],
   ],
-  // The Hard search's playout Runner given no memory (search.ts heuristicFor)
-  playoutMemory: [['ai/search.ts', `  memory?.forEach((code, id) => runner.knownCards().set(id, code));`, `  void memory;`]],
+  // (playoutMemory, the Hard search's playout Runner given no memory, left with search.ts: switch cleanup 2026-12-15)
   // (offTurnHolder, the off-turn ranking given a fresh holder, left with savingFor and digForBreakers: R-C2 Part 3 F4, F6)
   // The oracle playout's Runner with its planner off
   oraclePlanner: [['ai/runnerReply.ts', `runner: new HeuristicRunnerAI({}) })`, `runner: new HeuristicRunnerAI({ planner: false }) })`]],

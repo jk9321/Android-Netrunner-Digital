@@ -52,7 +52,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
     return createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
   };
-  for (const entry of ['../src/ai/index', '../src/ai/turnPlanner', '../src/ai/corpAI', '../src/ai/search']) {
+  for (const entry of ['../src/ai/index', '../src/ai/turnPlanner', '../src/ai/corpAI']) {
     it(`are all set when ${entry.replace('../', '')} is the entry`, async () => {
       vi.resetModules();
       await import(/* @vite-ignore */ entry);

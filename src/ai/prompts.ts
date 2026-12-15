@@ -11,7 +11,7 @@ import { corpPorts } from './corpPorts';
 import { iceWorth } from './iceValues';
 import { availableCredits, rezCost, RunFlag, runFlag } from '../core/engine/cardEffects';
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
-import { frameChecks, frameKeys, modelling, P, plan, pricing } from './pricing';
+import { frameChecks, frameKeys, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
 import { handByCard, heldWorth, ownHandValue, playedWorth, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
@@ -540,7 +540,7 @@ export function orderQuestion(state: GameState): Extract<Prompt, { kind: 'effect
  * F280: the sides whose order questions are priced. The pricing (answerBoard, the generic answer) is the same for either
  * side; the Runner's is not wired yet (its decision answers option 0 first, runner/core.ts; tracker row for R-D).
  */
-const ordersPriced = (side: SideCode): boolean => side === 'corp' && plan().orderPriced;
+const ordersPriced = (side: SideCode): boolean => side === 'corp' && !runnerFrame();
 
 /**
  * F280: an order question the answering side prices (ordersPriced). Each order is played to where the abilities have
@@ -553,12 +553,12 @@ function pricedOrder(state: GameState): boolean {
 }
 
 /**
- * X-05 (red team S7): an order question the side does not price (pricedOrder: the Runner's, and the Corp's with
- * plan.orderPriced off) is answered with option 0, the engine's order, never scored or walked
+ * X-05 (red team S7): an order question the side does not price (pricedOrder: the Runner's, and the Corp's in a Runner
+ * frame) is answered with option 0, the engine's order, never scored or walked
  * (tests/abilityOrderGames.test.ts). Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored
  * fallback and runner/prompt.ts price only option 0), the Runner's decision (runner/core.ts) and the in-run walk's
- * answers (runner/inRun.ts rest). plan.orderPriced is off in the Runner's frames (sideOff.runner), so every Runner read
- * of a Corp order question is option 0 here. The one exception: winNow and scoreNow search every legal answer, both
+ * answers (runner/inRun.ts rest). The Corp's order is not priced in the Runner's frames (pricing.ts runnerFrame), so every
+ * Runner read of a Corp order question is option 0 here. The one exception: winNow and scoreNow search every legal answer, both
  * orders included, for a win or score this turn.
  */
 export function abilityOrderAnswer(state: GameState): GameAction | undefined {
@@ -1241,9 +1241,10 @@ export function untaianPick(state: GameState, candidateIds: string[]): string[] 
     for (const card of [...server.root, ...server.ice]) {
       if (!candidateIds.includes(card.instanceId)) continue;
       const def = cardDef(card);
-      // What the counter adds on this card (placedCounterWorth; ice: its owner's step). plan.iceCounters off: ice by card code, as before
+      // What the counter adds on this card (placedCounterWorth; ice: its owner's step). In the Runner's frames (pricing.ts
+      // runnerFrame) ice by card code, as the frozen Runner reads it
       const value =
-        def.type_code !== 'ice' || plan().iceCounters ? placedCounterWorth(state, card) : card.cardCode === '30063' || card.cardCode === '35076' ? 0.5 : 0.3;
+        def.type_code !== 'ice' || !runnerFrame() ? placedCounterWorth(state, card) : card.cardCode === '30063' || card.cardCode === '35076' ? 0.5 : 0.3;
       if (!best || value > best.value) best = { id: card.instanceId, value };
     }
   }

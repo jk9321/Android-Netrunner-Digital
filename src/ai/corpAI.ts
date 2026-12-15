@@ -22,7 +22,7 @@ import { keptActions } from './corp/legal';
  */
 
 export interface HeuristicOptions {
-  /** The whole-turn planner while plan.turnPlanner is on (default on; the Hard AI's search turns it off). */
+  /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
   planner?: boolean;
 }
 

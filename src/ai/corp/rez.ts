@@ -2,8 +2,8 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { accessTrap, asRezzed, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
-import { deckCount, rezzedWorth, rootSlot, runTimed } from '../effectValues';
-import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf, turnStartPlacesOf } from '../cards';
+import { deckCount, rezzedWorth, runTimed } from '../effectValues';
+import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
@@ -217,7 +217,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
     } else if (def.type_code === 'upgrade') {
       // Upgrades: by what they do here (model), up to the 2 an upgrade gives up against ice;
       // one that does nothing in a run waits for the Corp's turn, keeping the money for ice
-      const [remote, central] = upgradeValue(card.cardCode, state, rootSlot(state, card));
+      const [remote, central] = upgradeValue(card.cardCode, state);
       score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
       score = 3; // Spin Doctor (Jeff's rule): the Runner came anyway, so the same 2 cards cost it a run
@@ -540,8 +540,6 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
-  // A root card that places a counter as the turn begins (La Costa Grid) is rezzed in that same window, just before it places
-  if (plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode) && !start) return true;
   // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
   // A click-only asset is rezzed in the paid ability window just
@@ -556,7 +554,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
 /**
  * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
  * its window (rezTimingBlocked); a click-only asset only when its use is legal right after the rez with the clicks it
- * needs (rezToUse: the planner's line then uses it, rezzedUse); never an agenda or an access trap (it waits for the access), a card
+ * needs (rezToUse); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
  * rezzed here); an upgrade in a remote with no agenda only while
  * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money); never a second copy of an
@@ -579,8 +577,7 @@ export function rezAllowed(state: GameState, card: CardInstance, keep: number): 
 
 /**
  * Rezzing a click-only asset: only when its use is legal right after the rez (its clicks are left: rezTimingBlocked).
- * The rez is worth its use, so the planner's line that rezzes it uses it next (rezzedUse); not in the window before
- * the turn begins, where no click can follow.
+ * The rez is worth its use; not in the window before the turn begins, where no click can follow.
  */
 function rezToUse(state: GameState, card: CardInstance): boolean {
   if (state.turnStep?.kind === 'corp_turn_start') return false;
@@ -592,12 +589,3 @@ function rezToUse(state: GameState, card: CardInstance): boolean {
 const useOf = (state: GameState, id: string): GameAction | undefined =>
   getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id);
 
-/**
- * For the Corp's planner line (corp/core.ts playoutLine): the step after one that rezzed `id`. A click-only asset is
- * rezzed only to be used (rezToUse), so its use, when legal in `state`, is the line's next step. Undefined for any
- * other card, or when the use is not legal: the line goes on as ranked.
- */
-export function rezzedUse(state: GameState, id: string): GameAction | undefined {
-  const card = Object.values(state.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id);
-  return card?.isRezzed && clickOnly(card) ? useOf(state, id) : undefined;
-}

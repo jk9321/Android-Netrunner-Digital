@@ -136,11 +136,11 @@ export function topLines(lines: readonly ReplyLine[], k: number): number[] {
  * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
  * them, and the pick is among those k only (`pickable`): a line left on 1 sample would otherwise win on a lucky draw.
  * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). `pinned` lines (by index, filled as
- * the lines come) join the k for the extras and the pick (plan.supportPickable). Under plan.oracle.think the
+ * the lines come) join the k for the extras and the pick (the support slot's line). Under plan.oracle.think the
  * decision plays THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
  */
 export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp, pinned: ReadonlySet<number> = new Set()): ReplyBudget {
-  // The k best by first sample, then the pinned lines (plan.supportPickable: the support slot's line) not among them
+  // The k best by first sample, then the pinned lines (the support slot's line) not among them
   const topOf = (lines: readonly ReplyLine[]) => {
     const top = topLines(lines, k);
     return [...top, ...[...pinned].filter(i => i < lines.length && !top.includes(i)).sort((a, b) => a - b)];
@@ -173,7 +173,7 @@ export function sampledReply(): boolean {
 
 /**
  * R&D positions whose card the Runner knows exactly: the Runner's
- * deal keeps them. Not the Corp's (7.1.2: corpKnownRdSlots); the Hard AI's determinize still reads this (registry debt).
+ * deal keeps them. Not the Corp's (7.1.2: corpKnownRdSlots).
  */
 export function knownRdSlots(state: GameState): Set<number> {
   const slots = new Set<number>();
@@ -270,8 +270,8 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
  * (B3 commit 0: an ice it saw rezzed stays known through a derez, runnerKnows; rule 1.12.5, "A card that is turned faceup
  * or facedown is still the same object"; the pool unrezzedDamageRisk reads already leaves it out); facedown root
  * cards it hasn't seen (accessed, `memory`; shown in place, runnerKnows; faceup); and the loose cards, HQ, R&D less the
- * places it knows exactly (knownRdSlots), and facedown Archives (what it knows of those is dealt back by code and count). One owner for "which Corp cards the Runner can't see": the deal below, the Hard AI's determinize
- * (search.ts) and the deciding Runner's prompt guard (runnerAI.ts promptAnswer) all read it.
+ * places it knows exactly (knownRdSlots), and facedown Archives (what it knows of those is dealt back by code and count). One owner for "which Corp cards the Runner can't see": the deal below
+ * and the deciding Runner's prompt guard (runnerAI.ts promptAnswer) all read it.
  */
 export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { ice: CardInstance[]; root: CardInstance[]; loose: CardInstance[] } {
   const installed = Object.values(state.corp.servers);
@@ -290,9 +290,9 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
  * by giving the fixed instances other codes, so the board keeps its shape (instance ids, counters, runnerKnows): an
  * unrezzed ice gets an ice, a facedown root card a kind it can be (an advanced one an advanceable card), and
  * whatever is left goes back into HQ, R&D and Archives (sizes unchanged). `s` must be a copy whose slot cards may be
- * changed. `canonical` (the decision's common deal; Hard's search deals without it): the codes are dealt from a fixed order (sorted), so the deal depends only on
+ * changed. `canonical` (the decision's common deal): the codes are dealt from a fixed order (sorted), so the deal depends only on
  * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
- * (ai-honest-runner-view): guessRunnerView and the Hard AI's determinize both call it.
+ * (ai-honest-runner-view): guessRunnerView calls it.
  */
 export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>, hqOdds?: number): void {
   const all = runnerUnknownSlots(s, memory);

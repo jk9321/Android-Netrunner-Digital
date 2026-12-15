@@ -18,7 +18,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, createCardInstance, executeAction } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { createAgent } from '../src/ai';
 import { archivesWantsIce, countedRez } from '../src/ai/corp/rez';
 import { inDecision } from './helpers/pricing';
 
@@ -58,12 +57,6 @@ describe('counted rez on approached ice (6.4.3, 6.9.2b-c)', () => {
     const empty = at('remote-1', { runnerCredits: 0, alone: true, corpCredits: 5 });
     expect(call(empty.s, empty.ice)).toBeNull();
   });
-
-  it("Hard: the counted rez reaches Hard's rez decision (its search starts from the rule-based AI's choice)", () => {
-    const { s, ice } = at('remote-1', { runnerCredits: 0, rootAgenda: true, alone: true, corpCredits: 5 });
-    const hard = createAgent('corp', 'hard', { samples: 2, candidates: 2, seed: 1 });
-    expect(hard.chooseRez!(s, [ice])?.type).toBe('REZ_CARD');
-  }, 30000);
 
   it('R3: a run on HQ with an agenda in HQ: rez when it stops the run (R3s) and when it takes a toll (R3t)', () => {
     const stop = at('hq', { runnerCredits: 0, alone: true });

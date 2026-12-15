@@ -19,7 +19,7 @@ import type { GameConfig } from '../src/ui/savedGame';
 
 const corpDeck = DECKS.find(d => d.side === 'corp')!;
 const runnerDeck = DECKS.find(d => d.side === 'runner')!;
-const config: GameConfig = { seed: 4242, corpDeck, runnerDeck, ai: 'corp', difficulty: 'hard' };
+const config: GameConfig = { seed: 4242, corpDeck, runnerDeck, ai: 'corp', difficulty: 'normal' };
 const state = createInitialGameState(deckGameSetup(config.seed, corpDeck, runnerDeck));
 
 const SITE = 'https://beta-android-netrunner-digital.example.workers.dev';
@@ -61,7 +61,7 @@ describe('bug report payload (client)', () => {
     const game = payload.game!;
     expect(game.seed).toBe(4242);
     expect(game.replay).toBe(replayQuery(config));
-    expect(game.replay).toContain('&ai=corp&difficulty=hard');
+    expect(game.replay).toContain('&ai=corp&difficulty=normal');
     expect(game.format).toBe(`Corp deck ${corpDeck.format ?? 'casual'}, Runner deck ${runnerDeck.format ?? 'casual'}`);
     expect(game.corpDeck).toBe(deckText(corpDeck));
     expect(game.corpDeck).toContain(corpDeck.identity);
@@ -92,7 +92,7 @@ describe('bug report payload (client)', () => {
     expect(hotseat.opponent).toBe('two players, view: pass and play');
     // A view noted for another game is not reported
     const other = (await buildReport({ description: 'x', screen: 'game', game: { config, state } })).game!;
-    expect(other.opponent).toBe('computer plays the corp (hard)');
+    expect(other.opponent).toBe('computer plays the corp (normal)');
   });
 });
 
