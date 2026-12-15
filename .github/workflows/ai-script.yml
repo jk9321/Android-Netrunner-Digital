@@ -40,9 +40,9 @@ on:
         required: false
         default: '64'
       runtime:
-        description: 'node (npx vite-node, as always) or bun (same games, about 0.8x the time and 1/3 the memory: netrunner-ai/teacher-run/bun-vs-node/report.md). Base and branch of a pair should use the same runtime when timing is compared.'
+        description: 'bun (default) or node (npx vite-node). Not the same games: last-bit float rounding differs, so a base and its arms share one runtime (RULE-PAIRED-BATCHES). Bun is about 0.6x the time and 1/3 the memory.'
         required: false
-        default: node
+        default: bun
 
 permissions:
   contents: read
@@ -102,7 +102,7 @@ jobs:
           JOB: ${{ matrix.job }}
           SPLIT: ${{ inputs.split || '64' }}
           RUNNERS: ${{ needs.slot.outputs.runners || '16' }}
-          RUNTIME: ${{ inputs.runtime || 'node' }}
+          RUNTIME: ${{ inputs.runtime || 'bun' }}
         run: |
           case "$SCRIPT" in
             *..*|/*|*[!A-Za-z0-9_/-]*) echo "bad script name: $SCRIPT"; exit 1 ;;
@@ -186,7 +186,8 @@ jobs:
           path: out
           pattern: shard-*
           merge-multiple: true
-      - run: ls out | head -100; du -sh out
+      # the runtime the pieces played on (bun or node: not the same games), kept with the output
+      - run: echo "${{ inputs.runtime || 'bun' }}" > out/runtime.txt; ls out | head -100; du -sh out
       - uses: actions/upload-artifact@v4
         with:
           name: out
