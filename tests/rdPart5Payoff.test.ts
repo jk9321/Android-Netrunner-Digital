@@ -77,12 +77,10 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
     expect(rows[1].label).toBe(`PLAY_OPERATION_OR_EVENT:${CLEAN_GETAWAY}`);
   }, 60_000);
 
-  // Framed as the Runner (as real play ranks), P4 fails on a price outside Part 5: the remote-1 run (2.675) tops Eru (2.488)
-  // for its breach, trashing rezzed Spin Doctor priced at 4.91 to the Runner (1.32 to the Corp). Spin Doctor's spent
-  // (cards/systemGateway.ts) reads each facedown Archives card (2 here) at the pool's agenda share, not times
-  // ARCHIVES_CHOSEN_SHARE (hiddenPool.ts; 0.05 with Archives open). With the share: 1.62, the run falls to -1.54 and is
-  // cut, Eru 2.530 first, Clean Getaway 1.556 below it. Tracker R-318 (its Spin Doctor half, b2); known-failing until it lands
-  it.fails('P4 (the rich-pool control): report-44 T6 (18 credits): the person\'s Eru install stays first, Clean Getaway below it', () => {
+  // Framed as the Runner (as real play ranks). Spin Doctor's spent (cards/systemGateway.ts) reads each facedown Archives
+  // card (2 here) at archivesAgendaShare (the pool's share times ARCHIVES_CHOSEN_SHARE, 0.05 with Archives open), so
+  // trashing the rezzed Spin Doctor is not worth the remote-1 run: Eru first, Clean Getaway below it
+  it('P4 (the rich-pool control): report-44 T6 (18 credits): the person\'s Eru install stays first, Clean Getaway below it', () => {
     const { rows, move } = ranked('report-44', 95);
     expect(rows[0].id).toBe(move.cardInstanceId);
     expect(rows[0].label).toBe('INSTALL_CARD:34007');

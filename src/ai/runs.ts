@@ -1895,7 +1895,7 @@ function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, 
  * its share there, then `onPlace` with the place's seen share (the sum of those shares). The one place loop of rdWorth
  * and rdWin.
  */
-function eachRdPlace(state: GameState, from: number, accesses: number, onMark: (e: RdKnownCard, share: number, i: number) => void, onPlace: (i: number, seen: number) => void): void {
+export function eachRdPlace(state: GameState, from: number, accesses: number, onMark: (e: RdKnownCard, share: number, i: number) => void, onPlace: (i: number, seen: number) => void): void {
   const marks = rdOddsMarks(state);
   const exact = new Set(marks.filter(e => !e.n0 && e.lo === e.hi).map(e => e.lo));
   for (let i = from; i < Math.min(from + accesses, state.corp.rd.length); i++) {

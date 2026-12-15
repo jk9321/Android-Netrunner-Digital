@@ -45,6 +45,9 @@
  *   The agenda-chance owner b1 (R-318) rewrote it again: 112 of 1,883 boards moved (17 reports, by at most 20%): an
  *   advanced facedown root counts its belief in the zone count (not 1) and the unadvanced roots read the pool less it,
  *   so the rig's access cards price HQ, R&D and the remotes on the new zone odds.
+ *   The agenda-chance owner b2 (L3) rewrote it again: 171 of 1,986 boards moved (17 reports, by at most 4.6%, 75 up and
+ *   96 down): one random R&D access reads the marks place by place (effectValues.ts rdAgendaOddsKnown over runs.ts
+ *   eachRdPlace), as rdWorth does, so the rig's R&D access cards price R&D on its marks.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
