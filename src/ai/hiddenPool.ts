@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
-import { certainInArchives, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, hiddenFromRunner, isAdvanceableCode, knownInHand, lossesFor, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
@@ -75,6 +75,30 @@ export function hqKnown(state: GameState): { size: number; agendas: number; know
   const agendas = sureInHand(state, 'corp', isAgenda);
   const known = Math.min(size, agendas + sureInHand(state, 'corp', c => !isAgenda(c)));
   return { size, agendas, known, unseen: size - known };
+}
+
+/**
+ * The HQ cards the Runner saw but no longer surely knows are there (knownInHand less certainInHand, by code and count:
+ * the surest entries are the sure ones; rules 10.2.2b, 1.12.3), each with `p` = h / (h + L), its chance to still be there:
+ * L cards that could have been it (lossesFor) left a hand of h + L unseen since the sighting, each missing a given card
+ * with chance h / (h + L) (exact for departures at random with no draws between; a Corp keeping its card makes it a lower
+ * bound). hqKnown's `unseen` counts them; this is the one owner of their chance (read by the damage clock's maybe uses,
+ * effectValues certainUsesOf). The likeliest first.
+ */
+export function hqSeenNotSure(state: GameState): { code: string; p: number }[] {
+  return memo(state, 'hqSeenNotSure', () => {
+    const h = state.corp.hq.length;
+    if (h === 0) return [];
+    const sure = new Map(certainInHand(state, 'corp'));
+    const byCode = new Map<string, number[]>();
+    for (const e of knownInHand(state, 'corp')) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
+    const out: { code: string; p: number }[] = [];
+    for (const [code, ls] of byCode) {
+      ls.sort((a, b) => a - b);
+      for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) out.push({ code, p: h / (h + l) });
+    }
+    return out.sort((a, b) => b.p - a.p);
+  });
 }
 
 function build(state: GameState, viewer: SideCode): HiddenPool {

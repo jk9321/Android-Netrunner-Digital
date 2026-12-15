@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards, certainInHand, knownInHand, lossesFor, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { allottedClicks, knownIncome, nextClicks } from './nextTurnMoney';
@@ -13,7 +13,7 @@ import { cardRate, clickRate, creditsLessCost, flatlineWorth, logValue, memo, po
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage, trashNetNoPurse } from './runs';
-import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
+import { centralBase, centralOdds, centralShare, hqKnown, hqSeenNotSure, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, plannedRemote, plannedStake, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -697,33 +697,22 @@ export const payableHit = (state: GameState): boolean => certainUsesOf(state, (1
 const MAYBE_USES = 3;
 
 /**
- * The damage operations the Runner saw in HQ but no longer surely knows are there (knownInHand less certainInHand by
- * code and count, the surest entries being the sure ones), each a use with `p` = h / (h + L) that it is still there:
- * L cards left a hand of h + L unseen since the sighting that could have been it (lossesFor), each missing a given card
- * with chance h / (h + L) (exact for departures at random with no draws between; the Corp keeping its live threat makes
- * it a lower bound). The same filter as certainUsesOf's sure ones (an operation whose entry states its own-turn damage),
- * on the Runner's turn only; the likeliest MAYBE_USES of them.
+ * The damage operations the Runner saw in HQ but no longer surely knows are there (hqSeenNotSure, with its chance `p`
+ * each is still there), as uses: the same filter as certainUsesOf's sure ones (an operation whose entry states its
+ * own-turn damage), on the Runner's turn only; the likeliest MAYBE_USES of them.
  */
 function maybeHandUses(state: GameState): CertainUse[] {
   const entries = stateEntries(certainUses, state);
   const cached = entries.get('maybe');
   if (cached) return cached;
   const out: CertainUse[] = [];
-  const h = state.corp.hq.length;
-  if (state.activePlayer === 'runner' && h > 0) {
-    const sure = new Map(certainInHand(state, 'corp'));
-    const byCode = new Map<string, number[]>();
-    for (const e of knownInHand(state, 'corp')) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
-    for (const [code, ls] of byCode) {
+  if (state.activePlayer === 'runner') {
+    for (const { code, p } of hqSeenNotSure(state)) {
       const def = getCardDefinition(code);
       if (def.type_code !== 'operation' || CARDS[code]?.corpTurnDamage === undefined) continue;
       const damage = ownTurnDamage(state, code);
-      if (damage <= 0) continue;
-      ls.sort((a, b) => a - b);
-      for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) out.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[code]?.unlessPays, p: h / (h + l) });
+      if (damage > 0 && out.length < MAYBE_USES) out.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[code]?.unlessPays, p });
     }
-    out.sort((a, b) => b.p! - a.p!);
-    out.length = Math.min(out.length, MAYBE_USES);
   }
   entries.set('maybe', out);
   return out;

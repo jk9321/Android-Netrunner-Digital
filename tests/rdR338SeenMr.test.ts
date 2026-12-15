@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import '../src/ai';
+import { createAgent } from '../src/ai';
 import { flatlineOdds, handThreatOdds, lifeGrip, payableHit } from '../src/ai/effectValues';
+import { zoneAgendaOdds } from '../src/ai/hiddenPool';
+import { inDecision } from './helpers/pricing';
 import { clearBuildTargets } from '../src/ai/valueModel';
 
 /**
@@ -70,4 +73,21 @@ describe('R-338: the clock weighs a Measured Response seen in HQ but no longer s
     const b = landed(game19(), 2);
     expect(handThreatOdds(b, false, 1)).toBeLessThan(handThreatOdds(b, false, 0));
   });
+});
+
+describe('R-338 known miss, game 19 T14 (route R-341: the HQ belief conditions a seen-not-sure card on its seen code)', () => {
+  // Today the Runner still runs HQ and, at Event Horizon's first subroutine (8 credits, 3 clicks), pays 3 to keep its
+  // program, ending below the pay-off of 8 with the gate open: flatlined on T15. The clock above prices that (the walk's
+  // damage part 34 after the pay), but the walk weights a line's costs by 1 - win, and the breach's win chance reads HQ's
+  // one card, the one the Runner saw as a Measured Response, as an agenda at 0.865 (zoneAgendaOdds hq; hqKnown counts the
+  // seen card as unseen). R-341 lands the belief half; both pins below then move, and this block is rewritten with it.
+  const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r338/game19-t14-event-horizon.json', import.meta.url), 'utf8'));
+  it('the HQ belief reads the seen card as an agenda at 0.865', () => {
+    const s = board();
+    expect(inDecision(s, 'runner', () => zoneAgendaOdds(s).hq)).toBeCloseTo(0.8648, 3);
+  });
+  it('the Runner pays 3 at Event Horizon\'s first subroutine (the losing answer)', () => {
+    const pick = createAgent('runner', 'normal').chooseAction(structuredClone(board()));
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'pay' } });
+  }, 300_000);
 });
