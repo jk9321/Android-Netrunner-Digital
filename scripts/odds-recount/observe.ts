@@ -12,10 +12,11 @@ import { P, asSide } from '../../src/ai/pricing';
 import { K } from '../../src/ai/params';
 import { runSuccess, stealOdds } from '../../src/ai/effectValues';
 import { hqAgendaOdds, iceCost, remoteAgendaOdds, trapOdds, isTrap } from '../../src/ai/runs';
-import { archivesAgendaShare, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
+import { HOLD_WEIGHTS, corpDeckCounts, archivesAgendaShare, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
 import { certainInArchives, runnerRootKinds } from '../../src/core/engine/helpers';
 import { certainRdMarks } from '../../src/core/engine/rdKnowledge';
 import { sideCards } from '../../src/ai/valueModel';
+import { holdEstimate, holdMean } from '../../src/ai/holdRate';
 import { getCardDefinition } from '../../src/core';
 import { CARD_PROFILES, turnsLeft } from '../../src/ai/cardProfiles';
 
@@ -218,7 +219,28 @@ export class Observer {
         for (const id of agendaIds) this.hqHeld.set(id, (this.hqHeld.get(id) ?? 0) + 1);
         const hoard = [...this.hqHeld.values()].some(n => n >= 3) ? 1 : 0;
         const realRd = s.corp.rd.filter(r => typeOf(r) === 'agenda').length;
-        c.hqRows.push([...row, hq.length, hq.filter(h => typeOf(h) === 'agenda').length, realRd, hoard, s.turnNumber, pred, zone, c.games]);
+        // R-337: θ's posterior mean and informative accesses, then the HQ per-card odds over a grid of W(θ)'s two ends
+        // (hold, install) in W_GRID, hold-major, for the joint fit (step 0 section 5); r[23] is the shard id (assemble)
+        const extra = asSide('runner', () => {
+          try {
+            const e = holdEstimate(view, corpDeckCounts(view));
+            const saved = { ...HOLD_WEIGHTS };
+            const grid: number[] = [];
+            try {
+              for (const hold of W_GRID) for (const install of W_GRID) {
+                HOLD_WEIGHTS.hold = hold;
+                HOLD_WEIGHTS.install = install;
+                const fresh = clone(view); // zoneAgendas is memoized per board
+                const z = zoneAgendas(fresh);
+                grid.push(hqAgendaOdds(fresh, z.hqUnseen > 0 ? z.hq / z.hqUnseen : z.pooled));
+              }
+            } finally {
+              Object.assign(HOLD_WEIGHTS, saved);
+            }
+            return [holdMean(e), e.informative, ...grid];
+          } catch { return null; }
+        });
+        c.hqRows.push([...row, hq.length, hq.filter(h => typeOf(h) === 'agenda').length, realRd, hoard, s.turnNumber, pred, zone, c.games, ...(extra ?? [])]);
       }
     }
   }
@@ -328,6 +350,9 @@ export class Observer {
  * roots that can hold an agenda, facedown Archives not known, facedown installed ice, inRoots, inArchives, rdUnseen,
  * hidden (pool agendas), sure HQ agendas, the zone owner's hq and rd.
  */
+/** W(θ)'s ends the R-337 rows read HQ's odds at (hold-major). */
+const W_GRID = [0.2, 0.4, 0.6, 0.8, 1];
+
 function zoneRow(state: GameState): number[] {
   const corp = state.corp;
   const p = onePool(state, 'runner');
