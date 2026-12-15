@@ -496,9 +496,6 @@ export interface WalkPlan {
   spike: boolean;
 }
 
-/** What the walk does not carry (trashing or bouncing a Runner card, the Corp's own side, a jack out it may take). */
-const INERT = new Set<SubEffect['kind']>(['trashInstalled', 'toGrip', 'iceStrengthThisRun', 'corpSide', 'mayJackOut', 'runnerTrashesInstalled', 'revealGrip', 'unknown']);
-/** A subroutine that changes nothing the walk carries: breaking it never helps, so the walk leaves it to resolve. */
 /** A rig index list sorted ascending in place (a short list: insertion order, the same order as sort((a, b) => a - b)). */
 function ascending(a: number[]): number[] {
   for (let i = 1; i < a.length; i++) {
@@ -510,6 +507,9 @@ function ascending(a: number[]): number[] {
   return a;
 }
 
+/** What the walk does not carry (trashing or bouncing a Runner card, the Corp's own side, a jack out it may take). */
+const INERT = new Set<SubEffect['kind']>(['trashInstalled', 'toGrip', 'iceStrengthThisRun', 'corpSide', 'mayJackOut', 'runnerTrashesInstalled', 'revealGrip', 'unknown']);
+/** A subroutine that changes nothing the walk carries: breaking it never helps, so the walk leaves it to resolve. */
 const inert = (f: SubFacts) => !f.orEndRun && f.does.every(e => INERT.has(e.kind));
 
 /**
