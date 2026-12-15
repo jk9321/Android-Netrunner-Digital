@@ -185,6 +185,43 @@ export function positionKey(state: GameState, side: SideCode): string {
   return `${key}|${state.runner.tags}|${counters.join(';')}|${state.corp.credits}|${ice.join(';')}`;
 }
 
+/**
+ * A replied line's end as its reply reads it (F275): the end board (object keys sorted; the log by its length, which the
+ * psi bid reads; animation signals left out), the line's seen arrivals, its redeal set and its bonus.
+ * The relabel: every `inst-N` in that text becomes its card's code and the count of that code's ids met before it in the
+ * text (`30050#0`, `30050#1`); an id with no card in the state stays as it is. So two copies of one card swap freely:
+ * Brân A on remote-3 with Brân B in HQ reads as Brân B on remote-3 with Brân A in HQ. Where a card sits is the text
+ * itself, not its label, so two copies in DIFFERENT places (remote-3 v remote-4, rezzed v not, other counters) never
+ * collapse. Two lines with one key reach the same board (one copy for the other, or the same plays in another order),
+ * and replyRounds counts them as one line. Exported for tests/replyDupes.test.ts.
+ */
+export function endBoardKey(state: GameState, seen: readonly string[] | undefined, redeal: ReadonlySet<string> | undefined, bonus: number): string {
+  const codeOf = new Map<string, string>();
+  const json = JSON.stringify([{ ...state, log: state.log.length, signals: undefined }, seen ?? null, redeal ? [...redeal].sort() : null, bonus], (_k, v: unknown) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+    const o = v as Record<string, unknown>;
+    if (typeof o.instanceId === 'string' && typeof o.cardCode === 'string') codeOf.set(o.instanceId, o.cardCode);
+    const sorted: Record<string, unknown> = {};
+    for (const k of Object.keys(o).sort()) sorted[k] = o[k];
+    return sorted;
+  });
+  const label = new Map<string, string>();
+  const copies = new Map<string, number>();
+  return json.replace(/inst-\d+/g, id => {
+    let l = label.get(id);
+    if (l === undefined) {
+      const code = codeOf.get(id);
+      // An id with no card in the state stays as it is
+      if (code === undefined) return id;
+      const n = copies.get(code) ?? 0;
+      copies.set(code, n + 1);
+      l = `${code}#${n}`;
+      label.set(id, l);
+    }
+    return l;
+  });
+}
+
 /** Plans of AIs that keep none of their own (tests). */
 const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: { line: [] } };
 
@@ -400,6 +437,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
 export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => number = () => 0) {
   const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
   const acc: ReplyLine[] = [];
+  const byKey = new Map<string, number>();
   let spent = 0;
   // The budget's cap, asked before each ask and (as the reply's stop) after every step of a sample; once
   // over, it stays over
@@ -430,8 +468,15 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
     }
   };
   return {
-    /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
+    /**
+     * Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. `key`
+     * (F275, endBoardKey): a line whose key an earlier line has is that line: its index is returned, nothing is added or
+     * played, so the budget's lines are distinct end boards and its extras never go to one board twice.
+     */
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0, key?: string): number {
+      const same = key === undefined ? undefined : byKey.get(key);
+      if (same !== undefined) return same;
+      if (key !== undefined) byKey.set(key, lines.length);
       lines.push({ state, leaf, redeal });
       acc.push({ sum: 0, n: 0, values: [], work: 0, bonus });
       drain(true);
@@ -705,7 +750,8 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) {
-        const index = rounds.add(played.state, played.leaf, redeal, played.bonus);
+        // F275: a line that reaches an earlier line's end board is that line (one budget line, the same samples)
+        const index = rounds.add(played.state, played.leaf, redeal, played.bonus, endBoardKey(played.state, ends.seen, redeal, played.bonus));
         toReply.push({ at: scored.length, index, ...played });
         if (plan().supportPickable && intake?.slots.get(c) === 'support') pinned.add(index);
       }

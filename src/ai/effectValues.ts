@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { allottedClicks, knownIncome, nextClicks } from './nextTurnMoney';
@@ -845,9 +845,14 @@ export function rootRunShare(state: GameState, card: CardInstance): number {
  * What one access to a server takes from the Corp, in the Runner's points, as the Corp knows it: HQ and R&D through
  * accessWorth's Corp view (centralAccess), Archives and a remote root by the agendas there (every card accessed, rules
  * 7.4.1d-e), less `self`. Agendas only: an asset's trash is the Runner's choice and is priced by the asset's own risk.
+ * HQ (plan.hqSlotDensity) at R&D's density: a slot is priced over the turns its card stands, and HQ refills from R&D
+ * (the mandatory draw, CR 5.6.1e) while the Corp plays its cards out, so today's mix is not the mix those turns see. HQ
+ * as it is on the Runner's next turn is the HQ exposure's (iceValues.ts hqRunStake), not a slot's: today's mix would
+ * make every card played out of HQ raise each HQ protector's worth and every draw lower it.
  */
 function slotAccess(state: GameState, server: ServerState, self: string): number {
-  if (server.id === 'hq' || server.id === 'rd') return accessWorth(state, server.id, 'corp');
+  if (server.id === 'rd' || (server.id === 'hq' && plan().hqSlotDensity)) return accessWorth(state, 'rd', 'corp');
+  if (server.id === 'hq') return accessWorth(state, 'hq', 'corp');
   const cards = server.id === 'archives' ? [...state.corp.archives.faceDown, ...state.corp.archives.faceUp] : server.root.filter(c => c.instanceId !== self);
   return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
 }
@@ -872,8 +877,9 @@ export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: n
   // The Runner reads only open root cards (rule 10.2.2a): a facedown one is priced by its slot's access (the Runner's pool odds)
   // The Runner's own trash net (runs.ts trashNetNoPurse): its price for the card, the engine's trash cost after the run's ice, the grip cost and the trash's own hit
   const trash = root.filter(c => (viewer === 'corp' || c.isRezzed) && cardDef(c).type_code === 'asset').reduce((n, c) => n + trashNetNoPurse(state, c, slot.server, runner.grip.length), 0);
-  // HQ's access over the turns the toll stands: HQ refills from R&D, so at least the deck's average access (R&D's)
-  const access = slot.server === 'hq' ? Math.max(slot.access, accessWorth(state, 'rd', viewer)) : Math.max(slot.access, plannedHere(state, slot, viewer));
+  // HQ's access over the turns the toll stands is the slot's own (slotAccess: R&D's density, HQ refills from R&D); off
+  // (plan.hqSlotDensity), today's HQ, at least the deck's average access
+  const access = slot.server === 'hq' ? (plan().hqSlotDensity ? slot.access : Math.max(slot.access, accessWorth(state, 'rd', viewer))) : Math.max(slot.access, plannedHere(state, slot, viewer));
   return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, access + trash), slot.server, unless.clicks, unless.credits);
 }
 
@@ -1004,7 +1010,7 @@ export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && 
 /**
  * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
  * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; plan.iceCounters); any other
- * card's one-counter worth taken a counter at a time.
+ * card's one-counter worth taken a counter at a time (0 on a card the Runner sees that cannot be advanced).
  */
 export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
@@ -1030,7 +1036,10 @@ function placedOneWorth(state: GameState, card: CardInstance): number {
   const bluff = /ambush|hostile/i.test(def.keywords ?? '') && !known ? P(K.bluffShare) * (P(K.click) + 2) : 0;
   if (known && !advancePayloadOf(card.cardCode)) return 0;
   const own = CARDS[card.cardCode]?.placedCounter;
-  return own ? own(state, card, bluff) : P(K.bluffFloor);
+  if (own) return own(state, card, bluff);
+  // A card the Runner can see (openInstalled) that cannot be advanced (rule 1.18.3) reads as no agenda: its counters bluff
+  // nothing. Ice is V25's (iceCounterStep); this path is its switch-off arm, left as it was
+  return def.type_code !== 'ice' && openInstalled(card) && !isAdvanceable(card) ? 0 : P(K.bluffFloor);
 }
 
 /** Petty Cash comes back from Archives for its 5 credits and the click back: worth its net 2 credits again, a turn later. */

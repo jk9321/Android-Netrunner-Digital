@@ -37,8 +37,9 @@ import { rootAssetKeep } from '../cardValues';
  *
  * Behind all nine and ending the turn, in the same order among themselves: a move that leaves fewer credits than
  * rezMoney's keep (1.5), ice the Corp could not also rez (its install cost, rule 8.5.11a, and its rez cost leave less
- * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge) that the model values
- * at or below the credits its clicks would take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
+ * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge, or an asset or
+ * upgrade install that trashes a root card, rule 8.5.6a) that the model values at or below the credits its clicks would
+ * take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
  * look-ahead still sees them; with no look-ahead they are never played, since a credit is always there.
  *
  * Reads only the state it is given (10.2.2a); the deciding Corp gives it its own view (turnPlanner.ts corpDecisionView:
@@ -55,7 +56,7 @@ export interface Candidate {
   keys: number[];
   /** The card the move installs, plays or uses (the planner's "two placements of one card" cap). */
   card?: string;
-  /** A support play the credit test filed behind (plannerIntake's support slot; see supportPlay). */
+  /** A support play, or an install that trades a root card, the credit test filed behind (plannerIntake's support slot; see supportPlay). */
   support?: boolean;
   /** A support play wherever the order files it (supportPlay; plan.supportSlot): what turnPlanner.ts's RD1 compares. */
   effect?: boolean;
@@ -97,13 +98,40 @@ export function supportPlay(state: GameState, a: GameAction, after: GameState): 
 }
 
 /**
+ * A play that does nothing here: an operation or ability whose one step (`after`, its prompts answered) gains no credits
+ * or clicks and changes nothing on this board but advancement counters (boardBesidesMoney without them), and those
+ * counters are worth nothing where they land by their owner (placedCounterWorth on the board before: ice whose counters
+ * change no break cost or threshold, a card whose counters do nothing). Not offered in the order, as a second copy of an
+ * active unique is not: it spends a click, its cost and the card for nothing, so only reply noise or the line after it
+ * could pick it (Seamless Launch on ice with agendas waiting in HQ). Agendas, counter ice and a facedown root card (a
+ * bluff) keep a price above 0 and stay. Every placer at once: Seamless Launch, Flood the Market, Key Performance
+ * Indicators, The Holo Man's ability, ...
+ */
+export function placesNothing(state: GameState, a: GameAction, after: GameState): boolean {
+  if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY') return false;
+  if (activePrompt(after) || after.corp.credits > state.corp.credits || after.corp.clicks > state.corp.clicks) return false;
+  if (boardBesidesMoney(state, a.cardInstanceId, false) !== boardBesidesMoney(after, a.cardInstanceId, false)) return false;
+  let placed = false;
+  let worth = 0;
+  for (const card of allInstalledCards(state)) {
+    if (card.instanceId === a.cardInstanceId) continue;
+    const now = findInstalled(after, card.instanceId);
+    const added = (now?.advancementCounters ?? 0) - card.advancementCounters;
+    if (added <= 0) continue;
+    placed = true;
+    worth += placedCounterWorth(state, card, added);
+  }
+  return placed && worth <= 0;
+}
+
+/**
  * The board as a support play can change it, leaving out the Corp's credits and clicks and the played card (where it
  * went, its hosted credits): installed cards with their rez state and counters, HQ, R&D, Archives, the score areas,
- * bad publicity, and the Runner's credits, tags, grip, rig and damage.
+ * bad publicity, and the Runner's credits, tags, grip, rig and damage. `advancement` false: advancement counters left out.
  */
-function boardBesidesMoney(state: GameState, played: string): string {
+function boardBesidesMoney(state: GameState, played: string, advancement = true): string {
   const ids = (cards: CardInstance[]) => cards.filter(c => c.instanceId !== played).map(c => c.instanceId).join();
-  const installed = Object.values(state.corp.servers).map(v => `${v.id}:${[...v.root, ...v.ice].filter(c => c.instanceId !== played).map(c => `${c.instanceId}${c.isRezzed ? 'r' : ''}${c.advancementCounters}${JSON.stringify(c.tokens)}`).join(',')}`);
+  const installed = Object.values(state.corp.servers).map(v => `${v.id}:${[...v.root, ...v.ice].filter(c => c.instanceId !== played).map(c => `${c.instanceId}${c.isRezzed ? 'r' : ''}${advancement ? c.advancementCounters : ''}${JSON.stringify(c.tokens)}`).join(',')}`);
   const { corp, runner } = state;
   const rig = Object.values(runner.rig ?? {}).flat() as CardInstance[];
   return [installed.join('|'), ids(corp.hq), ids(corp.rd), ids([...corp.archives.faceUp, ...corp.archives.faceDown]), ids(corp.scoreArea), corp.badPublicity, runner.credits, runner.tags, runner.grip.length, ids(rig), runner.coreDamage, runner.scoreArea.length].join('#');
@@ -252,17 +280,23 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
    * clicks would take. The credit test is for plays whose whole value is on the board once played (operations,
    * abilities, trashes, a dead purge); an asset or upgrade install, or a rez, pays later and is ordered by its play value
-   * without it.
+   * without it. `creditTest` may ask the board the play leaves (an install that trades a root card, rootTraded): a trade
+   * the test files behind is the planner's support slot's to play out, as a support play's (its worth can come after its
+   * rez and use: Spin Doctor over an agenda, then its shuffle back into R&D), and the order's continuation skips it.
    */
-  const play = (a: GameAction, line: number, creditTest = true, extra = 0) => {
+  const play = (a: GameAction, line: number, creditTest: boolean | ((after: GameState) => boolean) = true, extra = 0) => {
     const r0 = value(a);
     if (!r0) return;
+    // A play whose whole effect is advancement counters worth nothing where they land is not offered (placesNothing)
+    if (placesNothing(state, a, r0.after)) return;
     const r = { ...r0, v: r0.v + extra };
     if (r.clicks <= 0 && opts.freeExhausted) return;
-    const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
+    const tested = typeof creditTest === 'function' ? creditTest(r.after) : creditTest;
+    const trade = typeof creditTest === 'function' && tested;
+    const byCredit = tested && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
     const effect = plan().supportSlot && supportPlay(state, a, r.after);
-    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...(effect && byCredit && !belowKeep ? { support: true } : {}) });
+    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...((effect || trade) && byCredit && !belowKeep ? { support: true } : {}) });
   };
 
   // Installs, grouped by card so each card gets place's destinations
@@ -373,7 +407,12 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       // is on (B9, an L-48 debt); off: the look-ahead prices the loss
       else if (t === 'agenda') {
         if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
-      } else play(action, 4, false);
+      }
+      // An asset or upgrade install that trashes a card from its root (rule 8.5.6a: another asset or agenda, a region, or
+      // a root card the Corp chose to trash first) is a trade whose both halves the board prices: it takes the credit
+      // test, so a trade worth no more than a credit click files behind and the order's continuation takes the click
+      // instead; the look-ahead still weighs it as a first action through the support slot (plan.rootTrades)
+      else play(action, 4, after => plan().rootTrades && rootTraded(state, action, after));
     }
   }
 
@@ -533,6 +572,14 @@ export function sortCandidates(list: Candidate[]): Candidate[] {
   });
 }
 
+
+/** Whether the install `a` took a card out of its server's root (rule 8.5.6a), `after` the board it leaves. */
+function rootTraded(state: GameState, a: Install, after: GameState): boolean {
+  const id = a.targetServerId;
+  if (!id) return false;
+  const left = new Set((after.corp.servers[id]?.root ?? []).map(c => c.instanceId));
+  return (state.corp.servers[id]?.root ?? []).some(c => !left.has(c.instanceId));
+}
 
 const findInstalled = (state: GameState, id: string) => Object.values(state.corp.servers).flatMap(v => [...v.root, ...v.ice]).find(c => c.instanceId === id);
 
