@@ -43,6 +43,13 @@ export const tuning = {
      */
     iceCounters: true,
     /**
+     * A root card's run toll (Manegarm Skunkworks, Cayambe Grid, Cold Site Server) is worth, on each run its server draws,
+     * the cheaper of the toll the Runner can pay by its clicks and credits and the access it gives up (effectValues.ts
+     * tollWorth), not the toll on every run. Off: the toll alone (Cayambe a flat guess). Corp only. Remove after the combined
+     * support-build batch reads it.
+     */
+    tollStops: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -197,7 +204,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'iceCounters', 'tollStops', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

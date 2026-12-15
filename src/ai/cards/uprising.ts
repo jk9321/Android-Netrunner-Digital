@@ -2,7 +2,8 @@ import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, coreDamageWorth, damageWorth, muWorth, perTurn } from '../effectValues';
+import { accessWorth, coreDamageWorth, damageWorth, muWorth, PACE, perTurn, tollWorth } from '../effectValues';
+import { plan } from '../pricing';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -342,7 +343,15 @@ export const UPRISING: Record<string, CardAI> = {
   '26127': {
     synergy: { gives: { advance: 1, denial: 1 } },
     value: { keep: 2, upgrade: [2.5, 2] },
-    corp: (_state, _code, { cost }) => {
+    // plan.tollStops, installed: 2 credits for each advanced ice on its server, with the counter it places as the Corp's
+    // turn begins (at most one more advanced ice), on the runs its server draws (effectValues.ts tollWorth)
+    corp: (state, _code, { cost, slot }) => {
+      if (slot && plan().tollStops) {
+        const ice = state.corp.servers[slot.server]?.ice ?? [];
+        const advanced = Math.min(ice.length, ice.filter(c => (c.advancementCounters ?? 0) > 0).length + 1);
+        const value = Math.max(0.3, perTurn(state, PACE.runs * slot.share * tollWorth(state, slot, { credits: 2 * advanced }), 'corp') - cost);
+        return { keep: value, upgrade: [value, value] };
+      }
       const value = Math.max(0.3, 3 - cost);
       return { keep: value, upgrade: [value, value] };
     },
