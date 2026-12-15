@@ -41,6 +41,7 @@ export const tuning = {
      * (iceValues.ts serverStake, board.ts scoringRemote's asset form) and that agenda may be priced into it (handValues.ts
      * playedWorth); with none, an asset in the scoring remote still gives the stake up. Off: an
      * asset closes the remote, so emptying it raised the board's worth and the Corp overwrote its own assets (F273). Corp only.
+     * Remove after the combined support-build batch reads it.
      */
     assetRootOpen: true,
     /**
