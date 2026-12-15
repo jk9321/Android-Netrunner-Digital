@@ -13,11 +13,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { GameRunner, createAgent } from '../src/ai';
 import { subroutineBlocks } from '../src/ai/runs';
 import { iceSubroutines } from '../src/core/engine/ice';
 import { holdAt, made, mismatches, questions } from './helpers/holdHq';
-import { Walk } from '../src/ai/corp/hold';
+import { Walk, serverHold } from '../src/ai/corp/hold';
 import { asSide } from '../src/ai/pricing';
 import { breakerCodes } from '../scripts/stage-d/golden-prices';
 
@@ -56,16 +56,26 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     expect(a).toEqual({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-4' });
   });
 
-  // Known-failing since the leaf prices agendas held in HQ (evaluate.ts hqAgendasExposure): the draw's unseen card is
-  // charged HQ's access risk at R&D's density, with no credit for the R&D risk it leaves, as the leaf prices no R&D
-  // access risk (draw 5.333, no draw 5.347 on the board; the draw by 1.58 without the HQ price). Passes again once one
-  // owner prices both centrals' access risk. Corp draws a game did not fall with the HQ price (128 deals, paired)
-  it.fails("#96 T12: the Corp AI answers Piranhas' draw with the draw (what the hold's reading assumes)", { timeout: T }, () => {
+  // Jeff's ruling (2026-12-14): with the Runner unable to get back in this turn, either answer is right so long as the run
+  // stops. Here both do: the draw ends the run on Piranhas' third subroutine (HQ 6 against a grip of 5), and without it
+  // the Corp's 10 credits rez Ping (2) further in, which this Runner (0 credits, Audrey v2 with no counter, Botulus on HQ's
+  // ice) can't break. The pin: the Corp's hold reads remote-4 as held this run, and the Corp's own answers, played on by
+  // both agents, stop the run before Next Big Thing is reached
+  it("#96 T12: the Corp's answer to Piranhas' draw stops the run, as its hold reads it", { timeout: T }, () => {
     const s = replayTo(195);
     const p = s.pendingPrompts[0];
     expect(p && 'source' in p ? p.source?.cardCode : undefined).toBe(C.PIRANHAS);
-    const a = createAgent('corp', 'normal').chooseAction(s);
-    expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'yes' } });
+    expect(asSide('corp', () => serverHold(s, 'remote-4', { when: 'thisRun', mustRez: [] })).holds).toBe(true);
+    const nbt = s.corp.servers['remote-4'].root[0].instanceId;
+    // The Corp's own answer, then each answer forced: every one stops the run
+    const forced = (id: string) => executeAction(structuredClone(s), { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_choice', optionId: id } } as GameAction);
+    for (const start of [s, forced('yes'), forced('no')]) {
+      const g = new GameRunner(structuredClone(start), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      for (let i = 0; i < 200 && g.state.activeRun && !g.state.winner; i++) if (!g.step()) break;
+      expect(g.state.activeRun).toBeNull();
+      expect(g.state.runner.score).toBe(s.runner.score);
+      expect(g.state.corp.servers['remote-4'].root.map(c => c.instanceId)).toContain(nbt);
+    }
   });
 
   // Piranhas alone, rezzed, nothing to break it with, one click (the run). Grip g, HQ h: the run ends when h + 1 > g - 1
