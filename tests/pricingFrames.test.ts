@@ -38,15 +38,15 @@ describe('a pricing frame is never written (bar 2)', () => {
     );
   });
 
-  it('a write through each Set a frame holds throws (rezzingToUse, both known slots)', () => {
+  it('a write through each Set a frame holds throws (both known slots)', () => {
     const s = newGame();
     asSide('runner', () =>
       inDecision(s, 'runner', () =>
         asSide('corp', () =>
           inDecision(s, 'corp', () =>
-            withPricing({ rezzingToUse: valueSet(['inst-1']) }, () => {
+            withPricing({}, () => {
               const c = pricing();
-              for (const set of [c.rezzingToUse, c.known.corp!, c.known.runner!] as Set<string>[]) {
+              for (const set of [c.known.corp!, c.known.runner!] as Set<string>[]) {
                 expect(() => set.add('x')).toThrow(TypeError);
                 expect(() => set.delete('inst-1')).toThrow(TypeError);
                 expect(() => set.clear()).toThrow(TypeError);
@@ -58,7 +58,7 @@ describe('a pricing frame is never written (bar 2)', () => {
     );
     // A Set handed in a patch is sealed too, and the top-level frame's
     const mine = new Set(['inst-2']);
-    withPricing({ rezzingToUse: mine }, () => expect(() => (pricing().rezzingToUse as Set<string>).add('y')).toThrow(TypeError));
+    withPricing({ known: { ...pricing().known, corp: mine } }, () => expect(() => (pricing().known.corp as Set<string>).add('y')).toThrow(TypeError));
   });
 
   it('a patch that changes nothing makes no frame; the old frame is current again after a throw', () => {
