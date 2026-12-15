@@ -41,9 +41,13 @@ describe('money step M1: a netting econ operation is the counted pick', () => {
   // Zone odds (hiddenPool.ts zoneAgendas; recorded as found, for the Corp side to judge): with the Corp's model of the
   // Runner reading HQ by the count, the spare click advances Superconducting Hub (the order's line 3) and M1 keeps out of
   // a pick that moves an agenda, as at Stage C7
-  it('the Normal Corp installs the held line, then advances Superconducting Hub on the spare click', { timeout: 120_000 }, () => {
+  // Agenda-chance owner b1 (R-318): an advanced facedown root counts its belief in the zone count, not 1, so the Corp's
+  // model of the Runner reads more agendas in HQ and R&D, and the spare click is Hedge Fund (M1). Hub's scoring turn does
+  // not slip (played out with both Normal AIs, Corp co-read 12-15): Hub is advanced three times and scored on turn 2;
+  // advanced on turn 1 (before b1), it was stolen on the Runner's turn 1
+  it('the Normal Corp installs the held line, then plays Hedge Fund on the spare click', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ }));
-    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'ADVANCE_CARD:Superconducting Hub']);
+    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
   });
   // The Hard Corp's search (off in play) picks Hedge Fund on the spare click, over the order's advance
   it('the Hard Corp installs the same two cards first', { timeout: 120_000 }, () => {
@@ -127,7 +131,7 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
   // F279 (plan.iceOffers: ice offered at HQ, R&D and the scoring remote): off, the pick is Karunā on R&D, R-D 2b's answer
-  // (-18.265 against the tie's -21.153 before the change); the hand-off asks the Corp coordinator to rule on it
+  // (-18.265 against the tie's -21.153 before the change), accepted in the Corp review as the better pick by the planner's value
   it('off, the Corp plays one of the tied pickable answers (Brân 1.0 on remote-4 or Government Subsidy) or Karunā on R&D', { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {

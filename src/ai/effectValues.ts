@@ -335,12 +335,15 @@ export function accessHit(state: GameState, code: string, advancements: number, 
 /**
  * Advancement counters the Corp may still place on an installed card it can advance before the Runner accesses `serverId`
  * (CardAI placesAdvancement): the Corp identity's counter on the turn's first successful run (none once a run this turn
- * has succeeded, the current one included: its counter is on the board already), and one per rezzed encounter ice still
- * ahead on the server while the Corp can pay. The Corp is taken to place them all on the accessed card (the Runner's worst
- * case, as the flatline guard needs). Named approximations: ice the Corp could still rez in the run is not counted; the
- * Corp's credits are read once, not per encounter's other costs. Read by runs.ts priceServer for trapHit and trapCost.
+ * has succeeded, the current one included: its counter is on the board already), and for each rezzed ice still ahead on
+ * the server, one on encounter while the Corp can pay and the ice hosts its `minHosted` counters (Vasilisa, Syailendra),
+ * and one from a placing subroutine the Runner cannot break (`breaks`: the asker's break check; Syailendra, Akhet). A
+ * placer whose counters land only on ice (placesOn 'ice') places none on the accessed card. The Corp is taken to place
+ * them all on the accessed card (the Runner's worst case, as the flatline guard needs). Named approximations: ice the
+ * Corp could still rez in the run is not counted; the Corp's credits are read once, not per encounter's other costs; a
+ * subroutine the Runner can break counts as broken. Read by runs.ts priceServer for trapHit and trapCost.
  */
-export function placedBeforeAccess(state: GameState, serverId: string): number {
+export function placedBeforeAccess(state: GameState, serverId: string, breaks: (ice: CardInstance) => boolean): number {
   const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;
   let placed = identity?.when === 'firstSuccessfulRun' && !state.runsThisTurn.some(r => r.successful) ? 1 : 0;
   const ice = state.corp.servers[serverId]?.ice ?? [];
@@ -348,10 +351,13 @@ export function placedBeforeAccess(state: GameState, serverId: string): number {
   const ahead = run ? ice.slice(0, Math.max(0, ice.length - run.icePassed)) : ice;
   let credits = state.corp.credits;
   for (const card of ahead) {
-    const fact = card.isRezzed ? CARDS[card.cardCode]?.placesAdvancement : undefined;
-    if (fact?.when !== 'encounter' || credits < fact.credits) continue;
-    credits -= fact.credits;
-    placed++;
+    const entry = card.isRezzed ? CARDS[card.cardCode] : undefined;
+    const fact = entry?.placesOn === 'ice' ? undefined : entry?.placesAdvancement;
+    if (fact?.when === 'encounter' && credits >= fact.credits && card.advancementCounters >= (fact.minHosted ?? 0)) {
+      credits -= fact.credits;
+      placed++;
+    }
+    if ((fact?.when === 'subroutine' || (fact?.when === 'encounter' && fact.subroutine)) && !breaks(card)) placed++;
   }
   return placed;
 }
