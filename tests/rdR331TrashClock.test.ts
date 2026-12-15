@@ -11,11 +11,12 @@ import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
- * A trash's step on the damage clock (runs.ts trashClockStep; registry V18): trashing an accessed HQ or R&D card that
- * would deal the Corp's damage on its turn (Measured Response, Complete Image) takes its hit off the clock, and the access
- * trash pricer (accessTrash) counts it; an installed damage card's worth is its entry's, which prices the damage already. Flatline: more damage than cards in the grip (1.7.2b,
- * 10.4.4); the hand size limit caps the grip the Runner ends its turn with (5.5.2a); an accessed card with a trash cost
- * can be trashed for it (7.1.5, 1.19.2). Trace: netrunner-ai/runner-rework/r-d/r330/sure-kills-trace.md.
+ * A trash's step on the damage clock (runs.ts trashClockStep; registry V18): trashing an accessed HQ operation whose entry
+ * states its own-turn damage (Measured Response, Complete Image) takes its hit off the clock, and the access trash pricer
+ * (accessTrash) counts it; an installed damage card's worth is its entry's, which prices the damage already. Flatline: more
+ * damage than cards in the grip (1.7.2b, 10.4.4); the hand size limit caps the grip the Runner ends its turn with (5.5.2a);
+ * an accessed card with a trash cost can be trashed for it (7.1.5, 1.19.2).
+ * Trace: netrunner-ai/runner-rework/r-d/r330/sure-kills-trace.md.
  */
 
 const REAPER = '33107'; // installed: boardDamage (2 net damage as the Corp's turn begins, trashing itself)
