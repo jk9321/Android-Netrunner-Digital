@@ -269,9 +269,10 @@ export const UPRISING: Record<string, CardAI> = {
   '26110': { synergy: { gives: { denial: 1 }, when: ['successfulRun'] } },
   // Kakurenbo: HQ trashed into Archives, one card installed from there with 2 advancement counters
   // Kakurenbo: 2 on the card it installs from Archives
-  '26111': { synergy: { gives: { advance: 2, discard: 1 } }, placesCounters: () => 2 },
+  '26111': { placesOn: 'any', synergy: { gives: { advance: 2, discard: 1 } }, placesCounters: () => 2 },
   // La Costa Grid: an advancement counter on a card in its root as each Corp turn begins
   '26112': {
+    placesOn: 'any',
     synergy: { gives: { advance: 1.5 } },
     // "When your turn begins, place 1 advancement counter on a card in the root of this server"
     placesAdvancement: { when: 'turnStart' },
@@ -316,13 +317,14 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Wall to Wall: as the Corp's turn begins, a card, a credit or an advancement counter on ice (all 3 with no other rezzed asset)
   '26122': {
+    placesOn: 'ice',
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 } },
     turnIncome: { credits: 1, may: true }, // one of its modes, the Corp's pick
     value: { keep: 2 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1.5, risk) - cost) }),
   },
   // Akhet (advanceable; at 3 counters +3 strength and 1 printed subroutine broken an encounter: the engine's restriction)
-  '26123': { synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1 } } },
+  '26123': { placesOn: 'any', synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1 } } },
   // Colossus (advanceable; +1 strength a counter: the engine's strength). At 3 or more hosted advancement counters its
   // subroutines give 2 tags and trash a program and a resource
   '26124': {
@@ -341,6 +343,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Cayambe Grid: an advancement counter on its server's ice as each Corp turn begins; the approach ends the run unless the
   // Runner pays 2 for each advanced ice there
   '26127': {
+    placesOn: 'ice',
     synergy: { gives: { advance: 1, denial: 1 } },
     value: { keep: 2, upgrade: [2.5, 2] },
     // plan.tollStops, installed: 2 credits for each advanced ice on its server, with the counter it places as the Corp's

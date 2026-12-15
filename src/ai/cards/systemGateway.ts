@@ -394,7 +394,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30039': { synergy: { gives: { bioroid: 1, ice: 1 } } },
   // Seamless Launch
   // Seamless Launch: 2 on a card not installed this turn (the engine's target list keeps that limit)
-  '30040': { synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] }, placesCounters: () => 2 },
+  '30040': { placesOn: 'any', synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] }, placesCounters: () => 2 },
   // Sprint
   '30041': { synergy: { gives: { draw: 1.5 } } },
   // Manegarm Skunkworks
