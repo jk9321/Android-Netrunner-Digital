@@ -38,10 +38,12 @@ if (BASE !== 'self' && !/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full
 const ARMS = (env.ARMS ?? '').split(',').filter(Boolean).map(x => {
   const [name, mult, arm, off = '', log = ''] = x.split(':');
   if (!name || !Number.isInteger(Number(mult)) || Number(mult) < 1 || !arm) throw new Error(`ARMS: ${x} needs name:mult:arm[:planOff[:log]]`);
-  if (log && log !== 'log') throw new Error(`ARMS: ${x}: the fifth field is 'log' or empty`);
+  if (log && log !== 'log' && log !== 'race') throw new Error(`ARMS: ${x}: the fifth field is 'log', 'race' or empty`);
   // An optional fourth field: the arm's own PLAN_OFF keys, '/'-separated (e.g. corpDebts.placementRules/+intakeEcon); a
-  // fifth, 'log': the teacher logger's hook installed on that arm's tree (branch ai-tree-teacher: the logger on/off gate)
-  return { name, mult: Number(mult), arm, off: off.split('/').filter(Boolean).join(','), log: log === 'log' };
+  // fifth, 'log': the teacher logger's hook installed on that arm's tree (branch ai-tree-teacher: the logger on/off gate);
+  // 'race': the same hook with no negatives (STAGE0.negatives 0, so the arm's Corp ms is its own), read for arm R's fire
+  // count: the raced (pickable) lines of each Corp look-ahead, their teacher samples, and whether they hold REF's pick
+  return { name, mult: Number(mult), arm, off: off.split('/').filter(Boolean).join(','), log: log === 'log', race: log === 'race' };
 });
 // REF=<arm name>: each arm's picks are also compared with that arm's (movedRef), e.g. the logger arm against the same arm without it
 const REF = env.REF ?? '';
@@ -82,11 +84,14 @@ const newTally = () => ({
   corp: { n: 0, ms: 0 },
   runner: { n: 0, ms: 0 },
   look: 0, capped: 0, work: 0, planMs: 0, samples: 0, replyMs: 0, lines: 0, logged: 0, logLines: 0, negMs: 0,
+  // 'race' arms: Corp chooseAction asks that ran a deep look-ahead (raceAsks); of them, the arm's own pick among its raced
+  // lines (raceSelf, a check of the comparison), REF's pick among them (raceHolds); raced lines and their teacher samples
+  raceAsks: 0, raceSelf: 0, raceHolds: 0, raceLines: 0, raceLineSamples: 0,
   s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0, raceDecisions: 0, raceRound0: 0, raceTopSamples: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
 
-async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }, planOff = '', log = false) {
+async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }, planOff = '', log = false, race = false) {
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -106,7 +111,7 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
     Object.assign(rr.STAGE0, stage0);
   }
   if (planOff) (await m('ai/synergy')).applyPlanOff(planOff);
-  const tree = { name, ai, po, core, decks, pool, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
+  const tree = { name, ai, po, core, decks, pool, race, lastTop: null as Set<string> | null, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
   const sink = diag.installDiagnostics();
   sink.onWork = (work: number, capped: boolean, side: Side, ms: number) => {
     if (side !== 'corp') return;
@@ -128,6 +133,18 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
       tree.tally.logged++;
       tree.tally.logLines += row.lines.length;
       tree.tally.negMs += row.negativeMs;
+    };
+  }
+  if (race) {
+    if (!rr.teacherArm) throw new Error(`${name}: this tree has no teacher logger (runnerReply.ts teacherArm)`);
+    rr.STAGE0.negatives = 0;
+    // The ask's last deep look-ahead: its pickable lines' first actions (arm R: the raced lines once round 0 is done)
+    sink.onTeacherDecision = (row: any) => {
+      if (!row.deep) return;
+      const raced = row.lines.filter((l: any) => !l.negative && l.pickable);
+      tree.lastTop = new Set(raced.map((l: any) => JSON.stringify(l.first)));
+      tree.tally.raceLines += raced.length;
+      tree.tally.raceLineSamples += raced.reduce((n: number, l: any) => n + (l.teacher?.n ?? 0), 0);
     };
   }
   tree.clear = () => {
@@ -204,6 +221,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
           return mine;
         }
         const fields = snapshot(agent);
+        for (const t of arms) t.lastTop = null;
         const shadows = () => arms.map(t => askOn(t, side, m, copyFields(fields, t.ai.createAgent(side, 'normal')), [s, ...rest]));
         const first = asks++ % 2 ? shadows() : null;
         const t0 = performance.now();
@@ -213,6 +231,12 @@ function play(base: Tree, arms: Tree[], d: Deal) {
         const picks = first ?? shadows();
         const mineKey = JSON.stringify(mine ?? null);
         if (refAt >= 0) picks.forEach((p, i) => p !== picks[refAt] && movedRef[arms[i].name][side]++);
+        arms.forEach((t, i) => {
+          if (!t.race || !t.lastTop || side !== 'corp' || m !== 'chooseAction') return;
+          t.tally.raceAsks++;
+          if (t.lastTop.has(picks[i])) t.tally.raceSelf++;
+          if (refAt >= 0 && t.lastTop.has(picks[refAt])) t.tally.raceHolds++;
+        });
         picks.forEach((p, i) => {
           if (p === mineKey) return;
           moved[arms[i].name][side]++;
@@ -252,7 +276,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
 async function main() {
   const base = await load('base', BASE === 'self' ? null : BASE, BASE === 'self' ? { mult: 1, arm: 'S' } : undefined);
   const arms: Tree[] = [];
-  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }, a.off, a.log));
+  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }, a.off, a.log, a.race));
   const decks: any[] = POOL === 'std' ? base.pool.STANDARD_POOL_DECKS : (await import('../nsg-sample-decks')).ALL_DECKS;
   const corps = decks.filter(x => x.side === 'corp');
   const runners = decks.filter(x => x.side === 'runner');
