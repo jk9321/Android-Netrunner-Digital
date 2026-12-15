@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GameState } from '../src/core';
+import { GameState, getCardDefinition } from '../src/core';
 import '../src/ai';
 import { createAgent } from '../src/ai';
 import { flatlineOdds, handThreatOdds, lifeGrip, payableHit } from '../src/ai/effectValues';
@@ -99,19 +99,35 @@ describe('R-338: the clock weighs a Measured Response seen in HQ but no longer s
   });
 });
 
-describe('R-338 known miss, game 19 T14 (route R-341: the HQ belief conditions a seen-not-sure card on its seen code)', () => {
-  // Today the Runner still runs HQ and, at Event Horizon's first subroutine (8 credits, 3 clicks), pays 3 to keep its
-  // program, ending below the pay-off of 8 with the gate open: flatlined on T15. The clock above prices that (the walk's
-  // damage part 34 after the pay), but the walk weights a line's costs by 1 - win, and the breach's win chance reads HQ's
-  // one card, the one the Runner saw as a Measured Response, as an agenda at 0.865 (zoneAgendaOdds hq; hqKnown counts the
-  // seen card as unseen). R-341 lands the belief half; both pins below then move, and this block is rewritten with it.
+describe('R-341: the HQ belief conditions a seen-not-sure card on its seen code (game 19 T14)', () => {
+  // HQ's one card was seen as a Measured Response, with Tucana and 26117 also seen there, none sure. Read as a fresh card,
+  // HQ's one card was an agenda at 0.865 (zoneAgendaOdds hq), and the walk, weighting a line's costs by 1 - win, paid 3 at
+  // Event Horizon's first subroutine and ended below MR's pay-off with the gate open (flatlined T15). zoneAgendas now
+  // mixes over hqMaybe's subsets: a subset's cards condition as sure cards do, the rest of HQ's unseen cards are fresh.
+  // All three are non-agendas and HQ holds one card, so only the empty subset leaves a fresh card: 0.387 x 0.865
   const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r338/game19-t14-event-horizon.json', import.meta.url), 'utf8'));
-  it('the HQ belief reads the seen card as an agenda at 0.865', () => {
+  it('the HQ belief reads the one card as an agenda only in the subset where none of the seen cards is there', () => {
     const s = board();
-    expect(inDecision(s, 'runner', () => zoneAgendaOdds(s).hq)).toBeCloseTo(0.8648, 3);
+    const none = inDecision(s, 'runner', () => hqMaybe(s).masks.find(m => m.there.length === 0)!.w);
+    expect(none).toBeCloseTo(12 / 31, 6);
+    expect(inDecision(s, 'runner', () => zoneAgendaOdds(s).hq)).toBeCloseTo(none * 0.8648, 3);
+    expect(inDecision(s, 'runner', () => zoneAgendaOdds(s).hq)).toBeCloseTo(0.3348, 3);
   });
-  it('the Runner pays 3 at Event Horizon\'s first subroutine (the losing answer)', () => {
+  it('a card seen as an agenda: HQ reads it at least at its chance to be there, and the controls read as sure or as fresh', () => {
+    const s = board();
+    const agenda = [...s.corp.rd, ...s.corp.hq].find(c => getCardDefinition(c.cardCode).type_code === 'agenda')!.cardCode;
+    const asAgenda = withMark(s, m => m.map(e => (e.code === MR ? { ...e, code: agenda } : e)));
+    const p = inDecision(asAgenda, 'runner', () => hqMaybe(asAgenda).entries.find(e => e.code === agenda)!.p);
+    expect(p).toBeCloseTo(12 / 31, 6);
+    expect(inDecision(asAgenda, 'runner', () => zoneAgendaOdds(asAgenda).hq)).toBeGreaterThanOrEqual(p);
+    // Every mark sure: HQ's one card is known (no unseen card, the pooled odds); no mark: the fresh card's 0.865
+    const allSure = withMark(s, m => m.map(e => ({ id: e.id, code: e.code })));
+    expect(inDecision(allSure, 'runner', () => hqKnown(allSure).unseen)).toBe(0);
+    const none = withMark(s, () => []);
+    expect(inDecision(none, 'runner', () => zoneAgendaOdds(none).hq)).toBeCloseTo(0.8648, 3);
+  });
+  it('the Runner does not pay at Event Horizon\'s first subroutine', () => {
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(board()));
-    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'pay' } });
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
   }, 300_000);
 });

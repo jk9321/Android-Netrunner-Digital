@@ -219,7 +219,9 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * (A less the pool's and the seen cards' agendas: scored, stolen, faceup in Archives, known facedown, removed),
  * at most those plus the hidden places out of R&D that can hold one (HQ's unseen cards, facedown roots that need not be an
  * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
- * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). The cards the Corp made public
+ * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3); a card it saw in HQ but is no longer
+ * sure of does so at its chance to still be there (hqMaybe's subsets, each read as if its cards were sure, the other
+ * unseen HQ cards fresh), not as a fresh card. The cards the Corp made public
  * itself (played, installed, scored) were chosen, not sampled: they count at PLAYED_CARDS_WEIGHT of a random sample's
  * evidence (drawnAgendas' `shown`), since the Corp plays its ice and operations and can hold its agendas.
  * The hidden agendas out of R&D go to the facedown roots at their belief (rootAgendaBelief) and to facedown
@@ -254,7 +256,23 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
   const drawn = all - corp.rd.length - sure.length;
   const shown = { cards: drawn - hqUnseen - roots.length - archives, agendas: known };
-  const hq = drawnAgendas(deckLeft, agendasLeft, drawn, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)), shown);
+  // The seen-not-sure HQ cards (hqMaybe), mixed over which of them are still there: those there condition as the sure
+  // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of HQ's unseen cards are fresh
+  const maybe = hqMaybe(state);
+  const byCount = new Map<string, number>();
+  let hq = 0;
+  for (const { there, w } of maybe.masks) {
+    const n = there.length;
+    const a = there.filter(i => isAgenda(maybe.entries[i].code)).length;
+    const key = `${n}:${a}`;
+    let v = byCount.get(key);
+    if (v === undefined) {
+      const fresh = hqUnseen - n;
+      v = a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => Math.min(fresh, Math.max(0, x - known - inRoots - inArchives)), shown);
+      byCount.set(key, v);
+    }
+    hq += w * v;
+  }
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
 }
 
