@@ -280,7 +280,7 @@ export function anyPlacerSeen(state: GameState): boolean {
  * kinds an unadvanced root reads are the pool's less what the advanced roots are expected to hold (S4): each takes its
  * agenda share of an agenda and the rest of a non-agenda, split as the kinds it can be (the advanceable ones, or every
  * asset and upgrade while an any-card placer is seen), so the roots never hold more agendas than the pool. Memoised per
- * position.
+ * position and viewer; `p` must be onePool(state, p.viewer).
  */
 export interface RootCounts {
   /** An advanced card's agenda share, as checked and as believed. */
@@ -293,7 +293,8 @@ export interface RootCounts {
   pool: { assets: number; upgrades: number; advAssets: number; advUpgrades: number };
 }
 export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
-  return memo(state, 'rootCounts', () => {
+  // Keyed by the viewer: `p` is that viewer's onePool for this board, so one entry per side
+  return memo(state, `rootCounts:${p.viewer}`, () => {
     let agendas = 0, assets = 0, upgrades = 0, advAssets = 0, advUpgrades = 0;
     for (const code of p.codes) {
       const t = typeOf(code);
