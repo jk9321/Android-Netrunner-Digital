@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
-import { corpBoardValue, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
+import { agendaWorth, corpBoardValue, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
 import { centralAccess } from '../src/ai/threatModel';
 import { PACE, runSuccess } from '../src/ai/effectValues';
@@ -63,7 +63,7 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
   });
 
-  it('on the Runner’s turn, every agenda waits out the rest of it: charged while the Runner has a click left (rule 1.11.2)', () => {
+  it('on the Runner’s turn, every agenda waits out the rest of it: a turn’s runs, at most one a click left (rules 5.2.7e-f)', () => {
     const at = (clicks: number) => {
       const s = board({ clicks: 3 });
       s.activePlayer = 'runner';
@@ -72,7 +72,9 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     };
     const whole = hqAgendasExposure(at(4), 'corp');
     expect(whole).toBeCloseTo(expected(at(4), 1), 6);
-    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole, 6);
+    // Two clicks still make a turn's runs (PACE.runs 1.33); the last click makes one run of them
+    expect(hqAgendasExposure(at(2), 'corp')).toBeCloseTo(whole, 6);
+    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole / PACE.runs, 6);
     expect(hqAgendasExposure(at(0), 'corp')).toBe(0);
   });
 
@@ -142,5 +144,23 @@ describe('one statement for HQ’s run stake and a stolen agenda’s cost (play-
       expect(serverStake(s, s.corp.servers.hq)).toBeCloseTo(hqRuns * (hqNow + density * Math.max(0, turns - 1)), 9);
       expect(serverStake(s, s.corp.servers.rd)).toBeCloseTo(PACE.runs * PACE.rdShare * density * turns, 9);
     }
+  });
+});
+
+describe('the waits read the Corp’s allotted clicks (rules 1.11.2, 5.6.1a)', () => {
+  // An installed agenda on the Runner's turn: exposed through this turn, then finished in the Corp's turns at their
+  // allotted clicks (nextTurnMoney.ts allottedClicks). No Corp card changes them today: the board sets maxClicks
+  const wait = (need: number, maxClicks: number) => {
+    const s = newGame();
+    s.activePlayer = 'runner';
+    s.corp.credits = 20;
+    s.corp.maxClicks = maxClicks;
+    return agendaWorth(s, 0, need, 2, undefined, 0.5);
+  };
+  it('a 4-advancement agenda waits one Runner turn less for a Corp with 4 clicks a turn', () => {
+    expect(wait(4, 4)).toBeGreaterThan(wait(4, 3));
+  });
+  it('a 2-advancement agenda waits alike at 3 or 4 clicks a turn (one install-and-score turn either way)', () => {
+    expect(wait(2, 4)).toBeCloseTo(wait(2, 3), 9);
   });
 });
