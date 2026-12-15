@@ -76,8 +76,8 @@ describe('plan.hiddenDraws for the Runner', () => {
   // once a card drawn for a later turn is tested against that turn's money, so the board is the T4 fixture played on by
   // GameRunner (Normal Corp and Runner) to the first Runner board where the real stack's order changes the pick again
   // R-C1 W2: with the runs priced by the walk, T5's pick no longer turns on the real stack's order (both orders draw),
-  // so T5 keeps only the view's half. T6 also draws from both orders now that the damage clock reads the Corp's hand (the
-  // grip a draw adds is priced against it), so the control that the real stack's order can change a pick is T4's board
+  // so T5 keeps only the view's half. T6 also draws from both orders since the damage clock reads the Corp's hand
+  // chance, so the control that the real stack's order can change a pick is T4's board
   for (const [name, fixture, control] of [['deal 1001 T4', runnerT4, true], ['deal 1001 T5', runnerT5, false], ['deal 1001 T6', runnerT6, false]] as const) {
     it(`${name}: ${control ? "from the real stack the stack's order changes the pick; " : ''}from the Runner's view it does not (10.2.2a)`, () => {
       const s = fixture as unknown as GameState;
