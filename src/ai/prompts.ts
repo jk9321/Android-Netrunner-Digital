@@ -386,7 +386,7 @@ const ANSWER_CAP = 200;
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
-  // X-05: the order question has one answer to price, option 0 (abilityOrderAnswer)
+  // X-05: an order question the side does not price has one answer, option 0 (abilityOrderAnswer)
   const order = abilityOrderAnswer(state);
   if (order) return [order];
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
@@ -489,7 +489,7 @@ function keptAnswer(state: GameState, side: SideCode, memory: RunnerMemory | und
  */
 function answerLevel(state: GameState, answer: GameAction | null | undefined): number {
   const prompt = activePrompt(state);
-  if (guardPass.own || answer?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || abilityOrderAnswer(state)) return 0;
+  if (guardPass.own || answer?.type !== 'RESOLVE_PROMPT' || prompt?.side !== 'corp' || !('source' in prompt) || orderQuestion(state)) return 0;
   const code = prompt.source.cardCode;
   if (getCardDefinition(code)?.side_code !== 'corp' || !takesFromRd(code)) return 0;
   const sameCard = (board: GameState) => {
@@ -530,27 +530,61 @@ function legalOrUnknown(state: GameState, action: GameAction, where: string): bo
   }
 }
 
+/** The question of which of the abilities that triggered together resolves first (rules 9.2.8d) when it is up. */
+export function orderQuestion(state: GameState): Extract<Prompt, { kind: 'effect_choice' }> | undefined {
+  const p = activePrompt(state);
+  return p?.kind === 'effect_choice' && p.source.step === ABILITY_ORDER_STEP ? p : undefined;
+}
+
 /**
- * X-05 (red team S7): the order of abilities that triggered together (rules 9.2.8d) is answered with option 0, the
- * engine's order, never scored or walked: the AI plays as it did before the question (tests/abilityOrderGames.test.ts).
- * Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored fallback and runner/prompt.ts price only
- * option 0), the Runner's decision (runner/core.ts) and the in-run walk's answers (runner/inRun.ts rest). The one
- * exception: winNow and scoreNow search every legal answer, both orders included, for a win or score this turn.
+ * F280: the sides whose order questions are priced. The pricing (answerBoard, the generic answer) is the same for either
+ * side; the Runner's is not wired yet (its decision answers option 0 first, runner/core.ts; tracker row for R-D).
+ */
+const ordersPriced = (side: SideCode): boolean => (side === 'corp' ? plan().orderPriced : false);
+
+/**
+ * F280: an order question the answering side prices (ordersPriced). Each order is played to where the abilities have
+ * resolved (answerBoard) and priced there by the generic answer (the Corp's run term, then scoredAnswer), never by a
+ * per-card block (the question carries its first card's code). A tie keeps option 0, the engine's order.
+ */
+function pricedOrder(state: GameState): boolean {
+  const p = orderQuestion(state);
+  return !!p && ordersPriced(p.side);
+}
+
+/**
+ * X-05 (red team S7): an order question the side does not price (pricedOrder: the Runner's, and the Corp's with
+ * plan.orderPriced off) is answered with option 0, the engine's order, never scored or walked
+ * (tests/abilityOrderGames.test.ts). Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored
+ * fallback and runner/prompt.ts price only option 0), the Runner's decision (runner/core.ts) and the in-run walk's
+ * answers (runner/inRun.ts rest: a Corp order it is not given is walked like any Corp prompt, each order played, so the
+ * walk reads the Corp's priced pick). The one exception: winNow and scoreNow search every legal answer, both orders
+ * included, for a win or score this turn.
  */
 export function abilityOrderAnswer(state: GameState): GameAction | undefined {
-  const p = activePrompt(state);
-  if (p?.kind !== 'effect_choice' || p.source.step !== ABILITY_ORDER_STEP) return undefined;
+  const p = orderQuestion(state);
+  if (!p || pricedOrder(state)) return undefined;
   return { type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } };
+}
+
+/**
+ * F280: the board an answer leads to, as the scorers price it (scoredAnswer, the run term). An answer to a priced order
+ * question (pricedOrder) is played on with each side's own answers until no prompt waits (settled): the orders differ
+ * only once the abilities have resolved (one step leaves a different card's question waiting: Anoetic Void's own, or
+ * Manegarm Skunkworks' for the Runner). Every other answer: one step (simulate).
+ */
+function answerBoard(state: GameState, action: GameAction): GameState | null {
+  return pricedOrder(state) ? settled(state, action, 'order') : simulate(state, action);
 }
 
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const order = abilityOrderAnswer(state);
   if (order) return order;
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
-  // goes to today's answer (a block's or the fallback's)
+  // goes to today's answer (a block's or the fallback's; a priced order's is the fallback's alone)
   const run = side === 'corp' ? runAnswer(state, memory, at) : null;
   if (run?.length === 1) return run[0];
-  const today = todayAnswer(state, side, memory, at);
+  const today = pricedOrder(state) ? scoredAnswer(state, side, activePrompt(state)!, memory, at) ?? promptAnswers(state, side)[0] : todayAnswer(state, side, memory, at);
   return run?.find(a => JSON.stringify(a) === JSON.stringify(today)) ?? run?.[0] ?? today;
 }
 
@@ -875,10 +909,10 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   let bestScore = -Infinity;
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
   // F171a: a Corp run stopper's answer at runLoss 0 is scored on its paid board (stopperPaidScore)
-  const stopper = side === 'corp' && at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper;
+  const stopper = side === 'corp' && at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper && !orderQuestion(state);
   /** One answer's score; NaN when the engine refuses it. */
   const scoreOf = (action: GameAction): number => {
-    const after = simulated?.get(JSON.stringify(action)) ?? simulate(state, action);
+    const after = simulated?.get(JSON.stringify(action)) ?? answerBoard(state, action);
     if (!after) return NaN;
     const paid = stopper ? stopperPaidScore(state, prompt, after, memory, at) : undefined;
     return (
@@ -1350,7 +1384,7 @@ function runAnswerOf(state: GameState, memory: RunnerMemory | undefined, at: Cha
   const afters = new Map<string, GameState>();
   runAfters.set(state, afters);
   for (const action of options) {
-    const after = simulate(state, action);
+    const after = answerBoard(state, action);
     if (!after) continue;
     afters.set(JSON.stringify(action), after);
     const stand = settledStand(after, run.server, 0, full);

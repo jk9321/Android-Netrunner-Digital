@@ -166,6 +166,13 @@ export const tuning = {
      */
     supportMoneyYield: true,
     /**
+     * F280 (#107 T8: Anoetic Void resolved before Manegarm Skunkworks, the Runner at 0 credits): the Corp prices the order
+     * of its abilities that triggered together (rules 9.2.8d), each order played to where they have resolved
+     * (prompts.ts pricedOrder, answerBoard). Temporary (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed.
+     * Off: option 0, the engine's order, as X-05 shipped. Corp only (the Runner's order stays option 0).
+     */
+    orderPriced: true,
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
