@@ -37,8 +37,9 @@ export const tuning = {
     hqExposure: true,
     /**
      * A remote whose root holds an asset (no agenda) is still open to the Corp's next agenda, at that asset's worth (rule
-     * 8.5.6a: the install trashes it): the ice there keeps the scoring remote's planned stake (iceValues.ts serverStake,
-     * board.ts scoringRemote's asset form) and an agenda in HQ may be priced into it (handValues.ts playedWorth). Off: an
+     * 8.5.6a: the install trashes it): while an agenda waits in HQ the ice there keeps the scoring remote's planned stake
+     * (iceValues.ts serverStake, board.ts scoringRemote's asset form) and that agenda may be priced into it (handValues.ts
+     * playedWorth); with none, an asset in the scoring remote still gives the stake up. Off: an
      * asset closes the remote, so emptying it raised the board's worth and the Corp overwrote its own assets (F273). Corp only.
      */
     assetRootOpen: true,
