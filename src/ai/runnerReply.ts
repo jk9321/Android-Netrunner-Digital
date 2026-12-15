@@ -758,11 +758,22 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
 export type Stage0Arm = 'S' | 'W' | 'T' | 'O' | 'O0' | 'D';
 
 /**
+ * The teacher data logger (stage 2, branch ai-tree-teacher; turnPlanner.ts teacherRecord): `r0`, the common deep deals
+ * an off-shortlist negative is scored on (deals 0 .. r0 - 1, the first of every line's teacher samples); `negatives`, how
+ * many it plays a decision. Placeholders from the teacher-run plan (path-1215 item 5: "2-3"), batch-only, die with the branch.
+ */
+const TEACHER_R0 = 3;
+const TEACHER_NEGATIVES = 2;
+
+/**
  * Tree search stage 0's switches (batch-only; they die with the branch ai-tree-stage0, which never merges): `mult`, a
  * Corp look-ahead decision's work target as a multiple of W0, today's look-ahead on its board (stage0Budget); 1 is
  * today. `arm`: what the work beyond W0 buys. Set by scripts/reply-env.ts (STAGE0_MULT, STAGE0_ARM); play keeps 1.
  */
-export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false };
+export const STAGE0 = { mult: 1, arm: 'S' as Stage0Arm, handHeld: false, r0: TEACHER_R0, negatives: TEACHER_NEGATIVES };
+
+/** A decision the teacher logger records: a Corp look-ahead under a deep stage 0 arm at mult > 1 (arm D). */
+export const teacherArm = (): boolean => STAGE0.mult > 1 && STAGE0.arm === 'D';
 
 /**
  * Stage 0's tallies (measurement, read by the stage 0 lockstep; die with the branch): Corp look-ahead decisions under
@@ -836,6 +847,7 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
       stage0Stats.armFallback++;
       return phase1;
     },
+    armUsed: () => usedArm,
     pickable: lines => {
       if (w0 === null || (deep && !usedArm)) return today.pickable?.(lines) ?? null;
       // Arm D: every line has its arm samples from deal 0, levelled sample-major
@@ -851,6 +863,8 @@ export function stage0Budget(today: ReplyBudget, mult: number, cap = PLANNER.wor
 /** stage0Budget's own: `hold` set, phase 1 ends without phase 2, so lines can still be added (arm W, planTurn). */
 export interface Stage0Budget extends ReplyBudget {
   hold: boolean;
+  /** Arms O and D: the decision was scored on the arm's own samples (no fallback to phase 1's). */
+  armUsed(): boolean;
 }
 
 /** Arm W's intake K: the Corp's intake at this K, minus today's lines, is opened after phase 1 (planTurn). */

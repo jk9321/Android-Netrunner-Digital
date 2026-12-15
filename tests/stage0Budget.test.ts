@@ -302,7 +302,7 @@ describe('stage 0 work-target budget', () => {
 
   it('the batch switches set STAGE0 (scripts/reply-env.ts) and refuse what this tree has not built', () => {
     expect(applyReplyEnv({ STAGE0_MULT: '16' })).toBe('mult=16 arm=S');
-    expect(STAGE0).toEqual({ mult: 16, arm: 'S', handHeld: false });
+    expect(STAGE0).toEqual({ mult: 16, arm: 'S', handHeld: false, r0: 3, negatives: 2 });
     expect(() => applyReplyEnv({ STAGE0_MULT: '16', STAGE0_ARM: 'Q' })).toThrow(/STAGE0_ARM/);
     expect(() => applyReplyEnv({ STAGE0_MULT: '1.5' })).toThrow(/STAGE0_MULT/);
     expect(() => applyReplyEnv({ STAGE0_MULT: '4', REPLY_SAMPLES: '3' })).toThrow(/phase 1/);

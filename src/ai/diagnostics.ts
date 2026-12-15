@@ -1,6 +1,6 @@
 import type { GameAction, GameState, SideCode } from '../core';
 import type { TwoTurnLine } from './corp/lines';
-import type { SearchRow } from './turnPlanner';
+import type { SearchRow, TeacherDecision } from './turnPlanner';
 import { installTop, pricing, withPricing } from './pricing';
 
 /**
@@ -59,6 +59,13 @@ export interface Diagnostics {
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;
   /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
   onSearch?: (row: SearchRow) => void;
+  /**
+   * Teacher data logger (stage 2, branch ai-tree-teacher; turnPlanner.ts teacherRecord): a Corp look-ahead decision
+   * under a deep stage 0 arm, every line's end board with its one-turn and teacher (two-turn) samples, and the
+   * off-shortlist negatives. Asked once per decision after the pick is made; the negatives are played only when this
+   * hook is installed, outside the decision's meter and with no sink.
+   */
+  onTeacherDecision?: (row: TeacherDecision) => void;
   /** plan.hiddenDraws (S6, measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */
   onDraws?: (state: GameState, drawLines: number, lines: number, pick: GameAction | null) => void;
   /**

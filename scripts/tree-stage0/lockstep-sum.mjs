@@ -77,6 +77,12 @@ for (const a of arms) {
   const pc = (k, of) => `${s0(k)} (${f2((100 * s0(k)) / Math.max(1, s0(of)))}%)`;
   if (s0('deepSamples'))
     console.log(`  arm D: ${s0('deepSamples')} deep samples; turn-1 open-agenda move ${pc('deepMoved', 'deepSamples')}, ended the game ${pc('deepMoveEnded', 'deepSamples')}; naked agenda at Runner turn 2 ${pc('deepNaked2', 'deepSamples')} (run in turn 2 ${s0('deepNaked2Run')}, penalised at the leaf ${s0('deepNaked2Penalised')}); turn-2 Corp scored ${pc('deepCorpScored', 'deepSamples')}; lines holding a two-turn line ${pc('deepHeld', 'deepSamples')}, completed ${pc('deepHeldDone', 'deepHeld')}; at the step limit ${s0('deepMaxSteps')}; decisions fallen back to phase 1 ${s0('armFallback')}`);
+  const ref = deals.find(d => d.ref)?.ref;
+  if (ref && a !== ref) {
+    const mr = side => deals.reduce((n, d) => n + (d.movedRef?.[a]?.[side] ?? 0), 0);
+    console.log(`  against ${ref}'s picks (REF): Corp ${mr('corp')} moved, Runner ${mr('runner')} moved`);
+  }
+  if (t('logged')) console.log(`  teacher logger: ${t('logged')} decisions logged, ${f2(t('logLines') / t('logged'))} lines each (negatives included); negatives' own ms ${f1(t('negMs') / 1000 / deals.length)} s a game`);
   if (s0('econSlot')) console.log(`  intakeEcon: ${s0('econSlot')} draw/credit candidates added past K on the arm's look-aheads, picked ${s0('econSlotWins')}`);
   if (s0('oRunnerDecisions')) console.log(`  arm O/O0: ${s0('oRunnerDecisions')} imagined Runner decisions in their own frame (${f2(s0('oRunnerDecisions') / Math.max(1, s0('phase2')))} a phase 2 sample); decisions fallen back to phase 1 ${s0('armFallback')}`);
   if (s0('decisions')) console.log(`  stage 0: ${s0('decisions')} decisions, W0 measured on ${s0('measured')} (mean ${f1(s0('w0') / s0('measured'))}), phase 2 samples ${s0('phase2')} (${f2(s0('phase2') / s0('decisions'))} a decision), reached the target ${s0('reached')}, phase 1 capped ${s0('phase1Capped')}${s0('openedDecisions') ? `; opened ${s0('opened')} lines on ${s0('openedDecisions')} decisions (${f2(s0('opened') / s0('openedDecisions'))} each), ${s0('openedPickable')} of them reached the pick level` : ''}${s0('variantTried') ? `; arm T varied ${s0('opened')} of ${s0('variantTried')} first moves (${f2((100 * s0('opened')) / s0('variantTried'))}%; varied step: install ${s0('variantInstall')}, credit ${s0('variantCredit')}, draw ${s0('variantDraw')}, advance ${s0('variantAdvance')}, operation ${s0('variantOperation')}, other ${s0('variantOther')})` : ''}`);

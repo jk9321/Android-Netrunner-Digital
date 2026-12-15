@@ -170,6 +170,33 @@ jobs:
         with:
           name: out
           path: out/
+      # Branch ai-tree-teacher only (the teacher data run, netrunner-ai/teacher-run/builder-step0.md): the teacher logs
+      # (scripts/tree-teacher/log.ts, out/files/<k>/teacher-<k>.jsonl.gz) go to one prerelease per run, joined into parts
+      # under 1.9 GB each (the 2 GB asset limit; joined gzip members are one valid gzip), and leave out/ before the tar
+      # below, so ai-batch-results keeps only the summaries. The release host is on the containers' allowlist.
+      - name: Teacher logs to a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
+          RUN_ARGS: ${{ inputs.args }}
+          RUN_PLAN_OFF: ${{ inputs.plan_off }}
+          RUN_REF: ${{ inputs.ref }}
+        run: |
+          shopt -s nullglob
+          logs=(out/files/*/teacher-*.jsonl.gz)
+          if [ ${#logs[@]} -eq 0 ]; then echo "no teacher logs"; exit 0; fi
+          tag="teacher-data-$(date -u +%Y%m%d)-${{ github.run_id }}"
+          mkdir -p /tmp/parts
+          part=0; size=0; limit=1900000000
+          for f in $(printf '%s\n' "${logs[@]}" | sort -V); do
+            s=$(stat -c %s "$f")
+            if [ $size -gt 0 ] && [ $(( size + s )) -gt $limit ]; then part=$(( part + 1 )); size=0; fi
+            cat "$f" >> "/tmp/parts/$tag-part$(printf %03d $part).jsonl.gz"
+            size=$(( size + s ))
+          done
+          ls -la /tmp/parts
+          gh release create "$tag" --repo "${{ github.repository }}" --prerelease --target "$RUN_REF" --title "$tag" --notes "Teacher data, AI script run ${{ github.run_id }}: $LABEL (args: $RUN_ARGS; plan_off: $RUN_PLAN_OFF)" /tmp/parts/*
+          rm -f "${logs[@]}"
       # Cloud threads cannot download artifacts, so the output also goes on the ai-batch-results
       # branch as scripts/<run id>.tar.gz (read it with git fetch origin ai-batch-results).
       - name: Keep the output on the ai-batch-results branch

@@ -1,4 +1,4 @@
-import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
+import { GameAction, GameState, SideCode, activePrompt, cardDef, createRng, findCardAnywhere, maxHandSize, nextInt } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
 import { evalCalls, evaluate } from './evaluate';
@@ -6,11 +6,11 @@ import { walkWork } from './walk/traversal';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
-import { note, tally } from './diagnostics';
+import { note, tally, unsunk } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0, STAGE0_WIDE_K, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0, STAGE0_WIDE_K, type Stage0Budget, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats, teacherArm } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -493,6 +493,10 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
       drain(false);
       return budget.scored ? budget.scored(acc, arm) : acc;
     },
+    /** Phase 1's samples (today's one-turn reply) by line, whatever close() scored on (the teacher logger reads both). */
+    firstPass(): readonly ReplyLine[] {
+      return acc;
+    },
     /** Plays the budget's rounds as at close, but more lines may still be added (stage 0 arm W, after phase 1). */
     settle(): void {
       drain(false);
@@ -849,6 +853,18 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
     });
+    // The teacher data logger (stage 2, branch ai-tree-teacher): after the pick, outside the decision's meter
+    note(d => {
+      if (side === 'corp' && d.onTeacherDecision && rounds && teacherArm()) {
+        const first = rounds.firstPass();
+        const lines = scored.map((x, at) => {
+          const r = toReply.find(t => t.at === at);
+          return { candidate: candidates[at], x, end: r?.state ?? x.ends.state ?? null, bonus: r?.bonus ?? 0, one: r ? first[r.index] : undefined, outOfPick: outOfPick.has(at) };
+        });
+        const deep = !!budget && 'armUsed' in budget && (budget as Stage0Budget).armUsed();
+        d.onTeacherDecision(teacherRecord(state, root, side, ai, open, candidates, intake?.slots, lines, best, decisionSeed, capped, deep));
+      }
+    });
     // RD1: a fresh pick that is not a support play leaves the remembered line as it was
     if (kept && next && (!best || best.value === -Infinity || !isSupport(best.action))) {
       memory.line = kept;
@@ -886,6 +902,122 @@ function redealOf(root: GameState, end: GameState, seen: readonly string[] | und
   for (const c of certainHandCards(end, 'corp')) out.add(c.instanceId);
   const ids = end.corp.hq.map(c => c.instanceId).filter(id => rd.has(id) && !out.has(id));
   return ids.length ? new Set(ids) : undefined;
+}
+
+/** One line of a teacher record (TeacherDecision): a candidate the decision played, or an off-shortlist negative. */
+export interface TeacherLine {
+  first: GameAction;
+  line: GameAction[];
+  /** The intake slot that brought the candidate in (agenda, build, support, remote, econ), or null; null for a negative. */
+  slot: string | null;
+  negative: boolean;
+  /** The line's end board (the Corp's view: its dealt guess of what it can't see), or null when the first action failed. */
+  end: GameState | null;
+  /** Cards the line drew that the samples deal again (F138 redealOf): guesses on `end`, not cards the Corp knows. */
+  redeal: string[];
+  /** The line's own worth outside the reply (playLine's run worth), added once to every mean below (0 on a line with no reply: its `value` holds it). */
+  bonus: number;
+  /** Phase 1's samples (today's one-turn reply): mean without the bonus, count. Null for a negative or an unreplied line. */
+  one: { mean: number; n: number } | null;
+  /** The teacher's samples (two turns deep, deals 0 .. n - 1): mean without the bonus, count, values. Null when none. */
+  teacher: { mean: number; n: number; values: number[] } | null;
+  /** The value the pick was made on (NaN for a negative, never pickable). */
+  value: number;
+  pickable: boolean;
+  picked: boolean;
+}
+
+/** A Corp look-ahead decision under the teacher arm (diagnostics onTeacherDecision): every line and the negatives. */
+export interface TeacherDecision {
+  /** The decision's own board, as the deciding Corp sees it (corpDecisionView). */
+  root: GameState;
+  turn: number;
+  clicks: number;
+  decisionSeed: number;
+  mult: number;
+  arm: string;
+  /** The work cap stopped the decision (its pick is on fewer samples; the line is not kept). */
+  capped: boolean;
+  /** The lines were scored on the teacher's samples (false: the cap left a line without one, phase 1's pick stood). */
+  deep: boolean;
+  lines: TeacherLine[];
+  /** The negatives' own ms (outside the decision's meter). */
+  negativeMs: number;
+}
+
+type TeacherLineIn = { candidate: ScoredAction; x: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }; end: GameState | null; bonus: number; one?: ReplyLine; outOfPick: boolean };
+
+/**
+ * The teacher logger's record of one decision (measurement, branch ai-tree-teacher; read only by a script through the
+ * diagnostics sink): every candidate line with its end board, phase 1's and the teacher's samples, and
+ * STAGE0.negatives off-shortlist moves (open actions the intake did not take, picked by a seeded draw from the
+ * decision's seed), each played out on the rule line and scored on the first STAGE0.r0 teacher deals. The negatives run
+ * with no sink (their tallies and sample hooks are not counted), stage 0's tallies restored, and never join the pick.
+ */
+function teacherRecord(
+  state: GameState,
+  root: GameState,
+  side: SideCode,
+  ai: PlannerAI,
+  open: ScoredAction[],
+  candidates: ScoredAction[],
+  slots: ReadonlyMap<ScoredAction, string> | undefined,
+  lines: TeacherLineIn[],
+  best: { action: GameAction } | null,
+  decisionSeed: number,
+  capped: boolean,
+  deep: boolean,
+): TeacherDecision {
+  const meanOf = (l: ReplyLine | undefined) => (l && l.n ? { mean: l.sum / l.n, n: l.n } : null);
+  const out: TeacherLine[] = lines.map(({ candidate, x, end, bonus, one, outOfPick }) => ({
+    first: x.action,
+    line: x.line.map(l => l.action),
+    slot: slots?.get(candidate) ?? null,
+    negative: false,
+    end,
+    redeal: [...(x.redeal ?? [])],
+    bonus,
+    one: meanOf(one),
+    teacher: deep && x.reply?.n ? { mean: x.reply.sum / x.reply.n, n: x.reply.n, values: [...x.reply.values] } : null,
+    value: x.value,
+    pickable: !outOfPick,
+    picked: !!best && sameAction(best.action, x.action),
+  }));
+  const t = performance.now();
+  const held = new Set(candidates.map(c => JSON.stringify(c.action)));
+  const pool = open.filter(r => !held.has(JSON.stringify(r.action)));
+  const rng = createRng(decisionSeed ^ 0x7eac4e12);
+  const picks: ScoredAction[] = [];
+  while (picks.length < STAGE0.negatives && pool.length) picks.push(pool.splice(nextInt(rng, pool.length), 1)[0]);
+  const stats = { ...stage0Stats };
+  try {
+    unsunk(() => {
+      for (const c of picks) {
+        const line: Line = [];
+        const ends: Ends = {};
+        const played = playLine(root, side, c.action, ai, line, ends, 'rule');
+        const again = played && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
+        const r = played && !played.state.winner && ai.reply ? ai.reply(played.state, played.leaf, { range: { from: 0, count: STAGE0.r0 }, redeal: again, arm: true, held: ends.held }) : null;
+        out.push({
+          first: c.action,
+          line: line.map(l => l.action),
+          slot: null,
+          negative: true,
+          end: played?.state ?? null,
+          redeal: [...(again ?? [])],
+          bonus: played?.bonus ?? 0,
+          one: null,
+          teacher: r && r.values.length ? { mean: r.mean, n: r.values.length, values: r.values } : null,
+          value: NaN,
+          pickable: false,
+          picked: false,
+        });
+      }
+    });
+  } finally {
+    Object.assign(stage0Stats, stats);
+  }
+  return { root, turn: state.turnNumber, clicks: state.corp.clicks, decisionSeed, mult: STAGE0.mult, arm: STAGE0.arm, capped, deep, lines: out, negativeMs: performance.now() - t };
 }
 
 /**

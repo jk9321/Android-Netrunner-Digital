@@ -36,11 +36,16 @@ const env = process.env;
 const BASE = env.BASE ?? '';
 if (BASE !== 'self' && !/^[0-9a-f]{40}$/.test(BASE)) throw new Error('BASE=<full sha> or BASE=self is required');
 const ARMS = (env.ARMS ?? '').split(',').filter(Boolean).map(x => {
-  const [name, mult, arm, off = ''] = x.split(':');
-  if (!name || !Number.isInteger(Number(mult)) || Number(mult) < 1 || !arm) throw new Error(`ARMS: ${x} needs name:mult:arm[:planOff]`);
-  // An optional fourth field: the arm's own PLAN_OFF keys, '/'-separated (e.g. corpDebts.placementRules/+intakeEcon)
-  return { name, mult: Number(mult), arm, off: off.split('/').filter(Boolean).join(',') };
+  const [name, mult, arm, off = '', log = ''] = x.split(':');
+  if (!name || !Number.isInteger(Number(mult)) || Number(mult) < 1 || !arm) throw new Error(`ARMS: ${x} needs name:mult:arm[:planOff[:log]]`);
+  if (log && log !== 'log') throw new Error(`ARMS: ${x}: the fifth field is 'log' or empty`);
+  // An optional fourth field: the arm's own PLAN_OFF keys, '/'-separated (e.g. corpDebts.placementRules/+intakeEcon); a
+  // fifth, 'log': the teacher logger's hook installed on that arm's tree (branch ai-tree-teacher: the logger on/off gate)
+  return { name, mult: Number(mult), arm, off: off.split('/').filter(Boolean).join(','), log: log === 'log' };
 });
+// REF=<arm name>: each arm's picks are also compared with that arm's (movedRef), e.g. the logger arm against the same arm without it
+const REF = env.REF ?? '';
+if (REF && !ARMS.some(a => a.name === REF)) throw new Error(`REF=${REF} is not one of ARMS`);
 if (!ARMS.length) throw new Error('ARMS=name:mult:arm,... is required');
 const SIDES = new Set((env.SIDES ?? 'corp').split(','));
 const [shard, shards] = (env.SHARD ?? '0/1').split('/').map(Number);
@@ -76,12 +81,12 @@ type Side = 'corp' | 'runner';
 const newTally = () => ({
   corp: { n: 0, ms: 0 },
   runner: { n: 0, ms: 0 },
-  look: 0, capped: 0, work: 0, planMs: 0, samples: 0, replyMs: 0, lines: 0,
+  look: 0, capped: 0, work: 0, planMs: 0, samples: 0, replyMs: 0, lines: 0, logged: 0, logLines: 0, negMs: 0,
   s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
 
-async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }, planOff = '') {
+async function load(name: string, sha: string | null, stage0?: { mult: number; arm: string }, planOff = '', log = false) {
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -117,6 +122,14 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
   sink.onCandidates = (side: Side, values: number[]) => {
     if (side === 'corp') tree.tally.lines += values.length;
   };
+  if (log) {
+    if (!rr.teacherArm) throw new Error(`${name}: this tree has no teacher logger (runnerReply.ts teacherArm)`);
+    sink.onTeacherDecision = (row: any) => {
+      tree.tally.logged++;
+      tree.tally.logLines += row.lines.length;
+      tree.tally.negMs += row.negativeMs;
+    };
+  }
   tree.clear = () => {
     hv.clearHandCaches();
     ev.clearDamageThreats();
@@ -164,6 +177,8 @@ type Deal = { seed: number; c: any; r: any };
 function play(base: Tree, arms: Tree[], d: Deal) {
   for (const t of [base, ...arms]) t.clear();
   const moved: Record<string, { corp: number; runner: number }> = Object.fromEntries(arms.map(a => [a.name, { corp: 0, runner: 0 }]));
+  const movedRef: Record<string, { corp: number; runner: number }> = Object.fromEntries(arms.map(a => [a.name, { corp: 0, runner: 0 }]));
+  const refAt = arms.findIndex(a => a.name === REF);
   const movedList: unknown[] = [];
   let step = 0;
   let asks = 0;
@@ -197,6 +212,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
         base.tally[side].ms += performance.now() - t0;
         const picks = first ?? shadows();
         const mineKey = JSON.stringify(mine ?? null);
+        if (refAt >= 0) picks.forEach((p, i) => p !== picks[refAt] && movedRef[arms[i].name][side]++);
         picks.forEach((p, i) => {
           if (p === mineKey) return;
           moved[arms[i].name][side]++;
@@ -211,7 +227,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
     for (const t of [base, ...arms]) t.close();
     const s = g.state;
     const tallies = Object.fromEntries([base, ...arms].map(t => [t.name, { ...t.tally, corp: { n: t.tally.corp.n, ms: r1(t.tally.corp.ms) }, runner: { n: t.tally.runner.n, ms: r1(t.tally.runner.ms) }, planMs: r1(t.tally.planMs), replyMs: r1(t.tally.replyMs) }]));
-    out({ kind, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: step, T: s.turnNumber, winner: s.winner ?? null, error, cut, wall: r1(wall), trees: tallies, moved, movedList });
+    out({ kind, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: step, T: s.turnNumber, winner: s.winner ?? null, error, cut, wall: r1(wall), trees: tallies, moved, ...(refAt >= 0 && { movedRef, ref: REF }), movedList });
   };
   const agents = { corp: wrap(base.ai.createAgent('corp', 'normal'), 'corp'), runner: wrap(base.ai.createAgent('runner', 'normal'), 'runner') };
   const g = new base.po.GameRunner(base.core.createInitialGameState(base.decks.deckGameSetup(d.seed, d.c, d.r)), agents);
@@ -236,7 +252,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
 async function main() {
   const base = await load('base', BASE === 'self' ? null : BASE, BASE === 'self' ? { mult: 1, arm: 'S' } : undefined);
   const arms: Tree[] = [];
-  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }, a.off));
+  for (const a of ARMS) arms.push(await load(a.name, null, { mult: a.mult, arm: a.arm }, a.off, a.log));
   const decks: any[] = POOL === 'std' ? base.pool.STANDARD_POOL_DECKS : (await import('../nsg-sample-decks')).ALL_DECKS;
   const corps = decks.filter(x => x.side === 'corp');
   const runners = decks.filter(x => x.side === 'runner');
