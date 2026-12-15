@@ -357,6 +357,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Flood the Market
   // "Place 1 advancement counter on that card for each remote server that has a card in its root and is protected by ice."
   '36053': {
+    placesOn: 'advanceable',
     synergy: { gives: { advance: 2 } },
     placesCounters: state => Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length > 0 && s.ice.length > 0).length,
   },
@@ -364,6 +365,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36054': { synergy: {} },
   // Hype Machine
   '36055': {
+    placesOn: 'advanceable',
     // Hype Machine: trash, 1 in its root
     placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
