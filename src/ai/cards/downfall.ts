@@ -1,5 +1,6 @@
 import { cardDef, type CardInstance, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
+import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, ranSuccessfully } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
@@ -311,6 +312,9 @@ export const DOWNFALL: Record<string, CardAI> = {
   // successful run on it
   '26048': {
     synergy: { gives: { econ: 1.5 }, when: ['successfulRun'] },
+    // On the Corp's turn the Runner's coming turn can still deny it: not sure, but the Runner's to give (its most). On the
+    // Runner's turn its successful runs so far decide it.
+    turnIncome: { credits: (state, card, most) => (state.activePlayer === 'corp' ? (most ? 3 : 0) : ranSuccessfully(state, serverOf(state, card)?.id ?? '') ? 0 : 3) },
     value: { keep: 2.5, econ: 2.5 },
     corp: (state, _code, { cost, risk }) => {
       const keep = Math.max(0.3, perTurn(state, 3 * (1 - PACE.remoteShare * PACE.runs * PACE.success), risk) - cost);

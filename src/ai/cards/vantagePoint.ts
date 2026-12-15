@@ -379,6 +379,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Luana Campos
   '36057': {
     synergy: { gives: { econ: 1.5, draw: 1 } },
+    turnIncome: { credits: state => ((state.corp.badPublicity ?? 0) > 0 ? 3 : 0), may: true }, // for a bad publicity hosted
     value: { keep: 3, econ: 2 }, // 3 credits and a card for each bad publicity it hosts
     // Each bad publicity hosted is 3 credits and a card, taken back if it is trashed
     corp: (state, _code, { cost, card, risk }) => {

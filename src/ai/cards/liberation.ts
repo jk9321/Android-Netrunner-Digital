@@ -776,6 +776,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Charlotte Caçador
   '34107': {
     synergy: { gives: { econ: 1.5, draw: 0.5 }, wants: { advance: 1 } },
+    turnIncome: { credits: (_state, card) => (card.advancementCounters > 0 ? 4 : 0), may: true }, // for a hosted counter
     value: { keep: 2, econ: 1.5, draws: 1 },
     // Each advancement counter is 4 credits and a card at the start of a turn
     corp: (_state, _code, { cost, card }) => {
@@ -787,6 +788,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34108': {
     chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
+    turnIncome: { credits: state => (state.corp.hq.length > 0 ? 2 : 0), may: true }, // its first mode, for a card from HQ
     value: { keep: 2, econ: 1.5, draws: 0.5 },
     // A card swapped for 2 credits and a fresh draw each turn
     corp: (state, _code, { cost, risk }) => {

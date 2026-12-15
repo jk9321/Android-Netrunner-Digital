@@ -366,9 +366,11 @@ export interface CardAI {
   chainUse?: true;
   /** Card that pays its owner credits when its turn begins (a rezzed Corp card, an installed Runner card): the credits,
    * and whether they are taken from the credits hosted on it (a campaign, Smartware Distributor: no more than it holds).
-   * Counted scoring reads it as the Corp's next-turn income (countedScore.ts knownIncome) and as the Runner's turn-start
-   * money (runnerBudget). */
-  turnIncome?: { credits: number; hosted?: true };
+   * Counted scoring reads it as the Corp's next-turn income (nextTurnMoney.ts knownIncome) and as the Runner's turn-start
+   * money (runnerEarnings). `credits` may be read off public state (hosted counters, the Runner's runs, HQ's size, bad
+   * publicity; RULE-HIDDEN-INFO): 0 when its condition fails; `most` is set on a read of the most the owner can have
+   * (knownIncome 'most'). `may`: the owner may decline it (rules 9.2.8e, 9.6.9), so only that read counts it. */
+  turnIncome?: { credits: number | ((state: GameState, card: CardInstance, most: boolean) => number); hosted?: true; may?: true };
   /** What it does at the points of the Runner's turn the hold count walks (HoldFacts). */
   holdFacts?: HoldFacts;
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */

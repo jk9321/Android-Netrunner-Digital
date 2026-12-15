@@ -53,3 +53,24 @@ describe('card-entry marks for the scoring bound and the two-turn line', () => {
     expect(Object.keys(UNMARKED).filter(code => CARDS[code]?.clicksGiven !== undefined || CARDS[code]?.placesCounters)).toEqual([]);
   });
 });
+
+/**
+ * Every Corp card whose "when your turn begins" text gains or takes credits carries turnIncome (read by knownIncome, the
+ * Corp's next-turn money in the Runner's damage clock and the Corp's own lines), or is listed with why it hasn't.
+ */
+const NO_TURN_INCOME: Record<string, string> = {
+  '34050': 'Balanced Coverage: a chance (the top card of R&D must have the named type), not money the Corp can count on',
+};
+
+describe('turn-begin income marks', () => {
+  it('every Corp card that gains or takes credits as its turn begins has turnIncome or is listed with a reason', () => {
+    const missing = corp
+      .filter(c => /when your turn begins[^]*?\b(gain|take)\b[^.]*?\[credit\]/i.test(c.text ?? '') && !CARDS[c.code]?.turnIncome && !NO_TURN_INCOME[c.code])
+      .map(c => `${c.code} ${c.title}`);
+    expect(missing).toEqual([]);
+  });
+
+  it('lists no card as without turnIncome that has it', () => {
+    expect(Object.keys(NO_TURN_INCOME).filter(code => CARDS[code]?.turnIncome)).toEqual([]);
+  });
+});
