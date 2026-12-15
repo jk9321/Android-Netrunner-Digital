@@ -373,6 +373,16 @@ export interface CardAI {
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
    * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
   breachAccess?: { server: string; counter: CounterType; most?: number };
+  /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
+   * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
+   * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,
+   * runs.ts abilityBreachWorth). */
+  abilityBreach?: { server: string; ability: number; counter: CounterType };
+  /** Runner rig card that, on a successful run on `server`, may spend a hosted counter to look at and arrange the top `seen`
+   * cards instead of breaching (Cataloguer, R&D, 4). With its own abilityBreach on that server still payable after (a
+   * counter and a click left), the line is the best of the `seen` cards accessed by that breach: runs.ts arrangeLineWorth,
+   * read by the walk's breach end and the arrange prompt's answer alike. */
+  arrangeInstead?: { server: string; seen: number; counter: CounterType };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp
    * over-advances it: corpAI overAdvance; counted scoring leaves it to the Corp at its requirement: winNow.ts,
    * countedScore.ts). */
