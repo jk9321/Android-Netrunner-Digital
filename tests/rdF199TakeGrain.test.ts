@@ -15,7 +15,7 @@
  * savedHq -3.08 to -3.76, savedRemote2 -1.73 to -2.63, A1, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
  * Learned round 2 (pin-gate triage V): every board's worth recorded again under the Runner's round 2 table (savedHq -3.76 to
  * -3.07, savedRemote2 -2.63 to -1.72, A1 -5.54 to -7.5, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
- * The damage clock on the Corp's hand chance: D1 -8.544 to -8.922; every other board, line, end and end-board count as before.
+ * The damage clock on the Corp's hand chance: D1 -8.544 to -8.282; every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -124,10 +124,8 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
       advanced(st);
       st.corp.credits = 10;
       // Re-counted run pace: at the red team's 5 credits the Runner makes no run on this board (either table),
-      // so the Corp's rez is never asked; at 8 credits it runs, and the Corp's answers are the ones recorded below. With the
-      // damage clock reading the Corp's hand chance the shipped-table Runner holds back at 8, so the board has 10 (the
-      // answers below are the base's at 10 too)
-      st.runner.credits = 10;
+      // so the Corp's rez is never asked; at 8 credits it runs, and the Corp's answers are the ones recorded below
+      st.runner.credits = 8;
       const sv = st.corp.servers['remote-9'];
       sv.ice[1].isRezzed = false;
       sv.ice[1].runnerKnows = false;
