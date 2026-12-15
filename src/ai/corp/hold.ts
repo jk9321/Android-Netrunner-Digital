@@ -907,8 +907,6 @@ interface TurnAnswer {
   holds: boolean;
   set: number;
   need: number;
-  /** The memos of the answer's walks, kept for the run sequence (sequenceTo) until it is walked to its end. */
-  memos?: WalkMemos;
   /** The walk work the answer cost (charged back when asked again: walk/traversal.ts walkWork). */
   work: WalkWork;
   /** The run sequence as far as it has been walked (sequenceTo), each step's verdict and walk work kept. */
@@ -998,18 +996,22 @@ function searchTurn(q: TurnQuestion): Omit<TurnAnswer, 'work'> {
     if (need > q.budget && !needAtMost(q, target, q.budget, memos, true)) return { holds: true, set: k, need };
     if (need > most) [most, mostSet] = [need, k];
   }
-  return { holds: false, set: mostSet < 0 ? q.sets.findIndex(x => x.mask === 0) : mostSet, need: most === -Infinity ? 0 : most, memos };
+  // The walks' memos end with the search: an answer kept for the decision holds values only (kept memos would hold every
+  // question's nodes, all of its sets, until the decision ends; the run sequence walks its own)
+  return { holds: false, set: mostSet < 0 ? q.sets.findIndex(x => x.mask === 0) : mostSet, need: most === -Infinity ? 0 : most };
 }
 
 /**
  * `entries` from the run sequence: the most runs on the server one turn gets in on, against the set that asks the most,
  * failed runs between them allowed (the turn decides `entries`; each check through the gate). Walked no further than
- * `limit` runs (entriesUpTo), and resumed from there by a later read: the steps walked are kept on the answer.
+ * `limit` runs (entriesUpTo), and resumed from there by a later read: the steps walked (verdicts and work) are kept on
+ * the answer, the walks' memos only for this read's steps.
  */
 function sequenceTo(q: TurnQuestion, a: TurnAnswer, limit: number): number {
   const target = setTarget(q, a.set);
   const steps = (a.steps ??= []);
   // One run gets in (the set that asks the most does not hold); each further run is walked with the nodes shared
+  let memos: WalkMemos | undefined;
   let k = q.maxClicks > 0 ? 1 : 0;
   for (let i = 0; k < q.maxClicks && k < limit; i++, k++) {
     let step = steps[i];
@@ -1017,13 +1019,11 @@ function sequenceTo(q: TurnQuestion, a: TurnAnswer, limit: number): number {
     if (step) chargeWork(step.work);
     else {
       const from = workMark();
-      const passed = passes(q, Array(k + 1).fill(target), q.budget, (a.memos ??= walkMemos()));
+      const passed = passes(q, Array(k + 1).fill(target), q.budget, (memos ??= walkMemos()));
       steps.push((step = { passed, work: workSince(from) }));
     }
     if (!step.passed) break;
   }
-  // Walked to its end: the memos are not asked again
-  if (k >= q.maxClicks || (steps.length > 0 && !steps[steps.length - 1].passed)) a.memos = undefined;
   return k;
 }
 
@@ -1211,14 +1211,14 @@ export const orders = (ids: string[]): string[][] => (ids.length <= 1 ? [ids] : 
  * answer is keyed by the common part and the parts it runs, so the questions a decision asks (the staked servers of
  * each board it looks at, with or without a line's agenda) share what they have in common. A set's answer (some order
  * reaches it) is keyed by the common part and its parts. The walks' memos are shared by the orders of one question and
- * set (their node keys name servers, which a question fixes; the set fixes what a node reads besides its key).
+ * set while the set is answered (their node keys name servers, which a question fixes; the set fixes what a node reads
+ * besides its key), and are not kept: the set's answer is, so they are never asked again.
  */
 interface ReachCache {
   ids: Map<string, number>;
   /** Each answer with the walk work it cost (charged back on a hit, walk/traversal.ts walkWork). */
   orders: Map<string, { r: boolean; work: WalkWork }>;
   sets: Map<string, { a: boolean; work: WalkWork }>;
-  memos: Map<string, WalkMemos>;
 }
 const reachAnswers = new WeakMap<object, ReachCache>();
 
@@ -1235,7 +1235,7 @@ function reachSetsOf(q: ReachQuestion): (set: string[]) => boolean {
   const anchor = pricing().anchor;
   let c = anchor ? reachAnswers.get(anchor) : undefined;
   if (!c) {
-    c = { ids: new Map(), orders: new Map(), sets: new Map(), memos: new Map() };
+    c = { ids: new Map(), orders: new Map(), sets: new Map() };
     if (anchor) reachAnswers.set(anchor, c);
   }
   const cache = c;
@@ -1264,7 +1264,6 @@ function reachSetsOf(q: ReachQuestion): (set: string[]) => boolean {
       types: Object.entries(q.board.types).filter(([k]) => own(k)),
     });
   }
-  const servers = `${common}|${Object.keys(q.targets).map(id => `${id}=${part[id]}`)}`;
   return set => {
     if (!set.length) return true;
     const sk = `${common}|${set.map(id => part[id]).sort((a, b) => a - b)}`;
@@ -1276,9 +1275,7 @@ function reachSetsOf(q: ReachQuestion): (set: string[]) => boolean {
     const from = workMark();
     // One board and one memo for the set's orders: the lenders and the walk's options read the set, not its order
     const input = setInput(q, set);
-    const mk = `${servers}|${[...set].sort()}`;
-    let memo = cache.memos.get(mk);
-    if (!memo) cache.memos.set(mk, (memo = walkMemos()));
+    const memo = walkMemos();
     const a = orders(set).some(order => {
       const k = `${common}|${order.map(id => part[id])}`;
       const had = cache.orders.get(k);
