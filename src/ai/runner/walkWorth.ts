@@ -37,7 +37,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { asRezzed, bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { arrangeLineWorth, asRezzed, bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -375,6 +375,13 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
+      // A rig card's arrange instead of the breach, then its click breach of the card put on top (runs.ts arrangeLineWorth),
+      // where it beats the breach: the same comparison the arrange prompt's answer makes (runs.ts accessAnswer)
+      const arranged = arrangeLineWorth(board, id, e.clicks);
+      if (arranged !== undefined && arranged > breach) {
+        breach = arranged;
+        win = 0;
+      }
     }
     breach += successRiders(state, options);
     if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win });
