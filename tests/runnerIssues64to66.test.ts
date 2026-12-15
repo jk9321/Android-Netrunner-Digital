@@ -346,7 +346,7 @@ describe('issue #66b: the card left in remote-3 after the agenda was scored can 
     const s = boardAtRun('issue-66', 16).state;
     const server = s.corp.servers[REMOTE_3];
     expect(runnerRootKinds(s, server.root[0])?.kinds).toEqual(['upgrade']);
-    expect(remoteAgendaOdds(s, server, server.root[0], 1 / 3)).toBe(0);
+    expect(remoteAgendaOdds(s, server, server.root[0])).toBe(0);
   });
   it('#66b T16: the Runner\'s first run is not into remote-3 for an agenda it cannot hold', { timeout: 60_000 }, () => {
     const { state, runner } = boardAtRun('issue-66', 16);

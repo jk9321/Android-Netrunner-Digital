@@ -165,7 +165,12 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // here (found-list row 44) and plays with its planner off (row 36), and the count says the third ice does not hold HQ
   // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the re-counted run pace
   // (HQ 37% of runs, 1.33 runs a turn): the Corp now lays the ice
-  it('Stage C, bug report #4: with the look-ahead HQ gets its third ice', { timeout: 240_000 }, () => {
+  // Corp coordinator ruling (2026-12-15, counted on R-325a + R-328 + R-329): with iceBump gone the Normal Corp moves Send
+  // a Message out of HQ into remote-1 (look-ahead -35.336 vs Palisade on HQ -35.457, margin 0.121; Hard: Palisade on HQ,
+  // HQ at 3 ice). Both are accepted: through the engine (12 rng seeds, the Corp then plays its turn, the Runner forced to
+  // run), remote-1 (Ansel 1.0, Diviner, then Palisade) is passed 0 of 12, HQ with Palisade's third ice stolen from 0 of 12;
+  // the reply Runner's walk does not reach remote-1 (jacks out, line -3.13) with its match-point win term present (0.125).
+  it('Stage C, bug report #4: with the look-ahead HQ gets its third ice, or Send a Message goes behind remote-1', { timeout: 240_000 }, () => {
     let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-4-turn13.json', import.meta.url), 'utf8'));
     {
       const corp = createAgent('corp', 'normal');
@@ -175,7 +180,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
         if (a.type === 'END_TURN') break;
       }
     }
-    expect(s.corp.servers.hq.ice.length).toBeGreaterThanOrEqual(3);
+    if (!s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069')) expect(s.corp.servers.hq.ice.length).toBeGreaterThanOrEqual(3);
   });
 
   // Humanoid Resources under the new core (brokeCorp.test.ts; c0-rulings 15:50Z (5)): rezToUse asks for its ability to be

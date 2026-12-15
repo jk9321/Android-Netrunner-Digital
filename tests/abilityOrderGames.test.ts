@@ -50,10 +50,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // hqAgendasExposure): 8103 no longer asks; 8100-8112 scanned: 8105 and 8109 ask it, 8105 the shorter game (185 moves). Merged with support build 2 and F268: 8100-8117
   // scanned again, 8105 and 8109 still ask it, 8105 the shorter game (136 moves). The Runner reading ice in front of an
   // asset (evaluate.ts rootPlace, plan.rezPlacement.runnerPlace): 8105 no longer asks; 8100-8117 scanned: 8101, 8103,
-  // 8109, 8115 and 8116 ask it (each the same game without it), 8103 the shortest game (247 moves)
-  it('seed 8103, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8103, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8103, 'core-fashion-lab', 'core-dashing-mad', false);
+  // 8109, 8115 and 8116 ask it (each the same game without it), 8103 the shortest game (247 moves). No ice bump (R-325) with
+  // R-328/R-329, on that merge: 8103 no longer asks; 8100-8117 scanned (8109 not finished): 8105, 8108 and 8115 ask it, 8115
+  // the shortest game (117 moves)
+  it('seed 8115, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8115, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8115, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

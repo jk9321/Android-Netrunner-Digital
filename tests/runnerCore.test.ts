@@ -537,7 +537,8 @@ const RECORDED: Record<string, unknown> = {
   // Build 1 support slot (plan.supportSlot), on the re-counted odds: one more Corp candidate played out, so one more reply Runner (instances 14 -> 15, frozen 307 -> 329); the answer is the same
   // plan.supportPickable: the support slot's line gets the top 3's extra samples (3 more reply Runners, frozen 329 -> 379); the answer is the same
   // F268 (an upgrade's slot reads its server's runs, effectValues.ts rootSlot): the same answer; 3 fewer reply Runners (instances 18 -> 15, frozen 379 -> 314)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":314,"byRole":{"reply.plannerOff":{"instances":15,"remember":182,"rank":75,"start":75,"played":75}}},
+  // No ice bump (R-325), on F268: the reply Runners' iced remote runs priced at the pool's share, 3 fewer remembers (frozen 314 -> 311, remember 182 -> 179); the same answer, the same instances
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":311,"byRole":{"reply.plannerOff":{"instances":15,"remember":179,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too

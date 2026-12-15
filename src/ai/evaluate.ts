@@ -12,7 +12,7 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
+import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -215,7 +215,7 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
 
 // valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads the run model's agenda
 // odds for a facedown root card through this port, its trap input at the no-memory value
-setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card, card.advancementCounters > 0 ? trapOdds(state) : 0));
+setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card));
 
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
