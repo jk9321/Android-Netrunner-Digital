@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
-import { corpPointScale, freezeAsked, guardLoop, logValue, memo, pointGain, pointValue, progress } from './valueModel';
+import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
 import { PACE } from './effectValues';
 import { archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -157,15 +157,13 @@ function protectsIn(state: GameState, server: ServerState, extra?: CardInstance)
 
 /** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
 export function serverStake(state: GameState, server: ServerState): number {
-  const scale = corpPointScale();
-  const swing = (points: number) => pointValue(progress(state, 'corp') + points, scale) - pointValue(progress(state, 'corp'), scale) + pointGain(progress(state, 'runner'), points);
   const turns = turnsLeft(state);
   if (server.id === 'hq' || server.id === 'rd') {
-    // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at, on the runs the Runner
-    // makes there over the turns left (PACE); HQ as it is on the next run, the deck's average after
-    const { hqNow, density } = centralAccess(state);
+    // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at (the Runner's points), on the
+    // runs the Runner makes there over the turns left (PACE); HQ as it is on the next turn's runs (hqRunStake), the deck's average after
+    const { density } = centralAccess(state, 'runner');
     const runs = PACE.runs * (server.id === 'hq' ? PACE.hqShare : PACE.rdShare);
-    return server.id === 'hq' ? runs * (hqNow + density * Math.max(0, turns - 1)) : runs * density * turns;
+    return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
@@ -173,7 +171,7 @@ export function serverStake(state: GameState, server: ServerState): number {
   let stake = 0;
   for (const card of server.root) {
     const def = cardDef(card);
-    if (def.type_code === 'agenda') stake += swing(def.agenda_points ?? 1);
+    if (def.type_code === 'agenda') stake += stolenAgendaCost(state, def.agenda_points ?? 1, 'swing');
     // An asset or upgrade at its listed keep worth, not its priced worth: that reads the server's ice (Manegarm
     // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
@@ -191,8 +189,16 @@ function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
-  const scale = corpPointScale();
-  return P(K.icePlanned) * (pointValue(progress(state, 'corp') + points, scale) - pointValue(progress(state, 'corp'), scale) + pointGain(progress(state, 'runner'), points));
+  return P(K.icePlanned) * stolenAgendaCost(state, points, 'swing');
+}
+
+/**
+ * What HQ as it is stakes on one Runner turn's runs there, as the Corp sees it: PACE's runs a turn on HQ, one access each
+ * (rule 7.3.5a), at centralAccess's one HQ access priced by `price` (the cards the Corp drew in a look-ahead at R&D's
+ * density). One statement for serverStake's next turn on HQ ('runner') and the leaf's HQ exposure (evaluate.ts, 'swing').
+ */
+export function hqRunStake(state: GameState, price: StealPrice): number {
+  return PACE.runs * PACE.hqShare * centralAccess(state, price).hqNow;
 }
 
 /*

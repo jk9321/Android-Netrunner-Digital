@@ -32,7 +32,7 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { coreDamageWorth, damageWorth, runnerEffect } from '../effectValues';
+import { coreDamageWorth, damageWorth, flatlineOdds, lifeGrip, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
@@ -140,20 +140,39 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
  * The asked board as the end board's prices read it once the line is played (one copy per board, on its memo).
  * The draw-back (5.2.7c: a click draws a card) reads the clicks the line leaves, at most one a card the stack holds;
  * a counter kept is priced without this encounter's and run's boosts, which expire with them (3.9.5b and c, 10.3.1b:
- * else Botulus's counter reads the breaker as boosted).
+ * else Botulus's counter reads the breaker as boosted). A line that lands on `landed` carries its successful run in
+ * runsThisTurn, as the end board's record does (read.ts), so the Corp's "successful run during their last turn" cards
+ * (ranSuccessfully) read open on its prices and closed on a line that doesn't land.
  */
-function drawBackBoard(state: GameState, clicks: number): GameState {
+function drawBackBoard(state: GameState, clicks: number, landed?: string): GameState {
   const at = Math.max(0, Math.min(clicks, state.runner.stack.length)) + (state.activeRun ? 0 : 1);
-  return at === state.runner.clicks ? state : memo(state, `walkDrawBack:${at}`, () => ({ ...state, runner: { ...state.runner, clicks: at } }));
+  const record = landed !== undefined && !state.runsThisTurn.some(r => r.successful);
+  if (at === state.runner.clicks && !record) return state;
+  return memo(state, `walkDrawBack:${at}${record ? `|${landed}` : ''}`, () => ({
+    ...state,
+    ...(record ? { runsThisTurn: [...(state.activeRun ? state.runsThisTurn.slice(0, -1) : state.runsThisTurn), { server: landed, successful: true }] } : {}),
+    runner: { ...state.runner, clicks: at },
+  }));
 }
 /**
  * The walk's damage mark, the one owner of a grip card lost to damage or by chance in the run under way:
  * `cards` lost on the line and `lost` before it (prompts.ts walkDamage; still counted in the grip the damage lands on),
  * drawn back with the clicks the line leaves (`clicks`, drawBackBoard).
  */
-export function damageMark(state: GameState, cards: number, clicks: number, lost = 0): number {
+export function damageMark(state: GameState, cards: number, clicks: number, lost = 0, landed?: string): number {
   const n = cards + lost;
-  return n > 0 ? damageWorth(drawBackBoard(state, clicks), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
+  return n > 0 ? damageWorth(drawBackBoard(state, clicks, landed), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
+}
+/**
+ * The clock's step (registry V18, flatlineOdds) from a line that lands opening the Corp's "successful run during their
+ * last turn" cards (ranSuccessfully: Measured Response, Complete Image) for its next turn, at the line's start grip
+ * and credits: the landed end board less the same board shut. 0 when a run already landed this turn or the line
+ * doesn't land. The line's spend and damage are read on the landed board (drawBackBoard), so the three steps add up.
+ */
+export function openedStep(state: GameState, clicks: number, landed?: string): number {
+  if (landed === undefined || state.runsThisTurn.some(r => r.successful)) return 0;
+  const odds = (b: GameState) => flatlineOdds(b, lifeGrip(b, b.runner.grip.length, false), false);
+  return flatlineWorth(state) * Math.max(0, odds(drawBackBoard(state, clicks, landed)) - odds(drawBackBoard(state, clicks)));
 }
 /** The question's card-credit payers (cardCredits.ts runPayers), once per board. */
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
@@ -366,12 +385,14 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
   // ice's guessed credits, in one call. R-146: the hosted and stealth credits the line spent are not on
   // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
+  // A line that lands made a successful run (6.9.5a): the server its record names, as the end board's (read.ts)
+  const landed = e.kind === 'breach' ? e.dest ?? q.server : undefined;
   const spent = pool0 - e.pool + outside.credits;
   // The spend at the end's grip and clicks left (drawBackBoard, as damageMark reads them): the clock's credit step
-  const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
+  const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks, landed), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
-  const damage = damageMark(state, cards, e.clicks, lost) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
+  const damage = damageMark(state, cards, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
   const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
   let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs);
   for (let i = 0; i < rig.length; i++) {

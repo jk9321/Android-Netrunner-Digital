@@ -515,6 +515,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       );
       let runnerTurn = false;
       const naked = nakedAgendaRemotes(gr.state);
+      const hqAgenda = gr.state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
       const nakedAgendas = naked.flatMap(id => gr.state.corp.servers[id].root.filter(c => cardDef(c).type_code === 'agenda').map(c => c.instanceId));
       const ran = new Set<string>();
       try {
@@ -539,6 +540,9 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       if (stopped) break;
       tally('reply', 'nakedAgendaTurns', naked.length);
       tally('reply', 'nakedAgendaRuns', naked.filter(id => ran.has(id)).length);
+      // Reply turns that began with an agenda in HQ, and how many ran HQ (the HQ-exposure count's reading of the sampled Runner)
+      tally('reply', 'hqAgendaTurns', hqAgenda ? 1 : 0);
+      tally('reply', 'hqAgendaRuns', hqAgenda && ran.has('hq') ? 1 : 0);
       // Only agendas in remotes the Runner didn't run: one it ran and was stopped from (The Red Room, LEO) survived the run
       const unrun = naked.filter(id => !ran.has(id)).flatMap(id => gr.state.corp.servers[id]?.root.map(c => c.instanceId) ?? []);
       // A game end in this sample is one deal of hidden cards, a chance, not a certainty:

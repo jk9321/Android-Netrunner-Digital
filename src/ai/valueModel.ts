@@ -278,6 +278,19 @@ export function pointGain(score: number, points: number): number {
   return base + (points - whole) * (pointValue(score + whole + 1) - pointValue(score + whole));
 }
 
+/**
+ * What a stolen agenda of `points` costs the Corp, by the convention a caller names (`StealPrice`, registry "Agenda odds"):
+ * 'runner', the Runner's gain on the clock; 'swing', the Corp's lost gain (its own point scale) plus the Runner's, never
+ * below 0. The leaf's pricers differ here today (installed agendas charge the Corp's half only); the registry row lists them.
+ */
+export type StealPrice = 'runner' | 'swing';
+export function stolenAgendaCost(state: GameState, points: number, price: StealPrice): number {
+  const runner = pointGain(progress(state, 'runner'), points);
+  if (price === 'runner') return runner;
+  const scale = corpPointScale();
+  return Math.max(0, pointValue(progress(state, 'corp') + points, scale) - pointValue(progress(state, 'corp'), scale) + runner);
+}
+
 /** Worth of a flatline (the whole game, the Corp's points still to come and the Runner's lost). Owner of a game end (registry). */
 export function flatlineWorth(state: GameState): number {
   return logValue('gameEnd', 'flatlineWorth', state, pointValue(7) - pointValue(progress(state, 'corp')) + pointValue(progress(state, 'runner')));

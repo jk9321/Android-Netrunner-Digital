@@ -154,6 +154,8 @@ Thread economy (Jeff 2026-11-17, on trial, to save tokens). (1) One job per thre
 ### RULE-ONE-OWNER: One owner per quantity
 One owner per quantity (Jeff 2026-11-13, after the audit found rez money priced about seven ways): every quantity the AI prices or counts (rez money, what holds a server, agenda odds, a game end, a card in hand, ...) has ONE owning function, listed in `docs/ai-priced-quantities.md` with its known duplicates. A branch may not add a second computation of a listed quantity: read the owner, or change the owner. A new rule names in its spec which listed quantities it reads; a new quantity gets a row in the same branch. The duplicate counts in that file may only go down; the review checks the file against the diff, and every audit recounts it.
 
+Added 2026-12-14 (Jeff 23:46Z, tracker F272, after the valuation inventory found risk and odds priced 2 to 6 ways in concepts no stage had listed): every brief and step 0 carries an "Existing owner" line (the registry row or "none", plus the grep run and its hits) before it names any new function, and review rejects one without it; `tests/pricerRegistry.test.ts` fails on a src/ai function that reads a learned or measured number and is not named in the registry or the code map.
+
 ## RULE-ONE-TRACKER (was in `docs/ai-process.md`; live in `docs/ai/core.md`)
 
 ### RULE-ONE-TRACKER: One AI tracker
@@ -318,3 +320,7 @@ Jeff 2026-12-14 18:18Z, after an hour of overstated claims (a ranking by copy co
 ## RULE-ADVERSARIAL, level-up deferral (live in `docs/ai/review.md`)
 
 Jeff 2026-12-14 21:04-21:05Z: we are at the level-ups, so "park for a later level-up" is gone; the only deferral is to a named later net stage that fixes the card by itself, with a check planned when it lands. After the net stages everything is a fix. Replaces the same day's 13:5xZ wording ("parked for a later level-up only if that level-up fixes it by itself").
+
+## RULE-BAR-BEFORE-BATCH, ladder confirmation (live in `docs/ai/batches.md`)
+
+Jeff 2026-12-14 21:43Z, from Gemini's review of the stage 0 stock-take: a 10-arm ladder read at mean - 2 SE > 0 picks a lucky arm about 1 time in 5 (1 - 0.977^10, independent arms), so the stage 0 practice (DP16 screened on games 0-9, confirmed on games 10-19) becomes standing: the best arm of a ladder is confirmed on fresh deals before it counts.

@@ -57,6 +57,8 @@ write down what you checked even if it was clean.
   Runner slide income four ways. A second copy is a finding even if both are correct today; name both
   locations and say which should win. For AI work, check `docs/ai-priced-quantities.md` against the diff
   (`RULE-ONE-OWNER`): no second computation of a listed quantity, a new quantity has its row.
+  Reviewing a brief or step 0: it must carry the "Existing owner" line (`RULE-ONE-OWNER`); missing is
+  "Changes needed". Re-run its grep yourself and check the registry's concept rows (C1-C7) too.
 - **Seam readers** (`RULE-SEAM-READERS`). If the change adds or changes an invariant, fact, field meaning or cache
   key: the spec lists every existing reader of the old form across `src/`. Re-run the search yourself; a reader
   the list missed, or one marked "update" that the diff does not touch, is a Must fix unless it is marked "leave"

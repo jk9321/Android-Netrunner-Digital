@@ -1,7 +1,7 @@
 import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, rootRunShare } from '../effectValues';
+import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -270,7 +270,11 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Saisentan: 1 more net damage for each trashed card of the type the Corp chooses (runFacts.damageByGripType)
   '26044': { synergy: { gives: { ice: 1, damage: 1.5 } }, runFacts: { damageByGripType: true } },
   // Complete Image: a card named and 1 net damage, repeated while the named card is hit (after a successful run)
-  '26045': { synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] } },
+  '26045': {
+    synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] },
+    // Its own-turn hit: the 1 net damage sure to land, playable only with the Runner on 3+ points after a successful run
+    corpTurnDamage: state => (state.runner.score >= 3 && ranSuccessfully(state) ? 1 : 0),
+  },
   // Letheia Nisei: a psi game as the Runner first approaches its server each run; bids that differ may trash it to send the
   // Runner back to the outermost position (not walked: the hand-off's follow-up)
   '26046': {

@@ -1,6 +1,6 @@
 import { CardInstance, GameState, cardDef } from '../core';
 import { unseenInHand, unseenKey } from './handValues';
-import { memo, pointGain, progress } from './valueModel';
+import { StealPrice, memo, stolenAgendaCost } from './valueModel';
 
 /**
  * What is left of the Corp's threat model. The Corp prices a run as the entry stealRun times the pass odds for a remote (effectValues stealOdds), PACE shares for HQ and R&D
@@ -16,15 +16,16 @@ export function turnSeed(state: GameState): number {
 }
 
 /**
- * One access to HQ as it is and to a card the Corp can't place (R&D, or a card drawn in a look-ahead), in the Runner's
- * points on the clock: the agendas over the cards (serverStake's pool: the Corp knows what R&D holds but
- * not its order, and nothing about a card it drew in a look-ahead).
+ * One access to HQ as it is and to a card the Corp can't place (R&D, or a card drawn in a look-ahead), each stolen agenda
+ * priced by `price` (valueModel stolenAgendaCost: 'runner' the Runner's points on the clock, 'swing' both sides'): the
+ * agendas over the cards (serverStake's pool: the Corp knows what R&D holds but not its order, and nothing about a card it
+ * drew in a look-ahead, which is priced at R&D's density, never by the dealt guess the look-ahead holds).
  */
-export function centralAccess(state: GameState): { hqNow: number; density: number } {
+export function centralAccess(state: GameState, price: StealPrice): { hqNow: number; density: number } {
   const unseen = unseenInHand(state, 'corp');
-  return memo(state, `centralAccess:${unseenKey(state)}`, () => {
+  return memo(state, `centralAccess:${price}:${unseenKey(state)}`, () => {
     const corp = state.corp;
-    const gain = (c: CardInstance) => (cardDef(c).type_code === 'agenda' ? pointGain(progress(state, 'runner'), cardDef(c).agenda_points ?? 1) : 0);
+    const gain = (c: CardInstance) => (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, price) : 0);
     const ids = new Set(unseen.map(c => c.instanceId));
     const pool = [...corp.rd, ...unseen];
     const density = pool.length ? pool.reduce((n, c) => n + gain(c), 0) / pool.length : 0;

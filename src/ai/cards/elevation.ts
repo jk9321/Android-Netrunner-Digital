@@ -7,7 +7,7 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
@@ -652,7 +652,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // approximation); the Runner stops it by paying 8 (unlessPays, effectValues.ts certainHit)
   '35078': {
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },
-    corpTurnDamage: state => (threatReach(state) >= 4 && (state.activePlayer === 'runner' || state.runnerLastTurnRuns.some(r => r.successful)) ? 4 : 0),
+    corpTurnDamage: state => (threatReach(state) >= 4 && ranSuccessfully(state) ? 4 : 0),
     unlessPays: 8,
   },
   // Flyswatter
