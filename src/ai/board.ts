@@ -7,13 +7,17 @@ import { CardInstance, GameState, ServerState, cardDef } from '../core';
  * the most ice; on a tie the one holding an agenda or an advanced card, then the lowest remote number. None while no
  * remote has ice. Not a remote whose root holds an asset (a trap is an asset), where no agenda can be installed without
  * trashing the asset (rule 3.3.1: one agenda or asset per remote root); it can be the scoring remote again once the asset
- * leaves. Read by placement (corp/placement.ts) and by the ice's stake (iceValues.ts serverStake, protects).
+ * leaves. Read by placement (corp/placement.ts) and by the ice's stake (iceValues.ts serverStake, protects). With
+ * `assets` (the ice's stake under plan.assetRootOpen), a root holding an asset counts as well, after an open root with as
+ * much ice: the next agenda goes there by trashing the asset (rule 8.5.6a), so the asset does not take the ice's stake away.
  */
-export function scoringRemote(state: GameState): ServerState | null {
+export function scoringRemote(state: GameState, assets = false): ServerState | null {
   const held = (v: ServerState) => (v.root.some(c => cardDef(c).type_code === 'agenda' || (c.advancementCounters ?? 0) > 0) ? 1 : 0);
   const num = (v: ServerState) => Number(v.id.replace(/\D/g, '')) || 0;
-  const iced = Object.values(state.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && !v.root.some(c => cardDef(c).type_code === 'asset'));
-  iced.sort((a, b) => b.ice.length - a.ice.length || held(b) - held(a) || num(a) - num(b));
+  const hasAsset = (v: ServerState) => (v.root.some(c => cardDef(c).type_code === 'asset') ? 1 : 0);
+  // `assets`: a root holding an asset counts too (the next agenda trashes it, rule 8.5.6a), after an open root of as much ice
+  const iced = Object.values(state.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && (assets || !hasAsset(v)));
+  iced.sort((a, b) => b.ice.length - a.ice.length || held(b) - held(a) || hasAsset(a) - hasAsset(b) || num(a) - num(b));
   return iced[0] ?? null;
 }
 

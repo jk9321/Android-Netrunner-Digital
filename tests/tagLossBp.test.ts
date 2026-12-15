@@ -40,6 +40,8 @@
  *   F268 (one owner of a server's run share, effectValues.ts runShare) rewrote it again: 21 of 1,883 boards moved
  *   (report-21 boards 18-29, report-28 boards 13-21, by at most 27%): Stowaway on a remote's ice reads that remote's share
  *   of the runs (the remotes' share split over remotes with a root card), not the whole remotes' share.
+ *   F273 (plan.assetRootOpen: an asset root keeps its iced remote's agenda stake) rewrote it again: 1 of 1,883 boards
+ *   moved (report-106 board 18, by 6.9%).
  *   The agenda-chance owner b1 (R-318) rewrote it again: 112 of 1,883 boards moved (17 reports, by at most 20%): an
  *   advanced facedown root counts its belief in the zone count (not 1) and the unadvanced roots read the pool less it,
  *   so the rig's access cards price HQ, R&D and the remotes on the new zone odds.
