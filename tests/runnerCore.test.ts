@@ -537,7 +537,8 @@ const RECORDED: Record<string, unknown> = {
   // Build 1 support slot (plan.supportSlot), on the re-counted odds: one more Corp candidate played out, so one more reply Runner (instances 14 -> 15, frozen 307 -> 329); the answer is the same
   // plan.supportPickable: the support slot's line gets the top 3's extra samples (3 more reply Runners, frozen 329 -> 379); the answer is the same
   // F268 (an upgrade's slot reads its server's runs, effectValues.ts rootSlot): the same answer; 3 fewer reply Runners (instances 18 -> 15, frozen 379 -> 314)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":314,"byRole":{"reply.plannerOff":{"instances":15,"remember":182,"rank":75,"start":75,"played":75}}},
+  // F279 (plan.iceOffers: ice offered at HQ, R&D and the scoring remote): the same answer; reply remember 182 -> 178, frozen 314 -> 312
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":312,"byRole":{"reply.plannerOff":{"instances":15,"remember":178,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -563,7 +564,8 @@ const RECORDED: Record<string, unknown> = {
   // Re-counted run pace (scripts/odds-recount.ts) and the bare-remote belief (hiddenPool.ts rootAgendaBelief): the same
   // answer; frozen 321 -> 323, live 40 -> 40
   // Build 1 support slot, on the re-counted odds: one more Corp candidate played out (one more nested Runner, frozen 323 -> 347); the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":40,"frozen":347,"byRole":{"nested.plannerOff":{"instances":19,"remember":193,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
+  // F279 (plan.iceOffers): the same answer; nested plannerOff remember 193 -> 191, frozen 347 -> 345
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":40,"frozen":345,"byRole":{"nested.plannerOff":{"instances":19,"remember":191,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

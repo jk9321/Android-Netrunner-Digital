@@ -423,13 +423,16 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const perLine = new Map<number, number>();
   const perCard = new Map<string, number>();
   const picked: ScoredAction[] = [];
+  // plan.iceOffers: the card cap counts a card's placements only, so an ice offered at three servers leaves room for its
+  // own play from HQ (Tree Line's trash for counters); off: every candidate of the card
+  const placement = (c: RankedCandidate) => !plan().iceOffers || c.action.type === 'INSTALL_CARD';
   for (const c of list) {
     if (picked.length >= k) break;
     if ((perLine.get(c.line) ?? 0) >= 2) continue;
-    if (c.card && (perCard.get(c.card) ?? 0) >= 2) continue;
+    if (c.card && placement(c) && (perCard.get(c.card) ?? 0) >= 2) continue;
     picked.push(c);
     perLine.set(c.line, (perLine.get(c.line) ?? 0) + 1);
-    if (c.card) perCard.set(c.card, (perCard.get(c.card) ?? 0) + 1);
+    if (c.card && placement(c)) perCard.set(c.card, (perCard.get(c.card) ?? 0) + 1);
   }
   // F136: a purge the planner took in that would do nothing (`pass` gives null for a live one,
   // purgeLive) gives its place to the pass, after the caps, so no other candidate moves and no playout is added
