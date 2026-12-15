@@ -813,7 +813,9 @@ export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: n
     const cost = cardDef(c).trash_cost ?? 0;
     return n + (cost <= runner.credits ? Math.max(0, corpKeepValue(c.cardCode) - cost) : 0);
   }, 0);
-  return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, slot.access + trash), slot.server, unless.clicks, unless.credits);
+  // HQ's access over the turns the toll stands: HQ refills from R&D, so at least the deck's average access (R&D's)
+  const access = slot.server === 'hq' ? Math.max(slot.access, accessWorth(state, 'rd', viewer)) : slot.access;
+  return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, access + trash), slot.server, unless.clicks, unless.credits);
 }
 
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */
