@@ -12,7 +12,7 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
+import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -215,7 +215,7 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
 
 // valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads the run model's agenda
 // odds for a facedown root card through this port, its trap input at the no-memory value
-setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card, card.advancementCounters > 0 ? trapOdds(state) : 0));
+setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card));
 
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
@@ -259,14 +259,21 @@ export function agendaWorth(
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
-  const runnerTurns = agendaRunnerTurns(state, need, inHand, budget);
-  const late = 1 - 1 / turnsLeft(state);
-  const waited = (turns: number) => late ** turns;
-  // The clicks still needed are clicks a later turn can't spend
-  // building; priced at the flat click rate, building now and scoring next turn would always beat scoring now and building next
-  const click = P(K.agendaClick);
-  const standing = (1 - steal) ** runnerTurns;
-  return logValue('agenda', 'agendaWorth', state, gain * standing * waited(runnerTurns) - need * (click + 1), counters, cost, points, serverId, success, inHand, budget, stealChance);
+  const tempo = advanceTempo(state, need, inHand, budget);
+  const standing = (1 - steal) ** tempo.turns;
+  return logValue('agenda', 'agendaWorth', state, gain * standing * tempo.waited - tempo.price, counters, cost, points, serverId, success, inHand, budget, stealChance);
+}
+
+/**
+ * Finishing `need` more advances from this board (agendaWorth's tempo; the ice counter owner, iceValues.ts counteredCost):
+ * `turns` the Runner turns before the Corp has the clicks and credits (agendaRunnerTurns), `waited` the share of the game
+ * still going after them (about 1 turn in turnsLeft ends it), and `price` the advances themselves, a click and a credit each
+ * (rule 5.2.6). The clicks still needed are clicks a later turn can't spend building; priced at the flat click rate,
+ * building now and scoring next turn would always beat scoring now and building next (agendaClick).
+ */
+export function advanceTempo(state: GameState, need: number, inHand = false, budget: { clicks: number; credits: number } = state.corp): { turns: number; waited: number; price: number } {
+  const turns = agendaRunnerTurns(state, need, inHand, budget);
+  return { turns, waited: (1 - 1 / turnsLeft(state)) ** turns, price: need * (P(K.agendaClick) + 1) };
 }
 
 /**

@@ -16,7 +16,7 @@ import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedS
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
-import { laterTurns, rezBudget } from './iceValues';
+import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -404,12 +404,16 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
  * would price one more counter as the game. Owner of damage, both views (registry, valuation table).
  */
 export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length, certain = false): number {
-  // With no click left the Runner can't run again this turn, so cards over its hand size are
-  // discarded before they can soak up any damage (it drew to 6 with its last click and discarded, for +6)
-  // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage)
-  const spent = state.activePlayer === 'runner' && !state.activeRun && state.runner.clicks === 0;
-  const held = spent ? Math.min(state.runner.handSizeLimit ?? 5, grip) : grip;
-  if (n > held) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip, certain);
+  // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage).
+  // With no click left the cards over the hand size are discarded at the end of the turn (rule 1.7.2b). Damage that lands
+  // later (the Corp's turn: a leaf's clock) meets only the hand size, so it can flatline from there. Damage that lands this
+  // turn (in a run, or a run being chosen: drawBack) with no click left after it takes those cards first, for nothing; only
+  // the `lost` cards past them count
+  const later = state.activePlayer === 'runner' && !drawBack && !state.activeRun && state.runner.clicks === 0;
+  const thisTurn = state.activePlayer === 'runner' && (drawBack || !!state.activeRun) && drawBackClicks(state, drawBack) === 0;
+  const held = later || thisTurn ? Math.min(state.runner.handSizeLimit ?? 5, grip) : grip;
+  if (n > (thisTurn ? grip : held)) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip, certain);
+  const lost = thisTurn ? Math.max(0, n - (grip - held)) : n;
   const card = cardRate(state, 'runner', 'now');
   // The damage clock: the cards, and the step closer to a flatline the smaller grip leaves
   // Cards over the hand limit are discarded before the Corp's turn: they are no life against its damage
@@ -421,7 +425,7 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
   // is cheapest, so a full grip does not make damage free (the clicks are paid)
   const back = drawBack ? drawBackClicks(state, true) : 0;
   let best = Infinity;
-  for (let k = 0; k <= Math.min(n, back); k++) best = Math.min(best, (n - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - n + k) - now));
+  for (let k = 0; k <= Math.min(lost, back); k++) best = Math.min(best, (lost - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - lost + k) - now));
   return logValue('damage', 'damageWorth', state, best, n, drawBack, grip, certain);
 }
 
@@ -506,12 +510,14 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
 }
 
 /**
- * "The Runner made a successful run during their last turn" as the Corp's next turn will read it: on the Runner's turn,
- * a successful run made this turn (runsThisTurn, which the hand-over makes runnerLastTurnRuns), else the last turn's.
- * The one read of that gate for the clock's damage cards (Measured Response, Complete Image).
+ * "The Runner made a successful run (on `server`, if given) during their last turn" as the Corp's next turn will read
+ * it: on the Runner's turn, a successful run made this turn (runsThisTurn, which the hand-over makes runnerLastTurnRuns),
+ * else the last turn's. The one read of that gate for the AI (Measured Response, Complete Image, Daily Quest's income).
  */
-export const ranSuccessfully = (state: GameState): boolean =>
-  state.activePlayer === 'runner' ? state.runsThisTurn.some(r => r.successful) : ranSuccessfullyLastTurn(state);
+export const ranSuccessfully = (state: GameState, server?: string): boolean => {
+  if (server === undefined) return state.activePlayer === 'runner' ? state.runsThisTurn.some(r => r.successful) : ranSuccessfullyLastTurn(state);
+  return (state.activePlayer === 'runner' ? state.runsThisTurn : state.runnerLastTurnRuns).some(r => r.successful && r.server === server);
+};
 
 /**
  * The damage a card can deal on the Corp's
@@ -577,7 +583,9 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  *   there (certainHandCards, the marks: rules 10.2.2b, 1.12.3) that are operations whose entry's own-turn damage
  *   (corpTurnDamage) is live.
  * Turn-begin uses come first (no click); click uses after, most damage a click first, within the Corp's next-turn clicks
- * and its credits with its known income (nextClicks, knownIncome; spare clicks take a credit each, 5.2.6a). Then the
+ * and its credits with the most turn-begin income it can take (nextClicks, knownIncome 'most': a payment the Corp may
+ * decline counts, 9.2.8e, since any cost it asks is worth a kill; spare clicks take a credit each, 5.2.6a). So "certain"
+ * is "the Corp can surely do it if it chooses". Then the
  * Runner pays off the biggest payable hits it can (unlessPays, a nested cost: 1.16.11b), each from what the earlier
  * pay-offs left; the rest is the hit. Named approximations: the paid credits are not charged here; the known copy stays
  * in damageThreat's share; an operation's printed cost is its credits.
@@ -621,7 +629,7 @@ function certainUsesOf(state: GameState): CertainUse[] {
     }
   }
   let clicks = nextClicks(state);
-  let money = state.corp.credits + knownIncome(state);
+  let money = state.corp.credits + knownIncome(state, 'most');
   const picked: CertainUse[] = [];
   for (const u of free) {
     if (u.credits > money) continue;
@@ -873,12 +881,15 @@ export function firesOnIceApproach(card: CardInstance): boolean {
   return cardDef(card).type_code !== 'ice' && !!getCardScript(card.cardCode)?.triggers?.approach_ice;
 }
 
-/** Worth of one more advancement counter on a piece of ice that grows with them (Pharos, Syailendra). */
+/**
+ * plan.iceCounters' off path (deleted with the switch after the combined support-build batch; the owner is iceValues.ts
+ * counteredCost): one more advancement counter on a piece of ice that grows with them, as a share of the jump left.
+ */
 export function iceAdvanceWorth(state: GameState, card: CardInstance, iceCostAt: (counters: number) => number): number {
   const left = 3 - card.advancementCounters;
   if (left <= 0) return 0;
-  const own = CARDS[card.cardCode]?.advanceCounter;
-  if (own) return own(state, card, left);
+  const own = CARDS[card.cardCode]?.thresholdWorth;
+  if (own) return own(state, card) / left;
   return Math.max(0, iceCostAt(3) - iceCostAt(card.advancementCounters)) / left;
 }
 
@@ -892,10 +903,12 @@ export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && 
 
 /**
  * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
- * worth(n + count) - worth(n); any other card's one-counter worth taken a counter at a time.
+ * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; plan.iceCounters); any other
+ * card's one-counter worth taken a counter at a time.
  */
 export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
+  if (def.type_code === 'ice' && plan().iceCounters) return logValue('ice', 'placedCounterWorth', state, iceCounterStep(state, card, count), card, count);
   if (def.type_code === 'agenda') {
     // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;

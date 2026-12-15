@@ -16,7 +16,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate-main-beta.mjs\"",
-            "timeout": 300
+            "timeout": 1500
           }
         ]
       }

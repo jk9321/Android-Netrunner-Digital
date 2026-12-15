@@ -62,8 +62,7 @@ export function runnerEarnings(s: GameState, from: TurnFrom = nextTurn(s)): numb
   let drip = 0;
   const uses: { clicks: number; credits: number }[] = [];
   for (const c of rig) {
-    const pay = turnIncomeOf(c.cardCode);
-    if (pay && !from.rest) drip += pay.hosted ? Math.min(pay.credits, hosted(c)) : pay.credits;
+    if (!from.rest) drip += turnPay(s, c);
     drip += counterCredits(c);
     const m = clickMoneyOf(c.cardCode);
     if (!m) continue;
@@ -93,16 +92,25 @@ export function runnerEarnings(s: GameState, from: TurnFrom = nextTurn(s)): numb
 }
 
 /**
- * Credits the Corp can count on next turn: rezzed cards that pay it as its turn begins (the card entry's turnIncome;
- * a campaign pays no more than the credits it holds). The card-text match this replaced never matched ("take 3
- * credits" has no [credit] symbol in the stripped text), so it counted nothing.
+ * What `card` pays its owner as their turn begins (its entry's turnIncome, read on public state; a campaign no more than
+ * it holds), counting a `may` payment only with `may` set: the one reading of the entry.
  */
-export function knownIncome(state: GameState): number {
+export function turnPay(state: GameState, card: CardInstance, may = false): number {
+  const pay = turnIncomeOf(card.cardCode);
+  if (!pay || (pay.may && !may)) return 0;
+  const credits = typeof pay.credits === 'function' ? pay.credits(state, card, may) : pay.credits;
+  return pay.hosted ? Math.min(credits, hosted(card)) : credits;
+}
+
+/**
+ * Credits the Corp gets as its next turn begins (5.6.1d) from its rezzed cards' turnIncome. 'sure': the payments it
+ * cannot decline; 'most': every payment it may take as well (9.2.8e: optional ones are its choice, so this is what it
+ * can surely have if it chooses, the read of a hit it would pay for). The card-text match this replaced never matched
+ * ("take 3 credits" has no [credit] symbol in the stripped text), so it counted nothing.
+ */
+export function knownIncome(state: GameState, take: 'sure' | 'most' = 'sure'): number {
   let n = 0;
-  for (const c of Object.values(state.corp.servers).flatMap(v => v.root)) {
-    const pay = c.isRezzed ? turnIncomeOf(c.cardCode) : undefined;
-    if (pay) n += pay.hosted ? Math.min(pay.credits, counters(c, 'credit')) : pay.credits;
-  }
+  for (const c of Object.values(state.corp.servers).flatMap(v => v.root)) if (c.isRezzed) n += turnPay(state, c, take === 'most');
   return n;
 }
 

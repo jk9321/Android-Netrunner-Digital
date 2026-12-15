@@ -1,9 +1,11 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
 import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
+import { isAdvanceable } from '../core/engine/helpers';
+import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
 import { PACE } from './effectValues';
-import { archivedAgendaLoss } from './evaluate';
+import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
@@ -78,7 +80,11 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // R-216: the ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
-  if (ice.isRezzed) return P(K.ice) + Math.min(iceStop(state), iceCost(state, ice)) * protects(original, ice, viewer);
+  if (ice.isRezzed) {
+    const now = Math.min(iceStop(state), iceCost(state, ice));
+    if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
+    return P(K.ice) + counteredCost(state, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
+  }
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
   if (viewer === 'runner') return P(K.ice) + iceCost(state, ice);
   // The Corp knows: what it would cost the Runner once rezzed, held back a little for the rez still to pay, by the
@@ -86,8 +92,67 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const share = rezBudget(state).get(ice.instanceId) ?? 0;
   // (No share, nothing to scale: ice in HQ skips protects' look over every server. The break cost
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
-  const stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)));
-  return P(K.ice) + (share > 0 ? share * stop * protects(original, ice, viewer) : 0);
+  const rezzed = asRezzed(state, ice);
+  const stop = Math.min(iceStop(state), iceCost(state, rezzed));
+  if (share <= 0) return P(K.ice);
+  return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
+}
+
+/**
+ * Hosted advancement counters at which advanceable ice gets its printed bonus: Pharos, Akhet and Syailendra print "3 or more
+ * hosted advancement counters" (their engine scripts); an entry's subroutinesAtCounters.atLeast says its own (Colossus). Ice
+ * that grows a counter at a time (Tree Line, Logjam) looks as far ahead; growth past it is the board's (the cost at the
+ * counters hosted).
+ */
+export const ICE_COUNTER_THRESHOLD = 3;
+
+/**
+ * Owner of advancement counters on ice (docs/ai-priced-quantities.md, "advancement counters on ice"): an installed ice's break
+ * cost in the Corp's view with what its hosted counters carry, read by iceWorth and placedIceWorth, so ADVANCE, every
+ * placement answer (Tree Line, Syailendra, Sericulture, Wall to Wall, Seamless Launch, ...) and the planner's leaf read one
+ * price. `ice` as rezzed (asRezzed: Logjam's rez counters in), `now` its break cost at the stop, `scale` iceWorth's scaling
+ * of a break cost with the server's summed break costs moved by `delta` (protects; for unrezzed ice rezBudget's share too),
+ * `own` the share for the entry's own worth, `installed` false for ice in HQ (no counters go on it there).
+ * - cost(k): the break cost at k counters, at most the stop (the engine's strength and the entries' counter subroutines, so
+ *   counters that do nothing read 0 and Isaac Liberdade's +2 reads through the engine). A counter spent as a toll
+ *   (holdFacts.encounter.whileAdvanced: Mestnichestvo) is not priced here: at an undiscounted toll, keeping it ties with
+ *   spending it, so the Corp would never spend it.
+ * - V(n) = s cost(n) + own(n) + q(n) (V*(T) - V*(n)), V* the first two terms, T the threshold, own(n) the entry's thresholdWorth
+ *   from T on (Syailendra's placements). q(n), the share of the rest of the jump the Corp can count on now, comes from the
+ *   board: 0 for ice the Corp can't advance (engine isAdvanceable) or past T; else waited x max(0, 1 - price / jump), with
+ *   the T - n advances still to pay, their price and the turns the Corp waits for the clicks and credits (advanceTempo, the
+ *   agendas' own count).
+ * - Telescoping: a step from n to n + k counters is V(n + k) - V(n) (iceCounterStep), never a sum of per-step shares.
+ * plan.iceCounters off (until the combined support-build batch): the break cost alone, as before.
+ */
+function counteredCost(state: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
+  if (!plan().iceCounters) return scale(now, 0);
+  const n = ice.advancementCounters;
+  const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
+  const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
+  const worth = scale(now, 0) + ownAt(n);
+  if (!installed || n >= at || !isAdvanceable(ice)) return worth;
+  const tempo = advanceTempo(state, at - n);
+  // At the threshold the server's ice costs more in all, so what this ice protects is that much less of it (protects' delta)
+  const then = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, at)));
+  const top = scale(then, then - now) + ownAt(at);
+  const ahead = top - worth - tempo.price;
+  return ahead > 0 ? worth + tempo.waited * ahead : worth;
+}
+
+/**
+ * A step of the owner (counteredCost): what `count` more advancement counters on this installed ice add to the Corp's view
+ * of its server's ice, V(n + count) - V(n) as the board sums it (corpBoardValue: each ice's iceWorth, whose protects share
+ * the server's ice divide), on a copy of the board with the counters placed. Read where a price is asked about a placement
+ * not yet made (placedCounterWorth's ice); 0 for ice not installed.
+ */
+export function iceCounterStep(state: GameState, ice: CardInstance, count = 1): number {
+  const server = Object.values(state.corp.servers).find(s => s.ice.some(c => c.instanceId === ice.instanceId));
+  if (!server || count === 0) return 0;
+  const placed = server.ice.map(c => (c.instanceId === ice.instanceId ? { ...c, advancementCounters: c.advancementCounters + count } : c));
+  const after: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: placed } } } };
+  const sum = (s: GameState, list: CardInstance[]) => list.reduce((n, c) => n + iceWorth(s, c, 'corp'), 0);
+  return sum(after, placed) - sum(state, server.ice);
 }
 
 /**
@@ -105,16 +170,17 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
     if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
     const share = rezBudget(state, { ice: at, install }).get(at.instanceId) ?? 0;
     if (share <= 0) return P(K.ice) - install;
-    const stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, at)));
-    return P(K.ice) + share * stop * protectsAt(original, at, server, stop) - install;
+    const rezzed = asRezzed(state, at);
+    const stop = Math.min(iceStop(state), iceCost(state, rezzed));
+    return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protectsAt(original, at, server, stop, d), share, true) - install;
   }), ice, 'corp');
 }
 
 /** protects for an ice not installed, on `server` or a new remote (the share a new remote's ice founds the scoring remote with, as protects' hand form). */
-function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number): number {
+function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number, delta = 0): number {
   if (!plan().iceProtects) return 1;
-  if (server) return protectsIn(state, server, ice);
-  const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop));
+  if (server) return protectsIn(state, server, ice, delta);
+  const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop + delta));
   return Math.max(P(K.iceUnguarded), found);
 }
 
@@ -131,10 +197,10 @@ function protectsAt(state: GameState, ice: CardInstance, server: ServerState | n
  * (else an ice on any server reads the same whatever sits behind it). Rules: a successful run breaches the attacked server and
  * accesses its cards (7.4.1a-d), so what ice holds back is what the breach would take.
  */
-function protects(state: GameState, ice: CardInstance, viewer: SideCode): number {
+function protects(state: GameState, ice: CardInstance, viewer: SideCode, delta = 0): number {
   if (viewer !== 'corp' || !plan().iceProtects) return 1;
   const server = Object.values(state.corp.servers).find(s => s.ice.some(c => c.instanceId === ice.instanceId));
-  if (server) return protectsIn(state, server);
+  if (server) return protectsIn(state, server, undefined, delta);
   // Ice not installed (in HQ, as handValues prices it): what it would protect on the best server it could join, so
   // holding it and installing it compare like with like. A new remote holds nothing, unless the Corp has no scoring
   // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; under
@@ -146,15 +212,31 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
   });
 }
 
-/** The share for `server`'s ice (with `extra` added to it, for ice not yet installed). */
-function protectsIn(state: GameState, server: ServerState, extra?: CardInstance): number {
-  return memo(state, `iceProtects:${server.id}:${extra?.cardCode ?? ''}:${unseenKey(state)}`, () => {
+/**
+ * The share for `server`'s ice (with `extra` added to it, for ice not yet installed); `delta` moves the summed break costs
+ * (the ice counter owner's threshold read: this ice at its threshold, counteredCost).
+ */
+function protectsIn(state: GameState, server: ServerState, extra?: CardInstance, delta = 0): number {
+  if (delta !== 0) return guardShare(state, server, iceBreaks(state, server, extra) + delta);
+  return memo(state, `iceProtects:${server.id}:${extra?.cardCode ?? ''}:${unseenKey(state)}`, () => guardShare(state, server, iceBreaks(state, server, extra)));
+}
+
+/** The summed break costs of `server`'s ice (and `extra`), each at most the stop: protectsIn's divisor. */
+function iceBreaks(state: GameState, server: ServerState, extra?: CardInstance): number {
+  return memo(state, `iceBreaks:${server.id}:${extra?.cardCode ?? ''}:${unseenKey(state)}`, () => {
     const ice = extra ? [...server.ice, extra] : server.ice;
-    const breaks = ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, asRezzed(state, c))), 0);
-    if (breaks <= 0) return 1;
-    return Math.max(P(K.iceUnguarded), Math.min(1, serverStake(state, server) / breaks));
+    return ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, asRezzed(state, c))), 0);
   });
 }
+
+/** The stake over the summed break costs, at most 1, at least ICE_UNGUARDED; 1 with nothing to break. */
+function guardShare(state: GameState, server: ServerState, breaks: number): number {
+  if (breaks <= 0) return 1;
+  return Math.max(P(K.iceUnguarded), Math.min(1, serverStake(state, server) / breaks));
+}
+
+/** Whether `ice` is installed (ice in HQ, which iceWorth also prices, takes no counters there). */
+const installedIn = (state: GameState, ice: CardInstance): boolean => Object.values(state.corp.servers).some(s => s.ice.some(c => c.instanceId === ice.instanceId));
 
 /** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
 export function serverStake(state: GameState, server: ServerState): number {

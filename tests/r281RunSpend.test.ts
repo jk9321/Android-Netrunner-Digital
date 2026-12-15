@@ -37,11 +37,14 @@ function vialBoard(): GameState {
 }
 
 /** A 1-credit steal (Ping, Cleaver breaks it for 1) beside a remote behind `expensive` (Pharos: a 5-credit break). */
-function twoRemotes(credits: number, expensive: string[]): GameState {
+/** `known`: the cheap remote's agenda seen by the Runner (runnerKnows), so a pin of the spend weight does not hang on an
+ * unseen card's measured agenda share behind ice; the expensive remote's stays unseen. */
+function twoRemotes(credits: number, expensive: string[], known = false): GameState {
   const s = newGame(3); blankRig(s); s.runner.credits = credits;
   installIceForTest(s, PING, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
   for (const c of expensive) installIceForTest(s, c, 'remote2', true);
   installCorpForTest(s, AGENDA, 'remote2'); centrals(s);
+  if (known) for (const c of s.corp.servers.remote1.root) c.runnerKnows = true;
   installProgramForTest(s, CLEAVER);
   s.runner.stack.push(...s.runner.grip.splice(0));
   startRunnerTurn(s);
@@ -144,7 +147,7 @@ describe('R-281: runSpend, the weight of a run line\'s spend', () => {
   // and at a moved one (runSpend 1.5 on the round-1 table)
   for (const w of [1, 1.5]) {
     it(`round-1 table at runSpend ${w}: takes the cheap steal (Ping, 1 credit) and declines the expensive run (Pharos)`, () => {
-      const { s, log } = withParams({ corp: ROUND_0_TABLE, runner: runnerAt(w) }, () => turn(twoRemotes(6, [PHAROS])));
+      const { s, log } = withParams({ corp: ROUND_0_TABLE, runner: runnerAt(w) }, () => turn(twoRemotes(6, [PHAROS], true)));
       expect(log, log).toMatch(/stole Longevity Serum/);
       expect(log, log).not.toMatch(/initiated a run on remote2/);
       expect(s.runner.score).toBe(2);

@@ -45,6 +45,13 @@ export const tuning = {
      */
     assetRootOpen: true,
     /**
+     * The Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
+     * of the counters to the ice's threshold), which ADVANCE, every placement answer and the planner's leaf read. Off: the
+     * old per-reader prices (ADVANCE's iceAdvanceValue extra, PT Untaian's ice by card code). Corp only. Remove after the
+     * combined support-build batch reads it, with the off path's iceAdvanceValue and iceAdvanceWorth.
+     */
+    iceCounters: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -199,7 +206,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

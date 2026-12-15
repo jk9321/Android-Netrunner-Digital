@@ -320,14 +320,14 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         if (!card) break;
         if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf);
         else {
-          // An advance on an asset or on ice (registry row "an advance on an unknown asset"): the board's value of the
-          // click and credit, plus what the counter is worth by its owner, which the board does not price
-          // (placedCounterWorth; ice: iceAdvanceValue); placedCounterWorth prices
-          // the next counter
+          // An advance on an asset (registry row "an advance on an unknown asset"): the board's value of the click and
+          // credit, plus what the counter is worth by its owner, which the board does not price (placedCounterWorth).
+          // On ice the board prices the counter itself (iceValues.ts counteredCost, registry row "advancement counters on
+          // ice"); plan.iceCounters off: the old extra (iceAdvanceValue)
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
           // Any advanceable ice
-          else if (typeOf(card) === 'ice') play(a, 4, true, iceAdvanceValue(state, card));
+          else if (typeOf(card) === 'ice') play(a, 4, true, plan().iceCounters ? 0 : iceAdvanceValue(state, card));
         }
         break;
       }

@@ -72,7 +72,8 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // Learned round 2 (triage V): re-recorded under the Runner's round 2 table (round 1: hq and rd 3.46684, remote-2
     // 8.913426399999999; archives and remote-1 unchanged). Zone odds (hiddenPool.ts zoneAgendas): HQ and R&D read by the
     // count (round 2 at the pooled odds: both 3.403728795770311); the rest unchanged
-    const beta: Record<string, number> = { hq: 11.834775399800941, rd: 2.842395459049929, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 8.758172837594964 };
+    // R-325 (no ice bump): remote-2's unseen unadvanced card behind ice reads the pool's measured share (was 8.758172837594964)
+    const beta: Record<string, number> = { hq: 11.834775399800941, rd: 2.842395459049929, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 6.67671183238656 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
@@ -81,6 +82,8 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
       const s = n633(13);
       s.runner.score = r;
       s.corp.score = c;
+      // The pin is about a KNOWN agenda's game worth: an unknown advanced card reads the pool's advanceable share (R-328), not 1
+      s.corp.servers['remote-2'].root[0].runnerKnows = true;
       return [value(s, 'remote-2'), runnerWin(s)];
     };
     for (const [r, c] of [[6, 4], [6, 0]]) {
