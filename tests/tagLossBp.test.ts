@@ -147,7 +147,9 @@ function recordedRigValues(): Record<string, number[]> {
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
   // run pace (scripts/odds-recount.ts), then the bare-remote belief (hiddenPool.ts rootAgendaBelief: bare root cards hold
-  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit)
+  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit); no ice
+  // bump (R-325): 5 of 1,883 boards move (report-103, by at most 1.23%), the rig's access cards reading an iced remote's
+  // unseen card at the pool's share
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

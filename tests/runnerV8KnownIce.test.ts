@@ -66,6 +66,16 @@ function board(ice: { code: string; rezzed?: boolean; known?: boolean }[], corp:
 
 const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
 const ask = (s: GameState, server = 'remote-9') => honest(s, () => runLine(runnerDecisionView(s), server));
+/** The board with a root agenda the Runner knows (accessed before, 7.1.2) in Regolith's place: a breach worth the Corp's rez, so a
+ * pin of the fold's rez choice does not hang on the unseen root card's measured agenda share. */
+function agendaBoard(ice: { code: string; rezzed?: boolean; known?: boolean }[], corp: number, runner = 6): GameState {
+  const s = board(ice, corp, runner);
+  s.corp.servers['remote-9'].root = [];
+  const agenda = installCorpForTest(s, AGENDA, 'remote-9');
+  s.corp.servers['remote-9'].root.find(c => c.instanceId === agenda)!.runnerKnows = true;
+  s.id = `${s.id}-agenda`;
+  return s;
+}
 const rezSteps = (line: { kind: string; what?: string; ice?: string; choice?: unknown }[], ice: string) => line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === ice && x.choice === 'rez');
 
 describe('V8: a known unrezzed ice is walked as its card', () => {
@@ -98,7 +108,7 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
   });
 
   it('the Corp can pay: the worse of rez and pass for the Runner, the rez named on the line', () => {
-    const s = board([{ code: PALISADE, known: true }], 5);
+    const s = agendaBoard([{ code: PALISADE, known: true }], 5);
     const id = s.corp.servers['remote-9'].ice[0].instanceId;
     const a = ask(s);
     // An empty rig meets Palisade's "End the run": the Corp rezzes, the run does not get in
@@ -165,7 +175,7 @@ describe('V8: hidden information (RULE-HIDDEN-INFO, 10.2.2a), both Runners', () 
 
   it("the known mark is the engine's (runnerKnows), read on the board the Runner is asked on: no RunnerMemory needed", () => {
     // The reply Runner starts with an empty memory (rev 0a): the same answer with the memory empty or holding the ice
-    const s = board([{ code: PALISADE, known: true }], 5);
+    const s = agendaBoard([{ code: PALISADE, known: true }], 5);
     const id = s.corp.servers['remote-9'].ice[0].instanceId;
     const empty = honest(s, () => runLine(runnerDecisionView(s, new Map()), 'remote-9'));
     const full = honest(s, () => runLine(runnerDecisionView(s, new Map([[id, PALISADE]])), 'remote-9'));
@@ -218,7 +228,7 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
   });
 
   it("S3: the Corp's credits the line moves are priced on every end (a rez the fold makes costs the Corp; one owner, creditsLessCost)", () => {
-    const s = board([{ code: PALISADE, known: true }], 5);
+    const s = agendaBoard([{ code: PALISADE, known: true }], 5);
     const a = ask(s);
     expect(a.end?.kind).not.toBe('breach');
     expect(a.end?.corp).toBe(2);
@@ -249,7 +259,7 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
   });
 
   it('S5: Tread Lightly (rez costs +3, 6.9.1): a known Palisade (3) the Corp at 5 cannot rez on this run, so the run gets in; without it, not', () => {
-    const s = board([{ code: PALISADE, known: true }], 5);
+    const s = agendaBoard([{ code: PALISADE, known: true }], 5);
     const id = s.corp.servers['remote-9'].ice[0].instanceId;
     const tread = honest(s, () => runLine(runnerDecisionView(s), 'remote-9', { rezTax: 3 }));
     expect(tread.reaches).toBe(true);

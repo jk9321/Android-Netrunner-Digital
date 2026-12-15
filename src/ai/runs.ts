@@ -1747,11 +1747,12 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
 }
 
 /**
- * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (Jeff's rule: higher the more the
- * Corp has put into the server). An unadvanced card in a remote with no ice reads the belief (hiddenPool.ts
- * rootAgendaBelief, the measured bare share) unless the Corp could score from it on its next turn (bareLiveThreat):
- * there the check keeps the pool's share, so no agenda left bare is a free score (red team
- * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it. An advanced card is an agenda
+ * unless it is a trap. An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
+ * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
+ * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
+ * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
+ * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, trap: number): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
@@ -1761,7 +1762,7 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
   const p = onePool(state, 'runner');
   if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return iceBump(rootAgendaOdds(state, p, card), server);
+  return rootAgendaOdds(state, p, card);
 }
 
 /**
@@ -1791,9 +1792,6 @@ function liveThreat(state: GameState, p: HiddenPool): boolean {
   }
   return reach >= Math.min(...needs);
 }
-
-/** Ice in front of it: the Corp guards agendas more than assets. */
-const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(P(K.iceBumpCap), base + (1 - base) * Math.min(P(K.iceBumpMax), P(K.iceBumpPerIce) * server.ice.length));
 
 /**
  * The R&D accesses priced card by card from what the Runner remembers (rules

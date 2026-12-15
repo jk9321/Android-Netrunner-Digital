@@ -76,14 +76,25 @@ describe('the bare-remote share is the belief (R1)', () => {
     expect(bareLiveThreat(s, onePool(s, 'runner'))).toBe(true);
   });
 
-  it('an advanced bare card and an iced card are priced as before', () => {
+  it('an advanced bare card is priced as before', () => {
     const s = assetsOut(1, false);
     s.corp.credits = 0;
     firstRoot(s).advancementCounters = 1;
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0.25)).toBe(0.75);
-    const iced = assetsOut(1, true);
-    iced.corp.credits = 0;
-    const p = onePool(iced, 'runner');
-    expect(remoteAgendaOdds(iced, iced.corp.servers['remote-1'], firstRoot(iced), 0)).toBeGreaterThanOrEqual(rootAgendaOdds(iced, p, firstRoot(iced)));
   });
+});
+
+// R-325 fix A: ice in front adds nothing to an unadvanced root card's agenda share (measured: ideas/odds-recount/report.md
+// section 1), so a card behind 1 or 2 ice prices at the pool's share, whatever the Corp's credits
+describe('an unadvanced card behind ice prices at the pool share (no ice bump)', () => {
+  for (const ice of [1, 2])
+    for (const credits of [0, 5])
+      it(`${ice} ice, Corp at ${credits}`, () => {
+        const s = assetsOut(1, true);
+        if (ice === 2) installIceForTest(s, PALISADE, 'remote-1', true);
+        s.corp.credits = credits;
+        expect(s.corp.servers['remote-1'].ice).toHaveLength(ice);
+        const p = onePool(s, 'runner');
+        expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0)).toBe(rootAgendaOdds(s, p, firstRoot(s)));
+      });
 });
