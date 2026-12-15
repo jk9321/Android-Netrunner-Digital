@@ -278,6 +278,10 @@ function batch(args) {
       else if (Math.abs(e.pct - was.pct) >= 5) flag(`${e.winner} ${e.reason} ${was.pct}% -> ${e.pct}%`);
     }
   }
+  // Node and Bun play different games (last-bit float rounding): a pair across runtimes is not a pair (RULE-PAIRED-BATCHES)
+  for (const l of run.text.split('\n').filter(l => /^RUNTIME MISMATCH/.test(strip(l)))) flag(strip(l).trim());
+  const runtimeOf = h => h?.match(/\| runtime ([a-z]+)\s*$/)?.[1] ?? 'node';
+  if (base && runtimeOf(b.header) !== runtimeOf(base.header)) flag(`runtime ${runtimeOf(b.header)} vs the base's ${runtimeOf(base.header)}: different games, not a pair`);
   if (b.crashed) flag(`${b.crashed} CRASHED games: ${b.crashLines.map(l => l.trim()).join(' | ')}`);
   if (b.unread) flag(`${b.unread} unread shard files (a crashed or out-of-memory shard: its deals are missing; see UNREAD SHARD FILES in ${full})`);
   if (b.loops) flag(`${b.loops} games hit a value loop (see VALUE LOOPS in ${full})`);

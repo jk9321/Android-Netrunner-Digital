@@ -60,6 +60,10 @@ on:
         description: Run id of a batch on the same deals to pair against (say the switch off); prints the paired per-deal Corp win diff and SE. Empty for none
         required: false
         default: ''
+      runtime:
+        description: 'bun (default) or node (npx vite-node). Not the same games: last-bit float rounding differs, so a base and its arms share one runtime (RULE-PAIRED-BATCHES). Bun is about 0.6x the time and 1/3 the memory.'
+        required: false
+        default: bun
 
 permissions:
   contents: read
@@ -108,6 +112,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - if: inputs.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - if: inputs.script == 'head-to-head' || inputs.script == 'steal-odds'
         uses: actions/checkout@v4
         with:
@@ -129,7 +137,20 @@ jobs:
           # ai-tree-stage0 only; the words go when that branch is closed): mult=<n> (STAGE0_MULT), arm=<x> (STAGE0_ARM)
           LABEL: ${{ inputs.label }}
           SCRIPT: ${{ inputs.script }}
+          RUNTIME: ${{ inputs.runtime || 'bun' }}
         run: |
+          # RUN_TS runs a scripts/*.ts file. Bun does not read vite.config.ts, so it gets that file's three compile-time
+          # defines by hand, computed as vite.config.ts computes them on this checkout (__ALL_DECKS__ and __BETA_TOOLS__
+          # true only on branch beta or VITE_ALL_DECKS=1; __APP_VERSION__ the short commit).
+          case "$RUNTIME" in
+            node) RUN_TS="npx vite-node" ;;
+            bun)
+              if [ -n "$VITE_ALL_DECKS" ]; then all=$([ "$VITE_ALL_DECKS" = 1 ] && echo true || echo false)
+              else all=$([ "$(git rev-parse --abbrev-ref HEAD)" = beta ] && echo true || echo false); fi
+              RUN_TS="bun --define __ALL_DECKS__=$all --define __BETA_TOOLS__=$all --define __APP_VERSION__=\"$(git rev-parse --short HEAD)\"" ;;
+            *) echo "runtime must be node or bun: $RUNTIME"; exit 1 ;;
+          esac
+          echo "runtime: $RUN_TS"
           word() { printf '%s' "$LABEL" | grep -oE "(^|[^A-Za-z0-9_])$1" | head -1 | sed 's/.*=//'; }
           REPLY_SAMPLES=$(word 'samples=[0-9]+'); REPLY_POLICY=$(word 'policy=top[0-9]+\+[0-9]+')
           STAGE0_MULT=$(word 'mult=[0-9]+'); STAGE0_ARM=$(word 'arm=[A-Za-z0-9]+')
@@ -139,7 +160,7 @@ jobs:
           fi
           mkdir -p out
           for i in 0 1 2 3; do
-            SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.slot.outputs.shards || '64' }} npx vite-node scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
+            SHARD=$(( ${{ matrix.job }} * 4 + i ))/${{ needs.slot.outputs.shards || '64' }} $RUN_TS scripts/${{ inputs.script }}.ts -- ${{ inputs.games }} ${{ inputs.level }} > out/${{ matrix.job }}-$i.json &
           done
           wait
       - if: always()
@@ -197,12 +218,25 @@ jobs:
           run-id: ${{ inputs.base_run }}
           github-token: ${{ github.token }}
       - name: Sum
+        env:
+          RUNTIME: ${{ inputs.runtime || 'bun' }}
+          BASE_RUN: ${{ inputs.base_run }}
+          ADD_RUN: ${{ inputs.add_run }}
         run: |
           [ -d earlier ] && for f in earlier/*.json; do cp "$f" "out/earlier-$(basename "$f")"; done
           paired=()
           if [ -f base/deals.json ]; then paired=(--base base/deals.json); elif [ -d base ]; then paired=(--base base/*.json); fi
+          # The runtime each run played on, from its kept summary header ("| runtime x"); a run from before the header
+          # names one played on node. Node and Bun differ in last-bit float rounding, so they play different games and a
+          # pair or top-up across runtimes is not a pair (RULE-PAIRED-BATCHES): the summary says RUNTIME MISMATCH and the run fails.
+          git fetch -q --depth=1 origin ai-batch-results || true
+          runtime_of() { local r; r=$(git show "FETCH_HEAD:results/$1.txt" 2>/dev/null | head -n 1 | grep -oE '\| runtime [a-z]+' | awk '{print $3}'); echo "${r:-node}"; }
+          base_rt=""; [ -n "$BASE_RUN" ] && base_rt=$(runtime_of "$BASE_RUN")
+          add_rt=""; [ -n "$ADD_RUN" ] && add_rt=$(runtime_of "$ADD_RUN")
           {
-            echo "Batch: ${{ inputs.label }} | ref ${{ inputs.ref }} | games ${{ inputs.game_from }}-${{ inputs.games }} | PLAN_OFF=${{ inputs.plan_off }} | decks ${{ inputs.decks }} | ${{ inputs.script }} ${{ inputs.h2h }} | added run ${{ inputs.add_run }} | paired with run ${{ inputs.base_run }}"
+            echo "Batch: ${{ inputs.label }} | ref ${{ inputs.ref }} | games ${{ inputs.game_from }}-${{ inputs.games }} | PLAN_OFF=${{ inputs.plan_off }} | decks ${{ inputs.decks }} | ${{ inputs.script }} ${{ inputs.h2h }} | added run ${{ inputs.add_run }}${add_rt:+ (runtime $add_rt)} | paired with run ${{ inputs.base_run }}${base_rt:+ (runtime $base_rt)} | runtime $RUNTIME"
+            [ -n "$base_rt" ] && [ "$base_rt" != "$RUNTIME" ] && echo "RUNTIME MISMATCH: this run played on $RUNTIME, base run $BASE_RUN on $base_rt; the paired numbers below compare different games"
+            [ -n "$add_rt" ] && [ "$add_rt" != "$RUNTIME" ] && echo "RUNTIME MISMATCH: this run played on $RUNTIME, added run $ADD_RUN on $add_rt"
             sum=scripts/corp-losses-sum.mjs
             if [ -f "scripts/${{ inputs.script }}-sum.mjs" ]; then sum="scripts/${{ inputs.script }}-sum.mjs"; elif [ "${{ inputs.script }}" = pace ]; then sum=scripts/pace-sum.mjs; fi
             # corp-losses and head-to-head batches save per-deal results and pair with base_run
@@ -239,6 +273,8 @@ jobs:
         run: |
           # every shard crashed (e.g. a module missing in the script's tree): the summary above is empty, so the run fails
           if grep -q '^0 games:' /tmp/summary.txt; then echo "::error::No games were read; see UNREAD SHARD FILES in the summary"; exit 1; fi
+          # a pair or top-up across runtimes (Node v Bun) compares different games
+          if grep -q '^RUNTIME MISMATCH' /tmp/summary.txt; then echo "::error::$(grep -h '^RUNTIME MISMATCH' /tmp/summary.txt | head -n 1)"; exit 1; fi
           # a pairing with fewer games than asked (a shard job killed at the time limit, a dead shard process, a game that threw)
           if grep -qE '^SHORT PAIRINGS \([^)]*\): [1-9]' /tmp/summary.txt; then echo "::error::Pairings with fewer games than asked; see SHORT PAIRINGS in the summary"; exit 1; fi
           # a shard job that failed (e.g. killed at the time limit) fails the run even when its pairings happen to be complete
