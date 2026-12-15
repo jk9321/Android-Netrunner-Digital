@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
+import { upgradeAllowedIn } from '../../core/engine/cardEffects';
 import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
@@ -7,12 +8,15 @@ import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
+import { upgradeValue } from '../cardValues';
+import { servesRootAssetOf } from '../cards';
 import { entriesUpTo, serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
-import { rezzableAside } from '../runs';
+import { isTrap, rezzableAside } from '../runs';
+import { corpEffect, effectAt } from '../effectValues';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -408,13 +412,27 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
  * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (iceRedirect's count), the ice
  * goes there and no line begins. No line: the pick stands. Null: no change.
  */
+/**
+ * plan.rezPlacement.coverWorth (support build 2 loop 2): an asset with no money profile that the asset line covers too,
+ * since it is worth more behind ice once rezzed (its formula at the iced risk against the bare one: effectValues.ts
+ * corpEffect, effectAt on a remote) and worth its rez there (Humanoid Resources, Synchrocyclotron). Not a trap: it wants
+ * the run (runs.ts isTrap).
+ */
+function coverPays(state: GameState, asset: CardInstance, rezCost: number): boolean {
+  if (!plan().rezPlacement.coverWorth || isTrap(asset.cardCode)) return false;
+  const at = (iced: boolean) => effectAt(corpEffect(state, asset.cardCode, true, iced), false);
+  const [iced, bare] = [at(true), at(false)];
+  return iced !== undefined && bare !== undefined && iced > bare && iced - rezCost > 0;
+}
+
 export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | null {
   if (pick.type !== 'INSTALL_CARD') return null;
   const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
   const asset = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
   const p = asset && typeOf(asset) === 'asset' ? profileOf(asset.cardCode) : undefined;
   const rezCost = asset ? (cardDef(asset).cost ?? 0) : 0;
-  if (!asset || !p || p.pay <= 0 || p.load <= rezCost) return null;
+  if (!asset || typeOf(asset) !== 'asset') return null;
+  if (!(p && p.pay > 0 && p.load > rezCost) && !coverPays(state, asset, rezCost)) return null;
   tally('assetCover', 'asked');
   const target = a.asNewRemote ? null : a.targetServerId ? state.corp.servers[a.targetServerId] : null;
   const scoring = scoringRemote(state);
@@ -424,7 +442,7 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
   // assetPartner's econ case: an iced remote waiting with an open root (3.3.1) takes the asset, one click; not the
   // scoring remote while an agenda waits in HQ
   const reserved = reservedForAgenda(state);
-  const waiting = remotes(state).find(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
+  const waiting = waitingRemotes(state, reserved)[0];
   if (waiting && state.corp.credits + (state.corp.clicks - 1) + income >= rezCost) return line(waiting.id, 'install');
   if (reserved && scoringShort(state)) return (tally('assetCover', 'scoringShort'), null);
   if (state.corp.clicks < 2) return (tally('assetCover', 'clicks'), null);
@@ -441,20 +459,84 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
  * Asset partner (else the Corp puts assets into new bare remotes beside an iced remote with an empty root, and the
  * Runner trashes them): the Corp's own pick installs an asset or an upgrade on a new remote, and a
  * remote with ice and no agenda or asset in its root waits (one agenda or asset per root, 3.3.1; any number of upgrades,
- * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote
- * while an agenda waits in HQ. A pure redirect: no click or credit more (installing in a remote costs nothing for a
- * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. Null: no change.
+ * 3.6.2); then the card goes there instead, the one with the most ice. Never the scoring remote while it is reserved
+ * for an agenda (waitingRemotes). A pure redirect: no click or credit more (installing in a remote costs nothing for a
+ * root card, 8.5.11a counts ice only). Econ assets take the same move in assetCover, ahead of a cover pair. An upgrade
+ * (upgradePartner) and the ice of a build pair (iceForUpgrades) have their own case. Null: no change.
  */
 export function assetPartner(state: GameState, pick: GameAction): GameAction | null {
   if (!isCorpMain(state) || pick.type !== 'INSTALL_CARD' || !(pick as { asNewRemote?: boolean }).asNewRemote) return null;
   const card = state.corp.hq.find(c => c.instanceId === pick.cardInstanceId);
+  const joins = plan().rezPlacement.upgradeJoins;
+  if (card && typeOf(card) === 'ice') return joins ? iceForUpgrades(state, card) : null;
   if (!card || (typeOf(card) !== 'asset' && typeOf(card) !== 'upgrade')) return null;
-  const reserved = reservedForAgenda(state);
-  const waiting = remotes(state)
-    .filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id)
-    .sort((x, y) => y.ice.length - x.ice.length)[0];
+  if (typeOf(card) === 'upgrade' && joins) return upgradePartner(state, card);
+  const waiting = waitingRemotes(state, reservedForAgenda(state)).sort((x, y) => y.ice.length - x.ice.length)[0];
   const move = waiting ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: waiting.id }) : undefined;
   return move ?? null;
+}
+
+/**
+ * Remotes waiting for an asset (assetPartner, and assetCover's econ case): ice in front, no agenda or asset in the root
+ * (one per root, 3.3.1), not the scoring remote while it is reserved for an agenda (reservedForAgenda: a counted line
+ * could use it; upgrades there do not reserve it beyond that). In server order.
+ */
+function waitingRemotes(state: GameState, reserved: ServerLike | null | undefined): ServerLike[] {
+  return remotes(state).filter(v => v.ice.length > 0 && !v.root.some(c => isAgenda(c) || typeOf(c) === 'asset') && v.id !== reserved?.id);
+}
+
+/** An upgrade that works on a root asset (CardAI servesRootAsset: Mahkota Langit Grid). */
+const worksOnRootAsset = (card: CardInstance): boolean => servesRootAssetOf(card.cardCode);
+
+/**
+ * An upgrade that wants an agenda in its server's root: worth something in a scoring remote (upgradeValue's first
+ * value) and not one that works on a root asset.
+ */
+function upgradeForAgenda(state: GameState, card: CardInstance): boolean {
+  return typeOf(card) === 'upgrade' && !worksOnRootAsset(card) && upgradeValue(card.cardCode, state)[0] > 0;
+}
+
+/**
+ * assetPartner's upgrade case: an upgrade works on its own server's root and runs on it, and takes no root slot (rule
+ * 3.6.2: no limit on upgrades in a root; the one agenda or asset of 3.2.1 and 3.3.1 is not used), so it goes where the
+ * Corp's agendas go rather than into a new remote of its own: a remote with no asset in its root that it may join
+ * (upgradeAllowedIn: its install restriction and one region per server, 3.6.5), holding an agenda or protected by ice;
+ * first one whose root holds an agenda, then the scoring remote (scoringRemote: reserved for an agenda or not, the
+ * reservation keeps the root slot free and an upgrade leaves it free), then the most ice. Not an upgrade worth more on
+ * HQ or R&D (upgradeValue: [in a scoring remote, on a central]), nor one that works on a root asset (worksOnRootAsset):
+ * the pick stands for those. Null: no such remote, or such an upgrade; the pick's new remote stands.
+ */
+function upgradePartner(state: GameState, card: CardInstance): GameAction | null {
+  const [remote, central] = upgradeValue(card.cardCode, state);
+  if (remote < central || worksOnRootAsset(card)) return null;
+  const scoring = scoringRemote(state)?.id;
+  const rank = (v: ServerLike) => [v.root.some(isAgenda) ? 1 : 0, v.id === scoring ? 1 : 0, v.ice.length];
+  const better = (x: ServerLike, y: ServerLike) => {
+    const [a, b] = [rank(x), rank(y)];
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i < 0 ? 0 : b[i] - a[i];
+  };
+  const to = remotes(state)
+    .filter(v => (v.ice.length > 0 || v.root.some(isAgenda)) && !v.root.some(c => typeOf(c) === 'asset') && upgradeAllowedIn(state, card, v.id))
+    .sort(better)[0];
+  return to ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to.id }) ?? null : null;
+}
+
+/**
+ * assetPartner's ice case, the build pair only: ice the pick puts on a new remote while HQ holds an agenda or asset to
+ * go behind it this turn (2 clicks; iceFallback lets exactly this ice stay in a new remote) and the Corp can also rez it
+ * (icePaidAt, 8.5.11a: no ice there yet, so the same install cost) goes instead in front of a bare remote whose root
+ * holds upgrades that want an agenda there and nothing else (upgradeForAgenda): the server the pair would build, with
+ * those upgrades already in it. The one with the most of them. Null: no such remote, or not a paid build pair.
+ */
+function iceForUpgrades(state: GameState, card: CardInstance): GameAction | null {
+  const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && (typeOf(c) === 'agenda' || typeOf(c) === 'asset'));
+  if (!root || state.corp.clicks < 2 || !icePaidAt(state, card, 0, rezMoney(state).keep)) return null;
+  const wanted = (v: ServerLike) => v.root.filter(c => upgradeForAgenda(state, c)).length;
+  const to = remotes(state)
+    .filter(v => v.ice.length === 0 && v.root.length > 0 && v.root.every(c => typeOf(c) === 'upgrade') && wanted(v) > 0)
+    .sort((x, y) => wanted(y) - wanted(x))[0];
+  return to ? legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to.id }) ?? null : null;
 }
 
 /**

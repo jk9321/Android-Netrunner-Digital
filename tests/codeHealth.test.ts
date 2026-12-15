@@ -64,7 +64,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'interface Anchor': 'a type',
   'interface Pricing': 'a type',
   'const frameChecks': "test-only switch (tests/setup.ts): frames frozen and their Sets sealed; off in play",
-  'function valueSet': 'makes a known or rezzingToUse set (sealed under frameChecks)',
+  'function valueSet': 'makes a known set (sealed under frameChecks)',
   'const refuse': "frameChecks' throwing Set write",
   'function sealed': "makes a Set throw on writes (frameChecks; the top-level frame's empty set always)",
   'function checked': 'frameChecks helper: freezes a new frame',
@@ -330,6 +330,7 @@ describe('AI code health (audit guards)', () => {
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
+      'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],
     };
     const dir = new URL('../src/ai/', import.meta.url);
     const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.ts'));
@@ -592,8 +593,9 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
+        'iceValues.ts#counteredCost': `${CORP}: the ice counter owner's break cost at its threshold (V25)`,
+        'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
-        'iceValues.ts#protectsIn': CORP,
         'rezModel.ts#throughIce': "the Corp's rez model",
         'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row, the Corp side's 11.2 answer 4)",
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",

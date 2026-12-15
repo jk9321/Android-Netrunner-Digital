@@ -15,6 +15,16 @@ import { createAgent } from '../src/ai';
  * prompt is open (HQ: Doomscroll, Offworld Office).
  */
 const fixture = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/bug-report-13-synapse.json', import.meta.url), 'utf8'));
+/**
+ * The report's claim, a free install is taken, asked with the Runner out of clicks: with clicks left, installing the hand
+ * copy leaves Offworld Office alone in HQ, where one random access takes it for sure (rule 7.3.4a), and the board prices
+ * that for the clicks the Runner has left (evaluate.ts hqAgendasExposure; the last pin below).
+ */
+const outOfClicks = (): GameState => {
+  const s = fixture();
+  s.runner.clicks = 0;
+  return s;
+};
 
 function answerAll(s: GameState, agent = createAgent('corp', 'normal')): GameState {
   for (let i = 0; i < 4 && s.pendingPrompts[0]?.side === 'corp'; i++) s = executeAction(s, agent.chooseAction(s));
@@ -30,7 +40,7 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // iceServerTie: a central over a new remote, HQ and R&D in the ice fallback's order) picks R&D, the bare central
   it('installs Doomscroll on HQ or R&D, not Archives or the asset remote (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
-      const s0 = fixture();
+      const s0 = outOfClicks();
       // The hand copy (HQ's ice already holds a rezzed Doomscroll, so the installed card is found by its instance)
       const id = s0.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!.instanceId;
       const s = answerAll(s0, agent);
@@ -43,9 +53,21 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // is hidden information the score cannot see; L-48, Blind)
   it('never reveals the agenda: Doomscroll goes in, Offworld Office stays in HQ (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
-      const s = answerAll(fixture(), agent);
+      const s = answerAll(outOfClicks(), agent);
       expect(s.corp.hq.map(c => cardDef(c).title)).toEqual(['Offworld Office']);
       expect(Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]).some(c => cardDef(c).title === 'Doomscroll')).toBe(true);
+    }
+  });
+
+  // With the Runner's last click to come, neither Doomscroll rezzable (Corp 2 credits, Doomscroll 3) and no breaker in the
+  // rig, the install doubles the odds that an HQ access takes Offworld Office: priced, the Corp keeps Doomscroll in HQ.
+  // The free ice's own worth is about 0 on this board (install minus decline -0.13 without the HQ price), a gap of its own
+  it('with the Runner on 1 click, keeps Doomscroll in HQ beside the agenda (Normal and Hard)', () => {
+    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
+      const s0 = fixture();
+      expect(s0.runner.clicks).toBe(1);
+      const s = answerAll(s0, agent);
+      expect(s.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Doomscroll', 'Offworld Office']);
     }
   });
 

@@ -9,6 +9,7 @@ import { creditCost } from '../src/ai/runs';
 import { winNowAction } from '../src/ai/winNow';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
+import { damageMark, openedStep } from '../src/ai/runner/walkWorth';
 
 /**
  * PF2 (R-145, R-278): the Corp's certain hits on its next turn as an input to the damage clock (effectValues.ts
@@ -31,8 +32,12 @@ const CLEAVER = '30006';
 
 beforeEach(() => clearBuildTargets());
 
-/** The Runner's turn: an empty rig, `grip` Sure Gambles, iced centrals, no Corp hand; the threat level 4 (Runner on 4). */
-function board(grip: number, credits: number): GameState {
+/**
+ * The Runner's turn: an empty rig, `grip` Sure Gambles, iced centrals, no Corp hand; the threat level 4 (Runner on 4).
+ * `ran`: a successful run on R&D made this turn, which Measured Response's "successful run during their last turn"
+ * needs on the Corp's next turn (R-322; runsThisTurn becomes runnerLastTurnRuns as the turn hands over).
+ */
+function board(grip: number, credits: number, ran = true): GameState {
   const s = newGame(5);
   s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
   s.runner.memoryUnitsUsed = 0;
@@ -45,6 +50,7 @@ function board(grip: number, credits: number): GameState {
   s.runner.credits = credits;
   s.runner.score = 4;
   s.corp.credits = 10;
+  s.runsThisTurn = ran ? [{ server: 'rd', successful: true }] : [];
   return s;
 }
 
@@ -251,5 +257,79 @@ describe('win-now reads the threat the turn can reach (red team 2)', () => {
     const id = installCorpForTest(s, GREENMAIL, 'remote1', false);
     s.corp.servers.remote1.root.find(c => c.instanceId === id)!.advancementCounters = 2;
     expect(inDecision(s, 'corp', () => winNowAction(s))).not.toBeNull();
+  });
+});
+
+describe('R-322: "a successful run during their last turn" is read from this turn\'s runs on the Runner\'s turn', () => {
+  const COMPLETE_IMAGE = '26045';
+
+  it('game 8 shape: Measured Response sure in HQ, grip 3, 1 credit: no hit until a run lands this turn', () => {
+    const at = (ran: boolean, known: boolean) => {
+      const b = board(3, 1, ran);
+      if (known) knownInHq(b, MR);
+      b.runner.clicks = 0;
+      return b;
+    };
+    const s = at(false, true);
+    expect(ownTurnDamage(s, MR)).toBe(0);
+    expect(certainHit(s, 1)).toBe(0);
+    const bare = at(false, false);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(2 * flatlineOdds(bare, lifeGrip(bare), true));
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(0.05);
+    const t = at(true, true);
+    expect(certainHit(t, 1)).toBe(4);
+    expect(flatlineOdds(t, lifeGrip(t), true)).toBe(1);
+  });
+
+  it('a run made this turn that did not land opens nothing', () => {
+    const s = board(3, 1, false);
+    knownInHq(s, MR);
+    s.runsThisTurn = [{ server: 'rd', successful: false }];
+    expect(certainHit(s, 1)).toBe(0);
+  });
+
+  it('the walk\'s line price: a line that lands carries the step (damageMark on the landed board), one that does not, none', () => {
+    const s = board(4, 1, false);
+    knownInHq(s, MR);
+    s.runner.clicks = 0;
+    const missed = inDecision(s, 'runner', () => damageMark(s, 1, 0));
+    const landed = inDecision(s, 'runner', () => damageMark(s, 1, 0, 0, 'rd'));
+    expect(landed).toBeGreaterThan(missed + 0.3 * flatlineWorth(s));
+    // The landing itself: the gate's step on a line that lands, none on one that doesn't or once a run has landed
+    const g3 = board(3, 1, false);
+    knownInHq(g3, MR);
+    g3.runner.clicks = 0;
+    expect(inDecision(g3, 'runner', () => openedStep(g3, 0, 'rd'))).toBeGreaterThan(0.3 * flatlineWorth(g3));
+    expect(openedStep(g3, 0)).toBe(0);
+    const t = structuredClone(g3);
+    t.runsThisTurn = [{ server: 'hq', successful: true }];
+    expect(openedStep(t, 0, 'rd')).toBe(0);
+  });
+
+  it('the Corp\'s turn reads the last turn\'s runs (unchanged)', () => {
+    const s = board(3, 1, false);
+    knownInHq(s, MR);
+    s.activePlayer = 'corp';
+    expect(ownTurnDamage(s, MR)).toBe(0);
+    s.runnerLastTurnRuns = [{ server: 'hq', successful: true }];
+    expect(ownTurnDamage(s, MR)).toBe(4);
+  });
+
+  it('Complete Image (the same gate, and the Runner on 3+ points): 1 net damage only with both', () => {
+    const s = board(3, 1, false);
+    expect(ownTurnDamage(s, COMPLETE_IMAGE)).toBe(0);
+    s.runsThisTurn = [{ server: 'hq', successful: true }];
+    expect(ownTurnDamage(s, COMPLETE_IMAGE)).toBe(1);
+    s.runner.score = 2;
+    expect(ownTurnDamage(s, COMPLETE_IMAGE)).toBe(0);
+  });
+
+  it('played forward (game 8 shape): grip 3, 1 credit, Measured Response sure, R&D open: the Runner does not open it', { timeout: 60_000 }, () => {
+    const s = board(3, 1, false);
+    knownInHq(s, MR);
+    s.corp.servers.rd.ice = [];
+    s.runner.stack = []; // no draw-back: a landed run leaves grip 3 under the 4 meat
+    const after = play(s);
+    expect(after.winner).not.toBe('corp');
   });
 });

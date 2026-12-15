@@ -45,9 +45,9 @@ const said = (s: GameState) => {
   const c = aiChoice(s);
   return c?.kind === 'effect_choice' ? c.optionId : undefined;
 };
-/** The Runner agent's answer to the prompt open now, on its own decision view (rule 10.2.2a), as in games. */
+/** The answer of the agent the prompt is for, on its own decision view (rule 10.2.2a), as in games. */
 const agentSaid = (s: GameState) => {
-  const a = createAgent('runner').chooseAction(structuredClone(s));
+  const a = createAgent(prompt(s).side).chooseAction(structuredClone(s));
   return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : a.type;
 };
 const picked = (s: GameState) => {
@@ -307,7 +307,8 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
     s = cont(run(s, 'remote-1'));
     s = keepGoing(answer(s, { kind: 'access_trash', trash: true }));
     expect(source(s)).toMatchObject({ cardCode: D.calvin });
-    expect(said(s)).toBe('yes');
+    // Asked as in games, in the Corp's decision frame: the draws are unseen cards (R&D's order is hidden, rule 10.2.2a)
+    expect(agentSaid(s)).toBe('yes');
   });
 
   it('Nanoetching Matrix trashed by the Runner: gain 2', () => {

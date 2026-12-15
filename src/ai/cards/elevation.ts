@@ -7,11 +7,11 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
-import { P } from '../pricing';
+import { P, plan } from '../pricing';
 import { K } from '../params';
 
 /**
@@ -64,13 +64,12 @@ function ingatanAgenda(state: GameState): number {
 }
 
 /**
- * Sericulture Expansion: 2 advancement counters on the root card they are worth most on (placedCounterWorth), 0 with none
- * worth anything. Named residuals: a card installed on a later turn is not priced, and neither is advanceable ice (its
- * price, corp/cardRules.ts iceAdvanceValue, can't be read from cards/: the corp/ import guard; Dividends hand-off).
+ * Sericulture Expansion: 2 advancement counters on the installed card they are worth most on (placedCounterWorth; ice by
+ * its owner's step, plan.iceCounters), 0 with none worth anything. Named residual: a card installed on a later turn is not priced.
  */
 function sericultureAgenda(state: GameState): number {
-  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
-  return Math.max(0, ...roots.map(c => placedCounterWorth(state, c, 2)));
+  const cards = Object.values(state.corp.servers).flatMap(s => (plan().iceCounters ? [...s.root, ...s.ice] : s.root));
+  return Math.max(0, ...cards.map(c => placedCounterWorth(state, c, 2)));
 }
 
 /** A Dividends agenda's hosted counters are used one a discard phase (each card's text): each `worth` waits its turn. */
@@ -398,9 +397,10 @@ export const ELEVATION: Record<string, CardAI> = {
   '35039': {
     synergy: { gives: { econ: 1, draw: 1, install: 1 } },
     value: { keep: 3, econ: 2, draws: 3 },
-    // 3 clicks for 4 credits, 3 cards and 3 free actions (2 installs, 1 operation)
-    corp: (_state, _code, { cost, card }) => {
-      const keep = 0.9 * (4 + 3 * card + 3 * P(K.click) - 3 * P(K.click)) - cost;
+    // 3 clicks for 4 credits, 3 cards and 3 free actions (2 installs, 1 operation), if it lives to the turn it is used:
+    // the owner's trash risk where it sits (assetRisk: bare or iced), not a guess of its own
+    corp: (_state, _code, { cost, card, risk }) => {
+      const keep = (1 - risk) * (4 + 3 * card + 3 * P(K.click) - 3 * P(K.click)) - cost;
       return { keep, econ: keep };
     },
   },
@@ -424,6 +424,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35044': { synergy: { gives: { draw: 1, install: 1 } } },
   // Mercia B4LL4RD
   '35045': {
+    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 1, install: 0.5, bioroid: 1 } },
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less
@@ -639,7 +640,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35076': {
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
-    advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
+    thresholdWorth: state => perTurn(state, 0.3 * (P(K.click) + 1), 'corp'),
   },
   // Key Performance Indicators
   // Key Performance Indicators: 1 in one of its modes
@@ -650,7 +651,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // approximation); the Runner stops it by paying 8 (unlessPays, effectValues.ts certainHit)
   '35078': {
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },
-    corpTurnDamage: state => (threatReach(state) >= 4 && (state.activePlayer === 'runner' || state.runnerLastTurnRuns.some(r => r.successful)) ? 4 : 0),
+    corpTurnDamage: state => (threatReach(state) >= 4 && ranSuccessfully(state) ? 4 : 0),
     unlessPays: 8,
   },
   // Flyswatter
@@ -668,6 +669,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35081': { synergy: { gives: { econ: 1 } }, archived: () => pettyCashReplay(), clicksGiven: 1 },
   // Mahkota Langit Grid
   '35082': {
+    servesRootAsset: true, // works on the asset in its root
     synergy: { gives: { econ: 1 } },
     value: { keep: 3, upgrade: [2, 0.5] },
     // 2 credits back each turn it gets to pay for a rez here; assets here cost 2 more to trash
