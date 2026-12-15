@@ -169,7 +169,8 @@ export const tuning = {
      * F280 (#107 T8: Anoetic Void resolved before Manegarm Skunkworks, the Runner at 0 credits): the Corp prices the order
      * of its abilities that triggered together (rules 9.2.8d), each order played to where they have resolved
      * (prompts.ts pricedOrder, answerBoard). Temporary (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed.
-     * Off: option 0, the engine's order, as X-05 shipped. Corp only (the Runner's order stays option 0).
+     * Off: option 0, the engine's order, as X-05 shipped. Corp only: off in the Runner's frames (sideOff.runner), so the
+     * Runner's walk and look-ahead read the Corp's order as option 0 (Runner frozen 12-15) and its own order stays option 0.
      */
     orderPriced: true,
     /**
@@ -236,7 +237,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['orderPriced', 'scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

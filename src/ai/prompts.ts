@@ -540,7 +540,7 @@ export function orderQuestion(state: GameState): Extract<Prompt, { kind: 'effect
  * F280: the sides whose order questions are priced. The pricing (answerBoard, the generic answer) is the same for either
  * side; the Runner's is not wired yet (its decision answers option 0 first, runner/core.ts; tracker row for R-D).
  */
-const ordersPriced = (side: SideCode): boolean => (side === 'corp' ? plan().orderPriced : false);
+const ordersPriced = (side: SideCode): boolean => side === 'corp' && plan().orderPriced;
 
 /**
  * F280: an order question the answering side prices (ordersPriced). Each order is played to where the abilities have
@@ -557,9 +557,9 @@ function pricedOrder(state: GameState): boolean {
  * plan.orderPriced off) is answered with option 0, the engine's order, never scored or walked
  * (tests/abilityOrderGames.test.ts). Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored
  * fallback and runner/prompt.ts price only option 0), the Runner's decision (runner/core.ts) and the in-run walk's
- * answers (runner/inRun.ts rest: a Corp order it is not given is walked like any Corp prompt, each order played, so the
- * walk reads the Corp's priced pick). The one exception: winNow and scoreNow search every legal answer, both orders
- * included, for a win or score this turn.
+ * answers (runner/inRun.ts rest). plan.orderPriced is off in the Runner's frames (sideOff.runner), so every Runner read
+ * of a Corp order question is option 0 here. The one exception: winNow and scoreNow search every legal answer, both
+ * orders included, for a win or score this turn.
  */
 export function abilityOrderAnswer(state: GameState): GameAction | undefined {
   const p = orderQuestion(state);

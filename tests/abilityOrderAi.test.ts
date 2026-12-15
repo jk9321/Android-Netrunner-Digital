@@ -1,8 +1,8 @@
 /**
  * X-05 and F280 (rules 9.2.8d): the Runner answers the ability-order question with option 0, the engine's order; the
  * Corp prices every order on the board where the abilities have resolved (src/ai/prompts.ts pricedOrder, answerBoard,
- * plan.orderPriced). Every pricing path reads the order each side plays: the Runner's walk models the Corp's question like
- * any Corp prompt (each order played, the Corp's best), and option 0 alone where the Corp does not price it.
+ * plan.orderPriced, off in the Runner's frames by sideOff.runner). Every Runner read (its walk, its look-ahead) keeps
+ * option 0 for the Corp's order, as X-05 shipped; only the Corp's own frames price it.
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
@@ -11,6 +11,7 @@ import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { runRest } from '../src/ai/runner/inRun';
 import { abilityOrderAnswer, answerPrompt, promptAnswers, simulate, walkStepTerms } from '../src/ai/prompts';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { asSide } from '../src/ai/pricing';
 import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
 
 const MANEGARM = '30042';
@@ -57,13 +58,19 @@ describe('X-05 and F280: each side\'s order is priced as that side plays it', ()
     unpriced(() => expect(promptAnswers(s, 'corp')).toEqual([abilityOrderAnswer(s)]));
   });
 
-  it('R2: the in-run walk walks the Corp\'s order like any Corp prompt (each order, the worse for the Runner); off, Anoetic first', () => {
+  it('R2: the Runner\'s frames read the order the X-05 Corp plays (option 0): plan.orderPriced is off there (sideOff.runner)', () => {
     const s = approached();
     const [first, other] = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
-    // The two orders differ in worth: Manegarm first takes the Runner's toll before Anoetic Void can end the run
+    // Outside any frame the two orders differ in worth for the walk: Manegarm first takes the Runner's toll before Anoetic Void can end the run
     expect(worth(s, other)).toBeLessThan(worth(s, first) - 1);
-    expect(runRest(s, undefined)).toBeCloseTo(worth(s, other), 9);
-    unpriced(() => expect(runRest(s, undefined)).toBeCloseTo(worth(s, first), 9));
+    // The Runner's frame (its decisions and the Corp's imagined Runner turns): option 0 only, the walk the same as with the switch off
+    asSide('runner', () => {
+      expect(abilityOrderAnswer(s)).toEqual(first);
+      expect(promptAnswers(s, 'corp')).toEqual([first]);
+    });
+    expect(asSide('runner', () => runRest(s, undefined))).toBe(unpriced(() => asSide('runner', () => runRest(s, undefined))));
+    // The Corp's frame prices the order: both orders listed
+    expect(asSide('corp', () => promptAnswers(s, 'corp'))).toHaveLength(2);
   });
 
   it('no difference, option 0 kept: both orders reach the same board (Void declined, the toll paid in clicks), so the Corp keeps Anoetic first', () => {
