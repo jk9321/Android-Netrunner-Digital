@@ -167,13 +167,14 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
     expect(r.end?.kind).toBe('breach');
     // Learned round 1 part 7 (triage V #14): the breach is the win at the Runner's shipped point steps (x0.667): 12.5 to 8.33375.
-    // Zone odds (hiddenPool.ts zoneAgendas): HQ's odds by the count are 0.666 (pooled 0.25), so the breach is 22.22 and the
-    // spends are charged at 1 - 0.666
-    expect(r.parts?.breach).toBeCloseTo(22.216343, 6);
+    // Zone odds (hiddenPool.ts zoneAgendas): HQ's odds by the count are 0.735 (pooled 0.25), so the breach is 24.49 and the
+    // spends are charged at 1 - 0.735. Agenda-chance owner b1 (R-318): an advanced root counts its belief (the agendas over
+    // the advanceable cards), not 1, so the count leaves HQ more agendas: 0.666 -> 0.735, the breach 22.22 -> 24.49
+    expect(r.parts?.breach).toBeCloseTo(24.486228, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(5, 6);
-    expect(q.win).toBeCloseTo(0.666457, 6);
+    expect(q.win).toBeCloseTo(0.73455, 6);
     expect(q.sure).toBe(false);
     expect(r.worth).toBeCloseTo(q.breach - (1 - q.win) * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
     expect(r.worth).toBeGreaterThan(0);

@@ -40,6 +40,9 @@
  *   F268 (one owner of a server's run share, effectValues.ts runShare) rewrote it again: 21 of 1,883 boards moved
  *   (report-21 boards 18-29, report-28 boards 13-21, by at most 27%): Stowaway on a remote's ice reads that remote's share
  *   of the runs (the remotes' share split over remotes with a root card), not the whole remotes' share.
+ *   The agenda-chance owner b1 (R-318) rewrote it again: 112 of 1,883 boards moved (17 reports, by at most 20%): an
+ *   advanced facedown root counts its belief in the zone count (not 1) and the unadvanced roots read the pool less it,
+ *   so the rig's access cards price HQ, R&D and the remotes on the new zone odds.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
