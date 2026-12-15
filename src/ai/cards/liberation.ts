@@ -661,6 +661,9 @@ export const LIBERATION: Record<string, CardAI> = {
     // Twice, an R&D run arranges the top 4 instead of breaching. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 1.2 }, // The top 4 of R&D arranged
+    // "[click], hosted power counter: Breach R&D" (after a successful R&D run this turn), and the arrange it follows
+    abilityBreach: { server: 'rd', ability: 0, counter: 'power' },
+    arrangeInstead: { server: 'rd', seen: 4, counter: 'power' },
   },
   // Coalescence
   '34089': {

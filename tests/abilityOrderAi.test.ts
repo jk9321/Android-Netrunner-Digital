@@ -1,14 +1,17 @@
 /**
- * X-05 (rules 9.2.8d): both AIs answer the ability-order question with option 0, the engine's order
- * (src/ai/prompts.ts abilityOrderAnswer). Every pricing path at that question reads option 0 alone, never the order
- * neither AI plays (Corp review R1 and R2 of 4a0b101).
+ * X-05 and F280 (rules 9.2.8d): the Runner answers the ability-order question with option 0, the engine's order; the
+ * Corp prices every order on the board where the abilities have resolved (src/ai/prompts.ts pricedOrder, answerBoard,
+ * plan.orderPriced, off in the Runner's frames by sideOff.runner). Every Runner read (its walk, its look-ahead) keeps
+ * option 0 for the Corp's order, as X-05 shipped; only the Corp's own frames price it.
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { runRest } from '../src/ai/runner/inRun';
-import { abilityOrderAnswer, promptAnswers, simulate, walkStepTerms } from '../src/ai/prompts';
+import { abilityOrderAnswer, answerPrompt, promptAnswers, simulate, walkStepTerms } from '../src/ai/prompts';
+import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { asSide } from '../src/ai/pricing';
 import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
 
 const MANEGARM = '30042';
@@ -34,18 +37,47 @@ const worth = (s: GameState, a: Parameters<typeof simulate>[1]) => {
   return walkStepTerms(s, next).terms + runRest(next, undefined);
 };
 
-describe('X-05: the AIs price the order question by option 0 only', () => {
-  it('R1: promptAnswers lists only option 0 while the order question is up', () => {
+/** `fn` with plan.orderPriced off (option 0, as X-05 shipped). */
+const unpriced = <T>(fn: () => T): T => {
+  const was = tuning.plan;
+  try {
+    applyPlanOff('orderPriced');
+    return fn();
+  } finally {
+    tuning.plan = was;
+  }
+};
+
+describe('X-05 and F280: each side\'s order is priced as that side plays it', () => {
+  it('R1: the Corp lists every order (plan.orderPriced); off, option 0 alone', () => {
     const s = approached();
-    expect(getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT')).toHaveLength(2);
-    expect(promptAnswers(s, 'corp')).toEqual([abilityOrderAnswer(s)]);
+    const legal = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
+    expect(legal).toHaveLength(2);
+    expect(abilityOrderAnswer(s)).toBeUndefined();
+    expect(promptAnswers(s, 'corp')).toEqual(legal);
+    unpriced(() => expect(promptAnswers(s, 'corp')).toEqual([abilityOrderAnswer(s)]));
   });
 
-  it('R2: the in-run walk prices the order the Corp plays (Anoetic first), not the worse order for the Runner', () => {
+  it('R2: the Runner\'s frames read the order the X-05 Corp plays (option 0): plan.orderPriced is off there (sideOff.runner)', () => {
     const s = approached();
     const [first, other] = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
-    // The two orders differ in worth: Manegarm first takes the Runner's toll before Anoetic Void can end the run
+    // Outside any frame the two orders differ in worth for the walk: Manegarm first takes the Runner's toll before Anoetic Void can end the run
     expect(worth(s, other)).toBeLessThan(worth(s, first) - 1);
-    expect(runRest(s, undefined)).toBeCloseTo(worth(s, first), 9);
+    // The Runner's frame (its decisions and the Corp's imagined Runner turns): option 0 only, the walk the same as with the switch off
+    asSide('runner', () => {
+      expect(abilityOrderAnswer(s)).toEqual(first);
+      expect(promptAnswers(s, 'corp')).toEqual([first]);
+    });
+    expect(asSide('runner', () => runRest(s, undefined))).toBe(unpriced(() => asSide('runner', () => runRest(s, undefined))));
+    // The Corp's frame prices the order: both orders listed
+    expect(asSide('corp', () => promptAnswers(s, 'corp'))).toHaveLength(2);
+  });
+
+  it('no difference, option 0 kept: both orders reach the same board (Void declined, the toll paid in clicks), so the Corp keeps Anoetic first', () => {
+    const s = approached();
+    const pick = (a: ReturnType<typeof answerPrompt>) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : '');
+    const option0 = (activePrompt(s) as { options: { id: string }[] }).options[0].id;
+    expect(pick(answerPrompt(s, 'corp'))).toBe(option0);
+    expect(unpriced(() => pick(answerPrompt(s, 'corp')))).toBe(option0);
   });
 });

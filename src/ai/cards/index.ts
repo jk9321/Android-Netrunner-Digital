@@ -86,6 +86,8 @@ export const clickMoneyOf = (code: string): CardAI['clickMoney'] => CARDS[code]?
 export const dividendsOf = (code: string): number => CARDS[code]?.dividends ?? 0;
 /** A rig card's extra access on a breach of one server (CardAI.breachAccess). */
 export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[code]?.breachAccess;
+export const abilityBreachOf = (code: string): CardAI['abilityBreach'] => CARDS[code]?.abilityBreach;
+export const arrangeInsteadOf = (code: string): CardAI['arrangeInstead'] => CARDS[code]?.arrangeInstead;
 /** A trap whose advancement counters are its effect (CardAI advancePayload; effectValues knownTrap readers). */
 export const advancePayloadOf = (code: string): boolean => !!CARDS[code]?.advancePayload;
 /** Points an operation adds as it goes to the Corp's score area as an agenda (CardAI asAgenda), 0 for any other card. */
