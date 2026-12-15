@@ -91,6 +91,9 @@ const newTally = () => ({
   // (corp/core.ts: money step M1, a held line's step, scoreNow): the arm's (racePlannerSelf, should be 100%) and, when
   // REF is a 'race' arm too, REF's planner pick among this arm's raced lines (raceRefAsks, raceHoldsPlanner)
   racePlannerSelf: 0, raceRefAsks: 0, raceHoldsPlanner: 0,
+  // ...and the pipeline step that took each such ask's click (diagnostics onDecided, corp/core.ts tookClick): all asks
+  // (raceBy) and the asks whose played move is not the planner's pick (raceOverBy)
+  raceBy: {} as Record<string, number>, raceOverBy: {} as Record<string, number>,
   s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0, raceDecisions: 0, raceRound0: 0, raceTopSamples: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
@@ -115,7 +118,7 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
     Object.assign(rr.STAGE0, stage0);
   }
   if (planOff) (await m('ai/synergy')).applyPlanOff(planOff);
-  const tree = { name, ai, po, core, decks, pool, race, lastTop: null as Set<string> | null, lastPicked: '', records: 0, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
+  const tree = { name, ai, po, core, decks, pool, race, lastTop: null as Set<string> | null, lastPicked: '', records: 0, lastStep: '', tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
   const sink = diag.installDiagnostics();
   sink.onWork = (work: number, capped: boolean, side: Side, ms: number) => {
     if (side !== 'corp') return;
@@ -151,6 +154,9 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
       tree.records++;
       tree.tally.raceLines += raced.length;
       tree.tally.raceLineSamples += raced.reduce((n: number, l: any) => n + (l.teacher?.n ?? 0), 0);
+    };
+    sink.onDecided = (step: string) => {
+      tree.lastStep = step;
     };
   }
   tree.clear = () => {
@@ -230,6 +236,7 @@ function play(base: Tree, arms: Tree[], d: Deal) {
         for (const t of arms) {
           t.lastTop = null;
           t.records = 0;
+          t.lastStep = '';
         }
         const shadows = () => arms.map(t => askOn(t, side, m, copyFields(fields, t.ai.createAgent(side, 'normal')), [s, ...rest]));
         const first = asks++ % 2 ? shadows() : null;
@@ -247,6 +254,12 @@ function play(base: Tree, arms: Tree[], d: Deal) {
           else if (movedList.length < KEEP) movedList.push({ arm: `${t.name}:ownPickNotRaced`, step, T: s.turnNumber, side, m, base: `records ${t.records}; planner picked ${t.lastPicked}; raced ${[...t.lastTop].join(' | ')}`.slice(0, 600), arm_: picks[i].slice(0, 200) });
           if (refAt >= 0 && t.lastTop.has(picks[refAt])) t.tally.raceHolds++;
           if (t.lastTop.has(t.lastPicked)) t.tally.racePlannerSelf++;
+          const by = t.lastStep || 'none';
+          t.tally.raceBy[by] = (t.tally.raceBy[by] ?? 0) + 1;
+          if (picks[i] !== t.lastPicked) {
+            t.tally.raceOverBy[by] = (t.tally.raceOverBy[by] ?? 0) + 1;
+            if (movedList.length < KEEP) movedList.push({ arm: `${t.name}:over:${by}`, step, T: s.turnNumber, side, m, base: `records ${t.records}; planner picked ${t.lastPicked}`.slice(0, 400), arm_: picks[i].slice(0, 200) });
+          }
           const ref = refAt >= 0 ? arms[refAt] : null;
           if (ref && ref !== t && ref.race && ref.lastTop) {
             t.tally.raceRefAsks++;
