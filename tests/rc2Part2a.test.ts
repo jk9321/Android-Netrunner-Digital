@@ -79,8 +79,10 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       // (the sum is unchanged; tracker R-197: W2's filter now keeps the row and the Normal Runner runs, rc2Pins.test.ts)
       // R-D 2c c1 (R-162): B1's Corp ice is read on the Runner's next turn, not at the clicks the line leaves: -1.12 -> -0.12
       // Zone odds (hiddenPool.ts zoneAgendas): the HQ breach reads HQ by the count: -0.12 -> 5.36; re-counted run
-      // pace: 4.89; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 2.02
-      expect(want).toBeCloseTo(2.022, 2);
+      // pace: 4.89; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 2.02; HQ's seen-not-sure
+      // card conditioned on its seen code (zoneAgendas over hqMaybe, still there at 0.8): HQ's 4 unseen cards hold 1.02
+      // agendas, was 1.15 (really none): 1.05
+      expect(want).toBeCloseTo(1.054, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,
