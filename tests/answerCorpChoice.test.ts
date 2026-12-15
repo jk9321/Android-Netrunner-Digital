@@ -10,14 +10,11 @@ import { inDecision } from './helpers/pricing';
  * followed only its own prompts after playing a card, so the Corp's choice was never resolved and nothing was gained.
  * plan.answerCorpChoice resolves the Corp's answer too before the position is scored.
  *
- * Position: self-play deal 1001, the Runner's turn 9 with 4 clicks; the grip 1 card and Wildcat Strike (3 moved to the
- * stack), 3 credits. With a fuller grip, the Corp's answer (draw 4) overflows the hand size and Wildcat is rightly weak
- * at 3 credits; the pin needs a board where both answers are worth having.
+ * Position: self-play deal 1001, the Runner's turn 9 with 4 clicks; the grip 4 cards and Wildcat Strike, 3 credits.
  */
 function ranks(): { wildcat: number; credit: number } {
   const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/runner-sure-gamble.json', import.meta.url), 'utf8'));
   s.runner.grip.pop();
-  s.runner.stack.push(...s.runner.grip.splice(0, 3));
   const card = createCardInstance(s, '30002'); // Wildcat Strike
   s.runner.grip.push(card);
   s.runner.credits = 3;
