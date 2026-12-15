@@ -130,11 +130,13 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   });
   // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
-  it('off, the Corp plays one of the tied pickable answers (Brân 1.0 on remote-4 or Government Subsidy)', { timeout: 120_000 }, () => {
+  // F279 (plan.iceOffers: ice offered at HQ, R&D and the scoring remote): off, the pick is Karunā on R&D, R-D 2b's answer
+  // (-18.265 against the tie's -21.153 before the change), accepted in the Corp review as the better pick by the planner's value
+  it('off, the Corp plays one of the tied pickable answers (Brân 1.0 on remote-4 or Government Subsidy) or Karunā on R&D', { timeout: 120_000 }, () => {
     const was = tuning.plan;
     try {
       applyPlanOff('corpDebts.moneyStep');
-      expect(TIED).toContain(pick());
+      expect([...TIED, 'INSTALL_CARD:Karunā:rd']).toContain(pick());
     } finally {
       tuning.plan = was;
     }

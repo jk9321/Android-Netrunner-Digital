@@ -31,7 +31,7 @@ import { corpEffect, effectAt } from '../effectValues';
  *      this card places it where the line goes; a held agenda line, or a line step with another card, leaves the click
  *      to the line (no rewrite: today's rewriters are skipped while a line holds);
  *   2. central ice (centralIce): ice for a remote goes to a central with no ice first;
- *   3. ice redirect (iceRedirect): remote ice goes to the scoring remote while it does not hold;
+ *   3. ice redirect (iceRedirect, off under plan.iceOffers): remote ice goes to the scoring remote while it does not hold;
  *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
  *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
  *   5. ice no rule placed and that changes no count where it stands: the fallback;
@@ -117,7 +117,8 @@ function placeRules(state: GameState, card: CardInstance, from: Install): { acti
   // 2-4. Central ice, the ice redirect, the asset partner, in that order
   const central = centralIce(state, from);
   if (central && isInstall(central)) return { action: central, reason: 'centralIce' };
-  const redirect = iceRedirect(state, from);
+  // plan.iceOffers (F279) retires the redirect: the candidates offer HQ, R&D and the scoring remote instead
+  const redirect = plan().iceOffers ? null : iceRedirect(state, from);
   if (redirect && isInstall(redirect)) return { action: redirect, reason: 'iceRedirect' };
   const partner = assetPartner(state, from);
   if (partner && isInstall(partner)) return { action: partner, reason: 'assetPartner' };
@@ -354,7 +355,7 @@ export function scoringShort(state: GameState): ServerLike | null {
  * ice already protecting it (8.5.11a), against none on a new remote. A pure redirect, no veto, no
  * extra install; but inside generation a counted placement is the card's only candidate, so while the
  * redirect applies this ice is offered at the scoring remote alone, and a central install of it is centralIce's, not the
- * pick's. Null: no change.
+ * pick's. Null: no change. Retired under plan.iceOffers (F279): its scoring remote is then one offer among HQ and R&D.
  */
 export function iceRedirect(state: GameState, pick: GameAction): GameAction | null {
   if (pick.type !== 'INSTALL_CARD' || !isCorpMain(state)) return null;

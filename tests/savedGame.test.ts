@@ -53,8 +53,10 @@ describe('saved game', () => {
     // The reloaded game plays on identically to the one that never left memory. 60 steps on (150 before untangle U-M):
     // under U-M's Corp this seed no longer ends on turn 6 (beta 502c98d: the Runner won 7-1), so 150 steps ran to turn 14
     // on each copy (35 s alone, past 60 s under load); 60 steps still cover two more turns of both sides
-    const a = playAIGame(mid, 60).state;
-    const b = playAIGame(loaded.state, 60).state;
+    // F279 (plan.iceOffers): this seed's game no longer ends on turn 5 (the Corp ices its remote and the game runs past
+    // turn 9), so 60 steps of real decisions ran 79 s alone; 30 steps still cover a turn of each side
+    const a = playAIGame(mid, 30).state;
+    const b = playAIGame(loaded.state, 30).state;
     // Compared by content, not by the JSON text: a card object can carry a key set to undefined (JSON drops it), so the
     // copy that never left memory can list a later-set key in another order (untangle U5 V1-5's game, step 56: an Archives
     // card's faceUp before installedTurn in memory, after it on the reloaded copy); the two games are the same
