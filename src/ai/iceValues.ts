@@ -281,8 +281,11 @@ function assetRootOpen(state: GameState): boolean {
   return plan().assetRootOpen && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
 }
 
-/** The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ and R&D, as the Corp knows them). */
-function plannedStake(state: GameState): number {
+/**
+ * The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ
+ * and R&D, as the Corp knows them). Also read by effectValues.ts tollWorth (a toll on a remote with no agenda).
+ */
+export function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
