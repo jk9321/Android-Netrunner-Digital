@@ -52,10 +52,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // asset (evaluate.ts rootPlace, plan.rezPlacement.runnerPlace): 8105 no longer asks; 8100-8117 scanned: 8101, 8103,
   // 8109, 8115 and 8116 ask it (each the same game without it), 8103 the shortest game (247 moves). No ice bump (R-325) with
   // R-328/R-329, on that merge: 8103 no longer asks; 8100-8117 scanned (8109 not finished): 8105, 8108 and 8115 ask it, 8115
-  // the shortest game (117 moves)
-  it('seed 8115, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8115, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8115, 'core-fashion-lab', 'core-dashing-mad', false);
+  // the shortest game (117 moves). The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 8115 no
+  // longer asks; 8100-8117 scanned: 8100, 8102, 8104, 8105, 8108 and 8111 ask it (each the same game without it), 8102 the
+  // shortest game (160 moves)
+  it('seed 8102, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8102, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8102, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);
