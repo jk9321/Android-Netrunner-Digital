@@ -12,7 +12,11 @@ import { P, asSide } from '../../src/ai/pricing';
 import { K } from '../../src/ai/params';
 import { runSuccess, stealOdds } from '../../src/ai/effectValues';
 import { hqAgendaOdds, iceCost, remoteAgendaOdds, trapOdds, isTrap } from '../../src/ai/runs';
-import { archivesAgendaShare, onePool, rootAgendaOdds, zoneAgendaOdds } from '../../src/ai/hiddenPool';
+import { archivesAgendaShare, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
+import { certainInArchives, runnerRootKinds } from '../../src/core/engine/helpers';
+import { certainRdMarks } from '../../src/core/engine/rdKnowledge';
+import { sideCards } from '../../src/ai/valueModel';
+import { getCardDefinition } from '../../src/core';
 import { CARD_PROFILES, turnsLeft } from '../../src/ai/cardProfiles';
 
 export type Cell = { n: number; hit: number; pred: number };
@@ -61,14 +65,17 @@ export interface Counts {
   turnsLeft: Cells;
   /** R-333: HQ at each Runner turn start; hit = the real share of agendas in HQ, pred = hqAgendaOdds (the per-card price), by bin. */
   hqCard: Cells;
+  /** R-333 step 0: one raw row per Runner turn start, zoneAgendas' inputs and the truth, to fit the played-cards weight offline. */
+  hqRows: number[][];
   crashed: number;
 }
 
-export const newCounts = (): Counts => ({ games: 0, runnerTurns: 0, corpTurns: 0, runs: {}, runForecast: {}, hqRunByAgendas: {}, facedownBreach: {}, conduitRd: {}, perTurn: {}, remoteCard: {}, remoteTrap: {}, remoteInstall: {}, archivesCard: {}, steal: {}, ice: {}, rezOnApproach: {}, asset: {}, purge: {}, turnsLeft: {}, hqCard: {}, crashed: 0 });
+export const newCounts = (): Counts => ({ games: 0, runnerTurns: 0, corpTurns: 0, runs: {}, runForecast: {}, hqRunByAgendas: {}, facedownBreach: {}, conduitRd: {}, perTurn: {}, remoteCard: {}, remoteTrap: {}, remoteInstall: {}, archivesCard: {}, steal: {}, ice: {}, rezOnApproach: {}, asset: {}, purge: {}, turnsLeft: {}, hqCard: {}, hqRows: [], crashed: 0 });
 
 export function merge(into: Counts, from: Counts): Counts {
   for (const [k, v] of Object.entries(from)) {
     if (typeof v === 'number') (into as unknown as Record<string, number>)[k] += v;
+    else if (Array.isArray(v)) ((into as unknown as Record<string, unknown[]>)[k] ??= []).push(...v);
     else for (const [key, c] of Object.entries(v as Cells)) {
       const t = ((into as unknown as Record<string, Cells>)[k][key] ??= { n: 0, hit: 0, pred: 0 });
       t.n += c.n;
@@ -106,6 +113,7 @@ export class Observer {
   private purged = false;
   private starts: { side: 'corp' | 'runner'; top: number; pred: number; count: number }[] = [];
   private turnCount = { corp: 0, runner: 0 };
+  private hqHeld = new Map<string, number>();
   constructor(readonly c: Counts, readonly predict = true) {}
 
   step(before: GameState, action: GameAction | null, after: GameState) {
@@ -202,6 +210,16 @@ export class Observer {
       add(c.hqCard, `size ${Math.min(7, hq.length)}`, real, pred);
       add(c.hqCard, `turn ${Math.min(5, Math.floor((s.turnNumber - 1) / 3)) * 3 + 1}+`, real, pred);
       add(c.hqCard, `zone (unseen card) ${b10(zone)}`, real, zone);
+      const row = asSide('runner', () => { try { return zoneRow(view); } catch { return null; } });
+      if (row) {
+        // the truth and the hoarding flag (an agenda in HQ through 2+ Corp turns), from the real board
+        const agendaIds = hq.filter(h => typeOf(h) === 'agenda').map(h => h.instanceId);
+        for (const id of [...this.hqHeld.keys()]) if (!agendaIds.includes(id)) this.hqHeld.delete(id);
+        for (const id of agendaIds) this.hqHeld.set(id, (this.hqHeld.get(id) ?? 0) + 1);
+        const hoard = [...this.hqHeld.values()].some(n => n >= 3) ? 1 : 0;
+        const realRd = s.corp.rd.filter(r => typeOf(r) === 'agenda').length;
+        c.hqRows.push([...row, hq.length, hq.filter(h => typeOf(h) === 'agenda').length, realRd, hoard, s.turnNumber, pred, zone]);
+      }
     }
   }
 
@@ -302,4 +320,33 @@ export class Observer {
     if (a.unrezzed && ice?.isRezzed) add(this.c.ice, `${a.rich ? 'rich' : 'broke'}: rezzed on approach, then passed`, passed);
     if (a.unrezzed && !ice?.isRezzed) add(this.c.ice, `${a.rich ? 'rich' : 'broke'}: left unrezzed, then passed`, passed);
   }
+}
+
+/**
+ * zoneAgendas' inputs on a Runner view (a copy of hiddenPool.ts zoneAgendas' first lines, script side): N (deck left), A
+ * (agendas left), K (cards out of R&D less the sure HQ cards), known (agendas surely out of R&D), hqUnseen, the facedown
+ * roots that can hold an agenda, facedown Archives not known, facedown installed ice, inRoots, inArchives, rdUnseen,
+ * hidden (pool agendas), sure HQ agendas, the zone owner's hq and rd.
+ */
+function zoneRow(state: GameState): number[] {
+  const corp = state.corp;
+  const p = onePool(state, 'runner');
+  const isAg = (code: string) => getCardDefinition(code).type_code === 'agenda';
+  const deck = [...sideCards(state, 'corp'), ...state.removedFromGame.filter(c => getCardDefinition(c.cardCode).side_code === 'corp')];
+  const all = deck.length;
+  const agendas = deck.filter(c => isAg(c.cardCode)).length;
+  const marks = certainRdMarks(state);
+  const sure = sureHqCodes(state);
+  const hidden = poolAgendas(p).length;
+  const seenAgendas = sure.filter(isAg).length + marks.filter(e => isAg(e.code)).length;
+  const N = all - sure.length - marks.length;
+  const A = agendas - seenAgendas;
+  const known = Math.max(0, A - hidden);
+  const K = all - corp.rd.length - sure.length;
+  const z = zoneAgendas(state);
+  const roots = Object.values(corp.servers).flatMap(sv => sv.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
+  const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
+  const hiddenIce = Object.values(corp.servers).flatMap(sv => sv.ice).filter(c => hiddenFromRunner(c)).length;
+  const inRoots = roots.reduce((n, c) => n + rootAgendaBelief(state, p, c), 0);
+  return [N, A, K, known, z.hqUnseen, roots.length, archives, hiddenIce, inRoots, z.archives, z.rdUnseen, hidden, sure.filter(isAg).length, z.hq, z.rd];
 }
