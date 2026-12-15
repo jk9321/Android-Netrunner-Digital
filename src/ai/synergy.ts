@@ -105,6 +105,25 @@ export const tuning = {
      */
     linePlacers: true,
     /**
+     * Support build 2 (assets and upgrades used on board), one switch per part, each the base switch of the build's count
+     * and keep (RULE-NUMBERS-SWITCHES: temporary; removed once the combined batch reads, kept on, or the part is dropped).
+     * Off: today's play for that part. Corp only.
+     *   assetRisk     an installed asset behind ice is priced at the iced trash risk in the Corp's view (evaluate.ts
+     *                 rootPlace, effectValues.ts rezzedWorth), and the iced risk never above the bare one (cardProfiles.ts
+     *                 assetRisk: every iced reader, the Runner's too; tracker R-316 for the Runner half)
+     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
+     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess)
+     *   upgradeJoins  an upgrade bound for a new remote joins the agendas' remote, and a paid build pair's ice goes in front
+     *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
+     *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);
+     *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
+     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed for the counters
+     *                 it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not its flat keep
+     *   coverWorth    the asset line (corpDebts.assetCover: ice from HQ in front first) covers an asset with no money
+     *                 profile too when it is worth more behind ice and worth its rez there (corp/placement.ts coverPays)
+     */
+    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true },
+    /**
      * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
      * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
      * Petty Cash). Temporary (RULE-NUMBERS-SWITCHES): the combined batch keeps or deletes it. Off: Q6 as before. Corp only.

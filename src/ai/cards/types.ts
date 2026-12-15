@@ -31,6 +31,24 @@ export interface CorpEffectContext {
   tag: number;
   /** Risk a Runner turn of losing it, for perTurn: an asset's measured (assetRisk, bare), else 0.06 until V-C (V-B B3). */
   risk: number;
+  /**
+   * Where it sits, for a card installed in a root and priced there (effectValues.ts rootSlot); undefined for a card not
+   * installed, one that moves itself, or with plan.rezPlacement.upgradeWorth off. A formula whose worth comes from runs on
+   * its own server reads the share and the access here, never a guess of its own; without a slot it keeps its slot guesses.
+   */
+  slot?: RootSlot;
+}
+
+/**
+ * An installed root card's server as its worth reads it (effectValues.ts rootSlot): the server, whether it is HQ, R&D or
+ * Archives, the share of the Runner's runs made there (effectValues.ts runShare), and what one access there takes from the
+ * Corp in the Runner's points, as the Corp knows it (effectValues.ts slotAccess).
+ */
+export interface RootSlot {
+  server: string;
+  central: boolean;
+  share: number;
+  readonly access: number;
 }
 
 /**
@@ -376,6 +394,12 @@ export interface CardAI {
   /** Runner card that pays off an Archives run, or turns one into a run on something else (Maintenance Access, Baker):
    * the Corp ices and rezzes Archives only against these, or with an agenda there (rezModel.ts archivesWantsIce). */
   archivesPayoff?: true;
+  /** Upgrade that moves itself to the root of another server (The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac
+   * Liberdade): worth its keep wherever it sits now, not its server's slot (effectValues.ts rootSlot). */
+  movesItself?: true;
+  /** Upgrade that works on the asset in its own root (Mahkota Langit Grid): not moved in with an agenda (corp/placement.ts
+   * upgradeForAgenda, upgradePartner). */
+  servesRootAsset?: true;
   /** Agenda that gains the Corp credits when it is scored (Offworld Office 7): counted scoring's money left after a
    * two-turn line (countedScore.ts afterLineFloor). */
   scoreCredits?: number;
