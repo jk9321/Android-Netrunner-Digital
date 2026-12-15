@@ -252,6 +252,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // and upgrades (one denominator with the agenda share), lower than traps over traps and agendas (asset-cover 0.24 -> 1.36)
   // Spin Doctor's Runner branch (facedown Archives at archivesAgendaShare, faceup by type) re-recorded 5, each a rezzed
   // Spin Doctor's remote: the trash is worth less than its cost, so 4 fall to 0 and the iced one 2.88 -> 0.82
+  // The played cards weigh in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): re-recorded with WRITE_SERVER_VALUES=1,
+  // 32 of 127 move (by at most 31%), the HQ and R&D values and the serverWorth reads over them
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
@@ -334,13 +336,15 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
   // Learned round 2 (pin-gate triage D): under the Runner's round 2 table the line at the encounter's start clicks sub 0
   // and pays Hantu for sub 1 (round 0's answer; round 1 paid Hantu for both, plan 2); asked again after the click it still
   // pays Hantu for sub 1: the re-ask keeps its way past
-  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line pays Hantu for both subs; after a click it still pays Hantu", () => {
+  it("Bumi 1.0 on HQ (deal 1951): at the encounter's start the line clicks sub 0 and pays Hantu for sub 1; after a click it still pays Hantu", () => {
     const b = boards('reask-1951-bumi.json');
     expect(b['0'].runner.clicks).toBe(1);
     expect(b['1'].runner.clicks).toBe(0);
     // Re-counted run pace: at the start the line pays Hantu for both subs again (plan 2, round 1's answer);
-    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past
-    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 0, plan: '2' });
+    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past. With the played cards
+    // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; 1.42 agendas in HQ's 3 unseen, 1.74 at weight 0) the
+    // breach is worth less and the line at the start clicks sub 0 and pays Hantu for sub 1 (round 2's answer, plan 1)
+    expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });
 

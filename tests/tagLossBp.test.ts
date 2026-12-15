@@ -48,6 +48,9 @@
  *   The agenda-chance owner b2 (L3) rewrote it again: 171 of 1,986 boards moved (17 reports, by at most 4.6%, 75 up and
  *   96 down): one random R&D access reads the marks place by place (effectValues.ts rdAgendaOddsKnown over runs.ts
  *   eachRdPlace), as rdWorth does, so the rig's R&D access cards price R&D on its marks.
+ *   The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT) rewrote it again: 724 of 1,986 boards
+ *   moved (28 reports, 392 up and 332 down, median 0.9%, at most 25% on report-36): the rig's HQ and R&D access
+ *   cards read the zones' new counts.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */

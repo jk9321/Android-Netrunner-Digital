@@ -194,8 +194,9 @@ describe("the Corp's rez model reads the line without stoppers (co-read E1)", ()
     // Runner: pass reads 0.75 lower (was -20.646556179529924), and rez, whose line breaks the rezzed Bumi too, 0.757
     // lower (was -19.69814413515777). Under the shipped Corp table: pass -21.397 -> -18.052, rez -20.455 -> -18.165; under
     // the round 2 tables: pass -19.798, rez -18.504. Zone odds (hiddenPool.ts zoneAgendas, the Corp's model of the Runner's
-    // reads): rez -18.512, pass unchanged. Re-counted run pace: rez -17.776, pass unchanged
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.77590980033399, stops: false });
+    // reads): rez -18.512, pass unchanged. Re-counted run pace: rez -17.776, pass unchanged. The played cards weighing in
+    // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; the model's Runner HQ odds 0.154 -> 0.136): rez -17.7779, pass unchanged
+    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.77790681793963, stops: false });
   }, 300_000);
 });
 
