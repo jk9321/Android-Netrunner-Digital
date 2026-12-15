@@ -105,8 +105,11 @@ describe('R-202 (price layer, owned by R-D): a broke Runner ranks taking 3 from 
     expect(credit).toBeGreaterThanOrEqual(0);
     expect(ability).toBeGreaterThanOrEqual(0);
   }, 120000);
-  // Known-failing (RULE-PIN-HOLES): the credit click ranks above Telework through a cRoot cliff at Runner credits 2-3 (R-202)
-  it.fails('report-52 T10 (cl3 cr0): Telework above the credit click', () => {
+  // The board has an advanced root (remote-3 +1). The planner's dealt view deals the unadvanced roots at their check view
+  // (runnerReply.ts dealSlots, a uniform pick for the advanced slot), so the playouts' run after taking 3 finds what the
+  // price expects: Telework 4.89 over the credit click 1.68 (inferred from the rankings, not traced turn by turn). Whether
+  // the cRoot cliff at Runner credits 2-3 (R-202) still exists is not re-checked here
+  it('report-52 T10 (cl3 cr0): Telework above the credit click', () => {
     const { credit, ability } = rows52();
     expect(ability).toBeLessThan(credit);
   }, 120000);
