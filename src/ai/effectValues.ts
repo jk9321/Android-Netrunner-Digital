@@ -12,14 +12,13 @@ import { actingSide } from './synergy';
 import { cardRate, clickRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage, trashNetNoPurse } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
-import { corpKeepValue } from './cardValues';
 
 /**
  * Assets, upgrades and Runner rig cards (Jeff's rule), their worth worked out in the
@@ -797,8 +796,8 @@ function slotAccess(state: GameState, server: ServerState, self: string): number
  * clicks at clickRate while a turn's allotment less the run's own click covers them, credits it holds) or gives the access
  * up, whichever costs it less; with neither payable the run ends there and the access is kept. A cost to run the server
  * (Cold Site Server's click and credits, `both`) has the same shape: pay all of it or make no run. The access: one access
- * there as the Corp knows it (slot.access) plus the trash gain of an asset in the root (its listed keep less its trash
- * cost, while the Runner holds the trash cost). `viewer` 'runner': only a rezzed root asset is read by its card; an unseen
+ * there as the Corp knows it (slot.access) plus the trash gain of an asset in the root, as the Runner's own trash decision
+ * prices it (runs.ts trashNetNoPurse). `viewer` 'runner': only a rezzed root asset is read by its card; an unseen
  * root card is the slot's to price (the slot's access, from the viewer's own odds when the Runner is given a slot).
  */
 export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: number; credits?: number; both?: true }, viewer: SideCode = 'corp'): number {
@@ -809,10 +808,8 @@ export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: n
   const byCredits = !unless.both && unless.credits !== undefined && unless.credits <= runner.credits ? unless.credits : Infinity;
   const root = state.corp.servers[slot.server]?.root ?? [];
   // The Runner reads only open root cards (rule 10.2.2a): a facedown one is priced by its slot's access (the Runner's pool odds)
-  const trash = root.filter(c => (viewer === 'corp' || c.isRezzed) && cardDef(c).type_code === 'asset').reduce((n, c) => {
-    const cost = cardDef(c).trash_cost ?? 0;
-    return n + (cost <= runner.credits ? Math.max(0, corpKeepValue(c.cardCode) - cost) : 0);
-  }, 0);
+  // The Runner's own trash net (runs.ts trashNetNoPurse): its price for the card, the engine's trash cost after the run's ice, the grip cost and the trash's own hit
+  const trash = root.filter(c => (viewer === 'corp' || c.isRezzed) && cardDef(c).type_code === 'asset').reduce((n, c) => n + trashNetNoPurse(state, c, slot.server, runner.grip.length), 0);
   // HQ's access over the turns the toll stands: HQ refills from R&D, so at least the deck's average access (R&D's)
   const access = slot.server === 'hq' ? Math.max(slot.access, accessWorth(state, 'rd', viewer)) : slot.access;
   return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, access + trash), slot.server, unless.clicks, unless.credits);

@@ -2366,8 +2366,8 @@ function trashNet(state: GameState, card: CardInstance, serverId: string, at: Br
   return at ? accessTrash(state, card, at, grip, tolled)?.net ?? 0 : trashNetNoPurse(state, card, serverId, grip, tolled);
 }
 
-/** trashNet without a purse (runRestWorth and accessCredits: no purse, R-157). */
-function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): number {
+/** trashNet without a purse (runRestWorth and accessCredits: no purse; effectValues.ts tollWorth: the trash a root asset gives a run). */
+export function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): number {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return 0;
   // The credits left at the access, after the run's ice (accessCredits), not the purse before the run

@@ -4,6 +4,8 @@ import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
 import { corpCardValue } from '../src/ai/evaluate';
 import { rootSlot, tollWorth } from '../src/ai/effectValues';
 import { inDecision } from '../src/ai/handValues';
+import { trashNetNoPurse } from '../src/ai/runs';
+import { clickRate } from '../src/ai/valueModel';
 import { plan, withPricing } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
@@ -33,20 +35,24 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
     expect(worth(s, id)).toBeCloseTo(off(() => worth(s, id)), 9);
   });
 
-  it('Manegarm on a remote holding only Nico Campaign: worth at most what the Runner runs there for, the trash', () => {
+  it('Manegarm over Nico Campaign: the access given up is the Runner\'s own trash net (runs.ts trashNetNoPurse)', () => {
     const at = (credits: number) => {
       const s = board(4, credits);
-      installIceForTest(s, '30072', 'remote-1');
-      installCorpForTest(s, '30037', 'remote-1', true);
+      const nico = installCorpForTest(s, '30037', 'remote-1', true);
+      const card = s.corp.servers['remote-1'].root.find(c => c.instanceId === nico)!;
+      card.counters = { ...card.counters, credit: 9 };
       const id = installCorpForTest(s, '30042', 'remote-1', true);
       const slot = inDecision(s, 'corp', () => rootSlot(s, s.corp.servers['remote-1'].root.find(c => c.instanceId === id)!))!;
-      return { access: slot.access, toll: inDecision(s, 'corp', () => tollWorth(s, slot, { clicks: 2, credits: 5 })), on: worth(s, id), off: off(() => worth(s, id)) };
+      const trash = inDecision(s, 'corp', () => trashNetNoPurse(s, card, 'remote-1', s.runner.grip.length));
+      return { access: slot.access, trash, toll: inDecision(s, 'corp', () => tollWorth(s, slot, { clicks: 2, credits: 5 })), on: worth(s, id), off: off(() => worth(s, id)) };
     };
-    const rich = at(7); // the trash gain (listed keep less 2) above the 2 clicks: the toll, as off
+    const rich = at(30);
     expect(rich.access).toBe(0); // no agenda in the root
-    expect(rich.toll).toBeGreaterThan(0);
-    expect(rich.on).toBeCloseTo(rich.off, 9);
+    expect(rich.trash).toBeGreaterThan(0);
+    expect(rich.toll).toBeCloseTo(Math.min(2 * clickRate(), 5, rich.trash), 9);
+    expect(rich.on).toBeLessThanOrEqual(rich.off);
     const broke = at(1); // can't pay Nico Campaign's trash cost of 2: nothing to run there for
+    expect(broke.trash).toBe(0);
     expect(broke.toll).toBe(0);
     expect(broke.on).toBeLessThan(broke.off);
   });
@@ -61,16 +67,17 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
   });
 
   it('the Runner view reads a root asset only once rezzed (rule 10.2.2a); the Corp knows its facedown asset', () => {
-    const s = board(4, 7);
-    installIceForTest(s, '30072', 'remote-1');
+    const s = board(4, 30);
     installCorpForTest(s, '30037', 'remote-1', false); // Nico Campaign, facedown
     const id = installCorpForTest(s, '30042', 'remote-1', true);
     const slot = inDecision(s, 'corp', () => rootSlot(s, s.corp.servers['remote-1'].root.find(c => c.instanceId === id)!))!;
-    const view = (v: 'corp' | 'runner') => inDecision(s, v, () => tollWorth(s, slot, { clicks: 2, credits: 5 }, v));
-    expect(view('corp')).toBeGreaterThan(0);
-    expect(view('runner')).toBe(0);
-    s.corp.servers['remote-1'].root[0].isRezzed = true;
-    expect(view('runner')).toBeCloseTo(view('corp'), 9);
+    const rezzed = structuredClone(s); // RULE-NO-MUTATE-AFTER-LEGALITY: the reads below cache legality on s
+    rezzed.corp.servers['remote-1'].root[0].isRezzed = true;
+    const view = (b: GameState, v: 'corp' | 'runner') => inDecision(b, v, () => tollWorth(b, slot, { clicks: 2, credits: 5 }, v));
+    expect(view(s, 'corp')).toBeGreaterThan(0);
+    expect(view(s, 'runner')).toBe(0);
+    expect(view(rezzed, 'runner')).toBeGreaterThan(0);
+    expect(view(rezzed, 'runner')).toBeCloseTo(view(rezzed, 'corp'), 9);
   });
 
   it('Cayambe Grid reads the advanced ice on its server (off: one flat guess)', () => {
