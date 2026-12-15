@@ -7,7 +7,7 @@ import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag, RunFlag, runFlagOf }
 import { availableCredits, counters, currentMark, stealthCredits, threatLevel, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { STEAL_COST_STEP, additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
 import { linkValue } from '../core/scripts/effects';
-import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -2371,31 +2371,19 @@ function trashedWorth(state: GameState, card: CardInstance): number {
 }
 
 /**
- * The damage clock's step (registry V18: flatlineOdds x flatlineWorth) of trashing `card` from HQ or R&D: the clock as it
- * stands less the clock with the card gone from its zone and from the Runner's marks, read as creditClock reads it
- * (corpTurn off, lifeGrip without draws at `grip`). Only a card whose entry states its own-turn damage moves it (Measured
- * Response, Complete Image): a hand card's worth (heldWorth) does not price the hit. An installed card's worth is its
- * entry's (corpCardValue; Reaper Function, Clearinghouse price their damage with damageWorth), so it takes no step here.
- * The walk's end board keeps the accessed card (runner/read.ts runOutcome), so the playout's leaf does not read the drop
- * a second time.
+ * The damage clock's step (registry V18: flatlineOdds x flatlineWorth) of trashing `card` from HQ: the clock as it stands
+ * less the clock with the card gone from HQ and from the Runner's knowledge of it (the engine's forgetInHand), read as
+ * creditClock reads it (corpTurn off, lifeGrip without draws at `grip`). Only an operation whose entry states its own-turn
+ * damage moves it (Measured Response, Complete Image), as certainHit counts it from HQ: a hand card's worth (heldWorth)
+ * does not price the hit. An installed card's worth is its entry's (corpCardValue; Reaper Function, Clearinghouse price
+ * their damage with damageWorth), so it takes no step here; an R&D card is no certain hit. The walk's end board keeps
+ * the accessed card (runner/read.ts runOutcome), so the playout's leaf does not read the drop a second time.
  */
 export function trashClockStep(state: GameState, card: CardInstance, grip = state.runner.grip.length): number {
-  if (CARDS[card.cardCode]?.corpTurnDamage === undefined) return 0;
-  const zone = locateCorpCard(state, card.instanceId)?.zone;
-  if (zone !== state.corp.hq && zone !== state.corp.rd) return 0;
-  const id = card.instanceId;
-  const out = <T extends { instanceId: string }>(list: T[]) => list.filter(c => c.instanceId !== id);
-  const corp = state.corp;
-  const gone: GameState = {
-    ...state,
-    corp: {
-      ...corp,
-      hq: out(corp.hq),
-      rd: out(corp.rd),
-      knownToRunner: corp.knownToRunner?.filter(k => k.id !== id),
-      rdKnownToRunner: corp.rdKnownToRunner?.filter(k => k.id !== id),
-    },
-  };
+  if (cardDef(card).type_code !== 'operation' || CARDS[card.cardCode]?.corpTurnDamage === undefined) return 0;
+  if (!state.corp.hq.some(c => c.instanceId === card.instanceId)) return 0;
+  const gone: GameState = { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== card.instanceId) } };
+  forgetInHand(gone, 'corp', [card]);
   const odds = (b: GameState) => flatlineOdds(b, lifeGrip(b, grip, false), false);
   return flatlineWorth(state) * Math.max(0, odds(state) - odds(gone));
 }
