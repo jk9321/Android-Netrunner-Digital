@@ -2526,8 +2526,9 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     value = set.value + (set.won ? 0 : Math.min(P(K.archivesUnseenCap), unseen) * odds * chosen * unseenSteal(state, serverId, 0, purse, grip, { tolled }));
   }
   if (repeat > 0 && server.isRemote) return 0;
-  // Counters the Corp may still place on an advanceable root card before the access (Pravdivost, Vasilisa)
-  const placed = placedBeforeAccess(state, serverId);
+  // Counters the Corp may still place on an advanceable root card before the access (Pravdivost, Vasilisa, Syailendra,
+  // Akhet); a placing subroutine is broken where the Runner has a plan for one subroutine of that ice
+  const placed = placedBeforeAccess(state, serverId, ice => bestBreakPlan(state, ice, 1) !== null);
   const placedOn = (card: CardInstance) => card.advancementCounters + (placed > 0 && isAdvanceable(card) ? placed : 0);
   // On the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
   // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are

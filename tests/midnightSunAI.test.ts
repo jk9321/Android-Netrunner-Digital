@@ -332,7 +332,7 @@ describe('Midnight Sun red-team boards', () => {
     startRunnerTurn(s);
     s.runner.credits = 5;
     s.runner.clicks = 2;
-    expect(placedBeforeAccess(s, 'remote1')).toBe(1);
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(1);
     const end = runnerTurn(s);
     expect(end.winner).not.toBe('corp');
   });
@@ -342,7 +342,7 @@ describe('Midnight Sun red-team boards', () => {
     setIdentity(s, 'corp', M.pravdivost);
     startRunnerTurn(s);
     s.runsThisTurn = [{ server: 'hq', successful: true }];
-    expect(placedBeforeAccess(s, 'remote1')).toBe(0);
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(0);
   });
 
   it("Vasilisa's paid counter is in the access price while the Corp can pay", () => {
@@ -350,10 +350,29 @@ describe('Midnight Sun red-team boards', () => {
     installIceForTest(s, M.vasilisa, 'remote1', true);
     startRunnerTurn(s);
     s.corp.credits = 5;
-    expect(placedBeforeAccess(s, 'remote1')).toBe(1);
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(1);
     s.corp.credits = 0;
-    expect(placedBeforeAccess(s, 'remote1')).toBe(0);
-    expect(placedBeforeAccess(s, 'hq')).toBe(0);
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(0);
+    expect(placedBeforeAccess(s, 'hq', () => true)).toBe(0);
+  });
+
+  // R-327 (rules 1.18.2, 1.18.3): Syailendra places on encounter at 3 hosted counters and with its first subroutine,
+  // Akhet with its first subroutine; a subroutine counts only where the Runner cannot break it
+  it('Syailendra and Akhet: encounter counter at the threshold, subroutine counter only where unbroken', () => {
+    const SYAILENDRA = '35076';
+    const AKHET = '26123';
+    const s = trapBoard(2);
+    const sy = installIceForTest(s, SYAILENDRA, 'remote1', true);
+    startRunnerTurn(s);
+    s.corp.credits = 0;
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(0);
+    expect(placedBeforeAccess(s, 'remote1', () => false)).toBe(1);
+    s.corp.servers.remote1.ice.find(c => c.instanceId === sy)!.advancementCounters = 3;
+    expect(placedBeforeAccess(s, 'remote1', () => true)).toBe(1);
+    expect(placedBeforeAccess(s, 'remote1', () => false)).toBe(2);
+    installIceForTest(s, AKHET, 'remote1', true);
+    expect(placedBeforeAccess(s, 'remote1', () => false)).toBe(3);
+    expect(placedBeforeAccess(s, 'remote1', ice => ice.cardCode !== AKHET)).toBe(2);
   });
 
   for (const rdSize of [4, 5]) it(`Sabotage 4 with R&D ${rdSize} and HQ 6: the Corp trashes from HQ and keeps R&D for its next two draws`, () => {
