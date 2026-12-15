@@ -41,11 +41,20 @@ describe('an agenda in HQ that would win the Runner the game (plan.lethalHq, bug
   // (need 2, budget 9), so this pin asks for a toll, not a hold. Known-failing until the re-counted run pace (HQ 37% of
   // runs, 1.33 runs a turn), as its twin in tests/stageDPins.test.ts: both arms now ice HQ (Palisade, then the
   // Clearinghouse advances and Hansei without trashing HQ ice)
-  it('gets HQ another layer of ice, and no HQ ice is trashed (Normal and Hard)', () => {
+  // Corp coordinator ruling (2026-12-15, counted on R-325a + R-328 + R-329): with iceBump gone the Normal Corp moves Send
+  // a Message out of HQ into remote-1 (look-ahead -35.336 vs Palisade on HQ -35.457, margin 0.121; Hard: Palisade on HQ,
+  // HQ at 3 ice). Both are accepted: through the engine (12 rng seeds, the Corp then plays its turn, the Runner forced to
+  // run), remote-1 (Ansel 1.0, Diviner, then Palisade) is passed 0 of 12, HQ with Palisade's third ice stolen from 0 of 12;
+  // the reply Runner's walk does not reach remote-1 (jacks out, line -3.13) with its match-point win term present (0.125).
+  // Either way no HQ ice is trashed
+  it('gets HQ another layer of ice or moves the agenda behind remote-1, and no HQ ice is trashed (Normal and Hard)', () => {
     for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
       const s = playTurn(turn13(), agent);
       // plan.plannerSearch (item 4): Normal may lay a fourth layer (plannerBuild tries the ice on a central the threat runs); at least one more is the point
-      expect(hqIce(s)).toBeGreaterThanOrEqual(3);
+      const sam = s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069'); // Send a Message moved to remote-1
+      if (!sam) expect(hqIce(s)).toBeGreaterThanOrEqual(3);
+      // The move is fine only while remote-1 keeps the ice the pass count was taken through (Ansel 1.0, Diviner)
+      else expect(s.corp.servers['remote-1'].ice.map(c => c.cardCode)).toEqual(expect.arrayContaining(['30038', '30046']));
       expect(s.corp.servers.hq.ice.filter(c => c.isRezzed).map(c => c.cardCode).sort()).toEqual(['30046', '30074']) // Diviner, Whitespace;
     }
   }, 320_000); // 320 s: twice the slowest CI body (159 s, run 49361871056); at 170 s a slow runner timed out

@@ -643,17 +643,28 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
 
   // B9 (plan.corpDebts.placementRules, an L-48 debt since untangle U-M's fail split): an agenda is not offered over an asset
   // in a root (rule 8.5.6a: the install would trash it); off (U-M commit 2's deletion), it is offered and the look-ahead
-  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ
-  it('B9: no agenda install over an asset in a root; placementRules off, it is offered', { timeout: T }, () => {
+  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ. With
+  // plan.assetRootOpen (F273) the board prices that remote as open to the agenda at the asset's worth, so B9 offers it too
+  it('B9: no agenda install over an asset in a root (plan.assetRootOpen off); placementRules off or assetRootOpen on, it is offered', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installCorpForTest(st, C.REGOLITH, 'remote-1');
       st.corp.credits = 5;
     });
     const off = toHq(s, C.OFFWORLD);
+    const assetRootOff = <R>(f: () => R): R => {
+      const was = tuning.plan;
+      try {
+        applyPlanOff('assetRootOpen');
+        return f();
+      } finally {
+        tuning.plan = was;
+      }
+    };
     expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
-    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
+    assetRootOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1'));
     rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
+    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1');
   });
 
   // Tracker F161 (untangle U4a trace, batch 1321 T12): the leaf prices a hosted credit at 0.6, so the look-ahead may trash

@@ -36,6 +36,15 @@ export const tuning = {
      */
     hqExposure: true,
     /**
+     * A remote whose root holds an asset (no agenda) is still open to the Corp's next agenda, at that asset's worth (rule
+     * 8.5.6a: the install trashes it): while an agenda waits in HQ the ice there keeps the scoring remote's planned stake
+     * (iceValues.ts serverStake, board.ts scoringRemote's asset form) and that agenda may be priced into it (handValues.ts
+     * playedWorth); with none, an asset in the scoring remote still gives the stake up. Off: an
+     * asset closes the remote, so emptying it raised the board's worth and the Corp overwrote its own assets (F273). Corp only.
+     * Remove after the combined support-build batch reads it.
+     */
+    assetRootOpen: true,
+    /**
      * The Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
      * of the counters to the ice's threshold), which ADVANCE, every placement answer and the planner's leaf read. Off: the
      * old per-reader prices (ADVANCE's iceAdvanceValue extra, PT Untaian's ice by card code). Corp only. Remove after the
@@ -205,7 +214,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**

@@ -404,12 +404,16 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
  * would price one more counter as the game. Owner of damage, both views (registry, valuation table).
  */
 export function damageWorth(state: GameState, n: number, drawBack = false, grip = state.runner.grip.length, certain = false): number {
-  // With no click left the Runner can't run again this turn, so cards over its hand size are
-  // discarded before they can soak up any damage (it drew to 6 with its last click and discarded, for +6)
-  // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage)
-  const spent = state.activePlayer === 'runner' && !state.activeRun && state.runner.clicks === 0;
-  const held = spent ? Math.min(state.runner.handSizeLimit ?? 5, grip) : grip;
-  if (n > held) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip, certain);
+  // `grip`: the cards the Runner will hold when the damage lands (a steal at the end of a run, after the ice's damage).
+  // With no click left the cards over the hand size are discarded at the end of the turn (rule 1.7.2b). Damage that lands
+  // later (the Corp's turn: a leaf's clock) meets only the hand size, so it can flatline from there. Damage that lands this
+  // turn (in a run, or a run being chosen: drawBack) with no click left after it takes those cards first, for nothing; only
+  // the `lost` cards past them count
+  const later = state.activePlayer === 'runner' && !drawBack && !state.activeRun && state.runner.clicks === 0;
+  const thisTurn = state.activePlayer === 'runner' && (drawBack || !!state.activeRun) && drawBackClicks(state, drawBack) === 0;
+  const held = later || thisTurn ? Math.min(state.runner.handSizeLimit ?? 5, grip) : grip;
+  if (n > (thisTurn ? grip : held)) return logValue('damage', 'damageWorth', state, flatlineWorth(state), n, drawBack, grip, certain);
+  const lost = thisTurn ? Math.max(0, n - (grip - held)) : n;
   const card = cardRate(state, 'runner', 'now');
   // The damage clock: the cards, and the step closer to a flatline the smaller grip leaves
   // Cards over the hand limit are discarded before the Corp's turn: they are no life against its damage
@@ -421,7 +425,7 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
   // is cheapest, so a full grip does not make damage free (the clicks are paid)
   const back = drawBack ? drawBackClicks(state, true) : 0;
   let best = Infinity;
-  for (let k = 0; k <= Math.min(n, back); k++) best = Math.min(best, (n - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - n + k) - now));
+  for (let k = 0; k <= Math.min(lost, back); k++) best = Math.min(best, (lost - k) * card + k * P(K.click) + flatlineWorth(state) * (life(held - lost + k) - now));
   return logValue('damage', 'damageWorth', state, best, n, drawBack, grip, certain);
 }
 
