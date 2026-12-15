@@ -12,9 +12,8 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
-import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -377,7 +376,7 @@ function deckAgendas(state: GameState): { points: number } {
 /**
  * Worth to the Runner of one more random access in `zone`, as `viewer` sees it: the agenda odds
  * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
- * R&D through the marks still certain (certainRdMarks; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
+ * R&D through its marks place by place as rdWorth reads them (rdAgendaOddsKnown; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
  * not yet chosen) on the pool's odds alone. The Corp's view of HQ and of R&D is its own knowledge (threatModel.ts
  * centralAccess: HQ as it holds it, R&D's agendas over its cards); its 'any' reads its R&D pool's odds.
  */
@@ -391,13 +390,28 @@ export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer:
   return at * pointGain(progress(state, 'runner'), points);
 }
 
-/** One random R&D access's agenda odds, the marks still certain counted as what they are and the rest at `odds` (an unseen R&D card's, zoneAgendaOdds). */
+/**
+ * One random R&D access's agenda odds: the mean over R&D's places as rdWorth and rdWin read them (runs.ts eachRdPlace over
+ * rdOddsMarks: a mark at its share of each place it may be in, so a card seen before a shuffle counts at 1 / n0 a place),
+ * the rest of each place at `odds` (an unseen R&D card's, zoneAgendaOdds). Named approximation, as rdWorth's: a marked
+ * card's code is still in the pool, so it dilutes `odds` too.
+ */
 function rdAgendaOddsKnown(state: GameState, odds: number): number {
   const size = state.corp.rd.length;
   if (size === 0) return odds;
-  const marks = certainRdMarks(state);
-  const agendas = marks.filter(e => getCardDefinition(e.code).type_code === 'agenda').length;
-  return (agendas + Math.max(0, size - marks.length) * odds) / size;
+  let sum = 0;
+  eachRdPlace(
+    state,
+    0,
+    size,
+    (e, share) => {
+      if (getCardDefinition(e.code).type_code === 'agenda') sum += share;
+    },
+    (_, seen) => {
+      sum += Math.max(0, 1 - seen) * odds;
+    },
+  );
+  return sum / size;
 }
 
 /**

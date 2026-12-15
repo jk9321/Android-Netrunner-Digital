@@ -9,7 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
 import { newGame, startRunnerTurn } from './helpers';
 
@@ -126,5 +127,20 @@ describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
     const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
     expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
     expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+  });
+});
+
+describe('one random R&D access reads the marks place by place, as rdWorth does (b2, L3)', () => {
+  it('an agenda seen before a shuffle counts at 1 / n0 a place, the rest of each place at the zone odds', () => {
+    const s = board([...Array(5).fill(HEDGE_FUND), ...POOL], []); // the five HQ cards Hedge Fund: the agendas in R&D
+    const card = s.corp.rd.find(c => c.cardCode === OFFWORLD)!;
+    const n0 = s.corp.rd.length;
+    // Two cards drawn from the top since the shuffle (not the seen one): it is in each of the n places left at 1 / n0
+    s.corp.rd = s.corp.rd.filter(c => c !== card).slice(2).concat(card);
+    const n = s.corp.rd.length;
+    s.corp.rdKnownToRunner = [{ id: card.instanceId, code: OFFWORLD, lo: 0, hi: n - 1, n0 }];
+    const odds = zoneAgendaOdds(s).rd;
+    const at = (n / n0 + n * (1 - 1 / n0) * odds) / n;
+    expect(accessWorth(s, 'rd') / accessWorth(s, 'any')).toBeCloseTo(at / agendaOdds(s).odds, 12);
   });
 });
