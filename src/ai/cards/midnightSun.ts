@@ -1,10 +1,10 @@
 import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
+import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
-import { knownIncome } from '../nextTurnMoney';
 import { CardAI, TagUse } from './types';
 
 /**
@@ -266,8 +266,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Bladderwort: 1 credit as a turn begins, then 1 net damage at 4 credits or less
   '33041': {
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
-    // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp's credits with its known turn-begin income
-    boardDamage: state => (state.corp.credits + knownIncome(state) <= 4 ? [{ damage: 1, clicks: 0 }] : []),
+    // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp orders its turn-begin abilities (9.2.8d), so
+    // at worst for the Runner this one resolves first, on the Corp's credits and its own 1
+    boardDamage: state => (state.corp.credits + 1 <= 4 ? [{ damage: 1, clicks: 0 }] : []),
     // Hostile, but nothing happens on access: not a trap (runs.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
@@ -327,6 +328,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Ubiquitous Vig: a credit for each hosted advancement counter as a turn begins
   '33052': {
     synergy: { gives: { econ: 1 }, wants: { advance: 1 } },
+    turnIncome: { credits: (_state, card) => card.advancementCounters },
     value: { keep: 2 },
     // About a counter and a half hosted over its life, a credit each a turn
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1.5, risk) - cost) }),
@@ -368,6 +370,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Svyatogor Excavator: another installed card trashed for 3 credits as a turn begins
   '33059': {
     synergy: { gives: { econ: 1 } },
+    turnIncome: { credits: state => (installedCorpCards(state).length > 1 ? 3 : 0), may: true }, // trashes one of its others
     value: { keep: 1.5 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 0.3 * 3, risk) - cost) }),
   },
