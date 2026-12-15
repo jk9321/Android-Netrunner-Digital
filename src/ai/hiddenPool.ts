@@ -255,24 +255,27 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
   // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
   const drawn = all - corp.rd.length - sure.length;
-  const shown = { cards: drawn - hqUnseen - roots.length - archives, agendas: known };
+  const shown = { cards: drawn - (corp.hq.length - sure.length) - roots.length - archives, agendas: known };
   // The seen-not-sure HQ cards (hqMaybe), mixed over which of them are still there: those there condition as the sure
-  // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of HQ's unseen cards are fresh
+  // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of hqMaybe's room is fresh.
+  // HQ's count is its agendas in all (the sure by code, the subset's, the fresh cards') less those hqKnown already holds sure
   const maybe = hqMaybe(state);
+  const sureAgendas = sure.filter(isAgenda).length;
   const byCount = new Map<string, number>();
-  let hq = 0;
+  let inHq = 0;
   for (const { there, w } of maybe.masks) {
     const n = there.length;
     const a = there.filter(i => isAgenda(maybe.entries[i].code)).length;
     const key = `${n}:${a}`;
     let v = byCount.get(key);
     if (v === undefined) {
-      const fresh = hqUnseen - n;
-      v = a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => Math.min(fresh, Math.max(0, x - known - inRoots - inArchives)), shown);
+      const fresh = maybe.room - n;
+      v = sureAgendas + a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => Math.min(fresh, Math.max(0, x - known - inRoots - inArchives)), shown);
       byCount.set(key, v);
     }
-    hq += w * v;
+    inHq += w * v;
   }
+  const hq = Math.max(0, inHq - hqKnown(state).agendas);
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
 }
 
