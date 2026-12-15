@@ -232,7 +232,14 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * Named approximations: a search that pulls a card from R&D (8.7) and a shuffle of hidden HQ cards into R&D break the
  * random subset; the root odds read here are the belief's (rootAgendaBelief).
  */
-export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number } {
+export function zoneAgendas(state: GameState): ZoneAgendas {
+  return memo(state, 'zoneAgendas', () => zoneAgendasOf(state));
+}
+
+/** zoneAgendas' counts; `baseRoots`, the roots' summed base belief (rootBaseBelief) that rootAgendaBelief scales to `roots`. */
+export interface ZoneAgendas { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number; baseRoots: number }
+
+function zoneAgendasOf(state: GameState): ZoneAgendas {
   const corp = state.corp;
   const p = onePool(state, 'runner');
   const pooled = centralOdds(p).odds;
@@ -249,7 +256,7 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const hqUnseen = hqKnown(state).unseen;
   const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
   const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
-  const inRoots = roots.reduce((n, c) => n + rootAgendaBelief(state, p, c), 0);
+  const baseRoots = roots.reduce((n, c) => n + rootBaseBelief(state, p, c), 0);
   const inArchives = archives * archivesAgendaShare(state);
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
   // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
@@ -259,14 +266,15 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of hqMaybe's room is fresh.
   // HQ's count is its agendas in all (the sure by code, the subset's, the fresh cards') less those hqKnown already holds sure
   // The unplaced agendas (drawn, not public) split by this Corp's holding rate θ (holdEstimate, mixed over its grid): each
-  // is in HQ at θ_eff (θ while a facedown root could hold one, else 1), the rest go to facedown Archives (their share, off
-  // the top) and the roots up to their belief, and what the roots can't take is in HQ after all. θ = 0 is "the roots
-  // first, HQ the rest". The played cards' weight moves with θ too (holdWeight)
+  // is in HQ at θ_eff (θ while a facedown root could hold one, else 1); the rest go to facedown Archives (their share,
+  // off the top) and the facedown roots (one agenda a card), and what the roots can't take is in HQ after all
+  // (unplacedSplit). The roots' total is what rootAgendaBelief shares out. The played cards' weight moves with θ (holdWeight)
   const maybe = hqMaybe(state);
   const sureAgendas = sure.filter(isAgenda).length;
   const hold = holdEstimate(state, { all, agendas });
-  const byCount = new Map<string, number>();
+  const byCount = new Map<string, { hq: number; roots: number }>();
   let inHq = 0;
+  let inRoots = 0;
   hold.posterior.forEach((p, i) => {
     if (p < 1e-9) return;
     const theta = roots.length > 0 ? hold.read[i] : 1;
@@ -278,14 +286,17 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
       let v = byCount.get(key);
       if (v === undefined) {
         const fresh = maybe.room - n;
-        v = sureAgendas + a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => hqShare(x - known, theta, fresh, inRoots, inArchives), shown, weight);
+        const mean = (part: 'hq' | 'roots') =>
+          drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => unplacedSplit(x - known, theta, fresh, roots.length, inArchives)[part], shown, weight);
+        v = { hq: sureAgendas + a + mean('hq'), roots: mean('roots') };
         byCount.set(key, v);
       }
-      inHq += p * w * v;
+      inHq += p * w * v.hq;
+      inRoots += p * w * v.roots;
     }
   });
   const hq = Math.max(0, inHq - hqKnown(state).agendas);
-  return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
+  return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled, baseRoots };
 }
 
 /**
@@ -306,23 +317,29 @@ export const HOLD_WEIGHTS = { hold: PLAYED_CARDS_WEIGHT, install: PLAYED_CARDS_W
 export const holdWeight = (theta: number): number => HOLD_WEIGHTS.install + (HOLD_WEIGHTS.hold - HOLD_WEIGHTS.install) * theta;
 
 /**
- * HQ's share of `v` drawn agendas not public, each in HQ at `theta` (B ~ Bin(v, θ)); each agenda's facedown-Archives share
- * (inArchives / v) comes off the top; the rest of the non-HQ ones fill the roots up to `inRoots`, and any left over is in HQ.
- * Capped by HQ's `fresh` cards. At θ = 0, min(fresh, max(0, v - inArchives - inRoots)): the roots first, HQ the rest.
+ * Where `v` drawn agendas not public are, by the Corp's holding rate: each is in HQ at `theta` (B ~ Bin(v, θ)); each
+ * agenda's facedown-Archives share (inArchives / v) comes off the top; the rest fill the facedown roots up to `rootRoom`
+ * (one agenda a facedown root card), and any left over is in HQ after all. HQ capped by its `fresh` cards.
  */
-export function hqShare(v: number, theta: number, fresh: number, inRoots: number, inArchives: number): number {
-  if (v <= 0) return 0;
+export function unplacedSplit(v: number, theta: number, fresh: number, rootRoom: number, inArchives: number): { hq: number; roots: number } {
+  if (v <= 0) return { hq: 0, roots: 0 };
   const s = Math.max(0, v - inArchives) / v;
-  const inHq = (b: number) => Math.min(fresh, b * s + Math.max(0, (v - b) * s - inRoots));
-  if (theta <= 0) return inHq(0);
-  if (theta >= 1) return inHq(v);
-  let sum = 0;
+  const at = (b: number) => {
+    const roots = Math.min(rootRoom, (v - b) * s);
+    return { hq: Math.min(fresh, b * s + (v - b) * s - roots), roots };
+  };
+  if (theta <= 0) return at(0);
+  if (theta >= 1) return at(v);
+  const out = { hq: 0, roots: 0 };
   let choose = 1; // C(v, b)
   for (let b = 0; b <= v; b++) {
     if (b > 0) choose = (choose * (v - b + 1)) / b;
-    sum += choose * Math.pow(theta, b) * Math.pow(1 - theta, v - b) * inHq(b);
+    const w = choose * Math.pow(theta, b) * Math.pow(1 - theta, v - b);
+    const x = at(b);
+    out.hq += w * x.hq;
+    out.roots += w * x.roots;
   }
-  return sum;
+  return out;
 }
 
 /** The Corp's decklist (with its cards removed from the game): its size and agendas (both lists are known, RULE-HIDDEN-INFO). */
@@ -465,13 +482,24 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
 }
 
 /**
- * Where the Corp's agendas are, for a facedown remote root card (the BELIEF; zoneAgendas, boardNeed and rootCardAccess
- * read it): none where the root allows only an upgrade; an advanced card at its advanced share (rootCounts: the agendas
- * over the advanceable assets and upgrades, or over every root kind while an any-card placer is seen, rule 1.18.2); an
- * unadvanced one at rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The price of checking a card
- * (runs.ts remoteAgendaOdds) is the CHECK view of the same counts.
+ * Where the Corp's agendas are, for a facedown remote root card (the BELIEF; boardNeed and rootCardAccess read it): the
+ * roots' share of this Corp's unplaced agendas (zoneAgendas' roots, by its holding rate θ), shared out over the facedown
+ * roots in proportion to rootBaseBelief, at most 1 a card. The price of checking a card (runs.ts remoteAgendaOdds) is the
+ * CHECK view of the same counts, and θ does not reach it.
  */
 export function rootAgendaBelief(state: GameState, p: HiddenPool, card: CardInstance): number {
+  const base = rootBaseBelief(state, p, card);
+  if (base <= 0) return 0;
+  const z = zoneAgendas(state);
+  return z.baseRoots > 0 ? Math.min(1, (base * z.roots) / z.baseRoots) : base;
+}
+
+/**
+ * A facedown remote root card's agenda chance by its kind alone, before the Corp's holding rate (rootAgendaBelief's
+ * weights): rootAgendaBelief shares the roots' total (zoneAgendas) out in these proportions. Also the bare-remote run
+ * price's belief (runs.ts remoteAgendaOdds), which θ never reaches (R-337 step 0 M1: θ moves belief views only).
+ */
+export function rootBaseBelief(state: GameState, p: HiddenPool, card: CardInstance): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return rootCounts(state, p).advanced.belief;
   return rootAgendaOdds(state, p, card) * (inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameState } from '../src/core';
 import type { HoldBoard, HoldOrigin, HoldSample } from '../src/core/types/state';
 import { HOLD_GRID, HOLD_RATE, holdEstimate, holdMean } from '../src/ai/holdRate';
-import { corpDeckCounts, hqShare } from '../src/ai/hiddenPool';
+import { corpDeckCounts, unplacedSplit } from '../src/ai/hiddenPool';
 import { newGame } from './helpers';
 
 // R-337: θ, the Corp's holding rate, from the open hold record (spec r-d/r337/step0-draft3.md).
@@ -72,14 +72,19 @@ describe('holdEstimate', () => {
   });
 });
 
-describe('hqShare', () => {
-  it('θ = 0 is "the roots first, HQ the rest"; θ = 1 puts every unplaced agenda in HQ less the Archives share', () => {
-    expect(hqShare(3, 0, 5, 0.6, 0.2)).toBeCloseTo(Math.min(5, 3 - 0.6 - 0.2), 12);
-    expect(hqShare(3, 1, 5, 0.6, 0.2)).toBeCloseTo(3 - 0.2, 12);
-    expect(hqShare(3, 1, 2, 0.6, 0.2)).toBeCloseTo(2, 12);
-    expect(hqShare(0, 0.5, 5, 0.6, 0.2)).toBe(0);
-    // grows with θ
-    const row = HOLD_GRID.map(t => hqShare(3, t, 5, 0.6, 0.2));
-    for (let i = 1; i < row.length; i++) expect(row[i]).toBeGreaterThanOrEqual(row[i - 1] - 1e-12);
+describe('unplacedSplit', () => {
+  it('θ = 1 puts every unplaced agenda in HQ less the Archives share; θ = 0 fills the roots first, one a card', () => {
+    expect(unplacedSplit(3, 1, 5, 2, 0.2)).toEqual({ hq: expect.closeTo(2.8, 12), roots: 0 });
+    expect(unplacedSplit(3, 0, 5, 2, 0.2)).toEqual({ hq: expect.closeTo(0.8, 12), roots: 2 });
+    expect(unplacedSplit(3, 0, 5, 5, 0.2)).toEqual({ hq: 0, roots: expect.closeTo(2.8, 12) });
+    expect(unplacedSplit(3, 1, 2, 2, 0.2).hq).toBeCloseTo(2, 12);
+    expect(unplacedSplit(0, 0.5, 5, 2, 0.2)).toEqual({ hq: 0, roots: 0 });
+    // HQ grows with θ, the roots shrink, and the two (with Archives) hold the unplaced agendas while HQ has room
+    const row = HOLD_GRID.map(t => unplacedSplit(3, t, 5, 2, 0.2));
+    for (let i = 1; i < row.length; i++) {
+      expect(row[i].hq).toBeGreaterThanOrEqual(row[i - 1].hq - 1e-12);
+      expect(row[i].roots).toBeLessThanOrEqual(row[i - 1].roots + 1e-12);
+    }
+    for (const x of row) expect(x.hq + x.roots).toBeCloseTo(2.8, 12);
   });
 });
