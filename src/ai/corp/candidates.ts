@@ -97,13 +97,40 @@ export function supportPlay(state: GameState, a: GameAction, after: GameState): 
 }
 
 /**
+ * A play that does nothing here: an operation or ability whose one step (`after`, its prompts answered) gains no credits
+ * or clicks and changes nothing on this board but advancement counters (boardBesidesMoney without them), and those
+ * counters are worth nothing where they land by their owner (placedCounterWorth on the board before: ice whose counters
+ * change no break cost or threshold, a card whose counters do nothing). Not offered in the order, as a second copy of an
+ * active unique is not: it spends a click, its cost and the card for nothing, so only reply noise or the line after it
+ * could pick it (Seamless Launch on ice with agendas waiting in HQ). Agendas, counter ice and a facedown root card (a
+ * bluff) keep a price above 0 and stay. Every placer at once: Seamless Launch, Flood the Market, Key Performance
+ * Indicators, The Holo Man's ability, ...
+ */
+export function placesNothing(state: GameState, a: GameAction, after: GameState): boolean {
+  if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY') return false;
+  if (activePrompt(after) || after.corp.credits > state.corp.credits || after.corp.clicks > state.corp.clicks) return false;
+  if (boardBesidesMoney(state, a.cardInstanceId, false) !== boardBesidesMoney(after, a.cardInstanceId, false)) return false;
+  let placed = false;
+  let worth = 0;
+  for (const card of allInstalledCards(state)) {
+    if (card.instanceId === a.cardInstanceId) continue;
+    const now = findInstalled(after, card.instanceId);
+    const added = (now?.advancementCounters ?? 0) - card.advancementCounters;
+    if (added <= 0) continue;
+    placed = true;
+    worth += placedCounterWorth(state, card, added);
+  }
+  return placed && worth <= 0;
+}
+
+/**
  * The board as a support play can change it, leaving out the Corp's credits and clicks and the played card (where it
  * went, its hosted credits): installed cards with their rez state and counters, HQ, R&D, Archives, the score areas,
- * bad publicity, and the Runner's credits, tags, grip, rig and damage.
+ * bad publicity, and the Runner's credits, tags, grip, rig and damage. `advancement` false: advancement counters left out.
  */
-function boardBesidesMoney(state: GameState, played: string): string {
+function boardBesidesMoney(state: GameState, played: string, advancement = true): string {
   const ids = (cards: CardInstance[]) => cards.filter(c => c.instanceId !== played).map(c => c.instanceId).join();
-  const installed = Object.values(state.corp.servers).map(v => `${v.id}:${[...v.root, ...v.ice].filter(c => c.instanceId !== played).map(c => `${c.instanceId}${c.isRezzed ? 'r' : ''}${c.advancementCounters}${JSON.stringify(c.tokens)}`).join(',')}`);
+  const installed = Object.values(state.corp.servers).map(v => `${v.id}:${[...v.root, ...v.ice].filter(c => c.instanceId !== played).map(c => `${c.instanceId}${c.isRezzed ? 'r' : ''}${advancement ? c.advancementCounters : ''}${JSON.stringify(c.tokens)}`).join(',')}`);
   const { corp, runner } = state;
   const rig = Object.values(runner.rig ?? {}).flat() as CardInstance[];
   return [installed.join('|'), ids(corp.hq), ids(corp.rd), ids([...corp.archives.faceUp, ...corp.archives.faceDown]), ids(corp.scoreArea), corp.badPublicity, runner.credits, runner.tags, runner.grip.length, ids(rig), runner.coreDamage, runner.scoreArea.length].join('#');
@@ -257,6 +284,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const play = (a: GameAction, line: number, creditTest = true, extra = 0) => {
     const r0 = value(a);
     if (!r0) return;
+    // A play whose whole effect is advancement counters worth nothing where they land is not offered (placesNothing)
+    if (placesNothing(state, a, r0.after)) return;
     const r = { ...r0, v: r0.v + extra };
     if (r.clicks <= 0 && opts.freeExhausted) return;
     const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
