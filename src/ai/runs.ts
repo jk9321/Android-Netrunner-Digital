@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, hqMaybe, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, hqMaybe, rootAgendaBelief, rootAgendaOdds, rootBaseBelief, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
@@ -1752,7 +1752,7 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
  * and corpBoardValue's Runner leaf. An advanced card is one of the
  * cards that can be advanced (advancedShares). An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
  * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
- * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
+ * remote with no ice reads the belief by kind (hiddenPool.ts rootBaseBelief, the measured bare share; the Corp's holding rate never reaches a price) unless the Corp could
  * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
  * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
@@ -1762,7 +1762,7 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return advancedShares(state).agenda;
   const p = onePool(state, 'runner');
-  if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
+  if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootBaseBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
   return rootAgendaOdds(state, p, card);
 }
