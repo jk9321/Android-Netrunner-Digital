@@ -18,7 +18,7 @@ import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
-import { CARDS, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
+import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
 import { counterWorth, countersWorth } from './counterValues';
 import type { Subroutine } from '../core/scripts/types';
 import type { AccessToll, BoardWhen, FirstIceBypass, HoldFacts, IceFits, RedirectFacts, TollFacts, UseCost } from './cards/types';
@@ -1922,6 +1922,44 @@ export function bestOfRdWorth(state: GameState, seen: number): number {
   return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
 
+/**
+ * A rig card's breach ability used now (CardAI.abilityBreach: Cataloguer's "[click], hosted power counter: Breach R&D"):
+ * a breach with no run, so no ice is passed and no run ability applies (rule 6.9.5; the engine's breachOutsideRun), priced
+ * by the breach owner (serverValueWin, with the breach-time accesses of breachAccesses) on `paid`, the board with the
+ * ability's cost paid. An earlier successful run there this turn is the repeat serverValue reads (the same top card, unless
+ * it changed); a top card the Runner has seen is priced as what it is (R&D marks).
+ */
+export function abilityBreachWorth(paid: GameState, server: string, memory?: RunnerMemory): { value: number; win: number } {
+  const extra = breachAccesses(paid, server);
+  const priced = serverValueWin(paid, server, extra.accesses, memory);
+  return { value: priced.value - extra.cost, win: priced.win };
+}
+
+/**
+ * The arrange-then-breach line (CardAI.arrangeInstead with the same card's abilityBreach on `server`): on a successful run
+ * there the card spends a counter to see and arrange the top `seen` cards of R&D instead of breaching, then its click
+ * ability spends another and breaches R&D, accessing the card put on top: the best of those seen (bestOfRdWorth, the
+ * owner of "one access chosen from the top X"), less the ability's clicks (runClick) and the two counters (counterWorth).
+ * Undefined when no rig card offers it, or the breach after can't be paid (`clicks` left after the run, the counters):
+ * then an arrange is worth only itself and the breach is taken. Read by the walk's breach end and the arrange prompt's
+ * answer (accessAnswer) alike, so the plan and the answer agree.
+ */
+export function arrangeLineWorth(state: GameState, server: string, clicks: number): number | undefined {
+  if (server !== 'rd') return undefined;
+  let best: number | undefined;
+  for (const card of [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources]) {
+    const arrange = arrangeInsteadOf(card.cardCode);
+    const breach = abilityBreachOf(card.cardCode);
+    if (!arrange || !breach || arrange.server !== server || breach.server !== server) continue;
+    const need = getCardScript(card.cardCode)?.abilities?.[breach.ability]?.clicks ?? 0;
+    const paid = arrange.counter === breach.counter ? counters(card, arrange.counter) >= 2 : counters(card, arrange.counter) >= 1 && counters(card, breach.counter) >= 1;
+    if (clicks < need || !paid) continue;
+    const worth = bestOfRdWorth(state, arrange.seen) - need * runClick(state) - counterWorth(state, card, arrange.counter) - counterWorth(state, card, breach.counter);
+    best = best === undefined ? worth : Math.max(best, worth);
+  }
+  return best;
+}
+
 /** serverValue in credits. */
 /** Stands in for an agenda the Runner can't see: only other cards' additional costs to steal count (Magistrate Revontulet). */
 const UNSEEN_AGENDA = { instanceId: '', cardCode: '' } as CardInstance;
@@ -2731,7 +2769,9 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   // R-246: a steal toll's own prompt (Thule Subsea: spend [click] and 2[credit], or take 1 core damage), ids pay and no
   const toll = prompt.kind === 'effect_choice' && prompt.source.step !== STEAL_COST_STEP ? runFactsOf(prompt.source.cardCode)?.stealToll : undefined;
   const tollAsk = !!toll?.unless && prompt.kind === 'effect_choice' && TOLL_OPTIONS.every(id => prompt.options.some(o => o.id === id));
-  if (!trash && !tollAsk && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
+  // R-335: a rig card's "arrange instead of breaching" ask (CardAI.arrangeInstead), yes or no
+  const arrangeAsk = prompt.kind === 'effect_choice' && !!arrangeInsteadOf(prompt.source.cardCode) && prompt.options.some(o => o.id === 'yes') && prompt.options.some(o => o.id === 'no');
+  if (!trash && !tollAsk && !arrangeAsk && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
   const purse = purseOf(state);
   fire('answer');
   const rest = breachRest(state);
@@ -2739,6 +2779,13 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   if (breached !== run.server) fire('instead');
   const restWorth = (p: BreachPurse, tolled?: ReadonlySet<string>) => serverValue(state, breached, run.extraAccesses, memory, { ...rest, purse: p, ...(tolled?.size ? { tolled } : {}) });
   const takes = (net: number, after: BreachPurse, used?: string[]) => net > 0 && net + restWorth(after, used?.length ? new Set(used) : undefined) > restWorth(purse);
+  if (arrangeAsk) {
+    // The walk's breach end (walkWorth.ts endParts) against the same line: the breach as it prices it, on this purse
+    const extra = breachAccesses(state, breached);
+    const breach = serverValueWin(state, breached, run.extraAccesses + extra.accesses, memory, { ...rest, purse }).value - extra.cost;
+    const line = arrangeLineWorth(state, breached, purse.clicks);
+    return { kind: 'effect_choice', optionId: line !== undefined && line > breach ? 'yes' : 'no' };
+  }
   if (prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length) {
     const card = findCardAnywhere(state, prompt.cardInstanceId);
     const trash = card && accessTrash(state, card, purse);
