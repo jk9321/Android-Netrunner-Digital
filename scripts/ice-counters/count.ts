@@ -1,5 +1,5 @@
 /**
- * K3 count (plan.iceCounters; brief netrunner-ai/agenda-ice-1214/k3-brief.md rev 1 "Count", rulings M9 and S5): the 128
+ * Ice counter owner count (plan.iceCounters; brief netrunner-ai/agenda-ice-1214/k3-brief.md rev 1 "Count"): the 128
  * agenda-ice deals (deals.txt, the same as scripts/hq-exposure), each played by the normal agents, with per-game tallies of
  * advancement counters put on ice and by what, Tree Line's HQ ability windows and uses, and decision time per side.
  * Run once as is and once with PLAN_OFF=iceCounters; pair by seed.
@@ -63,8 +63,8 @@ for (let i = 0; i < deals.length; i++) {
     seed, corp: corpId, runner: runnerId, winner: null as string | null, turns: 0, corpScores: 0, runnerSteals: 0,
     // Counters that arrived on ice, by card and by what put them there (ADVANCE, an ability, a prompt's source card, other)
     placedByIce: {} as Record<string, number>, placedBySource: {} as Record<string, number>,
-    // Tracker R-327: counters an ice's own placement (Syailendra, Akhet) puts on a root card, and how many of those land on a
-    // trap in the server under a run, before its access (the Runner's placedBeforeAccess misses them)
+    // Counters an ice's own placement (Syailendra, Akhet) puts on a root card, and how many of those land on
+    // a trap in the server under a run, before its access (the Runner's placedBeforeAccess misses them)
     rootPlacedByIce: {} as Record<string, number>, rootTrapBeforeAccess: 0,
     advanceLegal: {} as Record<string, number>, advanced: {} as Record<string, number>,
     // Tree Line's HQ ability: windows (legal on a Corp main decision), uses, and each window's installed ice that a counter can help

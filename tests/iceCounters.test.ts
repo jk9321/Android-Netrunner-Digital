@@ -1,6 +1,5 @@
 /**
- * K3 (brief netrunner-ai/agenda-ice-1214/k3-brief.md rev 1, rulings adversarial/2026-12-14-ice-counters): one owner for
- * advancement counters on ice, the telescoping worth inside the Corp-viewer iceWorth (iceValues.ts counteredCost), which
+ * One owner for advancement counters on ice (brief netrunner-ai/agenda-ice-1214/k3-brief.md rev 1 and its rulings): the telescoping worth inside the Corp-viewer iceWorth (iceValues.ts counteredCost), which
  * ADVANCE, every placement answer and the planner's leaf read (plan.iceCounters; off: the old per-reader prices).
  * Rules: an advance costs a click and a credit (5.2.6); "you can advance this ice" (Pharos, Syailendra, Tree Line) is the
  * engine's isAdvanceable; Pharos gets +5 strength at 3 or more hosted counters (card text).
@@ -53,7 +52,7 @@ function pharosBoard(n: number, clicks = 3): { s: GameState; ice: CardInstance }
 }
 const worth = (s: GameState, ice: CardInstance, viewer: 'corp' | 'runner' = 'corp') => inDecision(s, 'corp', () => iceWorth(s, ice, viewer));
 
-describe('K3 owner: advancement counters on ice (iceValues.ts counteredCost)', () => {
+describe('ice counter owner: advancement counters on ice (iceValues.ts counteredCost)', () => {
   it('telescopes: a step of k counters is V(n + k) - V(n), and the steps add up to the jump to the threshold', () => {
     for (const clicks of [3, 0]) {
       const V = [0, 1, 2, 3].map(n => {
@@ -68,7 +67,7 @@ describe('K3 owner: advancement counters on ice (iceValues.ts counteredCost)', (
       expect(V[1]).toBeGreaterThan(V[0]);
       expect(V[2]).toBeGreaterThan(V[1]);
       expect(V[3]).toBeGreaterThan(V[2]);
-      // Red team S2: never a sum of per-step shares. The 0 -> 3 step is the jump less the forward already held at 0
+      // Never a sum of per-step shares. The 0 -> 3 step is the jump less the forward already held at 0
       const { s, ice } = pharosBoard(0, clicks);
       expect(inDecision(s, 'corp', () => placedCounterWorth(s, ice, 3))).toBeCloseTo(V[3] - V[0], 9);
     }
@@ -96,7 +95,7 @@ describe('K3 owner: advancement counters on ice (iceValues.ts counteredCost)', (
     expect(arm(false, () => inDecision(s, 'corp', () => placedCounterWorth(s, pal, 1)))).toBeGreaterThan(0);
   });
 
-  it('is the Corp viewer only: the Runner\'s iceWorth is the same either way (ruling S5)', () => {
+  it('is the Corp viewer only: the Runner\'s iceWorth is the same either way', () => {
     for (const n of [0, 2]) {
       const { s, ice } = pharosBoard(n);
       expect(arm(true, () => worth(s, ice, 'runner'))).toBe(arm(false, () => worth(s, ice, 'runner')));
@@ -121,7 +120,7 @@ describe('K3 owner: advancement counters on ice (iceValues.ts counteredCost)', (
   });
 });
 
-describe('K3 readers: placements read the owner', () => {
+describe('ice counter readers: placements read the owner', () => {
   // Syailendra at 3 counters on HQ: "you may place 1 advancement counter on an installed card you can advance" as the
   // Runner encounters it; the only targets are ice (Syailendra itself, and Pharos guarding R&D)
   function syailendraEncounter(pharos: number): { s: GameState; pharosId: string } {
@@ -184,7 +183,7 @@ describe('K3 readers: placements read the owner', () => {
   });
 });
 
-describe('K3 pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arms: the board already prices counters that arrive)', () => {
+describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arms: the board already prices counters that arrive)', () => {
   /** A Still no targets deal (standardPool.ts std-still-no-targets: 3 Pharos, 3 Tree Line), HQ emptied into R&D. */
   function stillNoTargets(): GameState {
     const corp = STANDARD_POOL_DECKS.find(d => d.id === 'std-still-no-targets')!;
@@ -200,7 +199,7 @@ describe('K3 pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arm
     return s;
   }
 
-  // Red team S3/S1: the counters' realized jump is on iceWorth's board already, so beta plays this too; the pin keeps
+  // The counters' realized jump is on iceWorth's board already, so beta plays this too; the pin keeps
   // the play with the owner, whose forward term at Pharos 0 or 1 is part of the jump the ability no longer adds
   it('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
     for (const n of [0, 1]) {
@@ -215,7 +214,7 @@ describe('K3 pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arm
     }
   }, 240_000);
 
-  // Negative pin (ruling S3): build 1's board C, whose ice gains nothing from counters, still declines the ability
+  // Negative pin: build 1's board C, whose ice gains nothing from counters, still declines the ability
   it('build 1 board C (no ice that uses counters): the ability is not played', () => {
     const s = stillNoTargets();
     s.corp.clicks = 3;

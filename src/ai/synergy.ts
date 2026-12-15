@@ -36,7 +36,7 @@ export const tuning = {
      */
     hqExposure: true,
     /**
-     * K3: the Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
+     * The Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
      * of the counters to the ice's threshold), which ADVANCE, every placement answer and the planner's leaf read. Off: the
      * old per-reader prices (ADVANCE's iceAdvanceValue extra, PT Untaian's ice by card code). Corp only. Remove after the
      * combined support-build batch reads it, with the off path's iceAdvanceValue and iceAdvanceWorth.
