@@ -94,9 +94,6 @@ describe('U5 V1 (rev 1 S2): who reads the Corp pool', () => {
       'cards/systemGateway.ts: hiddenCardOdds(state, viewer)', // Spin Doctor's spent, by its viewer (M5)
       "cards/vantagePoint.ts: accessWorth(state, 'any', 'corp')", // Flagship's corp entry
       'effectValues.ts: agendaOdds(state, viewer)', // accessWorth passes its own viewer on
-      "effectValues.ts: accessWorth(state, 'hq', 'corp')", // slotAccess (F268): the Corp's own HQ through centralAccess, not the pool (switch off)
-      "effectValues.ts: accessWorth(state, 'rd', 'corp')", // slotAccess: R&D, and HQ at R&D's density (plan.hqSlotDensity)
-      "effectValues.ts: accessWorth(state, 'rd', viewer)", // tollWorth (F270): HQ's access over the toll's turns, R&D's deck average, by its viewer
       "effectValues.ts: agendaOdds(state, 'corp')", // corpEffect: the Corp's card formulas' agenda term
       'effectValues.ts: onePool(state, viewer)', // agendaOdds by its viewer (the Corp branch: corpEffect's agenda term)
       'evaluate.ts: onePool(state, viewer)', // hiddenCardOdds by its viewer
