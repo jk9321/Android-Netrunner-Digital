@@ -198,7 +198,9 @@ describe("one decision's meter (U1w rev 1 item 1's test)", () => {
  * inside (no value, as replySampled under its stop).
  */
 function cappedDecision(opts: { values: (line: number, k: number) => number; stopAt?: (line: number, k: number) => boolean; stopped?: (line: number, k: number) => boolean; reply?: boolean; setup?: (s: GameState) => void; first?: (s: GameState) => GameAction }) {
-  const s: GameState = structuredClone(newGame(1));
+  // newGame(5): every candidate's line reaches its own end board, so the stub's line n is candidate n (F275 counts lines
+  // that reach one board as one; newGame(1)'s 4 lines reach 3)
+  const s: GameState = structuredClone(newGame(5));
   s.corp.clicks = 3;
   opts.setup?.(s);
   const rollout = new HeuristicCorpAI({ planner: false });
