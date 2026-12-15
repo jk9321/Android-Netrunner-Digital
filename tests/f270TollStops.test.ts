@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../src/core';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
+import { cardDef, type GameState } from '../src/core';
+import { createAgent } from '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
 import { corpCardValue } from '../src/ai/evaluate';
 import { rootSlot, tollWorth } from '../src/ai/effectValues';
 import { inDecision } from '../src/ai/handValues';
+import { plannedStake } from '../src/ai/iceValues';
 import { trashNetNoPurse } from '../src/ai/runs';
 import { clickRate } from '../src/ai/valueModel';
 import { plan, withPricing } from '../src/ai/pricing';
@@ -19,6 +21,12 @@ import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from 
 const off = <T>(f: () => T): T => withPricing({ plan: { ...plan(), tollStops: false } }, f);
 const worth = (s: GameState, id: string) => inDecision(s, 'corp', () => corpCardValue(s.corp.servers[serverOf(s, id)].root.find(c => c.instanceId === id)!, s, 'corp'));
 const serverOf = (s: GameState, id: string) => Object.values(s.corp.servers).find(v => v.root.some(c => c.instanceId === id))!.id;
+/** No agenda left in HQ or R&D: the planned stake of a remote with no agenda (iceValues.ts plannedStake) is 0. */
+function noAgendas(s: GameState): GameState {
+  s.corp.hq = s.corp.hq.filter(c => cardDef(c).type_code !== 'agenda');
+  s.corp.rd = s.corp.rd.filter(c => cardDef(c).type_code !== 'agenda');
+  return s;
+}
 function board(clicks: number, credits: number): GameState {
   const s = newGame();
   startRunnerTurn(s);
@@ -37,7 +45,7 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
 
   it('Manegarm over Nico Campaign: the access given up is the Runner\'s own trash net (runs.ts trashNetNoPurse)', () => {
     const at = (credits: number) => {
-      const s = board(4, credits);
+      const s = noAgendas(board(4, credits)); // the trash net alone (no planned stake)
       const nico = installCorpForTest(s, '30037', 'remote-1', true);
       const card = s.corp.servers['remote-1'].root.find(c => c.instanceId === nico)!;
       card.tokens.credit = 9; // loaded as rezzed (its rez trigger)
@@ -67,7 +75,7 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
   });
 
   it('the Runner view reads a root asset only once rezzed (rule 10.2.2a); the Corp knows its facedown asset', () => {
-    const s = board(4, 30);
+    const s = noAgendas(board(4, 30)); // the trash net alone (the planned stake is the Corp's view only: the next pin)
     installCorpForTest(s, '30037', 'remote-1', false); // Nico Campaign, facedown
     const id = installCorpForTest(s, '30042', 'remote-1', true);
     const slot = inDecision(s, 'corp', () => rootSlot(s, s.corp.servers['remote-1'].root.find(c => c.instanceId === id)!))!;
@@ -78,6 +86,41 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
     expect(view(s, 'runner')).toBe(0);
     expect(view(rezzed, 'runner')).toBeGreaterThan(0);
     expect(view(rezzed, 'runner')).toBeCloseTo(view(rezzed, 'corp'), 9);
+  });
+
+  it('a toll on a remote with no agenda guards the next one placed there: the planned stake (iceValues.ts plannedStake), Corp view only', () => {
+    const s = board(4, 1); // 1 credit: no trash, the toll by clicks
+    const id = installCorpForTest(s, '30042', 'remote-1', true);
+    const slot = inDecision(s, 'corp', () => rootSlot(s, s.corp.servers['remote-1'].root.find(c => c.instanceId === id)!))!;
+    const planned = inDecision(s, 'corp', () => plannedStake(s));
+    expect(slot.access).toBe(0);
+    expect(planned).toBeGreaterThan(0);
+    expect(inDecision(s, 'corp', () => tollWorth(s, slot, { clicks: 2, credits: 5 }))).toBeCloseTo(Math.min(2 * clickRate(), planned), 9);
+    expect(inDecision(s, 'runner', () => tollWorth(s, slot, { clicks: 2, credits: 5 }, 'runner'))).toBe(0);
+  });
+
+  it('with a scoring remote, only its toll reads the planned stake; a toll on another agenda-free remote does not', () => {
+    const s = board(4, 1); // 1 credit: no trash, the toll by clicks
+    installIceForTest(s, '30072', 'remote-1'); // remote-1 iced: the scoring remote (board.ts scoringRemote)
+    const scoring = installCorpForTest(s, '30042', 'remote-1', true);
+    const other = installCorpForTest(s, '30042', 'remote-2', true);
+    const toll = (server: string, id: string) =>
+      inDecision(s, 'corp', () => tollWorth(s, rootSlot(s, s.corp.servers[server].root.find(c => c.instanceId === id)!)!, { clicks: 2, credits: 5 }));
+    const planned = inDecision(s, 'corp', () => plannedStake(s));
+    expect(planned).toBeGreaterThan(0);
+    expect(toll('remote-1', scoring)).toBeCloseTo(Math.min(2 * clickRate(), planned), 9);
+    expect(toll('remote-2', other)).toBe(0);
+  });
+
+  // F270's filing board (std-flower-in-a-hurricane v ESA 404 T6, 1 click). Remote-1, no ice: La Costa Grid, Manegarm (rezzed),
+  // Send a Message, Manegarm (unrezzed). The Runner's next turn: 4 clicks, 8 credits; a run click, 2 clicks for one Manegarm
+  // and 5 credits for the other (3 clicks, 5 credits) reach and steal Send a Message. Read on the toll alone, Spin Doctor over
+  // Send a Message (to Archives, then its shuffle) left two Manegarms guarding nothing (1.47 and -0.53 against 12.38 and
+  // 10.38) and the Corp advanced Send a Message there instead
+  it('flower 404 T6: the Corp does not advance Send a Message into a remote the Runner can pay through', { timeout: 240_000 }, () => {
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f160-flower-404-t6c1.json', import.meta.url), 'utf8'));
+    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    expect(pick.type).not.toBe('ADVANCE_CARD');
   });
 
   it('Cayambe Grid reads the advanced ice on its server (off: one flat guess)', () => {
