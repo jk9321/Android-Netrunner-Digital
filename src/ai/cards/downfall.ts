@@ -2,7 +2,8 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
+import { plan } from '../pricing';
+import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, ranSuccessfully, rootRunShare, tollWorth } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -222,9 +223,14 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26038': {
     synergy: { gives: { denial: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1] },
-    corp: (_state, _code, { cost, slot }) => {
+    corp: (state, _code, { cost, slot }) => {
       // A counter makes each run on its server cost a click and a credit more until the Corp's next turn: on the runs its
-      // server draws (slot.share), else a remote's and the mean of HQ's and R&D's
+      // server draws (slot.share), else a remote's and the mean of HQ's and R&D's. plan.tollStops, installed: that cost
+      // or the run not made, the cheaper for the Runner (effectValues.ts tollWorth)
+      if (slot && plan().tollStops) {
+        const value = Math.max(0.3, PACE.runs * slot.share * tollWorth(state, slot, { clicks: 1, credits: 1, both: true }) - clickRate() - cost);
+        return { keep: value, upgrade: [value, value] };
+      }
       const tax = PACE.runs * (clickRate() + 1);
       const remote = Math.max(0.3, (slot?.share ?? PACE.remoteShare) * tax - clickRate() - cost);
       const central = Math.max(0.3, (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * tax - clickRate() - cost);
