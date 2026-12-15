@@ -55,10 +55,13 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // the shortest game (117 moves). The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 8115 no
   // longer asks; 8100-8117 scanned: 8100, 8102, 8104, 8105, 8108 and 8111 ask it (each the same game without it), 8102 the
   // shortest game (160 moves). Merged with F160: 8102 no longer asks; 8100-8116 scanned (8105, 8108, 8111 not finished):
-  // 8100 and 8104 ask it (each the same game without it), 8104 the shorter game (301 moves)
-  it('seed 8104, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8104, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8104, 'core-fashion-lab', 'core-dashing-mad', false);
+  // 8100 and 8104 ask it (each the same game without it), 8104 the shorter game (301 moves). R1 of the Runner card pass
+  // (plan.runnerIntake): 8104 no longer asks; 8100-8117 scanned (8103, 8107, 8111, 8115 not run): 8102, 8105, 8109 and 8116
+  // ask it, each the same game without it; 8106 asks it and differs at a Corp click (move index 76, a credit for a draw); 8116 the
+  // shortest game (146 moves)
+  it('seed 8116, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8116, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8116, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

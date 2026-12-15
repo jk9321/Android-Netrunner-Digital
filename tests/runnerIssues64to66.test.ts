@@ -8,6 +8,7 @@ import { GameRunner } from '../src/ai/playout';
 import { remoteAgendaOdds } from '../src/ai/runs';
 import { continuing } from './helpers/forcedRun';
 import { runnerRootKinds } from '../src/core/engine/helpers';
+import { plan, withPricing } from '../src/ai/pricing';
 
 /**
  * Issues #64, #65 and #66 (saved games in tests/fixtures/runner-issues/issue-64.json and issue-66.json;
@@ -307,10 +308,15 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
   // that guess's price), and the run is made as the twin first meant: the inner Brân broken with the turn's 3 clicks, no
   // jack-out
   it('#66a twin: with only one rezzed Brân 1.0 on T16 no run on remote-3 spends bioroid clicks and jacks out (V8: the run is made, the inner Brân clicked through)', { timeout: 15_000 }, () => {
-    const runs = remote3Runs(16, s => {
+    const twin = (s: GameState) => {
       unknownRoot(s);
       s.corp.servers[REMOTE_3].ice[3].isRezzed = false;
-    });
+    };
+    expect(remote3Runs(16, twin).filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
+    // R1 of the Runner card pass (plan.runnerIntake): the look-ahead also plays out the held Pennyshaver, whose install
+    // (77.00) tops the credit click (75.52) and the remote-3 run (74.73); the turn is Pennyshaver, an R&D run and a draw,
+    // with no run on remote-3. The made run is read with the slots off (the switch's off arm, today's first four)
+    const runs = withPricing({ plan: { ...plan(), runnerIntake: false } }, () => remote3Runs(16, twin));
     expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
     // Learned round 1 part 7 (pin-gate triage D #60): the run is made and breaks 2 of Brân's subroutines under the shipped
     // round 1 table (3 at round 0): it lets the install fire and keeps a click. Learned round 2 (pin-gate triage D): 3 again

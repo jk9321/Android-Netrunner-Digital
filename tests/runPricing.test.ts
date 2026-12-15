@@ -4,6 +4,7 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runEventOptions } from '../src/ai/prompts';
 import { runRestWorth } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
+import { withDiagnostics } from '../src/ai/diagnostics';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -42,8 +43,17 @@ describe('run pricing', () => {
       // switch plan.measuredTurnsLeft was folded 2026-12-03): on a long one it may keep the card for a guarded server, which
       // is fine (Jeff: holding a card for later is fine); this checks the planner prices the card's run at all
       s.corp.score = 4;
-      const action = new HeuristicRunnerAI({ planner: true }).chooseAction(s);
-      expect('cardInstanceId' in action && action.cardInstanceId === id).toBe(true);
+      // R1 of the Runner card pass (plan.runnerIntake): the look-ahead also plays out Docklands Pass, whose install edges
+      // Tailgate's run (-17.62 over -17.82); the pin is the card's run priced over a plain run of HQ, and no plain run picked
+      const lines = new Map<string, number>();
+      const action = withDiagnostics(d => {
+        d.onCandidates = (side, values, actions) => { if (side === 'runner') actions.forEach((a, i) => lines.set(JSON.stringify(a), values[i])); };
+        return new HeuristicRunnerAI({ planner: true }).chooseAction(s);
+      });
+      const card = [...lines].find(([a]) => a.includes(id));
+      expect(card).toBeDefined();
+      expect(card![1]).toBeGreaterThan(lines.get(JSON.stringify({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' }))!);
+      expect(action.type).not.toBe('INITIATE_RUN');
     });
   }
 

@@ -287,8 +287,10 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     // The pick is a near tie of three lines, so the pin takes any of them: HQ 4.267, the credit 4.257, the draw 4.254
     // (margins 0.010 and 0.013). Before the agenda-chance owner the draw led; now remote-2's advanced card counts its
     // belief (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and the HQ line leads by 0.010
+    // R1 of the Runner card pass (plan.runnerIntake): the look-ahead also plays out Lie Low (draw 4 for two clicks), whose
+    // line leads at 6.80 over the draw and the credit at 4.15; the price inputs above are unchanged
     expect(lines.hq).toBeDefined();
-    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD']).toContain(pick?.type === 'INITIATE_RUN' ? pick.targetServerId : pick?.type);
+    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD', 'PLAY_OPERATION_OR_EVENT']).toContain(pick?.type === 'INITIATE_RUN' ? pick.targetServerId : pick?.type);
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {

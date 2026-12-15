@@ -485,8 +485,11 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
   };
   // R-D 2c c1 (R-162) moved 1001 T8's precondition back: with the Corp's ice read on the Runner's next turn the R&D run
   // tops the board again (Part 2a had put it below Sure Gamble), so the pick is the run; the pin is the answer, unchanged
+  // R1 of the Runner card pass (plan.runnerIntake) moved it again: the look-ahead also plays out the held Maglectric Rapid
+  // (748 Mod), whose line (-14.55) tops the R&D run's (-22.12), so the pick is the install; the run's line is held as
+  // 1471's is, and the answer read from it is unchanged
   it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
-    const { got } = answer('knick-1001-unity.json', true);
+    const { got } = answer('knick-1001-unity.json', false);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
   // R-C2 Part 3 (F2, tracker R-15) moved 1471 T12's precondition: the run on remote-2 was first only by the nudge's +1.0
