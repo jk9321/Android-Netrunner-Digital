@@ -8,12 +8,12 @@ import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } fro
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, tollWorth, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
 import { laterTurns } from '../iceValues';
-import { pricing } from '../pricing';
+import { plan, pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
 import { archivesAgendaShare } from '../hiddenPool';
@@ -403,8 +403,12 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { denial: 1, ice: 0.5 } },
     value: { keep: 4, upgrade: [2.5, 2] },
     // Each run here costs the Runner 2 clicks or 5 credits: on the runs its server draws (slot.share), else a remote's
-    // and R&D's
+    // and R&D's. plan.tollStops, installed: the cheaper of that toll by the Runner's means and the access given up
     corp: (state, _code, { cost, slot }) => {
+      if (slot && plan().tollStops) {
+        const v = perTurn(state, PACE.runs * slot.share * tollWorth(state, slot, { clicks: 2, credits: 5 }), 'corp') - cost;
+        return { keep: v, upgrade: [v, v] };
+      }
       const tax = Math.min(2 * P(K.click), 5);
       const at = (share: number) => perTurn(state, PACE.runs * share * tax, 'corp') - cost;
       const remote = at(slot?.share ?? PACE.remoteShare);
