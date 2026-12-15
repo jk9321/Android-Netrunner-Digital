@@ -8,7 +8,8 @@ import { simulate } from '../src/ai/prompts';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
 describe('the whole-turn planner (Jeff, 2026-10-28; plan.turnPlanner)', () => {
-  it('picks a legal move for each side from the rule-based AI’s best few', () => {
+  // Planner decisions for both sides: about 4 s on a CI runner, over 5 s on a slow one (vitest's default limit)
+  it('picks a legal move for each side from the rule-based AI’s best few', { timeout: 30_000 }, () => {
     const corp = newGame();
     const corpAI = new HeuristicCorpAI();
     const a = corpAI.chooseAction(corp);
