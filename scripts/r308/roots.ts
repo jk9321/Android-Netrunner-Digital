@@ -18,7 +18,7 @@ for (const f of readdirSync(dir).filter(f => /^report-\d+\.json$/.test(f))) {
       last = s.turnNumber;
       for (const sv of Object.values(s.corp.servers)) for (const c of sv.root) {
         if (!hiddenFromRunner(c) || runnerRootKinds(s, c)?.upgradeOnly) continue;
-        console.log('R ' + JSON.stringify({ game: f, ai: r.config.ai, turn: s.turnNumber, ice: sv.ice.length, adv: c.advancementCounters, priced: +remoteAgendaOdds(s, sv, c, 0).toFixed(3), base: +rootAgendaOdds(s, onePool(s, 'runner'), c).toFixed(3), type: getCardDefinition(c.cardCode).type_code }));
+        console.log('R ' + JSON.stringify({ game: f, ai: r.config.ai, turn: s.turnNumber, ice: sv.ice.length, adv: c.advancementCounters, priced: +remoteAgendaOdds(s, sv, c).toFixed(3), base: +rootAgendaOdds(s, onePool(s, 'runner'), c).toFixed(3), type: getCardDefinition(c.cardCode).type_code }));
       }
     }
     try { s = executeAction(s, m); } catch { break; }

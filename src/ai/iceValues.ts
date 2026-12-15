@@ -180,7 +180,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
 function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number, delta = 0): number {
   if (!plan().iceProtects) return 1;
   if (server) return protectsIn(state, server, ice, delta);
-  const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop + delta));
+  const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop + delta));
   return Math.max(P(K.iceUnguarded), found);
 }
 
@@ -203,10 +203,11 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode, delta =
   if (server) return protectsIn(state, server, undefined, delta);
   // Ice not installed (in HQ, as handValues prices it): what it would protect on the best server it could join, so
   // holding it and installing it compare like with like. A new remote holds nothing, unless the Corp has no scoring
-  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one)
+  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; under
+  // assetRootOpen, an agenda in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
-    const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
+    const found = scoringRemote(state, assetRootOpen(state)) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
     return Math.max(P(K.iceUnguarded), found, ...existing);
   });
 }
@@ -251,19 +252,33 @@ export function serverStake(state: GameState, server: ServerState): number {
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
   }
   let stake = 0;
+  let asset = 0;
   for (const card of server.root) {
     const def = cardDef(card);
     if (def.type_code === 'agenda') stake += stolenAgendaCost(state, def.agenda_points ?? 1, 'swing');
     // An asset or upgrade at its listed keep worth, not its priced worth: that reads the server's ice (Manegarm
     // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop
+    else if (def.type_code === 'asset') asset += isTrap(card.cardCode) ? 0 : Math.max(0, corpKeepValue(card.cardCode));
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
   }
-  // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only,
-  // is where the next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e,
-  // 3.6.2): the deck's average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring
-  // the agenda in it doesn't make its ice idle
-  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state)?.id === server.id) stake += plannedStake(state);
-  return stake;
+  // The scoring remote (board.ts scoringRemote: most ice) holding no agenda, its root empty or upgrades only, is where the
+  // next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e, 3.6.2): the deck's
+  // average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring the agenda in it
+  // doesn't make its ice idle. assetRootOpen (an agenda in HQ): a root holding an asset can be that remote too, the
+  // agenda trashing the asset (8.5.6a), so its stake is the more of the two, never less than the remote emptied
+  const open = assetRootOpen(state);
+  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state, open)?.id === server.id) return stake + Math.max(asset, plannedStake(state));
+  return stake + asset;
+}
+
+/**
+ * plan.assetRootOpen (Corp view only) while an agenda waits in HQ: an iced remote holding an asset counts as the scoring
+ * remote (board.ts scoringRemote's asset form), the agenda going there by trashing the asset (8.5.6a), at the price
+ * handValues.ts playedWorth gives that install. With none in HQ the asset holds the root (3.3.1) and the planned stake
+ * stays with an open root, so an asset placed in the scoring remote still gives that stake up.
+ */
+function assetRootOpen(state: GameState): boolean {
+  return plan().assetRootOpen && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
 }
 
 /** The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ and R&D, as the Corp knows them). */

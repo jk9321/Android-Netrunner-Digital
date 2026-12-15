@@ -7,7 +7,7 @@ import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
-import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, valueSet, withPricing } from './pricing';
+import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
@@ -50,10 +50,15 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     }
     case 'agenda': {
       const points = def.agenda_points ?? 1;
-      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it
-      const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => ['agenda', 'asset'].includes(cardDef(c).type_code ?? '')));
+      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. plan.assetRootOpen:
+      // a remote whose root holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the
+      // install trashes it), so an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not.
+      const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
+      const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
+      // The asset at its listed keep worth (cardValues corpKeepValue), not its priced worth: that reads the hand, a value loop
+      const trashed = (s: (typeof remotes)[number]) => s.root.reduce((n, c) => n + (cardDef(c).type_code === 'asset' ? Math.max(0, corpKeepValue(c.cardCode)) : 0), 0);
       const requirement = advancementRequirement(state, card);
-      const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true)));
+      const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true) - trashed(s)));
       return best - P(K.click);
     }
     case 'ice':
