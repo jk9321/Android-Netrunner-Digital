@@ -552,7 +552,7 @@ export const CORP_REPLY: ReplySide = {
     };
   },
   rootBoard: (end, leaf) => leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end),
-  endWorth: sampledEndWorth,
+  endWorth: (winner, rootBoard) => sampledEndWorth(winner, rootBoard),
 };
 
 /**

@@ -103,7 +103,6 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function agentDecision': 'a side scope (asSide), counted in rootFrames',
   'function imaginedDecision': 'a frame scope (stage 0 arm O, branch ai-tree-stage0 only)',
   'const NO_KNOWN': 'a constant: no hand known (the top frame\'s)',
-  'const NO_REZZING': 'a constant: a sealed empty set',
   'function modelling': 'a table-only scope (a frame through withPricing)',
 };
 
@@ -893,8 +892,8 @@ describe('AI code health (audit guards)', () => {
       .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
       .join('\n');
     // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
-    // 118 on beta; + 3 on branch ai-tree-stage0 (never merges) for stage 0 arm D's counted/heldLine options
-    expect(lines('corpAI.ts')).toBeLessThanOrEqual(121);
+    // 118 on beta; + 6 on branches ai-tree-stage0 / ai-tree-teacher (never merge) for stage 0's ownView and arm D's counted/heldLine options
+    expect(lines('corpAI.ts')).toBeLessThanOrEqual(124);
     expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
     expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
   });
