@@ -1,6 +1,7 @@
 // V-B B6 review M1 (review-stage-vb-b6-rest.md; ruling at the end of stage-vb/labels.md): a rezzed Spin Doctor's spent
 // worth (its entry's `spent`, read by corpCardValue for both viewers) prices Archives as the viewer knows it. The Runner
-// prices a facedown card by its agenda odds (unchanged); the Corp knows its own cards (an agenda at its Archives loss,
+// prices a facedown card at the Archives agenda share its Archives breach reads (hiddenPool.ts archivesAgendaShare) and
+// a faceup card by its type, which is open (agenda-chance owner); the Corp knows its own cards (an agenda at its Archives loss,
 // anything else at 0.3 x a card) and, as every asset since V-B B3, holds the option at one turn's measured risk where
 // the card sits (assetRisk).
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,7 @@ import { cardDef, CardInstance, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { CARDS } from '../src/ai/cards';
 import { archivedAgendaLoss, evaluate, hiddenCardOdds } from '../src/ai/evaluate';
+import { archivesAgendaShare } from '../src/ai/hiddenPool';
 import { assetRisk } from '../src/ai/cardProfiles';
 import { cardRate } from '../src/ai/valueModel';
 import { newGame } from './helpers';
@@ -66,13 +68,15 @@ describe('V-B B6: a spent Spin Doctor prices Archives as the viewer knows it', (
     expect(board(true)).toBeLessThan(board(false));
   });
 
-  it('the Runner\'s view is the agenda odds on every facedown card, as before (to the bit)', () => {
+  it('the Runner\'s view: a facedown card at the Archives agenda share, a faceup one by its open type (to the bit)', () => {
     const { s, spin } = withSpin();
     s.corp.archives.faceDown.push(createCardInstance(s, '30069'), ...s.corp.hq.splice(0, 2));
     s.corp.archives.faceUp.push(s.corp.hq.splice(0, 1)[0]);
-    const { agenda, agendaPoints } = hiddenCardOdds(s);
+    const { agendaPoints } = hiddenCardOdds(s);
+    const agenda = archivesAgendaShare(s);
     const card = 0.3 * cardRate(s, 'corp', 'later');
-    const worth = [card, ...s.corp.archives.faceDown.map(() => agenda * archivedAgendaLoss(s, agendaPoints) + (1 - agenda) * card)].sort((a, b) => b - a);
+    const up = s.corp.archives.faceUp.map(c => (cardDef(c).type_code === 'agenda' ? archivedAgendaLoss(s, cardDef(c).agenda_points ?? 1) : card));
+    const worth = [...up, ...s.corp.archives.faceDown.map(() => agenda * archivedAgendaLoss(s, agendaPoints) + (1 - agenda) * card)].sort((a, b) => b - a);
     expect(Object.is(spent(s, 'runner', spin), 0.3 + worth[0] + worth[1])).toBe(true);
   });
 });
