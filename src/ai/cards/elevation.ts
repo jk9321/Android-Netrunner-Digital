@@ -441,7 +441,7 @@ export const ELEVATION: Record<string, CardAI> = {
     counterFormulas: { power: auCoPower },
   },
   // PT Untaian
-  '35047': { synergy: { gives: { advance: 1.5 } } },
+  '35047': { placesOn: 'advanceable', synergy: { gives: { advance: 1.5 } } },
   // Proprionegation
   '35048': {
     synergy: { when: ['onScore'] },
@@ -452,6 +452,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Sericulture Expansion
   '35049': {
+    placesOn: 'any',
     dividends: 1,
     synergy: { gives: { advance: 1 }, wants: { advance: 1 }, when: ['onScore'] },
     counters: { agenda: () => 4 }, // 2 advancement counters (2 clicks and 2 credits)
@@ -577,6 +578,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // IP Enforcement
   '35066': {
+    placesOn: 'advanceable',
     // IP Enforcement: 1 on the agenda it installs while the Runner is tagged
     placesCounters: () => 1,
     synergy: { wants: { tags: 1 }, when: ['ifTagged'] },
@@ -595,7 +597,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Touch-ups
   // Touch-ups: 2
-  '35067': { synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
+  '35067': { placesOn: 'advanceable', synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
   // BANGUN
   // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (runs.ts serverWorth)
   '35068': {
@@ -639,13 +641,14 @@ export const ELEVATION: Record<string, CardAI> = {
   '35075': { synergy: { gives: { ice: 1 } } },
   // Syailendra
   '35076': {
+    placesOn: 'advanceable',
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
     advanceCounter: (state, _card, left) => perTurn(state, 0.3 * (P(K.click) + 1), 'corp') / left,
   },
   // Key Performance Indicators
   // Key Performance Indicators: 1 in one of its modes
-  '35077': { synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
+  '35077': { placesOn: 'advanceable', synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
   // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named

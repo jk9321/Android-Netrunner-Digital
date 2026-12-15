@@ -53,3 +53,30 @@ describe('card-entry marks for the scoring bound and the two-turn line', () => {
     expect(Object.keys(UNMARKED).filter(code => CARDS[code]?.clicksGiven !== undefined || CARDS[code]?.placesCounters)).toEqual([]);
   });
 });
+
+/**
+ * placesOn (rules 1.18.2, 1.18.3): every Corp card whose text places advancement counters says where they can land. The
+ * test reads card text to find the cards; the AI reads only the mark.
+ */
+describe('placesOn marks where a card places advancement counters', () => {
+  const byClass = (k: string) => marked(e => e.placesOn === k);
+  it('lists the cards of each class', () => {
+    expect(byClass('any')).toEqual([
+      '26047 Remastered Edition', '26052 Focus Group', '26111 Kakurenbo', '26112 La Costa Grid', '26123 Akhet', '30040 Seamless Launch',
+      '33038 Big Deal', '33042 Moon Pool', '33046 Mitosis', '34037 Greasing the Palm', '34108 Cohort Guidance Program',
+      '34114 Stoke the Embers', '34120 The Holo Man', '35049 Sericulture Expansion',
+    ]);
+    expect(byClass('advanceable')).toEqual([
+      '33048 Pravdivost Consulting: Political Solutions', '33054 Vasilisa', '33056 Vladisibirsk City Grid', '33119 Shipment from Vladisibirsk',
+      '34057 Slash and Burn Agriculture', '34124 Hearts and Minds', '34128 Business As Usual', '35047 PT Untaian: Life\'s Building Blocks',
+      '35066 IP Enforcement', '35067 Touch-ups', '35076 Syailendra', '35077 Key Performance Indicators', '36053 Flood the Market', '36055 Hype Machine',
+    ]);
+    expect(byClass('ice')).toEqual(['26122 Wall to Wall', '26127 Cayambe Grid', '34059 Tree Line', '34127 Logjam', '34129 Isaac Liberdade']);
+  });
+
+  it('every Corp card whose text places advancement counters carries placesOn', () => {
+    // "place N agenda counters ... for each excess advancement counter" (Dividends, Project Yagi-Uda) places no advancement counter.
+    const places = (c: (typeof corp)[number]) => /place(?:(?!agenda counter)[^.])*advancement counters?/i.test(c.stripped_text ?? '');
+    expect(corp.filter(c => places(c) && !CARDS[c.code]?.placesOn).map(c => `${c.code} ${c.title}`)).toEqual([]);
+  });
+});

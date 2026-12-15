@@ -272,6 +272,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34036': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Greasing the Palm
   '34037': {
+    placesOn: 'any',
     // Greasing the Palm: 1 on the card it installs, for a tag
     placesCounters: () => 1,
     synergy: { gives: { econ: 1.5, install: 0.5, advance: 0.5 }, wants: { tags: 0.5 } },
@@ -416,7 +417,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34056': { synergy: { gives: { econ: 1.5 } } },
   // Slash and Burn Agriculture
   // Slash and Burn Agriculture: 2, from HQ
-  '34057': { synergy: { gives: { advance: 1.5 } }, placesCounters: () => 2 },
+  '34057': { placesOn: 'advanceable', synergy: { gives: { advance: 1.5 } }, placesCounters: () => 2 },
   // Cybersand Harvester
   '34058': {
     synergy: { gives: { econ: 1.5 }, wants: { ice: 1 } },
@@ -429,7 +430,7 @@ export const LIBERATION: Record<string, CardAI> = {
     counters: { credit: () => paidOutRate() }, // Install credits, or all taken when trashed
   },
   // Tree Line
-  '34059': { synergy: { gives: { ice: 1, advance: 1.5 } } },
+  '34059': { placesOn: 'ice', synergy: { gives: { ice: 1, advance: 1.5 } } },
   // Valentão
   // "As an additional cost to rez this ice, take 1 bad publicity or remove 1 tag."
   '34060': { synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } }, holdFacts: { rezBadPublicityOrTag: true } },
@@ -787,6 +788,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Cohort Guidance Program
   '34108': {
+    placesOn: 'any',
     chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
     value: { keep: 2, econ: 1.5, draws: 0.5 },
@@ -807,7 +809,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Kingmaking
   '34113': { synergy: { gives: { draw: 1 }, when: ['onScore'] } },
   // Stoke the Embers
-  '34114': { synergy: { gives: { econ: 1, advance: 1 }, when: ['onScore'] }, scoreCredits: 3 },
+  '34114': { placesOn: 'any', synergy: { gives: { econ: 1, advance: 1 }, when: ['onScore'] }, scoreCredits: 3 },
   // Janaína "JK" Dumont Kindelán
   '34115': {
     synergy: { gives: { econ: 1.5, install: 0.5 } },
@@ -841,6 +843,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34119': { synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] }, clicksGiven: 1 },
   // The Holo Man
   '34120': {
+    placesOn: 'any',
     movesItself: true, // moves itself to the root of another server
     // The Holo Man: 2, or 3 with no install from HQ this turn
     placesCounters: () => 3,
@@ -863,6 +866,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Hearts and Minds
   '34124': {
+    placesOn: 'advanceable',
     synergy: { gives: { advance: 1 } },
     value: { keep: 1.5 },
     // Advancement counters moved each turn, one more if unprotected
@@ -876,12 +880,13 @@ export const LIBERATION: Record<string, CardAI> = {
   // Hammer
   '34126': { synergy: { gives: { ice: 1, tags: 0.5 } } },
   // Logjam
-  '34127': { synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1, discard: 0.5 } }, rezEffect: true },
+  '34127': { placesOn: 'ice', synergy: { gives: { ice: 1, econ: 0.5 }, wants: { advance: 1, discard: 0.5 } }, rezEffect: true },
   // Business As Usual
   // Business As Usual: 1 on each of up to 2
-  '34128': { synergy: { gives: { advance: 1 }, when: ['threat'] }, placesCounters: () => 2 },
+  '34128': { placesOn: 'advanceable', synergy: { gives: { advance: 1 }, when: ['threat'] }, placesCounters: () => 2 },
   // Isaac Liberdade
   '34129': {
+    placesOn: 'ice',
     movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 0.5 }, wants: { advance: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },

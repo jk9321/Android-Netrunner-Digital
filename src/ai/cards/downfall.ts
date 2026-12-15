@@ -289,6 +289,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Remastered Edition: an agenda counter as it is scored, spent for an advancement counter
   '26047': {
+    placesOn: 'any',
     // Remastered Edition: 1 a hosted agenda counter
     placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
@@ -319,7 +320,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26051': { synergy: { gives: { ice: 1, econ: 0.5 } } },
   // Focus Group: advancement counters paid for, by the grip's cards of a type (after a successful run)
   // Focus Group: X, at most the revealed cards of one type, so at most the grip
-  '26052': { synergy: { gives: { advance: 1 }, when: ['successfulRun'] }, placesCounters: state => state.runner.grip.length },
+  '26052': { placesOn: 'any', synergy: { gives: { advance: 1 }, when: ['successfulRun'] }, placesCounters: state => state.runner.grip.length },
   // Game Over: the Runner's installed non-icebreakers of a type trashed, 3 credits each to keep one (after a steal)
   '26053': { synergy: { gives: { denial: 2 } } },
   // Increased Drop Rates: revealed in R&D; a bad publicity removed on access unless the Runner takes a tag
