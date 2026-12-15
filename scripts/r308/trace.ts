@@ -61,7 +61,7 @@ export function board(state: GameState) {
   const aMax = aMin + hqUnseen + roots.length + archUnseen;
   const eOut = truncMean(N, A, Kd, aMin, aMax);
   const eHidden = Math.max(0, eOut - aMin);
-  const eRoots = roots.reduce((n, r) => n + remoteAgendaOdds(state, r.s, r.c, 0), 0);
+  const eRoots = roots.reduce((n, r) => n + remoteAgendaOdds(state, r.s, r.c), 0);
   const eRootsBase = roots.reduce((n, r) => n + (r.c.advancementCounters > 0 ? 1 : rootAgendaOdds(state, pool, r.c)), 0);
   const chosen = archivesChosenShare(state);
   const eArch = archUnseen * odds * chosen;

@@ -53,6 +53,8 @@ describe('an agenda in HQ that would win the Runner the game (plan.lethalHq, bug
       // plan.plannerSearch (item 4): Normal may lay a fourth layer (plannerBuild tries the ice on a central the threat runs); at least one more is the point
       const sam = s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069'); // Send a Message moved to remote-1
       if (!sam) expect(hqIce(s)).toBeGreaterThanOrEqual(3);
+      // The move is fine only while remote-1 keeps the ice the pass count was taken through (Ansel 1.0, Diviner)
+      else expect(s.corp.servers['remote-1'].ice.map(c => c.cardCode)).toEqual(expect.arrayContaining(['30038', '30046']));
       expect(s.corp.servers.hq.ice.filter(c => c.isRezzed).map(c => c.cardCode).sort()).toEqual(['30046', '30074']) // Diviner, Whitespace;
     }
   }, 320_000); // 320 s: twice the slowest CI body (159 s, run 49361871056); at 170 s a slow runner timed out
