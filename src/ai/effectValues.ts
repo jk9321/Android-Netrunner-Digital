@@ -2,17 +2,17 @@ import { CardInstance, GameState, ServerState, SideCode, advancementRequirement,
 import { certainHandCards, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { knownIncome, nextClicks } from './nextTurnMoney';
+import { allottedClicks, knownIncome, nextClicks } from './nextTurnMoney';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess } from './threatModel';
 import { actingSide } from './synergy';
-import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
+import { cardRate, clickRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage, trashNetNoPurse } from './runs';
 import { centralOdds, onePool, zoneAgendaOdds } from './hiddenPool';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { plan, pricing, withPricing } from './pricing';
@@ -794,6 +794,31 @@ function slotAccess(state: GameState, server: ServerState, self: string): number
   if (server.id === 'hq' || server.id === 'rd') return accessWorth(state, server.id, 'corp');
   const cards = server.id === 'archives' ? [...state.corp.archives.faceDown, ...state.corp.archives.faceUp] : server.root.filter(c => c.instanceId !== self);
   return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
+}
+
+/**
+ * What a run toll on a root card's server takes from the Runner on one run there, as the Corp prices it (plan.tollStops;
+ * the one owner of "toll or deterred access"): the Runner pays the cheapest of `unless` it can (its choice, 1.16.11b;
+ * clicks at clickRate while a turn's allotment less the run's own click covers them, credits it holds) or gives the access
+ * up, whichever costs it less; with neither payable the run ends there and the access is kept. A cost to run the server
+ * (Cold Site Server's click and credits, `both`) has the same shape: pay all of it or make no run. The access: one access
+ * there as the Corp knows it (slot.access) plus the trash gain of an asset in the root, as the Runner's own trash decision
+ * prices it (runs.ts trashNetNoPurse). `viewer` 'runner': only a rezzed root asset is read by its card; an unseen
+ * root card is the slot's to price (the slot's access, from the viewer's own odds when the Runner is given a slot).
+ */
+export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: number; credits?: number; both?: true }, viewer: SideCode = 'corp'): number {
+  const runner = state.runner;
+  const clicksOk = (n: number) => n <= allottedClicks(state, 'runner') - 1;
+  const both = unless.both && clicksOk(unless.clicks ?? 0) && (unless.credits ?? 0) <= runner.credits ? (unless.clicks ?? 0) * clickRate() + (unless.credits ?? 0) : Infinity;
+  const byClicks = !unless.both && unless.clicks !== undefined && clicksOk(unless.clicks) ? unless.clicks * clickRate() : Infinity;
+  const byCredits = !unless.both && unless.credits !== undefined && unless.credits <= runner.credits ? unless.credits : Infinity;
+  const root = state.corp.servers[slot.server]?.root ?? [];
+  // The Runner reads only open root cards (rule 10.2.2a): a facedown one is priced by its slot's access (the Runner's pool odds)
+  // The Runner's own trash net (runs.ts trashNetNoPurse): its price for the card, the engine's trash cost after the run's ice, the grip cost and the trash's own hit
+  const trash = root.filter(c => (viewer === 'corp' || c.isRezzed) && cardDef(c).type_code === 'asset').reduce((n, c) => n + trashNetNoPurse(state, c, slot.server, runner.grip.length), 0);
+  // HQ's access over the turns the toll stands: HQ refills from R&D, so at least the deck's average access (R&D's)
+  const access = slot.server === 'hq' ? Math.max(slot.access, accessWorth(state, 'rd', viewer)) : slot.access;
+  return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, access + trash), slot.server, unless.clicks, unless.credits);
 }
 
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */

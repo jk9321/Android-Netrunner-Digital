@@ -52,6 +52,13 @@ export const tuning = {
      */
     iceCounters: true,
     /**
+     * A root card's run toll (Manegarm Skunkworks, Cayambe Grid, Cold Site Server) is worth, on each run its server draws,
+     * the cheaper of the toll the Runner can pay by its clicks and credits and the access it gives up (effectValues.ts
+     * tollWorth), not the toll on every run. Off: the toll alone (Cayambe a flat guess). Corp only. Remove after the combined
+     * support-build batch reads it.
+     */
+    tollStops: true,
+    /**
      * An agenda in Archives is found (Jeff 12-15: a person checks Archives; a breach accesses every card there, 7.3.2, 7.4):
      * the Corp prices it as stolen the moment it is there at the leaf (evaluate.ts archivedAgendaLoss), so a line that
      * shuffles it back out (Spin Doctor) carries no loss and ice on Archives buys none back (iceValues.ts serverStake). Off:
@@ -214,7 +221,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
