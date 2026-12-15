@@ -38,6 +38,16 @@ describe('F273: an asset does not close the iced remote it sits in (plan.assetRo
     expect(off(() => boardWorth(board(), 'Synchrocyclotron'))).toBeLessThan(-3);
   });
 
+  it('The Powers That Be behind one ice is worth something on the board; off, it was worth less than an empty root', { timeout: 60_000 }, () => {
+    // Same game a click later (f273-butts-101-t12c1.json, 1 click): Spin Doctor now in remote-2, The Powers That Be
+    // unrezzed in remote-3 behind Ablative Barrier, every remote holds an asset. The count saw Humanoid Resources go over it.
+    const later = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/f273-butts-101-t12c1.json', import.meta.url), 'utf8'));
+    const on = boardWorth(later(), 'The Powers That Be');
+    const was = off(() => boardWorth(later(), 'The Powers That Be'));
+    expect(on).toBeGreaterThan(0);
+    expect(was).toBeLessThan(-2);
+  });
+
   it('the Corp does not install over Synchrocyclotron (it did with the switch off: Spin Doctor into remote-2)', { timeout: 120_000 }, () => {
     const a = createAgent('corp', 'normal').chooseAction(board());
     expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2').toBe(false);
