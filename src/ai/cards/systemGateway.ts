@@ -16,6 +16,7 @@ import { laterTurns } from '../iceValues';
 import { plan, pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
+import { archivesAgendaShare } from '../hiddenPool';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -492,16 +493,19 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // can still do is shuffle up to 2 Archives cards back into R&D: a faceup card a slightly better R&D, a facedown one
     // maybe an agenda the Runner would steal from Archives. With Archives empty it is worth next to nothing. The Corp
     // knows its own Archives cards (an agenda by its points), except one drawn and discarded in a look-ahead: by the odds;
-    // and, as every asset, the option at one turn's measured risk where it sits (assetRisk)
+    // a faceup card is open, so both sides read its type; the Runner reads a facedown Archives card at its Archives agenda
+    // share (hiddenPool.ts archivesAgendaShare, the owner its Archives breach reads); and, as every asset, the option at
+    // one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      // By the viewer's own pool (the Corp's: its R&D, where a look-ahead discard came from)
-      const { agenda, agendaPoints } = hiddenCardOdds(state, viewer);
+      // The Corp by its own pool (its R&D, where a look-ahead discard came from); the agendas' points by the viewer's pool
+      const pool = hiddenCardOdds(state, viewer);
+      const agenda = viewer === 'runner' ? archivesAgendaShare(state) : pool.agenda, agendaPoints = pool.agendaPoints;
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
       const odds = () => agenda * archivedAgendaLoss(state, agendaPoints) + (1 - agenda) * 0.3 * cardRate(state, 'corp', 'later');
       const known = (c: CardInstance) => (cardDef(c).type_code === 'agenda' ? archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1) : 0.3 * cardRate(state, 'corp', 'later'));
       const worth = [
-        ...faceUp.map(c => (viewer === 'runner' ? 0.3 * cardRate(state, 'corp', 'later') : known(c))),
+        ...faceUp.map(known),
         ...faceDown.map(c => (viewer === 'runner' || unseen?.has(c.instanceId) ? odds() : known(c))),
       ].sort((a, b) => b - a);
       if (viewer === 'runner') return 0.3 + (worth[0] ?? 0) + (worth[1] ?? 0);

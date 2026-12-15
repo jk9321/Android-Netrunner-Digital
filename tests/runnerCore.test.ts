@@ -506,7 +506,10 @@ const RECORDED: Record<string, unknown> = {
   hardOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
   // F229 (an ice not installed priced where the order offers its install, with its share of the money): the Hard Corp's
   // answer is the same; its playouts' Runners remember fewer boards (28 -> 22, live 54 -> 48)
-  hardCorp: {"answer":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\"}","live":49,"frozen":0,"byRole":{"playout":{"instances":2,"remember":21,"rank":10,"start":10,"played":10}}},
+  // Agenda-chance owner (Spin Doctor's Runner branch at the Archives agenda share): the playouts' Runners stop pricing a
+  // spent Spin Doctor at the pool's odds, so the Hard Corp installs Spin Doctor in a new remote (inst-18), not Hansei
+  // Review (inst-14); the call counts are the same
+  hardCorp: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":49,"frozen":0,"byRole":{"playout":{"instances":2,"remember":21,"rank":10,"start":10,"played":10}}},
   // Untangle U1c commit 1 (arm C): the reply's later rankings and runs read the walk; the answer is the same, frozen 229 to 230, remember 123 to 124
   // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with plan.corpDebts.placementRules on
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board
@@ -566,7 +569,9 @@ const RECORDED: Record<string, unknown> = {
   // Re-counted run pace (scripts/odds-recount.ts) and the bare-remote belief (hiddenPool.ts rootAgendaBelief): the same
   // answer; frozen 321 -> 323, live 40 -> 40
   // Build 1 support slot, on the re-counted odds: one more Corp candidate played out (one more nested Runner, frozen 323 -> 347); the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-18\",\"asNewRemote\":true}","live":40,"frozen":347,"byRole":{"nested.plannerOff":{"instances":19,"remember":193,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
+  // Agenda-chance owner (Spin Doctor's Runner branch): the answer moves from Spin Doctor in a new remote (inst-18) to
+  // Karuna on R&D (inst-13); one fewer plannerOff board remembered (193 -> 179, frozen 347 -> 333)
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":40,"frozen":333,"byRole":{"nested.plannerOff":{"instances":19,"remember":179,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

@@ -105,8 +105,12 @@ describe('R-202 (price layer, owned by R-D): a broke Runner ranks taking 3 from 
     expect(credit).toBeGreaterThanOrEqual(0);
     expect(ability).toBeGreaterThanOrEqual(0);
   }, 120000);
-  // Known-failing (RULE-PIN-HOLES): the credit click ranks above Telework through a cRoot cliff at Runner credits 2-3 (R-202)
-  it.fails('report-52 T10 (cl3 cr0): Telework above the credit click', () => {
+  // Passes on the Runner's one dealt view (ownView): the advanced remote-3 card is dealt Send a Message by the uniform pick
+  // among the advanceable codes (runnerReply.ts dealSlots), where a first-fit take dealt Next Big Thing (both 3-point
+  // agendas; the pick's draw also reorders the HQ deal). Telework's row moves -6.68 -> 4.89 while the credit click (1.68)
+  // and the draw (1.54) stay, so the pin reads one deal, not a price change; the cRoot cliff at Runner credits 2-3 (R-202)
+  // is not re-checked
+  it('report-52 T10 (cl3 cr0): Telework above the credit click', () => {
     const { credit, ability } = rows52();
     expect(ability).toBeLessThan(credit);
   }, 120000);

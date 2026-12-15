@@ -142,10 +142,15 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
     expect(priced(s, 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);
     expect(playTurn(s).runs).not.toContain('remote-1');
   });
-  it('seed 110 counter-pin (RT7): at 3 credits the Runner runs remote-1 and trashes Spin Doctor', () => {
+  // The counter-pin (RT7) read a payable trash at 3 credits (remote-1 priced 1.127, above R&D's 1.078). That Spin Doctor's
+  // Archives holds three facedown discards and four faceup non-agendas, and a facedown Archives card is an agenda at the
+  // measured Archives share (hiddenPool.ts archivesAgendaShare, 0.010 in an open Archives): the trash is no longer worth a
+  // run at any credits (remote-1 priced -Infinity at 2, 3 and 5), so the turn runs R&D and the Spin Doctor stays
+  it('seed 110 at 3 credits: the trash is not worth a run once Archives is read at its measured share; the Runner runs R&D', () => {
     const { runs, end } = playTurn(seed110(3));
-    expect(runs).toContain('remote-1');
-    expect(spinDoctorLeft(end, 'remote-1')).toBe(false);
+    expect(runs).toEqual(['rd']);
+    expect(priced(seed110(3), 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);
+    expect(spinDoctorLeft(end, 'remote-1')).toBe(true);
   });
   for (const credits of [4, 5])
     it(`seed 217 [Lamplighter | Spin Doctor], ${credits} credits: no run on remote-6 that cannot trash (Carmen spends 4 on the ice)`, () => {

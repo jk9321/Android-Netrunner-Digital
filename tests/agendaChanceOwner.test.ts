@@ -8,9 +8,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { CardInstance, GameState } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
+import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
+import { dealRunnerUnknowns } from '../src/ai/runnerReply';
 import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051', SEAMLESS = '30040', PALISADE = '30072';
@@ -126,5 +128,43 @@ describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
     const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
     expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
     expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+  });
+});
+
+describe('one random R&D access reads the marks place by place, as rdWorth does (b2, L3)', () => {
+  it('an agenda seen before a shuffle counts at 1 / n0 a place, the rest of each place at the zone odds', () => {
+    const s = board([...Array(5).fill(HEDGE_FUND), ...POOL], []); // the five HQ cards Hedge Fund: the agendas in R&D
+    const card = s.corp.rd.find(c => c.cardCode === OFFWORLD)!;
+    const n0 = s.corp.rd.length;
+    // Two cards drawn from the top since the shuffle (not the seen one): it is in each of the n places left at 1 / n0
+    s.corp.rd = s.corp.rd.filter(c => c !== card).slice(2).concat(card);
+    const n = s.corp.rd.length;
+    s.corp.rdKnownToRunner = [{ id: card.instanceId, code: OFFWORLD, lo: 0, hi: n - 1, n0 }];
+    const odds = zoneAgendaOdds(s).rd;
+    const at = (n / n0 + n * (1 - 1 / n0) * odds) / n;
+    expect(accessWorth(s, 'rd') / accessWorth(s, 'any')).toBeCloseTo(at / agendaOdds(s).odds, 12);
+  });
+});
+
+describe('the dealt view: a playout deals each root class at its check view (b3)', () => {
+  // An advanced slot draws its code uniformly among the fitting ones (runnerReply.ts dealSlots): a first-fit take left
+  // every code ahead of it unfitting, so the iced card dealt next was an agenda at 0.339, not 0.476
+  it('an iced card, an advanced card and a bare live threat are agendas at remoteAgendaOdds\' rate, over 2,000 deals', () => {
+    // remote-1 iced, remote-2 advanced 2, remote-3 bare with a live threat (Seamless Launch in the pool, 10 credits)
+    const base = board([...POOL, SEAMLESS], [{ adv: 0, iced: true }, { adv: 2 }, { adv: 0 }]);
+    base.corp.credits = 10;
+    const view = structuredClone(base); // asked boards are frozen: price a copy, deal from the base
+    expect(bareLiveThreat(view, onePool(view, 'runner'))).toBe(true);
+    const check = [1, 2, 3].map(k => remoteAgendaOdds(view, view.corp.servers[`remote-${k}`], root(view, k)));
+    const N = 2000;
+    const hits = [0, 0, 0];
+    const rng = createRng(333);
+    for (let d = 0; d < N; d++) {
+      const v = structuredClone(base);
+      dealRunnerUnknowns(v, () => nextFloat(rng));
+      [1, 2, 3].forEach((k, i) => void (hits[i] += Number(root(v, k).cardCode === OFFWORLD)));
+    }
+    // Each rate within 3.5 standard errors of the check view (about 0.04 at these odds)
+    hits.forEach((h, i) => expect(Math.abs(h / N - check[i])).toBeLessThan(3.5 * Math.sqrt((check[i] * (1 - check[i])) / N)));
   });
 });
