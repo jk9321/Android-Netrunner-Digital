@@ -499,6 +499,17 @@ export interface WalkPlan {
 /** What the walk does not carry (trashing or bouncing a Runner card, the Corp's own side, a jack out it may take). */
 const INERT = new Set<SubEffect['kind']>(['trashInstalled', 'toGrip', 'iceStrengthThisRun', 'corpSide', 'mayJackOut', 'runnerTrashesInstalled', 'revealGrip', 'unknown']);
 /** A subroutine that changes nothing the walk carries: breaking it never helps, so the walk leaves it to resolve. */
+/** A rig index list sorted ascending in place (a short list: insertion order, the same order as sort((a, b) => a - b)). */
+function ascending(a: number[]): number[] {
+  for (let i = 1; i < a.length; i++) {
+    const x = a[i];
+    let k = i - 1;
+    for (; k >= 0 && a[k] > x; k--) a[k + 1] = a[k];
+    a[k + 1] = x;
+  }
+  return a;
+}
+
 const inert = (f: SubFacts) => !f.orEndRun && f.does.every(e => INERT.has(e.kind));
 
 /**
@@ -789,6 +800,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private readonly floor: number | undefined;
   /** R-261b: each swapped ice (swappedIce), made once per walk. */
   private readonly swaps = new Map<string, SearchIce>();
+  /** planList's lists, by ice id, then by the granters gone and the Corp's choice (`variant`), then by subroutines to break. */
+  private readonly plansBy = new Map<string, Map<string, WalkPlan[][]>>();
   /** R-33a: the first target is WalkBoard.turnStart's server, so the walk's turn may begin with that run (fromTurnStart). */
   readonly startsTurn: boolean;
 
@@ -1287,7 +1300,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const hosts = this.board.rigHosts;
     const out = [...gone, ...ids];
     if (hosts) for (const i of ids) for (const h of hosts[i] ?? []) if (!out.includes(h)) out.push(h);
-    return out.sort((a, b) => a - b);
+    return ascending(out);
   }
 
   private approach(ws: S, j: number, pos: number): V {
@@ -1492,8 +1505,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       w = mode.counter.kind === 'virus' ? { ...w, virus: list } : { ...w, power: list };
     }
     if (mode.spent) w = { ...w, gone: this.taken(w.gone, [c.idx]) };
-    if (mode.once === 'turn') w = { ...w, used: [...w.used, k].sort((a, b) => a - b) };
-    if (mode.once === 'run') w = { ...w, usedRun: [...w.usedRun, k].sort((a, b) => a - b) };
+    if (mode.once === 'turn') w = { ...w, used: ascending([...w.used, k]) };
+    if (mode.once === 'run') w = { ...w, usedRun: ascending([...w.usedRun, k]) };
     return w;
   }
 
@@ -1506,9 +1519,10 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The Corp's choice of the ice's subtypes at its rez during the walk (its index in `choices`), or '' (none made). */
   private choiceOf(ice: SearchIce, ws: S): string {
-    if (!ice.choices) return '';
-    const c = ws.chose.find(x => x.startsWith(`${ice.id}:`));
-    return c ? c.slice(ice.id.length + 1) : '';
+    if (!ice.choices || !ws.chose.length) return '';
+    const at = `${ice.id}:`;
+    const c = ws.chose.find(x => x.startsWith(at));
+    return c ? c.slice(at.length) : '';
   }
 
   /**
@@ -1644,13 +1658,24 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return { ...ws, virus };
   }
 
+  /** WalkBoard.plans at planKey, each list looked up once per walk (the board's plans are fixed for the walk). */
   private planList(ice: SearchIce, z: number, ws: S): WalkPlan[] {
-    return this.board.plans[this.planKey(ice, z, ws)] ?? [];
+    const variant = ice.granters.length || ice.choices ? this.planVariant(ice, ws) : '|';
+    let byIce = this.plansBy.get(ice.id);
+    if (!byIce) this.plansBy.set(ice.id, (byIce = new Map()));
+    let byZ = byIce.get(variant);
+    if (!byZ) byIce.set(variant, (byZ = []));
+    return (byZ[z] ??= this.board.plans[`${ice.id}|${z}|${variant}`] ?? []);
   }
 
   /** The plans' key in WalkBoard.plans for `z` subroutines of the ice on the carried state (the line's plan identity). */
   private planKey(ice: SearchIce, z: number, ws: S): string {
-    return `${ice.id}|${z}|${ice.granters.filter(i => ws.gone.includes(i))}|${this.choiceOf(ice, ws)}`;
+    return `${ice.id}|${z}|${this.planVariant(ice, ws)}`;
+  }
+
+  /** planKey's part read from the carried state: the ice's granters gone and the Corp's choice of subtypes. */
+  private planVariant(ice: SearchIce, ws: S): string {
+    return `${ice.granters.length ? ice.granters.filter(i => ws.gone.includes(i)) : ''}|${this.choiceOf(ice, ws)}`;
   }
 
   private usable(ws: S, p: WalkPlan): boolean {
