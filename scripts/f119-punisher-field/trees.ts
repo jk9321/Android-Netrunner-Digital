@@ -226,7 +226,7 @@ export interface TagUseCandidate {
  * chance. The Corp's view: operations in HQ, its identity, a card in the Runner's score area and an installed card it can
  * finish (part D), each a chance of 1. The Runner's view: the public ones (the identity, the Runner's score area) alike;
  * HQ by the unseen pool's odds, card by card (1 - (1 - share) ** hq, approximation 6); a facedown remote card that passes
- * the gate at its public counters by remoteAgendaOdds (with a counter: 1 - trap) times the card's share of the unseen
+ * the gate at its public counters by remoteAgendaOdds (with a counter: advancedShares) times the card's share of the unseen
  * agendas. No card in HQ or R&D is read in the Runner's view, nor a facedown card's identity (RULE-HIDDEN-INFO).
  */
 export function tagUseCandidates(state: GameState, viewer: SideCode, n: number): TagUseCandidate[] {
@@ -275,12 +275,11 @@ export function tagUseCandidates(state: GameState, viewer: SideCode, n: number):
     const scoring = [...count].filter(([code]) => tagUseOf(code)!.from === 'onScore');
     if (scoring.length) {
       const agendas = unseen.filter(c => cardDef(c).type_code === 'agenda').length;
-      const trap = trapOdds(state);
       for (const s of remotes)
         for (const c of s.root) {
           if (!isHidden(c)) continue;
           for (const [code, k] of scoring)
-            if (tagUseFinishable(state, c.advancementCounters, getCardDefinition(code).advancement_cost ?? 0)) add(code, tagUseOf(code)!, remoteAgendaOdds(state, s, c, trap) * (k / agendas));
+            if (tagUseFinishable(state, c.advancementCounters, getCardDefinition(code).advancement_cost ?? 0)) add(code, tagUseOf(code)!, remoteAgendaOdds(state, s, c) * (k / agendas));
         }
     }
   }
