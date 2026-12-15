@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState } from '../src/core';
-import { advancedShares, remoteAgendaOdds, rootTrapOdds, trapOdds } from '../src/ai/runs';
+import { advancedShares, remoteAgendaOdds, rootTrapShare, trapOdds } from '../src/ai/runs';
 import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051';
@@ -31,21 +31,27 @@ describe('R-328: an advanced root card is one of the cards that can be advanced 
     const s = poolOf([OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH]);
     expect(trapOdds(s)).toBeGreaterThan(0);
     expect(advanced(s)).toBe(1);
-    expect(rootTrapOdds(s, s.corp.servers['remote-1'].root[0])).toBe(0);
+    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s), 'check')).toBe(0);
   });
 
   it('a mixed pool: agendas over agendas plus the advanceable assets (Urtica Cipher, a trap; Drago Ivanov, not one)', () => {
     const s = poolOf([OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH, URTICA, DRAGO]);
     // 3 Offworld Office (2 in HQ and R&D, 1 the root card) against Urtica and Drago: Byte! and Regolith never count
-    expect(advancedShares(s)).toEqual({ agenda: 3 / 5, trap: 1 / 5 });
+    expect(advancedShares(s).agenda).toBe(3 / 5);
+    expect(advancedShares(s).trap).toBeCloseTo(1 / 5, 12);
     expect(advanced(s)).toBe(3 / 5);
-    expect(rootTrapOdds(s, s.corp.servers['remote-1'].root[0])).toBe(1 / 5);
+    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s), 'check')).toBeCloseTo(1 / 5, 12);
   });
 
-  it('an unadvanced card keeps the whole pool trap odds', () => {
+  // Agenda-chance owner b1b (M5): agenda, trap and the rest from one denominator. An unadvanced card that is not an
+  // agenda is any of the pool's assets and upgrades: Byte! and Urtica are traps among Byte! x2, Regolith, Urtica (assets)
+  // and Drago (upgrade), so 3/5 of the rest; trapOdds (traps over traps and agendas) is the centrals' read, not the root's
+  it('an unadvanced card splits its non-agenda chance over the pool\'s assets and upgrades', () => {
     const s = poolOf([OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH, URTICA, DRAGO]);
     const root = s.corp.servers['remote-1'].root[0];
     root.advancementCounters = 0;
-    expect(rootTrapOdds(s, root)).toBe(trapOdds(s));
+    const agenda = remoteAgendaOdds(s, s.corp.servers['remote-1'], root);
+    expect(rootTrapShare(s, root, agenda, 'check')).toBeCloseTo((1 - agenda) * (3 / 5), 12);
+    expect(trapOdds(s)).toBeGreaterThan(0);
   });
 });

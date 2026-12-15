@@ -247,7 +247,9 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // 1 of 127 moves, asset-cover r39 t6 remote-1 0.59 -> 2.47 (agenda share 7/16 both ways; trap share 9/16 -> 6/16, since
   // Byte! cannot hold counters and Charlotte Cacador can and is no trap)
   // Agenda-chance owner b1 (R-318) re-recorded 13 of 127 values, all on the three boards with an advanced facedown root:
-  // the root counts its belief, not 1 (HQ up to 48%), and the unadvanced roots read the pool less it (down to 20%)
+  // the root counts its belief, not 1 (HQ up to 48%), and the unadvanced roots read the pool less it (down to 20%).
+  // b1b (M5) re-recorded 10 more, all remotes: a root card's trap share is its non-agenda chance over the pool's assets
+  // and upgrades (one denominator with the agenda share), lower than traps over traps and agendas (asset-cover 0.24 -> 1.36)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
