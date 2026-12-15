@@ -12,7 +12,8 @@ import { stolenAgendaCost } from '../src/ai/valueModel';
 /**
  * Tracker F160 (Jeff 12-15: an agenda in Archives is found, a person checks it; don't load ice onto Archives): under
  * plan.archivesFound the Corp prices an agenda in Archives at the leaf as stolen (evaluate.ts archivedAgendaLoss: the Runner's
- * points; a breach of Archives accesses every card there, CR 7.3.2 and 7.4, facedown cards turned faceup), and Archives' ice
+ * points; a breach of Archives accesses every card there, CR 7.3.2 and 7.4, facedown cards turned faceup; a card trashed or
+ * discarded unseen goes there facedown, 4.4.6b and 5.5.2a, so facedown hides nothing from a breach), and Archives' ice
  * protects no agenda stake (iceValues.ts serverStake). An install over a root agenda trashes it to Archives (CR 8.5.6a); a
  * line that shuffles it back out in the same turn (Spin Doctor) leaves none there and carries no loss.
  * Boards: core-glyph-of-warding v Zahya 101 T15 (Orbital Superiority behind 3 ice, Runner on 6, Phat Gioan Baotixita in HQ,
