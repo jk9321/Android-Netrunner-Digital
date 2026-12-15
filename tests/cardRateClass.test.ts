@@ -79,8 +79,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', 'T400 Memory Diamond: a hand slot (#27)'],
     ['later', 'Verbal Plasticity (#1)'],
     ['later', 'Spin Doctor spent, by the odds (#40)'],
-    ['later', 'Spin Doctor spent, a known card (#41)'],
-    ['later', 'Spin Doctor spent, the Runner’s view (#42)'],
+    ['later', 'Spin Doctor spent, a known card, read by both sides (#41; #42, the Runner’s faceup read, folded in)'],
   ],
   'cards/vantagePoint.ts': [
     ['now', 'Hackerspace: hand size (#28)'],

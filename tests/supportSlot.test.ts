@@ -167,9 +167,12 @@ describe('forward boards (build 1: the support play won when played forward to a
   };
   // Board 4 (A Perfect Flag v Bling, seed 202, turn 2, 1 click): Spin Doctor's one sample (25.89) was above Logjam on
   // R&D (22.35) but outside the top 3 first samples. plan.supportPickable gives its line the extras, and its mean falls to
-  // 20.62: the one-turn reply prices it below Logjam, while forward play to a finish won 3/3 with it v 1/3. Known-failing
-  // until the reply's valuation sees what forward play sees (value net, hand-off follow-up row)
-  it.fails('board 4: uses Spin Doctor', () => {
+  // 20.62: the one-turn reply prices it below Logjam, while forward play to a finish won 3/3 with it v 1/3. Since the
+  // Runner reads a facedown Archives card at the Archives agenda share (hiddenPool.ts archivesAgendaShare), its sampled
+  // reply no longer spends its turn on this Spin Doctor (inferred, not traced), and every line that keeps the Spin Doctor installed falls
+  // (first samples: Perfect Recall on Archives 24.99 -> 21.12, Logjam on R&D 22.35 -> 19.89; the Spin Doctor use 20.62,
+  // unchanged), so the Corp uses it. The reply's valuation still does not see what forward play sees
+  it('board 4: uses Spin Doctor', () => {
     expect(pick(board(4))).toBe('USE_ABILITY Spin Doctor');
   }, 180_000);
   // Board 7 (A Kingly Gift v Pop Sound, seed 101, turn 2, 3 clicks): the money step (Q6) played Petty Cash over the
