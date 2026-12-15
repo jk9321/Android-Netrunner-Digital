@@ -1,4 +1,4 @@
-import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard } from '../core';
+import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard, type RdKnownCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
 import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, grantedBefore, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker, encounteredIce, onlyIcebreakersBlocker } from '../core/engine/ice';
@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, iceAtPosition, isAdvanceable, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, archivesChosenShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, rootAgendaBelief, rootAgendaOdds, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
@@ -1624,10 +1624,9 @@ function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, purse?:
   const { unseen: count } = agendaOdds(state);
   const unseen = count > 0 ? unseenTraps(state).traps.reduce((n, c) => n + known(c), 0) / count : 0;
   const hq = (): number => {
-    const size = state.corp.hq.length;
+    const { size, unseen: rest } = hqKnown(state);
     if (size === 0) return 0;
-    const { known: sure } = hqKnown(state);
-    return (sureHqTraps(state).reduce((n, c) => n + known(c), 0) + (size - sure) * unseen) / size;
+    return (sureHqTraps(state).reduce((n, c) => n + known(c), 0) + rest * unseen) / size;
   };
   return { unseen, known, hq };
 }
@@ -1805,17 +1804,12 @@ const iceBump = (base: number, server: { ice: CardInstance[] }) => Math.min(P(K.
  * price (`traps`: centralTraps, R-181).
  */
 function rdWorth(state: GameState, accesses: number, odds: number, central: number | ((k: number) => number), from = 0, grip = state.runner.grip.length, traps?: CentralTraps, purse?: BreachPurse, noSteal = false, tolled?: ReadonlySet<string>): number {
-  // A card seen before a shuffle is in R&D at 1 / n0 a place, not where an exact mark is. The engine's
-  // marks for R&D's odds (rdOddsMarks: a placed mark that may have left prices as unseen, a share keeps its odds)
-  const marks = rdOddsMarks(state);
-  const exact = new Set(marks.filter(e => !e.n0 && e.lo === e.hi).map(e => e.lo));
   let value = 0;
-  for (let i = from; i < Math.min(from + accesses, state.corp.rd.length); i++) {
-    let seen = 0;
-    for (const e of marks) {
-      if (i < e.lo || i > e.hi || (e.n0 && exact.has(i))) continue;
-      const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
-      seen += share;
+  eachRdPlace(
+    state,
+    from,
+    accesses,
+    (e, share, i) => {
       const def = getCardDefinition(e.code);
       // R-205: a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b); one
       // that wins pays it at no price and takes no 'when stolen' damage (10.3.1a, c)
@@ -1824,9 +1818,11 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
       if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', agenda, stealWorth(state, def.agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(e.code, 'rd')), stealHit(state, 'rd', agenda, grip, purse, { tolled, prior: i - from }), purse, stealWins(state, stolenPointsOf(e.code, 'rd'))).net;
       // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
-    }
-    value += Math.max(0, 1 - seen) * (odds * (typeof central === 'number' ? central : central(i - from)) - (traps?.unseen ?? 0));
-  }
+    },
+    (i, seen) => {
+      value += Math.max(0, 1 - seen) * (odds * (typeof central === 'number' ? central : central(i - from)) - (traps?.unseen ?? 0));
+    },
+  );
   return value;
 }
 
@@ -1836,22 +1832,43 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
  * known agendas count (bestOfRdWorth counts every agenda, unseenWin then the unseen agenda odds).
  */
 function rdWin(state: GameState, accesses: number, unseenWin: number, from = 0, purse?: BreachPurse, counts = (code: string) => knownWins(state, 'rd', code, purse)): number {
+  let miss = 1;
+  let win = 0;
+  eachRdPlace(
+    state,
+    from,
+    accesses,
+    (e, share) => {
+      if (getCardDefinition(e.code).type_code === 'agenda' && counts(e.code)) win += share;
+    },
+    (_, seen) => {
+      miss *= 1 - Math.min(1, win + Math.max(0, 1 - seen) * unseenWin);
+      win = 0;
+    },
+  );
+  return 1 - miss;
+}
+
+/**
+ * R&D's places `from` .. `from + accesses - 1` (rules 7.4.7a: top down), read against the Runner's marks for R&D's odds
+ * (rdOddsMarks: a card seen before a shuffle is in R&D at 1 / n0 a place, not where an exact mark is; a placed mark that
+ * may have left prices as unseen, a share keeps its odds). For each place, `onMark` for every mark that can hold it with
+ * its share there, then `onPlace` with the place's seen share (the sum of those shares). The one place loop of rdWorth
+ * and rdWin.
+ */
+function eachRdPlace(state: GameState, from: number, accesses: number, onMark: (e: RdKnownCard, share: number, i: number) => void, onPlace: (i: number, seen: number) => void): void {
   const marks = rdOddsMarks(state);
   const exact = new Set(marks.filter(e => !e.n0 && e.lo === e.hi).map(e => e.lo));
-  let miss = 1;
   for (let i = from; i < Math.min(from + accesses, state.corp.rd.length); i++) {
     let seen = 0;
-    let win = 0;
     for (const e of marks) {
       if (i < e.lo || i > e.hi || (e.n0 && exact.has(i))) continue;
       const share = 1 / (e.n0 ?? e.hi - e.lo + 1);
       seen += share;
-      const def = getCardDefinition(e.code);
-      if (def.type_code === 'agenda' && counts(e.code)) win += share;
+      onMark(e, share, i);
     }
-    miss *= 1 - Math.min(1, win + Math.max(0, 1 - seen) * unseenWin);
+    onPlace(i, seen);
   }
-  return 1 - miss;
 }
 
 /**
@@ -1946,17 +1963,10 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
  * or revealed) at what they are and only the rest at `odds`, an unseen HQ card's (hiddenPool.ts zoneAgendaOdds).
  */
 export function hqAgendaOdds(state: GameState, odds: number): number {
-  const size = state.corp.hq.length;
+  // The seen cards surely still there, agendas and the rest (hiddenPool.ts hqKnown; 10.2.2b, 1.12.3)
+  const { size, agendas, known, unseen } = hqKnown(state);
   if (size === 0) return odds;
-  // The seen cards surely still there, agendas and the rest (sureInHand, one matching; 10.2.2b, 1.12.3).
-  const { agendas, known } = hqKnown(state);
-  return (Math.min(agendas, known) + (size - known) * odds) / size;
-}
-
-/** The HQ cards the Runner surely knows are there: the agendas, and all of them (agendas and the rest; sureInHand). */
-function hqKnown(state: GameState): { agendas: number; known: number } {
-  const agendas = sureInHand(state, 'corp', isAgendaCode);
-  return { agendas, known: Math.min(state.corp.hq.length, agendas + sureInHand(state, 'corp', c => !isAgendaCode(c))) };
+  return (Math.min(agendas, known) + unseen * odds) / size;
 }
 const isAgendaCode = (code: string) => getCardDefinition(code).type_code === 'agenda';
 
@@ -2187,16 +2197,15 @@ export function unseenStealWorth(state: GameState, deny: number, points = unseen
  * unseen odds times `central` (hqKnown's counts, 10.2.2b, 1.12.3).
  */
 function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number, purse?: BreachPurse, at: StealAt = {}): number {
-  const size = state.corp.hq.length;
+  const { size, agendas, unseen } = hqKnown(state);
   if (size === 0) return 0;
-  const { agendas, known } = hqKnown(state);
   const sure = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas);
   // R-205: each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
   const worth = sure.reduce((n, c) => {
     const agenda = { instanceId: '', cardCode: c } as CardInstance;
     return n + accessSteal(state, 'hq', agenda, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(c, 'hq')), stealHit(state, 'hq', agenda, grip, purse, at), purse, stealWins(state, stolenPointsOf(c, 'hq'))).net;
   }, 0);
-  return (worth + (size - known) * odds * central) / size;
+  return (worth + unseen * odds * central) / size;
 }
 
 /**
@@ -2470,9 +2479,9 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (steals * repeatFactor - traps);
     }
     if (unchosen > 0 && !noSteal) {
-      const { agendas, known: knownN } = hqKnown(state);
+      const { size, agendas, unseen: rest } = hqKnown(state);
       const sureWins = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas).filter(c => knownWins(state, 'hq', c, purse)).length;
-      miss = (1 - Math.min(1, (sureWins + (state.corp.hq.length - knownN) * odds * fw) / state.corp.hq.length)) ** Math.min(accesses, unchosen);
+      miss = (1 - Math.min(1, (sureWins + rest * odds * fw) / size)) ** Math.min(accesses, unchosen);
     }
   }
   else if (serverId === 'archives') {
