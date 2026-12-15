@@ -1,4 +1,4 @@
-import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
+import { CardInstance, GameState, KnownHandCard, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, certainInHand, hiddenFromRunner, isAdvanceableCode, lossesFor, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
@@ -92,9 +92,14 @@ export interface HqMaybe {
 /**
  * The HQ cards the Runner saw but no longer surely knows are there (seenInHand less certainInHand, by code and count:
  * the surest entries are the sure ones; rules 10.2.2b, 1.12.3), the one owner of their chance to still be there, read by
- * the damage clock (effectValues flatlineOdds, certainUsesOf) and the HQ belief. Each entry's own chance is p0 = h / (h + L):
- * L cards that could have been it (lossesFor) left a hand of h + L unseen since the sighting, h being HQ's size now
- * (exact for departures at random with no draws between; a Corp keeping its card makes it a lower bound). The entries
+ * the damage clock (effectValues flatlineOdds, certainUsesOf) and the HQ belief. Each entry's own chance is
+ * p0 = h / (h + L_any) x n_k / (n_k + m_k) over its kinds' departures: L_any cards of any kind (a draw, a facedown discard)
+ * left a hand of h + L_any, h being HQ's size now; m_k cards that could only have been of the entry's kind k (`lost`: an
+ * ice install for ice, a remote-root install for an agenda, asset or upgrade, a central-root one for an upgrade) left
+ * from among about n_k + m_k cards of that kind, n_k being the kind's expected HQ cards now (the seen entries of that
+ * kind not sure to be there, and the fresh HQ cards at the pool's share of the kind, centralShare; at least 1, the
+ * entry itself). Each product telescopes from departures at random within their class, with no draws between (a Corp
+ * keeping or playing out its card makes it an approximation either way). The entries
  * compete for HQ's cards less the ones sure by code (`room`), and at least hqKnown's count of sure cards less those are
  * among them (sureCount matches across codes: some of these entries are surely there, not which); so the subsets that
  * can be there hold from that many up to `room`, each weighted by its p0s and normalized, and an entry's `p` is the
@@ -105,13 +110,24 @@ export function hqMaybe(state: GameState): HqMaybe {
   return memo(state, 'hqMaybe', () => {
     const size = state.corp.hq.length;
     const sure = new Map(certainInHand(state, 'corp'));
-    const byCode = new Map<string, number[]>();
-    for (const e of size > 0 ? seenInHand(state, 'corp') : []) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
-    const p0s: { code: string; p0: number }[] = [];
+    const byCode = new Map<string, { e: KnownHandCard; l: number }[]>();
+    for (const e of size > 0 ? seenInHand(state, 'corp') : []) byCode.set(e.code, [...(byCode.get(e.code) ?? []), { e, l: lossesFor(e, typeOf(e.code)) }]);
+    const open: KnownHandCard[] = [];
     for (const [code, ls] of byCode) {
-      ls.sort((a, b) => a - b);
-      for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) p0s.push({ code, p0: size / (size + l) });
+      ls.sort((a, b) => a.l - b.l);
+      for (const { e, l } of ls.slice(sure.get(code) ?? 0)) if (l > 0) open.push(e);
     }
+    // The departure classes by what each could have been (KnownLosses), and the kinds of card each class takes.
+    const classes = { ice: (t: string) => t === 'ice', root: (t: string) => t === 'agenda' || t === 'asset' || t === 'upgrade', upgrade: (t: string) => t === 'upgrade' } as const;
+    const fresh = Math.max(0, size - [...sure.values()].reduce((n, k) => n + k, 0) - open.length);
+    const pool = open.some(e => e.lost?.ice || e.lost?.root || e.lost?.upgrade) ? onePool(state, 'runner') : undefined;
+    const nOf = (c: keyof typeof classes): number =>
+      Math.max(1, open.filter(e => classes[c](typeOf(e.code))).length + (pool ? fresh * centralShare(pool, code => classes[c](typeOf(code))) : 0));
+    const p0s: { code: string; p0: number }[] = open.map(e => {
+      const t = typeOf(e.code);
+      const kinds = (Object.keys(classes) as (keyof typeof classes)[]).filter(c => classes[c](t) && (e.lost?.[c] ?? 0) > 0);
+      return { code: e.code, p0: kinds.reduce((p, c) => p * (nOf(c) / (nOf(c) + (e.lost?.[c] ?? 0))), size / (size + (e.lost?.any ?? 0))) };
+    });
     p0s.sort((a, b) => b.p0 - a.p0);
     p0s.length = Math.min(p0s.length, HQ_MAYBE_CAP);
     const byCodeSure = [...sure.values()].reduce((n, k) => n + k, 0);

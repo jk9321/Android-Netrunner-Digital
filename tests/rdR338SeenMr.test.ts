@@ -97,6 +97,17 @@ describe('R-338: the clock weighs a Measured Response seen in HQ but no longer s
     expect(Math.max(...masks.map(k => k.there.length))).toBe(5);
     expect(masks.reduce((x, k) => x + k.w, 0)).toBeCloseTo(1, 12);
   });
+
+  it('aln815-T14: an ice install counts against a seen ice card over HQ\'s expected ice, a remote-root install not at all', () => {
+    // Both Bumi entries lost {any 3, ice 1, root 3}: p0 = 5/8 x n_ice/(n_ice + 1), n_ice = the 6 open ice entries (no
+    // fresh card left beside them). The other entries lost only any and root departures, so read 5/(5 + any) as before.
+    const s = (JSON.parse(readFileSync(new URL('./fixtures/rd-cp/aln815-T14-n.json', import.meta.url), 'utf8')) as { state: GameState }).state;
+    const { entries, masks } = hqMaybe(s);
+    const bumi = entries.filter(e => getCardDefinition(e.code).title === 'Bumi 1.0');
+    expect(bumi.map(e => e.p.toFixed(3))).toEqual(['0.512', '0.512']);
+    // E|there| read 3.806 with p0 = h/(h + L) (the ice install over the whole hand); truth on the board is 2
+    expect(masks.reduce((x, k) => x + k.w * k.there.length, 0)).toBeCloseTo(3.779, 3);
+  });
 });
 
 describe('R-341: the HQ belief conditions a seen-not-sure card on its seen code (game 19 T14)', () => {
