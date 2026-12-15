@@ -1,6 +1,7 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
+import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { assetRisk, turnsLeft } from './cardProfiles';
 
@@ -496,6 +497,14 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
   entries.set(key, threat);
   return threat;
 }
+
+/**
+ * "The Runner made a successful run during their last turn" as the Corp's next turn will read it: on the Runner's turn,
+ * a successful run made this turn (runsThisTurn, which the hand-over makes runnerLastTurnRuns), else the last turn's.
+ * The one read of that gate for the clock's damage cards (Measured Response, Complete Image).
+ */
+export const ranSuccessfully = (state: GameState): boolean =>
+  state.activePlayer === 'runner' ? state.runsThisTurn.some(r => r.successful) : ranSuccessfullyLastTurn(state);
 
 /**
  * The damage a card can deal on the Corp's
