@@ -7,10 +7,10 @@ import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { NOTHING, RunnerMemory } from './runs';
+import { NOTHING, RunnerMemory, abilityBreachWorth } from './runs';
 import { inDecision } from './handValues';
 import { agentDecision, P, plan } from './pricing';
-import { CARDS } from './cards';
+import { CARDS, abilityBreachOf } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { honestPromptAnswer } from './runner/prompt';
@@ -45,6 +45,14 @@ export const paidBoard = (state: GameState, after: GameState): GameState => {
   // it plans on exactly the clicks the cost left: Maintenance Access's extra click, a run ability's clicks, Hannah's gain)
   return { ...state, runner: { ...after.runner, clicks: after.runner.clicks + 1, stack } };
 };
+
+/** The server a rig card's ability at `index` breaches outside a run (CardAI.abilityBreach), or undefined. */
+function abilityBreachUse(state: GameState, cardId: string, index: number): string | undefined {
+  const r = state.runner.rig;
+  const card = [...r.programs, ...r.hardware, ...r.resources].find(c => c.instanceId === cardId);
+  const fact = card && abilityBreachOf(card.cardCode);
+  return fact && fact.ability === index ? fact.server : undefined;
+}
 
 /**
  * B1 with a run card's success credits on it: the board less the line's n clicks, the gain in the pool,
@@ -264,6 +272,16 @@ export class HeuristicRunnerAI implements Agent {
     if (!after) return -Infinity;
     const spendsClick = after.runner.clicks < state.runner.clicks;
     if (!spendsClick && this.freeActions.exhausted) return -Infinity;
+
+    // A rig card's breach ability (CardAI.abilityBreach): a breach with no run and no ice, priced by the breach owner
+    // (runs.ts abilityBreachWorth) on the board with its cost paid (the clicks and rig the use left, the rest the view's),
+    // not by the one dealt card the simulated breach met; the spends weighted by the share that does not win, as endWorth
+    const breachUse = action.type === 'USE_ABILITY' ? abilityBreachUse(state, action.cardInstanceId, action.abilityIndex ?? 0) : undefined;
+    if (breachUse) {
+      const paid: GameState = { ...view, runner: { ...view.runner, clicks: after.runner.clicks, rig: after.runner.rig } };
+      const { value, win } = abilityBreachWorth(paid, breachUse, this.memory);
+      return value + (1 - win) * (evaluate(paid, 'runner') - before);
+    }
 
     // Run events and run abilities (Jailbreak, Overclock, Conduit, Red Team)
     const prompt = activePrompt(after);
