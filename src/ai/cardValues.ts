@@ -1,4 +1,4 @@
-import { CardInstance, GameState } from '../core';
+import { CardInstance, GameState, cardDef } from '../core';
 import { payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectAt, effectsOn, runnerEffect } from './effectValues';
 import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
@@ -41,6 +41,12 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>
   logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced, at?.slot), at?.slot?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.slot?.server);
+/**
+ * What an agenda installed in a remote root gives up: the root's assets, each at its listed keep (corpKeepValue with no
+ * state: the priced worth reads the hand and the server's ice, a value loop), trashed by the install (rule 8.5.6a).
+ * Upgrades stay (8.5.6a trashes only an agenda or asset).
+ */
+export const rootAssetKeep = (root: readonly CardInstance[]): number => root.reduce((n, c) => n + (cardDef(c).type_code === 'asset' ? Math.max(0, corpKeepValue(c.cardCode)) : 0), 0);
 /**
  * Where a root card sits, as its worth reads it: ice in front of its server, and its server's slot (effectValues.ts
  * rootSlot: central or remote, the runs made there and an access there; undefined for an upgrade that moves itself).

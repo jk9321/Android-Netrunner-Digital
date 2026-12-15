@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
 import { breakerScript, isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
-import { corpKeepValue, runnerCardValue } from './cardValues';
+import { corpKeepValue, rootAssetKeep, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
@@ -55,8 +55,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       // install trashes it), so an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not.
       const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
       const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
-      // The asset at its listed keep worth (cardValues corpKeepValue), not its priced worth: that reads the hand, a value loop
-      const trashed = (s: (typeof remotes)[number]) => s.root.reduce((n, c) => n + (cardDef(c).type_code === 'asset' ? Math.max(0, corpKeepValue(c.cardCode)) : 0), 0);
+      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root);
       const requirement = advancementRequirement(state, card);
       const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true) - trashed(s)));
       return best - P(K.click);
