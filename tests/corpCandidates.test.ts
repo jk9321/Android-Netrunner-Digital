@@ -61,7 +61,8 @@ describe('the Corp candidate order (Stage C)', () => {
     }
   });
 
-  it('is total and deterministic: the same state gives the same order, and no random number is drawn', () => {
+  // A whole AI decision, run twice: about 3 s on a CI runner, 5 s on a slow one (vitest's default limit)
+  it('is total and deterministic: the same state gives the same order, and no random number is drawn', { timeout: 30_000 }, () => {
     for (const name of FIXTURES) {
       const random = vi.spyOn(Math, 'random');
       const a = candidates(read(name)).map(c => key(c.action));

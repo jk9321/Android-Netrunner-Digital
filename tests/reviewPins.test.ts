@@ -617,7 +617,8 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits (with money the Corp's counted line advances Send a Message and place offers no
-    // install of the upgrade at all): the asset partner sends it to remote-2 and no other server is offered
+    // install of the upgrade at all): the upgrade joins the agenda's remote-1 (support build 2 U1: an upgrade goes where
+    // the agendas go, rule 3.6.2; it sent it to the empty remote-2 before) and no other server is offered
     const b = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installIceForTest(st, C.PALISADE, 'remote-1', true);
@@ -627,7 +628,7 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     const mg = toHq(b, C.MANEGARM);
     expect(installs(b, mg.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1', 'remote-2']);
-    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-2']);
+    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-1']);
     rulesOff(() => expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']));
   });
 

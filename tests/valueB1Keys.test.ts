@@ -29,17 +29,28 @@ function midGame() {
 describe("clickWorth's key holds the stack", () => {
   it('a Runner board with a stack card swapped for a heap card is priced on its own', () => {
     const s = midGame();
-    const b = structuredClone(s);
-    // a stack card with no other copy in the stack (untangle U5 V1-1's game reached a stack whose first other card had a
-    // twin there, and swapping one copy of two moved no draw odds)
-    const i = b.runner.stack.findIndex(c => c.cardCode !== b.runner.heap[0]?.cardCode && b.runner.stack.filter(x => x.cardCode === c.cardCode).length === 1);
-    expect(b.runner.heap.length).toBeGreaterThan(0);
-    [b.runner.stack[i], b.runner.heap[0]] = [b.runner.heap[0], b.runner.stack[i]];
+    expect(s.runner.heap.length).toBeGreaterThan(0);
+    // The first stack card whose swap for the heap's first card moves clickWorth, each board priced alone (a swap of a
+    // card with a twin in the stack, or one no draw reads, moves nothing; which card that is depends on the game reached)
+    const swapped = (i: number) => {
+      const b = structuredClone(s);
+      [b.runner.stack[i], b.runner.heap[0]] = [b.runner.heap[0], b.runner.stack[i]];
+      return b;
+    };
     clearHandCaches();
-    const alone = clickWorth(b, 'runner');
+    const own = clickWorth(structuredClone(s), 'runner');
+    let b: GameState | undefined;
+    for (let i = 0; i < s.runner.stack.length && !b; i++) {
+      if (s.runner.stack[i].cardCode === s.runner.heap[0].cardCode) continue;
+      clearHandCaches();
+      if (clickWorth(swapped(i), 'runner') !== own) b = swapped(i);
+    }
+    expect(b).toBeDefined();
+    clearHandCaches();
+    const alone = clickWorth(b!, 'runner');
     clearHandCaches();
     expect(clickWorth(s, 'runner')).not.toBe(alone);
-    expect(clickWorth(b, 'runner')).toBe(alone);
+    expect(clickWorth(b!, 'runner')).toBe(alone);
   }, 60_000);
 });
 
@@ -241,7 +252,6 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     countingHold: [one('countingHold', true)],
     planning: [one('planning', true)],
     decisionSeed: [one('decisionSeed', 7)],
-    rezzingToUse: [['rezzingToUse', {}, { rezzingToUse: new Set(['inst-1']) }]],
     pricingBreaker: [one('pricingBreaker', true)],
     oracleRunning: [one('oracleRunning', true)],
     // A table made apart (same values, another id: params.ts makeTable) keys apart (learned round 1 part 1, red team M4)
@@ -253,7 +263,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
 function CONTEXT_FIELDS(s: GameState): [string, Partial<Pricing>][] {
   return Object.values(FIELD_CASES(s))
     .flat()
-    .filter(([label]) => /^(frozen|known|anchor|decisionSeed|rezzingToUse)/.test(label))
+    .filter(([label]) => /^(frozen|known|anchor|decisionSeed)/.test(label))
     .map(([label, base, changed]) => [label, { ...base, ...changed }]);
 }
 

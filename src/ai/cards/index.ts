@@ -14,7 +14,7 @@ import { UPRISING } from './uprising';
 import type { CardAI, CorpEffectContext, CounterType, CounterWorth } from './types';
 import { VANTAGE_POINT } from './vantagePoint';
 
-export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RunFacts } from './types';
+export type { CardAI, CorpEffectContext, CounterType, CounterWorth, RootSlot, RunFacts } from './types';
 
 /**
  * The AI's card knowledge, one entry per card, one file per set.
@@ -74,6 +74,10 @@ export const countersOneUsePlaces = (code: string, state: GameState): number => 
 export const turnIncomeOf = (code: string): CardAI['turnIncome'] => CARDS[code]?.turnIncome;
 /** A Runner card that pays off an Archives run (CardAI archivesPayoff). */
 export const archivesPayoffOf = (code: string): boolean => !!CARDS[code]?.archivesPayoff;
+/** An upgrade that moves itself to another server's root (CardAI movesItself). */
+export const movesItselfOf = (code: string): boolean => !!CARDS[code]?.movesItself;
+/** An upgrade that works on the asset in its own root (CardAI servesRootAsset). */
+export const servesRootAssetOf = (code: string): boolean => !!CARDS[code]?.servesRootAsset;
 /** Credits an agenda gains the Corp when it is scored (CardAI scoreCredits), 0 when none. */
 export const scoreCreditsOf = (code: string): number => CARDS[code]?.scoreCredits ?? 0;
 /** A Runner card's click ability that pays credits (CardAI clickMoney), or undefined. */

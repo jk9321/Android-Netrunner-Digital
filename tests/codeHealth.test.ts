@@ -64,7 +64,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'interface Anchor': 'a type',
   'interface Pricing': 'a type',
   'const frameChecks': "test-only switch (tests/setup.ts): frames frozen and their Sets sealed; off in play",
-  'function valueSet': 'makes a known or rezzingToUse set (sealed under frameChecks)',
+  'function valueSet': 'makes a known set (sealed under frameChecks)',
   'const refuse': "frameChecks' throwing Set write",
   'function sealed': "makes a Set throw on writes (frameChecks; the top-level frame's empty set always)",
   'function checked': 'frameChecks helper: freezes a new frame',

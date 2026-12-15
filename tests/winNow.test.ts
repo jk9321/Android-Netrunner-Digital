@@ -62,7 +62,8 @@ describe('the Corp takes a win this turn (plan.winNow, rules 1.17.2, 1.17.3)', (
     expect(after.winner).toBe('corp');
   });
 
-  it('report #33 turn 19 (no win this turn): no line is found, so the pick is left to its judgement', () => {
+  // A whole AI decision: about 3 s on a CI runner, 5 s on a slow one (vitest's default limit)
+  it('report #33 turn 19 (no win this turn): no line is found, so the pick is left to its judgement', { timeout: 30_000 }, () => {
     const s = corpTurn(33, 19);
     expect(inDecision(s, 'corp', () => winNowAction(s))).toBeNull();
   });

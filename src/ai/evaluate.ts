@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { advancementRequirement, counters } from '../core/engine/cardEffects';
-import { hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
+import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
+import { findInstalledCorpCard, hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
-import { corpKeepValue, runnerCardValue } from './cardValues';
+import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
 import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
@@ -11,12 +11,13 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, runSuccess, stealOdds } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, remoteAgendaOdds, rezzableAside, trapOdds, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
 import { centralShare, onePool, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { CARDS } from './cards';
+import { allottedClicks } from './nextTurnMoney';
+import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
 
@@ -171,11 +172,34 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const hosted = counters(card, 'credit');
   const power = state && card.isRezzed ? countersWorth(state, card, 'power') : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
-  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state); // hosted credits: the owner's, below (V-B B6 item 33)
+  const at = state ? rootPlace(state, card, viewer, left) : undefined;
+  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  return corpKeepValue(card.cardCode, state, card.isRezzed) + power;
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
+  // card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which a
+  // facedown card hides from the Runner
+  if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  return keep;
+}
+
+/**
+ * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
+ * (an asset's trash risk, assetRisk) and its server's slot (an upgrade's value: central or remote, its server's runs).
+ * The server is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice
+ * count is open too). Ice in front is read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and
+ * `left` (the Runner's trash-or-leave), so the run, the trash and the Corp's own price of an asset agree
+ * (plan.rezPlacement.runnerPlace; off, the Runner's viewers and `left` read no place, as before). The slot is the Corp's
+ * view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's identity.
+ */
+function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
+  const corpView = viewer === 'corp' && !left;
+  if (!corpView && !plan().rezPlacement.runnerPlace) return undefined;
+  const at = findInstalledCorpCard(state, card.instanceId);
+  if (!at || at.location !== 'root') return undefined;
+  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
 }
 
 /**
@@ -247,7 +271,7 @@ export function agendaWorth(
 
 /**
  * The Runner turns an agenda waits before the Corp has the clicks (and the credits, a click each short)
- * to finish it: on the Runner's turn it is exposed now, then the Corp's next turn has 3 clicks.
+ * to finish it: on the Runner's turn it is exposed now, then each Corp turn has its allotted clicks.
  */
 function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budget: { clicks: number; credits: number }): number {
   const short = Math.max(0, need - budget.credits);
@@ -255,12 +279,14 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
 }
 
 /**
- * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (3 a
- * later turn, rule 5.6.1a): on the Corp's turn none if this turn's clicks cover them; on the Runner's turn the one under
- * way first. One statement for an agenda's wait (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
+ * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (its
+ * allotted clicks a later turn, rule 5.6.1a; allottedClicks, the one-turn bonus left out): on the Corp's turn none if
+ * this turn's clicks cover them; on the Runner's turn the one under way first. One statement for an agenda's wait
+ * (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
  */
 function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
-  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / 3) : 1 + Math.ceil(Math.max(0, clicks - 3) / 3);
+  const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
+  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
 }
 
 /**
@@ -292,17 +318,17 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
  * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
  * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
- * turn while it has a click left. Owner of an agenda lost to an HQ access (registry).
+ * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
   const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
-  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: charged while the
-  // Runner has a click left to run with (rule 1.11.2), not by the clicks' share, so a branch that costs the Runner clicks
-  // (a paid bypass) is not read as fewer runs on an HQ it has just opened
-  const turnLeft = state.activePlayer === 'runner' && state.runner.clicks <= 0 ? 0 : 1;
+  // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
+  // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
+  // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
   return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
 }
 

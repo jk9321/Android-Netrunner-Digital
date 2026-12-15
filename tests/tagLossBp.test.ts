@@ -33,6 +33,13 @@
  *   the parked abilities resolving after the question that used to come first.
  *   The damage clock's certain hits rewrote it again: 3 of 1,883 boards moved (report-21 boards 17, 24 and 25, by at most
  *   16%), a Measured Response the Runner surely knows in HQ read as a certain 4 meat on the Corp's next turn.
+ *   Support build 2 merged with build 1 rewrote it again: 14 of 1,883 boards moved (report-106 only, by at most 1.5%):
+ *   Humanoid Resources' entry reads the owner's trash risk instead of its own 0.9 (value-net ledger class 2), and the
+ *   odds re-count's readers price that deck's unseen root cards through it (with the 0.9 back the merge gives build 1's
+ *   numbers exactly).
+ *   F268 (one owner of a server's run share, effectValues.ts runShare) rewrote it again: 21 of 1,883 boards moved
+ *   (report-21 boards 18-29, report-28 boards 13-21, by at most 27%): Stowaway on a remote's ice reads that remote's share
+ *   of the runs (the remotes' share split over remotes with a root card), not the whole remotes' share.
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
