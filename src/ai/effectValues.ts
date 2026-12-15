@@ -538,17 +538,15 @@ export function threatDamage(state: GameState, code: string, corpTurn: boolean):
 const handThreats = new WeakMap<GameState, Map<string, number>>();
 
 /**
- * The chance the Corp can hold at least one of the clock's threats (threatDamage) when it acts on its next turn, as the
- * Runner sees it (rules 10.2.2a, b; 1.12.3): HQ's cards the Runner does not surely know (hqKnown's unseen), and on the
- * Runner's turn the Corp's mandatory draw, the top card of R&D (rules 5.3.2, 5.6.1; on the Corp's turn it is drawn
- * already), and the cards its clicks can draw with one click kept to play the threat (nextClicks less 1; rules 5.2.6c,
- * 5.2.6e). Whether the Corp then spends the turn that way is the landing share's (flatlineLands), not this.
- * The unseen and dug cards are drawn without replacement (noneFound) from the central cards the Runner cannot place
- * (onePool, centralBase), whose share of threats is centralShare's. The mandatory draw is R&D's top place read against
- * the Runner's marks (eachRdPlace): a known threat on top is a sure one, a known other card none, an unknown top one
- * more pool card. Named approximations: the dug cards are pool cards (a mark below R&D's top is not read; a draw
- * operation is not counted); on the Corp's turn no draw is counted; an HQ card seen but no longer sure is a pool card;
- * the pool counts the facedown remote root cards among the cards it draws from (centralBase's convention).
+ * The chance the Corp's hand on its next turn holds at least one of the clock's threats (threatDamage), as the Runner
+ * sees it (rules 10.2.2a, b; 1.12.3): HQ's cards the Runner does not surely know (hqKnown's unseen), and on the Runner's
+ * turn the Corp's mandatory draw, the top card of R&D (rules 5.3.2, 5.6.1; on the Corp's turn it is drawn already).
+ * The unseen cards are drawn without replacement (noneFound) from the central cards the Runner cannot place (onePool,
+ * centralBase), whose share of threats is centralShare's. The drawn card is R&D's top place read against the Runner's
+ * marks (eachRdPlace): a known threat on top is a sure one, a known other card none, an unknown top one more pool card.
+ * Named approximations: only the mandatory draw is counted (a click draw or a draw operation errs low); an HQ card seen
+ * but no longer sure is a pool card; the pool counts the facedown remote root cards among the cards it draws from
+ * (centralBase's convention).
  */
 export function handThreatOdds(state: GameState, corpTurn = false): number {
   const entries = stateEntries(handThreats, state);
@@ -560,9 +558,7 @@ export function handThreatOdds(state: GameState, corpTurn = false): number {
   const { unseen } = centralBase(pool);
   const threats = centralShare(pool, isThreat) * unseen;
   const none = (cards: number) => (unseen > 0 ? noneFound(unseen, threats, Math.min(cards, unseen)) : 1);
-  // The click draws come after the mandatory draw, from what R&D still holds
-  const dig = state.activePlayer === 'runner' ? Math.max(0, Math.min(nextClicks(state) - 1, state.corp.rd.length - 1)) : 0;
-  const n = hqKnown(state).unseen + dig;
+  const n = hqKnown(state).unseen;
   let noHit = none(n);
   if (state.activePlayer === 'runner' && state.corp.rd.length > 0) {
     let marked = 0;
