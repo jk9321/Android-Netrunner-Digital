@@ -154,6 +154,8 @@ Thread economy (Jeff 2026-11-17, on trial, to save tokens). (1) One job per thre
 ### RULE-ONE-OWNER: One owner per quantity
 One owner per quantity (Jeff 2026-11-13, after the audit found rez money priced about seven ways): every quantity the AI prices or counts (rez money, what holds a server, agenda odds, a game end, a card in hand, ...) has ONE owning function, listed in `docs/ai-priced-quantities.md` with its known duplicates. A branch may not add a second computation of a listed quantity: read the owner, or change the owner. A new rule names in its spec which listed quantities it reads; a new quantity gets a row in the same branch. The duplicate counts in that file may only go down; the review checks the file against the diff, and every audit recounts it.
 
+Added 2026-12-14 (Jeff 23:46Z, tracker F272, after the valuation inventory found risk and odds priced 2 to 6 ways in concepts no stage had listed): every brief and step 0 carries an "Existing owner" line (the registry row or "none", plus the grep run and its hits) before it names any new function, and review rejects one without it; `tests/pricerRegistry.test.ts` fails on a src/ai function that reads a learned or measured number and is not named in the registry or the code map.
+
 ## RULE-ONE-TRACKER (was in `docs/ai-process.md`; live in `docs/ai/core.md`)
 
 ### RULE-ONE-TRACKER: One AI tracker
