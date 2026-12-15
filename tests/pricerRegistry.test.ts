@@ -26,7 +26,7 @@ const NOT_REGISTERED: Record<string, string> = {
   'evaluate:tagClock': "the tag clock inside V7's tag price (params owner of K.tagClock*: Tag loss)",
   'handValues:heldFromPlayed': "V3's held-card input (params owners of K.soonNow/soonLater/handFloor: SOON, HAND_FLOOR)",
   'iceValues:protectsAt': "V5 iceWorth's unguarded-server share (K.iceUnguarded), the not-installed form of protectsIn",
-  'iceValues:protectsIn': "V5 iceWorth's unguarded-server share (params owner of K.iceUnguarded)",
+  'iceValues:guardShare': "V5 iceWorth's unguarded-server share (params owner of K.iceUnguarded), protectsIn's share step",
   'iceValues:iceTypeOdds': 'ice types the Runner expects to meet (params owner of K.deckPrior, DECK_PRIOR); read by V22 breakerTypeWorth',
   'runs:install': "accessor of K.subInstall, a SUB_ROWS row of the per-ice price (icePrice)",
   'runs:weakIce': 'accessor of K.weakIce (params owner WEAK_ICE)',
