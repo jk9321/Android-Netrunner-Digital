@@ -3,6 +3,7 @@ import { certainInArchives, certainInHand, hiddenFromRunner, isAdvanceableCode, 
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
+import { holdEstimate } from './holdRate';
 
 /**
  * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
@@ -235,9 +236,7 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const corp = state.corp;
   const p = onePool(state, 'runner');
   const pooled = centralOdds(p).odds;
-  const deck = [...sideCards(state, 'corp'), ...state.removedFromGame.filter(c => getCardDefinition(c.cardCode).side_code === 'corp')];
-  const all = deck.length;
-  const agendas = deck.filter(c => isAgenda(c.cardCode)).length;
+  const { all, agendas } = corpDeckCounts(state);
   const marks = certainRdMarks(state);
   const sure = sureHqCodes(state);
   const hidden = poolAgendas(p).length;
@@ -259,22 +258,32 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   // The seen-not-sure HQ cards (hqMaybe), mixed over which of them are still there: those there condition as the sure
   // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of hqMaybe's room is fresh.
   // HQ's count is its agendas in all (the sure by code, the subset's, the fresh cards') less those hqKnown already holds sure
+  // The unplaced agendas (drawn, not public) split by this Corp's holding rate θ (holdEstimate, mixed over its grid): each
+  // is in HQ at θ_eff (θ while a facedown root could hold one, else 1), the rest go to facedown Archives (their share, off
+  // the top) and the roots up to their belief, and what the roots can't take is in HQ after all. θ = 0 is "the roots
+  // first, HQ the rest". The played cards' weight moves with θ too (holdWeight)
   const maybe = hqMaybe(state);
   const sureAgendas = sure.filter(isAgenda).length;
+  const hold = holdEstimate(state, { all, agendas });
   const byCount = new Map<string, number>();
   let inHq = 0;
-  for (const { there, w } of maybe.masks) {
-    const n = there.length;
-    const a = there.filter(i => isAgenda(maybe.entries[i].code)).length;
-    const key = `${n}:${a}`;
-    let v = byCount.get(key);
-    if (v === undefined) {
-      const fresh = maybe.room - n;
-      v = sureAgendas + a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => Math.min(fresh, Math.max(0, x - known - inRoots - inArchives)), shown);
-      byCount.set(key, v);
+  hold.posterior.forEach((p, i) => {
+    if (p < 1e-9) return;
+    const theta = roots.length > 0 ? hold.read[i] : 1;
+    const weight = holdWeight(hold.read[i]);
+    for (const { there, w } of maybe.masks) {
+      const n = there.length;
+      const a = there.filter(j => isAgenda(maybe.entries[j].code)).length;
+      const key = `${theta}:${weight}:${n}:${a}`;
+      let v = byCount.get(key);
+      if (v === undefined) {
+        const fresh = maybe.room - n;
+        v = sureAgendas + a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => hqShare(x - known, theta, fresh, inRoots, inArchives), shown, weight);
+        byCount.set(key, v);
+      }
+      inHq += p * w * v;
     }
-    inHq += w * v;
-  }
+  });
   const hq = Math.max(0, inHq - hqKnown(state).agendas);
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
 }
@@ -290,12 +299,45 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
 export const PLAYED_CARDS_WEIGHT = 0.4;
 
 /**
+ * The played cards' weight (PLAYED_CARDS_WEIGHT's role) by the Corp's holding rate θ: W(θ) = install + (hold - install) θ,
+ * fitted jointly with the split (R-337 step 0 section 5). Both at the R-333 weight until that fit.
+ */
+export const HOLD_WEIGHTS = { hold: PLAYED_CARDS_WEIGHT, install: PLAYED_CARDS_WEIGHT };
+export const holdWeight = (theta: number): number => HOLD_WEIGHTS.install + (HOLD_WEIGHTS.hold - HOLD_WEIGHTS.install) * theta;
+
+/**
+ * HQ's share of `v` drawn agendas not public, each in HQ at `theta` (B ~ Bin(v, θ)); each agenda's facedown-Archives share
+ * (inArchives / v) comes off the top; the rest of the non-HQ ones fill the roots up to `inRoots`, and any left over is in HQ.
+ * Capped by HQ's `fresh` cards. At θ = 0, min(fresh, max(0, v - inArchives - inRoots)): the roots first, HQ the rest.
+ */
+export function hqShare(v: number, theta: number, fresh: number, inRoots: number, inArchives: number): number {
+  if (v <= 0) return 0;
+  const s = Math.max(0, v - inArchives) / v;
+  const inHq = (b: number) => Math.min(fresh, b * s + Math.max(0, (v - b) * s - inRoots));
+  if (theta <= 0) return inHq(0);
+  if (theta >= 1) return inHq(v);
+  let sum = 0;
+  let choose = 1; // C(v, b)
+  for (let b = 0; b <= v; b++) {
+    if (b > 0) choose = (choose * (v - b + 1)) / b;
+    sum += choose * Math.pow(theta, b) * Math.pow(1 - theta, v - b) * inHq(b);
+  }
+  return sum;
+}
+
+/** The Corp's decklist (with its cards removed from the game): its size and agendas (both lists are known, RULE-HIDDEN-INFO). */
+export function corpDeckCounts(state: GameState): { all: number; agendas: number } {
+  const deck = [...sideCards(state, 'corp'), ...state.removedFromGame.filter(c => getCardDefinition(c.cardCode).side_code === 'corp')];
+  return { all: deck.length, agendas: deck.filter(c => isAgenda(c.cardCode)).length };
+}
+
+/**
  * The mean of `f(x)` over x ~ HG(n, a, k) (agendas among k cards drawn from n holding a) given lo <= x <= hi; `f` at the
  * bound nearest the plain mean if no count fits. `shown`: the drawn cards the Corp made public and the agendas among
- * them, each count weighted by L(x)^PLAYED_CARDS_WEIGHT, L(x) = C(x, agendas) C(k - x, cards - agendas) / C(k, cards), the
+ * them, each count weighted by L(x)^weight (PLAYED_CARDS_WEIGHT unless given), L(x) = C(x, agendas) C(k - x, cards - agendas) / C(k, cards), the
  * odds that a random `cards`-card subset of the draw holds exactly those agendas; the plain HG weights if no count fits it.
  */
-export function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }): number {
+export function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }, weight = PLAYED_CARDS_WEIGHT): number {
   const lnC = (x: number, y: number) => {
     if (y < 0 || y > x) return -Infinity;
     let v = 0;
@@ -313,7 +355,7 @@ export function drawnAgendas(n: number, a: number, k: number, lo: number, hi: nu
     }
     return weight > 0 ? sum / weight : null;
   };
-  return mean(PLAYED_CARDS_WEIGHT) ?? mean(0) ?? f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
+  return mean(weight) ?? mean(0) ?? f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
 }
 
 /**
