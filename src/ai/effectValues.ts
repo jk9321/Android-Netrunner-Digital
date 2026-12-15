@@ -13,7 +13,7 @@ import { cardRate, clickRate, creditsLessCost, flatlineWorth, logValue, memo, po
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage, trashNetNoPurse } from './runs';
-import { centralBase, centralOdds, centralShare, hqKnown, hqSeenNotSure, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
+import { centralBase, centralOdds, centralShare, hqKnown, hqMaybe, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, plannedRemote, plannedStake, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -615,21 +615,20 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   };
   if (at.certain === false) return read(0, 0);
   const credits = at.credits ?? state.runner.credits + drawBackClicks(state);
-  // A damage operation the Runner saw in HQ but is no longer sure of (maybeHandUses) is a certain use with the chance it
-  // is still there: the odds are the mix over which of them are, each read as above. A card read as there is a certain
-  // use, so the hand chance reads one unseen card fewer for it (one more threat, as certainHit and presence split it)
-  const maybe = maybeHandUses(state);
-  let odds = 0;
-  for (let mask = 0; mask < 1 << maybe.length; mask++) {
-    let weight = 1;
-    let there = 0;
-    maybe.forEach((u, i) => {
-      const inHq = (mask & (1 << i)) !== 0;
-      weight *= inHq ? u.p! : 1 - u.p!;
-      there += inHq ? 1 : 0;
-    });
-    if (weight > 0) odds += weight * read(certainHit(state, credits, mask), there);
+  // HQ cards the Runner saw but is no longer sure of (hqMaybe): the odds are the mix over which of them are there, each
+  // read as above. A damage operation there is a certain use (maybeHandUses); every card there is one fresh card fewer
+  // for the hand chance (one more threat, as certainHit and presence split it). Subsets that read alike are read once
+  const uses = maybeHandUses(state);
+  const reads = new Map<string, { threats: number[]; there: number; w: number }>();
+  for (const { there, w } of hqMaybe(state).masks) {
+    const threats = there.filter(i => uses[i] !== null);
+    const key = `${threats.join(',')}|${there.length}`;
+    const r = reads.get(key);
+    if (r) r.w += w;
+    else reads.set(key, { threats, there: there.length, w });
   }
+  let odds = 0;
+  for (const r of reads.values()) if (r.w > 0) odds += r.w * read(certainHit(state, credits, r.threats), r.there);
   return odds;
 }
 
@@ -643,16 +642,12 @@ export interface ClockAt {
   certain?: boolean;
 }
 
-/**
- * One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off;
- * `p`, for a card seen in HQ but no longer sure (maybeHandUses), the chance it is still there.
- */
+/** One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off. */
 interface CertainUse {
   damage: number;
   clicks: number;
   credits: number;
   pays?: number;
-  p?: number;
 }
 
 /**
@@ -676,10 +671,10 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  * pay-offs left; the rest is the hit. Named approximations: the paid credits are not charged here; the known copy stays
  * in damageThreat's share; an operation's printed cost is its credits.
  */
-export function certainHit(state: GameState, credits: number, mask = 0): number {
+export function certainHit(state: GameState, credits: number, there: readonly number[] = []): number {
   let left = credits;
   let hit = 0;
-  const uses = certainUsesOf(state, mask);
+  const uses = certainUsesOf(state, there);
   for (const u of uses) {
     if (u.pays !== undefined && left >= u.pays) left -= u.pays;
     else hit += u.damage;
@@ -688,40 +683,31 @@ export function certainHit(state: GameState, credits: number, mask = 0): number 
 }
 
 /**
- * Whether a certain use on the board, or a card seen in HQ that may still be there (maybeHandUses), can be paid off
- * (unlessPays): only then do the Runner's credits move the clock.
+ * Whether a certain use on the board, or a damage operation seen in HQ that may still be there (maybeHandUses), can be
+ * paid off (unlessPays): only then do the Runner's credits move the clock.
  */
-export const payableHit = (state: GameState): boolean => certainUsesOf(state, (1 << maybeHandUses(state).length) - 1).some(u => u.pays !== undefined);
-
-/** The most seen-but-not-sure HQ uses the clock mixes over (2^n reads), the likeliest first. */
-const MAYBE_USES = 3;
+export const payableHit = (state: GameState): boolean => certainUsesOf(state, maybeHandUses(state).flatMap((u, i) => (u ? [i] : []))).some(u => u.pays !== undefined);
 
 /**
- * The damage operations the Runner saw in HQ but no longer surely knows are there (hqSeenNotSure, with its chance `p`
- * each is still there), as uses: the same filter as certainUsesOf's sure ones (an operation whose entry states its
- * own-turn damage), on the Runner's turn only; the likeliest MAYBE_USES of them.
+ * hqMaybe's entries as the clock's uses, by entry: a damage operation as certainUsesOf's sure ones are filtered (an
+ * operation whose entry states its own-turn damage), on the Runner's turn only; null for any other card.
  */
-function maybeHandUses(state: GameState): CertainUse[] {
-  const entries = stateEntries(certainUses, state);
-  const cached = entries.get('maybe');
-  if (cached) return cached;
-  const out: CertainUse[] = [];
-  if (state.activePlayer === 'runner') {
-    for (const { code, p } of hqSeenNotSure(state)) {
+function maybeHandUses(state: GameState): (CertainUse | null)[] {
+  return memo(state, 'maybeHandUses', () =>
+    hqMaybe(state).entries.map(({ code }) => {
+      if (state.activePlayer !== 'runner') return null;
       const def = getCardDefinition(code);
-      if (def.type_code !== 'operation' || CARDS[code]?.corpTurnDamage === undefined) continue;
+      if (def.type_code !== 'operation' || CARDS[code]?.corpTurnDamage === undefined) return null;
       const damage = ownTurnDamage(state, code);
-      if (damage > 0 && out.length < MAYBE_USES) out.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[code]?.unlessPays, p });
-    }
-  }
-  entries.set('maybe', out);
-  return out;
+      return damage > 0 ? { damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[code]?.unlessPays } : null;
+    }),
+  );
 }
 
-/** The certain uses with the maybe uses (maybeHandUses) whose bits `mask` sets read as in HQ. */
-function certainUsesOf(state: GameState, mask = 0): CertainUse[] {
+/** The certain uses with hqMaybe's entries `there` (the damage operations among them, maybeHandUses) read as in HQ. */
+function certainUsesOf(state: GameState, there: readonly number[] = []): CertainUse[] {
   const entries = stateEntries(certainUses, state);
-  const key = String(mask);
+  const key = there.join(',');
   const cached = entries.get(key);
   if (cached) return cached;
   const free: CertainUse[] = [];
@@ -743,9 +729,8 @@ function certainUsesOf(state: GameState, mask = 0): CertainUse[] {
       const damage = ownTurnDamage(state, c.cardCode);
       if (damage > 0) clicked.push({ damage, clicks: 1, credits: def.cost ?? 0, pays: CARDS[c.cardCode]?.unlessPays });
     }
-    maybeHandUses(state).forEach((u, i) => {
-      if (mask & (1 << i)) clicked.push(u);
-    });
+    const maybe = maybeHandUses(state);
+    for (const i of there) if (maybe[i]) clicked.push(maybe[i]!);
   }
   let clicks = nextClicks(state);
   let money = state.corp.credits + knownIncome(state, 'most');

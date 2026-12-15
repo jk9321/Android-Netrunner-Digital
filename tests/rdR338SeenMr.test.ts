@@ -4,14 +4,15 @@ import { GameState } from '../src/core';
 import '../src/ai';
 import { createAgent } from '../src/ai';
 import { flatlineOdds, handThreatOdds, lifeGrip, payableHit } from '../src/ai/effectValues';
-import { zoneAgendaOdds } from '../src/ai/hiddenPool';
+import { hqKnown, hqMaybe, zoneAgendaOdds } from '../src/ai/hiddenPool';
 import { inDecision } from './helpers/pricing';
 import { clearBuildTargets } from '../src/ai/valueModel';
 
 /**
  * The damage clock reads a damage operation the Runner saw in HQ but no longer surely knows is there (effectValues
- * flatlineOdds' mix over certainUsesOf's seen-but-not-sure uses; registry V18) at p = h / (h + L), its chance to still
- * be there (rules 10.2.2b, 1.12.3: a card that left the hand unseen could have been it). Measured Response 35078: play
+ * flatlineOdds' mix over hiddenPool hqMaybe's subsets; registry V18): each seen card's own chance p0 = h / (h + L) to still
+ * be there (rules 10.2.2b, 1.12.3: a card that left the hand unseen could have been it), the cards competing for HQ's
+ * unseen cards. Measured Response 35078: play
  * only after a successful run during the Runner's last turn, 4 meat damage unless the Runner pays 8; flatline: more
  * damage than cards in the grip (10.4.4).
  */
@@ -22,7 +23,8 @@ beforeEach(() => clearBuildTargets());
 
 /**
  * Game 19 of the R-322 MR count (seed 1019), the Runner's turn 14 start: grip 3 at a hand size of 3, 8 credits, 4 clicks;
- * HQ is one card, which the Runner saw as a Measured Response with one card leaving HQ unseen since (p = 1/2).
+ * HQ is one card, which the Runner saw as a Measured Response with one card leaving HQ unseen since (p0 = 1/2); it also
+ * saw Tucana 34064 (L 4) and 26117 (L 3) there, which compete for the same card.
  */
 const game19 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r338/game19-t14.json', import.meta.url), 'utf8'));
 
@@ -47,11 +49,20 @@ describe('R-338: the clock weighs a Measured Response seen in HQ but no longer s
     expect((s.corp as unknown as Marks).knownToRunner.find(e => e.code === MR)?.lost).toEqual({ any: 1 });
   });
 
-  it('below the pay-off the odds are p x 1 + (1 - p) x the board without the mark (p = 1/2); at 8 credits the pay-off clears it', () => {
+  it('the owner: the three seen cards share HQ\'s one unseen card (MR 12/31), never more than it holds', () => {
+    const s = game19();
+    const { entries, masks } = hqMaybe(s);
+    expect(entries.map(e => e.code)).toEqual([MR, '26117', '34064']);
+    expect(entries[0].p).toBeCloseTo(12 / 31, 9);
+    expect(masks.reduce((x, k) => x + k.w, 0)).toBeCloseTo(1, 12);
+    expect(Math.max(...masks.map(k => k.there.length))).toBeLessThanOrEqual(hqKnown(s).unseen);
+  });
+
+  it('below the pay-off the clock reads the MR as there at its chance; at 8 credits the pay-off clears it', () => {
     const s = game19();
     const low = odds(landed(s, 2));
-    expect(low).toBeCloseTo(0.5 + 0.5 * odds(landed(noMr(s), 2)), 9);
-    expect(low).toBeGreaterThan(0.5);
+    expect(low).toBeCloseTo(0.4435, 3);
+    expect(low).toBeGreaterThan(hqMaybe(s).entries[0].p);
     expect(odds(landed(s, 8))).toBeLessThan(0.2);
     // creditClock reads the pay-off only where one is payable
     expect(payableHit(landed(s, 2))).toBe(true);

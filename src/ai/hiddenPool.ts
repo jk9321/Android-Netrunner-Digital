@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
-import { certainInArchives, certainInHand, hiddenFromRunner, isAdvanceableCode, knownInHand, lossesFor, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, hiddenFromRunner, isAdvanceableCode, lossesFor, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
@@ -77,27 +77,55 @@ export function hqKnown(state: GameState): { size: number; agendas: number; know
   return { size, agendas, known, unseen: size - known };
 }
 
+/** The seen-but-not-sure HQ cards hqMaybe mixes over (2^n subsets), the likeliest first. */
+const HQ_MAYBE_CAP = 8;
+
+/** hqMaybe's answer: the entries with their chance to be there, and the subsets of them that can be. */
+export interface HqMaybe {
+  entries: { code: string; p: number }[];
+  /** `there`: indices into `entries`, ascending; `w`: the subset's weight (they sum to 1). */
+  masks: { there: number[]; w: number }[];
+}
+
 /**
- * The HQ cards the Runner saw but no longer surely knows are there (knownInHand less certainInHand, by code and count:
- * the surest entries are the sure ones; rules 10.2.2b, 1.12.3), each with `p` = h / (h + L), its chance to still be there:
- * L cards that could have been it (lossesFor) left a hand of h + L unseen since the sighting, each missing a given card
- * with chance h / (h + L) (exact for departures at random with no draws between; a Corp keeping its card makes it a lower
- * bound). hqKnown's `unseen` counts them; this is the one owner of their chance (read by the damage clock's maybe uses,
- * effectValues certainUsesOf). The likeliest first.
+ * The HQ cards the Runner saw but no longer surely knows are there (seenInHand less certainInHand, by code and count:
+ * the surest entries are the sure ones; rules 10.2.2b, 1.12.3), the one owner of their chance to still be there, read by
+ * the damage clock (effectValues flatlineOdds, certainUsesOf) and the HQ belief. Each entry's own chance is p0 = h / (h + L):
+ * L cards that could have been it (lossesFor) left a hand of h + L unseen since the sighting, h being HQ's size now
+ * (exact for departures at random with no draws between; a Corp keeping its card makes it a lower bound). The entries
+ * compete for HQ's unseen cards (hqKnown's `unseen`), so the subsets that can be there are those with at most that many,
+ * each weighted by its p0s and normalized; an entry's `p` is the weight of the subsets holding it. A reader's fresh cards
+ * in a subset are hqKnown's unseen less the subset's. Named approximation: past the HQ_MAYBE_CAP likeliest, an entry is
+ * left out and read as a fresh card.
  */
-export function hqSeenNotSure(state: GameState): { code: string; p: number }[] {
-  return memo(state, 'hqSeenNotSure', () => {
+export function hqMaybe(state: GameState): HqMaybe {
+  return memo(state, 'hqMaybe', () => {
     const h = state.corp.hq.length;
-    if (h === 0) return [];
-    const sure = new Map(certainInHand(state, 'corp'));
-    const byCode = new Map<string, number[]>();
-    for (const e of knownInHand(state, 'corp')) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
-    const out: { code: string; p: number }[] = [];
-    for (const [code, ls] of byCode) {
-      ls.sort((a, b) => a - b);
-      for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) out.push({ code, p: h / (h + l) });
+    const p0s: { code: string; p0: number }[] = [];
+    if (h > 0) {
+      const sure = new Map(certainInHand(state, 'corp'));
+      const byCode = new Map<string, number[]>();
+      for (const e of seenInHand(state, 'corp')) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
+      for (const [code, ls] of byCode) {
+        ls.sort((a, b) => a - b);
+        for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) p0s.push({ code, p0: h / (h + l) });
+      }
+      p0s.sort((a, b) => b.p0 - a.p0);
+      p0s.length = Math.min(p0s.length, HQ_MAYBE_CAP);
     }
-    return out.sort((a, b) => b.p - a.p);
+    const room = hqKnown(state).unseen;
+    const masks: HqMaybe['masks'] = [];
+    let total = 0;
+    for (let m = 0; m < 1 << p0s.length; m++) {
+      const there = p0s.flatMap((_, i) => (m & (1 << i) ? [i] : []));
+      if (there.length > room) continue;
+      const w = p0s.reduce((x, e, i) => x * (m & (1 << i) ? e.p0 : 1 - e.p0), 1);
+      masks.push({ there, w });
+      total += w;
+    }
+    for (const k of masks) k.w /= total;
+    const entries = p0s.map((e, i) => ({ code: e.code, p: masks.reduce((x, k) => x + (k.there.includes(i) ? k.w : 0), 0) }));
+    return { entries, masks };
   });
 }
 
