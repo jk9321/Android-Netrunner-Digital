@@ -142,8 +142,9 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     // Zone odds: HQ's line is worth 3.03. The damage clock's certain hits: 2.97, the Runner knows the advanced Clearinghouse
     // (1 net damage when the Corp's turn begins) and the line's damage is priced on the grip less that hit. The played cards
     // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 1.75, still the redirect to HQ. The clock
-    // on the Corp's hand chance: 1.87, still the redirect to HQ
-    expect(a.worth).toBeCloseTo(1.8655, 3);
+    // on the Corp's hand chance: 1.87, still the redirect to HQ. HQ cards seen but no longer sure in the clock (hiddenPool.ts
+    // hqMaybe): 1.90, still the redirect to HQ
+    expect(a.worth).toBeCloseTo(1.8986, 3);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
   });
