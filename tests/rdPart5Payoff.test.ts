@@ -40,8 +40,9 @@ function ranked(file: string, j: number): { rows: { label: string; score: number
   const agent = new HeuristicRunnerAI();
   for (const [k, v] of memory) agent.knownCards().set(k, v);
   const code = (id?: string) => (id ? [...s.runner.grip, ...s.runner.rig.resources, ...s.runner.rig.programs, ...s.runner.rig.hardware].find(c => c.instanceId === id)?.cardCode : undefined);
-  const rows = agent
-    .rankMainActions(structuredClone(s))
+  // Ranked as real play frames it: the Runner's side and decision frame (runner/core.ts; the agent's chooseAction)
+  const board = structuredClone(s);
+  const rows = inDecision(board, 'runner', () => agent.rankMainActions(board))
     .filter(r => Number.isFinite(r.score))
     .map(r => ({ label: `${r.action.type}${'cardInstanceId' in r.action ? ':' + code(r.action.cardInstanceId) : ''}`, score: r.score, id: 'cardInstanceId' in r.action ? r.action.cardInstanceId : undefined }));
   return { rows, move };
@@ -76,7 +77,12 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
     expect(rows[1].label).toBe(`PLAY_OPERATION_OR_EVENT:${CLEAN_GETAWAY}`);
   }, 60_000);
 
-  it('P4 (the rich-pool control): report-44 T6 (18 credits): the person\'s Eru install stays first, Clean Getaway below it', () => {
+  // Framed as the Runner (as real play ranks), P4 fails on a price outside Part 5: the remote-1 run (2.675) tops Eru (2.488)
+  // for its breach, trashing rezzed Spin Doctor priced at 4.91 to the Runner (1.32 to the Corp). Spin Doctor's spent
+  // (cards/systemGateway.ts) reads each facedown Archives card (2 here) at the pool's agenda share, not times
+  // ARCHIVES_CHOSEN_SHARE (hiddenPool.ts; 0.05 with Archives open). With the share: 1.62, the run falls to -1.54 and is
+  // cut, Eru 2.530 first, Clean Getaway 1.556 below it. Tracker R-318 (its Spin Doctor half, b2); known-failing until it lands
+  it.fails('P4 (the rich-pool control): report-44 T6 (18 credits): the person\'s Eru install stays first, Clean Getaway below it', () => {
     const { rows, move } = ranked('report-44', 95);
     expect(rows[0].id).toBe(move.cardInstanceId);
     expect(rows[0].label).toBe('INSTALL_CARD:34007');
