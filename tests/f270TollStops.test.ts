@@ -40,7 +40,7 @@ describe('F270: a root card\'s run toll is the cheaper of the toll the Runner ca
       const s = board(4, credits);
       const nico = installCorpForTest(s, '30037', 'remote-1', true);
       const card = s.corp.servers['remote-1'].root.find(c => c.instanceId === nico)!;
-      card.counters = { ...card.counters, credit: 9 };
+      card.tokens.credit = 9; // loaded as rezzed (its rez trigger)
       const id = installCorpForTest(s, '30042', 'remote-1', true);
       const slot = inDecision(s, 'corp', () => rootSlot(s, s.corp.servers['remote-1'].root.find(c => c.instanceId === id)!))!;
       const trash = inDecision(s, 'corp', () => trashNetNoPurse(s, card, 'remote-1', s.runner.grip.length));
