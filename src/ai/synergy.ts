@@ -158,6 +158,13 @@ export const tuning = {
      * (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed. Off: today's redirect and remote-only offer. Corp only.
      */
     iceOffers: true,
+    /**
+     * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
+     * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
+     * click files behind and the order's continuation no longer plays it before a draw or credit. Temporary
+     * (RULE-NUMBERS-SWITCHES): read by the next combined batch, then removed. Off: the install keeps line 4 at any value.
+     */
+    rootTrades: true,
     rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },
     /**
      * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the

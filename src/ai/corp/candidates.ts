@@ -37,8 +37,9 @@ import { rootAssetKeep } from '../cardValues';
  *
  * Behind all nine and ending the turn, in the same order among themselves: a move that leaves fewer credits than
  * rezMoney's keep (1.5), ice the Corp could not also rez (its install cost, rule 8.5.11a, and its rez cost leave less
- * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge) that the model values
- * at or below the credits its clicks would take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
+ * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge, or an asset or
+ * upgrade install that trashes a root card, rule 8.5.6a) that the model values at or below the credits its clicks would
+ * take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
  * look-ahead still sees them; with no look-ahead they are never played, since a credit is always there.
  *
  * Reads only the state it is given (10.2.2a); the deciding Corp gives it its own view (turnPlanner.ts corpDecisionView:
@@ -252,14 +253,15 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
    * clicks would take. The credit test is for plays whose whole value is on the board once played (operations,
    * abilities, trashes, a dead purge); an asset or upgrade install, or a rez, pays later and is ordered by its play value
-   * without it.
+   * without it. `creditTest` may ask the board the play leaves (an install that trades a root card, rootTraded).
    */
-  const play = (a: GameAction, line: number, creditTest = true, extra = 0) => {
+  const play = (a: GameAction, line: number, creditTest: boolean | ((after: GameState) => boolean) = true, extra = 0) => {
     const r0 = value(a);
     if (!r0) return;
     const r = { ...r0, v: r0.v + extra };
     if (r.clicks <= 0 && opts.freeExhausted) return;
-    const byCredit = creditTest && r.v <= Math.max(0, r.clicks) * creditValue;
+    const tested = typeof creditTest === 'function' ? creditTest(r.after) : creditTest;
+    const byCredit = tested && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
     const effect = plan().supportSlot && supportPlay(state, a, r.after);
     add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...(effect && byCredit && !belowKeep ? { support: true } : {}) });
@@ -373,7 +375,12 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       // is on (B9, an L-48 debt); off: the look-ahead prices the loss
       else if (t === 'agenda') {
         if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
-      } else play(action, 4, false);
+      }
+      // An asset or upgrade install that trashes a card from its root (rule 8.5.6a: another asset or agenda, a region, or
+      // a root card the Corp chose to trash first) is a trade whose both halves the board prices: it takes the credit
+      // test, so a trade worth no more than a credit click files behind and the order's continuation takes the click
+      // instead; the look-ahead still weighs it as a first action where it reaches the intake (plan.rootTrades)
+      else play(action, 4, after => plan().rootTrades && rootTraded(state, action, after));
     }
   }
 
@@ -533,6 +540,14 @@ export function sortCandidates(list: Candidate[]): Candidate[] {
   });
 }
 
+
+/** Whether the install `a` took a card out of its server's root (rule 8.5.6a), `after` the board it leaves. */
+function rootTraded(state: GameState, a: Install, after: GameState): boolean {
+  const id = a.targetServerId;
+  if (!id) return false;
+  const left = new Set((after.corp.servers[id]?.root ?? []).map(c => c.instanceId));
+  return (state.corp.servers[id]?.root ?? []).some(c => !left.has(c.instanceId));
+}
 
 const findInstalled = (state: GameState, id: string) => Object.values(state.corp.servers).flatMap(v => [...v.root, ...v.ice]).find(c => c.instanceId === id);
 
