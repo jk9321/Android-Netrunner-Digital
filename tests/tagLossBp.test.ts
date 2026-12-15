@@ -169,7 +169,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // bump (R-325): 5 of 1,883 boards move (report-103, by at most 1.23%), the rig's access cards reading an iced remote's
   // unseen card at the pool's share. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 63 of
   // 1,986 boards move (median 1.7%); report-38 board 8 23.7 -> 47.4 (Rotary 4.3 -> 25.7: HQ empty and R&D's top seen, so
-  // the hand chance is 0)
+  // the hand chance is 0). HQ cards seen but no longer sure mixed into the clock (hiddenPool.ts hqMaybe): 13 of 1,986 move,
+  // report-38 boards 22 and 25 by up to 12% (70.5 -> 79.2), the rest under 1%
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
