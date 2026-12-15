@@ -80,9 +80,22 @@ describe('R-338: the clock weighs a Measured Response seen in HQ but no longer s
     expect(odds(landed(s, 2))).toBe(odds(landed(s, 8)));
   });
 
-  it('a card read as still there is a certain use, so the hand chance reads one unseen card fewer for it', () => {
+  it('a card read as still there is a certain use, so the hand chance reads one fresh card fewer for it', () => {
     const b = landed(game19(), 2);
-    expect(handThreatOdds(b, false, 1)).toBeLessThan(handThreatOdds(b, false, 0));
+    expect(hqMaybe(b).room).toBe(1);
+    expect(handThreatOdds(b, false, 0)).toBeLessThan(handThreatOdds(b, false, 1));
+    expect(handThreatOdds(b, false)).toBe(handThreatOdds(b, false, 1));
+  });
+
+  it('aln815-T14: a sure count matched across codes is not read a second time (room = HQ less the cards sure by code)', () => {
+    // HQ 5 cards; sureCount says 2 of the 6 seen ice entries are surely there, no code is sure (certainInHand []), so
+    // hqKnown reads known 2, unseen 3. The entries compete for all 5 cards (room 5), at least 2 of them there
+    const s = (JSON.parse(readFileSync(new URL('./fixtures/rd-cp/aln815-T14-n.json', import.meta.url), 'utf8')) as { state: GameState }).state;
+    const { entries, masks, room } = hqMaybe(s);
+    expect([hqKnown(s).known, hqKnown(s).unseen, room, entries.length]).toEqual([2, 3, 5, 6]);
+    expect(Math.min(...masks.map(k => k.there.length))).toBe(2);
+    expect(Math.max(...masks.map(k => k.there.length))).toBe(5);
+    expect(masks.reduce((x, k) => x + k.w, 0)).toBeCloseTo(1, 12);
   });
 });
 

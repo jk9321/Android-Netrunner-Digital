@@ -80,11 +80,13 @@ export function hqKnown(state: GameState): { size: number; agendas: number; know
 /** The seen-but-not-sure HQ cards hqMaybe mixes over (2^n subsets), the likeliest first. */
 const HQ_MAYBE_CAP = 8;
 
-/** hqMaybe's answer: the entries with their chance to be there, and the subsets of them that can be. */
+/** hqMaybe's answer: the entries with their chance to be there, the subsets of them that can be, and HQ's room for them. */
 export interface HqMaybe {
   entries: { code: string; p: number }[];
   /** `there`: indices into `entries`, ascending; `w`: the subset's weight (they sum to 1). */
   masks: { there: number[]; w: number }[];
+  /** The HQ cards the entries compete for: a reader's fresh cards in a subset are `room` less the subset's. */
+  room: number;
 }
 
 /**
@@ -93,39 +95,42 @@ export interface HqMaybe {
  * the damage clock (effectValues flatlineOdds, certainUsesOf) and the HQ belief. Each entry's own chance is p0 = h / (h + L):
  * L cards that could have been it (lossesFor) left a hand of h + L unseen since the sighting, h being HQ's size now
  * (exact for departures at random with no draws between; a Corp keeping its card makes it a lower bound). The entries
- * compete for HQ's unseen cards (hqKnown's `unseen`), so the subsets that can be there are those with at most that many,
- * each weighted by its p0s and normalized; an entry's `p` is the weight of the subsets holding it. A reader's fresh cards
- * in a subset are hqKnown's unseen less the subset's. Named approximation: past the HQ_MAYBE_CAP likeliest, an entry is
- * left out and read as a fresh card.
+ * compete for HQ's cards less the ones sure by code (`room`), and at least hqKnown's count of sure cards less those are
+ * among them (sureCount matches across codes: some of these entries are surely there, not which); so the subsets that
+ * can be there hold from that many up to `room`, each weighted by its p0s and normalized, and an entry's `p` is the
+ * weight of the subsets holding it. Named approximation: past the HQ_MAYBE_CAP likeliest, an entry is left out (a card
+ * it surely accounts for stays out of `room`, the rest read as fresh cards).
  */
 export function hqMaybe(state: GameState): HqMaybe {
   return memo(state, 'hqMaybe', () => {
-    const h = state.corp.hq.length;
+    const size = state.corp.hq.length;
+    const sure = new Map(certainInHand(state, 'corp'));
+    const byCode = new Map<string, number[]>();
+    for (const e of size > 0 ? seenInHand(state, 'corp') : []) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
     const p0s: { code: string; p0: number }[] = [];
-    if (h > 0) {
-      const sure = new Map(certainInHand(state, 'corp'));
-      const byCode = new Map<string, number[]>();
-      for (const e of seenInHand(state, 'corp')) byCode.set(e.code, [...(byCode.get(e.code) ?? []), lossesFor(e, getCardDefinition(e.code)?.type_code ?? '')]);
-      for (const [code, ls] of byCode) {
-        ls.sort((a, b) => a - b);
-        for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) p0s.push({ code, p0: h / (h + l) });
-      }
-      p0s.sort((a, b) => b.p0 - a.p0);
-      p0s.length = Math.min(p0s.length, HQ_MAYBE_CAP);
+    for (const [code, ls] of byCode) {
+      ls.sort((a, b) => a - b);
+      for (const l of ls.slice(sure.get(code) ?? 0)) if (l > 0) p0s.push({ code, p0: size / (size + l) });
     }
-    const room = hqKnown(state).unseen;
+    p0s.sort((a, b) => b.p0 - a.p0);
+    p0s.length = Math.min(p0s.length, HQ_MAYBE_CAP);
+    const byCodeSure = [...sure.values()].reduce((n, k) => n + k, 0);
+    const surely = Math.max(0, hqKnown(state).known - byCodeSure);
+    const cut = Math.max(0, surely - p0s.length);
+    const room = Math.max(0, size - byCodeSure - cut);
+    const lo = surely - cut;
     const masks: HqMaybe['masks'] = [];
     let total = 0;
     for (let m = 0; m < 1 << p0s.length; m++) {
       const there = p0s.flatMap((_, i) => (m & (1 << i) ? [i] : []));
-      if (there.length > room) continue;
+      if (there.length < lo || there.length > room) continue;
       const w = p0s.reduce((x, e, i) => x * (m & (1 << i) ? e.p0 : 1 - e.p0), 1);
       masks.push({ there, w });
       total += w;
     }
     for (const k of masks) k.w /= total;
     const entries = p0s.map((e, i) => ({ code: e.code, p: masks.reduce((x, k) => x + (k.there.includes(i) ? k.w : 0), 0) }));
-    return { entries, masks };
+    return { entries, masks, room };
   });
 }
 

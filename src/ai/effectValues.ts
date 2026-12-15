@@ -544,14 +544,14 @@ const handThreats = new WeakMap<GameState, Map<string, number>>();
  * The unseen cards are drawn without replacement (noneFound) from the central cards the Runner cannot place (onePool,
  * centralBase), whose share of threats is centralShare's. The drawn card is R&D's top place read against the Runner's
  * marks (eachRdPlace): a known threat on top is a sure one, a known other card none, an unknown top one more pool card.
- * Named approximations: only the mandatory draw is counted (a click draw or a draw operation errs low); an HQ card seen
- * but no longer sure is a pool card, except the `there` of them flatlineOdds reads as still in HQ (certain uses, so one
- * unseen card fewer each); the pool counts the facedown remote root cards among the cards it draws from
- * (centralBase's convention).
+ * `fresh`: the HQ cards read as unseen, hqKnown's by default (an HQ card seen but no longer sure is one); flatlineOdds
+ * passes each hqMaybe subset's (its room less the cards read as there). Named approximations: only the mandatory draw
+ * is counted (a click draw or a draw operation errs low); the pool counts the facedown remote root cards among the cards
+ * it draws from (centralBase's convention).
  */
-export function handThreatOdds(state: GameState, corpTurn = false, there = 0): number {
+export function handThreatOdds(state: GameState, corpTurn = false, fresh = hqKnown(state).unseen): number {
   const entries = stateEntries(handThreats, state);
-  const key = `${corpTurn}|${there}`;
+  const key = `${corpTurn}|${fresh}`;
   const cached = entries.get(key);
   if (cached !== undefined) return cached;
   const isThreat = (code: string) => threatDamage(state, code, corpTurn) > 0;
@@ -559,7 +559,7 @@ export function handThreatOdds(state: GameState, corpTurn = false, there = 0): n
   const { unseen } = centralBase(pool);
   const threats = centralShare(pool, isThreat) * unseen;
   const none = (cards: number) => (unseen > 0 ? noneFound(unseen, threats, Math.min(cards, unseen)) : 1);
-  const n = Math.max(0, hqKnown(state).unseen - there);
+  const n = Math.max(0, fresh);
   let noHit = none(n);
   if (state.activePlayer === 'runner' && state.corp.rd.length > 0) {
     let marked = 0;
@@ -606,29 +606,34 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
   const { burst } = damageThreat(state, corpTurn);
-  const read = (hit: number, there: number): number => {
+  // `fresh`: the HQ cards the hand chance reads as unseen; `held`: a threat the Corp surely holds outside the certain uses
+  const read = (hit: number, fresh?: number, held = false): number => {
     if (hit > 0 && hit > grip) return 1;
     if (burst === 0) return 0;
     // The Corp has to hold a threat (handThreatOdds) and land it (the entry flatlineLands: the clicks, the credits, its choice)
-    const presence = handThreatOdds(state, corpTurn, there) * P(K.flatlineLands);
+    const presence = (held ? 1 : handThreatOdds(state, corpTurn, fresh)) * P(K.flatlineLands);
     return presence / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread)));
   };
-  if (at.certain === false) return read(0, 0);
+  if (at.certain === false) return read(0);
   const credits = at.credits ?? state.runner.credits + drawBackClicks(state);
   // HQ cards the Runner saw but is no longer sure of (hqMaybe): the odds are the mix over which of them are there, each
-  // read as above. A damage operation there is a certain use (maybeHandUses); every card there is one fresh card fewer
-  // for the hand chance (one more threat, as certainHit and presence split it). Subsets that read alike are read once
+  // read as above. A damage operation there is a certain use (maybeHandUses); any other threat there (threatDamage) is a
+  // threat the Corp holds; every card there is one fresh card fewer for the hand chance (one more threat, as certainHit and
+  // presence split it). Subsets that read alike are read once
   const uses = maybeHandUses(state);
-  const reads = new Map<string, { threats: number[]; there: number; w: number }>();
-  for (const { there, w } of hqMaybe(state).masks) {
+  const { entries, masks, room } = hqMaybe(state);
+  const reads = new Map<string, { threats: number[]; fresh: number; held: boolean; w: number }>();
+  for (const { there, w } of masks) {
     const threats = there.filter(i => uses[i] !== null);
-    const key = `${threats.join(',')}|${there.length}`;
+    const held = there.some(i => uses[i] === null && threatDamage(state, entries[i].code, corpTurn) > 0);
+    const fresh = room - there.length;
+    const key = `${threats.join(',')}|${fresh}|${held}`;
     const r = reads.get(key);
     if (r) r.w += w;
-    else reads.set(key, { threats, there: there.length, w });
+    else reads.set(key, { threats, fresh, held, w });
   }
   let odds = 0;
-  for (const r of reads.values()) if (r.w > 0) odds += r.w * read(certainHit(state, credits, r.threats), r.there);
+  for (const r of reads.values()) if (r.w > 0) odds += r.w * read(certainHit(state, credits, r.threats), r.fresh, r.held);
   return odds;
 }
 
