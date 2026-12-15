@@ -241,7 +241,8 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
 
   it("play's default (REPLY.top, top 3 + 3): the 3 lines best by sample 0 play 4 samples, every other line 1", () => {
     expect(REPLY.top).toEqual({ k: 3, extra: 3 });
-    const s: GameState = structuredClone(newGame(1));
+    // newGame(5): its lines reach 4 distinct end boards (newGame(1)'s reach 3, which F275 counts as 3 lines)
+    const s: GameState = structuredClone(newGame(5));
     s.corp.clicks = 3;
     const rollout = new HeuristicCorpAI({ planner: false });
     const order = new Map<GameState, number>();
@@ -266,7 +267,8 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
   }, 60000);
 
   it('planner pin: a 1-sample line outside the top 3 is never the pick, though its mean is the highest', () => {
-    const s: GameState = structuredClone(newGame(1));
+    // newGame(5): 4 distinct end boards (F275: lines that reach one board are one line)
+    const s: GameState = structuredClone(newGame(5));
     s.corp.clicks = 3;
     const rollout = new HeuristicCorpAI({ planner: false });
     const order = new Map<GameState, number>();
