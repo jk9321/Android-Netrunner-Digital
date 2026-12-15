@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, getCardDefinition } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
-import { bareLiveThreat, remoteAgendaOdds } from '../src/ai/runs';
+import { advancedShares, bareLiveThreat, remoteAgendaOdds } from '../src/ai/runs';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { knownIncome } from '../src/ai/nextTurnMoney';
 
@@ -48,7 +48,7 @@ describe('the bare-remote share is the belief (R1)', () => {
     s.corp.credits = 5;
     const p = onePool(s, 'runner');
     expect(bareLiveThreat(s, p)).toBe(true);
-    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0)).toBe(rootAgendaOdds(s, p, firstRoot(s)));
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBe(rootAgendaOdds(s, p, firstRoot(s)));
   });
 
   it('one it could not reaches the belief: a broke Corp (Seamless Launch in its pool costs the credit an advance needs)', () => {
@@ -56,7 +56,7 @@ describe('the bare-remote share is the belief (R1)', () => {
     s.corp.credits = 0;
     const p = onePool(s, 'runner');
     expect(bareLiveThreat(s, p)).toBe(false);
-    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0)).toBeCloseTo(rootAgendaOdds(s, p, firstRoot(s)) * BARE_REMOTE_AGENDA_SHARE, 12);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBeCloseTo(rootAgendaOdds(s, p, firstRoot(s)) * BARE_REMOTE_AGENDA_SHARE, 12);
   });
 
   it('the threat counts the Corp\'s turn-start income: a broke Corp with a rezzed Public Health Portal can score next turn', () => {
@@ -76,14 +76,25 @@ describe('the bare-remote share is the belief (R1)', () => {
     expect(bareLiveThreat(s, onePool(s, 'runner'))).toBe(true);
   });
 
-  it('an advanced bare card and an iced card are priced as before', () => {
+  it('an advanced bare card reads the advanceable cards (advancedShares), not the live-threat clause', () => {
     const s = assetsOut(1, false);
     s.corp.credits = 0;
     firstRoot(s).advancementCounters = 1;
-    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s), 0.25)).toBe(0.75);
-    const iced = assetsOut(1, true);
-    iced.corp.credits = 0;
-    const p = onePool(iced, 'runner');
-    expect(remoteAgendaOdds(iced, iced.corp.servers['remote-1'], firstRoot(iced), 0)).toBeGreaterThanOrEqual(rootAgendaOdds(iced, p, firstRoot(iced)));
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBe(advancedShares(s).agenda);
   });
+});
+
+// R-325 fix A: ice in front adds nothing to an unadvanced root card's agenda share (measured: ideas/odds-recount/report.md
+// section 1), so a card behind 1 or 2 ice prices at the pool's share, whatever the Corp's credits
+describe('an unadvanced card behind ice prices at the pool share (no ice bump)', () => {
+  for (const ice of [1, 2])
+    for (const credits of [0, 5])
+      it(`${ice} ice, Corp at ${credits}`, () => {
+        const s = assetsOut(1, true);
+        if (ice === 2) installIceForTest(s, PALISADE, 'remote-1', true);
+        s.corp.credits = credits;
+        expect(s.corp.servers['remote-1'].ice).toHaveLength(ice);
+        const p = onePool(s, 'runner');
+        expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBe(rootAgendaOdds(s, p, firstRoot(s)));
+      });
 });
