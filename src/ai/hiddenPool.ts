@@ -282,7 +282,17 @@ export function anyPlacerSeen(state: GameState): boolean {
  * asset and upgrade while an any-card placer is seen), so the roots never hold more agendas than the pool. Memoised per
  * position.
  */
-export function rootCounts(state: GameState, p: HiddenPool): { advanced: { belief: number; check: number }; agendas: number; assets: number; upgrades: number } {
+export interface RootCounts {
+  /** An advanced card's agenda share, as checked and as believed. */
+  advanced: { belief: number; check: number };
+  /** The kinds an unadvanced root reads (the pool less the advanced roots' expected cards). */
+  agendas: number;
+  assets: number;
+  upgrades: number;
+  /** The pool's own assets and upgrades, all and those that can be advanced (the trap split's denominators, runs.ts rootTrapShare). */
+  pool: { assets: number; upgrades: number; advAssets: number; advUpgrades: number };
+}
+export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
   return memo(state, 'rootCounts', () => {
     let agendas = 0, assets = 0, upgrades = 0, advAssets = 0, advUpgrades = 0;
     for (const code of p.codes) {
@@ -307,6 +317,7 @@ export function rootCounts(state: GameState, p: HiddenPool): { advanced: { belie
       agendas: Math.max(0, agendas - roots * advanced),
       assets: Math.max(0, assets - (s + u > 0 ? (rest * s) / (s + u) : 0)),
       upgrades: Math.max(0, upgrades - (s + u > 0 ? (rest * u) / (s + u) : 0)),
+      pool: { assets, upgrades, advAssets, advUpgrades },
     };
   });
 }

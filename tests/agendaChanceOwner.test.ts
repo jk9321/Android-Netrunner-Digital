@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
-import { bareLiveThreat, remoteAgendaOdds, rootCardAccess } from '../src/ai/runs';
+import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
 import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051', SEAMLESS = '30040', PALISADE = '30072';
@@ -104,9 +104,27 @@ describe('a bare card the Corp could score from: the check keeps the pool share,
   });
 
   it('rootCardAccess (an access where an agenda is neither stolen nor trashed) reads the belief', () => {
-    const s = board(POOL, [{ adv: 0 }, { adv: 0, iced: true }]);
-    s.corp.credits = 5;
-    // Same pool, same card kind: the bare card is believed less often an agenda, so accessing it is worth more
-    expect(rootCardAccess(s, 'remote-1', root(s, 1), 'remote-1')).toBeGreaterThan(rootCardAccess(s, 'remote-2', root(s, 2), 'remote-2'));
+    // A pool with no trap: the access is worth 1 less the agenda chance, the belief's
+    const s = board([OFFWORLD, OFFWORLD, REGOLITH, DRAGO, REGOLITH], [{ adv: 0 }, { adv: 0, iced: true }]);
+    const p = onePool(s, 'runner');
+    expect(rootCardAccess(s, 'remote-1', root(s, 1), 'remote-1')).toBeCloseTo(1 - rootAgendaBelief(s, p, root(s, 1)), 12);
+    expect(rootCardAccess(s, 'remote-2', root(s, 2), 'remote-2')).toBeCloseTo(1 - rootAgendaBelief(s, p, root(s, 2)), 12);
+  });
+});
+
+describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
+  it('an unadvanced card\'s trap share is its non-agenda chance over the pool\'s assets and upgrades; an advanced one over the advanceable ones', () => {
+    // Traps: Byte! x2 (cannot be advanced), Urtica Cipher (can); assets Byte! x2, Regolith, Urtica; upgrade Drago (can)
+    const s = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
+    const a1 = remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1));
+    const a2 = remoteAgendaOdds(s, s.corp.servers['remote-2'], root(s, 2));
+    expect(rootTrapShare(s, root(s, 1), a1, 'check')).toBeCloseTo((1 - a1) * (3 / 5), 12);
+    expect(rootTrapShare(s, root(s, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    // With an any-card placer seen, the advanced card's belief splits over every asset and upgrade
+    const t = structuredClone(s); // asked boards are frozen: edit a copy
+    seamlessUsed(t);
+    const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
+    expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
+    expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
   });
 });
