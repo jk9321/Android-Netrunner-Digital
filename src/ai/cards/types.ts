@@ -439,8 +439,10 @@ export interface CardAI {
   placedCounter?: (state: GameState, card: CardInstance, bluff: number) => number;
   /** A rezzed card whose rez effect is done: its worth on the board as `viewer` knows it (Spin Doctor; corpCardValue; V-B B6). */
   spent?: (state: GameState, viewer: SideCode, card: CardInstance) => number;
-  /** Advanceable ice: one more counter's worth, `left` still needed, in place of the Runner's cost step (iceAdvanceWorth; V-B B6). */
-  advanceCounter?: (state: GameState, card: CardInstance, left: number) => number;
+  /** Advanceable ice: what it is worth to the Corp from its counter threshold on beyond what it costs the Runner to get past
+   * (Syailendra's encounter placements), read by the ice counter owner (iceValues.ts counteredCost) and, on plan.iceCounters'
+   * off path, as a share a step (iceAdvanceWorth). */
+  thresholdWorth?: (state: GameState, card: CardInstance) => number;
   /** Runner card: the AI's answer to a prompt its own text asks (B3 commit 1, one home for the Runner's per-card answers).
    * prompts.ts todayAnswer reads it at one point, after the server choice, in the chain's order; undefined leaves the
    * prompt to the rest of the chain (the many-card build, then try each answer). Only Runner cards have one: the Corp's
