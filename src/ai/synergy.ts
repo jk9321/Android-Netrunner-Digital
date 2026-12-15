@@ -165,6 +165,14 @@ export const tuning = {
      * (RULE-NUMBERS-SWITCHES): read by the next combined batch, then removed. Off: the install keeps line 4 at any value.
      */
     rootTrades: true,
+    /**
+     * F285 part 2: an upgrade's slot on HQ (effectValues.ts slotAccess, read by Flagship, Anoetic Void and the run tolls
+     * through tollWorth) prices one access there at R&D's density, what HQ refills with over the turns the card stands,
+     * not at today's HQ mix (the HQ exposure's quantity). Today's mix made every card played out of HQ raise each HQ
+     * protector's worth and every draw lower it. Temporary (RULE-NUMBERS-SWITCHES): read by the next combined batch,
+     * then removed. Off: today's HQ, and tollWorth's floor at the deck's average. Corp view only.
+     */
+    hqSlotDensity: true,
     rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },
     /**
      * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
