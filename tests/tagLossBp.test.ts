@@ -170,7 +170,10 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // unseen card at the pool's share. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 63 of
   // 1,986 boards move (median 1.7%); report-38 board 8 23.7 -> 47.4 (Rotary 4.3 -> 25.7: HQ empty and R&D's top seen, so
   // the hand chance is 0). HQ cards seen but no longer sure mixed into the clock (hiddenPool.ts hqMaybe): 13 of 1,986 move,
-  // report-38 boards 22 and 25 by up to 12% (70.5 -> 79.2), the rest under 1%
+  // report-38 boards 22 and 25 by up to 12% (70.5 -> 79.2), the rest under 1%. HQ's seen-not-sure cards conditioned on
+  // their seen codes in the zone count (hiddenPool.ts zoneAgendas over hqMaybe, its p0 by kind-matched departures): 468
+  // of 1,986 move (median 1.0%, 105 over 5%), the largest Alarm Clock's free HQ run following HQ's odds a card: report-43
+  // board 47 0.75 -> 0.12 (HQ really holds none), board 50 0.73 -> 0.19 (1 of 2), Alarm Clock 23.9 -> 6.3
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
