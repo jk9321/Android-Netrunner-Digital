@@ -162,8 +162,9 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * (A less the pool's and the seen cards' agendas: scored, stolen, faceup in Archives, known facedown, removed),
  * at most those plus the hidden places out of R&D that can hold one (HQ's unseen cards, facedown roots that need not be an
  * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
- * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). Which non-agendas the Corp revealed is not read: the Corp plays its ice and
- * operations and holds its agendas, so a type-blind spread (the pool's centralOdds) prices HQ like R&D and HQ low.
+ * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). The cards the Corp made public
+ * itself (played, installed, scored) were chosen, not sampled: they count at PLAYED_CARDS_WEIGHT of a random sample's
+ * evidence (drawnAgendas' `shown`), since the Corp plays its ice and operations and can hold its agendas.
  * The hidden agendas out of R&D go to the facedown roots at their belief (rootAgendaBelief) and to facedown
  * Archives at the Archives price (archivesAgendaShare: the pool's odds times the measured share); HQ takes the
  * rest, within its unseen cards, count by count; R&D's unseen cards take the pool's agendas left. The zones sum to the
@@ -193,28 +194,48 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const inRoots = roots.reduce((n, c) => n + rootAgendaBelief(state, p, c), 0);
   const inArchives = archives * archivesAgendaShare(state);
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
-  const hq = drawnAgendas(deckLeft, agendasLeft, all - corp.rd.length - sure.length, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)));
+  // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
+  const drawn = all - corp.rd.length - sure.length;
+  const shown = { cards: drawn - hqUnseen - roots.length - archives, agendas: known };
+  const hq = drawnAgendas(deckLeft, agendasLeft, drawn, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)), shown);
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
 }
 
 /**
- * The mean of `f(x)` over x ~ HG(n, a, k) (agendas among k cards drawn from n holding a) given lo <= x <= hi; `f` at the
- * bound nearest the plain mean if no count fits.
+ * How far the cards the Corp has made public out of its draws count as a random sample of them (R-333). 0: not at all
+ * (the Corp chose them, so they say nothing); 1: fully (L(x) as plain sampling odds). Measured on the hidden HQ cards'
+ * real agendas at the Runner's turn starts (450 self-play games, 5,655 rows; r-d/r333/fit-report.md): the least
+ * log-loss weight is 0.5 overall, 0.30 against a Corp that holds an agenda in HQ (an agenda seen there at 3+ turn
+ * starts), 1.0 against one that does not, and about 0.8 on Jeff's 45 games. 0.4 keeps the holding Corp's HQ read
+ * (0.330 v real 0.347; 0.5 reads 0.309) and cuts the overall over-read from +0.092 to +0.033.
  */
-function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number): number {
+export const PLAYED_CARDS_WEIGHT = 0.4;
+
+/**
+ * The mean of `f(x)` over x ~ HG(n, a, k) (agendas among k cards drawn from n holding a) given lo <= x <= hi; `f` at the
+ * bound nearest the plain mean if no count fits. `shown`: the drawn cards the Corp made public and the agendas among
+ * them, each count weighted by L(x)^PLAYED_CARDS_WEIGHT, L(x) = C(x, agendas) C(k - x, cards - agendas) / C(k, cards), the
+ * odds that a random `cards`-card subset of the draw holds exactly those agendas; the plain HG weights if no count fits it.
+ */
+function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }): number {
   const lnC = (x: number, y: number) => {
+    if (y < 0 || y > x) return -Infinity;
     let v = 0;
     for (let i = 0; i < y; i++) v += Math.log(x - i) - Math.log(i + 1);
     return v;
   };
-  let weight = 0;
-  let sum = 0;
-  for (let x = Math.max(lo, 0, k - (n - a)); x <= Math.min(hi, a, k); x++) {
-    const w = Math.exp(lnC(a, x) + lnC(n - a, k - x) - lnC(n, k));
-    weight += w;
-    sum += w * f(x);
-  }
-  return weight > 0 ? sum / weight : f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
+  const mean = (beta: number): number | null => {
+    let weight = 0;
+    let sum = 0;
+    for (let x = Math.max(lo, 0, k - (n - a)); x <= Math.min(hi, a, k); x++) {
+      const lnL = beta > 0 && shown ? beta * (lnC(x, shown.agendas) + lnC(k - x, shown.cards - shown.agendas)) : 0;
+      const w = Math.exp(lnC(a, x) + lnC(n - a, k - x) - lnC(n, k) + lnL);
+      weight += w;
+      sum += w * f(x);
+    }
+    return weight > 0 ? sum / weight : null;
+  };
+  return mean(PLAYED_CARDS_WEIGHT) ?? mean(0) ?? f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
 }
 
 /**
