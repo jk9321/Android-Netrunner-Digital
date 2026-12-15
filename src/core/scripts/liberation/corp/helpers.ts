@@ -66,6 +66,7 @@ export function swapInstalledWithHQ(state: GameState, installed: CardInstance, i
   incoming.advancementCounters = 0;
   incoming.tokens = {};
   incoming.installedTurn = turnKey(state);
+  incoming.installedFrom = 'swapped';
   zone.splice(index, 0, incoming);
   if (found.location === 'ice') iceInsertedAt(state, found.server, index);
   return true;

@@ -18,6 +18,7 @@ import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
 import { onWindowClose, openWindow, stopLevel } from '../priority';
 import { emitSignal, resolveFrom, withSource } from '../signals';
+import { noteAgendaOrigin, noteHqSample } from '../holdRecord';
 
 export function initiateRun(state: GameState, action: InitiateRunAction): void {
   if (action.player !== 'runner') illegal('Only Runner can initiate runs');
@@ -429,6 +430,8 @@ export function chooseBreachCandidate(state: GameState, optionId: string): void 
   const candidates = zoneCandidates(state);
   // HQ: at random among the cards not chosen yet; R&D: the topmost card not chosen yet (7.4.7a)
   const id = breach.zone === 'hq' ? candidates[nextInt(state.rng, candidates.length)] : candidates[0];
+  const picked = breach.zone === 'hq' ? state.corp.hq.find(c => c.instanceId === id) : undefined;
+  if (picked) noteHqSample(state, picked, candidates.length, breach.chosen.length === 0);
   breach.chosen.push(id);
   if (breach.zoneLeft > 0) breach.zoneLeft -= 1;
   run.accessQueue.push(id);
@@ -772,6 +775,8 @@ export function stealIgnoringCosts(state: GameState, card: CardInstance): boolea
 
 function stealAgenda(state: GameState, card: CardInstance, zone: CardInstance[]): void {
   const def = cardDef(card);
+  const c = state.corp;
+  noteAgendaOrigin(state, card, zone === c.hq ? 'hq' : zone === c.rd ? 'rd' : zone === c.archives.faceUp || zone === c.archives.faceDown ? 'archives' : 'root', 'stolen');
   removeCard(zone, card);
   card.isRezzed = true;
   delete card.faceUp;

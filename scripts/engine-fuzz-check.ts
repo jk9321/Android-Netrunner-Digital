@@ -390,6 +390,18 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
   // --- Turn number never goes back ---
   if (prev) check(state.turnNumber >= prev.turnNumber, 'turn-number-grows', '5.1.1', () => `turn ${prev.turnNumber} -> ${state.turnNumber}`);
 
+  // --- The Corp's hold record only grows, and names no turn still to come (10.2.2a, b) ---
+  const hold = state.corp.holdRecord;
+  if (prev && prev.corp.holdRecord) {
+    for (const key of ['turns', 'samples', 'origins'] as const) {
+      const before = prev.corp.holdRecord[key].length;
+      check((hold?.[key].length ?? 0) >= before, 'hold-record-grows', '10.2.2b', () => `holdRecord.${key} ${before} -> ${hold?.[key].length ?? 0}`);
+    }
+  }
+  for (const e of [...(hold?.turns ?? []), ...(hold?.samples ?? []), ...(hold?.origins ?? [])]) {
+    check(e.turn <= state.turnNumber, 'hold-record-past', '10.2.2a', () => `holdRecord names turn ${e.turn} on turn ${state.turnNumber}`);
+  }
+
   // --- Decisions: someone can always move until there is a winner (1.7.1); the pending decision can be answered ---
   if (!over) {
     const side = actingSide(state);

@@ -393,6 +393,7 @@ export const CORP_STATE_FIELDS = {
   rdKnownToRunner: 'own', // the Runner's memory of R&D; names R&D accesses the Corp may not see (7.1.2)
   rdKnownToCorp: 'dropped', // the Corp's memory of R&D (4.2.3, 10.2.2b); names R&D cards the Runner may not see (4.2.2); the Corp's own client does not need it (no AI plays online)
   rdNotes: 'dropped',
+  holdRecord: 'dropped', // open facts (10.2.2a, b) the Runner AI reads; no client needs them (no AI plays online)
 } as const satisfies Record<keyof CorpState, Vis>;
 
 export const RUNNER_STATE_FIELDS = {
@@ -425,6 +426,7 @@ export const CARD_FIELDS = {
   hostedCardIds: 'redacted', // the ones the viewer can see, plus a count
   hostedOnId: 'redacted',
   installedTurn: 'public', // the install itself is open
+  installedFrom: 'dropped', // open too (4.6.6a), read only by the engine's holdRecord
   flipped: 'own',
   faceUp: 'public',
   runnerKnows: 'public', // the Corp saw the access too (7.1.2), except R&D accesses, which are never installed

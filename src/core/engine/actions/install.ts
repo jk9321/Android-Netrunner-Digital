@@ -26,6 +26,7 @@ import {
   turnKey,
 } from '../helpers';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../damage';
+import { installSource } from '../holdRecord';
 
 export function installCard(state: GameState, action: InstallCardAction): void {
   requireActionPhase(state, action.player);
@@ -316,6 +317,7 @@ export function installCorpCardFrom(
   if (options.revealed || runnerSawBeforeInstall(state, card, zone)) card.runnerKnows = true;
   else delete card.runnerKnows;
   card.installedTurn = turnKey(state);
+  card.installedFrom = installSource(state, zone);
   state.corp.credits -= installCost;
   const fromHQ = zone === state.corp.hq;
   if (fromHQ) bumpTurnFlag(state, TurnFlag.installedFromHQ);
