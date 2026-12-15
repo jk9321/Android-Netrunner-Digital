@@ -27,9 +27,10 @@ export function agentClock(diag: Diagnostics) {
     if (capped) t.corpCapped++;
   };
   const samples = diag.onReplySamples;
-  diag.onReplySamples = values => {
-    samples?.(values);
-    t.corpSamples += values.length;
+  diag.onReplySamples = (values, side) => {
+    samples?.(values, side);
+    // The Corp's reply samples only (a Runner-side reply's carry side 'runner')
+    if (side !== 'runner') t.corpSamples += values.length;
   };
   return {
     game() {

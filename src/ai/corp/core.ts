@@ -187,6 +187,8 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
   const rezOf = (a: GameAction | null) => (rezzed = a?.type === 'REZ_CARD' ? a.cardInstanceId : undefined);
   return {
     rank: (state: GameState) => rank(state, line),
+    /** The playout's held line now (stage 0 arm D reads it at the line's end). */
+    held: () => line,
     // Only the held line is kept (F146)
     first: (state: GameState, action: GameAction) => {
       rezOf(action);

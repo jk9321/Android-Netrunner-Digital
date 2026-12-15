@@ -100,6 +100,13 @@ export interface Pricing {
   /** plan.oracle.safestRemote (oracle.ts): the Runner's next turn is being played out for the oracle: no oracle inside. */
   readonly oracleRunning: boolean;
   /**
+   * Stage 0 arm O (measurement, branch ai-tree-stage0): the imagined Runner's own decision inside a Corp reply sample,
+   * by the sample's index, else null (imaginedDecision sets it). Read by turnPlanner.ts decisionSeedFor and runnerReply.ts
+   * dealFor (the salt: its deals are not the real Runner's next ones). In no key: a value read under it is a top-level
+   * Runner decision's on the same board, and the salted seed is the frame's decisionSeed (context key).
+   */
+  readonly imagined: number | null;
+  /**
    * The diagnostics sink a measurement script or test installed (diagnostics.ts), or null in play. Written only through
    * diagnostics.ts; no decision reads it, and it is in no key.
    */
@@ -202,6 +209,7 @@ let current: Pricing = {
   decisionSeed: null,
   pricingBreaker: false,
   oracleRunning: false,
+  imagined: null,
   diagnostics: null,
   depth: 0,
 };
@@ -356,6 +364,41 @@ export function asSide<T>(side: SideCode, fn: () => T): T {
   const base = current.basePlan ?? plan();
   return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base, rootSide, table }, fn);
 }
+
+/**
+ * Stage 0 arm O (measurement, ai-tree-stage0): `fn` as the imagined Runner's decision `k` inside a Corp reply sample, in a
+ * top-level decision's frame: no side, root, plan, leaves, decision seed or known hands, every pricing flag off, the
+ * top frame's table, so the agent's own entry (agentDecision) opens it as a Runner-rooted decision (its own table,
+ * plan, anchor, R-270 meter) and nothing of the Corp's frozen look-ahead frame reaches it. Kept: the tables, the
+ * diagnostics sink and the anchor (inDecision makes the Runner's own; a null one would restart the outer decision's
+ * board count, boards.ts boardsTop).
+ */
+export function imaginedDecision<T>(k: number, fn: () => T): T {
+  return withPricing(
+    {
+      side: null,
+      rootSide: null,
+      table: current.tables.none,
+      plan: null,
+      basePlan: null,
+      frozen: false,
+      known: NO_KNOWN,
+      leaves: [],
+      averaging: false,
+      pricingRootDeck: false,
+      pricingTagLoss: false,
+      pricingIce: false,
+      countingHold: false,
+      planning: false,
+      decisionSeed: null,
+      pricingBreaker: false,
+      oracleRunning: false,
+      imagined: k,
+    },
+    fn,
+  );
+}
+const NO_KNOWN = { corp: null, runner: null };
 
 /** An agent's own decision (corpAI, runnerAI entries): asSide, counted as the agent's root frame when it is one. */
 export function agentDecision<T>(side: SideCode, fn: () => T): T {

@@ -159,6 +159,14 @@ say(`Pools: ${[...new Set(deals.map(d => d.pool))].join(', ')}. Crashed games: $
     const n = sum(Object.values(q));
     say(`- ${side} (${f0(n)} clicks): ${Object.entries(q).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${P(v, n)}`).join(', ')}`);
   }
+  // Tree search stage 0 (counted questions): the Corp's split by games the Corp won and lost
+  for (const won of [true, false]) {
+    const q = {};
+    const games = deals.filter(d => (d.winner === 'corp') === won && d.winner);
+    for (const d of games) for (const [k, v] of Object.entries(d.q)) if (sideOf(k) === 'corp') add(q, k.slice(5), v);
+    const n = sum(Object.values(q));
+    say(`- corp, games the Corp ${won ? 'won' : 'lost'} (${games.length} games, ${f0(n)} clicks): ${Object.entries(q).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${P(v, n)}`).join(', ')}`);
+  }
 }
 
 // ---------------------------------------------------------------- 5. caches

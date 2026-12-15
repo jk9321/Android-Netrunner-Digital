@@ -131,7 +131,7 @@ describe('the reply budget (untangle U1d)', () => {
     r.add(b, leaf);
     const got = r.close();
     expect(calls).toEqual([1]);
-    expect(got[0]).toEqual({ sum: 2, n: 2, values: [1, 1], work: 3, bonus: 0 });
+    expect(got[0]).toMatchObject({ sum: 2, n: 2, values: [1, 1], work: 3, bonus: 0 });
     expect(got[1].n).toBe(0);
     // A policy that never stops but asks for nothing does not loop
     const nothing: ReplyBudget = { next: () => [{ line: 0, from: 0, count: 0 }] };

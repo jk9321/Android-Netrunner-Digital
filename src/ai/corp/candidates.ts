@@ -415,15 +415,16 @@ export interface RankedCandidate extends ScoredAction {
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
-/** Which of the always-in-K slots a candidate fills. */
-export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote';
+/** Which of the always-in-K slots a candidate fills ('econ': plan.intakeEcon, tree stage 0 measurement). */
+export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote' | 'econ';
 
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
- * else 9), the best build pair (line 8), (plan.supportSlot) the first support play the credit test filed behind and
- * (plan.iceOffers) the first ice at the scoring remote while it does not hold. `open` is the order as the planner filtered it (no turn end, nothing
+ * else 9), the best build pair (line 8), (plan.supportSlot) the first support play the credit test filed behind,
+ * (plan.iceOffers) the first ice at the scoring remote while it does not hold and (plan.intakeEcon) the draw and the
+ * credit click. `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
  */
@@ -455,7 +456,11 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const support = plan().supportSlot ? list.find(c => c.support && !picked.includes(c)) : undefined;
   // plan.iceOffers (F279): the first ice at the scoring remote while it does not hold, which the redirect used to make the only offer
   const remote = plan().iceOffers ? list.find(c => c.scoringIce) : undefined;
-  for (const [slot, c] of [['agenda', agenda], ['build', build], ['support', support], ['remote', remote]] as const) {
+  // plan.intakeEcon (tree stage 0, measurement, ai-tree-stage0/ai-tree-teacher): the draw and the credit click always in K too, last
+  const draw = plan().intakeEcon ? list.find(c => c.action.type === 'DRAW_CARD') : undefined;
+  const credit = plan().intakeEcon ? list.find(c => c.action.type === 'GAIN_CREDIT') : undefined;
+  const slotted = [['agenda', agenda], ['build', build], ['support', support], ['remote', remote], ['econ', draw], ['econ', credit]] as const;
+  for (const [slot, c] of slotted) {
     if (!c || picked.includes(c)) continue;
     picked.push(c);
     slots.set(c, slot);

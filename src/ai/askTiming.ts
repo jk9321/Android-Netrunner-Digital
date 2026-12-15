@@ -27,7 +27,9 @@ export interface AskTiming {
 export function timedAsk<T>(side: SideCode, ask: () => T): { result: T; timing: AskTiming } {
   return withDiagnostics(d => {
     const timing: AskTiming = { thinkMs: 0, lookMs: 0, work: 0, lines: 0, samples: 0, capped: false };
-    d.onWork = (work, capped, _side, ms) => {
+    // The asking side's own meters only (a planner of the other side nested in its samples, stage 0 arm O, reports its own)
+    d.onWork = (work, capped, s, ms) => {
+      if (s !== side) return;
       timing.work += work;
       timing.lookMs += ms;
       timing.capped ||= capped;
@@ -36,7 +38,8 @@ export function timedAsk<T>(side: SideCode, ask: () => T): { result: T; timing: 
     d.onCandidates = (s, values) => {
       if (s === side) timing.lines = values.length;
     };
-    d.onReplySamples = values => {
+    d.onReplySamples = (values, s) => {
+      if (s !== side) return;
       timing.samples += values.length;
     };
     const started = performance.now();

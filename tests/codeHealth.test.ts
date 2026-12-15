@@ -32,6 +32,7 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.grip': 'measurement oracle, never a default',
   'oracle.safestRemote': 'measurement oracle, never a default',
   'oracle.rd': 'measurement oracle, never a default',
+  intakeEcon: 'tree stage 0 measurement (branch ai-tree-stage0 only): draw and credit always in the Corp intake',
   'oracle.think': 'measurement oracle (decision-quality ceiling), never a default',
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
@@ -100,6 +101,9 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function allRoundZero': 'roundZeroRead: every table a frame can read is round-0 (part 7 review R1)',
   'function checkTable': 'frameChecks helper: a table written in place throws',
   'function agentDecision': 'a side scope (asSide), counted in rootFrames',
+  'function imaginedDecision': 'a frame scope (stage 0 arm O, branch ai-tree-stage0 only)',
+  'const NO_KNOWN': 'a constant: no hand known (the top frame\'s)',
+  'const NO_REZZING': 'a constant: a sealed empty set',
   'function modelling': 'a table-only scope (a frame through withPricing)',
 };
 
@@ -329,6 +333,7 @@ describe('AI code health (audit guards)', () => {
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'rezModel.ts': [2, 'a modelled steal adds points to the score itself, then restores it'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
+      'runnerReply.ts': [1, 'stage 0 arm D (branch ai-tree-stage0 only): the open-agenda move adds points to the score itself, as a steal does'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
@@ -888,7 +893,8 @@ describe('AI code health (audit guards)', () => {
       .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
       .join('\n');
     // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
-    expect(lines('corpAI.ts')).toBeLessThanOrEqual(118);
+    // 118 on beta; + 3 on branch ai-tree-stage0 (never merges) for stage 0 arm D's counted/heldLine options
+    expect(lines('corpAI.ts')).toBeLessThanOrEqual(121);
     expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
     expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
   });

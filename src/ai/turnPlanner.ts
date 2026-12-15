@@ -10,7 +10,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, STAGE0, STAGE0_WIDE_K, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply, stage0Opens, stage0Stats } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -130,12 +130,12 @@ export interface PlannerAI {
    * The Corp's candidates the planner plays out, from the order (corp/candidates.ts plannerIntake,
    * passed in by corpAI.ts so that this file reads no Corp owner). Without it (the Runner): its ranking's first few.
    */
-  intake?(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, 'agenda' | 'build' | 'support' | 'remote'> };
+  intake?(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, 'agenda' | 'build' | 'support' | 'remote' | 'econ'> };
   /**
    * The Corp: a fresh Corp line for one playout (corp/core.ts playoutLine, passed in by
    * corpAI.ts): its own copy of the held two-turn line, the order read with it, and Q4/Q5 at each later main-phase step.
    */
-  line?(): { rank(state: GameState): ScoredAction[]; first(state: GameState, action: GameAction): void; step(state: GameState, pick: GameAction | null): GameAction | null };
+  line?(): { rank(state: GameState): ScoredAction[]; first(state: GameState, action: GameAction): void; step(state: GameState, pick: GameAction | null): GameAction | null; held?(): ReplyCall['held'] };
 }
 
 /** The rest of the last plan: followed while the game goes as the plan expected. */
@@ -166,6 +166,46 @@ const clicksOf = (state: GameState, side: SideCode) => (side === 'corp' ? state.
  * line (Q4/Q5, corpLine.step) played another.
  */
 export type Line = { key: string; action: GameAction; from?: 'rule' | 'line' }[];
+
+/**
+ * Stage 0 arm T (measurement, ai-tree-stage0): a candidate's other turn ending. `rule` is the candidate's rule line;
+ * `at` is set to the step that varied (null: the line found no click with a choice of another kind, and is dropped).
+ */
+export interface Variant {
+  rule: Line;
+  at: number | null;
+  done: boolean;
+}
+
+/** An action's kind for arm T: its type, and for an install its card type and server (a new remote is one kind). */
+function actionKind(state: GameState, action: GameAction): string {
+  if (action.type !== 'INSTALL_CARD') return action.type;
+  const card = findCardAnywhere(state, action.cardInstanceId);
+  return `${action.type}:${card ? cardDef(card).type_code : '?'}:${action.asNewRemote ? 'new' : (action.targetServerId ?? '?')}`;
+}
+
+/**
+ * Arm T's step: at the variant line's main step `line.length` (the rule line's step of the same index, on the same
+ * board until the line varies), the order's best open action of a kind other than the rule's pick; undefined to play
+ * the rule's (no such action here, or the line already varied or left the rule line's boards). `allowed`: the rule
+ * line's own test of an open action at this step (playLine), so a variant never plays a step the rule line excludes.
+ */
+function variantStep(now: GameState, side: SideCode, ranked: ScoredAction[], allowed: (r: ScoredAction) => boolean, line: Line, v: Variant): GameAction | undefined {
+  if (v.done) return undefined;
+  const rule = v.rule[line.length];
+  if (!rule || rule.key !== positionKey(now, side)) {
+    v.done = true;
+    return undefined;
+  }
+  const kind = actionKind(now, rule.action);
+  const alt = ranked.find(r => allowed(r) && actionKind(now, r.action) !== kind);
+  if (!alt) return undefined;
+  v.done = true;
+  v.at = line.length;
+  const t = alt.action.type;
+  stage0Stats[t === 'INSTALL_CARD' ? 'variantInstall' : t === 'GAIN_CREDIT' ? 'variantCredit' : t === 'DRAW_CARD' ? 'variantDraw' : t === 'ADVANCE_CARD' ? 'variantAdvance' : t === 'PLAY_OPERATION_OR_EVENT' ? 'variantOperation' : 'variantOther']++;
+  return alt.action;
+}
 
 /** A position as the planner tells them apart: the turn, clicks, credits and the cards in hand and play (exported for tests/positionKey.test.ts). */
 export function positionKey(state: GameState, side: SideCode): string {
@@ -206,7 +246,7 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 
 /** Where a playout ended (the reply is sampled from it) and what it added on the way; installedAgenda: its continuation installed an agenda. */
 /** What a playout hands on: its end board, bonus, and (F117 D1, the line frame) the seen arrivals the line holds at its end. */
-type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
+type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[]; held?: ReplyCall['held'] };
 /** The line's leaf in the line frame (F117 D1): `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
@@ -258,7 +298,7 @@ type Played = { state: GameState; bonus: number; leaf: (state: GameState) => num
  * decision's work cap (the Runner's, R-270), asked after every step: once true the line stops and is null, as a line whose
  * first action failed (not eligible), so a pick is never read off a line cut short.
  */
-function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean): Played {
+function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean, variant?: Variant): Played {
   const hold = mode === 'hold';
   // A1: the Corp's own held line for this playout, on the rule line only ('hold' and 'finish' are S1's measurement as it was)
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
@@ -361,11 +401,16 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);
     // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on (R-184)
-    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
+    const allowed = (r: ScoredAction) => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action));
+    const ruled = ranked.find(allowed);
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
+    // Stage 0 arm T: a variant line's first later click with a choice of another kind plays that choice, a new step
+    // the held line only catches up with (as a first action); every other click is the rule's
+    const alt = variant && !outOfClicks ? variantStep(now, side, ranked, allowed, line, variant) : undefined;
+    if (alt) corpLine?.first(now, alt);
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)
-    const played = corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action;
+    const played = alt ?? (corpLine && !outOfClicks ? corpLine.step(now, best?.action ?? null) : best?.action);
     if (!played) break;
     if (ends && agendaInstall(now, played)) ends.installedAgenda = true;
     if (!ran) line.push({ key: positionKey(state, side), action: played, from: played === best?.action ? 'rule' : 'line' }); // after a run the position can't be foreseen
@@ -385,6 +430,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     ends.state = state;
     ends.bonus = bonus;
     ends.seen = seen;
+    ends.held = corpLine?.held?.() ?? null;
   }
   return { state, bonus, leaf };
 }
@@ -398,8 +444,10 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
  * tests/replyBudget.test.ts.
  */
 export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => number = () => 0) {
-  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string> }[] = [];
+  const lines: { state: GameState; leaf: (state: GameState) => number; redeal?: ReadonlySet<string>; held?: ReplyCall['held'] }[] = [];
   const acc: ReplyLine[] = [];
+  // Stage 0 arms O and D: the arm's own samples (asks marked `arm`), kept apart from phase 1's
+  const arm: ReplyLine[] = [];
   let spent = 0;
   // The budget's cap, asked before each ask and (as the reply's stop) after every step of a sample; once
   // over, it stays over
@@ -408,16 +456,16 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   const drain = (open: boolean) => {
     for (;;) {
       if (stop()) return;
-      const asks = budget.next(acc, spent, open, meter());
+      const asks = budget.next(acc, spent, open, meter(), arm);
       if (!asks) return;
       let played = 0;
-      for (const { line, from, count } of asks) {
+      for (const { line, from, count, arm: isArm } of asks) {
         if (count <= 0) continue;
         if (stop()) break;
         const t = performance.now();
-        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal, stop });
+        const r = ai.reply!(lines[line].state, lines[line].leaf, { range: { from, count }, redeal: lines[line].redeal, stop, ...(isArm && { arm: true, held: lines[line].held }) });
         searchClock.replyMs += performance.now() - t;
-        const a = acc[line];
+        const a = (isArm ? arm : acc)[line];
         for (const v of r.values) a.sum += v;
         a.values.push(...r.values);
         // The finished samples only (a stopped one has no value)
@@ -431,16 +479,23 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   };
   return {
     /** Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. */
-    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0): number {
-      lines.push({ state, leaf, redeal });
-      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus });
+    add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0, held?: ReplyCall['held']): number {
+      lines.push({ state, leaf, redeal, held });
+      let kept: number | undefined;
+      const read = () => (kept ??= leaf(state));
+      acc.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: read });
+      arm.push({ sum: 0, n: 0, values: [], work: 0, bonus, leaf: read });
       drain(true);
       return lines.length - 1;
     },
     /** Every line is in: plays the budget's remaining rounds, and returns each line's samples. */
     close(): ReplyLine[] {
       drain(false);
-      return acc;
+      return budget.scored ? budget.scored(acc, arm) : acc;
+    },
+    /** Plays the budget's rounds as at close, but more lines may still be added (stage 0 arm W, after phase 1). */
+    settle(): void {
+      drain(false);
     },
     /** The budget's cap stopped the decision (no further line is played; planTurn scores the lines it has as capped). */
     get capped(): boolean {
@@ -501,8 +556,14 @@ export const HIDDEN_DRAW_SAMPLE = 4096;
 
 /** The seed a decision of `side` at `state` deals its guesses from (plannerSeed: the game, turn and clicks left). */
 export function decisionSeedFor(state: GameState, side: SideCode): number {
-  return (turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
+  return (imaginedSalt(turnSeed(state)) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
 }
+
+/** Stage 0 arm O: `seed` salted by the imagined Runner's sample index (pricing imagined), so its deals are its own; unchanged outside one. */
+export const imaginedSalt = (seed: number): number => {
+  const k = pricing().imagined;
+  return k === null ? seed : (seed ^ Math.imul(k + 1, 0xc2b2ae35) ^ 0x27d4eb2f) >>> 0;
+};
 
 /**
  * The Runner's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a): the same deal its planner's
@@ -676,10 +737,13 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // The Corp: the first K of the order under the two caps, with the two candidates always in
   // K (best agenda, best build pair, the support play filed behind, the scoring remote's ice) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
   const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
-  const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  let candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
-  for (const slot of intake?.slots.values() ?? []) tally('planner', slot === 'agenda' ? 'agendaSlot' : slot === 'build' ? 'buildSlot' : slot === 'remote' ? 'remoteSlot' : 'supportSlot');
+  for (const slot of intake?.slots.values() ?? []) {
+    if (slot === 'econ') stage0Stats.econSlot++;
+    else tally('planner', slot === 'agenda' ? 'agendaSlot' : slot === 'build' ? 'buildSlot' : slot === 'remote' ? 'remoteSlot' : 'supportSlot');
+  }
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
   const decisionSeed = decisionSeedFor(state, side);
   const started = performance.now();
@@ -696,21 +760,56 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
-    for (const c of candidates) {
-      // Once the cap has stopped the decision, the candidates left are not played out
-      if (rounds?.capped || runnerStop?.()) break;
+    const playOut = (c: ScoredAction, variant?: Variant) => {
       const line: Line = [];
       const ends: Ends = {};
-      const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
+      const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop, variant);
+      // Arm T: a variant that found no click to vary is not a line
+      if (variant && variant.at === null) return false;
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) {
-        const index = rounds.add(played.state, played.leaf, redeal, played.bonus);
+        const index = rounds.add(played.state, played.leaf, redeal, played.bonus, ends.held);
         toReply.push({ at: scored.length, index, ...played });
         if (plan().supportPickable && intake?.slots.get(c) === 'support') pinned.add(index);
       }
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
+      return true;
+    };
+    // Once the cap has stopped the decision, the candidates left are not played out
+    for (const c of candidates) {
+      if (rounds?.capped || runnerStop?.()) break;
+      playOut(c);
+    }
+    // Stage 0 arms W and T (measurement, ai-tree-stage0): once phase 1 (today's look-ahead) is done, more lines open and
+    // phase 2 levels them all. W: the Corp's intake at STAGE0_WIDE_K, the lines today's did not hold (a greedy prefix:
+    // it holds today's). T: one other turn ending for each first move whose line went to the reply (variantStep)
+    if (rounds && intake && stage0Opens(budget) && !rounds.capped) {
+      budget.hold = true;
+      rounds.settle();
+      budget.hold = false;
+      const before = candidates.length;
+      if (STAGE0.arm === 'W') {
+        const held = new Set(candidates.map(c => JSON.stringify(c.action)));
+        const wide = rounds.capped ? [] : ai.intake!(open, STAGE0_WIDE_K).picked.filter(c => !held.has(JSON.stringify(c.action)));
+        for (const c of wide) {
+          if (rounds.capped) break;
+          candidates = [...candidates, c];
+          playOut(c);
+        }
+      } else {
+        const firsts = toReply.map(r => ({ c: candidates[r.at], rule: scored[r.at].line }));
+        for (const { c, rule } of firsts) {
+          if (rounds.capped) break;
+          stage0Stats.variantTried++;
+          if (playOut(c, { rule, at: null, done: false })) candidates = [...candidates, c];
+        }
+      }
+      if (candidates.length > before) {
+        stage0Stats.opened += candidates.length - before;
+        stage0Stats.openedDecisions++;
+      }
     }
     const replied = rounds ? rounds.close() : [];
     const capped = !!rounds?.capped || runnerCapped;
@@ -760,7 +859,8 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     if (kept) tally('planner', 'supportEnabledTaken');
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
-    if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : slot === 'build' ? 'buildSlotWins' : slot === 'remote' ? 'remoteSlotWins' : 'supportSlotWins');
+    if (slot === 'econ') stage0Stats.econSlotWins++;
+    else if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : slot === 'build' ? 'buildSlotWins' : slot === 'remote' ? 'remoteSlotWins' : 'supportSlotWins');
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
     if (!capped) {
       memory.line = best.line;

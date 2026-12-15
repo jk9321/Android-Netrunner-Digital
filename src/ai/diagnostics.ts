@@ -44,8 +44,8 @@ export interface Diagnostics {
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; remoteSlot: number; remoteSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
-  /** Hooks, called with what the site saw. */
-  onReplySamples?: (values: number[]) => void;
+  /** Hooks, called with what the site saw. onReplySamples: one reply call's sample values and the deciding side they serve (runnerReply.ts replySampled). */
+  onReplySamples?: (values: number[], side: SideCode) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
   /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): which step took a counted Corp's main-phase decision (winNow, scoreNow, heldLater, lineStep, linePick, money, lookahead, order). */
   onDecided?: (step: string) => void;
