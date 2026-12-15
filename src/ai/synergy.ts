@@ -244,7 +244,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle', 'rootTrades', 'hqSlotDensity'],
 };
 
 /**
