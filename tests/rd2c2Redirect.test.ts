@@ -133,13 +133,13 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
   // Zone odds (hiddenPool.ts zoneAgendas): the Corp at 5 points with 3 cards in HQ, 0.77 of HQ's 2 unseen cards are
   // agendas by the count (0.38 a card, R&D 0.15, pooled 0.16), and the walk's line is HQ; the prompt is answered from it.
   // HQ's seen-not-sure card conditioned on its seen code (hiddenPool.ts zoneAgendas over hqMaybe; the Runner saw Tatu-Bola
-  // there, still there at 0.6): HQ's 2 unseen cards hold 0.41 agendas (0.20 a card, R&D 0.16; HQ really holds none), so
-  // the walk's line is R&D again and the prompt is answered from it
-  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: R&D', () => {
+  // there, still there at 0.37 with its kind-matched departures): HQ's 2 unseen cards hold 0.46 agendas (0.23 a card,
+  // R&D 0.16; HQ really holds none), still the line to HQ
+  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: HQ', () => {
     const s = JSON.parse(readFileSync(new URL('./fixtures/rd2c2/baker-2001-t12.json', import.meta.url), 'utf8')) as GameState;
     const view = runnerDecisionView(s);
     const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined))));
-    expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
+    expect(a.line).toEqual([{ kind: 'redirect', server: 'hq' }]);
     // Learned round 1 part 7 (pin-gate triage V #15): still R&D; the line's worth under the Runner's shipped round 1 table is
     // 1.32 (2.63 at round 0). Learned round 2 (triage V): still R&D, 1.33 under the round 2 table
     // Zone odds: HQ's line is worth 3.03. The damage clock's certain hits: 2.97, the Runner knows the advanced Clearinghouse
@@ -147,10 +147,10 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 1.75, still the redirect to HQ. The clock
     // on the Corp's hand chance: 1.87, still the redirect to HQ. HQ cards seen but no longer sure in the clock (hiddenPool.ts
     // hqMaybe): 1.90, still the redirect to HQ. HQ's seen-not-sure card conditioned on its code (zoneAgendas over hqMaybe):
-    // the redirect to R&D, 1.50
-    expect(a.worth).toBeCloseTo(1.4967, 3);
+    // 1.48, still the redirect to HQ
+    expect(a.worth).toBeCloseTo(1.4838, 3);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
-    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
   });
 
   // Commit 3 (red team S4): in the run, the server it breaches is breachedServer's (runs.ts: breachInstead, else the

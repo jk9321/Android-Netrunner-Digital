@@ -207,14 +207,16 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // of a bioroid LEO trashes (corpCardValue), which learned round 1 revisits. With the played cards weighing in the HQ count
   // (hiddenPool.ts PLAYED_CARDS_WEIGHT) the Runner reads 0.22 agendas in HQ's 2 unseen cards (0.47 at weight 0), so the
   // breach is priced below LEO's end with a bioroid trashed (line worth -0.59 v 0.28): the Corp's worst case for the Runner
-  // is to let the run go (as in 1), the line reaches, and the free run is declined
-  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the Corp lets the run go, and the answer is no', () => {
+  // is to let the run go (as in 1), the line reaches, and the free run is declined. With HQ's seen-not-sure cards
+  // conditioned on their seen codes (hiddenPool.ts zoneAgendas over hqMaybe) the Runner reads 0.11 agendas in those 2
+  // unseen cards (HQ really holds none), so the breach no longer pays for the second bioroid: the yes line breaks Bumi and
+  // jacks out (worth -1.09), and the free run is still declined
+  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the yes line breaks and jacks out, and the answer is no', () => {
     const f = load<Hunt>('aln859-T14-n');
     const l = yesLine(f.state);
-    expect(l.reaches).toBe(true);
-    expect(l.end?.reran).toBeUndefined();
-    expect(steps(l)).toEqual(['bypass', 'break', 'corp']);
-    expect(letGo(l)).toBe(true);
+    expect(l.reaches).toBe(false);
+    expect(l.end?.kind).toBe('out');
+    expect(steps(l)).toEqual(['break']);
     expect(answer(f)).toBe('no');
   }, 300_000);
 
