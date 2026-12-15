@@ -218,7 +218,7 @@ export class Observer {
         for (const id of agendaIds) this.hqHeld.set(id, (this.hqHeld.get(id) ?? 0) + 1);
         const hoard = [...this.hqHeld.values()].some(n => n >= 3) ? 1 : 0;
         const realRd = s.corp.rd.filter(r => typeOf(r) === 'agenda').length;
-        c.hqRows.push([...row, hq.length, hq.filter(h => typeOf(h) === 'agenda').length, realRd, hoard, s.turnNumber, pred, zone]);
+        c.hqRows.push([...row, hq.length, hq.filter(h => typeOf(h) === 'agenda').length, realRd, hoard, s.turnNumber, pred, zone, c.games]);
       }
     }
   }
