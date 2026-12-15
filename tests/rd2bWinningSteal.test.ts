@@ -73,7 +73,9 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // 8.913426399999999; archives and remote-1 unchanged). Zone odds (hiddenPool.ts zoneAgendas): HQ and R&D read by the
     // count (round 2 at the pooled odds: both 3.403728795770311); the rest unchanged
     // R-325 (no ice bump): remote-2's unseen unadvanced card behind ice reads the pool's measured share (was 8.758172837594964)
-    const beta: Record<string, number> = { hq: 11.834775399800941, rd: 2.842395459049929, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 6.67671183238656 };
+    // The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ 11.834775399800941 -> 10.1028,
+    // R&D 2.842395459049929 -> 3.1311 (the zones conserve the pool)
+    const beta: Record<string, number> = { hq: 10.102815090026509, rd: 3.1310555106790012, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 6.67671183238656 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
@@ -169,12 +171,14 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     // Learned round 1 part 7 (triage V #14): the breach is the win at the Runner's shipped point steps (x0.667): 12.5 to 8.33375.
     // Zone odds (hiddenPool.ts zoneAgendas): HQ's odds by the count are 0.735 (pooled 0.25), so the breach is 24.49 and the
     // spends are charged at 1 - 0.735. Agenda-chance owner b1 (R-318): an advanced root counts its belief (the agendas over
-    // the advanceable cards), not 1, so the count leaves HQ more agendas: 0.666 -> 0.735, the breach 22.22 -> 24.49
-    expect(r.parts?.breach).toBeCloseTo(24.486228, 6);
+    // the advanceable cards), not 1, so the count leaves HQ more agendas: 0.666 -> 0.735, the breach 22.22 -> 24.49. The
+    // played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ's odds 0.735 -> 0.703, the breach
+    // 24.49 -> 23.42
+    expect(r.parts?.breach).toBeCloseTo(23.423899, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(5, 6);
-    expect(q.win).toBeCloseTo(0.73455, 6);
+    expect(q.win).toBeCloseTo(0.702682, 6);
     expect(q.sure).toBe(false);
     expect(r.worth).toBeCloseTo(q.breach - (1 - q.win) * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
     expect(r.worth).toBeGreaterThan(0);

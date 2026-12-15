@@ -544,8 +544,9 @@ const RECORDED: Record<string, unknown> = {
   // plan.supportPickable: the support slot's line gets the top 3's extra samples (3 more reply Runners, frozen 329 -> 379); the answer is the same
   // F268 (an upgrade's slot reads its server's runs, effectValues.ts rootSlot): the same answer; 3 fewer reply Runners (instances 18 -> 15, frozen 379 -> 314)
   // No ice bump (R-325), on F268: the reply Runners' iced remote runs priced at the pool's share, 3 fewer remembers (frozen 314 -> 311, remember 182 -> 179); the same answer, the same instances
-  // R-336 (the damage clock reads the Corp's hand chance): the same answer; the reply Runners make 10 more memory reads
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":321,"byRole":{"reply.plannerOff":{"instances":15,"remember":189,"rank":75,"start":75,"played":75}}},
+  // The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): the same answer, the same instances; 4 fewer remembers (frozen 311 -> 307, remember 179 -> 175)
+  // R-336 (the damage clock reads the Corp's hand chance): the same answer; 12 more memory reads (frozen 307 -> 319, remember 175 -> 187)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":319,"byRole":{"reply.plannerOff":{"instances":15,"remember":187,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too

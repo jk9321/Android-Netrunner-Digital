@@ -49,10 +49,11 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // central agenda count leaves installed ice out, so the rig's access worth rises; the depth bar (their difference, the
     // one hosted breaker's price) and the Mayfly's own worth are unchanged. Zone odds (hiddenPool.ts zoneAgendas): both move
     // by the same -2.340 (HQ and R&D read by the count; were 55.9614473480561, 56.9174473480561); the difference holds.
-    // Re-counted run pace: both by the same +1.957 (were 53.62156093137109, 54.57756093137108)
-    expect(runnerRigValue(hangState(0))).toBe(55.578325672631436);
+    // Re-counted run pace: both by the same +1.957 (were 53.62156093137109, 54.57756093137108). The played cards weigh in
+    // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): both by the same +1.341 (were 55.578325672631436, 56.53432567263144)
+    expect(runnerRigValue(hangState(0))).toBe(56.91964286275811);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(56.53432567263144);
+    expect(runnerRigValue(hangState(1))).toBe(57.87564286275811);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)

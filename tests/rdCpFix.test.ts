@@ -50,26 +50,31 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // Learned round 1 part 7 (pin-gate triage V #21): under the Runner's shipped round 1 table the click action scores 0.43
     // (hand group x1.41), above 0 (below 0 at round 0); the pin is Hannah's run cut, and a click action the pick. Learned
     // round 2 (triage V): 0.87 under the round 2 table. Zone odds (hiddenPool.ts zoneAgendas): 0.53; re-counted run
-    // pace: 0.07
-    expect(ranked[0].score).toBeCloseTo(0.0664, 3);
+    // pace: 0.07; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 0.20
+    expect(ranked[0].score).toBeCloseTo(0.2020, 3);
     // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
     const full = rank(structuredClone(board.state));
     expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
     const top = full[0].action as { type: string; cardInstanceId?: string };
     expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
     // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0);
-    // learned round 2 (triage V): -0.04; zone odds: -0.38; re-counted run pace: -0.84
-    expect(full[0].score).toBeCloseTo(-0.8433, 3);
+    // learned round 2 (triage V): -0.04; zone odds: -0.38; re-counted run pace: -0.84; the played cards weighing in the HQ
+    // count (hiddenPool.ts PLAYED_CARDS_WEIGHT): -0.71
+    expect(full[0].score).toBeCloseTo(-0.7077, 3);
   });
 
   // Learned round 1 part 7 (pin-gate triage D #22): at 6 credits the run is no longer the pick under the Runner's shipped
   // round 1 table (it will not spend most of its money on the board's toll for Regolith's 6: payoutRisk is up, so the
-  // Corp's hosted credits are discounted more); 12 still runs. Under the re-counted run pace the run at 6 is the pick again
-  it('the twin with a breach worth something keeps the run: Regolith at 12 credits, and at 6 under the re-counted run pace', () => {
+  // Corp's hosted credits are discounted more); 12 still runs. Under the re-counted run pace the run at 6 was the pick
+  // again. With the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT) the draw edges it at 6: the
+  // draw's row rises 0.066 -> 0.202 and Hannah's run is unchanged at 0.075, so at 6 the pin is the run offered above 0
+  it('the twin with a breach worth something keeps the run: Regolith at 12 credits the pick, at 6 offered above 0', () => {
     const ranked = rank(withRegolith(12));
     expect(same(ranked[0].action, hannah), 'Regolith 12').toBe(true);
     expect(ranked[0].score).toBeGreaterThan(0);
-    expect(same(rank(withRegolith(6))[0].action, hannah), 'Regolith 6').toBe(true);
+    const at6 = rank(withRegolith(6));
+    expect(at6.find(r => same(r.action, hannah))?.score, 'Regolith 6').toBeGreaterThan(0);
+    expect(at6[0].action.type, 'Regolith 6, the draw edges the run').toBe('DRAW_CARD');
   });
 
   it('the control: a card-begun run that spends a click keeps its negative score (the cut reads spendsClick)', () => {
@@ -199,11 +204,18 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
 
   // Red team R4: the reason, not the answer. Two rezzed bioroids and no breaker: after the break and the rerun's click no
   // click is left for the other bioroid, so the yes line cannot reach HQ this turn. The answer then rests on fix (a)'s price
-  // of a bioroid LEO trashes (corpCardValue), which learned round 1 revisits
-  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the yes line does not reach', () => {
-    const l = yesLine(load<Hunt>('aln859-T14-n').state);
-    expect(l.reaches).toBe(false);
+  // of a bioroid LEO trashes (corpCardValue), which learned round 1 revisits. With the played cards weighing in the HQ count
+  // (hiddenPool.ts PLAYED_CARDS_WEIGHT) the Runner reads 0.22 agendas in HQ's 2 unseen cards (0.47 at weight 0), so the
+  // breach is priced below LEO's end with a bioroid trashed (line worth -0.59 v 0.28): the Corp's worst case for the Runner
+  // is to let the run go (as in 1), the line reaches, and the free run is declined
+  it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the Corp lets the run go, and the answer is no', () => {
+    const f = load<Hunt>('aln859-T14-n');
+    const l = yesLine(f.state);
+    expect(l.reaches).toBe(true);
     expect(l.end?.reran).toBeUndefined();
+    expect(steps(l)).toEqual(['bypass', 'break', 'corp']);
+    expect(letGo(l)).toBe(true);
+    expect(answer(f)).toBe('no');
   }, 300_000);
 
   // Red team R1: the Runner's half only, on the board the Corp's rez would make (Bumi rezzed). Whether the Corp rezzes there
