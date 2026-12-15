@@ -217,7 +217,7 @@ export const PLAYED_CARDS_WEIGHT = 0.4;
  * them, each count weighted by L(x)^PLAYED_CARDS_WEIGHT, L(x) = C(x, agendas) C(k - x, cards - agendas) / C(k, cards), the
  * odds that a random `cards`-card subset of the draw holds exactly those agendas; the plain HG weights if no count fits it.
  */
-function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }): number {
+export function drawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }): number {
   const lnC = (x: number, y: number) => {
     if (y < 0 || y > x) return -Infinity;
     let v = 0;

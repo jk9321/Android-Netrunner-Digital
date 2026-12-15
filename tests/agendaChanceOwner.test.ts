@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, anyPlacerSeen, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
 import { dealRunnerUnknowns } from '../src/ai/runnerReply';
@@ -166,5 +166,37 @@ describe('the dealt view: a playout deals each root class at its check view (b3)
     }
     // Each rate within 3.5 standard errors of the check view (about 0.04 at these odds)
     hits.forEach((h, i) => expect(Math.abs(h / N - check[i])).toBeLessThan(3.5 * Math.sqrt((check[i] * (1 - check[i])) / N)));
+  });
+});
+
+describe('the played cards weigh in the HQ count (R-333; r-d/r333/fit-report.md)', () => {
+  const lnC = (x: number, y: number) => (y < 0 || y > x ? -Infinity : Array.from({ length: y }, (_, i) => Math.log(x - i) - Math.log(i + 1)).reduce((a, b) => a + b, 0));
+  // The mean of x over HG(n, a, k) on [lo, hi], each count weighted by L(x)^beta (written out, the owner's formula)
+  const byHand = (n: number, a: number, k: number, lo: number, hi: number, shown: { cards: number; agendas: number }, beta: number) => {
+    let w = 0;
+    let s = 0;
+    for (let x = lo; x <= hi; x++) {
+      const v = Math.exp(lnC(a, x) + lnC(n - a, k - x) + beta * (lnC(x, shown.agendas) + lnC(k - x, shown.cards - shown.agendas)));
+      w += v;
+      s += v * x;
+    }
+    return s / w;
+  };
+
+  it('is the measured 0.4', () => expect(PLAYED_CARDS_WEIGHT).toBe(0.4));
+
+  it('public non-agendas pull the drawn agenda count down, at the weight (44 cards, 10 agendas, 20 drawn, 12 of 13 public cards non-agendas)', () => {
+    const shown = { cards: 13, agendas: 1 };
+    const plain = drawnAgendas(44, 10, 20, 1, 8, x => x);
+    const weighted = drawnAgendas(44, 10, 20, 1, 8, x => x, shown);
+    expect(weighted).toBeLessThan(plain);
+    expect(weighted).toBeCloseTo(byHand(44, 10, 20, 1, 8, shown, PLAYED_CARDS_WEIGHT), 9);
+    expect(plain).toBeCloseTo(byHand(44, 10, 20, 1, 8, shown, 0), 9);
+  });
+
+  it('when no count fits the public cards (L = 0 everywhere), it reads today\'s weights', () => {
+    // 15 public cards out of 12 drawn: C(k - x, 14) = 0 for every x
+    const shown = { cards: 15, agendas: 1 };
+    expect(drawnAgendas(40, 10, 12, 1, 6, x => x, shown)).toBe(drawnAgendas(40, 10, 12, 1, 6, x => x));
   });
 });
