@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, getLegalActions, type CardInstance, type GameAction, type GameState } from '../src/core';
 import { corpCandidates, placesNothing } from '../src/ai/corp/candidates';
+import { placedCounterWorth } from '../src/ai/effectValues';
 import { answerPrompt, simulate } from '../src/ai/prompts';
 import '../src/ai';
 
@@ -83,5 +84,21 @@ describe('a play that does nothing here is not offered (placesNothing)', () => {
     installEarlier(withAgenda, 'remote-1', '34120', 'root', true);
     installEarlier(withAgenda, 'remote-1', '34123', 'root');
     expect(offered(withAgenda, 'The Holo Man', 'USE_ABILITY').length).toBeGreaterThan(0);
+  });
+
+  it('counters on a card the Runner sees that cannot be advanced are worth 0; facedown they keep the bluff (placedOneWorth)', () => {
+    const s = board('apf-khusyum-101-t4c2');
+    const recall = s.corp.servers['remote-1'].root.find(c => cardDef(c).title === 'Perfect Recall')!;
+    expect(recall.isRezzed).toBe(true);
+    expect(placedCounterWorth(s, recall, 2)).toBe(0);
+    const facedown = { ...recall, isRezzed: false, runnerKnows: false };
+    expect(placedCounterWorth(s, facedown, 2)).toBeGreaterThan(0);
+  });
+
+  it('T4 with its ice gone: Seamless Launch on the rezzed Perfect Recall alone is not offered', () => {
+    const s = board('apf-khusyum-101-t4c2');
+    for (const v of Object.values(s.corp.servers)) v.ice = [];
+    expect(legal(s, 'Seamless Launch').length).toBeGreaterThan(0);
+    expect(offered(s, 'Seamless Launch')).toHaveLength(0);
   });
 });

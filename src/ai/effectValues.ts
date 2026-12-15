@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { allottedClicks, knownIncome, nextClicks } from './nextTurnMoney';
@@ -1004,7 +1004,7 @@ export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && 
 /**
  * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
  * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; plan.iceCounters); any other
- * card's one-counter worth taken a counter at a time.
+ * card's one-counter worth taken a counter at a time (0 on a card the Runner sees that cannot be advanced).
  */
 export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
@@ -1030,7 +1030,10 @@ function placedOneWorth(state: GameState, card: CardInstance): number {
   const bluff = /ambush|hostile/i.test(def.keywords ?? '') && !known ? P(K.bluffShare) * (P(K.click) + 2) : 0;
   if (known && !advancePayloadOf(card.cardCode)) return 0;
   const own = CARDS[card.cardCode]?.placedCounter;
-  return own ? own(state, card, bluff) : P(K.bluffFloor);
+  if (own) return own(state, card, bluff);
+  // A card the Runner can see (openInstalled) that cannot be advanced (rule 1.18.3) reads as no agenda: its counters bluff
+  // nothing. Ice is V25's (iceCounterStep); this path is its switch-off arm, left as it was
+  return def.type_code !== 'ice' && openInstalled(card) && !isAdvanceable(card) ? 0 : P(K.bluffFloor);
 }
 
 /** Petty Cash comes back from Archives for its 5 credits and the click back: worth its net 2 credits again, a turn later. */
