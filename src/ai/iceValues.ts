@@ -114,7 +114,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
 function protectsAt(state: GameState, ice: CardInstance, server: ServerState | null, stop: number): number {
   if (!plan().iceProtects) return 1;
   if (server) return protectsIn(state, server, ice);
-  const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop));
+  const found = scoringRemote(state, plan().assetRootOpen) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, stop));
   return Math.max(P(K.iceUnguarded), found);
 }
 
@@ -137,10 +137,11 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode): number
   if (server) return protectsIn(state, server);
   // Ice not installed (in HQ, as handValues prices it): what it would protect on the best server it could join, so
   // holding it and installing it compare like with like. A new remote holds nothing, unless the Corp has no scoring
-  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one)
+  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; under
+  // plan.assetRootOpen an iced remote holding an asset is one, board.ts scoringRemote's asset form)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
-    const found = scoringRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
+    const found = scoringRemote(state, plan().assetRootOpen) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
     return Math.max(P(K.iceUnguarded), found, ...existing);
   });
 }
