@@ -14,6 +14,7 @@ import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
+import { rootAssetKeep } from '../cardValues';
 
 
 /**
@@ -545,7 +546,10 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
-  add({ action: a, line: hold?.holds ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0), -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
+  // An install over a root asset (plan.assetRootOpen) trashes it (rule 8.5.6a): the asset's keep is a cost against the
+  // server's hold margin, so an overwrite ranks behind an open remote that holds about as well
+  const trashed = a.type === 'INSTALL_CARD' && a.targetServerId ? rootAssetKeep(state.corp.servers[a.targetServerId]?.root ?? []) : 0;
+  add({ action: a, line: hold?.holds ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
 }
 
 /**
