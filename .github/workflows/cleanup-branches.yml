@@ -32,28 +32,13 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
       # Long-lived branches that must never be deleted (space separated).
       PROTECTED: 'main beta ai-batch-results'
-      # ONE-TIME delete list (Jeff 2026-12-15, fifth list): abandoned branches with unmerged
+      # ONE-TIME delete list (empty; fifth list ran 2026-12-15): abandoned branches with unmerged
       # commits that the merged-only rule keeps forever. Format: name@sha. Runs ONLY on a
       # manual run (Actions > Cleanup merged branches > Run workflow; untick dry run for real).
       # A branch is deleted only while its tip is still exactly that sha. Each tip is tagged
       # archive/<name> first, so nothing is lost. Reasons: docs/deleted-branches.md.
       # Remove this list once the run has deleted them.
-      ONE_TIME_DELETE: >-
-        ai-corp-f201-f202-base@c1be3568563e429a06013a9e11d50873af89c617
-        ai-corp-dividends-step2@d2ed7c219677549288f9031a8e0a60cae0471357
-        ai-corp-parhelion-gaps@423bbaec5e3c445bda8d9ce3abb3c88e4727c411
-        ai-runner-r272@e68abe0a08f88ebb0276b4d402e5ea5aeda31c3f
-        corp-loss-review@93204306c247708325437b221605f9b539dae930
-        set-midnight-sun-blind-rules@8b0ea73527e8a59d82c622f2d6a28da3abf63104
-        ai-corp-f237-hq@95524bf5f09036aa9de594601160e087323ad2a8
-        ai-speed-strength@e63caaf3281cebfd13fab839268e702148740efd
-        learn-harness@f4f7900f62a7aeb779b3d5c67f9caea01b7c31bc
-        ai-corp-net-proto@3277b2e76a73fe694bc69fda6d5aedaaf4f233e0
-        ai-measure-reply1@8d3128ef7a3b16e397893e6deaafb21a1792a8c1
-        ai-corp-wide-root@c4d01b5feb83954662bfaed6565dbeb94e00aca7
-        ai-value-net-feas@cb246292b6d62f35c0aa295602b49c7f1eea5b1d
-        ai-rd-runner-alloc@040ef95d67b027eb5f4499e9c9aa7cec9845d851
-        measure-ceiling-1212@bf5397f6d7fbb87bb0e437af626ec9de7318d63a
+      ONE_TIME_DELETE: ''
     steps:
       - name: One-time delete of listed abandoned branches (archived as tags first)
         if: github.event_name == 'workflow_dispatch'

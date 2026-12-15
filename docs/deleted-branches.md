@@ -122,6 +122,7 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
+Ran 2026-12-15 (run 49575915145, from main 4c0ed9e): all 15 archived and deleted; list removed afterwards.
 Unmerged leftovers from 12-04 to 12-12: measurement arms, count scripts and parked
 prototypes. Each tip is tagged `archive/<branch>` by the workflow before the delete.
 The same day a manual merged-only run (49574721542) deleted 11 merged branches.
