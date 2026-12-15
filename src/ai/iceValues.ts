@@ -1,6 +1,6 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
-import { asRezzed, creditCost, iceCost, iceFacts, isTrap, rezzableAside } from './runs';
+import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
@@ -114,8 +114,9 @@ export const ICE_COUNTER_THRESHOLD = 3;
  * of a break cost with the server's summed break costs moved by `delta` (protects; for unrezzed ice rezBudget's share too),
  * `own` the share for the entry's own worth, `installed` false for ice in HQ (no counters go on it there).
  * - cost(k): the break cost at k counters, at most the stop (the engine's strength and the entries' counter subroutines, so
- *   counters that do nothing read 0 and Isaac Liberdade's +2 reads through the engine), plus one encounter's toll that needs
- *   a hosted counter (holdFacts.encounter.whileAdvanced: Mestnichestvo's 3 credits, priced as the subroutine loss is).
+ *   counters that do nothing read 0 and Isaac Liberdade's +2 reads through the engine). A counter spent as a toll
+ *   (holdFacts.encounter.whileAdvanced: Mestnichestvo) is not priced here: at an undiscounted toll, keeping it ties with
+ *   spending it, so the Corp would never spend it.
  * - V(n) = s cost(n) + own(n) + q(n) (V*(T) - V*(n)), V* the first two terms, T the threshold, own(n) the entry's thresholdWorth
  *   from T on (Syailendra's placements). q(n), the share of the rest of the jump the Corp can count on now, comes from the
  *   board: 0 for ice the Corp can't advance (engine isAdvanceable) or past T; else waited x max(0, 1 - price / jump), with
@@ -128,17 +129,13 @@ function counteredCost(state: GameState, ice: CardInstance, now: number, scale: 
   if (!plan().iceCounters) return scale(now, 0);
   const n = ice.advancementCounters;
   const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
-  const toll = (k: number) => {
-    const facts = k > 0 ? iceFacts(state, ice)?.encounter : undefined;
-    return facts?.whileAdvanced && facts.loses ? creditCost(state, Math.min(facts.loses, state.runner.credits)) : 0;
-  };
   const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
-  const worth = scale(now + toll(n), 0) + ownAt(n);
+  const worth = scale(now, 0) + ownAt(n);
   if (!installed || n >= at || !isAdvanceable(ice)) return worth;
   const tempo = advanceTempo(state, at - n);
   // At the threshold the server's ice costs more in all, so what this ice protects is that much less of it (protects' delta)
   const then = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, at)));
-  const top = scale(then + toll(at), then - now) + ownAt(at);
+  const top = scale(then, then - now) + ownAt(at);
   const ahead = top - worth - tempo.price;
   return ahead > 0 ? worth + tempo.waited * ahead : worth;
 }
