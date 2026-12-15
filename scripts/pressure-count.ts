@@ -27,7 +27,14 @@ let job = 0;
 for (const v of variants) for (const { file, r } of deals) for (let k = 0; k < per; k++) {
   if (job++ % shards !== shard) continue;
   const seed = r.config.seed + 7919 * (k + 1);
-  const gr = new GameRunner(createInitialGameState(deckGameSetup(seed, r.config.corpDeck, r.config.runnerDeck)), { corp: createAgent('corp', 'normal'), runner: runner(v) });
+  // Decision time per side (ms), for a paired Runner-time read between two refs on the same deals
+  const ms = { corp: 0, runner: 0 };
+  const timed = (a: Agent, side: 'corp' | 'runner'): Agent => {
+    const choose = a.chooseAction.bind(a);
+    a.chooseAction = (s: Parameters<Agent['chooseAction']>[0]) => { const t = performance.now(); try { return choose(s); } finally { ms[side] += performance.now() - t; } };
+    return a;
+  };
+  const gr = new GameRunner(createInitialGameState(deckGameSetup(seed, r.config.corpDeck, r.config.runnerDeck)), { corp: timed(createAgent('corp', 'normal'), 'corp'), runner: timed(runner(v), 'runner') });
   const obs = new PressureObserver();
   try {
     for (let steps = 0; steps < 6000 && gr.state.turnNumber <= 80; steps++) {
@@ -36,7 +43,7 @@ for (const v of variants) for (const { file, r } of deals) for (let k = 0; k < p
       obs.step(before, gr.last ?? undefined, gr.state);
     }
     obs.finish(gr.state);
-    games.push({ who: v, file, seed, finished: gr.state.winner != null, turns: obs.turns, game: obs.game });
+    games.push({ who: v, file, seed, finished: gr.state.winner != null, winner: gr.state.winner ?? null, ms, turns: obs.turns, game: obs.game });
   } catch (err) {
     console.error(`${v} ${file} ${seed}: ${String(err).slice(0, 200)}`);
   }
