@@ -142,6 +142,14 @@ export const tuning = {
      *                 asset's worth; off: the Runner reads the bare input. Central or remote stays the Corp's only.
      *                 Removed after the combined batch reads it
      */
+    /**
+     * F279 (#107: five ice on the scoring remote, HQ and R&D at one each): the ice redirect (corp/placement.ts
+     * iceRedirect) is retired; an ice install is offered at HQ, R&D and the scoring remote beside place's own
+     * destinations, out of the placementRules debt (corp/candidates.ts placedInstalls), and the planner's intake keeps the
+     * order's first ice at the scoring remote while it does not hold (plannerIntake's 'remote' slot). Temporary
+     * (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed. Off: today's redirect and remote-only offer. Corp only.
+     */
+    iceOffers: true,
     rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },
     /**
      * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
