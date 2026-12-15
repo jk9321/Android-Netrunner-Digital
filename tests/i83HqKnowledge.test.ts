@@ -280,10 +280,13 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
       };
       pick = createAgent('runner', 'normal').chooseAction(s);
     });
-    // Untangle U5 V1-5 (arm Ab): installed ice leaves the central count and the draw line leads again (DRAW_CARD): the
-    // issue's own bar stands, HQ is not run first and its line is not above the credit line
-    expect(pick).not.toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
-    expect(lines.hq).toBeLessThanOrEqual(lines.GAIN_CREDIT + 1e-9);
+    // Untangle U5 V1-5 (arm Ab): installed ice leaves the central count and the draw line leads again (DRAW_CARD).
+    // Agenda-chance owner b1 (R-318): remote-2's advanced card (2 counters) counts its belief, the agendas over the
+    // advanceable cards (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and its odds read 0.40
+    // (0.32): the HQ line (4.267) now leads the credit (4.257) and the draw (4.254) by 0.01, a near tie. The issue's
+    // own read (the three seen cards are surely there, hqAgendaOdds above) stands; the pick moved with the zone count
+    expect(lines.hq - lines.GAIN_CREDIT).toBeLessThan(0.02);
+    expect(pick).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {

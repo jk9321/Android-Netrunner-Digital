@@ -483,7 +483,7 @@ export function boardNeed(state: GameState, side: SideCode): number {
     // ai-honest-runner-view (rule 10.2.2a; valuation audit VAL-RUNNER-BOARDNEED): the Runner reads only what it can know.
     // An unrezzed ice it can't see costs the decklist's typical ice (corpIceMean; public rez-cost modifiers such as
     // Tread Lightly can't be applied to an unknown card: a known gap, docs/ai-priced-quantities.md). A remote counts by
-    // the chance it holds an agenda (the run model's owner, runs.ts remoteAgendaOdds; several hidden root cards: one
+    // the chance it holds an agenda (where the agendas are: hiddenPool.ts rootAgendaBelief; several hidden root cards: one
     // minus the product of the misses), not by a look at the facedown card.
     let need = 0;
     for (const server of servers) {
@@ -503,16 +503,15 @@ export function boardNeed(state: GameState, side: SideCode): number {
 
 type Server = GameState['corp']['servers'][string];
 /**
- * The Runner's chance that a facedown root card is an agenda: runs.ts remoteAgendaOdds (an advanced card over the pool's
- * cards that can be advanced, advancedShares). Filled by evaluate.ts as it loads (valueModel.ts reads no run owner
- * directly: runs.ts imports this file, and a direct import puts it in a load cycle, tests/loadOrder.test.ts). Unset throws.
+ * The Runner's belief that a facedown root card is an agenda: hiddenPool.ts rootAgendaBelief. Filled by evaluate.ts as it
+ * loads (hiddenPool.ts imports this file, and a direct import puts it in a load cycle, tests/loadOrder.test.ts). Unset throws.
  */
 let agendaOdds: ((state: GameState, server: Server, card: CardInstance) => number) | null = null;
-export const setRunnerAgendaOdds = (fn: (state: GameState, server: Server, card: CardInstance) => number): void => void (agendaOdds = fn);
+export const setRunnerAgendaBelief = (fn: (state: GameState, server: Server, card: CardInstance) => number): void => void (agendaOdds = fn);
 
 /** The Runner's chance that a remote holds an agenda: 1 for a public one, else from its facedown cards' odds (boardNeed). */
 function remoteAgendaChance(state: GameState, server: Server): number {
-  if (!agendaOdds) throw new Error('valueModel setRunnerAgendaOdds is not registered: src/ai/evaluate.ts has not loaded');
+  if (!agendaOdds) throw new Error('valueModel setRunnerAgendaBelief is not registered: src/ai/evaluate.ts has not loaded');
   let miss = 1;
   for (const card of server.root) {
     if (openInstalled(card)) {

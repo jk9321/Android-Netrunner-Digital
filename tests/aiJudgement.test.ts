@@ -86,7 +86,8 @@ describe('AI judgement in fixed positions', () => {
     const remote = swapped.corp.servers.remote1.root.find(c => c.instanceId === id)!;
     const inRd = swapped.corp.rd.find(c => c.instanceId === asset.instanceId)!;
     [remote.cardCode, inRd.cardCode] = [inRd.cardCode, remote.cardCode];
-    expect(evaluate(swapped, 'runner')).toBeCloseTo(evaluate(state, 'runner'));
+    // To 4 places: the leak is about 0.003 since corpBoardValue reads the check view per card (it was 0.007)
+    expect(evaluate(swapped, 'runner')).toBeCloseTo(evaluate(state, 'runner'), 4);
     // The Corp knows its own cards
     expect(evaluate(swapped, 'corp')).not.toBeCloseTo(evaluate(state, 'corp'));
   });

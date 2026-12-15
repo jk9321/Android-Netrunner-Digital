@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
-import { findInstalledCorpCard, hiddenFromRunner, runnerRootKinds } from '../core/engine/helpers';
+import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
@@ -10,11 +10,11 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaOdds, sideCreditValue, creditsLessCost } from './valueModel';
+import { RATES, cardRate, corpDecksOut, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, withPricing } from './pricing';
-import { centralShare, onePool, rootCardOdds } from './hiddenPool';
+import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { allottedClicks } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
@@ -205,7 +205,8 @@ function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left:
 /**
  * What `viewer` can expect of a facedown installed Corp card, worked out from the cards it can't place: its hidden-card
  * pool (hiddenPool.ts; the Runner's: the decklist less everything public and what the engine's marks hold
- * certain; the Corp's: its R&D). It never looks at the card itself. `agenda` is the chance it's an agenda, `agendaCost`
+ * certain; the Corp's: its R&D). It never looks at the card itself. `agenda` is the root kinds' agenda share (read by
+ * Spin Doctor's Corp branch; a Runner root card's chance is runs.ts remoteAgendaOdds or the belief), `agendaCost`
  * the typical advancement those agendas need, and `other` the average worth of the assets and upgrades it could be instead.
  */
 export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
@@ -213,9 +214,11 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
 
-// valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads the run model's agenda
-// odds for a facedown root card through this port, its trap input at the no-memory value
-setRunnerAgendaOdds((state, server, card) => remoteAgendaOdds(state, server, card));
+// valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads where the Corp's agendas
+// are (hiddenPool.ts rootAgendaBelief) for a facedown root card through this port
+setRunnerAgendaBelief((state, _server, card) => rootAgendaBelief(state, onePool(state, 'runner'), card));
+// hiddenPool.ts anyPlacerSeen reads the card table's placesOn through this port
+setPlacesOnAny(code => CARDS[code]?.placesOn === 'any');
 
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent
@@ -393,8 +396,9 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
-        // R-99: no agenda share where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1)
-        const agenda = runnerRootKinds(state, card)?.upgradeOnly ? 0 : odds.agenda;
+        // The price of checking this card (runs.ts remoteAgendaOdds, the check view: by slot, none where the root allows
+        // none, 3.6.1, 3.2.1, 3.3.1); what it is worth if an agenda or not reads the pool (hiddenCardOdds)
+        const agenda = remoteAgendaOdds(state, server, card);
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;
         continue;
       }
