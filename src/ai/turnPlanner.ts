@@ -1,6 +1,7 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
+import { type Intake, type IntakeSlot, isRunnerSlot } from './plannerIntake';
 import { evalCalls, evaluate } from './evaluate';
 import { walkWork } from './walk/traversal';
 import { RunnerMemory, runClick } from './runs';
@@ -127,10 +128,11 @@ export interface PlannerAI {
   /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen; ai-honest-runner-view). */
   known?: RunnerMemory;
   /**
-   * The Corp's candidates the planner plays out, from the order (corp/candidates.ts plannerIntake,
-   * passed in by corpAI.ts so that this file reads no Corp owner). Without it (the Runner): its ranking's first few.
+   * The candidates the planner plays out, from the order, with the slots behind K (plannerIntake.ts appendSlots): the
+   * Corp's corp/candidates.ts plannerIntake (passed in by corpAI.ts), so that this file reads no side's owner. Without it
+   * (the Runner): the ranking's first K.
    */
-  intake?(open: ScoredAction[], k: number): { picked: ScoredAction[]; slots: Map<ScoredAction, 'agenda' | 'build' | 'support' | 'remote'> };
+  intake?(open: ScoredAction[], k: number): Intake;
   /**
    * The Corp: a fresh Corp line for one playout (corp/core.ts playoutLine, passed in by
    * corpAI.ts): its own copy of the held two-turn line, the order read with it, and Q4/Q5 at each later main-phase step.
@@ -684,6 +686,15 @@ function keepNamed(state: GameState, dealt: GameState, named: Set<string>): Game
   return { ...dealt, activeRun: run, corp: { ...dealt.corp, rd }, runner: { ...dealt.runner, grip, stack } };
 }
 
+/** A slot filled (or its line picked: `won`), on its side's own counters, so the Runner's kinds never reach the Corp's. */
+function slotTally(slot: IntakeSlot, won: boolean): void {
+  if (isRunnerSlot(slot)) return tally(won ? 'runnerSlotWins' : 'runnerSlot', slot);
+  if (slot === 'agenda') return tally('planner', won ? 'agendaSlotWins' : 'agendaSlot');
+  if (slot === 'build') return tally('planner', won ? 'buildSlotWins' : 'buildSlot');
+  if (slot === 'remote') return tally('planner', won ? 'remoteSlotWins' : 'remoteSlot');
+  tally('planner', won ? 'supportSlotWins' : 'supportSlot');
+}
+
 export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[], ai: PlannerAI): GameAction | null {
   // Still on the last plan: its next step, if the rule-based AI still rates it
   const key = positionKey(state, side);
@@ -718,13 +729,14 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
   // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on (R-184); the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
-  // The Corp: the first K of the order under the two caps, with the two candidates always in
-  // K (best agenda, best build pair, the support play filed behind, the scoring remote's ice) in its last places (corp/candidates.ts plannerIntake); the Runner: its first K
-  const intake = side === 'corp' && ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
+  // The Corp: the first K of the order under the two caps, with the candidates always in K (best agenda, best build
+  // pair, the support play filed behind, the scoring remote's ice) in its last places (corp/candidates.ts plannerIntake);
+  // the Runner: its first K
+  const intake = ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
   const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
-  for (const slot of intake?.slots.values() ?? []) tally('planner', slot === 'agenda' ? 'agendaSlot' : slot === 'build' ? 'buildSlot' : slot === 'remote' ? 'remoteSlot' : 'supportSlot');
+  for (const slot of intake?.slots.values() ?? []) slotTally(slot, false);
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
   const decisionSeed = decisionSeedFor(state, side);
   const started = performance.now();
@@ -806,7 +818,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     if (kept) tally('planner', 'supportEnabledTaken');
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
-    if (slot) tally('planner', slot === 'agenda' ? 'agendaSlotWins' : slot === 'build' ? 'buildSlotWins' : slot === 'remote' ? 'remoteSlotWins' : 'supportSlotWins');
+    if (slot) slotTally(slot, true);
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
     if (!capped) {
       memory.line = best.line;

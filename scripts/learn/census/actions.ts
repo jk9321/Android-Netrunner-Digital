@@ -80,6 +80,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'oracle:hooks': PORT,
   'oracle:playedOut': 'KEY + CLEAR: by both sides\' tables in the decision (pricing.ts rolesKey) and the position; clearPlayedOut between training games (oracles are off in training)',
   'oracle:THINK': STATIC,
+  'plannerIntake:RUNNER_SLOTS': STATIC,
   'params:ENTRIES': STATIC,
   'params:made': 'NONE: the table id counter',
   'params:ids': STATIC,

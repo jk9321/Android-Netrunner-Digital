@@ -4,6 +4,7 @@ import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
+import { type Intake, appendSlots } from '../plannerIntake';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
@@ -454,9 +455,6 @@ export interface RankedCandidate extends ScoredAction {
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
-/** Which of the always-in-K slots a candidate fills. */
-export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote';
-
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the
@@ -466,7 +464,7 @@ export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote';
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
  */
-export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: RankedCandidate) => RankedCandidate | null): { picked: ScoredAction[]; slots: Map<ScoredAction, IntakeSlot> } {
+export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: RankedCandidate) => RankedCandidate | null): Intake {
   const list = open.filter(isRankedCandidate);
   const perLine = new Map<number, number>();
   const perCard = new Map<string, number>();
@@ -487,19 +485,13 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const at = picked.findIndex(c => c.action.type === 'PURGE_VIRUS');
   const swap = pass && at >= 0 ? pass(picked[at] as RankedCandidate) : null;
   if (swap) picked[at] = swap;
-  const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
   const build = list.find(c => c.line === 8);
   // plan.supportSlot: the first support play the credit test filed behind (supportPlay), which the first K never reach
   const support = plan().supportSlot ? list.find(c => c.support && !picked.includes(c)) : undefined;
   // plan.iceOffers (F279): the first ice at the scoring remote while it does not hold, which the redirect used to make the only offer
   const remote = plan().iceOffers ? list.find(c => c.scoringIce) : undefined;
-  for (const [slot, c] of [['agenda', agenda], ['build', build], ['support', support], ['remote', remote]] as const) {
-    if (!c || picked.includes(c)) continue;
-    picked.push(c);
-    slots.set(c, slot);
-  }
-  return { picked, slots };
+  return appendSlots(picked, [['agenda', agenda], ['build', build], ['support', support], ['remote', remote]]);
 }
 
 /** F136: a purge does something: an installed card holds a virus counter (rule 10.1.2, the cards cardEffects.ts

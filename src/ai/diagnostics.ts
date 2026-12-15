@@ -1,6 +1,7 @@
 import type { GameAction, GameState, SideCode } from '../core';
 import type { TwoTurnLine } from './corp/lines';
 import type { SearchRow } from './turnPlanner';
+import type { RunnerSlot } from './plannerIntake';
 import { installTop, pricing, withPricing } from './pricing';
 
 /**
@@ -41,6 +42,9 @@ export interface Diagnostics {
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
+  /** turnPlanner.ts: Runner slots behind K filled (runner/intake.ts runnerIntake, plan.runnerIntake), and their lines picked, by kind. */
+  runnerSlot: Record<RunnerSlot, number>;
+  runnerSlotWins: Record<RunnerSlot, number>;
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; remoteSlot: number; remoteSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
@@ -83,6 +87,8 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0, hqAgendaTurns: 0, hqAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
+  runnerSlot: { breaker: 0, program: 0, hardware: 0, resource: 0, event: 0 },
+  runnerSlotWins: { breaker: 0, program: 0, hardware: 0, resource: 0, event: 0 },
   planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, remoteSlot: 0, remoteSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
 });
