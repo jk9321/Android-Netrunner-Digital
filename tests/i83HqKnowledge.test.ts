@@ -261,17 +261,21 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     return s;
   };
 
-  // R-C2 Part 2a moved this pin (it read "and the Runner draws"). The draw led on its line: draw, install, then run HQ at
-  // two clicks. That HQ row spends both clicks (n = 2), and on the board's scale it now charges both (0.919 -> -0.594 on
-  // that board), so the draw line ends with credits and falls below the credit and HQ lines, which tie (24.429, as before
-  // 2a). The tie decides the pick (the credit, first in the intake), as at T11 below: the pin is the issue's own, HQ is
-  // not run first, and the HQ line is not above the credit-first line
-  it('T10 start: three of the five seen cards are surely there, HQ reads 0.06 not 0.15, and the Runner does not run HQ', () => {
+  // Issue #83's board: the Runner has seen most of HQ. The pin is the price input (the seen cards are surely there, so HQ
+  // reads below the pool's odds and the server below its blind worth), not the pick, which sits in a near tie of lines
+  // that each price change can reorder
+  it('T10 start: three of the five seen cards are surely there, HQ reads 0.06 not 0.15, and the HQ price reads the seen cards', () => {
     const s = at(182);
     expect(s.turnNumber).toBe(10);
     expect(certainInHand(s, 'corp')).toEqual([]);
     expect(sureInHand(s, 'corp', () => true)).toBe(3);
     expect(hqAgendaOdds(s, 0.15)).toBeCloseTo(0.06, 2);
+    // What I83 is for: the HQ price reads the seen cards. The same board with the Runner's HQ knowledge wiped reads
+    // HQ at the pool's 0.15 and prices the server higher (3.46 blind, 2.38 seen)
+    const blind = structuredClone(s);
+    blind.corp.knownToRunner = [];
+    expect(hqAgendaOdds(blind, 0.15)).toBeCloseTo(0.15, 2);
+    expect(serverValue(s, 'hq')).toBeLessThan(serverValue(blind, 'hq') - 0.5);
     const lines: Record<string, number> = {};
     let pick: GameAction | undefined;
     withDiagnostics(d => {
@@ -280,13 +284,11 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
       };
       pick = createAgent('runner', 'normal').chooseAction(s);
     });
-    // Untangle U5 V1-5 (arm Ab): installed ice leaves the central count and the draw line leads again (DRAW_CARD).
-    // Agenda-chance owner b1 (R-318): remote-2's advanced card (2 counters) counts its belief, the agendas over the
-    // advanceable cards (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and its odds read 0.40
-    // (0.32): the HQ line (4.267) now leads the credit (4.257) and the draw (4.254) by 0.01, a near tie. The issue's
-    // own read (the three seen cards are surely there, hqAgendaOdds above) stands; the pick moved with the zone count
-    expect(lines.hq - lines.GAIN_CREDIT).toBeLessThan(0.02);
-    expect(pick).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'hq' });
+    // The pick is a near tie of three lines, so the pin takes any of them: HQ 4.267, the credit 4.257, the draw 4.254
+    // (margins 0.010 and 0.013). Before the agenda-chance owner the draw led; now remote-2's advanced card counts its
+    // belief (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and the HQ line leads by 0.010
+    expect(lines.hq).toBeDefined();
+    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD']).toContain(pick?.type === 'INITIATE_RUN' ? pick.targetServerId : pick?.type);
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {

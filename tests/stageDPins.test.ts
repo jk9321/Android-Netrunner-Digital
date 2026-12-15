@@ -181,6 +181,8 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
       }
     }
     if (!s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069')) expect(s.corp.servers.hq.ice.length).toBeGreaterThanOrEqual(3);
+    // The move is fine only while remote-1 keeps the ice the pass count was taken through (Ansel 1.0, Diviner)
+    else expect(s.corp.servers['remote-1'].ice.map(c => c.cardCode)).toEqual(expect.arrayContaining(['30038', '30046']));
   });
 
   // Humanoid Resources under the new core (brokeCorp.test.ts; c0-rulings 15:50Z (5)): rezToUse asks for its ability to be
