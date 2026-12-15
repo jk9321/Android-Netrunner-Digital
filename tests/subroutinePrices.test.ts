@@ -8,6 +8,8 @@
  *  - Step 0's grid: the three price readers (subroutineCost, knownSubroutineCost, subroutineBlocks) on every grid cell
  *    hash per label to the base's, except the labels a pinned fault commit changes (listed below with its commit).
  *    Regenerate the fixtures on the base only: npx vite-node scripts/runner-rework/s/fixtures.ts -- write
+ *    The damage clock on the Corp's hand chance moved 19 of 104 labels' hashes (all damage, plus "Resolve 1 subroutine on a
+ *    rezzed sentry" and "Reveal the grip"); re-written that way, the fault labels kept as they were.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

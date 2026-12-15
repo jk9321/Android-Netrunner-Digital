@@ -19,7 +19,8 @@
  * Learned round 2: 49 of 58 rows move with the Runner's round 2 table, then 21 with the Corp's (the Corp's credit slide);
  * re-recorded under the shipped tables (the fault rows kept as they were). Zone odds (hiddenPool.ts zoneAgendas): 13 rows
  * move with HQ and R&D read by the count; re-recorded on the branch (the fault rows kept as they were). Re-counted run pace
- * (scripts/odds-recount.ts): 50 of 58 rows move; re-recorded the same way.
+ * (scripts/odds-recount.ts): 50 of 58 rows move; re-recorded the same way. The damage clock on the Corp's hand chance
+ * (effectValues.ts handThreatOdds): 48 of 58 rows move; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

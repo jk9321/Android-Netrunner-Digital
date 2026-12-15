@@ -265,7 +265,9 @@ describe("the golden boards (leg 1c)", () => {
   // not break, through the board's other plans). Recorded on the branch, reader by reader, with WRITE_R253=1
   // (tests/fixtures/r253/golden-readers.json); the golden file is not edited. The same overlay holds every later move
   // (WRITE_R253=1 rewrites it whole): zone odds (hiddenPool.ts zoneAgendas) moved the HQ and R&D readers on 12 boards; the
-  // re-counted run pace (scripts/odds-recount.ts) moved readers on most boards, corpRez's pick on some
+  // re-counted run pace (scripts/odds-recount.ts) moved readers on most boards, corpRez's pick on some. The damage clock on
+  // the Corp's hand chance moved rankMainActions' scores on 9 boards (one order, Chain Reaction's; no top pick) and
+  // corpRez on Audrey v2's ice it does not break (pass -> rez)
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
