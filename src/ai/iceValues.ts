@@ -169,19 +169,23 @@ export function serverStake(state: GameState, server: ServerState): number {
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
   }
   let stake = 0;
+  let asset = 0;
   for (const card of server.root) {
     const def = cardDef(card);
     if (def.type_code === 'agenda') stake += stolenAgendaCost(state, def.agenda_points ?? 1, 'swing');
     // An asset or upgrade at its listed keep worth, not its priced worth: that reads the server's ice (Manegarm
     // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop
+    else if (def.type_code === 'asset') asset += isTrap(card.cardCode) ? 0 : Math.max(0, corpKeepValue(card.cardCode));
     else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
   }
-  // The scoring remote (board.ts scoringRemote: most ice, no asset) holding no agenda, its root empty or upgrades only,
-  // is where the next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e,
-  // 3.6.2): the deck's average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring
-  // the agenda in it doesn't make its ice idle
-  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state)?.id === server.id) stake += plannedStake(state);
-  return stake;
+  // The scoring remote (board.ts scoringRemote: most ice) holding no agenda, its root empty or upgrades only, is where the
+  // next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e, 3.6.2): the deck's
+  // average agenda (HQ and R&D, as the Corp knows them), added to the upgrades' own stake. Scoring the agenda in it
+  // doesn't make its ice idle. plan.assetRootOpen: a root holding an asset can be that remote too, the agenda trashing the
+  // asset (8.5.6a), so its stake is the more of the two, never less than the remote emptied
+  const open = plan().assetRootOpen;
+  if (server.isRemote && !server.root.some(c => cardDef(c).type_code === 'agenda') && scoringRemote(state, open)?.id === server.id) return stake + Math.max(asset, plannedStake(state));
+  return stake + asset;
 }
 
 /** The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ and R&D, as the Corp knows them). */

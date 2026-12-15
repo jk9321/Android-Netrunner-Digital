@@ -36,6 +36,13 @@ export const tuning = {
      */
     hqExposure: true,
     /**
+     * A remote whose root holds an asset (no agenda) is still open to the Corp's next agenda, at that asset's worth (rule
+     * 8.5.6a: the install trashes it): the ice there keeps the scoring remote's planned stake (iceValues.ts serverStake,
+     * board.ts scoringRemote's asset form) and an agenda in HQ may be priced into it (handValues.ts playedWorth). Off: an
+     * asset closes the remote, so emptying it raised the board's worth and the Corp overwrote its own assets (F273). Corp only.
+     */
+    assetRootOpen: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -190,7 +197,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
