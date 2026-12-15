@@ -43,7 +43,7 @@ describe('B4b (a): the deal gives a root slot only a kind it can be', () => {
 describe('B4b (b): remoteAgendaOdds prices an agenda only where the root allows one', () => {
   it('0 in a central root and beside a known asset; two facedown cards in a remote share its one agenda or asset', () => {
     const s = board();
-    const odds = (server: string, i: number) => remoteAgendaOdds(s, s.corp.servers[server], s.corp.servers[server].root[i], 0);
+    const odds = (server: string, i: number) => remoteAgendaOdds(s, s.corp.servers[server], s.corp.servers[server].root[i]);
     expect(odds('archives', 0)).toBe(0);
     expect(odds('remote-1', 1)).toBe(0);
     // remote-2 has no ice (no ice bump): a card is an agenda at A / (U + 2 (A + S)) of the unseen pool, not A / (A + S + U)

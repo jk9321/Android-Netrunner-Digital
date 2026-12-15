@@ -1,5 +1,4 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, isLegalAction } from '../../core';
-import { corpLegal } from './legal';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -303,7 +302,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         if (!card) break;
         // A second copy of an active unique card trashes the first (rule 10.1.1): not offered, not even behind
         if (sameNameUniques(state, card).length) break;
-        const allowed = rezAllowed(state, card, keep, after => corpCandidates(after, corpLegal(after), opts)[0]?.action);
+        const allowed = rezAllowed(state, card, keep);
         // In the window before the turn begins a no joins the group behind; elsewhere it is not offered
         if (!allowed && state.turnStep?.kind !== 'corp_turn_start') break;
         if (allowed) play(a, 4, false);
@@ -315,14 +314,14 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
         if (!card) break;
         if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf);
         else {
-          // An advance on an asset or on ice (registry row "an advance on an unknown asset"): the board's value of the
-          // click and credit, plus what the counter is worth by its owner, which the board does not price
-          // (placedCounterWorth; ice: iceAdvanceValue); placedCounterWorth prices
-          // the next counter
+          // An advance on an asset (registry row "an advance on an unknown asset"): the board's value of the click and
+          // credit, plus what the counter is worth by its owner, which the board does not price (placedCounterWorth).
+          // On ice the board prices the counter itself (iceValues.ts counteredCost, registry row "advancement counters on
+          // ice"); plan.iceCounters off: the old extra (iceAdvanceValue)
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
           // Any advanceable ice
-          else if (typeOf(card) === 'ice') play(a, 4, true, iceAdvanceValue(state, card));
+          else if (typeOf(card) === 'ice') play(a, 4, true, plan().iceCounters ? 0 : iceAdvanceValue(state, card));
         }
         break;
       }

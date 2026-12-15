@@ -288,6 +288,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Vovô Ozetti
   '34038': {
+    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { econ: 1 }, wants: { ice: 1 }, when: ['threat'] },
     value: { keep: 2, upgrade: [2, 2] },
     // 2 credits off each ice rezzed here (and root cards at threat 4)
@@ -328,6 +329,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Adrian Seis
   '34046': {
+    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { denial: 1 }, when: ['successfulRun'] },
     value: { keep: 2, upgrade: [2.5, 2] },
     // A psi game on each successful run here: half the time the Runner only gets this card
@@ -776,6 +778,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Charlotte Caçador
   '34107': {
     synergy: { gives: { econ: 1.5, draw: 0.5 }, wants: { advance: 1 } },
+    turnIncome: { credits: (_state, card) => (card.advancementCounters > 0 ? 4 : 0), may: true }, // for a hosted counter
     value: { keep: 2, econ: 1.5, draws: 1 },
     // Each advancement counter is 4 credits and a card at the start of a turn
     corp: (_state, _code, { cost, card }) => {
@@ -787,6 +790,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34108': {
     chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
+    turnIncome: { credits: state => (state.corp.hq.length > 0 ? 2 : 0), may: true }, // its first mode, for a card from HQ
     value: { keep: 2, econ: 1.5, draws: 0.5 },
     // A card swapped for 2 credits and a fresh draw each turn
     corp: (state, _code, { cost, risk }) => {
@@ -839,6 +843,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34119': { synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] }, clicksGiven: 1 },
   // The Holo Man
   '34120': {
+    movesItself: true, // moves itself to the root of another server
     // The Holo Man: 2, or 3 with no install from HQ this turn
     placesCounters: () => 3,
     synergy: { gives: { advance: 1.5 } },
@@ -879,6 +884,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34128': { synergy: { gives: { advance: 1 }, when: ['threat'] }, placesCounters: () => 2 },
   // Isaac Liberdade
   '34129': {
+    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 0.5 }, wants: { advance: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // +2 strength on advanced ice here

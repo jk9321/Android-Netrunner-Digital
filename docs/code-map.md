@@ -59,3 +59,4 @@ goes in the shared files.
 | Next turn's money and clicks | `nextTurnMoney.ts` |
 
 Any other "how much is X worth" or "does this server hold": `docs/ai-priced-quantities.md` names its one owner.
+Odds, run chance, a steal's price, turns until, next turn's money: the registry's concept rows (C1-C7). A new function that reads a learned (`K.*`) or measured number must be named in the registry (`tests/pricerRegistry.test.ts` fails otherwise and lists the existing readers to check).

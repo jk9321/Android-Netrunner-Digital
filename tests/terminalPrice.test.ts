@@ -79,13 +79,15 @@ describe('planner lines with a sampled game end', () => {
     expect(Math.max(...values.map(v => v.value))).toBeLessThan(100);
   });
 
-  // Self-play deal 1201 T18: Draw read -476 and advance Pharos -479 (a sampled Runner win at -1000 each)
-  it('1201 T18: Draw and advance Pharos are above -100', { timeout: 30_000 }, () => {
+  // Self-play deal 1201 T18: Draw read -476 and advance Pharos -479 (a sampled Runner win at -1000 each). Advance Pharos
+  // no longer reaches the planner here: the counters on ice are priced on the board (iceValues.ts counteredCost), and
+  // remote-2's stake is already covered by Pharos at 0, so the advance buys nothing (it was the old extra's share)
+  it('1201 T18: Draw and every planned line are above -100', { timeout: 30_000 }, () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/terminal-1201-t18.json', import.meta.url), 'utf8'));
     const values = candidates(s);
     const draw = values.find(v => v.name === 'DRAW_CARD');
-    const pharos = values.find(v => v.name.includes('Pharos'));
     expect(draw?.value).toBeGreaterThan(-100);
-    expect(pharos?.value).toBeGreaterThan(-100);
+    expect(values.length).toBeGreaterThan(2);
+    for (const v of values) expect(v.value, v.name).toBeGreaterThan(-100);
   });
 });

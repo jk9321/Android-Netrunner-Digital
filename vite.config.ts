@@ -61,6 +61,8 @@ export default defineConfig({
   },
   test: {
     setupFiles: ['tests/setup.ts'],
+    // Many unit tests run whole AI decisions: 3-5 s on a CI runner, near twice that on a slow one, past vitest's 5 s default
+    testTimeout: 20_000,
   },
   server: {
     port: 3000,

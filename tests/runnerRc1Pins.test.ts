@@ -101,6 +101,9 @@ function o3Board(ice: string[], set: (s: GameState) => void): GameState {
   set(s);
   return s;
 }
+// The root's agenda known to the Runner (runnerKnows), so a pin of the walk's line through the ice prices a sure steal
+// and not the unseen card's measured agenda share (an unadvanced card behind ice reads the pool share)
+const knowRoot = (s: GameState) => void (s.corp.servers['remote-9'].root[0].runnerKnows = true);
 const into9 = (log: TurnLog) => log.runs.filter(r => r.server === 'remote-9');
 const gotIn = (log: TurnLog) => into9(log).some(r => r.successful);
 
@@ -206,6 +209,7 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
     o3Board([BRAN, BUMI], s => {
       s.runner.credits = 5;
       s.runner.stack.unshift(...s.runner.grip.splice(grip));
+      knowRoot(s);
     });
 
   it('bumiBran setup: Brân inner, Bumi 1.0 outer, no programs, grip 5, 5 credits', () => {
@@ -228,7 +232,7 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
   });
 
   it('bumiBran twin: Brân alone, the run gets in by its two run-enders', { timeout: 60_000 }, () => {
-    expect(gotIn(forcedRun(o3Board([BRAN], s => void (s.runner.credits = 5)), 'remote-9'))).toBe(true);
+    expect(gotIn(forcedRun(o3Board([BRAN], s => { s.runner.credits = 5; knowRoot(s); }), 'remote-9'))).toBe(true);
   });
 });
 
@@ -349,8 +353,10 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
     expect(at!.runner.grip.length).toBe(2);
     expect(at!.runner.rig.hardware.some(c => c.cardCode === '34022' && c.tokens.power === 3)).toBe(true);
   });
+  // The root's Spin Doctor advanced once, so the breach is priced as an advanced card (1 - trap odds) and not the measured
+  // share of an unadvanced card behind ice, which alone makes the run not worth 3 damage; the pin is the prevention read
   it('Semak-samun with AirbladeX at grip 2 guard: the Runner takes the damage (it continues)', { timeout: 60_000 }, () => {
-    const { at, runner } = toSemak(airbladeX);
+    const { at, runner } = toSemak(s => { airbladeX(s); s.corp.servers['remote-2'].root[0].advancementCounters = 1; });
     expect(runnerAnswer(at!, runner.memory)).toBe('damage');
   });
   // R-143's red test (the Runner rework ruling, 2026-11-29 23:01Z): the price reader 3's run term (inRun.ts rest, M1)

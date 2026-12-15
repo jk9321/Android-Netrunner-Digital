@@ -316,6 +316,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Wall to Wall: as the Corp's turn begins, a card, a credit or an advancement counter on ice (all 3 with no other rezzed asset)
   '26122': {
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 } },
+    turnIncome: { credits: 1, may: true }, // one of its modes, the Corp's pick
     value: { keep: 2 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1.5, risk) - cost) }),
   },

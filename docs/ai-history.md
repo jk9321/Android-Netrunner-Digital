@@ -209,6 +209,12 @@ keeps what the code does and why; the full old text is also in git history. The 
 deleted code or a switch that no longer exists) are not kept here; the lane 2 hand-off lists them.
 tests/codeHealth.test.ts ('keeps run ids and dated rulings out of src/ai comments') stops new run ids and dated rulings.
 
+## K.iceBumpCap, K.iceBumpMax, K.iceBumpPerIce
+
+Deleted 2026-12-15 (R-325 fix A): the odds re-count measured that ice in front of an unadvanced remote card adds nothing to its agenda share (ideas/odds-recount/report.md section 1), so remoteAgendaOdds reads the pool's share. Was: `iceBump = min(cap 0.9, base + (1 - base) x min(max 0.45, perIce 0.15 x ice))` (runs.ts), learned rows 218-220, round-0 values 0.9 / 0.45 / 0.15.
+
+Reason as written: trap/agenda odds' flat part over ice (D1): how much more the Corp guards agendas; not a count of the pool. Kept below 1 (cap 0.9 >= 0.45 + base).
+
 ## src/ai/board.ts
 
 ```text

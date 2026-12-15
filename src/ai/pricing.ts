@@ -95,8 +95,6 @@ export interface Pricing {
   readonly planning: boolean;
   /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
   readonly decisionSeed: number | null;
-  /** Assets whose rez-to-use look-ahead is running (corp/rez.ts rezToUse): no nested rez-to-use inside. */
-  readonly rezzingToUse: ReadonlySet<string>;
   /** A breaker is priced by the rig it joins (handValues.ts playedWorth): breakers inside take the rule-based worth. */
   readonly pricingBreaker: boolean;
   /** plan.oracle.safestRemote (oracle.ts): the Runner's next turn is being played out for the oracle: no oracle inside. */
@@ -132,7 +130,6 @@ function sealed<S extends ReadonlySet<string> | null>(set: S): S {
   return Object.freeze(set);
 }
 function checked(f: Pricing): Pricing {
-  sealed(f.rezzingToUse);
   sealed(f.known.corp);
   sealed(f.known.runner);
   Object.freeze(f.known);
@@ -203,7 +200,6 @@ let current: Pricing = {
   countingHold: false,
   planning: false,
   decisionSeed: null,
-  rezzingToUse: sealed(new Set()),
   pricingBreaker: false,
   oracleRunning: false,
   diagnostics: null,
@@ -409,7 +405,7 @@ export const actingSide = (): SideCode | null => current.side;
  *            never read
  *   context  the fields a value can read that `pricing` leaves out, for the value maps keyed by the position itself (F3:
  *            handValues.ts drawWorth and clickWorth): frozen, both sides' known hands, the anchor (its root by
- *            valueModel positionSerial, the anchor's serial), the decision seed and rezzingToUse
+ *            valueModel positionSerial, the anchor's serial), the decision seed
  * tests/valueB1Keys.test.ts pins that a frame differing in any field has other keys, or the field is on its not-read list.
  */
 export interface FrameKeys {
@@ -446,6 +442,6 @@ function buildKeys(c: Pricing): FrameKeys {
   const a = c.anchor;
   if (a?.root && a.serial === undefined) throw new Error('an anchor with a root is made by handValues.ts anchorAt (its serial)');
   const root = a?.root ? `o${a.serial}` : '';
-  const context = `${c.frozen ? 'f' : ''}|${hand(c.known.corp)}|${hand(c.known.runner)}|${a ? `${a.id}:${a.credits}:${a.side ?? ''}:${root}` : ''}|${c.decisionSeed ?? ''}|${[...c.rezzingToUse].join(',')}`;
+  const context = `${c.frozen ? 'f' : ''}|${hand(c.known.corp)}|${hand(c.known.runner)}|${a ? `${a.id}:${a.credits}:${a.side ?? ''}:${root}` : ''}|${c.decisionSeed ?? ''}`;
   return { pricing: pricingKey, deck: `${head}:`, context };
 }

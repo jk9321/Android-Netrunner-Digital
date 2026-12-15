@@ -31,6 +31,18 @@ export const tuning = {
      */
     iceProtects: true,
     /**
+     * The Corp prices the agendas it holds in HQ by the Runner's next turn's runs there (evaluate.ts hqAgendasExposure).
+     * Corp only. Remove after the combined support-build batch reads it.
+     */
+    hqExposure: true,
+    /**
+     * The Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
+     * of the counters to the ice's threshold), which ADVANCE, every placement answer and the planner's leaf read. Off: the
+     * old per-reader prices (ADVANCE's iceAdvanceValue extra, PT Untaian's ice by card code). Corp only. Remove after the
+     * combined support-build batch reads it, with the off path's iceAdvanceValue and iceAdvanceWorth.
+     */
+    iceCounters: true,
+    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
@@ -92,6 +104,29 @@ export const tuning = {
      * combined batch. Off: advances only. Corp only.
      */
     linePlacers: true,
+    /**
+     * Support build 2 (assets and upgrades used on board), one switch per part, each the base switch of the build's count
+     * and keep (RULE-NUMBERS-SWITCHES: temporary; removed once the combined batch reads, kept on, or the part is dropped).
+     * Off: today's play for that part. Corp only, but runnerPlace.
+     *   assetRisk     an installed asset behind ice is priced at the iced trash risk in the Corp's view (evaluate.ts
+     *                 rootPlace, effectValues.ts rezzedWorth), and the iced risk never above the bare one (cardProfiles.ts
+     *                 assetRisk: every iced reader, the Runner's too)
+     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
+     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess)
+     *   upgradeJoins  an upgrade bound for a new remote joins the agendas' remote, and a paid build pair's ice goes in front
+     *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
+     *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);
+     *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
+     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed for the counters
+     *                 it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not its flat keep
+     *   coverWorth    the asset line (corpDebts.assetCover: ice from HQ in front first) covers an asset with no money
+     *                 profile too when it is worth more behind ice and worth its rez there (corp/placement.ts coverPays)
+     *   runnerPlace   the Runner's reads of a root card (its leaf, Chain Reaction, trash-or-leave `left`) take the ice in
+     *                 front of its server as the Corp's view does (evaluate.ts rootPlace), so both sides agree on an iced
+     *                 asset's worth; off: the Runner reads the bare input. Central or remote stays the Corp's only.
+     *                 Removed after the combined batch reads it
+     */
+    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },
     /**
      * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
      * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
@@ -162,7 +197,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'iceCounters', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
