@@ -53,8 +53,14 @@ const started = Date.now();
 mkdirSync(OUT_DIR, { recursive: true });
 const file = join(OUT_DIR, `teacher-${shard}.jsonl.gz`);
 
-let rows: unknown[] = [];
+let rows: Record<string, unknown>[] = [];
+// The pipeline step that took the outer decision's click (corp/core.ts tookClick: lookahead, money, lineStep, scoreNow...):
+// the last onDecided before chooseAction returns (the playouts' own fire earlier, inside the look-ahead)
+let lastStep: string | null = null;
 const sink = installDiagnostics();
+sink.onDecided = step => {
+  lastStep = step;
+};
 sink.onTeacherDecision = (row: TeacherDecision) => {
   rows.push({
     kind: 'decision',
@@ -101,8 +107,14 @@ for (const d of mine) {
       if (typeof v !== 'function') return v;
       return (...args: unknown[]) => {
         const t = performance.now();
+        const before = rows.length;
+        lastStep = null;
         try {
-          return (v as (...a: unknown[]) => unknown).apply(target, args);
+          const out = (v as (...a: unknown[]) => unknown).apply(target, args);
+          // The move the Corp played and the step that chose it, on the ask's last logged decision: a pipeline step outside
+          // the look-ahead (money step M1, a held line's step, scoreNow, tagFirst) can play other than the planner's pick
+          if (prop === 'chooseAction' && rows.length > before) Object.assign(rows[rows.length - 1], { played: out ?? null, by: lastStep });
+          return out;
         } finally {
           corpMs += performance.now() - t;
         }

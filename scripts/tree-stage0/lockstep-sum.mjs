@@ -85,6 +85,7 @@ for (const a of arms) {
   if (t('raceAsks')) {
     const ref = deals.find(d => d.ref)?.ref;
     console.log(`  raced lines (fifth field 'race'): ${t('raceAsks')} Corp asks with a deep look-ahead, ${f2(t('raceLines') / t('raceAsks'))} pickable lines each, ${f1(t('raceLineSamples') / Math.max(1, t('raceLines')))} teacher samples a pickable line; own pick among them ${pct(t('raceSelf') / t('raceAsks'))} (should be 100%)${ref ? `; ${ref}'s pick among them ${pct(t('raceHolds') / t('raceAsks'))}` : ''}`);
+    console.log(`    by the planners' own picks (a pipeline step after the look-ahead can overrule a pick): own planner pick among them ${pct(t('racePlannerSelf') / t('raceAsks'))} (should be 100%)${t('raceRefAsks') ? `; ${ref}'s planner pick among them ${pct(t('raceHoldsPlanner') / t('raceRefAsks'))} of ${t('raceRefAsks')} asks where both looked ahead` : ''}`);
   }
   if (t('logged')) console.log(`  teacher logger: ${t('logged')} decisions logged, ${f2(t('logLines') / t('logged'))} lines each (negatives included); negatives' own ms ${f1(t('negMs') / 1000 / deals.length)} s a game`);
   if (s0('raceDecisions')) console.log(`  arm R: ${s0('raceDecisions')} decisions, round 0 finished on ${pc('raceRound0', 'raceDecisions')}; samples on the raced lines after round 0 ${s0('raceTopSamples')} (${f2(s0('raceTopSamples') / Math.max(1, s0('raceRound0')))} a decision that raced)`);

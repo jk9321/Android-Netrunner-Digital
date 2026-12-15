@@ -87,6 +87,10 @@ const newTally = () => ({
   // 'race' arms: Corp chooseAction asks that ran a deep look-ahead (raceAsks); of them, the arm's own pick among its raced
   // lines (raceSelf, a check of the comparison), REF's pick among them (raceHolds); raced lines and their teacher samples
   raceAsks: 0, raceSelf: 0, raceHolds: 0, raceLines: 0, raceLineSamples: 0,
+  // ...and by the planners' own picks (the record's picked line), which a pipeline step after the look-ahead can overrule
+  // (corp/core.ts: money step M1, a held line's step, scoreNow): the arm's (racePlannerSelf, should be 100%) and, when
+  // REF is a 'race' arm too, REF's planner pick among this arm's raced lines (raceRefAsks, raceHoldsPlanner)
+  racePlannerSelf: 0, raceRefAsks: 0, raceHoldsPlanner: 0,
   s0: { decisions: 0, measured: 0, w0: 0, phase2: 0, reached: 0, phase1Capped: 0, opened: 0, openedDecisions: 0, variantTried: 0, openedPickable: 0, variantInstall: 0, variantCredit: 0, variantDraw: 0, variantAdvance: 0, variantOperation: 0, variantOther: 0, deepSamples: 0, deepMoved: 0, deepMoveEnded: 0, deepNaked2: 0, deepNaked2Run: 0, deepNaked2Penalised: 0, deepCorpScored: 0, deepHeld: 0, deepHeldDone: 0, deepMaxSteps: 0, armFallback: 0, oRunnerDecisions: 0, econSlot: 0, econSlotWins: 0, raceDecisions: 0, raceRound0: 0, raceTopSamples: 0 },
 });
 type Tally = ReturnType<typeof newTally>;
@@ -111,7 +115,7 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
     Object.assign(rr.STAGE0, stage0);
   }
   if (planOff) (await m('ai/synergy')).applyPlanOff(planOff);
-  const tree = { name, ai, po, core, decks, pool, race, lastTop: null as Set<string> | null, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
+  const tree = { name, ai, po, core, decks, pool, race, lastTop: null as Set<string> | null, lastPicked: '', records: 0, tally: newTally(), s0Before: { ...(rr.stage0Stats ?? {}) }, replyBefore: 0, clear: () => {}, close: () => {} };
   const sink = diag.installDiagnostics();
   sink.onWork = (work: number, capped: boolean, side: Side, ms: number) => {
     if (side !== 'corp') return;
@@ -143,6 +147,8 @@ async function load(name: string, sha: string | null, stage0?: { mult: number; a
       if (!row.deep) return;
       const raced = row.lines.filter((l: any) => !l.negative && l.pickable);
       tree.lastTop = new Set(raced.map((l: any) => JSON.stringify(l.first)));
+      tree.lastPicked = JSON.stringify(row.lines.find((l: any) => l.picked)?.first ?? null);
+      tree.records++;
       tree.tally.raceLines += raced.length;
       tree.tally.raceLineSamples += raced.reduce((n: number, l: any) => n + (l.teacher?.n ?? 0), 0);
     };
@@ -221,7 +227,10 @@ function play(base: Tree, arms: Tree[], d: Deal) {
           return mine;
         }
         const fields = snapshot(agent);
-        for (const t of arms) t.lastTop = null;
+        for (const t of arms) {
+          t.lastTop = null;
+          t.records = 0;
+        }
         const shadows = () => arms.map(t => askOn(t, side, m, copyFields(fields, t.ai.createAgent(side, 'normal')), [s, ...rest]));
         const first = asks++ % 2 ? shadows() : null;
         const t0 = performance.now();
@@ -235,7 +244,14 @@ function play(base: Tree, arms: Tree[], d: Deal) {
           if (!t.race || !t.lastTop || side !== 'corp' || m !== 'chooseAction') return;
           t.tally.raceAsks++;
           if (t.lastTop.has(picks[i])) t.tally.raceSelf++;
+          else if (movedList.length < KEEP) movedList.push({ arm: `${t.name}:ownPickNotRaced`, step, T: s.turnNumber, side, m, base: `records ${t.records}; planner picked ${t.lastPicked}; raced ${[...t.lastTop].join(' | ')}`.slice(0, 600), arm_: picks[i].slice(0, 200) });
           if (refAt >= 0 && t.lastTop.has(picks[refAt])) t.tally.raceHolds++;
+          if (t.lastTop.has(t.lastPicked)) t.tally.racePlannerSelf++;
+          const ref = refAt >= 0 ? arms[refAt] : null;
+          if (ref && ref !== t && ref.race && ref.lastTop) {
+            t.tally.raceRefAsks++;
+            if (t.lastTop.has(ref.lastPicked)) t.tally.raceHoldsPlanner++;
+          }
         });
         picks.forEach((p, i) => {
           if (p === mineKey) return;
