@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, hqMaybe, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
@@ -1603,7 +1603,8 @@ function trapCost(state: GameState, code: string, advancements: number, zone: Ac
  * in a central, still counts in that pool, at 0). Deck-aware (as the remote root's trap share). `known`: a card the Runner knows is there (an R&D mark, a sure HQ trap), at
  * its own cost, as a remembered remote trap is. `hq`: one random HQ access, the sure traps at their share of the hand and the
  * rest at the unseen price, as hqAgendaOdds counts agendas (hqKnown; the sure traps are inside its sure non-agendas, so
- * they are not counted twice). Named approximations: under a breach a trap already accessed is
+ * they are not counted twice); a seen-not-sure card at its own cost times its chance to be there (hqMaybe), the rest
+ * fresh, and `unseen` spreads the pool's traps less those chances over the pool's cards less them. Named approximations: under a breach a trap already accessed is
  * still in the sure part, priced on the whole hand; an R&D share whose card may have left is priced by its mark and is
  * also in the pool; each access is priced on the same Corp credits and grip, so a second Byte! is charged as if the
  * Corp could pay 4 again and as if the first had not cut the grip.
@@ -1622,11 +1623,14 @@ function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, purse?:
     return c;
   };
   const { unseen: count } = agendaOdds(state);
-  const unseen = count > 0 ? unseenTraps(state).traps.reduce((n, c) => n + known(c), 0) / count : 0;
+  // A seen-not-sure HQ card (hqMaybe) is in HQ at its chance to be there, at its own cost; the unseen price spreads only
+  // the rest of the pool's traps over the rest of its cards
+  const maybe = hqMaybe(state).entries.reduce((n, e) => ({ cost: n.cost + e.p * known(e.code), there: n.there + e.p }), { cost: 0, there: 0 });
+  const unseen = count - maybe.there > 0 ? Math.max(0, unseenTraps(state).traps.reduce((n, c) => n + known(c), 0) - maybe.cost) / (count - maybe.there) : 0;
   const hq = (): number => {
     const { size, unseen: rest } = hqKnown(state);
     if (size === 0) return 0;
-    return (sureHqTraps(state).reduce((n, c) => n + known(c), 0) + rest * unseen) / size;
+    return (sureHqTraps(state).reduce((n, c) => n + known(c), 0) + maybe.cost + (rest - maybe.there) * unseen) / size;
   };
   return { unseen, known, hq };
 }

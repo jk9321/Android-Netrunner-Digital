@@ -219,7 +219,9 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
  * (A less the pool's and the seen cards' agendas: scored, stolen, faceup in Archives, known facedown, removed),
  * at most those plus the hidden places out of R&D that can hold one (HQ's unseen cards, facedown roots that need not be an
  * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
- * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). The cards the Corp made public
+ * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3); a card it saw in HQ but is no longer
+ * sure of does so at its chance to still be there (hqMaybe's subsets, each read as if its cards were sure, the other
+ * unseen HQ cards fresh), not as a fresh card. The cards the Corp made public
  * itself (played, installed, scored) were chosen, not sampled: they count at PLAYED_CARDS_WEIGHT of a random sample's
  * evidence (drawnAgendas' `shown`), since the Corp plays its ice and operations and can hold its agendas.
  * The hidden agendas out of R&D go to the facedown roots at their belief (rootAgendaBelief) and to facedown
@@ -253,8 +255,27 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
   // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
   const drawn = all - corp.rd.length - sure.length;
-  const shown = { cards: drawn - hqUnseen - roots.length - archives, agendas: known };
-  const hq = drawnAgendas(deckLeft, agendasLeft, drawn, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)), shown);
+  const shown = { cards: drawn - (corp.hq.length - sure.length) - roots.length - archives, agendas: known };
+  // The seen-not-sure HQ cards (hqMaybe), mixed over which of them are still there: those there condition as the sure
+  // ones do (out of the deck and the draw, each an agenda or not by its seen code), the rest of hqMaybe's room is fresh.
+  // HQ's count is its agendas in all (the sure by code, the subset's, the fresh cards') less those hqKnown already holds sure
+  const maybe = hqMaybe(state);
+  const sureAgendas = sure.filter(isAgenda).length;
+  const byCount = new Map<string, number>();
+  let inHq = 0;
+  for (const { there, w } of maybe.masks) {
+    const n = there.length;
+    const a = there.filter(i => isAgenda(maybe.entries[i].code)).length;
+    const key = `${n}:${a}`;
+    let v = byCount.get(key);
+    if (v === undefined) {
+      const fresh = maybe.room - n;
+      v = sureAgendas + a + drawnAgendas(deckLeft - n, agendasLeft - a, drawn - n, known, known + fresh + roots.length + archives, x => Math.min(fresh, Math.max(0, x - known - inRoots - inArchives)), shown);
+      byCount.set(key, v);
+    }
+    inHq += w * v;
+  }
+  const hq = Math.max(0, inHq - hqKnown(state).agendas);
   return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
 }
 

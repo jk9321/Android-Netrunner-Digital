@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, Prompt, activePrompt, cardDef, createCardInstance } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
+import { hqMaybe } from '../src/ai/hiddenPool';
 import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { extraAccessWorth, serverValue } from '../src/ai/runs';
@@ -113,6 +114,25 @@ describe('R-181: HQ and R&D priced with the traps in them (CP2 hunt finding 1)',
     const noneSeen = huntBoard({ bytes: 0 });
     revealInHand(noneSeen, 'corp', [noneSeen.corp.hq[0]]);
     expect(value(seen, 'hq')).toBeLessThan(value(noneSeen, 'hq'));
+  });
+
+  // R-341: a card the Runner saw in HQ but is no longer sure of (one card left HQ unseen since) is priced at its own cost
+  // times its chance to still be there (hiddenPool.ts hqMaybe), not as a fresh card at the pool's trap share
+  it('Byte! seen in HQ but no longer sure: HQ below the same board with a non-trap seen, above Byte! seen and sure', () => {
+    const maybe = (code: string) => {
+      const s = huntBoard({ bytes: 0 });
+      s.corp.hq[0] = { ...s.corp.hq[0], cardCode: code };
+      revealInHand(s, 'corp', [s.corp.hq[0]]);
+      const corp = s.corp as unknown as { knownToRunner: { id: string; lost?: Record<string, number> }[] };
+      corp.knownToRunner = corp.knownToRunner.map(e => (e.id === s.corp.hq[0].instanceId ? { ...e, lost: { any: 1 } } : e));
+      return s;
+    };
+    const sure = huntBoard({ bytes: 0 });
+    sure.corp.hq[0] = { ...sure.corp.hq[0], cardCode: BYTE };
+    revealInHand(sure, 'corp', [sure.corp.hq[0]]);
+    expect(asSide('runner', () => hqMaybe(maybe(BYTE)).entries)).toEqual([{ code: BYTE, p: 6 / 7 }]);
+    expect(value(maybe(BYTE), 'hq')).toBeLessThan(value(maybe(NOT_TRAP), 'hq'));
+    expect(value(maybe(BYTE), 'hq')).toBeGreaterThan(value(sure, 'hq'));
   });
 
   it('Urtica Cipher in R&D prices nothing there ("while it is installed")', () => {
