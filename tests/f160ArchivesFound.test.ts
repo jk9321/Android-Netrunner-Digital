@@ -18,7 +18,7 @@ import { stolenAgendaCost } from '../src/ai/valueModel';
  * line that shuffles it back out in the same turn (Spin Doctor) leaves none there and carries no loss.
  * Boards: core-glyph-of-warding v Zahya 101 T15 (Orbital Superiority behind 3 ice, Runner on 6, Phat Gioan Baotixita in HQ,
  * no rescue); std-flower-in-a-hurricane v ESA 404 T6, 1 click (Spin Doctor over Send a Message, then its rez and shuffle;
- * under plan.tollStops the Corp advances Send a Message there instead, with this switch on or off).
+ * under plan.tollStops the Corp now advances Send a Message there, this switch on or off).
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const sw = <T>(on: boolean, f: () => T): T => withPricing({ plan: { ...plan(), archivesFound: on } }, f);
@@ -44,7 +44,9 @@ describe('F160: an agenda in Archives is found (plan.archivesFound)', () => {
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId === 'remote-4').toBe(false);
   });
 
-  it('flower 404 T6: the switch leaves the Corp\'s pick as it is (Spin Doctor\'s overwrite stays on offer)', { timeout: 240_000 }, () => {
+  // F160-neutral, not a claim the pick is right: under plan.tollStops both arms advance Send a Message into remote-1, where
+  // the Runner (4 clicks, 8 credits next turn) pays both Manegarm tolls (a run click, 2 clicks, 5 credits); F270's to fix
+  it('flower 404 T6: the switch does not change the Corp\'s pick', { timeout: 240_000 }, () => {
     const s = read('f160-flower-404-t6c1.json');
     const pick = (on: boolean) => sw(on, () => createAgent('corp', 'normal').chooseAction(structuredClone(s)));
     expect(pick(true)).toEqual(pick(false));
