@@ -216,8 +216,14 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const keep = rezMoney(state).keep;
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
-  /** An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under plan.corpDebts.placementRules. */
-  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => ['agenda', 'asset'].includes(typeOf(c) ?? ''));
+  /**
+   * An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under
+   * plan.corpDebts.placementRules. Over an asset it is offered under plan.assetRootOpen, which prices that remote as open
+   * to the next agenda at the asset's worth (iceValues.ts serverStake, handValues.ts playedWorth): the order offers what
+   * the board counts on, and the look-ahead prices the trade.
+   */
+  const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
+  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => closed.includes(typeOf(c) ?? ''));
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
