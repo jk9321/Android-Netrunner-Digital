@@ -54,7 +54,7 @@ export function onePool(state: GameState, viewer: SideCode): HiddenPool {
 
 /**
  * The HQ cards the Runner surely knows are there, by code: the agendas and the rest, each class by its sure count
- * (sureInHand, I83), as runs.ts hqKnown counts them. Known approximation (step 0's note 2, kept): the count is by class,
+ * (sureInHand, I83), as hqKnown below counts them. Known approximation (step 0's note 2, kept): the count is by class,
  * so the code taken out can be a copy that left; it only removes a code present in a hidden zone, so it never adds a card.
  */
 export function sureHqCodes(state: GameState): string[] {
@@ -62,6 +62,19 @@ export function sureHqCodes(state: GameState): string[] {
   const agendas = seen.filter(isAgenda).slice(0, sureInHand(state, 'corp', isAgenda));
   const rest = seen.filter(c => !isAgenda(c)).slice(0, sureInHand(state, 'corp', c => !isAgenda(c)));
   return [...agendas, ...rest];
+}
+
+/**
+ * HQ's size and the HQ cards the Runner surely knows are there (sureInHand, I83; 10.2.2b, 1.12.3): the agendas, all of
+ * them (agendas and the rest, at most HQ's size), and the cards it can't place (`unseen`). The one count of HQ's split
+ * into sure and unseen cards: runs.ts's HQ access prices (hqAgendaOdds, hqAgendaWorth, the breach's win chance, the
+ * trap price) and zoneAgendas read it.
+ */
+export function hqKnown(state: GameState): { size: number; agendas: number; known: number; unseen: number } {
+  const size = state.corp.hq.length;
+  const agendas = sureInHand(state, 'corp', isAgenda);
+  const known = Math.min(size, agendas + sureInHand(state, 'corp', c => !isAgenda(c)));
+  return { size, agendas, known, unseen: size - known };
 }
 
 function build(state: GameState, viewer: SideCode): HiddenPool {
@@ -174,7 +187,7 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
   const deckLeft = all - sure.length - marks.length;
   const agendasLeft = agendas - seenAgendas;
   const known = Math.max(0, agendasLeft - hidden);
-  const hqUnseen = Math.max(0, corp.hq.length - sure.length);
+  const hqUnseen = hqKnown(state).unseen;
   const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
   const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
   const inRoots = roots.reduce((n, c) => n + (c.advancementCounters > 0 ? 1 : rootAgendaBelief(state, p, c)), 0);

@@ -428,6 +428,14 @@ export interface CardAI {
    * turnStart (La Costa Grid): 1 on a card in its own root as the Corp's turn begins, read by corp/lines.ts
    * turnStartPlaced for a two-turn line (placedBeforeAccess skips it). */
   placesAdvancement?: { when: 'firstSuccessfulRun' } | { when: 'encounter'; credits: number } | { when: 'turnStart' };
+  /**
+   * Where this card's advancement counters can land (rules 1.18.2, 1.18.3): 'advanceable', only on a card that can be
+   * advanced ("a card you can advance"); 'any', on any installed card (Seamless Launch, Mitosis, La Costa Grid's root,
+   * Akhet's subroutine), so a facedown card with counters need not be an agenda or an advanceable card; 'ice', on ice only.
+   * On every Corp card that places advancement counters (tests/cardMarks.test.ts lists the pool's marks); read by the
+   * Runner's belief of what an advanced facedown card is.
+   */
+  placesOn?: 'advanceable' | 'any' | 'ice';
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), the most it can give where
    * conditional (Wage Workers), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
    * action phase can spend (Otto Campaign's come as the turn begins; Luminal Transubstantiation's can't score). */
