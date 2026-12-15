@@ -2,7 +2,7 @@ import { CardInstance, GameState } from '../core';
 import { breakerScript, iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
 import { runnerInstallCost } from '../core/engine/actions/install';
 import type { IceSubtype } from '../core/scripts/types';
-import { runnerHidden } from './hiddenPool';
+import { noneFound, runnerHidden } from './hiddenPool';
 import { nextTurnClicks, runnerEarnings } from './nextTurnMoney';
 
 /**
@@ -56,9 +56,3 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
   return Math.min(1, Math.max(0, chance));
 }
 
-/** The chance the first `k` cards of a random order of `n` hold none of `marked` given ones (hypergeometric). */
-function noneFound(n: number, marked: number, k: number): number {
-  let p = 1;
-  for (let i = 0; i < k && p > 0; i++) p *= Math.max(0, n - marked - i) / (n - i);
-  return p;
-}

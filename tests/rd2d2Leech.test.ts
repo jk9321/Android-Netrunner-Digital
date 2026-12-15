@@ -154,6 +154,9 @@ describe('R-D 2d-2: the walk spends the counters where they pay', () => {
     const s0 = board1011();
     const carmen = s0.runner.rig.programs.find(c => c.cardCode === CARMEN)!;
     s0.runner.rig.programs = s0.runner.rig.programs.map(c => (c === carmen ? { ...c, cardCode: MAYFLY } : c));
+    // One card in the grip, so Karunā's 2 net damage flatlines (rule 10.4.4) and the line must break. With the recorded grip
+    // of 3, taking the 2 damage and jacking out now prices above the 3-credit break into a 1-card R&D access
+    s0.runner.grip = s0.runner.grip.slice(0, 1);
     const g = new GameRunner(s0, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 40 && g.state.activeRun?.encounter; i++) g.step();
     const log = g.state.log.slice(s0.log.length).map(l => l.message);

@@ -21,7 +21,8 @@
  * move with HQ and R&D read by the count; re-recorded on the branch (the fault rows kept as they were). Re-counted run pace
  * (scripts/odds-recount.ts): 50 of 58 rows move; re-recorded the same way. The played cards weighing in the HQ count
  * (hiddenPool.ts PLAYED_CARDS_WEIGHT): 48 of 58 rows move (the access each ice guards is worth what the zones now read);
- * re-recorded the same way.
+ * re-recorded the same way. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 48 of 58
+ * rows move; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

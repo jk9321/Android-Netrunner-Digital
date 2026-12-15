@@ -118,7 +118,7 @@ export const poolAgendas = (p: HiddenPool): string[] => p.codes.filter(isAgenda)
  * pool's ice share left over: `factor` = (iceIn - hiddenIce) / iceIn (0 with no ice code, or fewer than are hidden: a
  * sure-card removal took one). One denominator for both readings below.
  */
-function centralBase(p: HiddenPool): { unseen: number; factor: number } {
+export function centralBase(p: HiddenPool): { unseen: number; factor: number } {
   const iceIn = p.codes.filter(c => typeOf(c) === 'ice').length;
   return { unseen: Math.max(0, p.codes.length - Math.min(p.hiddenIce, iceIn)), factor: iceIn > 0 ? Math.max(0, iceIn - p.hiddenIce) / iceIn : 0 };
 }
@@ -412,4 +412,11 @@ export function corpRd(state: GameState): { odds: number; points: number; agenda
   const agendas = poolAgendas(p);
   const points = agendas.length ? agendas.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / agendas.length : 0;
   return { odds: p.codes.length > 0 ? Math.min(1, agendas.length / p.codes.length) : 0, points, agendas };
+}
+
+/** The chance the first `k` cards of a random order of `n` hold none of `marked` given ones (hypergeometric; `marked` may be an expected count). Read by breakerOdds and the damage clock (effectValues handThreatOdds). */
+export function noneFound(n: number, marked: number, k: number): number {
+  let p = 1;
+  for (let i = 0; i < k && p > 0; i++) p *= Math.max(0, n - marked - i) / (n - i);
+  return p;
 }

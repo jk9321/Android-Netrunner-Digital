@@ -100,7 +100,6 @@ row,entry,file,line,text,name
 259,unknownIceRichAt,src/ai/effectValues.ts,200,3,
 261,stealRun,src/ai/effectValues.ts,224,0.45,STEAL.run
 266,flatlineLands,src/ai/effectValues.ts,475,0.5,FLATLINE_LANDS
-267,flatlinePresence,src/ai/effectValues.ts,481,4,
 269,flatlineSpread,src/ai/effectValues.ts,482,1.2,
 270,coreSlotUse,src/ai/effectValues.ts,486,0.5,CORE_SLOT_USE
 274,bluffShare,src/ai/effectValues.ts,604,0.3,

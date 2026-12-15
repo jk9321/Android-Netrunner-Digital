@@ -79,13 +79,15 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
 
   // Framed as the Runner (as real play ranks). Spin Doctor's spent (cards/systemGateway.ts) reads each facedown Archives
   // card (2 here) at archivesAgendaShare (the pool's share times ARCHIVES_CHOSEN_SHARE, 0.05 with Archives open), so
-  // trashing the rezzed Spin Doctor is not worth the remote-1 run: Eru first, Clean Getaway below it
-  it('P4 (the rich-pool control): report-44 T6 (18 credits): the person\'s Eru install stays first, Clean Getaway below it', () => {
+  // trashing the rezzed Spin Doctor is not worth the remote-1 run: Eru first, Clean Getaway below it. Since the damage clock
+  // reads the Corp's hand chance two runs rank above the install (remote-2 2.39, R&D 2.19; Eru 2.03), so the pin is the
+  // payoff's own: Clean Getaway (1.32) below the person's install
+  it('P4 (the rich-pool control): report-44 T6 (18 credits): Clean Getaway ranks below the person\'s Eru install', () => {
     const { rows, move } = ranked('report-44', 95);
-    expect(rows[0].id).toBe(move.cardInstanceId);
-    expect(rows[0].label).toBe('INSTALL_CARD:34007');
+    const eru = rows.find(r => r.id === move.cardInstanceId)!;
+    expect(eru.label).toBe('INSTALL_CARD:34007');
     const cg = rows.find(r => r.label === `PLAY_OPERATION_OR_EVENT:${CLEAN_GETAWAY}`)!;
-    expect(cg.score).toBeLessThan(rows[0].score);
+    expect(cg.score).toBeLessThan(eru.score);
   }, 60_000);
 
   it('P5: the walk prices the 6 on the owner\'s slide: above 6 to a broke Runner, below 6 to a rich one', () => {

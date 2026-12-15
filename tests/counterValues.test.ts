@@ -140,7 +140,10 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   it('Next Big Thing: 4 cards for a click, worth less into a full hand', () => {
     const roomy = on('35060', 'agenda', s => (s.corp.hq = []));
     const full = on('35060', 'agenda', s => (s.corp.hq = s.corp.hq.slice(0, 5)));
-    expect(roomy).toBeCloseTo(4 * corpCard('later') - P(K.click));
+    // The card rate on the same empty-HQ board: a drawn damage card's worth reads the Corp's next-turn hand (the clock)
+    const empty = newGame();
+    empty.corp.hq = [];
+    expect(roomy).toBeCloseTo(4 * cardRate(empty, 'corp', 'later') - P(K.click));
     expect(full).toBeLessThan(roomy);
   });
 

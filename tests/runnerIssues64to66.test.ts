@@ -314,8 +314,9 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
     expect(runs.filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
     // Learned round 1 part 7 (pin-gate triage D #60): the run is made and breaks 2 of Brân's subroutines under the shipped
     // round 1 table (3 at round 0): it lets the install fire and keeps a click. Learned round 2 (pin-gate triage D): 3 again
-    // under the round 2 table (round 0's answer)
-    expect(runs.map(r => r.breaks)).toEqual([3]);
+    // under the round 2 table (round 0's answer). 2 again since the damage clock reads the Corp's hand chance (the install
+    // fires and a click is kept)
+    expect(runs.map(r => r.breaks)).toEqual([2]);
   });
 });
 

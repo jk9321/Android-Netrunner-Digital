@@ -254,6 +254,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // Spin Doctor's remote: the trash is worth less than its cost, so 4 fall to 0 and the iced one 2.88 -> 0.82
   // The played cards weigh in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): re-recorded with WRITE_SERVER_VALUES=1,
   // 32 of 127 move (by at most 31%), the HQ and R&D values and the serverWorth reads over them
+  // The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): re-recorded the same way, 13 of 127 move (all up, by up to 19%)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

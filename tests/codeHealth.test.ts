@@ -112,6 +112,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
  */
 const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'effectValues:threats': 'stateEntries',
+  'effectValues:handThreats': 'stateEntries',
   'effectValues:certainUses': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',

@@ -126,8 +126,9 @@ describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: 
     const [inRd, alone] = [s.corp.servers.rd.root[0], s.corp.servers['remote-1'].root[0]];
     expect([cardDef(inRd).title, cardDef(alone).title]).toEqual(['Anoetic Void', 'Anoetic Void']);
     // R&D: 1.33 runs x 0.17 x (an R&D access, as the Corp knows R&D, less the use) a turn; was 12.34 (2 accesses at the
-    // pool's odds less the use). remote-1 holds nothing else: no run to stop, 0
-    expect(inCorp(s, () => corpCardValue(inRd, s))).toBeCloseTo(3.82, 1);
+    // pool's odds less the use). remote-1 holds nothing else: no run to stop, 0. 3.91 (was 3.82) since the damage clock
+    // reads the Corp's hand chance
+    expect(inCorp(s, () => corpCardValue(inRd, s))).toBeCloseTo(3.91, 1);
     expect(inCorp(s, () => corpCardValue(alone, s))).toBe(0);
     // With an agenda beside it in its remote, the runs there are worth stopping
     const t = structuredClone(s);
