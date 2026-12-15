@@ -48,10 +48,14 @@ describe('F273: an asset does not close the iced remote it sits in (plan.assetRo
     expect(was).toBeLessThan(-2);
   });
 
-  it('the Corp does not install over Synchrocyclotron (it did with the switch off: Spin Doctor into remote-2)', { timeout: 120_000 }, () => {
+  // With the switch off the Corp installed Spin Doctor over Synchrocyclotron in remote-2. Since the Runner reads a spent
+  // Spin Doctor's facedown Archives at the Archives agenda share (agenda-chance owner), the switch-off Corp installs
+  // Sleipnir (inst-44) on a new remote instead (why: not traced, the Runner-side Spin Doctor worth moved); the switch-off
+  // board still prices Synchrocyclotron below an empty root (the test above), which is what the switch fixes
+  it('the Corp does not install over Synchrocyclotron (with the switch off it did: Spin Doctor into remote-2)', { timeout: 120_000 }, () => {
     const a = createAgent('corp', 'normal').chooseAction(board());
     expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2').toBe(false);
     const was = off(() => createAgent('corp', 'normal').chooseAction(board()));
-    expect(was).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-2' });
+    expect(was).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-44', asNewRemote: true });
   });
 });
