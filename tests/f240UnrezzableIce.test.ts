@@ -99,8 +99,7 @@ describe('F240: ice the engine cannot rez is not counted as ice (#94)', () => {
   it('T4 (move 48): the ice fallback reads HQ (only Bloop) as bare: the second Bloop goes to HQ, the larger stake, not R&D', () => {
     const s = replayTo(48);
     expect(s.corp.servers.hq.ice.map(title)).toEqual(['Bloop']);
-    // plan.iceOffers (F279): R&D is offered beside it; HQ stays first in the order
-    expect(placedAt(s, hqIce(s, 'Bloop'))).toEqual(['hq', 'rd']);
+    expect(placedAt(s, hqIce(s, 'Bloop'))).toEqual(['hq']);
   });
 
   it.each([

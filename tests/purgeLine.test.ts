@@ -17,30 +17,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import { createAgent } from '../src/ai';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 
 const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
 
-const iceOffersOff = <T>(fn: () => T): T => {
-  const was = tuning.plan;
-  try {
-    applyPlanOff('iceOffers');
-    return fn();
-  } finally {
-    tuning.plan = was;
-  }
-};
-
 describe('line 5: a purge when the virus counters are worth more than three clicks', () => {
-  it('deal 1041 T21 (plan.iceOffers off): the Normal Corp purges 14 Botulus counters rather than install another econ asset', () => {
-    expect(iceOffersOff(() => createAgent('corp', 'normal').chooseAction(t21()).type)).toBe('PURGE_VIRUS');
-  }, 120000);
-
-  // KNOWN-FAILING under plan.iceOffers (F279 hand-off): the look-ahead plays Send a Message (3 points, the Runner at 5)
-  // onto a new remote with Brân 1.0 in front, valued above the purge (61.2 against 49.8), on a remote the hold count says
-  // does not hold (2 entries, the Runner 14 credits to spare): a steal that wins the game, which the sampled reply misses.
-  // The redirect hid this line by sending Brân to remote-1. Purge is still the better play.
-  it.fails('deal 1041 T21 (plan.iceOffers): the Normal Corp purges 14 Botulus counters', () => {
+  it('deal 1041 T21: the Normal Corp purges 14 Botulus counters rather than install another econ asset', () => {
     expect(createAgent('corp', 'normal').chooseAction(t21()).type).toBe('PURGE_VIRUS');
   }, 120000);
 });

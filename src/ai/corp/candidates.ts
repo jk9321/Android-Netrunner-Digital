@@ -174,7 +174,8 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     if (!seen.has(key)) seen.set(key, { action, placement });
   };
   // plan.corpDebts.placementRules (B0/B4, an L-48 debt): the counted rule's destination alone, and no unmoved proposal;
-  // off: every proposal offered. Under plan.iceOffers ice is out of the debt (F279): only a counted line's step stands alone
+  // off: every proposal offered. Under plan.iceOffers ice is out of the debt (F279) but for centralIce: a counted line's
+  // step and the central-first rule stand alone
   const rules = plan().corpDebts.placementRules;
   const ice = plan().iceOffers && typeOf(card) === 'ice';
   const LINES: readonly PlacementReason[] = ['scoreLine', 'assetCover'];
@@ -190,7 +191,8 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     // asset's own install (bundle P fix 2, AI-ASSET-COVER-PLANNER-MISMATCH)
     const clean = placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from);
     offer(clean, placement);
-    if (ice && LINES.includes(placement.reason)) counted ??= { action: clean, placement };
+    // Central ice before remote ice (Jeff's rule, placement.ts centralIce) stays the card's one offer under the debt
+    if (ice && (LINES.includes(placement.reason) || (rules && placement.reason === 'centralIce'))) counted ??= { action: clean, placement };
     else if (rules && !ice) counted ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
     else if (!rules && MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
   }
