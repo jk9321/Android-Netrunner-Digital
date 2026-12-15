@@ -341,6 +341,12 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
     const i = codes.findIndex(fits);
     return i === -1 ? undefined : codes.splice(i, 1)[0];
   };
+  // A uniform pick among the fitting codes, for the constrained (advanced) root slots: a first-fit take there would leave
+  // the codes ahead of it all unfitting, so the next first-fit slot would lean to them
+  const takeAny = (fits: (code: string) => boolean): string | undefined => {
+    const at = codes.flatMap((code, i) => (fits(code) ? [i] : []));
+    return at.length ? codes.splice(at[Math.floor(random() * at.length)], 1)[0] : undefined;
+  };
   const typeOf = (code: string) => getCardDefinition(code).type_code;
   const isRoot = (code: string) => ['agenda', 'asset', 'upgrade'].includes(typeOf(code));
   // Every slot's own code is in the pool, so each kind has at least as many codes as slots: an ice slot always finds an
@@ -391,15 +397,15 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
   const isUpgrade = (code: string) => typeOf(code) === 'upgrade';
   const isOne = (code: string) => typeOf(code) === 'agenda' || typeOf(code) === 'asset';
   for (const card of pinned) if (serverOf.has(card) && isOne(card.cardCode)) holdsOne.add(serverOf.get(card));
-  const deal = (card: CardInstance, fits: (code: string) => boolean) => {
+  const deal = (card: CardInstance, fits: (code: string) => boolean, pick = take) => {
     const server = serverOf.get(card);
-    const code = dealt((holdsOne.has(server) ? take(code => isUpgrade(code) && fits(code)) ?? take(isUpgrade) : take(fits)) ?? take(isRoot));
+    const code = dealt((holdsOne.has(server) ? take(code => isUpgrade(code) && fits(code)) ?? take(isUpgrade) : pick(fits)) ?? take(isRoot));
     if (isOne(code)) holdsOne.add(server);
     card.cardCode = code;
   };
   for (const card of upgradeOnly) card.cardCode = dealt(take(isUpgrade) ?? take(isRoot));
   const advanced = root.filter(c => c.advancementCounters > 0 && !upgradeOnly.has(c));
-  for (const card of advanced) deal(card, code => isRoot(code) && isAdvanceable({ cardCode: code } as CardInstance));
+  for (const card of advanced) deal(card, code => isRoot(code) && isAdvanceable({ cardCode: code } as CardInstance), takeAny);
   for (const card of root.filter(c => c.advancementCounters <= 0 && !upgradeOnly.has(c))) deal(card, isRoot);
   const rest = loose.filter(c => !kept.has(c));
   // R-308: `hqOdds` (guessRunnerView: an unseen HQ card's agenda odds, hiddenPool.ts zoneAgendaOdds, where above the
