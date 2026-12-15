@@ -159,6 +159,14 @@ export const tuning = {
      */
     iceOffers: true,
     /**
+     * R1 of the Runner card pass (runner-cardcount-1215: installs and non-money events rank 5th to 8th against an intake
+     * of 4): the Runner's look-ahead also plays out, behind its first K, the best row of each install kind and of the
+     * non-money events with none in those K (runner/intake.ts runnerIntake, at most PLANNER.runnerSlots). Temporary
+     * (RULE-NUMBERS-SWITCHES): the card count's base arm; removed once the card pass's retune reads it. Off: the first K.
+     * Runner only.
+     */
+    runnerIntake: true,
+    /**
      * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
      * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
      * click files behind and the order's continuation no longer plays it before a draw or credit. Temporary

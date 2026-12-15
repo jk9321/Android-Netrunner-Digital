@@ -48,6 +48,12 @@ export const PLANNER = {
    * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
    */
   workCap: { corp: 85000, runner: 8000 } as Record<SideCode, number>,
+  /**
+   * The most Runner slots behind K (runner/intake.ts runnerIntake): all five kinds (plannerIntake.ts RUNNER_SLOTS; a
+   * literal, as a load-time read would widen this file's import cycle; tests/runnerIntake.test.ts checks it). Temporary
+   * with plan.runnerIntake: the card count's arm 2 reads 2, and the count's pick replaces this line when the switch goes.
+   */
+  runnerSlots: 5,
 };
 
 /**
@@ -129,8 +135,8 @@ export interface PlannerAI {
   known?: RunnerMemory;
   /**
    * The candidates the planner plays out, from the order, with the slots behind K (plannerIntake.ts appendSlots): the
-   * Corp's corp/candidates.ts plannerIntake (passed in by corpAI.ts), so that this file reads no side's owner. Without it
-   * (the Runner): the ranking's first K.
+   * Corp's corp/candidates.ts plannerIntake (passed in by corpAI.ts), the Runner's runner/intake.ts runnerIntake (runnerAI.ts,
+   * plan.runnerIntake), so that this file reads neither side's owner. Without it: the ranking's first K.
    */
   intake?(open: ScoredAction[], k: number): Intake;
   /**
@@ -731,7 +737,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The Corp: the first K of the order under the two caps, with the candidates always in K (best agenda, best build
   // pair, the support play filed behind, the scoring remote's ice) in its last places (corp/candidates.ts plannerIntake);
-  // the Runner: its first K
+  // the Runner: its first K, then (plan.runnerIntake) each install kind and non-money event with no row there (runner/intake.ts)
   const intake = ai.intake ? ai.intake(open, plannerCandidates(side, PLANNER.candidates)) : null;
   const candidates = intake ? intake.picked : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
