@@ -13,7 +13,7 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, hqMaybe, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, remoteRootPass, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
@@ -1756,7 +1756,7 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
  * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
  * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
-export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
+export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance, given?: 'in'): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
@@ -1764,7 +1764,14 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
   const p = onePool(state, 'runner');
   if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
   // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return rootAgendaOdds(state, p, card);
+  const agenda = rootAgendaOdds(state, p, card);
+  // given 'in' (a breach's price, serverWorth): the chance it is an agenda once the Runner is in, A pa / (A pa + (1 - A) pn),
+  // with pa and pn the chances of getting past the unknown unrezzed ice in front if it is an agenda and if not
+  // (effectValues.ts remoteRootPass). An advanced card keeps A (advancedShares, above)
+  const pass = given === 'in' ? remoteRootPass(state, server) : undefined;
+  if (!pass || pass.agenda === pass.other) return agenda;
+  const inAgenda = agenda * pass.agenda;
+  return inAgenda + (1 - agenda) * pass.other > 0 ? inAgenda / (inAgenda + (1 - agenda) * pass.other) : agenda;
 }
 
 /**
@@ -2670,7 +2677,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       if (purse) trashes.push(card);
       else value += trashNet(state, card, serverId, undefined, grip, tolled);
     } else if (!card.isRezzed) {
-      const agenda = remoteAgendaOdds(state, server, card);
+      // The breach's price: the card's chance once the Runner is in (remoteAgendaOdds given 'in')
+      const agenda = remoteAgendaOdds(state, server, card, 'in');
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda, 'check');

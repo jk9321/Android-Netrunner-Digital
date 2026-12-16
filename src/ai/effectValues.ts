@@ -162,6 +162,31 @@ function canTank(state: GameState, ice: CardInstance, credits: number): boolean 
  */
 export const ICE_PASS = { passed: 0.95, unrezzedRich: 0.65 };
 
+/**
+ * Getting into a remote past its unknown unrezzed ice, by what its one facedown unadvanced root card is (an agenda or not)
+ * and how many unknown unrezzed ice stand in front (index 0: one, 1: two or more), per run, with the Corp at
+ * unknownIceRichAt credits or more (the cell ICE_PASS.unrezzedRich measures per approach). The AI Corp rezzes to defend an
+ * agenda and lets the Runner into an asset. Today both kinds read the pooled ICE_PASS.unrezzedRich, so the run price
+ * reads no difference (remoteRootPass).
+ */
+export const REMOTE_ROOT_PASS: { readonly agenda: readonly [number, number]; readonly other: readonly [number, number] } = {
+  agenda: [ICE_PASS.unrezzedRich, ICE_PASS.unrezzedRich],
+  other: [ICE_PASS.unrezzedRich, ICE_PASS.unrezzedRich],
+};
+
+/**
+ * The chance the Runner gets into `server` past its unknown unrezzed ice, if its root card is an agenda and if it is not
+ * (REMOTE_ROOT_PASS), or undefined where the split does not apply: no unknown unrezzed ice in front (the walk reads known
+ * ice itself), or the Corp under unknownIceRichAt credits (ICE_PASS.passed for both kinds). Public facts only: the Corp's
+ * credits and which ice the Runner cannot see (rule 10.2.2a); never what the root really is.
+ */
+export function remoteRootPass(state: GameState, server: { ice: CardInstance[] }): { agenda: number; other: number } | undefined {
+  const unknown = server.ice.filter(ice => !ice.isRezzed && !openInstalled(ice)).length;
+  if (unknown === 0 || state.corp.credits < P(K.unknownIceRichAt)) return undefined;
+  const i = unknown >= 2 ? 1 : 0;
+  return { agenda: REMOTE_ROOT_PASS.agenda[i], other: REMOTE_ROOT_PASS.other[i] };
+}
+
 /** Ice is being priced against the rig (pricing context): run odds are the flat guesses inside. */
 export const pricingIce = (): boolean => pricing().pricingIce;
 
