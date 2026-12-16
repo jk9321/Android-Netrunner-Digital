@@ -49,11 +49,11 @@ export const PLANNER = {
    */
   workCap: { corp: 85000, runner: 8000 } as Record<SideCode, number>,
   /**
-   * The most Runner slots behind K (runner/intake.ts runnerIntake): all five kinds (plannerIntake.ts RUNNER_SLOTS; a
-   * literal, as a load-time read would widen this file's import cycle; tests/runnerIntake.test.ts checks it). Temporary
-   * with plan.runnerIntake: the card count's arm 2 reads 2, and the count's pick replaces this line when the switch goes.
+   * The most Runner slots behind K (runner/intake.ts runnerIntake), the best-ranked kinds first: 2 (R-D's pick from the
+   * R1 card count, cardpass-r1/count/report.md: the same per-group play-rate gain as all five kinds, RUNNER_SLOTS, at
+   * Runner time x1.36 against x1.45). A structural bound on work, not a price; 5 offers every kind (the retune's arm).
    */
-  runnerSlots: 5,
+  runnerSlots: 2,
 };
 
 /**

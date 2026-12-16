@@ -487,10 +487,10 @@ const RECORDED: Record<string, unknown> = {
   // in place of the click for a credit (hand group x1.41: the install's card is worth more against a credit); the counts are the same
   // Learned round 2 (triage V): under the Runner's round 2 table the decider clicks for a credit again (round 0's answer);
   // the counts are the same
-  // R1 of the Runner card pass (plan.runnerIntake): the look-ahead also plays out Docklands Pass, Red Team and VRcation
+  // R1 of the Runner card pass (plan.runnerIntake, 2 slots): the look-ahead also plays out the two best-ranked held kinds
   // behind its first four; Red Team's line (8.489) passes the credit click's (8.206), so the decider installs Red Team
-  // (inst-48); the rollout ranks 8 more boards (12 -> 20, frozen 15 -> 26)
-  normalMain: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}","live":2,"frozen":26,"byRole":{"decider":{"instances":1,"remember":1,"rank":1,"start":1,"played":1},"rollout":{"instances":1,"remember":6,"rank":20,"start":20,"played":0}}},
+  // (inst-48); the rollout ranks 6 more boards (12 -> 18, frozen 15 -> 23)
+  normalMain: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}","live":2,"frozen":23,"byRole":{"decider":{"instances":1,"remember":1,"rank":1,"start":1,"played":1},"rollout":{"instances":1,"remember":5,"rank":18,"start":18,"played":0}}},
   // R-C1 CP2 O (A2): the Runner's discard is the prompt chain's; the answer moves (inst-55 kept, inst-48 discarded), the counts do not
   normalPrompt: {"answer": "{\"type\":\"RESOLVE_PROMPT\",\"player\":\"runner\",\"promptId\":\"prompt-3\",\"choice\":{\"kind\":\"discard\",\"cardInstanceIds\":[\"inst-48\",\"inst-50\",\"inst-43\",\"inst-42\"]}}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   normalRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
@@ -578,9 +578,9 @@ const RECORDED: Record<string, unknown> = {
   // Build 1 support slot, on the re-counted odds: one more Corp candidate played out (one more nested Runner, frozen 323 -> 347); the answer is the same
   // Agenda-chance owner (Spin Doctor's Runner branch): the answer moves from Spin Doctor in a new remote (inst-18) to
   // Karuna on R&D (inst-13); one fewer plannerOff board remembered (193 -> 179, frozen 347 -> 333)
-  // R1 (plan.runnerIntake): the oracle's planner-on Runner plays out its slot lines too (plannerOff ranks 111 -> 130,
-  // remember 179 -> 183, frozen 333 -> 356); the answer is the same
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":40,"frozen":356,"byRole":{"nested.plannerOff":{"instances":19,"remember":183,"rank":130,"start":130,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
+  // R1 (plan.runnerIntake, 2 slots): the oracle's planner-on Runner plays out its slot lines too (plannerOff ranks 111 ->
+  // 127, remember 179 -> 182, frozen 333 -> 352); the answer is the same
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":40,"frozen":352,"byRole":{"nested.plannerOff":{"instances":19,"remember":182,"rank":127,"start":127,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

@@ -65,7 +65,6 @@ describe('Runner intake slots (plan.runnerIntake)', () => {
     // In ranking order behind K, so the work cap cuts the worst-ranked slot first
     const at = all.picked.slice(k).map(r => rows.indexOf(r));
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(PLANNER.runnerSlots).toBe(RUNNER_SLOTS.length);
     // The cap-2 arm takes the first two of the same list
     const two = runnerIntake(s, rows, k, 2);
     expect(two.picked).toEqual(all.picked.slice(0, k + Math.min(2, kinds.length)));
