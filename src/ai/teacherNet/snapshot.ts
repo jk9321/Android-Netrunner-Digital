@@ -1,12 +1,12 @@
 /**
- * The teacher logger's board snapshot (stage 2, branch ai-tree-teacher; read by scripts/tree-teacher/log.ts): a compact
+ * The teacher logger's board snapshot (stage 2; written by scripts/tree-teacher/log.ts, encoded by encode.ts): a compact
  * JSON of a board AS THE DECIDING CORP SEES IT, for training a net later (the encoder is chosen from these, not here).
  * Kept: every Corp card with its identity (the Corp knows its own cards) except the cards a line drew that the reply
  * deals again (`redeal`: guesses on the board, written as null); R&D and the stack as counts (their order is hidden from
  * the Corp, rules 10.2.2a); the Runner's grip as a count (its identities on a playout board are the Corp's deal, a
  * guess); the Runner's installed cards, heap and score area (public). Nothing else of the engine's state.
  */
-import type { CardInstance, GameState } from '../../src/core';
+import type { CardInstance, GameState } from '../../core';
 
 type Card = [code: string | null, rezzed: 0 | 1, advanced: number, tokens?: Record<string, number>, hosted?: Card[]];
 

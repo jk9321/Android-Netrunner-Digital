@@ -34,7 +34,7 @@ import { ALL_DECKS } from '../nsg-sample-decks';
 import { aiCacheClears } from '../cache-clears';
 import { applyReplyEnv } from '../reply-env';
 import { readArgs } from '../untangle/trees';
-import { snapshot } from './snapshot';
+import { snapshot } from '../../src/ai/teacherNet/snapshot';
 
 readArgs();
 const env = process.env;

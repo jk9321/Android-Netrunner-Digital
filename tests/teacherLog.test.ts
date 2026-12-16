@@ -7,7 +7,7 @@ import { withDiagnostics } from '../src/ai/diagnostics';
 import { type PlannerAI, type TeacherDecision, planTurn } from '../src/ai/turnPlanner';
 import { newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
-import { snapshot } from '../scripts/tree-teacher/snapshot';
+import { snapshot } from '../src/ai/teacherNet/snapshot';
 
 /**
  * The teacher data logger (stage 2, branch ai-tree-teacher, netrunner-ai/teacher-run/builder-step0.md section 4): a
