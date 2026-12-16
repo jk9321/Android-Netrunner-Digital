@@ -250,6 +250,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     pricingTagLoss: [one('pricingTagLoss', true)],
     pricingIce: [one('pricingIce', true)],
     countingHold: [one('countingHold', true)],
+    pricingStopper: [one('pricingStopper', true)],
     planning: [one('planning', true)],
     decisionSeed: [one('decisionSeed', 7)],
     pricingBreaker: [one('pricingBreaker', true)],

@@ -129,8 +129,11 @@ describe('R-235: the Corp run stoppers on a redirected run', () => {
     // Runner's shipped round 1 table the walk predicts no Corp stop (consistent with the Corp's own read), so the line
     // breaches HQ (round 0: out at HQ, the run unsuccessful); the run record still names HQ. Zone odds (hiddenPool.ts
     // zoneAgendas): HQ's 6 cards read 0.34 a card (pooled 0.30), the Corp's stop is worth its cost again, and the line is
-    // out at HQ
-    expect(a.end).toMatchObject({ kind: 'out', dest: 'hq' });
+    // out at HQ. R-364: the Runner's trash of a rezzed Void reads the runs it denies (stopperDenial.ts) in place of the
+    // entry's keep; here a stopped HQ run costs the Corp more than it denies (2 credits, 2 HQ cards: the walk with Void
+    // reads 2.05, without 1.08), so the trash is worth 0, the Corp's stop is no longer the Runner's worst case, the line
+    // breaches HQ
+    expect(a.end).toMatchObject({ kind: 'breach', dest: 'hq' });
     const o = asSide('runner', () => runOutcome(structuredClone(s), 'archives', runEventOptions(MA, s)))!;
     expect(o.after.runsThisTurn.at(-1)).toMatchObject({ server: 'hq' });
   });

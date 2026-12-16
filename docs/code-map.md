@@ -48,7 +48,7 @@ goes in the shared files.
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
-| A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
+| A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` (a stopper's trash, the runs it denies: `stopperDenial.ts`) |
 | The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An action played out with its prompts answered | `prompts.ts` `settled` |

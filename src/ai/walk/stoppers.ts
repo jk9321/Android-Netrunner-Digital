@@ -51,8 +51,13 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
     if (once.length && once.every(i => state.turnFlags[abilityUsedKey(card.instanceId, i)])) continue;
     const flag = once.length ? abilityUsedKey(card.instanceId, once[0]) : undefined;
     const use = (c: CardInstance): StopUse => ({ card: c.instanceId, ice: isIce(c), rezzed: c.isRezzed, loss: loss(c) });
-    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}) };
     const cost = f.cost;
+    // The uses it can pay this turn (WalkStopper.times): once a turn (LEO Construction, Transport Monopoly), a card that
+    // trashes itself (Event Horizon), a counter stopper its counters (The Red Room), the lesser of those that apply; the
+    // tag and credit stoppers (B-1001, Anoetic Void) are bounded by the walk state's cost alone
+    const limits = [...(once.length || cost.kind === 'trashSelf' ? [1] : []), ...(cost.kind === 'counter' ? [Math.floor((card.tokens?.[cost.counter] ?? 0) / cost.n)] : [])];
+    const times = limits.length ? Math.min(...limits) : undefined;
+    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}), ...(times !== undefined ? { times } : {}) };
     switch (cost.kind) {
       case 'trashBioroid': {
         // "Trash 1 rezzed bioroid card in the root of or protecting the attacked server": the root's rezzed ones, the

@@ -167,7 +167,17 @@ export function corpCardValue(card: CardInstance, state?: GameState, viewer: Sid
   return logValue('boardCard', 'corpCardValue', state, guardLoop(state, `corp card ${cardDef(card).title} ${card.instanceId}${left ? ' left' : ''}`, flat, () => corpCardWorth(card, state, viewer, left)), card, viewer, left);
 }
 
+/** R-364: a rezzed run stopper's trash in the Runner's view (stopperDenial.ts), registered by runner/ports.ts (an import cycle otherwise). */
+let stopperDenial: ((state: GameState, card: CardInstance) => number | undefined) | null = null;
+export const setStopperDenial = (fn: (state: GameState, card: CardInstance) => number | undefined): void => void (stopperDenial = fn);
+
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
+  // A rezzed run stopper's trash in the Runner's view: the runs it denies, in place of its entry's keep (stopperDenial.ts)
+  if (state && viewer === 'runner' && left && CARDS[card.cardCode]?.stopper?.effect.kind === 'endRun') {
+    if (!stopperDenial) throw new Error('evaluate setStopperDenial is not registered: src/ai/runner/ports.ts has not loaded; import src/ai, not one module alone');
+    const denied = stopperDenial(state, card);
+    if (denied !== undefined) return denied;
+  }
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
   const hosted = counters(card, 'credit');

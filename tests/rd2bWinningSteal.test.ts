@@ -77,8 +77,10 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // R&D 2.842395459049929 -> 3.1311 (the zones conserve the pool). HQ's seen-not-sure card conditioned on its seen code
     // (zoneAgendas over hqMaybe, still there at 0.15): HQ's 4 unseen cards hold 2.90 agendas, was 2.97 (really 4), HQ -> 9.8556,
     // R&D -> 3.1723 (the zones conserve the pool). Remote-2's card behind unknown ice on a rich Corp reads its chance once the
-    // Runner is in (runs.ts remoteAgendaOdds given 'in', REMOTE_ROOT_PASS): 6.67671183238656 -> 3.5424655311074944
-    const beta: Record<string, number> = { hq: 9.85559786462367, rd: 3.1722583815794745, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 3.5424655311074944 };
+    // Runner is in (runs.ts remoteAgendaOdds given 'in', REMOTE_ROOT_PASS): 6.67671183238656 -> 3.5424655311074944. R-364:
+    // Anoetic Void, rezzed in HQ's root, is trashed at the runs it denies in the Runner's view (stopperDenial.ts), in place of
+    // its entry's keep: HQ 9.8556 -> 12.0320
+    const beta: Record<string, number> = { hq: 12.032015273840406, rd: 3.1722583815794745, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 3.5424655311074944 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
