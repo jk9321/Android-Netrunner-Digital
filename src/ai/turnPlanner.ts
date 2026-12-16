@@ -1,7 +1,7 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
-import { type Intake, type IntakeSlot, isRunnerSlot } from './plannerIntake';
+import { type Intake, type IntakeSlot, type Redecide, isRunnerSlot, sameAction } from './plannerIntake';
 import { evalCalls, evaluate } from './evaluate';
 import { walkWork } from './walk/traversal';
 import { RunnerMemory, runClick } from './runs';
@@ -139,6 +139,8 @@ export interface PlannerAI {
    * plan.runnerIntake), so that this file reads neither side's owner. Without it: the ranking's first K.
    */
   intake?(open: ScoredAction[], k: number): Intake;
+  /** The side's re-decide of a remembered step, on this decision's ranking (plannerIntake.ts Redecide). Without it: a remembered step always plays. */
+  redecide?(ranked: ScoredAction[]): Redecide;
   /**
    * The Corp: a fresh Corp line for one playout (corp/core.ts playoutLine, passed in by
    * corpAI.ts): its own copy of the held two-turn line, the order read with it, and Q4/Q5 at each later main-phase step.
@@ -149,12 +151,9 @@ export interface PlannerAI {
 /** The rest of the last plan: followed while the game goes as the plan expected. */
 export interface PlanMemory {
   line: Line;
-  /** The support plays (playKey) the order marked at the decision that made the line (RD1 reads it); undefined before the first plan. */
+  /** The plays the side's re-decide marked seen (Redecide.seen, playKey) at the decision that made the line; undefined before the first plan. */
   seen?: ReadonlySet<string>;
 }
-
-/** A play as RD1 tells support plays apart: its type and card (a target or server left out). */
-const playKey = (a: GameAction) => `${a.type}:${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}`;
 
 export const plannerOn = (side: SideCode): boolean => !!plan().turnPlanner?.[side];
 
@@ -706,19 +705,17 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
   const next = memory.line[0];
-  // Build 1 (plan.supportSlot; RD1): a remembered step is decided afresh where the order marks a support play (`effect`,
-  // corp/candidates.ts supportPlay) that was none at the decision that made the plan (a score, an install or a draw since
-  // made it one: Neurospike after a score, Flood after an install, an op drawn mid-turn). The fresh pick replaces the
-  // step only when it is a support play; otherwise the remembered step and the rest of its line stand, and the play
-  // counts as seen
-  const effect = (r: ScoredAction) => !!(r as { effect?: boolean }).effect;
-  const isSupport = (a: GameAction) => ranked.some(r => effect(r) && sameAction(r.action, a));
+  // The re-decide (plannerIntake.ts Redecide, the side's own: the Corp's RD1 for a support play the order marks since
+  // the plan was made, corp/candidates.ts corpRedecide; the Runner's at every remembered step, runner/intake.ts
+  // runnerRedecide): a remembered step it opens is decided afresh, and the fresh pick replaces it only where the side's
+  // `take` says so; otherwise the remembered step and the rest of its line stand, and the plays count as seen
+  const redecide: Redecide | undefined = ai.redecide?.(ranked);
   const following = !!next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action));
   const seen = memory.seen;
-  const supportNow = () => new Set(ranked.filter(effect).map(r => playKey(r.action)));
-  const enabled = side === 'corp' && plan().supportSlot && following && !!seen && ranked.some(r => effect(r) && !seen.has(playKey(r.action)));
+  const seenNow = () => redecide?.seen() ?? new Set<string>();
+  const enabled = following && !!redecide?.open(seen);
   const kept = enabled ? memory.line.slice(1) : null;
-  if (enabled) tally('planner', 'supportEnabled');
+  if (enabled) tally('planner', redecide!.tally.open);
   if (following && !enabled) {
     memory.line.shift();
     note(d => d.onMemoryStep?.(next.from ?? 'rule', ranked.some(r => (r as { support?: boolean }).support)));
@@ -814,21 +811,21 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
     });
-    // RD1: a fresh pick that is not a support play leaves the remembered line as it was
-    if (kept && next && (!best || best.value === -Infinity || !isSupport(best.action))) {
+    // A re-decide whose fresh pick the side does not take leaves the remembered line as it was
+    if (kept && next && (!best || best.value === -Infinity || !redecide!.take(best.action, capped))) {
       memory.line = kept;
-      memory.seen = new Set([...(seen ?? []), ...supportNow()]);
-      note(d => d.onMemoryStep?.(next.from ?? 'rule', true));
+      memory.seen = new Set([...(seen ?? []), ...seenNow()]);
+      note(d => d.onMemoryStep?.(next.from ?? 'rule', redecide!.standsOffered));
       return next.action;
     }
-    if (kept) tally('planner', 'supportEnabledTaken');
+    if (kept) tally('planner', redecide!.tally.taken);
     if (!best || best.value === -Infinity) return null;
     const slot = intake ? [...intake.slots].find(([c]) => c.action === best!.action)?.[1] : undefined;
     if (slot) slotTally(slot, true);
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
     if (!capped) {
       memory.line = best.line;
-      memory.seen = supportNow();
+      memory.seen = seenNow();
     }
     return best.action;
   });
@@ -924,5 +921,3 @@ function auditSearch(
     extraMs: Math.round(performance.now() - t),
   });
 }
-
-const sameAction = (a: GameAction, b: GameAction): boolean => JSON.stringify(a) === JSON.stringify(b);

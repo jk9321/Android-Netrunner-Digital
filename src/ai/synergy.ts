@@ -167,6 +167,14 @@ export const tuning = {
      */
     runnerIntake: true,
     /**
+     * R2 of the Runner card pass (runner-cardcount-1215: 29% of Runner main decisions followed click 1's remembered line
+     * with no search, the planner-off ranking's top row): the Runner decides every remembered step afresh, and the fresh
+     * pick plays unless that search was capped (runner/intake.ts runnerRedecide, through turnPlanner.ts planTurn's
+     * re-decide, the Corp's RD1 owner). Temporary (RULE-NUMBERS-SWITCHES): the card count's off arm; removed once the card
+     * pass's retune reads it. Off: a remembered Runner step always plays. Runner only.
+     */
+    runnerRedecide: true,
+    /**
      * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
      * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
      * click files behind and the order's continuation no longer plays it before a draw or credit. Temporary
