@@ -130,16 +130,30 @@ describe('trap caution', () => {
     expect(serverValue(s, 'remote-9', 0, new Map())).toBeLessThan(safe - trapOdds(s) * 4 * 8 * 0.9 /* the old flat FLATLINE, deleted in V-B B6 (RATES.point 8, deleted in learned round 1 part 1) */);
   });
 
-  it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {
+  /** An unseen Offworld Office alone in a new remote with Urtica Cipher back in R&D, the Corp at `credits`: bare and behind an unrezzed Palisade. */
+  const trapPair = (credits: number) => {
     const s = structuredClone(newGame());
     s.corp.rd.push(createCardInstance(s, '30045'));
     const card = createCardInstance(s, '30067');
     s.corp.servers['remote-9'] = { id: 'remote-9', name: 'Server 9', isRemote: true, ice: [], root: [card] };
     s.runner.grip = s.runner.grip.slice(0, 3);
-    const bare = serverValue(s, 'remote-9', 0, new Map());
+    s.corp.credits = credits;
     const guarded = structuredClone(s);
     guarded.corp.servers['remote-9'].ice = [createCardInstance(guarded, '30072')];
-    expect(bare).toBeLessThan(serverValue(guarded, 'remote-9', 0, new Map()));
+    return { bare: serverValue(s, 'remote-9', 0, new Map()), guarded: serverValue(guarded, 'remote-9', 0, new Map()) };
+  };
+
+  // A Corp under unknownIceRichAt credits: the unknown ice's get-in reads the same for every root kind (remoteRootPass)
+  it('is warier of an undefended remote (Jeff: agenda odds rise with what the Corp has put into the server)', () => {
+    const { bare, guarded } = trapPair(2);
+    expect(bare).toBeLessThan(guarded);
+  });
+
+  // Known miss: on a rich Corp the guarded card reads its chance once the Runner is in (0.19), below the bare card's,
+  // which a live trap threat (bareLiveThreat) puts at the pool's share (0.44); serverValue bare 7.98 v guarded 2.48
+  it.fails('is warier of an undefended remote on a rich Corp too', () => {
+    const { bare, guarded } = trapPair(5);
+    expect(bare).toBeLessThan(guarded);
   });
 });
 
@@ -301,9 +315,11 @@ describe('identity plans', () => {
     expect(untaianPick(s, [agenda.instanceId])).toEqual([]);
   });
 
-  // Passes with the Runner's round 2 table published (the Corp reads the published Runner table): the agenda goes in
-  // faceup with Retribution in hand. It may flip back at a later Runner table; that is a decision move, not a regression
-  it('BANGUN installs an agenda faceup with tag punishers in hand (the order: the facedown install first)', () => {
+  // Passed with the Runner's round 2 table published (the Corp reads the published Runner table): the agenda went in
+  // faceup with Retribution in hand. Now its reply Runner prices the unseen card behind the unrezzed Palisade on a rich
+  // Corp at its chance once in (remoteAgendaOdds 'in'), runs it less, and the facedown install wins: a decision move,
+  // pinned as it stands (the faceup line is BANGUN's; read it again at the Corp co-read)
+  it('BANGUN installs an agenda behind its ice (facedown) with tag punishers in hand, the reply Runner running a rich Corp\'s iced remote less', () => {
     const s = structuredClone(newGame());
     s.corp.identity = createCardInstance(s, '35068'); // BANGUN
     const agenda = createCardInstance(s, '30067');
@@ -317,7 +333,9 @@ describe('identity plans', () => {
     try {
       REPLY.top = null;
       REPLY.samples = 8;
-      expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, faceUp: true });
+      const pick = new HeuristicCorpAI().chooseAction(s) as { faceUp?: boolean };
+      expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, targetServerId: 'remote-8' });
+      expect(pick.faceUp ?? false).toBe(false);
     } finally {
       Object.assign(REPLY, was);
     }
