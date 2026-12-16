@@ -82,7 +82,7 @@ function isSavedGame(value: unknown): value is SavedGame {
 export function loadSavedGame(): SavedGame | null {
   const parsed = readStorageJson<unknown>(STORAGE_KEY);
   if (!isSavedGame(parsed) || parsed.state.winner) return null;
-  // Hard is switched off: a game saved on Hard resumes as Normal
+  // Normal is the only level (Hard was deleted): a game saved on Hard resumes as Normal
   return parsed.config.difficulty === 'normal' ? parsed : { ...parsed, config: { ...parsed.config, difficulty: 'normal' } };
 }
 

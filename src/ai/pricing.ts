@@ -396,6 +396,15 @@ export function leafHandByCard(side: SideCode): boolean {
 export const actingSide = (): SideCode | null => current.side;
 
 /**
+ * Whether the frame is the Runner's decision. The Runner is frozen and keeps the reads it had when the
+ * Corp's support-build switches were folded: the Corp's own pieces it read off (sideOff.runner then: hqExposure,
+ * assetRootOpen, iceCounters, archivesFound, hqSlotDensity, orderPriced) stay off in its frames, and build 2's shared
+ * reads it read on (the iced asset risk, its root-card place) stay on in its frames only. The one place for that split;
+ * the Runner's re-decision when it is unfrozen removes it.
+ */
+export const runnerFrame = (): boolean => current.side === 'runner';
+
+/**
  * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads".
  * Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
  * the frame.

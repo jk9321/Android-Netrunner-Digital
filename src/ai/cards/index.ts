@@ -76,8 +76,6 @@ export const turnIncomeOf = (code: string): CardAI['turnIncome'] => CARDS[code]?
 export const archivesPayoffOf = (code: string): boolean => !!CARDS[code]?.archivesPayoff;
 /** An upgrade that moves itself to another server's root (CardAI movesItself). */
 export const movesItselfOf = (code: string): boolean => !!CARDS[code]?.movesItself;
-/** An upgrade that works on the asset in its own root (CardAI servesRootAsset). */
-export const servesRootAssetOf = (code: string): boolean => !!CARDS[code]?.servesRootAsset;
 /** Credits an agenda gains the Corp when it is scored (CardAI scoreCredits), 0 when none. */
 export const scoreCreditsOf = (code: string): number => CARDS[code]?.scoreCredits ?? 0;
 /** A Runner card's click ability that pays credits (CardAI clickMoney), or undefined. */

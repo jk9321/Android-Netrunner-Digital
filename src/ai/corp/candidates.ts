@@ -10,7 +10,6 @@ import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
 import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
-import { iceAdvanceValue } from './cardRules';
 import { placedCounterWorth } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
@@ -58,7 +57,7 @@ export interface Candidate {
   card?: string;
   /** A support play, or an install that trades a root card, the credit test filed behind (plannerIntake's support slot; see supportPlay). */
   support?: boolean;
-  /** A support play wherever the order files it (supportPlay; plan.supportSlot): what turnPlanner.ts's RD1 compares. */
+  /** A support play wherever the order files it (supportPlay): what turnPlanner.ts's RD1 compares. */
   effect?: boolean;
   /** Ice at the scoring remote while it does not hold (placement.ts scoringShort): plannerIntake's 'remote' slot (plan.iceOffers). */
   scoringIce?: boolean;
@@ -260,13 +259,11 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
   /**
-   * An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under
-   * plan.corpDebts.placementRules. Over an asset it is offered under plan.assetRootOpen, which prices that remote as open
-   * to the next agenda at the asset's worth (iceValues.ts serverStake, handValues.ts playedWorth): the order offers what
-   * the board counts on, and the look-ahead prices the trade.
+   * An agenda install over an agenda in the root (rule 8.5.6a trashes it), not offered under plan.corpDebts.placementRules.
+   * Over an asset it is offered: the board prices that remote as open to the next agenda at the asset's worth (iceValues.ts
+   * serverStake, handValues.ts playedWorth), so the order offers what the board counts on, and the look-ahead prices the trade.
    */
-  const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
-  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => closed.includes(typeOf(c) ?? ''));
+  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -295,7 +292,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     const trade = typeof creditTest === 'function' && tested;
     const byCredit = tested && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
-    const effect = plan().supportSlot && supportPlay(state, a, r.after);
+    const effect = supportPlay(state, a, r.after);
     add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...((effect || trade) && byCredit && !belowKeep ? { support: true } : {}) });
   };
 
@@ -372,11 +369,11 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
           // An advance on an asset (registry row "an advance on an unknown asset"): the board's value of the click and
           // credit, plus what the counter is worth by its owner, which the board does not price (placedCounterWorth).
           // On ice the board prices the counter itself (iceValues.ts counteredCost, registry row "advancement counters on
-          // ice"); plan.iceCounters off: the old extra (iceAdvanceValue)
+          // ice")
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
           // Any advanceable ice
-          else if (typeOf(card) === 'ice') play(a, 4, true, plan().iceCounters ? 0 : iceAdvanceValue(state, card));
+          else if (typeOf(card) === 'ice') play(a, 4);
         }
         break;
       }
@@ -403,16 +400,16 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, shortId);
-      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
-      // is on (B9, an L-48 debt); off: the look-ahead prices the loss
+      // An agenda over an agenda in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules is on
+      // (B9, an L-48 debt); off: the look-ahead prices the loss. Over an asset it is offered (overRoot)
       else if (t === 'agenda') {
         if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
       }
       // An asset or upgrade install that trashes a card from its root (rule 8.5.6a: another asset or agenda, a region, or
       // a root card the Corp chose to trash first) is a trade whose both halves the board prices: it takes the credit
       // test, so a trade worth no more than a credit click files behind and the order's continuation takes the click
-      // instead; the look-ahead still weighs it as a first action through the support slot (plan.rootTrades)
-      else play(action, 4, after => plan().rootTrades && rootTraded(state, action, after));
+      // instead; the look-ahead still weighs it as a first action through the support slot
+      else play(action, 4, after => rootTraded(state, action, after));
     }
   }
 
@@ -461,7 +458,7 @@ export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote';
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
- * else 9), the best build pair (line 8), (plan.supportSlot) the first support play the credit test filed behind and
+ * else 9), the best build pair (line 8), the first support play the credit test filed behind and
  * (plan.iceOffers) the first ice at the scoring remote while it does not hold. `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
@@ -490,8 +487,8 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
   const build = list.find(c => c.line === 8);
-  // plan.supportSlot: the first support play the credit test filed behind (supportPlay), which the first K never reach
-  const support = plan().supportSlot ? list.find(c => c.support && !picked.includes(c)) : undefined;
+  // The first support play the credit test filed behind (supportPlay), which the first K never reach
+  const support = list.find(c => c.support && !picked.includes(c));
   // plan.iceOffers (F279): the first ice at the scoring remote while it does not hold, which the redirect used to make the only offer
   const remote = plan().iceOffers ? list.find(c => c.scoringIce) : undefined;
   for (const [slot, c] of [['agenda', agenda], ['build', build], ['support', support], ['remote', remote]] as const) {
@@ -624,7 +621,7 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
-  // An install over a root asset (plan.assetRootOpen) trashes it (rule 8.5.6a): the asset's keep is a cost against the
+  // An install over a root asset trashes it (rule 8.5.6a): the asset's keep is a cost against the
   // server's hold margin, so an overwrite ranks behind an open remote that holds about as well
   const trashed = a.type === 'INSTALL_CARD' && a.targetServerId ? rootAssetKeep(state.corp.servers[a.targetServerId]?.root ?? []) : 0;
   add({ action: a, line: hold?.holds ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });

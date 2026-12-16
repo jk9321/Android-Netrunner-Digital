@@ -1,5 +1,5 @@
 /**
- * The Corp planner's support slot (plan.supportSlot, corp/candidates.ts plannerIntake): a support play the credit test files
+ * The Corp planner's support slot (corp/candidates.ts plannerIntake): a support play the credit test files
  * behind the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits,
  * not econ) is always among the planner's candidates, so the look-ahead prices it. Board: High Speed Rail's sister list
  * butts in seats v KhusYUM, seed 101, the Corp's first main decision (support-builds/build1 board A): Nanomanagement is
@@ -13,8 +13,6 @@ import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asRanked, corpCandidates, plannerIntake, supportPlay } from '../src/ai/corp/candidates';
-import { plan, withPricing } from '../src/ai/pricing';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { scoreNowLine } from '../src/ai/winNow';
 import { clicksGivenOf } from '../src/ai/cards';
 
@@ -35,19 +33,17 @@ const titleOf = (s: GameState, id?: string) => {
   return c ? cardDef(c).title : '';
 };
 
-function intake(s: GameState, supportSlot: boolean) {
-  return withPricing({ plan: { ...plan(), supportSlot } }, () => {
-    const order = corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false });
-    const open = asRanked(s, order).filter(r => r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-    return { order, ...plannerIntake(open, 4) };
-  });
+function intake(s: GameState) {
+  const order = corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false });
+  const open = asRanked(s, order).filter(r => r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
+  return { order, ...plannerIntake(open, 4) };
 }
 
-describe('support slot (plan.supportSlot)', () => {
+describe('support slot', () => {
   const s = firstCorpMain();
 
   it('marks Nanomanagement as a support play the credit test filed behind', () => {
-    const { order } = intake(s, true);
+    const { order } = intake(s);
     const nano = order.find(c => c.action.type === 'PLAY_OPERATION_OR_EVENT' && titleOf(s, (c.action as { cardInstanceId: string }).cardInstanceId) === 'Nanomanagement');
     expect(nano).toBeDefined();
     expect(nano!.behind).toBe(true);
@@ -56,14 +52,11 @@ describe('support slot (plan.supportSlot)', () => {
     for (const c of order.filter(x => x.support)) expect(['PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'ADVANCE_CARD']).toContain(c.action.type);
   });
 
-  it('puts it among the planner candidates in the support slot, and leaves the intake as it was with the switch off', () => {
-    const on = intake(s, true);
-    const off = intake(s, false);
+  it('puts it among the planner candidates in the support slot', () => {
+    const on = intake(s);
     const slotted = [...on.slots].find(([, slot]) => slot === 'support')?.[0];
     expect(slotted && titleOf(s, (slotted.action as { cardInstanceId: string }).cardInstanceId)).toBe('Nanomanagement');
-    expect(on.picked.slice(0, off.picked.length).map(p => p.action)).toEqual(off.picked.map(p => p.action));
-    expect(on.picked.length).toBe(off.picked.length + 1);
-    expect([...off.slots.values()]).not.toContain('support');
+    expect([...on.slots.values()].filter(v => v === 'support')).toHaveLength(1);
   });
 
   it('judges money by what the play does on this board, not by the econ tag', () => {
@@ -166,7 +159,7 @@ describe('forward boards (build 1: the support play won when played forward to a
     return `${a.type} ${card ? cardDef(card).title : ''}`.trim();
   };
   // Board 4 (A Perfect Flag v Bling, seed 202, turn 2, 1 click): Spin Doctor's one sample (25.89) was above Logjam on
-  // R&D (22.35) but outside the top 3 first samples. plan.supportPickable gives its line the extras, and its mean falls to
+  // R&D (22.35) but outside the top 3 first samples. The support slot's line gets the extras (pickable), and its mean falls to
   // 20.62: the one-turn reply prices it below Logjam, while forward play to a finish won 3/3 with it v 1/3. Since the
   // Runner reads a facedown Archives card at the Archives agenda share (hiddenPool.ts archivesAgendaShare), its sampled
   // reply no longer spends its turn on this Spin Doctor (inferred, not traced), and every line that keeps the Spin Doctor installed falls
@@ -179,14 +172,5 @@ describe('forward boards (build 1: the support play won when played forward to a
   // look-ahead's Sudden Commandment; Q6 now keeps the click where the look-ahead's pick is a support play. Forward: 3/3 v 1/3
   it('board 7: plays Sudden Commandment (the money step keeps the look-ahead\'s support pick)', () => {
     expect(pick(board(7))).toBe('PLAY_OPERATION_OR_EVENT Sudden Commandment');
-  }, 180_000);
-  it('board 7, plan.supportMoneyYield off: the money step plays Petty Cash', () => {
-    const saved = tuning.plan;
-    try {
-      applyPlanOff('supportMoneyYield');
-      expect(pick(board(7))).toBe('PLAY_OPERATION_OR_EVENT Petty Cash');
-    } finally {
-      tuning.plan = saved;
-    }
   }, 180_000);
 });

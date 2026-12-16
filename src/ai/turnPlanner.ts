@@ -689,7 +689,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
   const next = memory.line[0];
-  // Build 1 (plan.supportSlot; RD1): a remembered step is decided afresh where the order marks a support play (`effect`,
+  // Build 1 (RD1): a remembered step is decided afresh where the order marks a support play (`effect`,
   // corp/candidates.ts supportPlay) that was none at the decision that made the plan (a score, an install or a draw since
   // made it one: Neurospike after a score, Flood after an install, an op drawn mid-turn). The fresh pick replaces the
   // step only when it is a support play; otherwise the remembered step and the rest of its line stand, and the play
@@ -699,7 +699,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const following = !!next && next.key === key && ranked.some(r => r.score > -Infinity && sameAction(r.action, next.action));
   const seen = memory.seen;
   const supportNow = () => new Set(ranked.filter(effect).map(r => playKey(r.action)));
-  const enabled = side === 'corp' && plan().supportSlot && following && !!seen && ranked.some(r => effect(r) && !seen.has(playKey(r.action)));
+  const enabled = side === 'corp' && following && !!seen && ranked.some(r => effect(r) && !seen.has(playKey(r.action)));
   const kept = enabled ? memory.line.slice(1) : null;
   if (enabled) tally('planner', 'supportEnabled');
   if (following && !enabled) {
@@ -735,7 +735,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     // R&D or the stack (rule 10.2.2a)
     const root = side === 'corp' ? corpDecisionView(state) : runnerDecisionView(state, ai.known);
     // The reply's samples come from the decision's budget, built here, in the decision's frame
-    // plan.supportPickable: the support slot's line joins topBudget's k (its index, added as it is played)
+    // The support slot's line joins topBudget's k (its index, added as it is played)
     const pinned = new Set<number>();
     const budget = ai.reply ? decisionBudget(pinned) : null;
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
@@ -753,7 +753,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
         // F275: a line that reaches an earlier line's end board is that line (one budget line, the same samples)
         const index = rounds.add(played.state, played.leaf, redeal, played.bonus, endBoardKey(played.state, ends.seen, redeal, played.bonus));
         toReply.push({ at: scored.length, index, ...played });
-        if (plan().supportPickable && intake?.slots.get(c) === 'support') pinned.add(index);
+        if (intake?.slots.get(c) === 'support') pinned.add(index);
       }
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });

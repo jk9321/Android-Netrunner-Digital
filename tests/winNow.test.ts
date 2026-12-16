@@ -32,8 +32,8 @@ function corpTurn(n: number, turn: number): GameState {
 }
 
 /** The Corp AI plays out the rest of its turn. */
-function playTurn(s: GameState, level: 'normal' | 'hard'): GameState {
-  const corp = createAgent('corp', level, { timeMs: 50 });
+function playTurn(s: GameState): GameState {
+  const corp = createAgent('corp');
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner && actingSide(s) === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }
@@ -52,14 +52,9 @@ describe('the Corp takes a win this turn (plan.winNow, rules 1.17.2, 1.17.3)', (
   it('report #33 turn 20: Normal installs Above the Law, Slash and Burns it and scores the game', () => {
     const s = corpTurn(33, 20);
     expect(s.corp.score).toBe(6);
-    const after = playTurn(structuredClone(s), 'normal');
+    const after = playTurn(structuredClone(s));
     expect(after.winner).toBe('corp');
     expect(after.corp.score).toBe(8);
-  });
-
-  it('report #33 turn 20: so does Hard', () => {
-    const after = playTurn(structuredClone(corpTurn(33, 20)), 'hard');
-    expect(after.winner).toBe('corp');
   });
 
   // A whole AI decision: about 3 s on a CI runner, 5 s on a slow one (vitest's default limit)

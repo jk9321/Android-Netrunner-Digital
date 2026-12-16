@@ -7,7 +7,7 @@ import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
-import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
+import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, runnerFrame, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
@@ -50,10 +50,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     }
     case 'agenda': {
       const points = def.agenda_points ?? 1;
-      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. plan.assetRootOpen:
-      // a remote whose root holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the
-      // install trashes it), so an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not.
-      const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
+      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. A remote whose root
+      // holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the install trashes it), so an
+      // asset never costs the hand the iced remote it sits in; a remote holding an agenda is not. In the Runner's frames
+      // (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it.
+      const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];
       const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
       const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root);
       const requirement = advancementRequirement(state, card);

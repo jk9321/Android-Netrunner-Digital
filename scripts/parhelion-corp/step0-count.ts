@@ -30,7 +30,7 @@ for (const c of corps) for (const [ri, r] of runners.entries()) for (let g = 0; 
   const seed = 60001 + ri * 10 + g;
   const n = { corpAsks: 0, runnerAsks: 0, corpOff: 0, runnerOff: 0 };
   const wrap = (side: 'corp' | 'runner') => {
-    const a = createAgent(side, 'normal', {});
+    const a = createAgent(side, 'normal');
     const count = (s: GameState) => { n[side === 'corp' ? 'corpAsks' : 'runnerAsks']++; if (offNext(s)) n[side === 'corp' ? 'corpOff' : 'runnerOff']++; };
     return {
       side,

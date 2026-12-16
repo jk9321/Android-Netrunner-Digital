@@ -626,8 +626,8 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits (with money the Corp's counted line advances Send a Message and place offers no
-    // install of the upgrade at all): the upgrade joins the agenda's remote-1 (support build 2 U1: an upgrade goes where
-    // the agendas go, rule 3.6.2; it sent it to the empty remote-2 before) and no other server is offered
+    // install of the upgrade at all): the upgrade goes to the empty iced remote-2 and no other server is offered (support
+    // build 2 U1's join of the agenda's remote went with plan.rezPlacement.upgradeJoins, cleanup 2026-12-15)
     const b = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installIceForTest(st, C.PALISADE, 'remote-1', true);
@@ -637,32 +637,22 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     });
     const mg = toHq(b, C.MANEGARM);
     expect(installs(b, mg.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1', 'remote-2']);
-    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-1']);
+    expect(ofCard(b, mg.instanceId).map(c => dest(c.action))).toEqual(['remote-2']);
     rulesOff(() => expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']));
   });
 
   // B9 (plan.corpDebts.placementRules, an L-48 debt since untangle U-M's fail split): an agenda is not offered over an asset
   // in a root (rule 8.5.6a: the install would trash it); off (U-M commit 2's deletion), it is offered and the look-ahead
-  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ. With
-  // plan.assetRootOpen (F273) the board prices that remote as open to the agenda at the asset's worth, so B9 offers it too
-  it('B9: no agenda install over an asset in a root (plan.assetRootOpen off); placementRules off or assetRootOpen on, it is offered', { timeout: T }, () => {
+  // prices the loss. Regolith Mining License on remote-1 behind a rezzed Palisade; Offworld Office in HQ. Since F273 the
+  // board prices that remote as open to the agenda at the asset's worth (an asset root stays open), so B9 offers it too
+  it('B9: an agenda install over an asset in a root is offered (the asset root stays open; placementRules off too)', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installCorpForTest(st, C.REGOLITH, 'remote-1');
       st.corp.credits = 5;
     });
     const off = toHq(s, C.OFFWORLD);
-    const assetRootOff = <R>(f: () => R): R => {
-      const was = tuning.plan;
-      try {
-        applyPlanOff('assetRootOpen');
-        return f();
-      } finally {
-        tuning.plan = was;
-      }
-    };
     expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
-    assetRootOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).not.toContain('remote-1'));
     rulesOff(() => expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1'));
     expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1');
   });

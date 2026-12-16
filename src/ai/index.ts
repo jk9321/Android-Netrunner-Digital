@@ -2,20 +2,22 @@ import { GameState, SideCode } from '../core';
 import { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
-import { SearchAI, SearchOptions } from './search';
 import { GameRunner } from './playout';
 
 export type { Agent } from './agent';
 export { HeuristicCorpAI } from './corpAI';
 export { HeuristicRunnerAI } from './runnerAI';
-export { SearchAI } from './search';
 export { GameRunner } from './playout';
 
-/** Normal: the rule-based AI. Hard: the rule-based AI plus Monte Carlo look-ahead. */
-export type Difficulty = 'normal' | 'hard';
+/**
+ * The one level, Normal: the rule-based AI and its turn planner. The old Hard level (a Monte Carlo look-ahead) is
+ * deleted; a saved game or link that names it opens as Normal (ui/savedGame.ts, ui/gameStart.ts), and a script that asks
+ * for it throws rather than silently play Normal.
+ */
+export type Difficulty = 'normal';
 
-export function createAgent(side: SideCode, difficulty: Difficulty = 'normal', search: Partial<SearchOptions> = {}): Agent {
-  if (difficulty === 'hard') return new SearchAI(side, search);
+export function createAgent(side: SideCode, difficulty: Difficulty = 'normal'): Agent {
+  if (difficulty !== 'normal') throw new Error(`no AI level ${String(difficulty)}: Normal is the only one`);
   return side === 'corp' ? new HeuristicCorpAI() : new HeuristicRunnerAI();
 }
 

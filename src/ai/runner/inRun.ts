@@ -44,7 +44,7 @@ const deep = (v: number) => (note('deep'), v); // a value the run term takes pas
 
 /**
  * The run under way's riders for the walk, with the Runner's own reads, read from the run
- * itself, so every agent (the deciding one, a reply's, the Hard search's, a game
+ * itself, so every agent (the deciding one, a reply's, a game
  * reloaded mid-run) prices one state the same. The source card is the run event (`eventCode`) or the card whose ability
  * began the run (`runEffects`, the engine's record of it: actions/run.ts newRunState); its run entry gives the riders the
  * ranking priced the run with (runEventOptions: the success riders, Tailgate's and Jailbreak's extra accesses, the success

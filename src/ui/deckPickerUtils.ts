@@ -15,7 +15,7 @@ export const MODE_KEY = 'netrunner.playMode';
 export const HOST_FORMAT_KEY = 'netrunner.hostFormat';
 export const OPPONENT_KEY = 'netrunner.opponent';
 
-/** Hard is switched off until it is clearly stronger than Normal; every AI game uses Normal (an old stored 'hard' choice is ignored). */
+/** Normal is the only AI level (Hard was deleted 2026-12-15); an old stored 'hard' choice is ignored. */
 export const AI_DIFFICULTY: Difficulty = 'normal';
 
 export const MODES: { id: PlayMode; label: string; hint: string }[] = [

@@ -78,6 +78,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function asSide': 'a side scope (a frame through withPricing)',
   'function leafHandByCard': 'reads the pointer',
   'const actingSide': 'reads the pointer',
+  'const runnerFrame': 'reads the pointer',
   'interface FrameKeys': 'a type',
   'const keysOf': "a cache of each frame's keys, keyed by the frame object (frames are immutable)",
   'function frameKeys': 'the key method',
@@ -531,7 +532,6 @@ describe('AI code health (audit guards)', () => {
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'index.ts': 'createAgent: the Normal Runner',
-      'search.ts': "the Hard Runner's base and the search playouts' Runners (heuristicFor); the Hard Corp's and Runner's rankMainActions",
       'runnerReply.ts': "the reply's Runner and the oracle playout's Runner",
       'corpAI.ts': "the Corp agent's own rankMainActions (not the Runner's)",
     };
@@ -591,7 +591,6 @@ describe('AI code health (audit guards)', () => {
         'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked)",
       },
       iceCost: {
-        'corp/cardRules.ts#iceAdvanceValue': CORP,
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
@@ -644,7 +643,7 @@ describe('AI code health (audit guards)', () => {
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
-    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
+    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'note']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
     };
@@ -769,7 +768,6 @@ describe('AI code health (audit guards)', () => {
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
-      'search.ts': 'the Hard Corp agent (corpDecide)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
@@ -796,7 +794,7 @@ describe('AI code health (audit guards)', () => {
   // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
   it('keeps the card rules of corp/cardRules.ts to this list (shrink only)', () => {
     const names = [...aiText('corp/cardRules.ts').matchAll(/^export (?:function|const) (\w+)/gm)].map(m => m[1]).sort();
-    expect(names).toEqual(['iceAdvanceValue']);
+    expect(names).toEqual([]);
   });
 
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {

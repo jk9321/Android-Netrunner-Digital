@@ -199,6 +199,90 @@ Off: every card was walked (beta before F199). Bar 1 lockstep run 47298441491 (0
 capped LEO decisions); bar 2 g6 -0.1 ± 0.1 (run 47303331884 vs 47298523948), NRDB +0.0 (RE-SUM 47318298415); deal 1142
 to T23 1,169 s to 483 s. Beta's every-card answers on the pinned boards: tests/fixtures/rdF199/beta-answers.json.
 
+## plan.hqExposure
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): evaluate.ts hqAgendasExposure always prices the agendas the Corp holds in HQ by the Runner's next turn's runs there. Off in the Runner's frames before (sideOff.runner), so those keep the off path (pricing.ts runnerFrame): the frozen Runner plays as before. Was: `hqExposure: true,`
+
+The Corp prices the agendas it holds in HQ by the Runner's next turn's runs there. Corp only.
+
+## plan.assetRootOpen
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): a remote whose root holds an asset stays open to the Corp's next agenda at the asset's worth (rule 8.5.6a), so its ice keeps the scoring remote's planned stake (iceValues.ts serverStake, board.ts scoringRemote, handValues.ts playedWorth). Off in the Runner's frames before (sideOff.runner), so those keep the off path (pricing.ts runnerFrame): the frozen Runner plays as before. Was: `assetRootOpen: true,`
+
+F273: off, an asset closed the remote, so emptying it raised the board's worth and the Corp overwrote its own assets.
+
+## plan.iceCounters
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): advancement counters on ice are priced by the owner (iceValues.ts counteredCost); the off path's per-reader prices are deleted with corp/cardRules.ts iceAdvanceValue and effectValues.ts iceAdvanceWorth. Off in the Runner's frames before (sideOff.runner), so those keep the off path (pricing.ts runnerFrame): the frozen Runner plays as before. (counteredCost, placedCounterWorth's ice branch, PT Untaian's and Sericulture's ice reads.) Was: `iceCounters: true,`
+
+K3 (brief netrunner-ai/agenda-ice-1214/k3-brief.md): one owner for counters on ice, read by ADVANCE, every placement answer and the planner's leaf.
+
+## plan.archivesFound
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): an agenda in Archives is priced as stolen the moment it is there (evaluate.ts archivedAgendaLoss) and ice on Archives buys none of it back (iceValues.ts serverStake). Off in the Runner's frames before (sideOff.runner), so those keep the off path (pricing.ts runnerFrame): the frozen Runner plays as before. (PACE.facedownBreach stays for that frame.) Was: `archivesFound: true,`
+
+Jeff 12-15: a person checks Archives; a breach accesses every card there (7.3.2, 7.4).
+
+## plan.supportSlot
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the first support play the order files behind the credit click is always among the planner's candidates (corp/candidates.ts plannerIntake), and RD1 (turnPlanner.ts planTurn) decides a remembered step afresh once such a play is legal. Corp only. Was: `supportSlot: true,`
+
+Support build 1 (Jeff 12-14 go): the base switch of build 1's count and keep.
+
+## plan.supportPickable
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the support slot's line is always among the lines the pick may come from and gets the top-k lines' extra reply samples (runnerReply.ts topBudget `pinned`). Corp only. Was: `supportPickable: true,`
+
+Support build 1: a support line valued above the pick is not left out on its one first sample.
+
+## plan.linePlacers
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the counted two-turn line (corp/lines.ts scoreInTwo, lineHolds) counts counters a card places on the agenda this turn and La Costa Grid's counter as the next turn begins. Corp only. Was: `linePlacers: true,`
+
+Support build 1 part 1b.
+
+## plan.supportMoneyYield
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the money step (Q6) keeps the click where the look-ahead's pick is a support play. Corp only. Was: `supportMoneyYield: true,`
+
+Support build 1 (forward board 7: Sudden Commandment over Petty Cash).
+
+## plan.rootTrades
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): an asset or upgrade install that trashes a root card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded). Corp only. Was: `rootTrades: true,`
+
+F285 part 1 (Earth Station's one remote churned by installs over its root).
+
+## plan.hqSlotDensity
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): effectValues.ts slotAccess prices one access on HQ at R&D's density (its on path); tollWorth, its other reader, went with plan.tollStops. Was: `hqSlotDensity: true,`
+
+F285 part 2: an upgrade's slot on HQ priced one access there at R&D's density, not today's HQ mix.
+
+## plan.orderPriced
+
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the Corp prices the order of its abilities that triggered together (rules 9.2.8d; prompts.ts pricedOrder, answerBoard). Off in the Runner's frames before (sideOff.runner), so those keep the off path (pricing.ts runnerFrame): the frozen Runner plays as before. (prompts.ts ordersPriced: option 0 there, as X-05 shipped.) Was: `orderPriced: true,`
+
+F280 (#107 T8: Anoetic Void resolved before Manegarm Skunkworks).
+
+## plan.tollStops
+
+Deleted with its on path 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): off for both sides in the base the cleanup was measured on (PLAN_OFF tollStops), so a root card's run toll is the toll alone again (Cayambe Grid a flat guess) and effectValues.ts tollWorth is gone. Was: `tollStops: true,`
+
+A root card's run toll (Manegarm Skunkworks, Cayambe Grid, Cold Site Server) was worth, on each run its server draws, the cheaper of the toll the Runner can pay and the access it gives up.
+
+## plan.rezPlacement
+
+Five parts deleted 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out; the Corp coordinator's 12-15 23:59Z ruling kept two), with their on paths, off for the Corp in the measured base (PLAN_OFF corp:rezPlacement.<part>): upgradeJoins (corp/placement.ts upgradePartner, iceForUpgrades), rezThenUse (corp/rez.ts rezzedUse), coverWorth (coverPays, and the CardAI fact servesRootAsset), assetRisk and runnerPlace in the Corp's frames. The Runner's frames keep assetRisk (cardProfiles.ts assetRisk's iced cap) and runnerPlace (evaluate.ts rootPlace) on (pricing.ts runnerFrame). Kept as switches, default on: upgradeWorth (effectValues.ts rootSlot, slotAccess, effectAt, CorpEffectContext.slot, CardAI movesItself) and rootReads (turnStartPlacerWorth): deleting them moved three pins (f281Overdraw #32 rootReads; stageDPins and lethalHq bug #4 upgradeWorth); they go once the Node g3 of these two on against all seven off reads. Was: `rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },`
+
+Support build 2 (assets and upgrades used on board), one part per switch; runnerPlace was R-316's (the Runner reads an iced asset as the Corp does).
+
+## Hard mode (search.ts)
+
+Deleted 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out), A5: the Hard agent (src/ai/search.ts SearchAI, its determinize and the Runner's base/noteCounted context fields) is gone; ai/index.ts Difficulty is 'normal' alone and createAgent throws on any other level. A saved game or a ?difficulty=hard link opens as Normal (ui/savedGame.ts).
+
+The Hard level: a determinized search over the Normal agent's candidates.
+
 # Comment history (cleanup lane 2)
 
 History moved out of the comments in `src/ai/**` and `tests/codeHealth.test.ts` (cleanup lane 2, 2026-12-04; tracker
