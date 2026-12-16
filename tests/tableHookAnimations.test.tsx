@@ -34,6 +34,8 @@ import {
   useHandHit,
   useHostTethers,
   useIdentityPulse,
+  useIncomingCard,
+  useLockdownPulse,
   useMarkCleared,
   useMarkIdentified,
   useMarkScanServer,
@@ -41,9 +43,11 @@ import {
   useRemoteOpened,
   useStatCallout,
   useSubroutineDelta,
+  useTagBeams,
 } from '../src/ui/tableFx';
 import { CardFates } from '../src/ui/components/CardFates';
 import { CardView } from '../src/ui/components/CardView';
+import { CorpBoard } from '../src/ui/components/CorpBoard';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
 import { GameOverModal } from '../src/ui/components/GameOverModal';
 import { DockedHandBar } from '../src/ui/components/HandRow';
@@ -1044,5 +1048,118 @@ describe('Wired TableHooks animations', () => {
     expect(html).toContain('data-testid="game-over-final-play"');
     expect(html).toContain('Fujii Asset Retrieval');
     expect(html).toContain('Dealt 2 net damage (1 card in Grip)');
+  });
+
+  it('21. Lockdown operations dock in Left-of-Archives slot (not Archives), trigger from corp-lockdown, and fly to Archives on expiry', () => {
+    const ARGUS_CRACKDOWN = '26126';
+    const SYNC_REROUTING = '26118';
+    const HYOUBU = '26110';
+
+    vi.useFakeTimers();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    try {
+      // A. Play Argus Crackdown: spotlight flies to corp-lockdown (NOT pile-archives), arms incoming handoff, then locks in
+      let s = newGame();
+      s.turnNumber = 2;
+      s.activePlayer = 'corp';
+      s.corp.credits = 10;
+      const argus = createCardInstance(s, ARGUS_CRACKDOWN);
+      s.corp.hq.push(argus);
+      const prevPlay = structuredClone(s);
+
+      s = executeAction(s, { type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: argus.instanceId });
+      expect(s.corp.lockdown?.instanceId).toBe(argus.instanceId);
+      expect(s.corp.archives.faceUp.some(c => c.instanceId === argus.instanceId)).toBe(false);
+
+      const playFx = emitTableFx(prevPlay, s, 'corp');
+      const playFlight = playFx.cardFlights.find(f => f.kind === 'play' && f.cardCode === ARGUS_CRACKDOWN);
+      expect(playFlight).toMatchObject({
+        from: 'hand-corp',
+        to: 'corp-lockdown',
+        badge: 'Lockdown',
+        targetCardId: argus.instanceId,
+      });
+      expect(playFx.lockdownPulse).toBe('lock');
+      expect(readHook(() => useIncomingCard(argus.instanceId))).toBe(true);
+      expect(readHook(() => useLockdownPulse())).toBeNull();
+
+      // Advance to dock moment: lock pulse fires and incoming card reveals
+      vi.advanceTimersByTime(1350);
+      expect(readHook(() => useLockdownPulse())).toMatchObject({ kind: 'lock' });
+      expect(readHook(() => useIncomingCard(argus.instanceId))).toBe(false);
+
+      // B. Trigger: Argus Crackdown dealing 2 meat damage originates bolt from corp-lockdown + trigger pulse
+      clearTableFx();
+      const prevDmg = structuredClone(s);
+      dealDamage(s, 'meat', 2, true, { source: argus });
+      const dmgFx = emitTableFx(prevDmg, s, 'corp');
+      expect(dmgFx.damageHit?.from).toBe('corp-lockdown');
+      expect(dmgFx.damageHit?.sourceCode).toBe(ARGUS_CRACKDOWN);
+      expect(dmgFx.lockdownPulse).toBe('trigger');
+      expect(readHook(() => useLockdownPulse())).toMatchObject({ kind: 'trigger' });
+
+      // C. Trigger: SYNC Rerouting tagging on run initiation originates tag beam from corp-lockdown
+      clearTableFx();
+      let sSync = newGame();
+      sSync.turnNumber = 2;
+      sSync.activePlayer = 'runner';
+      sSync.runner.clicks = 4;
+      sSync.runner.credits = 0; // cannot pay 4 -> auto-tagged on run_begins
+      const syncCard = createCardInstance(sSync, SYNC_REROUTING);
+      sSync.corp.lockdown = syncCard;
+      const prevSync = structuredClone(sSync);
+      sSync = executeAction(sSync, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+      const syncFx = emitTableFx(prevSync, sSync, 'corp');
+      expect(syncFx.tagBeam?.from).toBe('corp-lockdown');
+      expect(readHook(() => useTagBeams())[0]?.from).toBe('corp-lockdown');
+      expect(readHook(() => useLockdownPulse())).toMatchObject({ kind: 'trigger' });
+
+      // D. Expire at Corp turn start: flies from corp-lockdown -> pile-archives with badge 'Expired' (no bogus HQ discard)
+      clearTableFx();
+      const prevExp = structuredClone(s);
+      delete s.corp.lockdown;
+      s.corp.archives.faceUp.push(argus);
+      const expFx = emitTableFx(prevExp, s, 'corp');
+      const expFlights = expFx.cardFlights.filter(f => f.kind === 'trash');
+      expect(expFlights).toHaveLength(1);
+      expect(expFlights[0]).toMatchObject({
+        from: 'corp-lockdown',
+        to: 'pile-archives',
+        cardCode: ARGUS_CRACKDOWN,
+        badge: 'Expired',
+      });
+
+      // E. CorpBoard renders Left-of-Archives Lockdown slot before Archives (including Hyoubu chosenServerId label)
+      const sBoard = newGame();
+      sBoard.turnNumber = 2;
+      const hyoubu = createCardInstance(sBoard, HYOUBU);
+      hyoubu.chosenServerId = 'hq';
+      sBoard.corp.lockdown = hyoubu;
+      const boardHtml = renderAs(sBoard, 'runner', seat => (
+        <CorpBoard
+          gameState={seat.state}
+          seat={seat}
+          viewer="runner"
+          corpCanAct={false}
+          runnerCanAct={true}
+          onInspectCard={() => {}}
+          onOpenZone={() => {}}
+          onAction={() => {}}
+          isShiftActive={false}
+        />
+      ));
+      expect(boardHtml).toContain('data-testid="corp-lockdown"');
+      expect(boardHtml).toContain('data-testid="corp-lockdown-server"');
+      expect(boardHtml).toContain('HQ');
+      expect(boardHtml.indexOf('data-testid="corp-lockdown"')).toBeLessThan(boardHtml.indexOf('data-testid="pile-archives"'));
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+      vi.useRealTimers();
+    }
   });
 });

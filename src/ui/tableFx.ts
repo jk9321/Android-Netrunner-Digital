@@ -109,6 +109,7 @@ export type CardFlightAnchor =
   | 'runner-tags'
   | 'corp-identity'
   | 'runner-identity'
+  | 'corp-lockdown'
   | 'zone-corp-removed'
   | 'zone-runner-removed'
   | 'centerline'
@@ -412,6 +413,7 @@ interface DetectedTableFx {
   shuffledDecks: SideCode[];
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
+  lockdownPulse: 'lock' | 'trigger' | null;
   finalPlay: FinalPlaySummary | null;
   /** The Psi Game or trace this step started or resolved (the last one, if several). */
   challenge: DistributiveOmit<ChallengeFx, 'id'> | null;
@@ -420,6 +422,11 @@ interface DetectedTableFx {
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+export interface LockdownPulseEvent {
+  id: number;
+  kind: 'lock' | 'trigger';
+}
 
 export interface EmittedTableFx extends DetectedTableFx {
   /** Delay before Beat 2 secondary sound (damage/tag) lands after a Beat 1 card spotlight; 0 when immediate. */
@@ -434,6 +441,7 @@ export interface EmittedTableFx extends DetectedTableFx {
 // Phase 3C/3D: Tuned 1.0x balanced pacing for clear tabletop readability
 export const BEAT2_HAZARD_DELAY_MS = 700;
 export const BEAT2_RESOURCE_DELAY_MS = 450;
+const LOCKDOWN_PULSE_MS = 820;
 const FLATLINE_VIGNETTE_MS = 1350;
 const GAME_OVER_BREATH_MS = 260;
 const GAME_OVER_FALLBACK_HOLD_MS = 950;
@@ -1072,6 +1080,7 @@ export function detectTableFx(
   // 10. Tabletop Card Flights, Damage Bolts, Credit Streams, Tag Laser & Bad Pub Hop (suppressed on Turn 0)
   let damageHit: Omit<DamageHitEvent, 'id'> | null = null;
   let tagBeam: Omit<TagBeamEvent, 'id'> | null = null;
+  let lockdownPulse: 'lock' | 'trigger' | null = null;
   let playedCorpOperation = false;
   let playedRunnerEvent = false;
   let corpScoredFrom: CardFlightAnchor | null = null;
@@ -1079,23 +1088,34 @@ export function detectTableFx(
   if (!isSetup) {
     const playedIds = new Set<string>();
 
-    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap or Removed pill), from the play signal
+    // 10a. Played Operation / Event (Hand -> Large Center Spotlight -> Archives/Heap, Lockdown slot, or Removed pill)
     const nextRfgIdSet = new Set(next.removedFromGame.map(c => c.instanceId));
+    const nextLockdown = next.corp.lockdown;
     for (const sg of signals) {
       if (sg.type !== 'play') continue;
       const def = getCardDefinition(sg.cardCode);
       const corp = sg.side === 'corp';
       const isRfg = sg.cardId !== undefined && nextRfgIdSet.has(sg.cardId);
+      const isLockdownPlay =
+        corp &&
+        Boolean(nextLockdown) &&
+        ((sg.cardId !== undefined && nextLockdown!.instanceId === sg.cardId) ||
+          (!prev.corp.lockdown && nextLockdown!.cardCode === sg.cardCode));
       if (sg.cardId) playedIds.add(sg.cardId);
       if (corp) playedCorpOperation = true;
       else playedRunnerEvent = true;
+      if (isLockdownPlay) lockdownPulse = 'lock';
       const pile = corp ? 'pile-archives' : 'pile-heap';
       cardFlights.push({
         kind: 'play',
         side: sg.side,
         from: sg.fromHand ? (corp ? 'hand-corp' : 'hand-runner') : pile,
-        to: isRfg ? (corp ? 'zone-corp-removed' : 'zone-runner-removed') : pile,
-        ...(isRfg ? { fallbackTo: pile, badge: 'Removed' } : {}),
+        to: isLockdownPlay ? 'corp-lockdown' : isRfg ? (corp ? 'zone-corp-removed' : 'zone-runner-removed') : pile,
+        ...(isLockdownPlay
+          ? { fallbackTo: pile, badge: 'Lockdown', targetCardId: nextLockdown!.instanceId }
+          : isRfg
+            ? { fallbackTo: pile, badge: 'Removed' }
+            : {}),
         cardCode: def.code,
         title: def.title,
       });
@@ -1233,12 +1253,42 @@ export function detectTableFx(
     for (const sg of signals) {
       if (sg.type !== 'play') continue;
       const isRfg = sg.cardId !== undefined && nextRfgIdSet.has(sg.cardId);
+      const isLockdownPlay =
+        sg.side === 'corp' &&
+        Boolean(nextLockdown) &&
+        ((sg.cardId !== undefined && nextLockdown!.instanceId === sg.cardId) ||
+          (!prev.corp.lockdown && nextLockdown!.cardCode === sg.cardCode));
       if (sg.side === 'corp') {
         if (sg.fromHand) playedCorpFromHandCount += 1;
-        if (!isRfg) playedCorpArchCount += 1;
+        if (!isRfg && !isLockdownPlay) playedCorpArchCount += 1;
       } else {
         if (sg.fromHand) playedRunnerFromHandCount += 1;
         if (!isRfg) playedRunnerHeapCount += 1;
+      }
+    }
+
+    // Active Lockdown expiring at Corp turn start -> flies from Lockdown slot into Archives
+    const prevLockdown = prev.corp.lockdown;
+    let expiredLockdownId: string | null = null;
+    let expiredLockdownArchCount = 0;
+    if (prevLockdown && prevLockdown.instanceId !== nextLockdown?.instanceId) {
+      const inFaceUp = nextArchFaceUpMap.get(prevLockdown.instanceId);
+      const inFaceDown = nextArchFaceDownMap.get(prevLockdown.instanceId);
+      if (inFaceUp || inFaceDown) {
+        expiredLockdownId = prevLockdown.instanceId;
+        expiredLockdownArchCount = 1;
+        const visibleCard = inFaceUp ?? prevLockdown;
+        const visibleCode = isHidden(visibleCard) ? null : visibleCard.cardCode;
+        cardFlights.push({
+          kind: 'trash',
+          side: 'corp',
+          from: 'corp-lockdown',
+          fallbackFrom: 'corp-identity',
+          to: 'pile-archives',
+          cardCode: visibleCode,
+          title: visibleCode ? getCardDefinition(visibleCode).title : undefined,
+          badge: 'Expired',
+        });
       }
     }
 
@@ -1373,7 +1423,9 @@ export function detectTableFx(
     }
 
     // Corp HQ discard / HQ access-trash
-    const remainingArchGainAfterServer = sabotageSignal ? 0 : Math.max(0, archGain - corpServerTrashes - playedCorpArchCount);
+    const remainingArchGainAfterServer = sabotageSignal
+      ? 0
+      : Math.max(0, archGain - corpServerTrashes - playedCorpArchCount - expiredLockdownArchCount);
     const corpHandDiscards =
       hqShrink > 0 && remainingArchGainAfterServer > 0
         ? Math.min(2, hqShrink, remainingArchGainAfterServer)
@@ -1381,7 +1433,11 @@ export function detectTableFx(
     const isAccessPhase = prev.activeRun?.phase === 'access';
     const prevArchFaceUpOnly = new Set(prev.corp.archives.faceUp.map(c => c.instanceId));
     const newlyFaceUpArch = next.corp.archives.faceUp.filter(
-      c => !prevArchFaceUpOnly.has(c.instanceId) && !playedIds.has(c.instanceId) && !prevCorpCards.has(c.instanceId),
+      c =>
+        !prevArchFaceUpOnly.has(c.instanceId) &&
+        !playedIds.has(c.instanceId) &&
+        c.instanceId !== expiredLockdownId &&
+        !prevCorpCards.has(c.instanceId),
     );
     for (let i = 0; i < corpHandDiscards; i++) {
       const trashedCard = isAccessPhase ? newlyFaceUpArch[i] : undefined;
@@ -1535,6 +1591,9 @@ export function detectTableFx(
       const installedCorpSource = corpRezzedCardSource ?? corpCreditCardSource ?? corpSelfTrashedSource;
       // The card the engine says dealt it (a signal's sourceId, when the viewer sees it), if it is on the table
       const sourceId = damageSignals.find(sg => sg.sourceId)?.sourceId;
+      const sourceIsLockdown = Boolean(
+        sourceId && (next.corp.lockdown?.instanceId === sourceId || prev.corp.lockdown?.instanceId === sourceId),
+      );
       // An agenda scored or stolen this step is showcased at the centerline: its damage starts there, not from its old server
       const sourceScored = !!sourceId && [...next.corp.scoreArea, ...next.runner.scoreArea].some(c => c.instanceId === sourceId);
       const sourceCorp = sourceId && !sourceScored ? (nextCorpCards.get(sourceId) ?? prevCorpCards.get(sourceId)) : undefined;
@@ -1546,6 +1605,10 @@ export function detectTableFx(
 
       if (selfInflicted) {
         from = null;
+      } else if (sourceIsLockdown) {
+        from = 'corp-lockdown';
+        fallbackFrom = 'corp-identity';
+        if (!lockdownPulse) lockdownPulse = 'trigger';
       } else if (sourceId && sourceId === next.corp.identity.instanceId) {
         from = 'corp-identity';
       } else if (sourceId && sourceId === next.runner.identity.instanceId) {
@@ -1583,6 +1646,7 @@ export function detectTableFx(
       const sourceStrikesFromItself =
         !!sourceId &&
         (from === `card:${sourceId}` ||
+          (from === 'corp-lockdown' && sourceIsLockdown) ||
           (from === 'corp-identity' && sourceId === next.corp.identity.instanceId) ||
           (from === 'runner-identity' && sourceId === next.runner.identity.instanceId) ||
           (from === 'centerline' && (sourceScored || playedIds.has(sourceId))));
@@ -1844,18 +1908,31 @@ export function detectTableFx(
 
     // 10i. Amber Tag Target-Lock Laser (Source -> Runner Tags pill)
     if (tagDelta > 0) {
-      const from: CardFlightAnchor = prev.activeRun?.encounter?.iceId
-        ? `card:${prev.activeRun.encounter.iceId}`
-        : prev.activeRun
+      const prevPrompt = prev.pendingPrompts[0];
+      const promptFromLockdown =
+        Boolean(prevPrompt && 'sourceCardId' in prevPrompt && prevPrompt.sourceCardId === prev.corp.lockdown?.instanceId);
+      const syncLockdownTriggered =
+        !prev.activeRun?.encounter?.iceId &&
+        !playedCorpOperation &&
+        prev.corp.lockdown?.cardCode === '26118' &&
+        (promptFromLockdown || (!prev.activeRun && !!next.activeRun));
+      if (syncLockdownTriggered && !lockdownPulse) lockdownPulse = 'trigger';
+      const from: CardFlightAnchor = syncLockdownTriggered
+        ? 'corp-lockdown'
+        : prev.activeRun?.encounter?.iceId
+          ? `card:${prev.activeRun.encounter.iceId}`
+          : prev.activeRun
+            ? `server:${prev.activeRun.server}`
+            : playedCorpOperation
+              ? 'centerline'
+              : corpIdFired
+                ? 'corp-identity'
+                : 'hand-corp';
+      const fallbackFrom: CardFlightAnchor | undefined = syncLockdownTriggered
+        ? 'corp-identity'
+        : prev.activeRun?.encounter?.iceId
           ? `server:${prev.activeRun.server}`
-          : playedCorpOperation
-            ? 'centerline'
-            : corpIdFired
-              ? 'corp-identity'
-              : 'hand-corp';
-      const fallbackFrom: CardFlightAnchor | undefined = prev.activeRun?.encounter?.iceId
-        ? `server:${prev.activeRun.server}`
-        : undefined;
+          : undefined;
       tagBeam = {
         from,
         fallbackFrom,
@@ -2109,6 +2186,7 @@ export function detectTableFx(
     shuffledDecks,
     reveals,
     cardMoves,
+    lockdownPulse,
     finalPlay,
     sabotage,
     challenge,
@@ -2324,6 +2402,7 @@ const muPulse = fxSlot(0);
 const markScan = fxSlot<string | null>(null);
 const markLocked = fxSlot<MarkIdentifiedEvent | null>(null);
 const markCleared = fxSlot<MarkIdentifiedEvent | null>(null);
+const lockdownPulseSlot = fxSlot<LockdownPulseEvent | null>(null);
 const flatlineVignette = fxSlot(0);
 const challengeFx = fxSlot<ChallengeFx | null>(null);
 const sabotageFx = fxList<SabotageFxEvent>(2);
@@ -2627,8 +2706,15 @@ export function emitTableFx(
       const delayMs = (flight.delayMs ?? 0) + extraDelay;
       const stagedFlight: CardFlightEvent = { id, ...flight, ...(delayMs > 0 ? { delayMs } : {}) };
       added.push(stagedFlight);
-      if (canAnimate && stagedFlight.targetCardId && (stagedFlight.kind === 'draw' || stagedFlight.kind === 'install')) {
-        const handoffMs = Math.round(CARD_FLIGHT_MS[stagedFlight.kind] * 0.72) + (stagedFlight.delayMs ?? 0);
+      if (
+        canAnimate &&
+        stagedFlight.targetCardId &&
+        (stagedFlight.kind === 'draw' ||
+          stagedFlight.kind === 'install' ||
+          (stagedFlight.kind === 'play' && stagedFlight.to === 'corp-lockdown'))
+      ) {
+        const ratio = stagedFlight.kind === 'play' ? 0.84 : 0.72;
+        const handoffMs = Math.round(CARD_FLIGHT_MS[stagedFlight.kind] * ratio) + (stagedFlight.delayMs ?? 0);
         incomingCards.show(stagedFlight.targetCardId, id, handoffMs);
       }
     }
@@ -2973,6 +3059,17 @@ export function emitTableFx(
     aiSequenceHoldUntil = Math.max(aiSequenceHoldUntil, Date.now() + Math.min(1650, sequenceEndMs));
   }
 
+  if (fx.lockdownPulse) {
+    const kind = fx.lockdownPulse;
+    cancelLater('lockdownPulse');
+    const fireLockdownPulse = () => lockdownPulseSlot.show({ id: nextId++, kind }, LOCKDOWN_PULSE_MS);
+    if (canAnimate && kind === 'lock') {
+      later('lockdownPulse', Math.round(CARD_FLIGHT_MS.play * 0.82), fireLockdownPulse);
+    } else {
+      fireLockdownPulse();
+    }
+  }
+
   // Beat 3 — Game Over hold: let the lethal play / winning agenda finish on screen before GameOverModal fades in
   let gameOverHoldMs = 0;
   if (!prev.winner && next.winner) {
@@ -3062,6 +3159,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     markScan,
     markLocked,
     markCleared,
+    lockdownPulseSlot,
     flatlineVignette,
     challengeFx,
     sabotageFx,
@@ -3120,6 +3218,7 @@ export const useMuPulse = (): number => useFx(muPulse);
 export const useMarkScanServer = (): string | null => useFx(markScan);
 export const useMarkIdentified = (): MarkIdentifiedEvent | null => useFx(markLocked);
 export const useMarkCleared = (): MarkIdentifiedEvent | null => useFx(markCleared);
+export const useLockdownPulse = (): LockdownPulseEvent | null => useFx(lockdownPulseSlot);
 export const useFlatlineVignette = (): number => useFx(flatlineVignette);
 export const useChallengeFx = (): ChallengeFx | null => useFx(challengeFx);
 export const useSabotageFx = (): readonly SabotageFxEvent[] => useFx(sabotageFx);
