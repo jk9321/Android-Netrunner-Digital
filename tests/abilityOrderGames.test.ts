@@ -58,10 +58,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // 8100 and 8104 ask it (each the same game without it), 8104 the shorter game (301 moves). R1 of the Runner card pass
   // (plan.runnerIntake): 8104 no longer asks; 8100-8117 scanned (8103, 8107, 8111, 8115 not run): 8102, 8105, 8109 and 8116
   // ask it, each the same game without it; 8106 asks it and differs at a Corp click (move index 76, a credit for a draw); 8116 the
-  // shortest game (146 moves)
-  it('seed 8116, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8116, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8116, 'core-fashion-lab', 'core-dashing-mad', false);
+  // shortest game (146 moves). On the R-341 reads (ai-runner-cardpass): 8116 no longer asks; 8100-8117 scanned: 8101, 8105
+  // and 8108 ask it, each the same game without it; 8106 asks it and differs (base da5ff1e never asks it on 8106); 8105 the
+  // shortest game (215 moves)
+  it('seed 8105, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8105, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8105, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

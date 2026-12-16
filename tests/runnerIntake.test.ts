@@ -134,15 +134,16 @@ describe('Runner intake slots in play (plan.runnerIntake, R1 pins)', () => {
     expect(decide(s, true).pick).toBe('INSTALL_CARD Unity');
   });
 
-  it('installs the held Revolver on turn 2 instead of a draw (Goodstuff Muslihat v A Perfect Flag, seed 341)', { timeout: 120_000 }, () => {
-    const s = gameBoard('std-a-perfect-flag', 'std-goodstuff-muslihat', 341, 34);
-    expect(decide(s, false).pick).toBe('DRAW_CARD');
-    expect(decide(s, true).pick).toBe('INSTALL_CARD Revolver');
+  // Re-picked on the R-341 reads (the Revolver board, Goodstuff Muslihat 341 step 34, no longer differs)
+  it('installs the held Shibboleth on turn 4 instead of Transfer of Wealth (Cemmodeluxe v I Ship It Undefeated, seed 344)', { timeout: 180_000 }, () => {
+    const s = gameBoard('std-i-ship-it-undefeated', 'std-cemmodeluxe-s-ma-zahya', 344, 58);
+    expect(decide(s, false).pick).toBe('PLAY_OPERATION_OR_EVENT Transfer of Wealth');
+    expect(decide(s, true).pick).toBe('INSTALL_CARD Shibboleth');
   });
 
-  it('installs the held DZMZ Optimizer (hardware) on turn 4 instead of a draw (KhusYUM v Efficiency, seed 382)', { timeout: 180_000 }, () => {
+  it('installs the held DZMZ Optimizer (hardware) on turn 4 instead of a credit click (KhusYUM v Efficiency, seed 382)', { timeout: 180_000 }, () => {
     const s = gameBoard('std-efficiency-ob', 'std-khusyum', 382, 56);
-    expect(decide(s, false).pick).toBe('DRAW_CARD');
+    expect(decide(s, false).pick).toBe('GAIN_CREDIT');
     expect(decide(s, true).pick).toBe('INSTALL_CARD DZMZ Optimizer');
   });
 
