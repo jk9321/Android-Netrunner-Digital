@@ -226,6 +226,28 @@ describe('Midnight Sun: Corp assets', () => {
     expect(s.corp.servers['remote-1']?.root.some(c => c.instanceId === pool) ?? false).toBe(false);
   });
 
+  it('33042 Moon Pool with 2 agendas revealed asks twice, numbered, and may put both counters on one card (issue #109)', () => {
+    // Card text: "For each agenda revealed this way, you may place 1 advancement counter on an installed card."
+    let s = newGame();
+    corpTurn(s);
+    const pool = installCorpForTest(s, M.moonPool, 'remote-1', true);
+    const target = installCorpForTest(s, SG.offworld, 'remote-2');
+    const a1 = createCardInstance(s, SG.offworld);
+    const a2 = createCardInstance(s, SG.offworld);
+    s.corp.archives.faceDown.push(a1, a2);
+    s = useAbility(s, 'corp', pool);
+    s = pick(s, []);
+    s = pick(s, [a1.instanceId, a2.instanceId]);
+    expect(s.pendingPrompts[0]).toMatchObject({ source: { step: 'place' }, min: 0, max: 1 });
+    expect(s.pendingPrompts[0].message).toContain('(1 of 2');
+    s = pick(s, [target]);
+    expect(s.pendingPrompts[0].message).toContain('(2 of 2');
+    expect((s.pendingPrompts[0] as { candidateIds: string[] }).candidateIds).toContain(target);
+    s = pick(s, [target]);
+    expect(card(s, target).advancementCounters).toBe(2);
+    expect(s.pendingPrompts.length).toBe(0);
+  });
+
   it('33050 Chekist Scion gives 1 tag plus 1 per advancement counter when accessed installed', () => {
     let s = newGame();
     emptyHQ(s);

@@ -95,12 +95,14 @@ const moonPoolFlow = prompts({
     addLog(state, 'corp', `Moon Pool: Corp revealed ${chosen.map(title).join(', ')} and shuffled them into R&D.`);
     noteRevealed(state, 'corp', chosen);
     const agendas = chosen.filter(c => type(c) === 'agenda').length;
-    if (agendas > 0) moonPoolFlow.askIf(ctx, 'place', placeAdvancementQuestionOptional(ctx), { left: agendas });
+    if (agendas > 0) moonPoolFlow.askIf(ctx, 'place', placeAdvancementQuestionOptional(ctx, 1, agendas), { left: agendas, total: agendas });
   }),
-  place: cards<{ left: number }>((ctx, a, data) => {
+  place: cards<{ left: number; total: number }>((ctx, a, data) => {
+    // Skipping one placement ends them: with identical "you may" placements, skipping now equals skipping the last
     if (!a.ids[0]) return;
     placeAdvancement(ctx.state, a.ids[0], 1, 'Moon Pool');
-    if (data.left > 1) moonPoolFlow.askIf(ctx, 'place', placeAdvancementQuestionOptional(ctx), { left: data.left - 1 });
+    const next = data.total - data.left + 2;
+    if (data.left > 1) moonPoolFlow.askIf(ctx, 'place', placeAdvancementQuestionOptional(ctx, next, data.total), { left: data.left - 1, total: data.total });
   }),
 });
 
@@ -109,10 +111,13 @@ function askMoonPoolReveal(ctx: EffectContext): void {
   if (facedown.length > 0) moonPoolFlow.cards(ctx, 'reveal', cardsQuestion('corp', 'Moon Pool: reveal up to 2 facedown cards in Archives and shuffle them into R&D.', ids(facedown), 0, 2));
 }
 
-/** "You may place 1 advancement counter on an installed card" (any installed card, rules 1.6.3). */
-function placeAdvancementQuestionOptional(ctx: EffectContext) {
+/** "You may place 1 advancement counter on an installed card" (any installed card, rules 1.6.3), one prompt per agenda revealed. */
+function placeAdvancementQuestionOptional(ctx: EffectContext, nth: number, total: number) {
   const q = placeAdvancementQuestion(ctx, 1, false);
-  return q && { ...q, min: 0 };
+  if (!q) return null;
+  // With 2 agendas the two prompts would read alike; number them so a second Confirm with nothing picked doesn't look like a repeat
+  const count = total > 1 ? ` (${nth} of ${total}; the same card again is allowed)` : '';
+  return { ...q, min: 0, message: `Moon Pool: you may place 1 advancement counter on an installed card${count}.` };
 }
 
 const moonPool: CardScript = {
