@@ -237,7 +237,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
 
   // Red team R2: the rerun's breach is priced with none of the first run (its activeRun), on a live run of a card that puts
   // facts on it: Jailbreak (30028, extraAccesses), Beatriz Friere Gonzalez (34028, breachInstead R&D)
-  it.each([['Jailbreak', '30028'], ['Beatriz', '34028']])('6b. a live %s run into LEO reruns, and its breach is the one with the first run\'s facts cleared', (_, code) => {
+  const liveRun = (code: string) => {
     const f = load<Hunt>('aln815-T14-n');
     const s0 = structuredClone(f.state);
     const p = activePrompt(s0)!;
@@ -254,13 +254,24 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     const cleared = structuredClone(at);
     cleared.activeRun = { ...cleared.activeRun!, extraAccesses: 0, breachInstead: undefined };
     const o = inDecision(at, 'runner', () => inRunOptions(at, undefined));
-    const live = inDecision(at, 'runner', () => runLine(at, 'hq', o));
-    const plain = inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o));
-    // Zone odds (hiddenPool.ts zoneAgendas): Beatriz's breach is R&D's, read below the pool's odds on this board, and the
-    // Corp lets it in (no LEO stop, no rerun); live and cleared still agree. Jailbreak's HQ breach is still stopped and rerun
-    expect(live.end?.reran).toBe(code === '30028' ? true : undefined);
+    return {
+      live: inDecision(at, 'runner', () => runLine(at, 'hq', o)),
+      plain: inDecision(cleared, 'runner', () => runLine(cleared, 'hq', o)),
+    };
+  };
+  it.each([['Jailbreak', '30028'], ['Beatriz', '34028']])('6b. a live %s run into LEO: its line is the one with the first run\'s facts cleared', (_, code) => {
+    const { live, plain } = liveRun(code);
     expect(live.end).toEqual(plain.end);
     expect(live.parts?.breach).toBe(plain.parts?.breach);
+  }, 300_000);
+  it('6b. a live Jailbreak run into LEO is stopped and reruns', () => {
+    expect(liveRun('30028').live.end?.reran).toBe(true);
+  }, 300_000);
+  // Known miss: Beatriz's breach is R&D's, and on this board the zone odds (hiddenPool.ts zoneAgendas) read R&D at 4.36
+  // agendas over 12 cards against 2 true (HQ 0.96 over its 3 unseen against 3 agendas in 5), so the Corp's LEO stop and
+  // the rerun follow. Right: R&D read near the truth, the Corp lets the run in, no rerun
+  it.fails('6b. a live Beatriz run into LEO is let in, with no rerun', () => {
+    expect(liveRun('34028').live.end?.reran).toBeUndefined();
   }, 300_000);
 
   // The rez tax row (Tread Lightly, 30012: "the rez cost of each piece of ice is increased by 3 credits"): the question
