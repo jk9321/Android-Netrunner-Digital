@@ -5,6 +5,7 @@
  * the slots behind K (plannerIntake.ts appendSlots) the Corp's intake uses (runner-cardcount-1215: installs and
  * non-money events ranked 5th to 8th against an intake of 4, "not offered" 53-63% by group).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardDef, createInitialGameState, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
@@ -141,8 +142,10 @@ describe('Runner intake slots in play (plan.runnerIntake, R1 pins)', () => {
     expect(decide(s, true).pick).toBe('INSTALL_CARD Shibboleth');
   });
 
+  // The board is frozen as found (step 56 of that game on ai-runner-cardpass 42ee0c34): the game reaches another board once
+  // the Runner prices a rich Corp's iced remote given it gets in, and the slot's behaviour is pinned on the board the hunt found
   it('installs the held DZMZ Optimizer (hardware) on turn 4 instead of a credit click (KhusYUM v Efficiency, seed 382)', { timeout: 180_000 }, () => {
-    const s = gameBoard('std-efficiency-ob', 'std-khusyum', 382, 56);
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/r1/khusyum-efficiency-382-step56.json', import.meta.url), 'utf8'));
     expect(decide(s, false).pick).toBe('GAIN_CREDIT');
     expect(decide(s, true).pick).toBe('INSTALL_CARD DZMZ Optimizer');
   });

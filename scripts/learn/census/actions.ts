@@ -58,6 +58,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'corpPorts:corpPorts': PORT,
   'effectValues:PACE': 'NONE: measured rates (derived in part 0), never written',
   'effectValues:ICE_PASS': 'NONE: measured pass rates (odds re-count), never written',
+  'effectValues:REMOTE_ROOT_PASS': 'NONE: measured get-in shares of a rich Corp\'s iced remote by root kind (a per-run recount), never written',
   'effectValues:STEAL': 'NONE: STEAL.income 0 (measured); the run share is the entry stealRun',
   'effectValues:NO_HIT': STATIC,
   'effectValues:threats': 'NONE: damage a Corp could deal (card text and the hidden pool: facts); its audit (threatsAudit) runs in proof 3',

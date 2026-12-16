@@ -550,7 +550,8 @@ const RECORDED: Record<string, unknown> = {
   // The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): the same answer, the same instances; 4 fewer remembers (frozen 311 -> 307, remember 179 -> 175)
   // R-336 (the damage clock reads the Corp's hand chance): the same answer; 12 more memory reads (frozen 307 -> 319, remember 175 -> 187)
   // F275 (lines that reach one end board are one reply line): the same answer; one repeated line's reply sample is not played (instances 15 -> 14, frozen 319 -> 298, remember 187 -> 173)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":298,"byRole":{"reply.plannerOff":{"instances":14,"remember":173,"rank":70,"start":70,"played":70}}},
+  // The run price reads an unseen unadvanced card behind unknown ice on a rich Corp given the Runner gets in (remoteAgendaOdds 'in'): the same answer, the same instances; 12 fewer remembers (frozen 298 -> 286, remember 173 -> 161)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":286,"byRole":{"reply.plannerOff":{"instances":14,"remember":161,"rank":70,"start":70,"played":70}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
