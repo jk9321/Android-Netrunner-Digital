@@ -11,7 +11,8 @@
  *
  * Deals: every Corp deck v every Runner deck of POOL (batch: the shipped decks; std: STANDARD_POOL_DECKS), GAMES each
  * from GAME_FROM, seed SEED_BASE + (pairing - 1) x max(10, GAMES) + g + 1 (corp-losses' form; pick a SEED_BASE no
- * batch used). SHARD i/n plays every n-th deal. MAX_MIN (default 100): no new game starts after it (ai-script's deadline).
+ * batch used). SHARD i/n plays every n-th deal (of DEALS=seed,seed only, when given: a top-up). MAX_MIN (default 100): no
+ * new game starts after it (ai-script's deadline); a game the deadline stops is lost, finished ones are kept.
  * Output: OUT_DIR/teacher-<i>.jsonl.gz, one gzip member per finished game (concatenated members are one valid gzip):
  * a `game` line (seed, decks, Runner planner, winner, turns, Corp ms) then one `decision` line per logged decision.
  * Stdout: one short summary line per game.
@@ -39,7 +40,7 @@ readArgs();
 const env = process.env;
 applyReplyEnv();
 if (env.PLAN_OFF) applyPlanOff(env.PLAN_OFF);
-if (!teacherArm()) throw new Error(`the teacher arm is not set (STAGE0_MULT > 1 and STAGE0_ARM=D): mult=${STAGE0.mult} arm=${STAGE0.arm}`);
+if (!teacherArm()) throw new Error(`the teacher arm is not set (STAGE0_MULT > 1 and STAGE0_ARM=D or R): mult=${STAGE0.mult} arm=${STAGE0.arm}`);
 const [shard, shards] = (env.SHARD ?? '0/1').split('/').map(Number);
 const POOL = env.POOL ?? 'batch';
 const GAMES = Number(env.GAMES ?? 1);
@@ -47,6 +48,8 @@ const GAME_FROM = Number(env.GAME_FROM ?? 0);
 const SEED_BASE = Number(env.SEED_BASE ?? 9_000_000);
 const RUNNER_OFF = Number(env.RUNNER_OFF ?? 0.25);
 const MAX_STEPS = Number(env.MAX_STEPS ?? 6000);
+// DEALS=seed,seed: only those deals (a top-up of the deals a run's deadline skipped or stopped)
+const DEALS = (env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const MAX_MIN = Number(env.MAX_MIN ?? 100);
 const OUT_DIR = env.OUT_DIR ?? 'out/teacher';
 const started = Date.now();
@@ -86,7 +89,10 @@ let pairing = 0;
 for (const c of corps)
   for (const r of runners) {
     pairing++;
-    for (let g = GAME_FROM; g < GAMES; g++) deals.push({ seed: SEED_BASE + (pairing - 1) * Math.max(10, GAMES) + g + 1, c, r });
+    for (let g = GAME_FROM; g < GAMES; g++) {
+      const seed = SEED_BASE + (pairing - 1) * Math.max(10, GAMES) + g + 1;
+      if (!DEALS.length || DEALS.includes(seed)) deals.push({ seed, c, r });
+    }
   }
 const mine = deals.filter((_, k) => k % shards === shard);
 console.log(JSON.stringify({ kind: 'start', shard, shards, pool: POOL, deals: mine.length, of: deals.length, mult: STAGE0.mult, arm: STAGE0.arm, planOff: env.PLAN_OFF ?? '', runnerOff: RUNNER_OFF }));
