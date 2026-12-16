@@ -182,7 +182,7 @@ export const tuning = {
      * so a re-run of R&D is priced off what the first one saw. Temporary (RULE-NUMBERS-SWITCHES): the card count's arm;
      * removed once the card pass's retune reads it. Off: one run per line, the after board as the walk leaves it. Runner only.
      */
-    runnerTwoRuns: true,
+    runnerTwoRuns: false,
     /**
      * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
      * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit

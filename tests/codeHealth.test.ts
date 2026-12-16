@@ -37,6 +37,8 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
   // Runner card pass: built and pinned, off until it is counted again with two-run turns (on alone lost Runner wins)
   runnerRedecide: 'Runner card pass R2, off until counted with two-run turns',
+  // Two-run turns: built and pinned, off after its four-arm count lost Runner wins (on, R2 off: -12.2 ± 5.2 pts)
+  runnerTwoRuns: 'Runner card pass R-348, off until a ruling on its lost count',
 };
 
 /**
