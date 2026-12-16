@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { SideCode } from '../core';
 import { readStorage, writeStorage } from './storage';
+import type { ViewMode, Viewer } from './viewer';
 
 /**
  * Pass-and-play (hotseat) board orientation preference toggled in the header settings menu.
@@ -28,4 +30,23 @@ export function useFlipHotseatBoards(): boolean {
     };
   }, []);
   return enabled;
+}
+
+/**
+ * Whether the Corp's board sits at the bottom of the table: the board of the side in view goes on the bottom
+ * (in pass and play only with the flip setting on). When the game ends the table opens to everyone (viewer
+ * 'both'), and the board then stays with the person's own side, so a win or loss doesn't flip the boards.
+ */
+export function corpBoardOnBottom(o: {
+  viewer: Viewer;
+  humanSide: SideCode | null;
+  viewMode: ViewMode;
+  hotseatSide: SideCode;
+  flipHotseat: boolean;
+}): boolean {
+  const own =
+    o.viewer !== 'both'
+      ? o.viewer
+      : (o.humanSide ?? (o.viewMode === 'hotseat' ? o.hotseatSide : o.viewMode === 'open' ? null : o.viewMode));
+  return own === 'corp' && (o.viewMode !== 'hotseat' || o.flipHotseat);
 }

@@ -18,7 +18,7 @@ import { ZoneId, zoneContents } from '../components/ZoneViewer';
 import { showConfirm } from '../components/Dialog';
 import { legalFor } from '../seat';
 import { hostedCardActions } from '../legal';
-import { useFlipHotseatBoards } from '../boardFlip';
+import { corpBoardOnBottom, useFlipHotseatBoards } from '../boardFlip';
 import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, musicVolume, setMusicEnabled, setMusicVolume } from '../music';
 import { animationsEnabled, setAnimationsEnabled } from '../animations';
@@ -175,7 +175,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const handCards = cockpitSide === 'corp' ? corp.hq : cockpitSide === 'runner' ? runner.grip : [];
   const handSizeLimit = cockpitSide === 'corp' ? corp.handSizeLimit : runner.handSizeLimit;
   const selectedCard = [...corp.hq, ...runner.grip].find(c => c.instanceId === selectedCardId);
-  const corpOnBottom = viewer === 'corp' && (viewMode !== 'hotseat' || flipHotseatBoards);
+  const corpOnBottom = corpBoardOnBottom({ viewer, humanSide, viewMode, hotseatSide: ctl.hotseatSide, flipHotseat: flipHotseatBoards });
 
   // Legal board actions drive both the fallback abilities chip and the direct card glow borders
   const corpLegal = useMemo(() => (corpCanAct ? legalFor(seat, 'corp') : []), [corpCanAct, seat]);
