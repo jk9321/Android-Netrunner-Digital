@@ -1,4 +1,3 @@
-import type { GameAction } from '../core';
 import type { ScoredAction } from './agent';
 
 /** The Runner's slot kinds (runner/intake.ts runnerIntake), in the order they are asked. */
@@ -29,28 +28,4 @@ export function appendSlots(picked: ScoredAction[], slots: readonly (readonly [I
     by.set(c, slot);
   }
   return { picked, slots: by };
-}
-
-/** Two actions are the same play: equal field by field (the planner's remembered step against a ranking's rows). */
-export const sameAction = (a: GameAction, b: GameAction): boolean => JSON.stringify(a) === JSON.stringify(b);
-
-/** A play as the planner's re-decide tells plays apart: its type and card (a target or server left out). */
-export const playKey = (a: GameAction): string => `${a.type}:${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}`;
-
-/**
- * Whether a remembered step of the planner's line is decided afresh, and what the fresh pick does then (turnPlanner.ts
- * planTurn, the one owner of the plan memory; each side passes its own: corp/candidates.ts corpRedecide, the Corp's RD1;
- * runner/intake.ts runnerRedecide). Built on one decision's ranking.
- */
-export interface Redecide {
-  /** At a remembered step: decide afresh, given the plays `seen` recorded with the line (undefined before the first plan). */
-  open(seen: ReadonlySet<string> | undefined): boolean;
-  /** After the fresh search: its pick replaces the remembered step (else the step and the rest of its line stand). */
-  take(best: GameAction, capped: boolean): boolean;
-  /** The plays recorded as seen with a line made on this ranking. */
-  seen(): Set<string>;
-  /** The side's own tallies (diagnostics.ts planner): a re-decide opened, its fresh pick taken. */
-  tally: { open: 'supportEnabled' | 'runnerRedecide'; taken: 'supportEnabledTaken' | 'runnerRedecideTaken' };
-  /** onMemoryStep's `supportOffered` when the remembered step stands after a re-decide. */
-  standsOffered: boolean;
 }

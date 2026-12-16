@@ -104,11 +104,10 @@ describe('Runner intake slots (plan.runnerIntake)', () => {
   });
 });
 
-/** The board after `steps` steps of a Standard-pool AI v AI game played with plan.runnerIntake and plan.runnerRedecide
- * off (the play these boards were picked on). */
+/** The board after `steps` steps of a Standard-pool AI v AI game played with plan.runnerIntake off (today's play). */
 function gameBoard(corp: string, runner: string, seed: number, steps: number): GameState {
   const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
-  return withPricing({ plan: { ...plan(), runnerIntake: false, runnerRedecide: false } }, () => {
+  return withIntake(false, () => {
     const gr = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
     for (let n = 0; n < steps; n++) gr.step();
     return gr.state;

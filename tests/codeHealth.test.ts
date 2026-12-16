@@ -35,8 +35,6 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.think': 'measurement oracle (decision-quality ceiling), never a default',
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
-  // Runner card pass: built and pinned, off until it is counted again with two-run turns (on alone lost Runner wins)
-  runnerRedecide: 'Runner card pass R2, off until counted with two-run turns',
 };
 
 /**

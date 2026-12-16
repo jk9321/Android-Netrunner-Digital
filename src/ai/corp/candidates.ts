@@ -4,7 +4,7 @@ import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
-import { type Intake, type Redecide, appendSlots, playKey, sameAction as samePlay } from '../plannerIntake';
+import { type Intake, appendSlots } from '../plannerIntake';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
@@ -632,22 +632,4 @@ function drawFirst(state: GameState, out: Candidate[]): boolean {
   const hq = new Set(state.corp.hq.map(c => c.instanceId));
   const usable = new Set(out.filter(c => c.line <= 6 && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
   return state.corp.hq.length < state.corp.handSizeLimit && usable < state.corp.clicks - 1;
-}
-
-/**
- * The Corp's re-decide of a remembered step (build 1, plan.supportSlot; RD1), read by turnPlanner.ts planTurn: a remembered
- * step is decided afresh where the order marks a support play (`effect`, supportPlay) that was none at the decision that
- * made the plan (a score, an install or a draw since made it one: Neurospike after a score, Flood after an install, an op
- * drawn mid-turn). The fresh pick replaces the step only when it is a support play; otherwise the remembered step and the
- * rest of its line stand, and the play counts as seen. A capped search's support pick is taken too.
- */
-export function corpRedecide(ranked: ScoredAction[]): Redecide {
-  const effect = (r: ScoredAction) => !!(r as { effect?: boolean }).effect;
-  return {
-    open: seen => plan().supportSlot && !!seen && ranked.some(r => effect(r) && !seen.has(playKey(r.action))),
-    take: best => ranked.some(r => effect(r) && samePlay(r.action, best)),
-    seen: () => new Set(ranked.filter(effect).map(r => playKey(r.action))),
-    tally: { open: 'supportEnabled', taken: 'supportEnabledTaken' },
-    standsOffered: true,
-  };
 }

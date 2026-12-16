@@ -6,7 +6,7 @@ import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import type { HeuristicOptions } from './corpAI';
 import { PLANNER, PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
-import { runnerIntake, runnerRedecide } from './runner/intake';
+import { runnerIntake } from './runner/intake';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory, abilityBreachWorth } from './runs';
 import { inDecision } from './handValues';
@@ -175,7 +175,6 @@ export class HeuristicRunnerAI implements Agent {
         memory: this.planMemory,
         known: this.memory,
         intake: plan().runnerIntake ? (open, k) => runnerIntake(state, open, k, PLANNER.runnerSlots) : undefined,
-        redecide: plan().runnerRedecide ? runnerRedecide : undefined,
       },
     );
   }

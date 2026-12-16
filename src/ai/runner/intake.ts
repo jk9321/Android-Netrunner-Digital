@@ -2,7 +2,7 @@ import { type GameAction, type GameState, cardDef } from '../../core';
 import { isIcebreaker } from '../../core/engine/ice';
 import type { ScoredAction } from '../agent';
 import { isEcon } from '../evaluate';
-import { type Intake, type Redecide, type RunnerSlot, appendSlots } from '../plannerIntake';
+import { type Intake, type RunnerSlot, appendSlots } from '../plannerIntake';
 
 /**
  * The Runner slot a main-phase action fills: an install from the grip by its card's kind (an icebreaker, another
@@ -37,18 +37,3 @@ export function runnerIntake(state: GameState, open: ScoredAction[], k: number, 
   }
   return appendSlots(picked, [...best]);
 }
-
-/**
- * The Runner's re-decide of a remembered step (plan.runnerRedecide), read by turnPlanner.ts planTurn: every remembered
- * step is decided afresh (the remembered step is the planner-off ranking's top row on the deal its line was made on, so
- * the search at each click weighs it with the rest, R1's slots included), and the fresh pick plays, unless the search was
- * capped (it read fewer lines than the decision that made the line): then the remembered step and its line stand. The
- * Runner records no plays as seen.
- */
-export const runnerRedecide = (): Redecide => ({
-  open: () => true,
-  take: (_best, capped) => !capped,
-  seen: () => new Set(),
-  tally: { open: 'runnerRedecide', taken: 'runnerRedecideTaken' },
-  standsOffered: false,
-});
