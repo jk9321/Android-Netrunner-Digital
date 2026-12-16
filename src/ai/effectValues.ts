@@ -166,12 +166,14 @@ export const ICE_PASS = { passed: 0.95, unrezzedRich: 0.65 };
  * Getting into a remote past its unknown unrezzed ice, by what its one facedown unadvanced root card is (an agenda or not)
  * and how many unknown unrezzed ice stand in front (index 0: one, 1: two or more), per run, with the Corp at
  * unknownIceRichAt credits or more (the cell ICE_PASS.unrezzedRich measures per approach). The AI Corp rezzes to defend an
- * agenda and lets the Runner into an asset. Today both kinds read the pooled ICE_PASS.unrezzedRich, so the run price
- * reads no difference (remoteRootPass).
+ * agenda and lets the Runner into an asset. Counted on ai-runner-cardpass 42ee0c34 (Normal v Normal, 315 Standard-pool
+ * deals, every Runner run on such a remote; /mnt/project-files/netrunner-ai/runner-rework/r-d/r361b/recount.md): an agenda
+ * got in 0.29 ± 0.05 of 93 runs, any other card 0.94 ± 0.02 of 143. Both columns read these pooled shares: the
+ * two-or-more column had 8 and 12 runs, and a full rig (an agenda got in 6 of 9) is not priced apart.
  */
 export const REMOTE_ROOT_PASS: { readonly agenda: readonly [number, number]; readonly other: readonly [number, number] } = {
-  agenda: [ICE_PASS.unrezzedRich, ICE_PASS.unrezzedRich],
-  other: [ICE_PASS.unrezzedRich, ICE_PASS.unrezzedRich],
+  agenda: [0.29, 0.29],
+  other: [0.94, 0.94],
 };
 
 /**
