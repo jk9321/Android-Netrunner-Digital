@@ -32,6 +32,7 @@ import type { DeckList } from '../src/data/decks';
 import { readStepFile } from './learn/stepfile';
 import { learnJobs, type LearnJob } from './learn/jobs';
 import { applyReplyEnv } from './reply-env';
+import { installDiagnostics } from '../src/ai/diagnostics';
 
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
@@ -42,6 +43,8 @@ const levelOf = (side: 'corp' | 'runner'): 'normal' | 'hard' => (level === 'hard
 // The batch reply switches (REPLY_SAMPLES): every Corp here (reply-env.ts)
 applyReplyEnv();
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+// Teacher net P2 (branch ai-teacher-net): a counting sink for the planner's tallies per game (play-identical: tallies only)
+const plannerSink = installDiagnostics();
 
 // PLAN_OFF=a,b switches off planning terms; CORP_DECKS / RUNNER_DECKS=name,name play only those decks
 // Round 2 oracle 3 (spec-round2.md): +oracle.ice.hq|archives|remote in PLAN_OFF is a board setup read here, not a
@@ -161,7 +164,11 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const agents = { corp: capped(agent('corp'), deadline, seen), runner: capped(agent('runner'), deadline, seen) };
     // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
     if (measuring) startMeasure(agents);
-    const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
+    const before = { ...plannerSink.planner };
+    const record0 = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
+    // Teacher net P2: the planner's tallies this game (capped decisions, the net's asks and moved picks)
+    const planner = Object.fromEntries(['decisions', 'capped', 'teacherNetAsked', 'teacherNetMoved'].map(k => [k, plannerSink.planner[k as keyof typeof before] - before[k as keyof typeof before]]));
+    const record = { ...record0, planner } as GameRecord;
     // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix
     // ORACLE_ICE: every game names the setup; one whose R&D held no ice played without it (counted in the summary)
     // secs: the deal's wall seconds (learned round 1 part 1: training-mode time against play, per deal)

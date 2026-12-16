@@ -121,6 +121,9 @@ export interface GameRecord {
   agendasInHQ: number;
   /** Turns the Corp spent with an agenda in hand and no remote holding one */
   idleAgendaTurns: number;
+  /** Teacher net P2 (red team M2): agendas in HQ summed over the Corp's turn starts, and Runner runs on HQ */
+  hqAgendaTurns?: number;
+  hqRuns?: number;
   /** Averages over the Corp's turns: remotes, remotes with ice, ice in remotes, ice on the best-iced remote, ice on HQ and R&D */
   board: { remotes: number; icedRemotes: number; remoteIce: number; maxRemoteIce: number; hqIce: number; rdIce: number };
   /** Runner runs: how many, and the failed ones where it had already paid to break ice (see RunWaste) */
@@ -323,6 +326,8 @@ export function playLogged(
   const dumpSide = process.env.DUMP_SIDE ?? 'corp';
   const steals: Steal[] = [];
   let idleAgendaTurns = 0;
+  let hqAgendaTurns = 0;
+  let hqRuns = 0;
   const board = { remotes: 0, icedRemotes: 0, remoteIce: 0, maxRemoteIce: 0, hqIce: 0, rdIce: 0 };
   let corpTurns = 0;
   let lastTurn = -1;
@@ -425,6 +430,7 @@ export function playLogged(
       lastTurn = before.turnNumber;
       const remoteAgenda = Object.entries(before.corp.servers).some(([id, s]) => id.startsWith('remote') && s.root.some(isAgenda));
       if (!remoteAgenda && before.corp.hq.some(isAgenda)) idleAgendaTurns++;
+      hqAgendaTurns += before.corp.hq.filter(isAgenda).length;
       const remotes = Object.values(before.corp.servers).filter(s => s.isRemote);
       corpTurns++;
       board.remotes += remotes.length;
@@ -569,6 +575,7 @@ export function playLogged(
     }
     if (!run && after.activeRun) {
       runs.total++;
+      if (after.activeRun.server === 'hq') hqRuns++;
       paid = 0;
       startCredits = after.runner.credits + after.activeRun.bonusCredits;
       rezzedAtStart = new Set(Object.values(after.corp.servers).flatMap(sv => sv.ice.filter(i => i.isRezzed).map(i => i.instanceId)));
@@ -654,6 +661,8 @@ export function playLogged(
     agendasInRD: s.corp.rd.filter(isAgenda).length,
     agendasInHQ: s.corp.hq.filter(isAgenda).length,
     idleAgendaTurns,
+    hqAgendaTurns,
+    hqRuns,
     board: Object.fromEntries(Object.entries(board).map(([k, v]) => [k, v / Math.max(corpTurns, 1)])) as GameRecord['board'],
     runs,
     rezzes,
