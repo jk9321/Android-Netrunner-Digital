@@ -37,6 +37,8 @@ ap.add_argument('--models', default='L,M')
 ap.add_argument('--out', default='')
 ap.add_argument('--export', default='')
 ap.add_argument('--seed', type=int, default=1)
+ap.add_argument('--deals', default='4+', help="teacher deals the target and the scores read: '4+' (not phase 1's deals 0-3, red team S1) or 'all'")
+ap.add_argument('--rows', default='set', help="'set': train and centre on the 1x pickable set only (the lines play re-ranks); 'all': every replied line, picks still within the set")
 args = ap.parse_args()
 RNG = np.random.default_rng(args.seed)
 T0 = time.time()
@@ -52,6 +54,19 @@ R = pd.read_csv(args.data + '.rows.tsv', sep='\t')
 X = np.fromfile(args.data + '.x.f32', dtype=np.float32).reshape(len(R), len(names)).astype(np.float64)
 keep = (R.pickable == 1) & (R.negative == 0) & R.one.notna()
 R, X = R[keep].reset_index(drop=True), X[keep.values]
+# The 1x pickable set (runnerReply.ts topBudget: the top k by first sample plus pinned lines get the extras; the rest
+# stay on 1 sample and are never picked): the lines with the decision's largest phase-1 sample count (red team M1)
+R['in1x'] = (R.oneN == R.groupby('dec').oneN.transform('max')).astype(int)
+if args.deals == '4+':
+    R['t'], R['tA'], R['tB'], R['tSE'], R['tN'] = R.t4, R.tA4, R.tB4, R.tSE4, R.tN4
+    bad = R[(R.in1x == 1) | (args.rows == 'all')].groupby('dec').tN.min()
+    ok_dec = set(bad[bad > 0].index)
+    m = R.dec.isin(ok_dec).values
+    log(f'deals 4+: {len(bad) - len(ok_dec)} decisions dropped (a line with no deal past 3)')
+    R, X = R[m].reset_index(drop=True), X[m]
+if args.rows == 'set':
+    m = (R.in1x == 1).values
+    R, X = R[m].reset_index(drop=True), X[m]
 # decisions with at least 2 pickable lines
 dec_codes, dec = np.unique(R.dec.values, return_inverse=True)
 cnt = np.bincount(dec)
@@ -63,17 +78,22 @@ cnt = np.bincount(dec)
 log(f'{len(R)} lines, {ND} decisions, {R.seed.nunique()} games, {len(names)} inputs')
 
 
-def centre(a):
+def dmean(a):
+    """Each row's decision mean (summed in row order, then divided: net.ts does the same, for exact parity)."""
     m = np.zeros((ND,) + a.shape[1:])
     np.add.at(m, dec, a)
-    return a - (m / cnt.reshape((-1,) + (1,) * (a.ndim - 1)))[dec]
+    return (m / cnt.reshape((-1,) + (1,) * (a.ndim - 1)))[dec]
+
+
+def centre(a):
+    return a - dmean(a)
 
 
 one = R.one.values.astype(float)
 t = R.t.values.astype(float)
 tA, tB = R.tA.values.astype(float), R.tB.values.astype(float)
 has_halves = R.tN.values >= 2
-ctx = X - centre(X)  # the decision's mean board: game context the centred inputs lose
+ctx = dmean(X)  # the decision's mean board: game context the centred inputs lose
 oneN = R.oneN.values.astype(float)
 rank1x = np.zeros(len(R))
 o1 = np.lexsort((-one, dec))
@@ -206,7 +226,33 @@ def fit_gbm(A, y, ww, groups, rank=False):
         _, dv = ds(vm)
     bst = lgb.train(params, dt, num_boost_round=2000, valid_sets=[dv], callbacks=[lgb.early_stopping(50, verbose=False)])
     log(f'    gbm{"-rank" if rank else ""}: {bst.best_iteration} rounds')
-    return (lambda B: bst.predict(B, num_iteration=bst.best_iteration)), {'kind': 'gbm'}
+    return (lambda B: bst.predict(B, num_iteration=bst.best_iteration)), {'kind': 'gbm', 'trees': export_trees(bst.dump_model(num_iteration=bst.best_iteration))}
+
+
+def export_trees(dump):
+    """LightGBM's dump as flat arrays a TypeScript walker reads (src/ai/teacherNet/net.ts): per tree, nodes in
+    preorder with feature, threshold, left/right child (a negative child -k-1 is leaf k), and leaf values."""
+    out = []
+    for t in dump['tree_info']:
+        feat, thr, left, right, leaves = [], [], [], [], []
+
+        def walk(n):
+            if 'leaf_index' in n or 'leaf_value' in n and 'split_feature' not in n:
+                leaves.append(n['leaf_value'])
+                return -len(leaves)
+            assert n['decision_type'] == '<=', n['decision_type']
+            i = len(feat)
+            feat.append(n['split_feature'])
+            thr.append(n['threshold'])
+            left.append(0)
+            right.append(0)
+            left[i] = walk(n['left_child'])
+            right[i] = walk(n['right_child'])
+            return i
+
+        root = walk(t['tree_structure'])
+        out.append({'f': feat, 't': thr, 'l': left, 'r': right, 'v': leaves, 'leafOnly': root < 0})
+    return out
 
 
 FIT = {'L': lambda A, y, ww, gr: fit_ridge(A, y, ww), 'M': fit_mlp, 'G': fit_gbm, 'K': lambda A, y, ww, gr: fit_gbm(A, y, ww, gr, rank=True)}
@@ -225,8 +271,8 @@ def argmax_by_dec(score):
 
 def split_half_regret(pick):
     """Per decision: B(best by A) - B(pick), averaged with halves swapped; NaN where a decision lacks halves."""
-    a = np.where(has_halves, tA, -np.inf)
-    b = np.where(has_halves, tB, -np.inf)
+    a = np.where(has_halves & IN1X, tA, -np.inf)
+    b = np.where(has_halves & IN1X, tB, -np.inf)
     bestA, bestB = argmax_by_dec(a), argmax_by_dec(b)
     r = 0.5 * ((tB[bestA] - tB[pick]) + (tA[bestB] - tA[pick]))
     return np.where(has_halves[pick] & has_halves[bestA] & has_halves[bestB], r, np.nan)
@@ -250,16 +296,19 @@ def boot(vals, mask):
     return (float(est), float(np.std(reps)), int(m.sum()))
 
 
+IN1X = R.in1x.values == 1
+
+
 def evaluate(oof, label):
-    """P1 table for out-of-fold predictions (NaN rows not scored)."""
+    """P1 table for out-of-fold predictions (NaN rows not scored). Both picks are within the 1x pickable set."""
     scored = np.zeros(ND, bool)
     scored[dec[np.isfinite(oof)]] = True
-    pick_net = argmax_by_dec(np.where(np.isfinite(oof), oof, -np.inf))
-    pick_one = argmax_by_dec(one)
+    pick_net = argmax_by_dec(np.where(np.isfinite(oof) & IN1X, oof, -np.inf))
+    pick_one = argmax_by_dec(np.where(IN1X, one, -np.inf))
     delta = t[pick_net] - t[pick_one]
     reg_net, reg_one = split_half_regret(pick_net), split_half_regret(pick_one)
     over = oof[pick_net] - yc[pick_net]
-    agree_teacher = (pick_net == argmax_by_dec(t)).astype(float)
+    agree_teacher = (pick_net == argmax_by_dec(np.where(IN1X, t, -np.inf))).astype(float)
     agree_one = (pick_net == pick_one).astype(float)
     inst = R.installsAgenda.values[pick_net] == 1
     hq = R.hqAgenda.values[pick_net] == 1
@@ -273,7 +322,14 @@ def evaluate(oof, label):
         'turn 6-12': scored & (turn_of_dec > 5) & (turn_of_dec <= 12),
         'turn 13+': scored & (turn_of_dec > 12),
     }
-    out = {'label': label, 'slices': {}}
+    # Agenda installs (red team M2): on decisions whose 1x set holds an install line, how often each pick installs one
+    ins = R.installsAgenda.values == 1
+    has_ins = np.zeros(ND, bool)
+    has_ins[dec[ins & IN1X]] = True
+    m = scored & has_ins
+    best_t = argmax_by_dec(np.where(IN1X, t, -np.inf))
+    out = {'label': label, 'slices': {}, 'installRate': {'decisions': int(m.sum()), 'net': boot(ins[pick_net].astype(float), m), 'oneX': boot(ins[pick_one].astype(float), m), 'teacher': boot(ins[best_t].astype(float), m),
+                                                       'netMinus1x': boot(ins[pick_net].astype(float) - ins[pick_one].astype(float), m)}}
     for k, m in sl.items():
         out['slices'][k] = {
             'delta': boot(delta, m), 'regretNet': boot(reg_net, m), 'regretOne': boot(reg_one, m), 'regretDiff': boot(reg_one - reg_net, m),
@@ -287,6 +343,8 @@ def fmt(e):
 
 def show(res):
     log(f'== {res["label"]}')
+    ir = res['installRate']
+    log(f'  agenda install rate on {ir["decisions"]} decisions with an install line: net {ir["net"][0]*100:.1f}% 1x {ir["oneX"][0]*100:.1f}% teacher {ir["teacher"][0]*100:.1f}% (net - 1x {fmt(ir["netMinus1x"])})')
     for k, v in res['slices'].items():
         log(f'  {k:30s} n={v["delta"][2]:6d}  delta {fmt(v["delta"])}  regret net {fmt(v["regretNet"])} 1x {fmt(v["regretOne"])} (1x-net {fmt(v["regretDiff"])})'
             f'  overshoot {fmt(v["overshoot"])}  =teacher {v["agreeTeacher"][0]*100:4.1f}%  changes 1x {v["changes1x"][0]*100:4.1f}%')
@@ -311,8 +369,14 @@ results = []
 if args.export:
     pred, wts = FIT[args.models.split(',')[-1]](Xc, yc, w, seed)
     wts['inputs'] = FEAT
-    json.dump(wts, open(args.export, 'w'))
+    json.dump(wts, open(args.export, 'w'), separators=(',', ':'))
     log('exported', args.export)
+    # parity rows for the play-side check (tests/teacherNet.test.ts): raw inputs of a few decisions and the prediction
+    pick = np.isin(dec, RNG.choice(ND, 20, replace=False))
+    json.dump({'names': names, 'decisions': [
+        {'rows': [{'x': X[i].tolist(), 'one': float(one[i]), 'oneN': float(oneN[i]), 'pred': float(pred(Xc[i:i + 1])[0])} for i in np.flatnonzero(pick & (dec == d))]}
+        for d in np.unique(dec[pick])]}, open(args.export.replace('.json', '-check.json'), 'w'), separators=(',', ':'))
+    log('parity rows', args.export.replace('.json', '-check.json'))
 else:
     perm = RNG.permutation(games)
     fold_game = {g: i % args.folds for i, g in enumerate(perm)}

@@ -206,6 +206,12 @@ export const tuning = {
      */
     intakeEcon: false,
     /**
+     * Teacher net N1 (measurement, branch ai-teacher-net; plan_off=+teacherNet): on a Corp look-ahead decision the replied
+     * lines are re-ranked by the net copied from the DP16 teacher (teacherNet/net.ts) instead of their one-turn reply mean.
+     * Off in play; removed or made the default by the P2 keep test (teacher-run/net-step0.md).
+     */
+    teacherNet: false,
+    /**
      * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
      * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over

@@ -39,9 +39,9 @@ export interface Diagnostics {
   oracle: { turns: number; hits: number; ms: number };
   /**
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
-   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
+   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270). `teacherNetAsked`, `teacherNetMoved`: Corp decisions plan.teacherNet re-ranked, and those where it changed the pick.
    */
-  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; remoteSlot: number; remoteSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
+  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; buildSlot: number; buildSlotWins: number; supportSlot: number; supportSlotWins: number; remoteSlot: number; remoteSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number; teacherNetAsked: number; teacherNetMoved: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
   /** Hooks, called with what the site saw. onReplySamples: one reply call's sample values and the deciding side they serve (runnerReply.ts replySampled). */
@@ -90,7 +90,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0, hqAgendaTurns: 0, hqAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
-  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, remoteSlot: 0, remoteSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
+  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, buildSlot: 0, buildSlotWins: 0, supportSlot: 0, supportSlotWins: 0, remoteSlot: 0, remoteSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0, teacherNetAsked: 0, teacherNetMoved: 0 },
   replying: false,
 });
 

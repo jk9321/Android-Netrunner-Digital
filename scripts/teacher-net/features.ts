@@ -30,7 +30,7 @@ const typeOf = (code: string) => getCardDefinition(code).type_code;
 
 const xs = createWriteStream(`${OUT}.x.f32`);
 const rows = createWriteStream(`${OUT}.rows.tsv`);
-rows.write(['seed', 'dec', 'line', 'turn', 'corp', 'runner', 'runnerPlanner', 'winner', 'pickable', 'negative', 'picked', 'one', 'oneN', 't', 'tN', 'tA', 'tB', 'tSE', 'installsAgenda', 'hqAgenda', 'capped'].join('\t') + '\n');
+rows.write(['seed', 'dec', 'line', 'turn', 'corp', 'runner', 'runnerPlanner', 'winner', 'pickable', 'negative', 'picked', 'one', 'oneN', 't', 'tN', 'tA', 'tB', 'tSE', 't4', 'tN4', 'tA4', 'tB4', 'tSE4', 'installsAgenda', 'hqAgenda', 'capped'].join('\t') + '\n');
 const seen = new Set<number>();
 let games = 0, decisions = 0, nrows = 0, dup = 0;
 
@@ -59,10 +59,15 @@ for (const f of files) {
       const v: number[] = x.teacher.values;
       const tA = mean(v.filter((_, j) => j % 2 === 0)), tB = mean(v.filter((_, j) => j % 2 === 1));
       const sd = Math.sqrt(v.reduce((s, y) => s + (y - x.teacher.mean) ** 2, 0) / Math.max(1, v.length - 1));
+      // Teacher deals 4 and up only: phase 1 (the 1x estimate `one`) plays deals 0-3 of the same seeds (red team S1)
+      const v4 = v.slice(4);
+      const m4 = mean(v4);
+      const sd4 = Math.sqrt(v4.reduce((s, y) => s + (y - m4) ** 2, 0) / Math.max(1, v4.length - 1));
       const enc = [...encodeSnapshot(x.end), ...encodeLine([x.first, ...(x.line ?? [])])];
       xs.write(Buffer.from(new Float32Array(enc).buffer));
       rows.write([game.seed, `${game.seed}:${o.i}`, i, o.turn, game.corp, game.runner, game.runnerPlanner ? 1 : 0, game.winner, x.pickable ? 1 : 0, x.negative ? 1 : 0, x.picked ? 1 : 0,
         x.one?.mean ?? '', x.one?.n ?? 0, x.teacher.mean, v.length, tA, tB, sd / Math.sqrt(v.length),
+        v4.length ? m4 : '', v4.length, mean(v4.filter((_, j) => j % 2 === 0)), mean(v4.filter((_, j) => j % 2 === 1)), v4.length ? sd4 / Math.sqrt(v4.length) : '',
         agendasInstalled(x.end) > rootAg ? 1 : 0, hqAgendas(x.end) > 0 ? 1 : 0, o.capped ? 1 : 0].join('\t') + '\n');
       nrows++;
     });

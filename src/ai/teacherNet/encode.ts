@@ -5,13 +5,14 @@
  * Hidden information: the snapshot holds only what the Corp sees; a Runner installed card that is facedown (flag 0)
  * enters as an unknown card (count only), never by its code (RULE-HIDDEN-INFO).
  */
-import { getCardDefinition } from '../../core';
+import { getCardDefinition, getCardScript } from '../../core';
 import type { Snapshot } from './snapshot';
 
 type Card = Snapshot['corp']['hq'][number];
 
 const kw = (code: string) => (getCardDefinition(code).keywords ?? '').toLowerCase();
-const subs = (code: string) => ((getCardDefinition(code).text ?? '').match(/\[subroutine\]/g) ?? []).length;
+/** The ice's printed subroutines, as its card script lists them. */
+const subs = (code: string) => getCardScript(code)?.ice?.subroutines?.length ?? 0;
 const isType = (code: string | null, t: string) => code != null && getCardDefinition(code).type_code === t;
 
 /** Ice on one server: count, rezzed, printed strength sum (rezzed), subroutines (rezzed), ETR-free count, unrezzed rez cost. */
@@ -63,14 +64,13 @@ function corpPool(cards: Card[]) {
 
 const pts = (codes: string[]) => codes.reduce((s, c) => s + (getCardDefinition(c).agenda_points ?? 0), 0);
 
-/** The input vector's names, in order (fixed). */
+/** The input vector's names, in order (fixed; filled by the first encode). */
 export const TEACHER_NET_INPUTS: string[] = [];
-let named = false;
 
 export function encodeSnapshot(b: Snapshot): number[] {
   const v: number[] = [];
   const push = (name: string, x: number | boolean) => {
-    if (!named) TEACHER_NET_INPUTS.push(name);
+    if (TEACHER_NET_INPUTS.length < v.length + 1) TEACHER_NET_INPUTS.push(name);
     v.push(typeof x === 'boolean' ? (x ? 1 : 0) : Number.isFinite(x) ? x : 0);
   };
   const c = b.corp, r = b.runner;
@@ -166,7 +166,6 @@ export function encodeSnapshot(b: Snapshot): number[] {
   push('r_resources', r.resources.filter(x => x[1]).length);
   for (const [k, x] of Object.entries(brk)) push(`r_brk_${k}`, x);
   push('r_rigTokens', rig.reduce((s, x) => s + Object.values(x[3] ?? {}).reduce((a, y) => a + y, 0), 0));
-  named = true;
   return v;
 }
 

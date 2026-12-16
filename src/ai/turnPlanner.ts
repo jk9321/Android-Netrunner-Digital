@@ -15,6 +15,9 @@ import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
 import { withKnownCards } from './handValues';
+import { encodeLine, encodeSnapshot } from './teacherNet/encode';
+import { snapshot } from './teacherNet/snapshot';
+import { teacherNetScores } from './teacherNet/net';
 
 /**
  * The whole-turn planner for Normal (Jeff's rule; plan.turnPlanner).
@@ -882,6 +885,29 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     for (let at = 0; at < scored.length; at++) {
       const x = scored[at];
       if (!outOfPick.has(at) && (!best || x.value > best.value)) best = { action: x.action, value: x.value, line: x.line };
+    }
+    // Teacher net N1 (plan.teacherNet, measurement, branch ai-teacher-net): when today's pick is a replied pickable line,
+    // the replied pickable lines are re-ranked by the net copied from the DP16 teacher (teacherNet/net.ts), on the
+    // inputs the teacher logger wrote: the Corp-view end board with the line's redealt draws as guesses, the line's
+    // actions, its one-turn reply mean (bonus left out) and sample count. A line with no reply (a win, a line the budget
+    // gave no sample) and a capped decision keep today's pick
+    if (side === 'corp' && rounds && !capped && best && plan().teacherNet) {
+      const netLines = toReply.filter(r => !outOfPick.has(r.at) && replied[r.index].n && !r.state.winner);
+      if (netLines.length >= 2 && netLines.some(r => scored[r.at].action === best!.action)) {
+        const scores = teacherNetScores(
+          netLines.map(r => ({
+            x: [...encodeSnapshot(snapshot(r.state, [...(scored[r.at].redeal ?? [])])), ...encodeLine([scored[r.at].action, ...scored[r.at].line.map(l => l.action)])],
+            one: replied[r.index].sum / replied[r.index].n,
+            oneN: replied[r.index].n,
+          })),
+        );
+        let top = 0;
+        for (let i = 1; i < scores.length; i++) if (scores[i] > scores[top]) top = i;
+        const x = scored[netLines[top].at];
+        if (x.action !== best.action) tally('planner', 'teacherNetMoved');
+        tally('planner', 'teacherNetAsked');
+        best = { action: x.action, value: x.value, line: x.line };
+      }
     }
     // Measurement (build 1): the support slot's line valued above the pick but left out of the pickable lines (topBudget:
     // its one sample was not among the top k first samples)

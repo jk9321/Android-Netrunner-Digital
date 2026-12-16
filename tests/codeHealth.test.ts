@@ -33,6 +33,7 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.safestRemote': 'measurement oracle, never a default',
   'oracle.rd': 'measurement oracle, never a default',
   intakeEcon: 'tree stage 0 measurement (branch ai-tree-stage0 only): draw and credit always in the Corp intake',
+  teacherNet: 'teacher net N1 measurement (branch ai-teacher-net only): the P2 keep test decides it',
   'oracle.think': 'measurement oracle (decision-quality ceiling), never a default',
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
@@ -336,6 +337,7 @@ describe('AI code health (audit guards)', () => {
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
+      'teacherNet/snapshot.ts': [2, "the teacher log's board record writes the printed scores (a record, not a price)"],
       'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],
     };
     const dir = new URL('../src/ai/', import.meta.url);
