@@ -124,6 +124,8 @@ export interface GameRecord {
   /** Teacher net P2 (red team M2): agendas in HQ summed over the Corp's turn starts, and Runner runs on HQ */
   hqAgendaTurns?: number;
   hqRuns?: number;
+  /** Teacher net P2: Corp agendas in its score area at the end (corpScore holds their points) */
+  corpAgendasScored?: number;
   /** Averages over the Corp's turns: remotes, remotes with ice, ice in remotes, ice on the best-iced remote, ice on HQ and R&D */
   board: { remotes: number; icedRemotes: number; remoteIce: number; maxRemoteIce: number; hqIce: number; rdIce: number };
   /** Runner runs: how many, and the failed ones where it had already paid to break ice (see RunWaste) */
@@ -663,6 +665,7 @@ export function playLogged(
     idleAgendaTurns,
     hqAgendaTurns,
     hqRuns,
+    corpAgendasScored: s.corp.scoreArea.filter(isAgenda).length,
     board: Object.fromEntries(Object.entries(board).map(([k, v]) => [k, v / Math.max(corpTurns, 1)])) as GameRecord['board'],
     runs,
     rezzes,
