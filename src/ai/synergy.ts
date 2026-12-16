@@ -171,9 +171,10 @@ export const tuning = {
      * with no search, the planner-off ranking's top row): the Runner decides every remembered step afresh, and the fresh
      * pick plays unless that search was capped (runner/intake.ts runnerRedecide, through turnPlanner.ts planTurn's
      * re-decide, the Corp's RD1 owner). Temporary (RULE-NUMBERS-SWITCHES): the card count's off arm; removed once the card
-     * pass's retune reads it. Off: a remembered Runner step always plays. Runner only.
+     * pass's retune reads it. Off by default (on alone lost Runner wins and HQ points in its count; it is counted again with
+     * two-run turns): a remembered Runner step always plays. Runner only.
      */
-    runnerRedecide: true,
+    runnerRedecide: false,
     /**
      * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
      * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
