@@ -1,10 +1,13 @@
-import type { CardInstance, GameState } from '../../core';
+import { type CardInstance, type GameState, cardDef } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
 import { WINNING_SCORE } from '../../core/engine/helpers';
-import { NOTHING, runClick, type RunOptions } from '../runs';
+import { updateRdKnowledge } from '../../core/engine/rdKnowledge';
+import { NOTHING, breachAccesses, runClick, stealSet, type RunOptions } from '../runs';
+import { plan } from '../pricing';
+import { corpDecksOut } from '../valueModel';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
-import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
+import { type EndBoard, cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -215,7 +218,41 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
     },
   };
-  return { worth, after };
+  return { worth, after: plan().runnerTwoRuns ? rdBreachSeen(state, server, options, e, after) : after };
+}
+
+/**
+ * plan.runnerTwoRuns: what an R&D breach leaves for the rest of the line (a later run of R&D reads it). The breach's
+ * accesses (the top 1, the run's added ones and the rig's, runs.ts breachAccesses, as the walk's breach counts them) are
+ * seen: the Runner's R&D marks, set by the engine's owner of the marks (rdKnowledge.ts updateRdKnowledge, rules 7.4.7a,
+ * 10.2.2b), so rdWorth prices a re-run off what this one saw. The agendas the breach steals (runs.ts stealSet, its
+ * additional costs on the purse, 1.16.10a-b) leave R&D unscored: the worth holds the steal. A removal that would deck the
+ * Corp (valueModel.ts corpDecksOut) is not made: that card stays, unmarked. Only on a breach end (an end out or jacked
+ * out saw nothing), on a new corp of `after` (the board the walk built, read by nothing yet), never on the board asked.
+ */
+function rdBreachSeen(state: GameState, server: string, options: RunOptions, e: EndBoard, after: GameState): GameState {
+  if (e.kind !== 'breach' || (e.dest ?? options.breachAs ?? server) !== 'rd') return after;
+  const accesses = 1 + (options.extraAccesses ?? 0) + (e.noSteal ? 0 : breachAccesses(state, 'rd').accesses);
+  const top = after.corp.rd.slice(0, accesses);
+  const agendas = top.filter(c => cardDef(c).type_code === 'agenda');
+  const stolen = e.noSteal || !agendas.length ? [] : stealSet(after, 'rd', agendas, undefined, after.runner.grip.length).steps.map(x => x.card.instanceId);
+  const gone = new Set<string>();
+  for (const id of stolen) if (!corpDecksOut(after, after.corp.rd.length - gone.size - 1)) gone.add(id);
+  // A stolen card that stays (the floor) is not seen either: it stays as the walk left it
+  const seen = top.filter(c => !stolen.includes(c.instanceId) || gone.has(c.instanceId));
+  const corp = after.corp;
+  const next: GameState = {
+    ...after,
+    corp: {
+      ...corp,
+      rd: corp.rd.filter(c => !gone.has(c.instanceId)),
+      rdKnownToRunner: corp.rdKnownToRunner && structuredClone(corp.rdKnownToRunner),
+      rdKnownToCorp: corp.rdKnownToCorp && structuredClone(corp.rdKnownToCorp),
+      rdNotes: { seen: seen.map(c => c.instanceId) },
+    },
+  };
+  updateRdKnowledge(after, next);
+  return next;
 }
 
 /**

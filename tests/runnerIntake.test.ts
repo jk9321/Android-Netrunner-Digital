@@ -31,7 +31,8 @@ function board(): { s: GameState; ids: Record<string, string> } {
 }
 
 const by = (s: GameState, id: string) => getLegalActions(s, 'runner').find(a => (a as { cardInstanceId?: string }).cardInstanceId === id)!;
-const withIntake = <T>(on: boolean, fn: () => T): T => withPricing({ plan: { ...plan(), runnerIntake: on } }, fn);
+// The R1 boards were picked with one run per look-ahead line (plan.runnerTwoRuns off), and are asked so
+const withIntake = <T>(on: boolean, fn: () => T): T => withPricing({ plan: { ...plan(), runnerIntake: on, runnerTwoRuns: false } }, fn);
 const open = (s: GameState) => inDecision(s, 'runner', () => new HeuristicRunnerAI({ planner: false }).rankMainActions(s)).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
 
 describe('Runner intake slots (plan.runnerIntake)', () => {
@@ -104,11 +105,11 @@ describe('Runner intake slots (plan.runnerIntake)', () => {
   });
 });
 
-/** The board after `steps` steps of a Standard-pool AI v AI game played with plan.runnerIntake and plan.runnerRedecide
- * off (the play these boards were picked on). */
+/** The board after `steps` steps of a Standard-pool AI v AI game played with plan.runnerIntake, plan.runnerRedecide and
+ * plan.runnerTwoRuns off (the play these boards were picked on). */
 function gameBoard(corp: string, runner: string, seed: number, steps: number): GameState {
   const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
-  return withPricing({ plan: { ...plan(), runnerIntake: false, runnerRedecide: false } }, () => {
+  return withPricing({ plan: { ...plan(), runnerIntake: false, runnerRedecide: false, runnerTwoRuns: false } }, () => {
     const gr = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
     for (let n = 0; n < steps; n++) gr.step();
     return gr.state;

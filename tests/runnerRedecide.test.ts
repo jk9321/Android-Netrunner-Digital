@@ -16,7 +16,8 @@ import { withDiagnostics } from '../src/ai/diagnostics';
 import { plan, withPricing } from '../src/ai/pricing';
 import { PLANNER, type PlanMemory } from '../src/ai/turnPlanner';
 
-const withRedecide = <T>(on: boolean, fn: () => T): T => withPricing({ plan: { ...plan(), runnerRedecide: on } }, fn);
+// The R2 boards were picked with one run per look-ahead line (plan.runnerTwoRuns off), and are played and asked so
+const withRedecide = <T>(on: boolean, fn: () => T): T => withPricing({ plan: { ...plan(), runnerRedecide: on, runnerTwoRuns: false } }, fn);
 
 /** An action as the test reads it: its type, and its card's title or its server. */
 function named(s: GameState, a: GameAction): string {

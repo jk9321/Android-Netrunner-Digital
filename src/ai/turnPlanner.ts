@@ -308,10 +308,19 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
   const corpLine = side === 'corp' && mode === 'rule' ? ai.line?.() : undefined;
   let bonus = 0;
   let ran = false;
-  // R-179: a second run begun on the line (`again`: a run event's play, or its server prompt's answer) is not
+  // plan.runnerTwoRuns: the Runner's line may run again after a run; otherwise (and for the Corp) one run per line
+  const oneRun = !(side === 'runner' && plan().runnerTwoRuns);
+  // R-179: with one run per line, a second run begun on the line (`again`: a run event's play, or its server prompt's answer) is not
   // played; the line goes back to the board before the row that led to it (`pick`: board, ranking, seen arrivals), drops
   // that row (`skip`) and takes the next row of the board's ranking (`back`)
   let again = false;
+  /** The line's last run's server; a run after it is noted (measurement) */
+  let lastRun = '';
+  const ranOn = (server: string) => {
+    if (ran) note(d => d.onRunAgain?.(lastRun, server));
+    ran = true;
+    lastRun = server;
+  };
   let pick: { board: GameState; ranked: ScoredAction[]; action: GameAction; seen: string[] } | undefined;
   let skip: { board: GameState; ranked: ScoredAction[]; dropped: Set<GameAction> } | undefined;
   /** The position before the last main-phase action, and the card it used: where a run event's run is priced from. */
@@ -323,9 +332,9 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
    * riders, instead of ending the playout at the run's start with the card's cost paid and nothing for the run.
    */
   const runStarted = (after: GameState): GameState | null => {
-    if (ran && ai.runOutcome && after.activeRun) again = true;
-    if (ran || !ai.runOutcome || !after.activeRun) return null;
-    ran = true;
+    if (oneRun && ran && ai.runOutcome && after.activeRun) again = true;
+    if ((oneRun && ran) || !ai.runOutcome || !after.activeRun) return null;
+    ranOn(after.activeRun.server);
     // The line's worth charges the run's own click, as a plain run's (below); the card's cost (its clicks, Eru's tag) is on
     // the board the play left (R-190/R-189: no card option charges a click), so the one
     // click is given back, the play's other clicks are the board's
@@ -337,8 +346,8 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
   const step = (state: GameState, action: GameAction): GameState | null => {
     if (action.type === 'INITIATE_RUN') {
       // Not played out: the run's click spent, its expected worth (net of its credits) added
-      if (ran || !ai.runOutcome) return null;
-      ran = true;
+      if ((oneRun && ran) || !ai.runOutcome) return null;
+      ranOn(action.targetServerId);
       const out = ai.runOutcome(state, action.targetServerId);
       if (out === null) return null;
       bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both (S8)
@@ -405,7 +414,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : corpLine ? corpLine.rank(now) : ai.rank(now);
     // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on (R-184)
-    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
+    const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(oneRun && ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
     // A1: with clicks left, Q4/Q5 on the order's pick (a score first; the line's step, or the pick as picked)

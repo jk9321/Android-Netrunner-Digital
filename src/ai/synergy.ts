@@ -176,6 +176,14 @@ export const tuning = {
      */
     runnerRedecide: false,
     /**
+     * Two-run turns of the Runner card pass (runner-cardcount-1215; the line credited no run after its first): the Runner's
+     * look-ahead line may run again after a run (turnPlanner.ts playLine), and an R&D breach leaves its accessed cards on
+     * the line's board as the Runner's R&D marks, its stolen agendas out of R&D (runner/read.ts runOutcome, rdBreachSeen),
+     * so a re-run of R&D is priced off what the first one saw. Temporary (RULE-NUMBERS-SWITCHES): the card count's arm;
+     * removed once the card pass's retune reads it. Off: one run per line, the after board as the walk leaves it. Runner only.
+     */
+    runnerTwoRuns: true,
+    /**
      * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
      * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
      * click files behind and the order's continuation no longer plays it before a draw or credit. Temporary

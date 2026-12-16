@@ -59,6 +59,8 @@ export interface Diagnostics {
   onOrder?: (state: GameState, ranked: readonly { action: GameAction; line?: number; behind?: boolean }[]) => void;
   /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
+  /** turnPlanner.ts playLine (plan.runnerTwoRuns, measurement): a Runner look-ahead line ran on `again` after its run on `first`. */
+  onRunAgain?: (first: string, again: string) => void;
   /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
   onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;
   /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
