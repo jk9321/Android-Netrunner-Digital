@@ -79,6 +79,18 @@ export const tuning = {
      */
     iceOffers: true,
     /**
+     * Support build 2's two kept parts (the other five were deleted with their code; the Runner's frames keep the iced
+     * asset reads, pricing.ts runnerFrame). Temporary (RULE-NUMBERS-SWITCHES): removed once the Node g3 that plays these
+     * two on against all seven parts off reads (folded if keeping them costs nothing, else deleted with their code).
+     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
+     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess); off:
+     *                 the formula's keep, place-blind
+     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed in that window
+     *                 for the counters it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not
+     *                 its flat keep; off: the flat keep, rezzed like any asset
+     */
+    rezPlacement: { upgradeWorth: true, rootReads: true },
+    /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
      * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
@@ -206,13 +218,19 @@ export const DELETED: readonly string[] = [
 
 /**
  * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off
- * (2026-11-16 ai-threat-delete; 2026-12-15 switch cleanup: tollStops, and rezPlacement, whose Runner parts assetRisk and
- * runnerPlace stay in the Runner's frames, pricing.ts runnerFrame).
+ * (history: docs/ai-history.md).
  */
-export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops', 'rezPlacement'];
+export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops'];
 
-/** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). */
-export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor', 'corpDebts.cohortTrash'];
+/**
+ * Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). The five
+ * rezPlacement parts: the Corp's path left is the one they turned off; assetRisk and runnerPlace stay on in the Runner's
+ * frames (pricing.ts runnerFrame).
+ */
+export const DELETED_PARTS: readonly string[] = [
+  'runnerDebts.taoFloor', 'corpDebts.cohortTrash',
+  'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
+];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
  *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
@@ -225,7 +243,7 @@ function checkSwitch(name: string, part?: string) {
   }
   const v: unknown = tuning.plan[name as keyof typeof tuning.plan];
   if (part === undefined || (typeof v === 'object' && v !== null && part in v)) return;
-  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted: only the path it shipped with is left`);
+  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
   throw new Error(`no plan switch named ${name}.${part}`);
 }
 

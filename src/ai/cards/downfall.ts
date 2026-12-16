@@ -222,12 +222,12 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26038': {
     synergy: { gives: { denial: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1] },
-    corp: (_state, _code, { cost }) => {
-      // A counter makes each run on its server cost a click and a credit more until the Corp's next turn: on a remote's
-      // runs, and on the mean of HQ's and R&D's
+    corp: (_state, _code, { cost, slot }) => {
+      // A counter makes each run on its server cost a click and a credit more until the Corp's next turn: on the runs its
+      // server draws (slot.share), else a remote's and the mean of HQ's and R&D's
       const tax = PACE.runs * (clickRate() + 1);
-      const remote = Math.max(0.3, PACE.remoteShare * tax - clickRate() - cost);
-      const central = Math.max(0.3, (PACE.hqShare + PACE.rdShare) * 0.5 * tax - clickRate() - cost);
+      const remote = Math.max(0.3, (slot?.share ?? PACE.remoteShare) * tax - clickRate() - cost);
+      const central = Math.max(0.3, (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * tax - clickRate() - cost);
       return { keep: remote, upgrade: [remote, central] };
     },
     // A click and a credit on each Runner run here before the Corp's next turn: the runs that server draws (the measured

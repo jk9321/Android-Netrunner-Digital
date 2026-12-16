@@ -255,7 +255,7 @@ F285 part 1 (Earth Station's one remote churned by installs over its root).
 
 ## plan.hqSlotDensity
 
-Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): its readers (effectValues.ts slotAccess and tollWorth) went with the upgrade slot pricing (plan.rezPlacement.upgradeWorth, below), which the Corp played off; nothing is left to switch. Was: `hqSlotDensity: true,`
+Folded 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): effectValues.ts slotAccess prices one access on HQ at R&D's density (its on path); tollWorth, its other reader, went with plan.tollStops. Was: `hqSlotDensity: true,`
 
 F285 part 2: an upgrade's slot on HQ priced one access there at R&D's density, not today's HQ mix.
 
@@ -273,7 +273,7 @@ A root card's run toll (Manegarm Skunkworks, Cayambe Grid, Cold Site Server) was
 
 ## plan.rezPlacement
 
-Deleted 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out): the Corp's parts with their on paths (upgradeWorth: effectValues.ts upgradeWorth, rootSlot, slotAccess, effectAt and CorpEffectContext.slot; upgradeJoins: corp/placement.ts upgradePartner, iceForUpgrades; rezThenUse: corp/rez.ts rezzedUse; rootReads: turnStartPlacerWorth; coverWorth: coverPays; assetRisk in the Corp's view; the CardAI facts movesItself and servesRootAsset), off for the Corp in the measured base (PLAN_OFF corp:rezPlacement). The Runner's parts stay in its frames (pricing.ts runnerFrame): assetRisk (cardProfiles.ts assetRisk's iced cap) and runnerPlace (evaluate.ts rootPlace). Was: `rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },`
+Five parts deleted 2026-12-15 (switch cleanup, brief netrunner-ai/cleanup-1215/brief.md; Jeff 12-15 14:38Z: queue the cleanup after leave-one-out; the Corp coordinator's 12-15 23:59Z ruling kept two), with their on paths, off for the Corp in the measured base (PLAN_OFF corp:rezPlacement.<part>): upgradeJoins (corp/placement.ts upgradePartner, iceForUpgrades), rezThenUse (corp/rez.ts rezzedUse), coverWorth (coverPays, and the CardAI fact servesRootAsset), assetRisk and runnerPlace in the Corp's frames. The Runner's frames keep assetRisk (cardProfiles.ts assetRisk's iced cap) and runnerPlace (evaluate.ts rootPlace) on (pricing.ts runnerFrame). Kept as switches, default on: upgradeWorth (effectValues.ts rootSlot, slotAccess, effectAt, CorpEffectContext.slot, CardAI movesItself) and rootReads (turnStartPlacerWorth): deleting them moved three pins (f281Overdraw #32 rootReads; stageDPins and lethalHq bug #4 upgradeWorth); they go once the Node g3 of these two on against all seven off reads. Was: `rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },`
 
 Support build 2 (assets and upgrades used on board), one part per switch; runnerPlace was R-316's (the Runner reads an iced asset as the Corp does).
 

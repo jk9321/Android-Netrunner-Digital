@@ -2,8 +2,8 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { accessTrap, asRezzed, iceCreditNeed, isTrap } from '../runs';
 import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
-import { deckCount, rezzedWorth, runTimed } from '../effectValues';
-import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf } from '../cards';
+import { deckCount, rezzedWorth, rootSlot, runTimed } from '../effectValues';
+import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf, turnStartPlacesOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
@@ -217,7 +217,7 @@ export function decideRez(state: GameState, cards: CardInstance[]): GameAction |
     } else if (def.type_code === 'upgrade') {
       // Upgrades: by what they do here (model), up to the 2 an upgrade gives up against ice;
       // one that does nothing in a run waits for the Corp's turn, keeping the money for ice
-      const [remote, central] = upgradeValue(card.cardCode, state);
+      const [remote, central] = upgradeValue(card.cardCode, state, rootSlot(state, card));
       score = !runTimed(card) || !server ? -1 : importance - 2 + Math.min(2, Math.max(0, server.isRemote ? remote : central));
     } else if (onRezOnly(card)) {
       score = 3; // Spin Doctor (Jeff's rule): the Runner came anyway, so the same 2 cards cost it a run
@@ -540,6 +540,8 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
+  // A root card that places a counter as the turn begins (La Costa Grid) is rezzed in that same window, just before it places
+  if (plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode) && !start) return true;
   // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
   // A click-only asset is rezzed in the paid ability window just

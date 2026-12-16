@@ -424,6 +424,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35044': { synergy: { gives: { draw: 1, install: 1 } } },
   // Mercia B4LL4RD
   '35045': {
+    movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 1, install: 0.5, bioroid: 1 } },
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less

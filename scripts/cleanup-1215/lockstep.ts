@@ -3,14 +3,14 @@
  * against BASE with the folded set applied by settings, play identical on both sides. scripts/levelup-m1/lockstep.ts's
  * game-by-game compare (every applied action in order, the final board's hash) with two additions:
  *   BASE_PLAN_OFF / NEW_PLAN_OFF  each tree's own PLAN_OFF (synergy.ts applyPlanOff on that tree's modules), comma-
- *                                 separated; e.g. BASE_PLAN_OFF=tollStops,corp:rezPlacement
+ *                                 separated; e.g. BASE_PLAN_OFF=tollStops,corp:rezPlacement.assetRisk,...
  *   work                          each tree's work meter counters over the deal (evaluate.ts evalCalls, walk/traversal.ts
  *                                 walkWork), compared beside the actions: a play-identical tree spends the same work
  * Per deal and arm: every applied action (GameRunner.last) in order, the final board's hash, steps, turns, winner,
  * score, each side's decision ms and the work counters. A `same` line per deal says whether the two games are the same
  * game (every action, the final board and the work) and, if not, the first step that differs.
  *
- *   ARGS="BASE=<sha> BASE_PLAN_OFF=tollStops,corp:rezPlacement POOL=batch,std GAMES=1" SHARD=0/256 bun scripts/cleanup-1215/lockstep.ts
+ *   ARGS="BASE=<sha> BASE_PLAN_OFF=tollStops,corp:rezPlacement.assetRisk POOL=batch,std GAMES=1" SHARD=0/256 bun scripts/cleanup-1215/lockstep.ts
  *   POOL: batch (the shipped decks, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
  *   comma-separated for several. GAMES per pairing (default 1), SEED_BASE (default 1000, corp-losses' seeds),
  *   MAX_STEPS (default 6000), MAX_MS (a shard's wall budget), DEALS=seed,seed (only those), DECK=<deck id substring>.

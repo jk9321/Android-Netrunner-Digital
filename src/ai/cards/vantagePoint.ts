@@ -411,9 +411,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { denial: 0.5 } },
     value: { keep: 2, upgrade: [0, 2] }, // HQ or R&D only, 1 access and no successful runs there
     // On HQ or R&D, one access a run and no successful-run payoffs
-    // The runs on the mean of HQ and R&D, and an access there
-    corp: (state, _code, { cost }) => {
-      const central = perTurn(state, PACE.runs * ((PACE.hqShare + PACE.rdShare) * 0.5) * (accessWorth(state, 'any', 'corp') + 0.5), 'corp') - cost;
+    // Installed: the runs its server draws and an access there (slot); else the mean of HQ's and R&D's
+    corp: (state, _code, { cost, slot }) => {
+      const central = perTurn(state, PACE.runs * (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * ((slot?.access ?? accessWorth(state, 'any', 'corp')) + 0.5), 'corp') - cost;
       return { keep: Math.max(0.3, central), upgrade: [0, Math.max(0.3, central)] };
     },
   },
@@ -424,12 +424,12 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1] }, // 4 meat damage when the Runner spends hosted credits
     // 4 meat damage when the Runner spends credits from outside its pool here
-    corp: (state, _code, { cost }) => {
+    corp: (state, _code, { cost, slot }) => {
       const hosted = state.runner.rig.hardware.concat(state.runner.rig.programs, state.runner.rig.resources).some(c => (c.tokens.credit ?? 0) > 0 || !!getCardScript(c.cardCode)?.paysDuringRuns);
       const at = (share: number) => perTurn(state, PACE.runs * share * (hosted ? 0.3 : 0.05) * damageWorth(state, 4), 'corp');
-      // A remote's runs, and 0.6 of it on a central
-      const value = at(PACE.remoteShare);
-      return { keep: value - cost, upgrade: [value - cost, 0.6 * value - cost] };
+      // Installed: the runs its server draws (slot.share); else a remote's, and 0.6 of it on a central
+      const value = at(slot?.share ?? PACE.remoteShare);
+      return { keep: value - cost, upgrade: [value - cost, (slot ? value : 0.6 * value) - cost] };
     },
   },
   // Let Them Dream

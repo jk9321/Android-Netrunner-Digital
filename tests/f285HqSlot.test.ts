@@ -9,9 +9,9 @@ import { asSide } from '../src/ai/pricing';
 import { simulate } from '../src/ai/prompts';
 
 /**
- * Tracker F285 part 2 (netrunner-ai/fixes/corp-1215/laneA/part2-step0.md): an upgrade's worth on HQ does not move with
- * today's HQ mix (the slot pricing that read it is gone; HQ refills with the mandatory draw, CR 5.6.1e). On today's mix every card played out of HQ raised each
- * HQ protector's worth: on std-a-perfect-flag v std-esa-strike-back 404 (Earth Station, limit 1 remote) two Flagships in
+ * Tracker F285 part 2 (netrunner-ai/fixes/corp-1215/laneA/part2-step0.md): an upgrade's slot on HQ (effectValues.ts
+ * slotAccess) prices one access there at R&D's density, what HQ refills with (the mandatory draw, CR 5.6.1e) over the
+ * turns the card stands, not at today's HQ mix. On today's mix every card played out of HQ raised each HQ protector's worth: on std-a-perfect-flag v std-esa-strike-back 404 (Earth Station, limit 1 remote) two Flagships in
  * HQ's root made each install over remote-1's root worth +17 to +68 (rule 8.5.6a trashes the asset there), and the
  * Corp churned Wall to Wall, Spin Doctor and Anthill through it. Boards: that game's T16 (n338, 1 click: Spin Doctor
  * over a rezzed Wall to Wall) and T22 (n443, 2 clicks: Spin Doctor over Anthill Excavation Contract).
@@ -24,7 +24,7 @@ const title = (s: GameState, id: string) => cardDef(s.corp.hq.find(c => c.instan
 const spinOver = (s: GameState, list: Candidate[]) => list.find(c => c.action.type === 'INSTALL_CARD' && (c.action as Install).targetServerId === 'remote-1' && title(s, (c.action as Install).cardInstanceId) === 'Spin Doctor');
 const flagships = (s: GameState) => s.corp.servers.hq.root.filter(c => cardDef(c).title === 'Flagship');
 
-describe('F285 part 2: an HQ upgrade reads HQ at R&D\'s density ', () => {
+describe('F285 part 2: an HQ upgrade reads HQ at R&D\'s density', () => {
   it('n338: a Flagship is worth the same after a card leaves HQ', () => {
     const s = read('f285-flag-404-n338.json');
     const spin = spinOver(s, corp(() => order(s)))!.action;
@@ -40,9 +40,9 @@ describe('F285 part 2: an HQ upgrade reads HQ at R&D\'s density ', () => {
     expect(corp(() => spinOver(s, order(s)))).toMatchObject({ line: 4, behind: true, support: true });
   });
 
-  // Moved by the switch cleanup (2026-12-15): with the Corp's support build 2 pricing gone (plan.rezPlacement, played off
-  // in the measured base) the trade passes line 4's credit test and leads line 4 again (why: not traced; the same in the
-  // base with PLAN_OFF corp:rezPlacement)
+  // Moved by the switch cleanup (2026-12-15): with the Corp's plan.rezPlacement.assetRisk gone (played off in the measured
+  // base; base with corp:rezPlacement.assetRisk off alone leads line 4 too) the trade passes line 4's credit test and leads
+  // line 4 again
   it('f285-flag-404-n443.json: Spin Doctor over Anthill Excavation Contract leads line 4', () => {
     const s = read('f285-flag-404-n443.json');
     expect(s.corp.servers['remote-1'].root.some(c => cardDef(c).title === 'Anthill Excavation Contract')).toBe(true);

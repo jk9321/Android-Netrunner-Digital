@@ -25,7 +25,7 @@ function boardWorth(s: GameState, title: string): number {
   return corpView(s) - corpView(without);
 }
 
-describe('F273: an asset does not close the iced remote it sits in ', () => {
+describe('F273: an asset does not close the iced remote it sits in', () => {
   it('the scoring remote may hold an asset, after an open root of as much ice', () => {
     const s = board();
     expect(scoringRemote(s)?.id).toBeUndefined();
@@ -44,7 +44,7 @@ describe('F273: an asset does not close the iced remote it sits in ', () => {
   });
 
   // Before the fold the Corp installed Spin Doctor over Synchrocyclotron in remote-2
-  it('the Corp does not install over Synchrocyclotron ', { timeout: 120_000 }, () => {
+  it('the Corp does not install over Synchrocyclotron', { timeout: 120_000 }, () => {
     const a = createAgent('corp', 'normal').chooseAction(board());
     expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2').toBe(false);
   });

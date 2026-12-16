@@ -627,7 +627,7 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits (with money the Corp's counted line advances Send a Message and place offers no
     // install of the upgrade at all): the upgrade goes to the empty iced remote-2 and no other server is offered (support
-    // build 2 U1's join of the agenda's remote went with the Corp's plan.rezPlacement, cleanup 2026-12-15)
+    // build 2 U1's join of the agenda's remote went with plan.rezPlacement.upgradeJoins, cleanup 2026-12-15)
     const b = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);
       installIceForTest(st, C.PALISADE, 'remote-1', true);

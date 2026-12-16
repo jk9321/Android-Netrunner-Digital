@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DELETED, DELETED_ON, FOLDED, applyPlanOff, planWith, tuning } from '../src/ai/synergy';
+import { DELETED, DELETED_ON, DELETED_PARTS, FOLDED, applyPlanOff, planWith, tuning } from '../src/ai/synergy';
 
 /**
  * Audit Step 3 group C (spec-step3-deletions.md): an off switch deleted with the paths only it reached throws when a
@@ -22,17 +22,21 @@ describe('deleted plan switches', () => {
 });
 
 /**
- * Switch cleanup 2026-12-15 (netrunner-ai/cleanup-1215/brief.md): the eleven Corp switches folded in and the two deleted
- * with their on paths throw in PLAN_OFF, so a batch command written before the cleanup can't silently test nothing.
+ * Switch cleanup 2026-12-15 (netrunner-ai/cleanup-1215/brief.md): the eleven Corp switches folded in, tollStops and the
+ * five rezPlacement parts deleted with their on paths throw in PLAN_OFF, so a batch command written before the cleanup
+ * can't silently test nothing. rezPlacement keeps upgradeWorth and rootReads.
  */
 describe('the 2026-12-15 switch cleanup', () => {
   const folded = ['hqExposure', 'supportSlot', 'supportPickable', 'linePlacers', 'supportMoneyYield', 'assetRootOpen', 'iceCounters', 'archivesFound', 'rootTrades', 'hqSlotDensity', 'orderPriced'];
-  const deleted = ['tollStops', 'rezPlacement'];
+  const deleted = ['tollStops'];
+  const parts = ['assetRisk', 'upgradeJoins', 'rezThenUse', 'coverWorth', 'runnerPlace'];
 
   it('lists each name once, gone from the plan', () => {
     for (const name of folded) expect(FOLDED.filter(n => n === name), name).toHaveLength(1);
     for (const name of deleted) expect(DELETED_ON.filter(n => n === name), name).toHaveLength(1);
     for (const name of [...folded, ...deleted]) expect(name in tuning.plan, name).toBe(false);
+    for (const part of parts) expect(DELETED_PARTS.filter(n => n === `rezPlacement.${part}`), part).toHaveLength(1);
+    expect(Object.keys(tuning.plan.rezPlacement).sort()).toEqual(['rootReads', 'upgradeWorth']);
   });
 
   it('throws in PLAN_OFF, plain, per side and by part', () => {
@@ -46,7 +50,11 @@ describe('the 2026-12-15 switch cleanup', () => {
         expect(() => applyPlanOff(name)).toThrow(/its off path is what is left/);
         expect(() => applyPlanOff(`corp:${name}`)).toThrow(/its off path is what is left/);
       }
-      expect(() => applyPlanOff('rezPlacement.runnerPlace')).toThrow(/its off path is what is left/);
+      for (const part of parts) {
+        expect(() => applyPlanOff(`rezPlacement.${part}`)).toThrow(/was deleted with its code/);
+        expect(() => applyPlanOff(`corp:rezPlacement.${part}`)).toThrow(/was deleted with its code/);
+      }
+      expect(() => applyPlanOff('corp:rezPlacement.upgradeWorth,corp:rezPlacement.rootReads')).not.toThrow();
     } finally {
       tuning.plan = was;
     }

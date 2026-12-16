@@ -76,17 +76,15 @@ describe('F275: one end board, one reply line', () => {
 
   // Lockstep board (scripts/f275/lockstep.ts, seed 7000 Flower in a Hurricane v I love hate, T2 with 2 clicks): Anoetic Void
   // on HQ and La Costa Grid on a new remote were one end board (the rest of the turn plays the other card); before F275 both
-  // took places in the top 3 and the credit click was left out of the extras and the pick.
+  // took places in the top 3 and the credit click was left out of the extras and the pick. Anoetic Void on HQ now reads
+  // one HQ access at R&D's density (effectValues.ts slotAccess: 3.38, not today's 6.25 with Fujii Asset Retrieval held),
+  // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
+  // click (the rule's pin is the unit test above)
   it('lockstep board 7000 T2: the pick is the credit click', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
-    const { pick, values, actions } = decide(s);
+    const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
-    const at = (code: string) => values[actions.findIndex(a => title(a) === code)];
-    // Since the switch cleanup (2026-12-15: the Corp's plan.rezPlacement gone) La Costa Grid is not among the planner's
-    // candidates here, so the board has no pair to merge: the pick stays the credit click (the rule's pin is the unit
-    // test above)
-    expect(actions.some(a => title(a) === '26112')).toBe(false);
-    expect(at('GAIN_CREDIT')).toBeGreaterThan(at('30050'));
+    expect(actions.some(a => title(a) === '30050')).toBe(false);
     expect(pick.type).toBe('GAIN_CREDIT');
   }, 120000);
 
