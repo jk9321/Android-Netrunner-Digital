@@ -3,7 +3,7 @@
  * hidden decks (R&D and the stack shuffled by SEED, the game's rng reseeded) and play to the end, Normal Corp v Normal
  * Runner. Run the same seeds on two trees (beta and the branch) and compare. One JSON line a game:
  * per Corp turn, ice on HQ / R&D / Archives / remotes and agendas in HQ; agendas installed, scored, stolen (by server),
- * discarded from HQ; hold windows (a Corp turn begins with an agenda in HQ and an iced remote with an empty root that
+ * discarded from HQ; the big-rig cell's per-turn tally (cells.ts: `cells`, `bigFrom`); hold windows (a Corp turn begins with an agenda in HQ and an iced remote with an empty root that
  * holds by serverHold: not window-count-1216's break-in definition); the winner and points.
  *   SHARD=0/2 (defaults: GAME report-114, ATS 104,162,248 = Corp turns 6, 8, 10, SEEDS 1-20) npx vite-node scripts/gameplan/fork.ts
  */
@@ -15,6 +15,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { serverHold } from '../../src/ai/corp/hold';
 import { inDecision } from '../../src/ai/handValues';
+import { CellTrack } from './cells';
 
 const saved = JSON.parse(readFileSync(process.env.GAME ?? 'tests/fixtures/human-games/report-114.json', 'utf8')) as { config: { seed: number; corpDeck: never; runnerDeck: never }; startStops?: GameState['stops']; moves: GameAction[] };
 const ats = (process.env.ATS ?? '104,162,248').split(',').map(Number);
@@ -41,6 +42,7 @@ for (const { at, seed } of jobs) {
   const turns: { t: number; hq: number; rd: number; arch: number; remote: number; hqAgendas: number; window: boolean }[] = [];
   const steals: Record<string, number> = {};
   let installed = 0, discarded = 0, lastTurn = -1;
+  const track = new CellTrack();
   const t0 = Date.now();
   for (let n = 0; n < 20000; n++) {
     const s = gr.state;
@@ -59,6 +61,7 @@ for (const { at, seed } of jobs) {
     const installedBefore = Object.values(s.corp.servers).flatMap(v => v.root).filter(isAgenda).length;
     if (!gr.step()) break;
     const a = gr.state;
+    track.step(s, a, gr.last);
     if (a.runner.scoreArea.length > stolenBefore) { const k = runServer ? (CENTRAL.has(runServer) ? runServer : 'remote') : 'other'; steals[k] = (steals[k] ?? 0) + (a.runner.scoreArea.length - stolenBefore); }
     const installedAfter = Object.values(a.corp.servers).flatMap(v => v.root).filter(isAgenda).length;
     if (gr.last?.type === 'INSTALL_CARD' && installedAfter > installedBefore) installed++;
@@ -68,5 +71,5 @@ for (const { at, seed } of jobs) {
   }
   const s = gr.state;
   const pts = (cards: { cardCode: string }[]) => cards.reduce((k, c) => k + (cardDef(c as never).agenda_points ?? 0), 0);
-  console.log(JSON.stringify({ at, seed, winner: s.winner, turns: s.turnNumber, corpPts: pts(s.corp.scoreArea), runnerPts: pts(s.runner.scoreArea), scored: s.corp.scoreArea.filter(isAgenda).length, installed, discarded, steals, hqAgendaTurns: turns.reduce((k, x) => k + x.hqAgendas, 0), windows: turns.filter(x => x.window).length, byTurn: turns, secs: Math.round((Date.now() - t0) / 1000) }));
+  console.log(JSON.stringify({ at, seed, winner: s.winner, turns: s.turnNumber, corpPts: pts(s.corp.scoreArea), runnerPts: pts(s.runner.scoreArea), scored: s.corp.scoreArea.filter(isAgenda).length, installed, discarded, steals, hqAgendaTurns: turns.reduce((k, x) => k + x.hqAgendas, 0), windows: turns.filter(x => x.window).length, byTurn: turns, ...track.summary(), secs: Math.round((Date.now() - t0) / 1000) }));
 }

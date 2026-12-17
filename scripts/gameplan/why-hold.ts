@@ -9,7 +9,8 @@
  * one a game ("game"). Measurement only: play is unchanged (the extra playouts run after the decision on a copy).
  * Each held turn also lists the assets in the iced remotes' roots (the ones an agenda install would trash, 8.5.6a): the
  * card, rezzed, its counters, profiled and unique, its price on that board (corpCardValue) and its listed keep, the copies
- * in HQ and left in R&D, and the turn it went in against the turn the first agenda now in HQ arrived.
+ * in HQ and left in R&D, and the turn it went in against the turn the first agenda now in HQ arrived. Held turns carry
+ * `big` (the big-rig cell, cells.ts) and each game line the cell's per-turn tally (`cells`, `bigFrom`).
  *   SHARD=0/2 npx vite-node scripts/gameplan/why-hold.ts   (GAME, ATS, SEEDS as fork.ts)
  *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 ...    (whole games from the deal list: [seed, corp deck, runner deck];
  *   on CI: args deals=scripts/gameplan/g3-deals.json; the list is beta f377b99b's g3 base, run 50063763509)
@@ -35,6 +36,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import type { CardInstance } from '../../src/core';
+import { CellTrack, bigRig } from './cells';
 
 const saved = JSON.parse(readFileSync(process.env.GAME ?? 'tests/fixtures/human-games/report-114.json', 'utf8')) as { config: { seed: number; corpDeck: never; runnerDeck: never }; startStops?: GameState['stops']; moves: GameAction[] };
 const ats = (process.env.ATS ?? '104,162,248').split(',').map(Number);
@@ -90,7 +92,7 @@ function assetRow(s: GameState, server: string, c: CardInstance, since: number, 
   const copies = (cards: readonly CardInstance[]) => cards.filter(x => x.cardCode === c.cardCode).length;
   const price = inDecision(s, 'corp', () => withPricing({ frozen: true }, () => corpCardValue(c, s, 'corp')));
   return {
-    server, title: def.title, rezzed: !!c.rezzed, counters: c.tokens ?? {}, advanced: c.advancementCounters ?? 0,
+    server, title: def.title, rezzed: c.isRezzed, counters: c.tokens ?? {}, advanced: c.advancementCounters ?? 0,
     profiled: !!profileOf(c.cardCode), unique: !!def.uniqueness, price: num(price), listed: num(corpKeepValue(c.cardCode)),
     hqCopies: copies(s.corp.hq), rdCopies: copies(s.corp.rd), installedTurn: since, firstAgendaTurn: firstAgenda, before: since < firstAgenda,
   };
@@ -111,6 +113,7 @@ for (const { at, seed, deal } of jobs) {
   const hqSince = new Map<string, number>();
   const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   let pending: Record<string, unknown> | null = null;
+  const track = new CellTrack();
   let turn = -1, recorded = false, used = false, qualified = 0, holds = 0;
   const t0 = Date.now();
   withDiagnostics(d => {
@@ -141,6 +144,7 @@ for (const { at, seed, deal } of jobs) {
       const before = new Set(remoteAgendas(s));
       if (!gr.step()) break;
       const a = gr.state;
+      track.step(s, a, gr.last);
       if (s.activePlayer === 'corp' && remoteAgendas(a).some(id => !before.has(id))) used = true;
       if (!ask) continue;
       recorded = true;
@@ -153,7 +157,7 @@ for (const { at, seed, deal } of jobs) {
       const row: Record<string, unknown> = {
         kind: 'hold', at, seed, corp: deal?.[1], runner: deal?.[2], turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, runnerCredits: s.runner.credits,
         hqAgendas: s.corp.hq.filter(isAgenda).length, hqCards: s.corp.hq.length, iced, pick: title(s, pick),
-        hqRisk: num(inDecision(s, 'corp', () => runSuccess(s, 'hq'))),
+        hqRisk: num(inDecision(s, 'corp', () => runSuccess(s, 'hq'))), big: bigRig(s),
       };
       const firstAgenda = Math.min(...s.corp.hq.filter(isAgenda).map(c => hqSince.get(c.instanceId) ?? s.turnNumber));
       row.assets = [...remotes].flatMap(id => s.corp.servers[id].root.filter(c => cardDef(c).type_code === 'asset').map(c => assetRow(s, id, c, rootSince.get(c.instanceId) ?? s.turnNumber, firstAgenda)));
@@ -186,5 +190,5 @@ for (const { at, seed, deal } of jobs) {
     flush();
   });
   const s = gr.state;
-  console.log(JSON.stringify({ kind: 'game', at, seed, corp: deal?.[1], runner: deal?.[2], winner: s.winner, turns: s.turnNumber, qualified, holds, secs: Math.round((Date.now() - t0) / 1000) }));
+  console.log(JSON.stringify({ kind: 'game', at, seed, corp: deal?.[1], runner: deal?.[2], winner: s.winner, turns: s.turnNumber, qualified, holds, ...track.summary(), secs: Math.round((Date.now() - t0) / 1000) }));
 }
