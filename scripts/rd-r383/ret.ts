@@ -8,7 +8,7 @@
    - MU: program installs whose memory used exceeds the limit less this card's MU (the program could not have gone in);
      with the enabled program's leaf rig term at its install;
    - extra accesses: accesses past the first on a successful HQ/R&D run while a card with "additional card" text is active;
-   - draws attributed by log ("(Title)" or "Title: Runner drew"); ability uses; turns in play.
+   - draws attributed by log ("(Title)" or "Title: Runner drew"); ability uses and the clicks they took; turns in play.
    Each credit is valued at the slide's marginal (sideCreditValue(c) - sideCreditValue(c - 1), Runner frame) at the Runner
    turn start it arrived in. At install: the leaf's rig and credits terms (one step, inLeafFrame).
    Early credit: FIFO ledger of the Runner's pool; for credits from a click-for-credit on turns 1-6: when and on what each was
@@ -41,7 +41,7 @@ function marginal(s: GameState): number {
   try { return leafRead(s, v => { const c = v.runner.credits; const less = structuredClone(v); less.runner.credits = c - 1; return sideCreditValue(v, 'runner', 'runner') - sideCreditValue(less, 'runner', 'runner'); }); } catch { return NaN; }
 }
 type Card = { id: string; title: string; cls: string; type: string; cost: number; turn: number; out?: number; mu: number; cut: boolean; more: boolean;
-  leafRig: number; leafCredits: number; credits: { n: number; at: number }[]; hostedSpent: number; cutSaved: number; muEnabled: { title: string; turn: number; rig: number }[]; extraAccess: number; draws: number; uses: number };
+  leafRig: number; leafCredits: number; credits: { n: number; at: number }[]; hostedSpent: number; cutSaved: number; muEnabled: { title: string; turn: number; rig: number }[]; extraAccess: number; draws: number; uses: number; clicks: number };
 class Track {
   cards = new Map<string, Card>();
   lots: { turn: number; src: string; m: number }[] = [];
@@ -63,7 +63,7 @@ class Track {
       try { const r0 = leafRead(b, v => [runnerRigValue(v), sideCreditValue(v, 'runner', 'runner')]); const r1 = leafRead(s, v => [runnerRigValue(v), sideCreditValue(v, 'runner', 'runner')]); leafRig = r1[0] - r0[0]; leafCredits = r1[1] - r0[1]; } catch { /* leave NaN */ }
       const text = def(c)?.stripped_text ?? '';
       this.cards.set(c.instanceId, { id: c.instanceId, title: def(c)!.title, cls: k, type: def(c)!.type_code, cost: def(c)?.cost ?? 0, turn: b.turnNumber, mu: getCardScript(c.cardCode)?.modifiers?.memory ?? 0, cut: CUT.test(text), more: MORE.test(text),
-        leafRig: r3(leafRig), leafCredits: r3(leafCredits), credits: [], hostedSpent: 0, cutSaved: 0, muEnabled: [], extraAccess: 0, draws: 0, uses: 0 });
+        leafRig: r3(leafRig), leafCredits: r3(leafCredits), credits: [], hostedSpent: 0, cutSaved: 0, muEnabled: [], extraAccess: 0, draws: 0, uses: 0, clicks: 0 });
     }
     const live = [...this.cards.values()].filter(c => c.out === undefined && rigOf(b).some(x => x.instanceId === c.id));
     const byTitle = (t: string) => live.find(c => c.title === t.trim().replace(/\.$/, ''));
@@ -90,7 +90,7 @@ class Track {
       }
     }
     if (a?.type === 'USE_ABILITY' && a.cardInstanceId && this.cards.has(a.cardInstanceId)) {
-      const c = this.cards.get(a.cardInstanceId)!; c.uses++;
+      const c = this.cards.get(a.cardInstanceId)!; c.uses++; c.clicks += Math.max(0, b.runner.clicks - s.runner.clicks);
       if (!gainedBy.has(c.id) && dPool > 0) gainedBy.set(c.id, dPool);
     }
     for (const [id, n] of gainedBy) { const c = this.cards.get(id)!; c.credits.push({ n, at: mt }); attributed += n; }
