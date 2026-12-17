@@ -94,6 +94,8 @@ interface EffectCardsPrompt extends BasePrompt {
   candidateIds: string[];
   min: number;
   max: number;
+  /** The cards chosen must all have different names (rules 2.1.5: Harmony AR Therapy, Asmund Pudlat). */
+  differentNames?: boolean;
   source: EffectSource;
 }
 

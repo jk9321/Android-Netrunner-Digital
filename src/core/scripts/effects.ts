@@ -99,9 +99,10 @@ export function askCards(
   max: number,
   step: string,
   data?: EffectSource['data'],
-  shuffle?: ShuffleIntent
+  shuffle?: ShuffleIntent,
+  differentNames?: boolean
 ): void {
-  pushPrompt(ctx.state, { kind: 'effect_cards', side, message, candidateIds, min, max, source: source(ctx, step, data, shuffle) });
+  pushPrompt(ctx.state, { kind: 'effect_cards', side, message, candidateIds, min, max, ...(differentNames && { differentNames }), source: source(ctx, step, data, shuffle) });
 }
 
 // --- Installing chosen cards --------------------------------------------------

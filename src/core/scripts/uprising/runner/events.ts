@@ -7,7 +7,7 @@ import { drawForEffect } from '../../../engine/cardEffects';
 import { runFlagOf, setRunFlag } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
-import { cards, cardsQuestion, choice, prompts } from '../../steps';
+import { cards, cardsQuestion, choice, differentNamesQuestion, prompts } from '../../steps';
 import { ids, runQuestion, runSource, title } from '../../liberation/runner/helpers';
 
 /** The run this event started is in progress. */
@@ -68,8 +68,8 @@ const bravado: CardScript = {
 // into your stack. Remove this event from the game.
 const harmonyFlow = prompts({
   pick: cards(({ state, card }, a) => {
-    const seen = new Set<string>();
-    const chosen = state.runner.heap.filter(c => a.ids.includes(c.instanceId) && c !== card && !seen.has(title(c)) && seen.add(title(c)));
+    // The prompt holds the pick to different names (differentNamesQuestion, rules 2.1.5)
+    const chosen = state.runner.heap.filter(c => a.ids.includes(c.instanceId) && c !== card);
     for (const c of chosen) removeCard(state.runner.heap, c);
     state.runner.stack.push(...chosen);
     shuffleRunnerStack(state);
@@ -88,7 +88,7 @@ const harmonyARTherapy: CardScript = {
   onPlay: ctx => {
     const heap = ctx.state.runner.heap.filter(c => c !== ctx.card);
     if (heap.length === 0) return harmonyDone(ctx.state, ctx.card);
-    harmonyFlow.cards(ctx, 'pick', cardsQuestion('runner', 'Harmony AR Therapy: choose up to 5 cards with different names in your heap to shuffle into your stack.', ids(heap), 0, Math.min(5, heap.length)));
+    harmonyFlow.cards(ctx, 'pick', differentNamesQuestion('runner', 'Harmony AR Therapy: choose up to 5 cards with different names in your heap to shuffle into your stack.', ids(heap), 0, Math.min(5, heap.length)));
   },
   ...harmonyFlow.script,
 };

@@ -17,7 +17,7 @@ export { activePrompt } from './engine/prompts';
 export { actingSide, currentStep, priorityHolder, wantsStop, isRunStep, isActionStep } from './engine/priority';
 export { uncommittedChoice } from './engine/uncommitted';
 export { RunFlag, EncounterFlag, runFlag, runFlagOf, encounterFlag } from './engine/flags';
-export { locateCorpCard, findCardAnywhere, knownInHand, knownInHandMarked } from './engine/helpers';
+export { locateCorpCard, findCardAnywhere, knownInHand, knownInHandMarked, namesRepeat } from './engine/helpers';
 export { knownInRd } from './engine/rdKnowledge';
 export { getCardScript, scriptedCardCodes } from './scripts';
 export { rezCost as rezCostOf, availableCredits, virusCountersInPlay, maxHandSize, advancementRequirement, sameNameUniques } from './engine/cardEffects';

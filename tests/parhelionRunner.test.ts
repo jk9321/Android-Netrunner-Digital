@@ -453,9 +453,16 @@ describe('Parhelion: Runner resources and identity', () => {
   it('33082 Asmund Pudlat hosts up to 2 virus or weapon cards and hands one over each turn, then is trashed', () => {
     let s = newGame();
     const virus = createCardInstance(s, SG.tranquilizer);
-    s.runner.stack.push(virus);
+    const copy = createCardInstance(s, SG.tranquilizer);
+    s.runner.stack.push(virus, copy);
     const [s1, a] = runnerInstall(s, P.asmund);
     s = s1;
+    // Both copies are offered, but not together (rules 2.1.5)
+    expect(s.pendingPrompts[0]).toMatchObject({ differentNames: true, candidateIds: expect.arrayContaining([virus.instanceId, copy.instanceId]) });
+    const twoCopies = { type: 'RESOLVE_PROMPT' as const, player: 'runner' as const, promptId: s.pendingPrompts[0].id, choice: { kind: 'effect_cards' as const, cardInstanceIds: [virus.instanceId, copy.instanceId] } };
+    expect(isLegalAction(s, twoCopies)).toBe(false);
+    // An online seat's rebuilt board keeps the rule, so its panel dims the other copy
+    expect(stateFromView(viewFor(s, 'runner', newViewIds(), 'g').view).pendingPrompts[0]).toMatchObject({ differentNames: true });
     s = pick(s, [virus.instanceId]);
     expect(card(s, a).hostedCards?.map(c => c.instanceId)).toEqual([virus.instanceId]);
     s = toRunnerTurn(s);
