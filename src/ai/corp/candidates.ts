@@ -31,8 +31,9 @@ import { rootAssetKeep } from '../cardValues';
  *   bareCentral   [4] ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on Archives while Archives
  *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section
  *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or the Runner's chance to
- *                 steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn
- *                 (hqAgendaRisk), so the agenda leaves HQ before more ice goes on the scoring remote (brief rev 7)
+ *                 steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
+ *                 from HQ or after the hand-size discard from Archives (hqAgendaRisk), so the agenda leaves HQ before
+ *                 more ice goes on the scoring remote (brief rev 7)
  *   scoringRemote [2] ice on the scoring remote while it does not hold (scoringShort), whatever the count says this
  *                 turn; with no scoring remote, ice into a new remote with an agenda or asset in HQ to go behind it
  *   assetIce      [5] once the scoring remote holds: ice that makes a remote holding an asset come to hold, the
@@ -660,11 +661,16 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
 /**
  * The chance an agenda left in HQ is taken on the Runner's next turn: a run there gets in (runSuccess) times the share of
  * HQ a breach accesses (1 + the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), the read
- * hqAgendasExposure (evaluate.ts) prices HQ's agendas with. 0 with HQ empty.
+ * hqAgendasExposure (evaluate.ts) prices HQ's agendas with; plus, while the end-of-turn discard to hand size (4.3.6) must
+ * send agendas to Archives (HQ over its limit by more than its other cards, counted on HQ as it is now), the chance a run
+ * on Archives gets in (runSuccess): the agenda installed now is one of those. 0 with HQ empty.
  */
 function hqAgendaRisk(state: GameState): number {
-  const hq = state.corp.hq.length;
-  return hq ? runSuccess(state, 'hq') * Math.min(1 + breachAccesses(state, 'hq').accesses, hq) / hq : 0;
+  const hq = state.corp.hq;
+  if (!hq.length) return 0;
+  const taken = runSuccess(state, 'hq') * Math.min(1 + breachAccesses(state, 'hq').accesses, hq.length) / hq.length;
+  const discarded = hq.length - state.corp.handSizeLimit - hq.filter(c => typeOf(c) !== 'agenda').length;
+  return taken + (discarded > 0 ? runSuccess(state, 'archives') : 0);
 }
 
 /**
