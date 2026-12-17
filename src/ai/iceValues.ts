@@ -457,9 +457,12 @@ export function breakerTypeWorth(state: GameState, type: string, odds: Record<st
 
 /**
  * What breaking `type` opens now: the breach worth (runs.ts serverValue, one run) of each central whose rezzed ice `type`
- * alone keeps shut, its other types covered by the rig's breakers (rigCoverage). Read as if `type` were covered, so an
- * installed breaker of it keeps the worth and an install's row is the difference. None with an AI breaker installed (it
- * breaks every type). Runner frames only, as hqAgendasExposure is the Corp's only: the Runner prices its own access (in
+ * alone keeps shut, its other types broken by the rig (rigCoverage; an installed AI breaker breaks every type the
+ * dedicated breakers leave). Read as if `type` were covered, so an installed breaker of it keeps the worth and an
+ * install's row is the difference. Each central is credited once across the rig: its breach is shared among the needed
+ * types the dedicated breakers break (`type` counted), so a full rig sums to one breach. A type the AI breaker breaks
+ * gets no share (its worth stays the stops, at runnerRigValue's AI share), so adding an AI breaker never lowers what the
+ * dedicated ones open. Runner frames only, as hqAgendasExposure is the Corp's only: the Runner prices its own access (in
  * a Corp decision's played-out Runner reply too); the Corp's model of the Runner's rig keeps the stops alone.
  * Named limits: centrals only (a remote's breach reads the unseen root's odds, remoteAgendaOdds, which the counts found
  * over-priced; Archives is rarely iced); unrezzed ice is not read (the Runner doesn't know its type); one breach, not the
@@ -470,15 +473,16 @@ function centralsOpened(state: GameState, type: string): number {
   return memo(state, `centralsOpened:${type}`, () =>
     guardLoop(state, `centralsOpened ${type}`, () => 0, () => {
       const { covered, anyBreakers } = rigCoverage(state.runner.rig.programs, state.runner.grip);
-      if (anyBreakers > 0) return 0;
+      if (anyBreakers > 0 && !covered.has(type)) return 0;
       // On a fresh turn's board (no runs made yet): the next run the breaker opens, not a same-turn re-run
       const fresh: GameState = state.runsThisTurn?.length ? { ...state, runsThisTurn: [] } : state;
       let worth = 0;
       for (const id of ['hq', 'rd']) {
         const ice = state.corp.servers[id]?.ice.filter(i => i.isRezzed) ?? [];
         const needs = new Set<string>(ice.flatMap(i => iceSubtypes(i, state)).filter(t => (ICE_TYPES as readonly string[]).includes(t)));
-        if (!needs.has(type) || [...needs].some(t => t !== type && !covered.has(t))) continue;
-        worth += Math.max(0, serverValue(fresh, id));
+        if (!needs.has(type) || (anyBreakers === 0 && [...needs].some(t => t !== type && !covered.has(t)))) continue;
+        const sharers = [...needs].filter(t => t === type || covered.has(t)).length;
+        worth += Math.max(0, serverValue(fresh, id)) / sharers;
       }
       return worth;
     }),
