@@ -135,6 +135,13 @@ describe('M1: a stopper\'s denial never nests (two stoppers covering each other\
     expect(asSide('runner', () => withPricing({ pricingStopper: true }, () => corpCardValue(b, s, 'runner', true)))).toBe(2);
   });
 
+  it('the Corp\'s imagined Runner (a Corp decision) reads the entry keep; the Runner\'s own decision reads the denial', () => {
+    const s = board(16);
+    const b = b1001Of(s);
+    expect(asSide('corp', () => asSide('runner', () => corpCardValue(b, s, 'runner', true)))).toBe(2);
+    expect(asSide('runner', () => corpCardValue(b, s, 'runner', true))).toBeGreaterThan(2);
+  });
+
   it('two rezzed B-1001s in two remotes, each covering the other\'s: one planner-off ranking finishes and no denial walk asks another denial', () => {
     const s = board(16);
     installCorpForTest(s, B1001, 'remote-99', true);

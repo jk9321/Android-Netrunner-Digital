@@ -21,13 +21,15 @@ const byRoot = new WeakMap<GameState, Map<string, number | undefined>>();
  * every click but the run's earns, runnerEarnings: a trash that leaves too little to steal now still opens the steal next
  * turn), one run's gain read once, a turn ahead (perTurn over one turn: what it denies is mostly one target, an agenda
  * taken once), 0 for a counter stopper with no counter left. Undefined (the keep stands) for any other card, and inside its own walks (`pricingStopper`):
- * a stopper's trash read there is the entry's keep, so two stoppers covering each other's servers never nest.
+ * a stopper's trash read there is the entry's keep, so two stoppers covering each other's servers never nest. Side split:
+ * the Runner's own decisions only (`rootSide` runner); the Corp's imagined Runner (`rootSide` corp) reads the keep, as these
+ * walks on each of the Corp's candidate boards miss the memo and cost the Corp's decision its work cap.
  * The playout's after-board keeps a card a run trashed (runner/read.ts runOutcome), so a later run of the same turn
  * meets the stopper and this worth is the trash's only credit for the runs it opens.
  */
 export function stopperDenialWorth(state: GameState, card: CardInstance): number | undefined {
   const f = CARDS[card.cardCode]?.stopper;
-  if (!f || f.effect.kind !== 'endRun' || !card.isRezzed || pricing().pricingStopper) return undefined;
+  if (!f || f.effect.kind !== 'endRun' || !card.isRezzed || pricing().pricingStopper || pricing().rootSide === 'corp') return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
   const home = at.server.id;
