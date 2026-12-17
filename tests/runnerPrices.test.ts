@@ -749,6 +749,19 @@ describe('the tank damage text and its one owner (RM-SUBDAMAGE-TEXT, RM-TANK-NOT
   it('"end the run unless the Runner suffers N net damage": the tank takes the N', () => {
     expect(dmg('End the run unless the Runner suffers 2 net damage.')).toBe(2);
   });
+  it('taken: a choice of damage the Runner survives is taken; one that would flatline lets the run end (rules 10.4.4, 1.7.2b)', () => {
+    const taken = (label: string, grip: number) => {
+      const s = newGame();
+      s.runner.grip = s.runner.grip.slice(0, grip);
+      return tankDamage(s, [{ label, i: 0 }]);
+    };
+    // Semak-samun: survived on 5 cards, refused on 2 (the run ends); the get-past total keeps the 3 either way
+    expect(taken('End the run unless the Runner suffers 3 net damage.', 5)).toMatchObject({ damage: 3, taken: 3 });
+    expect(taken('End the run unless the Runner suffers 3 net damage.', 2)).toMatchObject({ damage: 3, taken: 0 });
+    // Lionsmane's choice the same way; damage it can't refuse is taken even when it flatlines
+    expect(taken('Do 2 net damage unless the Runner jacks out.', 1)).toMatchObject({ damage: 2, taken: 0 });
+    expect(taken('Do 2 core damage.', 1)).toMatchObject({ damage: 2, taken: 2, flatline: 0 });
+  });
 });
 
 describe('tanks over a whole run: break one, tank the other (rules 9.8.7b, 10.4.4)', () => {

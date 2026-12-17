@@ -39,26 +39,26 @@ describe('F4: damage behind "unless" (rules 1.16.11b, 10.4.4)', () => {
   // Runner jacks out" is counted (to get in, it must be taken) but chosen: more than the grip ends the run, no flatline.
   it('Lionsmane at 9 credits, grip 5: the paid one is not counted, the jack-out one is; it survives', () => {
     const s = lionBoard(9, 5);
-    expect(tankDamage(s, LION)).toEqual({ damage: 4, lethal: undefined, flatline: undefined });
+    expect(tankDamage(s, LION)).toEqual({ damage: 4, taken: 4, lethal: undefined, flatline: undefined });
     const price = inRunner(s, () => icePrice(s, s.corp.servers.remote1.ice[0]));
     expect(price.credits + price.value).toBeLessThan(BLOCK);
   });
 
   it('below the payment the paid one is forced damage: 1 credit, grip 3 is a flatline at the second subroutine', () => {
-    expect(tankDamage(lionBoard(1, 3), LION)).toEqual({ damage: 6, lethal: 1, flatline: 1 });
+    expect(tankDamage(lionBoard(1, 3), LION)).toEqual({ damage: 6, taken: 4, lethal: 1, flatline: 1 });
   });
 
   it('the jack-out one counts toward the tank getting through, never as a flatline', () => {
     // 9 credits, grip 3: 2 forced, then 2 the Runner may refuse by jacking out: no way through, but no flatline
-    expect(tankDamage(lionBoard(9, 3), LION)).toEqual({ damage: 4, lethal: 2, flatline: undefined });
-    // 1 credit, grip 5: 4 forced, then 2 more: the Runner jacks out instead
-    expect(tankDamage(lionBoard(1, 5), LION)).toEqual({ damage: 6, lethal: 2, flatline: undefined });
+    expect(tankDamage(lionBoard(9, 3), LION)).toEqual({ damage: 4, taken: 2, lethal: 2, flatline: undefined });
+    // 1 credit, grip 5: 4 forced, then 2 more: the Runner jacks out instead (taken: the 4 it suffers)
+    expect(tankDamage(lionBoard(1, 5), LION)).toEqual({ damage: 6, taken: 4, lethal: 2, flatline: undefined });
   });
 
   it('"Do 1 net damage unless the Runner pays 2": counted at 1 credit, not at 2', () => {
     const sub = [{ label: 'Do 1 net damage unless the Runner pays 2 [credit].', i: 0 }];
-    expect(tankDamage(lionBoard(1, 0), sub)).toEqual({ damage: 1, lethal: 0, flatline: 0 });
-    expect(tankDamage(lionBoard(2, 0), sub)).toEqual({ damage: 0, lethal: undefined, flatline: undefined });
+    expect(tankDamage(lionBoard(1, 0), sub)).toEqual({ damage: 1, taken: 1, lethal: 0, flatline: 0 });
+    expect(tankDamage(lionBoard(2, 0), sub)).toEqual({ damage: 0, taken: 0, lethal: undefined, flatline: undefined });
   });
 });
 

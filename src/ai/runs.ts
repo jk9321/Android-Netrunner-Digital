@@ -1156,7 +1156,8 @@ export function unseenIcePool(state: GameState): CardInstance[] {
  * The damage an unrezzed ice may do: each ice still unseen in the Corp's decklist (HQ, R&D, facedown Archives and
  * installed ice the Runner hasn't seen; no hand or order read), as if it were this one rezzed on approach (6.9.2c) by a
  * Corp that can pay its rez cost, does the damage its subroutines let through in order (tankDamage) when the Runner
- * can't pay to break them; priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
+ * can't pay to break them, the damage it takes (tankDamage's `taken`: a choice of damage that would flatline it lets the
+ * run end instead); priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
  * the 0 the flat guess gave (RUNNER-UNREZZED-FLAT: Karunā's 2 net on 1 card, Empiricist and Doomscroll on 2). Read by
  * the Runner's run prices (runRestWorth, the walk's outside price), not by icePrice, which the Corp's own ice valuations also read.
  * Priced once per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
@@ -1174,7 +1175,7 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
       const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
       const plan = bestBreakPlan(state, as, subs.length);
       const rezzable = (getCardDefinition(c.cardCode).cost ?? 0) <= corp.credits;
-      const damage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(state, subs).damage;
+      const damage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(state, subs).taken;
       byCode.set(c.cardCode, damage);
       return damage;
     });
@@ -1235,8 +1236,13 @@ const subroutineTags = (f: SubFacts): number => {
  * more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline. Known gap (none in the pool
  * today): a damage subroutine printed after an end-the-run one that will fire still counts, as the walk here does not
  * stop at an end-the-run subroutine.
+ *
+ * `taken`: the damage the Runner actually suffers letting them resolve: every damage it cannot refuse, and a choice's
+ * damage only where it survives it; at a choice whose damage would flatline it lets the run end instead, and nothing
+ * after resolves. `damage` is the total of every subroutine's damage, the choices' included (the get-past price:
+ * plainIcePrice, limitedBreak).
  */
-export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; lethal?: number; flatline?: number } {
+export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; taken: number; lethal?: number; flatline?: number } {
   const grip = state.runner.grip.length;
   let tags = state.runner.tags;
   let damage = 0;
@@ -1254,7 +1260,7 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
     if ((f.unless?.netDamage !== undefined || f.unless?.jackOut) && forced + d > grip) ended = true;
     else if ((forced += d) > grip) flatline = p.i;
   }
-  return { damage, lethal, flatline };
+  return { damage, taken: forced, lethal, flatline };
 }
 
 /** The ice's subroutines with what letting each resolve costs (subroutineCost), dearest first: the order hosted counters break them in. */
