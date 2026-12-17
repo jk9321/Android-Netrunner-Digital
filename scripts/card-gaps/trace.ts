@@ -4,7 +4,7 @@
  * actions is legal, writes one JSON line: the order's filing of its best entry (line, behind, support, effect, play
  * value v against the credit test's bar), whether the order dropped it (placesNothing), what filled the support slot,
  * who took the click, and, where the look-ahead ran and offered it, its value against the pick's.
- *   CARDS="Neurospike,Flood the Market" npx vite-node scripts/card-gaps/trace.ts -- [DEALS=...] [PLAN_OFF=...] [SHARD=k/n]
+ *   CARDS="Neurospike,Flood+the+Market" (+ for a space) npx vite-node scripts/card-gaps/trace.ts -- [DEALS=...] [PLAN_OFF=...] [SHARD=k/n]
  */
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, getLegalActions } from '../../src/core';
@@ -26,7 +26,7 @@ import { turnKey } from '../../src/core/engine/helpers';
 
 readArgs();
 applyPlanOff(process.env.PLAN_OFF ?? '');
-const CARDS = new Set((process.env.CARDS ?? '').split(',').map(s => s.trim()).filter(Boolean));
+const CARDS = new Set((process.env.CARDS ?? '').split(',').map(s => s.replace(/\+/g, ' ').trim()).filter(Boolean));
 const deckOf = (id: string) => [...STANDARD_POOL_DECKS, ...ALL_DECKS].find(x => x.id === id)!;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = readFileSync(process.env.DEALS ?? 'scripts/support-gate/deals-142.txt', 'utf8').split('\n').filter(l => l.trim()).map(l => {
@@ -62,7 +62,7 @@ for (let i = 0; i < deals.length && printed < MAX; i++) {
   const diag = installDiagnostics();
   let cands: { values: number[]; actions: GameAction[] } | null = null;
   let orderSeen: { view: GameState; ranked: ReturnType<typeof asRanked> } | null = null;
-  let step: string | null = null;
+  let step: string | null | undefined;
   diag.onCandidates = (side, values, actions) => { if (side === 'corp' && !cands) cands = { values: [...values], actions: [...actions] }; };
   diag.onDecided = by => (step = by);
   diag.onOrder = (view, ranked) => { if (!orderSeen) orderSeen = { view, ranked: ranked as ReturnType<typeof asRanked> }; };
@@ -72,7 +72,8 @@ for (let i = 0; i < deals.length && printed < MAX; i++) {
     const main = s.activePlayer === 'corp' && !s.activeRun && !activePrompt(s) && !s.priority && s.corp.clicks > 0 && s.turnStep?.kind !== 'corp_turn_start';
     const legal = main ? getLegalActions(s, 'corp') : [];
     const mine = legal.filter(a => ['PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'ADVANCE_CARD'].includes(a.type) && CARDS.has(titleOf(s, a)) && !(a.type === 'ADVANCE_CARD' && cardDef(cardOf(s, idOf(a))!).type_code === 'agenda'));
-    cands = null; orderSeen = null; step = null;
+    cands = null; orderSeen = null;
+    step = null;
     if (!gr.step()) break;
     if (!mine.length) continue;
     const pick = gr.last;
