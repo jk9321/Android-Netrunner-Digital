@@ -4,6 +4,7 @@
    decision's first ranking (rankMainActions), whether the planner shortlisted it (beta), whether it was picked, and the
    rows that beat it. (2) Flatlines: the run (or Corp turn) that flatlined the Runner, the line the Runner priced for that
    run when it started it (end kind, damage part, win share), grip, credits, tags, the server's ice.
+   (3) Step 0 of fix A: the Runner's chosen main actions by type (T1-6 / T7+) and its end-of-turn discards.
    Args: <beta|label> <fixture> <k> <out.jsonl>; SHARD=<k>/<n> as count.ts. */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,6 +54,7 @@ function game(arm: string, file: string, k: number, OUT: string) {
   const installs: Record<string, unknown>[] = [];
   let lastRun: Record<string, unknown> | null = null;
   let flat: Record<string, unknown> | null = null;
+  const mix: Record<string, Record<string, number>> = { early: {}, late: {} };
   let n = 0;
   while (n++ < 12000 && !gr.state.winner && gr.state.turnNumber <= 60) {
     const b = gr.state;
@@ -64,6 +66,7 @@ function game(arm: string, file: string, k: number, OUT: string) {
     if (!gr.step()) break;
     const a = gr.last as Row['action'];
     const s = gr.state;
+    if (main && a) { const m = mix[b.turnNumber <= 6 ? 'early' : 'late']; const t = a.type.replace('_CARD', '').replace('PLAY_OPERATION_OR_EVENT', 'PLAY').replace('INITIATE_RUN', 'RUN'); m[t] = (m[t] ?? 0) + 1; }
     if (main && a?.type === 'INITIATE_RUN') {
       let line: unknown = null;
       try { line = inDecision(structuredClone(b), 'runner', () => { const v = arm === 'label' ? structuredClone(b) : runnerDecisionView(structuredClone(b)); const l = inDecision(v, 'runner', () => runLine(v, a.targetServerId!)); const p = (l.parts ?? {}) as Record<string, number>; return { kind: l.refused ? 'refused' : ((l.end as { kind?: string } | null)?.kind ?? null), worth: +(l.worth ?? 0).toFixed(3), damage: p.damage ?? null, win: p.win ?? null }; }); } catch (e) { line = 'err ' + String(e).slice(0, 60); }
@@ -86,7 +89,8 @@ function game(arm: string, file: string, k: number, OUT: string) {
         above: i > 0 ? open.slice(0, Math.min(i, 3)).map(r => [lab(b, r.action), sc(r.score)]) : [] });
     }
   }
-  appendFileSync(OUT, JSON.stringify({ arm, game: file, k, seed, winner: gr.state.winner ?? null, winReason: gr.state.winReason ?? null, turns: gr.state.turnNumber, installs, flat }) + '\n');
+  appendFileSync(OUT, JSON.stringify({ arm, game: file, k, seed, winner: gr.state.winner ?? null, winReason: gr.state.winReason ?? null, turns: gr.state.turnNumber, installs, flat, mix,
+    discards: ((gr.state as unknown as { log?: { message?: string }[] }).log ?? []).filter(e => /^Runner discarded/.test(e.message ?? '')).length }) + '\n');
 }
 const FIXTURES = ["report-101.json", "report-102.json", "report-103.json", "report-105.json", "report-106.json", "report-107.json", "report-33.json", "report-34.json", "report-35.json", "report-36.json", "report-37.json", "report-38.json", "report-39.json", "report-40.json", "report-41.json", "report-42.json", "report-43.json", "report-44.json", "report-45.json", "report-47.json", "report-48.json", "report-49.json", "report-50.json", "report-51.json", "report-52.json", "report-53.json", "report-56.json", "report-92.json", "report-93.json", "report-94.json", "report-99.json"];
 if (process.env.SHARD) {
