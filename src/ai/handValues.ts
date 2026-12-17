@@ -428,7 +428,8 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   return value;
 }
 
-export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
+/** Whether `side`'s own hand is priced card by card (ownHandValue): always for the Runner, in every decision of its own; the Corp in a planner leaf only. */
+export const handByCard = (side: SideCode): boolean => side === 'runner' || leafHandByCard(side);
 
 /**
  * A click priced by the best plays in hand (Jeff's rule):
