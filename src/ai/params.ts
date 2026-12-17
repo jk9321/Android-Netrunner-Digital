@@ -448,7 +448,7 @@ type Side = 'corp' | 'runner';
  */
 export const PLAY_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
   corp: Object.keys(ROUND_1.corp).length ? makeTable(ROUND_1.corp) : ROUND_0_TABLE,
-  runner: Object.keys(ROUND_1.runner).length ? makeTable(ROUND_1.runner) : ROUND_0_TABLE,
+  runner: ROUND_0_TABLE, // R-376 R0 table arm: count-only branch, never merges
 });
 /**
  * The table a frame of side `frame` reads inside a decision of `root` (learned round 1 part 1 review R2): entry by entry,
