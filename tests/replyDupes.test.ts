@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameAction, GameState } from '../src/core';
+import { getCardDefinition } from '../src/core';
 import { createAgent } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { type PlannerAI, endBoardKey, replyRounds } from '../src/ai/turnPlanner';
@@ -92,11 +93,15 @@ describe('F275: one end board, one reply line', () => {
 
   // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge
   // (scripts/f275/boards.ts); pinned by its pick. Since the corp gameplan order the Corp takes the credit first and then
-  // ices R&D twice (Whitespace, Palisade: bare-central ice), where beta iced R&D, then remote-1
-  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: the credit, R&D ice after)', () => {
+  // ices R&D twice (Whitespace, Palisade: bare-central ice), where beta iced R&D, then remote-1. With an asset root read as
+  // a scoring remote in Corp frames (scoringRemote's assets form: remote-3, two Brân over Urtica Cipher, outranks remote-1's
+  // one Tithe) the money step is Regolith Mining License's 3 credits rather than the click's 1, and Palisade guards the bare
+  // Regolith remote: the pin is a money click first
+  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: money first, R&D ice after)', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/hidden-draws-1001-t10.json', import.meta.url), 'utf8'));
     const { pick } = decide(s);
-    expect(pick).toMatchObject({ type: 'GAIN_CREDIT' });
+    const regolith = Object.values(s.corp.servers).flatMap(v => v.root).filter(c => getCardDefinition(c.cardCode).title === 'Regolith Mining License').map(c => c.instanceId);
+    expect(pick.type === 'GAIN_CREDIT' || (pick.type === 'USE_ABILITY' && regolith.includes(pick.cardInstanceId)), JSON.stringify(pick)).toBe(true);
   }, 120000);
 });
 

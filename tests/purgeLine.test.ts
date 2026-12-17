@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, getCardDefinition } from '../src/core';
+import { GameAction, GameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
 
 const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
@@ -23,12 +23,23 @@ const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-b
 // Since the corp gameplan order an advance in a server that does not hold is an open agenda again (as on beta), so the
 // look-ahead's line for Send a Message into remote-2 (behind Karuna and Whitespace, over the Regolith Mining License; the
 // 3 points that win the Corp the game) no longer spends its clicks advancing it there, and it is valued above the purge
-// (97.8 v 69.5); the purge still beats the econ asset and every ice and money line
+// (97.8 v 69.5). With the Regolith remote read as the scoring remote in Corp frames (scoringRemote's assets form), the
+// three cards of the turn (the agenda, Bran on Archives, Nico Campaign) come in another order, so the pin reads the
+// whole turn: the Corp purges or installs its winning agenda this turn
 describe('line 5: a purge when the virus counters are worth more than three clicks', () => {
-  it('deal 1041 T21: the Normal Corp purges 14 Botulus counters or installs its winning agenda, never another econ asset', () => {
-    const s = t21();
-    const a = createAgent('corp', 'normal').chooseAction(s);
+  it('deal 1041 T21: the Normal Corp purges 14 Botulus counters or installs its winning agenda this turn', () => {
+    let s = t21();
+    const corp = createAgent('corp', 'normal');
     const agenda = s.corp.hq.find(c => getCardDefinition(c.cardCode).type_code === 'agenda')!;
-    expect(a.type === 'PURGE_VIRUS' || (a.type === 'INSTALL_CARD' && a.cardInstanceId === agenda.instanceId), JSON.stringify(a)).toBe(true);
-  }, 120000);
+    const turn = s.turnNumber;
+    const played: GameAction[] = [];
+    while (s.activePlayer === 'corp' && s.turnNumber === turn && !s.winner && played.length < 12) {
+      if (!getLegalActions(s, 'corp').length) break;
+      const a = corp.chooseAction(structuredClone(s));
+      played.push(a);
+      s = executeAction(s, a);
+    }
+    const hit = played.some(a => a.type === 'PURGE_VIRUS' || (a.type === 'INSTALL_CARD' && a.cardInstanceId === agenda.instanceId));
+    expect(hit, JSON.stringify(played)).toBe(true);
+  }, 240000);
 });

@@ -8,7 +8,7 @@ import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
-import { Placement, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, scoringShort } from './placement';
+import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { breachAccesses } from '../runs';
@@ -425,7 +425,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
 
   // The scoring remote and whether it holds (scoringShort), and the remote kept for an agenda (reservedForAgenda), each asked once
   const remote = once(() => {
-    const scoring = scoringRemote(state);
+    const scoring = scoringRemote(state, corpAssetRoots());
     const short = scoring ? scoringShort(state)?.id ?? null : null;
     return { scoring: scoring?.id ?? null, short, holds: !!scoring && !short };
   });
