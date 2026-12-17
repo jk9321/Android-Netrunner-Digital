@@ -14,7 +14,7 @@ import { keptActions } from './legal';
  * The Corp's decision pipeline, Q0 to Q7, one function for the
  * Normal Corp (corpAI.ts HeuristicCorpAI, its look-ahead the turn planner) and the planner's rollouts (no look-ahead, no counted questions).
  *
- *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore) · Q0 a prompt
+ *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore, Q6's money play first) · Q0 a prompt
  *   (prompts.ts) · Q7 the order (corp/candidates.ts, the caller's rank) with the look-ahead over it, skipped once a
  *   counted question has the click · Q6 money (incomeLine.ts moneyPick) · Q4/Q5 the held line's step or a two-turn line
  *   begun (scoreInTwoPick, corp/placement.ts; lineAsk, which the planner's playouts ask too: playoutLine). Placement is inside the candidates: each install is already at place's
@@ -113,7 +113,8 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   note(d => d.onOrder?.(view, ranked));
   const turnStart = view.turnStep?.kind === 'corp_turn_start';
   // Planner speed P1: the count has decided this click, so the look-ahead is not run. A scoreNow line: the Corp's pick
-  // is then the order's first, kept while it keeps the score (keepsScore), the line's action otherwise. A held two-turn
+  // is then Q6's money play where it keeps the score, else the order's first, kept while it keeps the score (keepsScore),
+  // the line's action otherwise. A held two-turn
   // line on a later turn (Q4): its step (advance or score, heldLaterStep) does not depend on the pick, and scoreInTwoPick
   // plays it (lineAsk). Spec 1.3 authority 2: the step a two-turn line plays now (Q5) is the line's, asked before the
   // look-ahead and never weighed by it.
@@ -121,7 +122,8 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
-    // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click.
+    // the Corp's own; a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click. A score this
+    // turn keeps it unless the money play keeps the score (the scoreNow branch below).
     // So does a look-ahead pick that is a support play (candidates.ts supportPlay: the order's `effect`):
     // the look-ahead played it out against the other candidates, the econ plays among them
     const ownSupport = !!planned && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
@@ -135,6 +137,14 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   };
   if (score) {
     let picked = choose(true, null);
+    // Q6 inside a score turn: the money play is the pick where the score still lands after it (keepsScore), so a click
+    // the score line does not need goes to money before the line spends the credits; a score playable now goes first
+    // (rule 1.17.3c: scoring costs no click)
+    const money = ctx.counted && !turnStart && plan().corpDebts.moneyStep && picked.type !== 'SCORE_AGENDA' ? moneyPick(view, null) : null;
+    if (money && keepsScore(view, money, score)) {
+      tally('money', 'scoreKept');
+      picked = money;
+    }
     if (!keepsScore(view, picked, score)) picked = score.first;
     return tookClick('scoreNow', { action: picked, note: true });
   }
