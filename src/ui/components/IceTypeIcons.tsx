@@ -2,6 +2,7 @@ import React from 'react';
 import type { IceSubtype } from '../../core/scripts/types';
 import type { CardInstance } from '../../core/types/card';
 import { breakerScript } from '../../core/engine/ice';
+import { cardDef } from '../../data/cards';
 
 function BarrierIcon({ className = 'w-[1.2em] h-[1.2em]' }: { className?: string }) {
   return (
@@ -53,10 +54,23 @@ const ICE_KW: Record<IceSubtype, string> = { barrier: 'barrier', 'code gate': 'c
 const BREAKER_KW: Record<IceSubtype, string> = { barrier: 'fracter', 'code gate': 'decoder', sentry: 'killer' };
 const ORDER: IceSubtype[] = ['barrier', 'code gate', 'sentry'];
 
-/** What an icebreaker breaks (AI breakers: everything), matched against the icons on ice. */
-export function breakerTypes(card: CardInstance): IceSubtype[] {
+/** The ice types an icebreaker's interface break covers (AI breakers: everything): what the break-cost plan prices. */
+export function scriptBreakerTypes(card: CardInstance): IceSubtype[] {
   const breaks = breakerScript(card)?.breaks;
   return breaks === 'any' ? [...ORDER] : breaks ? [breaks] : [];
+}
+
+const PRINTED_BREAKER: Record<string, IceSubtype[]> = { fracter: ['barrier'], decoder: ['code gate'], killer: ['sentry'], ai: ORDER };
+
+/**
+ * What an icebreaker is shown and matched as: every breaker subtype printed on the card (Lobisomem and Penrose
+ * are Decoder - Fracter) plus what its script breaks, so a second subtype broken by a card ability still gets its
+ * icon and its encounter row (strength boost first) instead of sitting under "wrong type".
+ */
+export function breakerTypes(card: CardInstance): IceSubtype[] {
+  const printed = (cardDef(card).keywords ?? '').toLowerCase().split(' - ').flatMap(k => PRINTED_BREAKER[k.trim()] ?? []);
+  const types = new Set([...scriptBreakerTypes(card), ...printed]);
+  return ORDER.filter(t => types.has(t));
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from '../core';
 import type { CardInstance } from '../core/types/card';
 import type { GameState, ServerState } from '../core/types/state';
-import { breakerTypes } from './components/IceTypeIcons';
+import { scriptBreakerTypes } from './components/IceTypeIcons';
 
 interface BreakerEncounterPlan {
   matchesType: boolean;
@@ -49,7 +49,7 @@ export function planBreakerEncounter(
   if (!script) return null;
 
   const currentIceTypes = iceSubtypes(ice, state);
-  const bTypes = breakerTypes(breaker);
+  const bTypes = scriptBreakerTypes(breaker);
   const matchesType =
     script.breaks === 'any' || bTypes.length === 0 || bTypes.some(t => currentIceTypes.includes(t));
   const interfaceBlocked = script.canInterface?.(state, breaker, ice) ?? null;
