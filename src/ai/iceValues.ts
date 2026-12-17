@@ -1,11 +1,12 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
-import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
+import { iceSubtypes } from '../core/engine/ice';
+import { asRezzed, iceCost, isTrap, rezzableAside, serverValue } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
 import { PACE } from './effectValues';
-import { advanceTempo, archivedAgendaLoss } from './evaluate';
+import { advanceTempo, archivedAgendaLoss, rigCoverage } from './evaluate';
 import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
@@ -446,10 +447,42 @@ function countIceShare(state: GameState): Record<string, number> {
  * type (shown ice and the decklist), less as the game runs out of turns. Three even types give 8 each, as the
  * flat rate did. `odds`: iceTypeOdds(state), passed in by a caller that prices all three types on one board
  * (runnerRigValue).
+ * In the Runner's own frames, at least the centrals the type opens now (centralsOpened): the deck's long-run stops and
+ * the access it opens are two readings of one worth, so the larger stands and the two are never added.
  */
 export function breakerTypeWorth(state: GameState, type: string, odds: Record<string, number> = iceTypeOdds(state)): number {
   const clock = Math.min(1, turnsLeft(state) / P(K.breakerClockTurns));
-  return 3 * P(K.iceStop) * odds[type] * clock;
+  return Math.max(3 * P(K.iceStop) * odds[type] * clock, centralsOpened(state, type));
+}
+
+/**
+ * What breaking `type` opens now: the breach worth (runs.ts serverValue, one run) of each central whose rezzed ice `type`
+ * alone keeps shut, its other types covered by the rig's breakers (rigCoverage). Read as if `type` were covered, so an
+ * installed breaker of it keeps the worth and an install's row is the difference. None with an AI breaker installed (it
+ * breaks every type). Runner frames only, as hqAgendasExposure is the Corp's only: the Runner prices its own access (in
+ * a Corp decision's played-out Runner reply too); the Corp's model of the Runner's rig keeps the stops alone.
+ * Named limits: centrals only (a remote's breach reads the unseen root's odds, remoteAgendaOdds, which the counts found
+ * over-priced; Archives is rarely iced); unrezzed ice is not read (the Runner doesn't know its type); one breach, not the
+ * runs of the turns left; the credits to break are the walk's question, not this one's.
+ */
+function centralsOpened(state: GameState, type: string): number {
+  if (!runnerFrame()) return 0;
+  return memo(state, `centralsOpened:${type}`, () =>
+    guardLoop(state, `centralsOpened ${type}`, () => 0, () => {
+      const { covered, anyBreakers } = rigCoverage(state.runner.rig.programs, state.runner.grip);
+      if (anyBreakers > 0) return 0;
+      // On a fresh turn's board (no runs made yet): the next run the breaker opens, not a same-turn re-run
+      const fresh: GameState = state.runsThisTurn?.length ? { ...state, runsThisTurn: [] } : state;
+      let worth = 0;
+      for (const id of ['hq', 'rd']) {
+        const ice = state.corp.servers[id]?.ice.filter(i => i.isRezzed) ?? [];
+        const needs = new Set<string>(ice.flatMap(i => iceSubtypes(i, state)).filter(t => (ICE_TYPES as readonly string[]).includes(t)));
+        if (!needs.has(type) || [...needs].some(t => t !== type && !covered.has(t))) continue;
+        worth += Math.max(0, serverValue(fresh, id));
+      }
+      return worth;
+    }),
+  );
 }
 
 const typeFlags = new Map<string, boolean[]>();
