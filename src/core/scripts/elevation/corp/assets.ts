@@ -24,7 +24,7 @@ import {
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { archivesCards, askInstallFromHQ, ids, installFromHQ, isSelf, keywords, safePlayBlockerFrom, serverOf, type } from './helpers';
+import { archivesCards, askInstallFromHQ, ids, installFromHQ, isSelf, hasKeyword, safePlayBlockerFrom, serverOf, type } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
 const humanoidResources: CardScript = {
@@ -181,7 +181,7 @@ export const anthill: CardScript = {
 // cards from HQ. When your turn begins, you may play 1 transaction operation from Archives.
 // After it resolves, remove it from the game.
 const plutusOperations = (state: GameState) =>
-  archivesCards(state).filter(c => type(c) === 'operation' && /transaction/i.test(keywords(c)) && !safePlayBlockerFrom(state, c));
+  archivesCards(state).filter(c => type(c) === 'operation' && hasKeyword(c, 'transaction') && !safePlayBlockerFrom(state, c));
 
 type RezCost = { cost: number };
 

@@ -70,3 +70,24 @@ export function getCardDefinition(code: string): CardDefinition {
 export function cardDef(card: CardInstance): CardDefinition {
   return getCardDefinition(card.cardCode);
 }
+
+const SUBTYPES = new WeakMap<CardDefinition, readonly string[]>();
+
+/**
+ * A definition's subtypes, from the card data's `keywords` field ("Icebreaker - Decoder - Fracter"), lower case,
+ * parsed once per definition. Rules code reads subtypes through this, not by matching the keywords string.
+ */
+export function defSubtypes(def: CardDefinition): readonly string[] {
+  let list = SUBTYPES.get(def);
+  if (!list) {
+    list = (def.keywords ?? '').split(' - ').map(k => k.trim().toLowerCase()).filter(Boolean);
+    SUBTYPES.set(def, list);
+  }
+  return list;
+}
+
+/** The card's subtypes (front face, as the rules see it). */
+export const subtypes = (card: CardInstance): readonly string[] => defSubtypes(cardDef(card));
+
+/** The card has this subtype (any case): `hasKeyword(card, 'code gate')`. */
+export const hasKeyword = (card: CardInstance, subtype: string): boolean => subtypes(card).includes(subtype.toLowerCase());

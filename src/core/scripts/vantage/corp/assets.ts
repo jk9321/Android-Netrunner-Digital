@@ -16,13 +16,13 @@ import {
 } from '../../../engine/cardEffects';
 import { CardScript } from '../../types';
 import { choice, choiceQuestion, prompts } from '../../steps';
-import { isSelf, keywords, type } from './helpers';
+import { isSelf, hasKeyword, type } from './helpers';
 
 // Synchrocyclotron (Facility): The first double operation you play each turn costs click less to play.
 const synchrocyclotron: CardScript = {
   modifiers: {
     playClickDiscount: (state, _self, playing) =>
-      type(playing) === 'operation' && /\bdouble\b/i.test(keywords(playing)) && turnFlag(state, TurnFlag.doublesPlayed) === 0 ? 1 : 0,
+      type(playing) === 'operation' && hasKeyword(playing, 'double') && turnFlag(state, TurnFlag.doublesPlayed) === 0 ? 1 : 0,
   },
 };
 

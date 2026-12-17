@@ -1,5 +1,5 @@
 import { shuffleRunnerStack, signalReveal } from '../engine/signals';
-import { cardDef } from '../cards';
+import { cardDef, hasKeyword } from '../cards';
 import { addLog } from '../engine/log';
 import { fromSetAside, madeSuccessfulRunThisTurn, revealInHand, setAside, setAsideZone } from '../engine/helpers';
 import { CardScript, EffectContext } from './types';
@@ -126,7 +126,7 @@ const mutualFavorFlow = prompts({
 const mutualFavor: CardScript = {
   onPlay: ctx => {
     const { state } = ctx;
-    const breakers = state.runner.stack.filter(c => /icebreaker/i.test(cardDef(c).keywords ?? ''));
+    const breakers = state.runner.stack.filter(c => hasKeyword(c, 'icebreaker'));
     if (breakers.length === 0) {
       // Whether the Stack holds an icebreaker is hidden from the Corp (4.2.2): with the Runner's stops on ALL they are
       // still asked (askEvenIfNone), on the search step so the answer logs the same line as failing to find

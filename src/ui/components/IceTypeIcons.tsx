@@ -2,7 +2,7 @@ import React from 'react';
 import type { IceSubtype } from '../../core/scripts/types';
 import type { CardInstance } from '../../core/types/card';
 import { breakerScript } from '../../core/engine/ice';
-import { cardDef } from '../../data/cards';
+import { subtypes } from '../../core/cards';
 
 function BarrierIcon({ className = 'w-[1.2em] h-[1.2em]' }: { className?: string }) {
   return (
@@ -68,7 +68,7 @@ const PRINTED_BREAKER: Record<string, IceSubtype[]> = { fracter: ['barrier'], de
  * icon and its encounter row (strength boost first) instead of sitting under "wrong type".
  */
 export function breakerTypes(card: CardInstance): IceSubtype[] {
-  const printed = (cardDef(card).keywords ?? '').toLowerCase().split(' - ').flatMap(k => PRINTED_BREAKER[k.trim()] ?? []);
+  const printed = subtypes(card).flatMap(k => PRINTED_BREAKER[k] ?? []);
   const types = new Set([...scriptBreakerTypes(card), ...printed]);
   return ORDER.filter(t => types.has(t));
 }

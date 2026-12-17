@@ -1,6 +1,6 @@
 import { UseAbilityAction } from '../../types/actions';
 import { GameState } from '../../types/state';
-import { cardDef } from '../../cards';
+import { cardDef, hasKeyword } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { addLog } from '../log';
 import { illegal, requireActionPhase, requireClicks } from '../helpers';
@@ -102,7 +102,7 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   if (ability.removeSelfFromGame) removeFromGame(state, card);
   fireTrigger(state, { type: 'ability_used', card, clicks });
   // Nuvem SA: "whenever you finish resolving ... an action on an expendable card"
-  if (clicks > 0 && side === 'corp' && /\bexpendable\b/i.test(cardDef(card).keywords ?? '')) {
+  if (clicks > 0 && side === 'corp' && hasKeyword(card, 'expendable')) {
     whenSettled(state, { type: 'expendable_action_finished', cardId: card.instanceId });
   }
 }

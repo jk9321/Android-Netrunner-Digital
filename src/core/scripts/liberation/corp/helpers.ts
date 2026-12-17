@@ -10,9 +10,9 @@ import { gainFromCard, rezCost, useOncePerTurn } from '../../../engine/cardEffec
 import { EffectContext } from '../../types';
 import { advanceableInstalled, corpInstallOptions, corpZoneOf } from '../../effects';
 import { CardsQuestion, ChoiceQuestion } from '../../steps';
-import { isSelf, type, keywords, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone } from '../../cardHelpers';
+import { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone } from '../../cardHelpers';
 
-export { isSelf, type, keywords, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone };
+export { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone };
 
 export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
 

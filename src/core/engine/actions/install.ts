@@ -1,6 +1,6 @@
 import { InstallCardAction } from '../../types/actions';
 import { GameState } from '../../types/state';
-import { cardDef } from '../../cards';
+import { cardDef, hasKeyword } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { addLog } from '../log';
 import { CardInstance } from '../../types/card';
@@ -336,9 +336,9 @@ export function installCorpCardFrom(
       addLog(state, 'corp', `Corp trashed a card in ${server.name} to make room.`);
     }
   }
-  if (/\bregion\b/i.test(def.keywords ?? '')) {
+  if (hasKeyword(card, 'region')) {
     // Limit 1 region per server
-    for (const old of server.root.filter(c => /\bregion\b/i.test(cardDef(c).keywords ?? ''))) {
+    for (const old of server.root.filter(c => hasKeyword(c, 'region'))) {
       trashInstalledCorpCard(state, server, old);
       addLog(state, 'corp', `Corp trashed ${state.corp.archives.faceUp.includes(old) ? cardDef(old).title : 'a card'} (limit 1 region per server).`);
     }

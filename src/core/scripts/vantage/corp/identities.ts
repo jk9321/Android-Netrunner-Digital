@@ -6,7 +6,7 @@ import { flipIdentity, gainFromCard, useOncePerTurn } from '../../../engine/card
 import { CardScript } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { archivesCards, ids, isCentral, keywords, onceKey, takeFromCorpZone, title, type } from './helpers';
+import { archivesCards, ids, isCentral, hasKeyword, onceKey, takeFromCorpZone, title, type } from './helpers';
 
 // Méliès U: Only the Brightest. When your discard phase ends, secretly set your identity to
 // any copy of Méliès U (rules 1.5.2b: each copy's back names HQ, R&D or Archives). When the
@@ -83,7 +83,7 @@ export const melies: CardScript = {
 // Editorial Division: Ad Nihilum. The first time each turn you take bad publicity, you may
 // search R&D for 1 non-agenda black ops, gray ops, or liability card and reveal it. Add it to HQ.
 const editorialTargets = (state: GameState) =>
-  state.corp.rd.filter(c => type(c) !== 'agenda' && /\b(black ops|gray ops|liability)\b/i.test(keywords(c)));
+  state.corp.rd.filter(c => type(c) !== 'agenda' && ['black ops', 'gray ops', 'liability'].some(k => hasKeyword(c, k)));
 
 const editorialFlow = prompts({
   search: cards(({ state }, a) => {

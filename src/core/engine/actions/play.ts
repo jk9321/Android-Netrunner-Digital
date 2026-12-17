@@ -1,7 +1,7 @@
 import { PlayOperationOrEventAction } from '../../types/actions';
 import { CardInstance, SideCode } from '../../types/card';
 import { GameState } from '../../types/state';
-import { cardDef } from '../../cards';
+import { cardDef, hasKeyword } from '../../cards';
 import { getCardScript } from '../../scripts';
 import { NotImplementedError } from '../errors';
 import { addLog } from '../log';
@@ -49,7 +49,7 @@ function playableCard(state: GameState, side: SideCode, instanceId: string): Car
 }
 
 /** Is this a lockdown operation (rules 3.5.1c)? */
-export const isLockdown = (card: CardInstance) => /\blockdown\b/i.test(cardDef(card).keywords ?? '');
+export const isLockdown = (card: CardInstance) => hasKeyword(card, 'lockdown');
 
 /** Why this operation or event can't be played now (type, script, restrictions, cost), or null. */
 export function playBlocker(state: GameState, side: SideCode, card: CardInstance, fromHand: boolean): string | null {
@@ -101,8 +101,8 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   emitSignal(state, { type: 'play', side, cardId: card.instanceId, cardCode: card.cardCode, fromHand: options.fromHand });
   if (side === 'corp') {
     bumpTurnFlag(state, TurnFlag.operationsPlayed);
-    if (/\bdouble\b/i.test(def.keywords ?? '')) bumpTurnFlag(state, TurnFlag.doublesPlayed);
-    if (/\bmandate\b/i.test(def.keywords ?? '')) bumpTurnFlag(state, TurnFlag.mandatesPlayed);
+    if (hasKeyword(card, 'double')) bumpTurnFlag(state, TurnFlag.doublesPlayed);
+    if (hasKeyword(card, 'mandate')) bumpTurnFlag(state, TurnFlag.mandatesPlayed);
     fireTrigger(state, { type: 'operation_played', card });
   } else {
     fireTrigger(state, { type: 'event_played', card });
