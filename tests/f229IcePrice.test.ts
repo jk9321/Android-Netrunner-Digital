@@ -47,13 +47,14 @@ describe('an ice in R&D is priced with the money that installs and rezzes it; an
   // The pick was an ice on R&D until the played cards weighed in the Runner's HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT;
   // HQ 0.218 -> 0.205): the sampled Runner of each R&D-ice line then no longer makes its Jailbreak run on HQ (Flyswatter's
   // line: 4 of 4 samples ran HQ at weight 0, none at 0.4; 19.85 -> 10.93), while Hansei Review's line, whose Runner
-  // runs HQ either way, stays at 11.52. Hansei is the better answer to a Runner that does not waste its turn on HQ
-  it('2041 T1 (9 credits, 2 clicks, centrals bare): HQ ice stay at the floor and the Normal Corp plays Hansei Review', () => {
+  // runs HQ either way, stays at 11.52. Since the corp gameplan order (step 0 ruling, V1) ice on a bare central is the
+  // order's first section, so the playouts ice R&D before Hansei Review and the pick is ice on R&D again (Doomscroll)
+  it('2041 T1 (9 credits, 2 clicks, centrals bare): HQ ice stay at the floor and the Normal Corp ices bare R&D', () => {
     const s = board('2041-T1');
     for (const c of s.corp.hq.filter(c => cardDef(c).type_code === 'ice')) expect(held(s, c)).toBe(floor(s));
     const a = new HeuristicCorpAI({}).chooseAction(s);
-    expect(a.type).toBe('PLAY_OPERATION_OR_EVENT');
-    expect(cardDef(s.corp.hq.find(c => 'cardInstanceId' in a && c.instanceId === a.cardInstanceId)!).title).toBe('Hansei Review');
+    expect(a).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'rd' });
+    expect(cardDef(s.corp.hq.find(c => 'cardInstanceId' in a && c.instanceId === a.cardInstanceId)!).type_code).toBe('ice');
   }, 120_000);
 
   it('3005 T13 (21 credits): the Normal Corp still advances and scores Send a Message this turn', () => {

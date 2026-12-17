@@ -43,9 +43,13 @@ describe('F273: an asset does not close the iced remote it sits in', () => {
     expect(boardWorth(later(), 'The Powers That Be')).toBeGreaterThan(0);
   });
 
-  // Before the fold the Corp installed Spin Doctor over Synchrocyclotron in remote-2
-  it('the Corp does not install over Synchrocyclotron', { timeout: 120_000 }, () => {
-    const a = createAgent('corp', 'normal').chooseAction(board());
-    expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2').toBe(false);
+  // Before the fold the Corp installed Spin Doctor over Synchrocyclotron in remote-2. Since the corp gameplan order the
+  // agenda the remote's stake is kept for goes there (Send a Message, the Runner on 1 credit), trashing the unrezzed
+  // asset as F273 reads it (rule 8.5.6a); no other card goes over it
+  it('the Corp installs nothing but an agenda over Synchrocyclotron', { timeout: 120_000 }, () => {
+    const s = board();
+    const a = createAgent('corp', 'normal').chooseAction(s);
+    const card = a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId) : undefined;
+    expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2' && cardDef(card!).type_code !== 'agenda').toBe(false);
   });
 });

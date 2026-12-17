@@ -79,21 +79,24 @@ describe('F275: one end board, one reply line', () => {
   // took places in the top 3 and the credit click was left out of the extras and the pick. Anoetic Void on HQ now reads
   // one HQ access at R&D's density (effectValues.ts slotAccess: 3.38, not today's 6.25 with Fujii Asset Retrieval held),
   // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
-  // click (the rule's pin is the unit test above)
-  it('lockstep board 7000 T2: the pick is the credit click', () => {
+  // click (the rule's pin is the unit test above). Since the corp gameplan order the Corp builds its scoring remote here
+  // instead (Vampyronassa on a new remote, then Fujii Asset Retrieval behind it), beta's credit click then La Costa Grid
+  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick is ice on a new remote', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
     const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
     expect(actions.some(a => title(a) === '30050')).toBe(false);
-    expect(pick.type).toBe('GAIN_CREDIT');
+    expect(pick).toMatchObject({ type: 'INSTALL_CARD', asNewRemote: true });
+    expect(s.corp.hq.find(c => 'cardInstanceId' in pick && c.instanceId === pick.cardInstanceId)?.cardCode).not.toBe('30050');
   }, 120000);
 
   // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge
-  // (scripts/f275/boards.ts); pinned by its pick
-  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: ice on R&D)', () => {
+  // (scripts/f275/boards.ts); pinned by its pick. Since the corp gameplan order the Corp takes the credit first and then
+  // ices R&D twice (Whitespace, Palisade: bare-central ice), where beta iced R&D, then remote-1
+  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: the credit, R&D ice after)', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/hidden-draws-1001-t10.json', import.meta.url), 'utf8'));
     const { pick } = decide(s);
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-29', targetServerId: 'rd' });
+    expect(pick).toMatchObject({ type: 'GAIN_CREDIT' });
   }, 120000);
 });
 

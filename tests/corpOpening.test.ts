@@ -39,7 +39,9 @@ describe('Corp AI opening', () => {
     expect(best.action).toMatchObject({ targetServerId: 'hq' });
   });
 
-  it("puts ice the Runner can't get through on R&D rather than an empty remote", () => {
+  // The gameplan order (brief rev 6): R&D already stops this Runner, so its second ice changes no count (paidIce), below
+  // ice that makes the unprotected asset's remote come to hold (holdIce); it still beats a new remote with nothing to guard
+  it("puts ice the Runner can't get through on R&D rather than an empty new remote", () => {
     const state = newGame();
     installIceForTest(state, PALISADE, 'rd');
     installIceForTest(state, PALISADE, 'hq');
@@ -50,6 +52,8 @@ describe('Corp AI opening', () => {
     const ranked = new HeuristicCorpAI({ }).rankMainActions(state);
     const installs = ranked.filter(r => r.action.type === 'INSTALL_CARD' && r.action.cardInstanceId === ice.instanceId);
     const score = (id: string) => installs.find(r => (r.action as { targetServerId?: string }).targetServerId === id)?.score ?? -Infinity;
-    expect(score('rd')).toBeGreaterThan(score('remote1'));
+    expect(score('remote1')).toBeGreaterThan(score('rd'));
+    const fresh = installs.find(r => (r.action as { asNewRemote?: boolean }).asNewRemote)?.score ?? -Infinity;
+    expect(score('rd')).toBeGreaterThan(fresh);
   });
 });

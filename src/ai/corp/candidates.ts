@@ -15,6 +15,8 @@ import { breachAccesses } from '../runs';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
 import { rootAssetKeep } from '../cardValues';
+import { stealWins } from '../valueModel';
+import { stake } from './pools';
 
 
 /**
@@ -29,9 +31,10 @@ import { rootAssetKeep } from '../cardValues';
  *   gone          [1] a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6)
  *   score         [1] a score (it costs no click, rule 7.1.1)
  *   bareCentral   [4] ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on Archives while Archives
- *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section
- *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or the Runner's chance to
- *                 steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
+ *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section; and
+ *                 ice on HQ or R&D while one run there takes the points that win the Runner the game (stealWins)
+ *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or (an install) the Runner's
+ *                 chance to steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
  *                 from HQ or after the hand-size discard from Archives (hqAgendaRisk), so the agenda leaves HQ before
  *                 more ice goes on the scoring remote (brief rev 7)
  *   scoringRemote [2] ice on the scoring remote while it does not hold (scoringShort), whatever the count says this
@@ -630,11 +633,12 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const id = idNum(card.instanceId);
   if (a.asNewRemote || !a.targetServerId) {
     const server = serverOfCard(after, card.instanceId);
-    const margin = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }).margin : 0;
+    const hold = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }) : null;
+    const margin = hold?.margin ?? 0;
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
     // A new remote is the scoring remote's section only while there is none
     const build = root && !remote().scoring;
-    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [0, -margin, cost, id], card: card.instanceId });
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
@@ -649,7 +653,10 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // The hold margin's change (an unbreakable server's margin is infinite before and after: no change)
   const gain = now.margin === was.margin ? 0 : now.margin - was.margin;
   const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !paid || bare, keys, card: card.instanceId });
-  if ((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) file('bareCentral', [-loss, cost, -now.margin, id]);
+  // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
+  // point clock) is protected first, bare or not
+  const lethal = (to === 'hq' || to === 'rd') && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
+  if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root) > 0) file('assetIce', [-rootAssetKeep(root), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
@@ -675,22 +682,27 @@ function hqAgendaRisk(state: GameState): number {
 
 /**
  * An agenda install or advance: the agenda section (line 3) where its server holds after the move, or where the Runner's
- * chance to steal it there (stealOdds) is below an HQ agenda's (hqAgendaRisk); else an open agenda (line 9). Margin is an
- * order key, never a veto.
+ * chance to steal it there (stealOdds) is below an HQ agenda's (hqAgendaRisk) for an install, which takes it out of HQ;
+ * else an open agenda (line 9). Turns to
+ * score, then that chance, then the margin are order keys, never vetoes.
  */
 function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, hqRisk: () => number, shown = 0) {
   const after = afterOf(a);
   if (!after) return;
   const server = serverOfCard(after, card.instanceId);
   const hold = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }) : null;
-  const safe = !!hold?.holds || (!!server && stealOdds(after, server) < hqRisk());
+  const steal = server ? stealOdds(after, server) : 1;
+  // The HQ comparison is for an install only: it takes the agenda out of HQ; an advance leaves HQ's agendas where they are
+  const safe = !!hold?.holds || (a.type === 'INSTALL_CARD' && steal < hqRisk());
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
   // An install over a root asset trashes it (rule 8.5.6a): the asset's keep is a cost against the
   // server's hold margin, so an overwrite ranks behind an open remote that holds about as well
   const trashed = a.type === 'INSTALL_CARD' && a.targetServerId ? rootAssetKeep(state.corp.servers[a.targetServerId]?.root ?? []) : 0;
-  add({ action: a, line: safe ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
+  // The Runner's chance to steal it there before the hold margin: an iced remote the Runner gets into rarely ranks
+  // above a bare one though neither holds (the margin reads both as short)
+  add({ action: a, line: safe ? 3 : 9, behind: below, keys: [turns, steal, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
 }
 
 /**

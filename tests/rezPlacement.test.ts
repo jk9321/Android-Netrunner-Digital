@@ -21,6 +21,8 @@ import { installCorpForTest, installIceForTest, newGame } from './helpers';
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => f()));
 const rootCard = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id)!;
+/** A card in HQ is an asset (an install's card). */
+const assetInHq = (s: GameState, id?: string) => cardDef(s.corp.hq.find(c => c.instanceId === id)!).type_code === 'asset';
 const NICO = '30037';
 const REFUGE = '33033';
 const CHARLOTTE = '34107';
@@ -152,11 +154,15 @@ describe('the Runner\'s board view of an upgrade', () => {
 
 describe('R: a click-only asset is rezzed when its use is legal after the rez', () => {
   const HR = 'inst-29';
-  it('HSR T15: Humanoid Resources\' rez is offered first, open, with 3 clicks', () => {
+  // Since the corp gameplan fold every legal server of an install is offered (brief rev 6, B0/B4), so asset installs on a
+  // new remote (the second Humanoid Resources' counted destination was remote-7) are offered too and their play values
+  // rank them just above the rez; the rez is next, open, before every other play
+  it('HSR T15: Humanoid Resources\' rez is offered open with 3 clicks, behind only asset installs on a new remote', () => {
     const s = read('b2-hsr-303-t15-hr.json');
     const order = inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
-    expect(order[0]).toMatchObject({ line: 4, behind: false, card: HR });
-    expect(order[0].action.type).toBe('REZ_CARD');
+    const at = order.findIndex(c => c.action.type === 'REZ_CARD' && c.card === HR);
+    expect(order[at]).toMatchObject({ line: 4, behind: false, card: HR });
+    expect(order.slice(0, at).every(c => c.action.type === 'INSTALL_CARD' && c.action.asNewRemote && assetInHq(s, c.card))).toBe(true);
   });
 
   it('rezAllowed: with the 3 clicks its use takes, not with 2 (rule 5.6.2a: rezzed in the window before the action that uses it)', () => {

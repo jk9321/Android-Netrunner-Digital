@@ -67,14 +67,16 @@ describe('F136: no dead purge', () => {
   });
 
   // Untangle U-M commit 2 (placement proposals kept): Kessleroid's unmoved proposals are offered beside the fallback's HQ,
-  // and the look-ahead may put it on another central
+  // and the look-ahead may put it on another central. Since the corp gameplan order the purge's section is below the ice
+  // sections and the money slot holds the credit click, so the dead purge falls out of the first K and no pass is needed
+  // (as on g1:1001 T12 below)
   it('seed 7 T6: not a purge; the pass or a Kessleroid install on a central (both above the purge at 8 samples)', () => {
     const s = board('seed7-t6');
-    const { pick, cands, passIn } = decide(s);
+    const { pick, cands } = decide(s);
     expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
-    expect(passIn).toBeGreaterThan(0);
     expect(pick.type).not.toBe('PURGE_VIRUS');
-    const ok = pick.type === 'GAIN_CREDIT' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives'].includes(pick.targetServerId ?? ''));
+    // The money step is the order's draw or credit (draw since the gameplan order's money slot)
+    const ok = pick.type === 'GAIN_CREDIT' || pick.type === 'DRAW_CARD' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives'].includes(pick.targetServerId ?? ''));
     expect(ok, JSON.stringify(pick)).toBe(true);
   }, 120000);
 

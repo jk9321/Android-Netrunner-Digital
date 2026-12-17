@@ -458,7 +458,8 @@ const RECORDED: Record<string, unknown> = {
   // The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): the same answer, the same instances; 4 fewer remembers (frozen 311 -> 307, remember 179 -> 175)
   // R-336 (the damage clock reads the Corp's hand chance): the same answer; 12 more memory reads (frozen 307 -> 319, remember 175 -> 187)
   // F275 (lines that reach one end board are one reply line): the same answer; one repeated line's reply sample is not played (instances 15 -> 14, frozen 319 -> 298, remember 187 -> 173)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":298,"byRole":{"reply.plannerOff":{"instances":14,"remember":173,"rank":70,"start":70,"played":70}}},
+  // Corp gameplan order (sections; every legal server offered): the same answer; one more reply Runner (instances 14 -> 15, frozen 298 -> 291, remember 173 -> 155)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":291,"byRole":{"reply.plannerOff":{"instances":15,"remember":155,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -486,7 +487,8 @@ const RECORDED: Record<string, unknown> = {
   // Build 1 support slot, on the re-counted odds: one more Corp candidate played out (one more nested Runner, frozen 323 -> 347); the answer is the same
   // Agenda-chance owner (Spin Doctor's Runner branch): the answer moves from Spin Doctor in a new remote (inst-18) to
   // Karuna on R&D (inst-13); one fewer plannerOff board remembered (193 -> 179, frozen 347 -> 333)
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":40,"frozen":333,"byRole":{"nested.plannerOff":{"instances":19,"remember":179,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
+  // Corp gameplan order (sections; every legal server offered): the answer moves from Karuna on R&D to Karuna on HQ (both bare-central ice); one more nested Runner (instances 19 -> 20, frozen 333 -> 344)
+  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"hq\"}","live":40,"frozen":344,"byRole":{"nested.plannerOff":{"instances":20,"remember":181,"rank":116,"start":116,"played":80},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

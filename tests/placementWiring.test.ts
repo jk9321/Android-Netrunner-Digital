@@ -204,8 +204,10 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
   // Untangle U-M commit 2 ("proposals kept"): the merge base's candidates are all still offered with the same values, and the
   // unmoved proposals of the rules that moved one are offered beside them (each a 'pick'), so the list is a superset.
   // Re-recorded for the damage clock on the Corp's hand chance: the same candidates in the same order; the new-remote
-  // install's first key 0.494 -> 0.528 (mirror) and 0.527 (twoIce), the purge's 3.75 by 1e-15
-  it('a board with an ice-pair placement keeps every candidate, value and key of the merge base', { timeout: T }, () => {
+  // install's first key 0.494 -> 0.528 (mirror) and 0.527 (twoIce), the purge's 3.75 by 1e-15. Since the corp gameplan
+  // fold the order keys are each section's own (bare-central ice by the Runner's loss, not the old central ice key), so
+  // the keys are no longer compared; every candidate, its line and its behind flag are
+  it('a board with an ice-pair placement keeps every candidate, line and behind flag of the merge base', { timeout: T }, () => {
     const base = JSON.parse(readFileSync(new URL('./fixtures/placement-wiring/pair-candidates.json', import.meta.url), 'utf8'));
     for (const [name, make] of Object.entries(pairBoards)) {
       const s = make();
@@ -213,10 +215,9 @@ describe('fix 2: the asset cover\'s waiting form, the candidate is the install t
       const fromNew = installsOf(s, reg.instanceId).find(a => a.asNewRemote)!;
       expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0], name).toMatchObject({ reason: 'assetCover', server: 'new' });
       expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))[0].pairWith, name).toBeDefined();
-      const now = candidatesOf(s).map(c => ({ action: c.action, line: c.line, behind: c.behind, keys: c.keys, card: c.card ?? null }));
-      // compared as written (JSON: an infinite key is written null)
+      const now = candidatesOf(s).map(c => ({ action: c.action, line: c.line, behind: c.behind, card: c.card ?? null }));
       const written = JSON.parse(JSON.stringify(now));
-      for (const c of base[name]) expect(written, name).toContainEqual(c);
+      for (const c of base[name] as { keys?: unknown }[]) expect(written, name).toContainEqual({ ...c, keys: undefined });
       expect(written.length, name).toBeGreaterThanOrEqual(base[name].length);
     }
   });

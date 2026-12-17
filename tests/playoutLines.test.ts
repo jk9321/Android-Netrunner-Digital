@@ -117,7 +117,7 @@ describe('A1: the planner playouts ask Q4/Q5 on their own copy of the held line'
     expect(counts).toMatchObject({ scoreFirst: 1, q5Asks: 0 });
   });
 
-  it('a playout begins the two-turn line its first action makes possible (fails without the playout line, as on beta b7c4917)', () => {
+  it('a playout begins the two-turn line its first action makes possible (the order alone takes it too since the gameplan order)', () => {
     // 5 credits, 3 clicks, no remote; Longevity Serum, Ballista and Hedge Fund in HQ; the Runner on 3 credits. At the root
     // no line holds (Ballista's rez 5 is the whole bank); after Hedge Fund (9 credits) the line is Ballista on a new
     // remote and the agenda behind it, three advances next turn (1.18.1, 5.2.6f) to score it (1.17.3a)
@@ -144,13 +144,17 @@ describe('A1: the planner playouts ask Q4/Q5 on their own copy of the held line'
     };
     const off = play(beta);
     const on = play(branch);
-    // As on beta: the order's first entry each step (a draw, then the ice to HQ), no agenda installed
-    expect(off.moves.some(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === agenda)).toBe(false);
+    // Since the corp gameplan order the order builds the scoring remote itself (the scoringRemote section: ice into a new
+    // remote with an agenda in HQ to go behind it), so the playout without the line now takes the same two steps (on beta
+    // b7c4917: a draw, then the ice to HQ, no agenda installed)
+    expect(off.moves.slice(0, 2)).toMatchObject([
+      { type: 'INSTALL_CARD', cardInstanceId: ice, asNewRemote: true },
+      { type: 'INSTALL_CARD', cardInstanceId: agenda, targetServerId: 'remote-1' },
+    ]);
     // With the line: the ice on a new remote, then the agenda into it
     expect(on.moves).toMatchObject([
       { type: 'INSTALL_CARD', cardInstanceId: ice, asNewRemote: true },
       { type: 'INSTALL_CARD', cardInstanceId: agenda, targetServerId: 'remote-1' },
     ]);
-    expect(on.value).not.toBe(off.value);
   }, 60000);
 });

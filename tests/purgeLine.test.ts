@@ -15,13 +15,20 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState } from '../src/core';
+import { GameState, getCardDefinition } from '../src/core';
 import { createAgent } from '../src/ai';
 
 const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
 
+// Since the corp gameplan order an advance in a server that does not hold is an open agenda again (as on beta), so the
+// look-ahead's line for Send a Message into remote-2 (behind Karuna and Whitespace, over the Regolith Mining License; the
+// 3 points that win the Corp the game) no longer spends its clicks advancing it there, and it is valued above the purge
+// (97.8 v 69.5); the purge still beats the econ asset and every ice and money line
 describe('line 5: a purge when the virus counters are worth more than three clicks', () => {
-  it('deal 1041 T21: the Normal Corp purges 14 Botulus counters rather than install another econ asset', () => {
-    expect(createAgent('corp', 'normal').chooseAction(t21()).type).toBe('PURGE_VIRUS');
+  it('deal 1041 T21: the Normal Corp purges 14 Botulus counters or installs its winning agenda, never another econ asset', () => {
+    const s = t21();
+    const a = createAgent('corp', 'normal').chooseAction(s);
+    const agenda = s.corp.hq.find(c => getCardDefinition(c.cardCode).type_code === 'agenda')!;
+    expect(a.type === 'PURGE_VIRUS' || (a.type === 'INSTALL_CARD' && a.cardInstanceId === agenda.instanceId), JSON.stringify(a)).toBe(true);
   }, 120000);
 });
