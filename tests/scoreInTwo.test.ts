@@ -19,7 +19,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, executeAction, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { tuning } from '../src/ai/synergy';
 import { place, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { knownIncome } from '../src/ai/nextTurnMoney';
@@ -122,18 +122,10 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     expect(kept.held).toBe(first.held);
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
-    // At place (B2, Q5's veto): the veto makes it a credit, so the third ice is not offered; since the corp gameplan A0
-    // split B2 reads no switch, so plan.corpDebts.placementRules off (B0/B4 only) leaves it vetoed
+    // At place (B2, Q5's veto, no switch): the veto makes it a credit, so the third ice is not offered
     const card = s.corp.hq.find(x => x.instanceId === fly)!;
     expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, true)).action.type).toBe('GAIN_CREDIT');
     expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
-    const planWas = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.placementRules');
-      expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
-    } finally {
-      tuning.plan = planWas;
-    }
   });
 
   it('the count fails (a Runner with Cleaver and money breaks the remote): no line is begun and the pick stands', () => {

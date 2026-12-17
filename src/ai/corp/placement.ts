@@ -10,7 +10,6 @@ import { profileOf } from '../cardProfiles';
 import { entriesUpTo, serverHold } from './hold';
 import { lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
-import { stealWins } from '../valueModel';
 import { freeRezTargets } from '../freeRez';
 import { rezzableAside } from '../runs';
 
@@ -18,8 +17,10 @@ import { rezzableAside } from '../runs';
  * Owner: where a card goes (registry row "placement").
  *
  * The counted two-turn line (scoreInTwoPick, Q5 in corp/core.ts), the asset line (assetCover) and the placement rules.
- * Every install candidate of the order (corp/candidates.ts) is already at place's server, so nothing rewrites a pick
- * afterwards; the install prompts come here too. `place(state, card, ctx)[0]` is where the Corp's install of `card` goes when `ctx.from` is proposed:
+ * The order (corp/candidates.ts) offers every legal install and ranks where it goes by its sections; only a counted
+ * line places an order candidate (countedPlace, step 0-1 below). The rules 2 to 5 (`place`) now give only the servers
+ * the price of an ice in R&D reads (offeredIceServers, handValues.ts placedIce).
+ * `place(state, card, ctx)[0]` is where the Corp's install of `card` goes when `ctx.from` is proposed:
  *   0. a counted score this turn (scoreNowPlan): the pick stands while it keeps the score (keepsScore), else the score's
  *      line takes the click;
  *   1. a counted line (scoreInTwoPick): an asset line (assetCover: the cheapest ice from HQ in front
@@ -27,13 +28,10 @@ import { rezzableAside } from '../runs';
  *      this card places it where the line goes; a held agenda line, or a line step with another card, leaves the click
  *      to the line (no rewrite: today's rewriters are skipped while a line holds);
  *   2. central ice (centralIce): ice for a remote goes to a central with no ice first;
- *   3. ice redirect (iceRedirect, off under plan.iceOffers): remote ice goes to the scoring remote while it does not hold;
- *   4. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
+ *   3. asset partner (assetPartner): an asset or upgrade for a new remote goes to an iced remote with an open root,
  *      never the scoring remote reserved for an agenda (reservedForAgenda, inside assetCover and assetPartner);
- *   5. ice no rule placed and that changes no count where it stands: the fallback;
- *   6. otherwise the proposal stands ('pick').
- * Rules 2 to 5 are proposers: the candidates (placedInstalls) offer the unmoved
- * proposal beside the rule's destination, and the look-ahead judges between them.
+ *   4. ice no rule placed and that changes no count where it stands: the fallback;
+ *   5. otherwise the proposal stands ('pick').
  * Rules: one agenda or asset in a remote's root (3.3.1), any number of upgrades (3.6.2); a root card may replace one
  * already there by trashing it (8.5.6a); ice costs 1 credit per ice already protecting the server (8.5.11a). The rules
  * see the Corp's own HQ and the public board only (10.2.2a).
@@ -43,13 +41,13 @@ const typeOf = (c: CardInstance | undefined) => (c ? cardDef(c).type_code : unde
 const isAgenda = (c: CardInstance | undefined) => typeOf(c) === 'agenda';
 const remotes = (s: GameState) => Object.values(s.corp.servers).filter(v => v.isRemote);
 /** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside). */
-const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
+export const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
 const serverOf = (s: GameState, id: string): string | undefined =>
   Object.values(s.corp.servers).find(v => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id))?.id;
 type ServerLike = GameState['corp']['servers'][string];
 
 
-export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'assetCover' | 'centralIce' | 'iceRedirect' | 'assetPartner';
+export type PlacementReason = 'pick' | 'fallback' | 'scoreLine' | 'assetCover' | 'centralIce' | 'assetPartner';
 
 export interface Placement {
   /** A server id, or 'new' for a new remote. */
@@ -84,6 +82,18 @@ export const placementOf = (a: Install, reason: PlacementReason): Placement => {
  * when a counted agenda line takes this click instead (its step is not a placement of this card).
  */
 export function place(state: GameState, card: CardInstance, ctx: PlaceContext): Placement[] {
+  const counted = countedPlace(state, card, ctx);
+  if (counted) return counted;
+  const r = placeRules(state, card, ctx.from as Install);
+  return [placementOf(r.action, r.reason)];
+}
+
+/**
+ * Steps 0 and 1 of place: where a counted score or line puts the install `ctx.from` of `card` (the order's candidates,
+ * corp/candidates.ts placedInstalls). Empty: not offered (not an install of `card` from HQ, a counted line takes this
+ * click with another step, or place's veto, B2). Null: no counted line, the proposal stands.
+ */
+export function countedPlace(state: GameState, card: CardInstance, ctx: PlaceContext): Placement[] | null {
   const from = ctx.from;
   if (!isInstall(from) || from.cardInstanceId !== card.instanceId || !state.corp.hq.some(c => c.instanceId === card.instanceId)) return [];
   if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
@@ -104,26 +114,22 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
     return [];
   }
   if (line) return [placementOf(from, 'pick')];
-  const r = placeRules(state, card, from);
-  return [placementOf(r.action, r.reason)];
+  return null;
 }
 
 /** Rules 2 to 5 of place, for an install no counted line takes: the install that results, and the rule that chose it. */
 function placeRules(state: GameState, card: CardInstance, from: Install): { action: Install; reason: PlacementReason } {
-  // 2-4. Central ice, the ice redirect, the asset partner, in that order
+  // 2-3. Central ice, then the asset partner
   const central = centralIce(state, from);
   if (central && isInstall(central)) return { action: central, reason: 'centralIce' };
-  // plan.iceOffers (F279) retires the redirect: the candidates offer HQ, R&D and the scoring remote instead
-  const redirect = plan().iceOffers ? null : iceRedirect(state, from);
-  if (redirect && isInstall(redirect)) return { action: redirect, reason: 'iceRedirect' };
   const partner = assetPartner(state, from);
   if (partner && isInstall(partner)) return { action: partner, reason: 'assetPartner' };
-  // 5. Ice no rule placed and that changes no count where it stands: spec 1.8 ice rule 3 (C1), the fallback
+  // 4. Ice no rule placed and that changes no count where it stands: spec 1.8 ice rule 3 (C1), the fallback
   if (typeOf(card) === 'ice') {
     const fallback = iceFallback(state, card, from);
     if (fallback) return { action: fallback, reason: 'fallback' };
   }
-  // 6. The pick
+  // 5. The pick
   return { action: from, reason: 'pick' };
 }
 
@@ -332,7 +338,8 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
  * holding rez is the question asked here, so it is not also kept; AI-SCORING-SHORT-DOUBLE-COUNT); null
  * when it holds or there is none. The double count is removed, the count is not exact: the Runner's clicks and credits
  * shared between this remote and the other staked servers are not one joint question here. Readers:
- * iceRedirect, assetCover's gate, and iceCount (the scoring remote's `scoring` flag, read by the order's ice lines).
+ * the order's scoring-remote section (corp/candidates.ts iceMove), assetCover's gate, and iceCount (the scoring remote's
+ * `scoring` flag, read by the fallback).
  */
 export function scoringShort(state: GameState): ServerLike | null {
   const scoring = scoringRemote(state);
@@ -341,31 +348,6 @@ export function scoringShort(state: GameState): ServerLike | null {
   const floor = lineKeep(state, agendas, scoring.id);
   const end = state.corp.credits + Math.max(0, state.corp.clicks - 1);
   return serverHold(state, scoring.id, { when: 'runnerTurn', corpCredits: end - floor }).holds ? null : scoring;
-}
-
-/**
- * Ice redirect (Jeff's rule, against ice spread thin): when the Corp's
- * own pick installs ice onto a remote or a new remote, and the scoring remote does not hold by the count (holdCost
- * against runnerBudget with what the Corp ends the turn on: credits and the clicks after this one, less lineKeep
- * for its agendas), the ice goes to the scoring remote instead, outermost. Its install cost there is 1 credit for each
- * ice already protecting it (8.5.11a), against none on a new remote. A pure redirect, no veto, no
- * extra install; but inside generation a counted placement is the card's only candidate, so while the
- * redirect applies this ice is offered at the scoring remote alone, and a central install of it is centralIce's, not the
- * pick's. Null: no change. Retired under plan.iceOffers (F279): its scoring remote is then one offer among HQ and R&D.
- */
-export function iceRedirect(state: GameState, pick: GameAction): GameAction | null {
-  if (pick.type !== 'INSTALL_CARD' || !isCorpMain(state)) return null;
-  const a = pick as GameAction & { cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean };
-  const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
-  if (!card || typeOf(card) !== 'ice') return null;
-  const target = a.asNewRemote ? null : a.targetServerId ? state.corp.servers[a.targetServerId] : null;
-  if (!a.asNewRemote && !target?.isRemote) return null;
-  const scoring = scoringShort(state);
-  if (!scoring || scoring.id === target?.id) return null;
-  // Not while a central's loss is the game: one run there can take
-  // the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the point clock)
-  if (['hq', 'rd'].some(id => stealWins(state, stake(state, id, { leaving: card.instanceId }).points))) return null;
-  return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: scoring.id }) ?? null;
 }
 
 /**
@@ -406,7 +388,7 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
  * (5.6.1b, 5.6.2a) out of what the Corp ends on plus its known income. Not the ice's rez too (3.4.3a): an ice the Corp
  * cannot rez deters a human Runner, not ours. Not a hold count: one ice that a rigged Runner breaks for 1-3 credits
  * never holds by holdCost. On the pick's own place (a new remote, or its remote; one asset per root, 3.3.1), never
- * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (iceRedirect's count), the ice
+ * the scoring remote. While an agenda waits in HQ and the scoring remote does not hold (scoringShort), the ice
  * goes there and no line begins. No line: the pick stands. Null: no change.
  */
 export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | null {

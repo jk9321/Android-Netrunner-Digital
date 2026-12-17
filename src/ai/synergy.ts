@@ -71,14 +71,6 @@ export const tuning = {
      */
     hiddenDraws: true,
     /**
-     * F279 (#107: five ice on the scoring remote, HQ and R&D at one each): the ice redirect (corp/placement.ts
-     * iceRedirect) is retired; an ice install is offered at HQ, R&D and the scoring remote beside place's own
-     * destinations, out of the placementRules debt (corp/candidates.ts placedInstalls), and the planner's intake keeps the
-     * order's first ice at the scoring remote while it does not hold (plannerIntake's 'remote' slot). Temporary
-     * (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed. Off: today's redirect and remote-only offer. Corp only.
-     */
-    iceOffers: true,
-    /**
      * Support build 2's two kept parts (the other five were deleted with their code; the Runner's frames keep the iced
      * asset reads, pricing.ts runnerFrame). Temporary (RULE-NUMBERS-SWITCHES): removed once the Node g3 that plays these
      * two on against all seven parts off reads (folded if keeping them costs nothing, else deleted with their code).
@@ -134,15 +126,11 @@ export const tuning = {
      *              trashes lost)
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
-     *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls): the counted rule's
-     *              destination alone (B0/B4), covering for where a placed card is safe, which the look-ahead does not
-     *              price; off: every proposal offered. place's veto of a pick that breaks the held line's hold (B2,
-     *              Q5's) and no agenda over an agenda in the root (B9, rule 8.5.6a) read no switch
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands
      */
-    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, placementRules: true, assetCover: true },
+    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, assetCover: true },
   },
 };
 

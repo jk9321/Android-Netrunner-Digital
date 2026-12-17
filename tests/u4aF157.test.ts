@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { createAgent } from '../src/ai';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 
 /**
  * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 in the plan.corpDebts.placementRules debt). Untangle
@@ -25,14 +24,7 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // 0's answers (Superconducting Hub in a new, unprotected remote with the Runner on 4 points and 6 credits, debt on; in
   // remote-3, debt off) were the naked agenda, the worse answer. Zone odds (hiddenPool.ts zoneAgendas; recorded as found,
   // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp draws, debt on or off
-  it('placementRules on: a draw; off: the same (Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+  it('a draw (Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
     expect(corpPick(board())).toBe('DRAW_CARD::');
-    const was = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.placementRules');
-      expect(corpPick(board())).toBe('DRAW_CARD::');
-    } finally {
-      tuning.plan = was;
-    }
   }, 300_000);
 });
