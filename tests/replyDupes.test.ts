@@ -5,7 +5,6 @@ import { createAgent } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { type PlannerAI, endBoardKey, replyRounds } from '../src/ai/turnPlanner';
 import type { ReplyBudget } from '../src/ai/runnerReply';
-import { planWith, tuning } from '../src/ai/synergy';
 import { newGame } from './helpers';
 
 /**
@@ -76,28 +75,16 @@ describe('F275: one end board, one reply line', () => {
   });
 
   // Lockstep board (scripts/f275/lockstep.ts, seed 7000 Flower in a Hurricane v I love hate, T2 with 2 clicks): Anoetic Void
-  // on HQ and La Costa Grid on a new remote are one end board (the rest of the turn plays the other card). Before, both took
-  // places in the top 3 and the credit click (best by its one sample) was left out of the extras and the pick; now the board
-  // is one line, the credit click gets its 4 samples (-4.77) and beats Charlotte Caçador's advance (-5.71).
-  // Run with plan.hqSlotDensity off: this pins the duplicate-board rule on the board as recorded. With it on, Anoetic Void
-  // on HQ reads one HQ access at R&D's density (3.38, not today's 6.25 with Fujii Asset Retrieval held), falls from first
-  // to fifth in the order and leaves the planner's candidates, so the board has no pair to merge (the pick stays the
-  // credit click).
-  it('lockstep board 7000 T2: the repeated board is one line and the extras reach the credit click, the pick', () => {
+  // on HQ and La Costa Grid on a new remote were one end board (the rest of the turn plays the other card); before F275 both
+  // took places in the top 3 and the credit click was left out of the extras and the pick. Anoetic Void on HQ now reads
+  // one HQ access at R&D's density (effectValues.ts slotAccess: 3.38, not today's 6.25 with Fujii Asset Retrieval held),
+  // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
+  // click (the rule's pin is the unit test above)
+  it('lockstep board 7000 T2: the pick is the credit click', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
-    const was = tuning.plan;
-    tuning.plan = planWith(was, ['hqSlotDensity']);
-    let seen: ReturnType<typeof decide>;
-    try {
-      seen = decide(s);
-    } finally {
-      tuning.plan = was;
-    }
-    const { pick, values, actions } = seen;
+    const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
-    const at = (code: string) => values[actions.findIndex(a => title(a) === code)];
-    // Anoetic Void (30050) on HQ and La Costa Grid (26112) on a new remote: one board, one value
-    expect(at('30050')).toBe(at('26112'));
+    expect(actions.some(a => title(a) === '30050')).toBe(false);
     expect(pick.type).toBe('GAIN_CREDIT');
   }, 120000);
 

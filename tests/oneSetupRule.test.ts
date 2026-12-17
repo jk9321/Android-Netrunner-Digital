@@ -25,8 +25,8 @@ describe('one rule for plays that let an agenda be finished', () => {
   /** The Normal Corp plays the rest of its turn. */
   const turn = (state: GameState) => {
     let s = state;
-    const corp = createAgent('corp', 'normal', {});
-    const runner = createAgent('runner', 'normal', {});
+    const corp = createAgent('corp', 'normal');
+    const runner = createAgent('runner', 'normal');
     for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner; i++) s = executeAction(s, (actingSide(s) === 'corp' ? corp : runner).chooseAction(s));
     return s;
   };

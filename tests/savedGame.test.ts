@@ -89,7 +89,7 @@ describe('saved game', () => {
   it('resumes a game saved on Hard as Normal (Hard is switched off)', () => {
     fakeStorage();
     const start = createInitialGameState(deckGameSetup(config.seed, corpDeck, runnerDeck));
-    saveGame({ config: { ...config, difficulty: 'hard' }, state: start, table });
+    saveGame({ config: { ...config, difficulty: 'hard' as unknown as GameConfig['difficulty'] }, state: start, table });
     expect(loadSavedGame()!.config.difficulty).toBe('normal');
   });
 

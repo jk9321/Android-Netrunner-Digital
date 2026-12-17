@@ -47,8 +47,8 @@ describe('an agenda in HQ that would win the Runner the game (plan.lethalHq, bug
   // run), remote-1 (Ansel 1.0, Diviner, then Palisade) is passed 0 of 12, HQ with Palisade's third ice stolen from 0 of 12;
   // the reply Runner's walk does not reach remote-1 (jacks out, line -3.13) with its match-point win term present (0.125).
   // Either way no HQ ice is trashed
-  it('gets HQ another layer of ice or moves the agenda behind remote-1, and no HQ ice is trashed (Normal and Hard)', () => {
-    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
+  it('gets HQ another layer of ice or moves the agenda behind remote-1, and no HQ ice is trashed', () => {
+    for (const agent of [createAgent('corp', 'normal')]) {
       const s = playTurn(turn13(), agent);
       // plan.plannerSearch (item 4): Normal may lay a fourth layer (plannerBuild tries the ice on a central the threat runs); at least one more is the point
       const sam = s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069'); // Send a Message moved to remote-1

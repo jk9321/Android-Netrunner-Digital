@@ -13,7 +13,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
-import { P, plan, pricing, withPricing } from './pricing';
+import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { allottedClicks } from './nextTurnMoney';
@@ -178,28 +178,29 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
   const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
-  // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
-  // card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which a
-  // facedown card hides from the Runner
+  // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
+  // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
+  // a facedown card hides from the Runner
   if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
   return keep;
 }
 
 /**
  * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
- * (an asset's trash risk, assetRisk) and its server's slot (an upgrade's value: central or remote, its server's runs).
- * The server is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice
- * count is open too). Ice in front is read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and
- * `left` (the Runner's trash-or-leave), so the run, the trash and the Corp's own price of an asset agree
- * (plan.rezPlacement.runnerPlace; off, the Runner's viewers and `left` read no place, as before). The slot is the Corp's
- * view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's identity.
+ * (an asset's trash risk) and its server's slot (an upgrade's value: central or remote, its server's runs). The server
+ * is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice count is open
+ * too). Ice in front is read in the Runner's frames only (pricing.ts runnerFrame: its leaf, Chain Reaction and `left`,
+ * the Runner's trash-or-leave), so the frozen Runner's run, trash and asset price agree; the Corp's frames read it as
+ * bare. The slot is the Corp's view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's
+ * identity.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
   const corpView = viewer === 'corp' && !left;
-  if (!corpView && !plan().rezPlacement.runnerPlace) return undefined;
+  const runner = runnerFrame();
+  if (!corpView && !runner) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
+  return { iced: runner && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
 }
 
 /**
@@ -305,11 +306,12 @@ function runnerTurnsUntil(state: GameState, clicks: number, budget: number): num
  * 7.4), so a discarded agenda is a likely steal: its points to the Runner,
  * by the odds of a successful Archives run (as often as the Runner breaches
  * an Archives that holds facedown cards, scripts/pace.ts) on one of the turns left.
- * Under plan.archivesFound it is found: the Runner's points, read off the leaf's board.
+ * Found (Jeff 12-15: a person checks Archives): the Runner's points, read off the leaf's board. In the Runner's frames
+ * (pricing.ts runnerFrame) the measured breach rate below, as the frozen Runner reads it.
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
-  // plan.archivesFound: found, the Runner's points on the clock (the Corp's own are gone with the card); no chance read
-  if (plan().archivesFound) return stolenAgendaCost(state, points, 'runner');
+  // Found, the Runner's points on the clock (the Corp's own are gone with the card); no chance read
+  if (!runnerFrame()) return stolenAgendaCost(state, points, 'runner');
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
@@ -326,7 +328,8 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 }
 
 /**
- * Agendas held in HQ (Jeff's rule, plan.hqExposure; Corp view only, the Runner can't see HQ): each access to HQ is a
+ * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
+ * runnerFrame): each access to HQ is a
  * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
  * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
  * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
@@ -334,7 +337,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
-  if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
+  if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
   const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);

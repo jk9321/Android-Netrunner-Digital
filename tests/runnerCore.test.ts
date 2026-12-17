@@ -171,39 +171,10 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
     const id = fullShare(s0);
     const s = runIntoFirstIce(s0, 'hq');
     expect(s.activeRun).toBeTruthy();
-    for (const ai of [createAgent('runner', 'normal'), createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 })]) {
+    for (const ai of [createAgent('runner', 'normal')]) {
       const a = ai.chooseAction(s) as GameAction;
       expect(a.type === 'USE_ABILITY' && a.cardInstanceId === id).toBe(false);
     }
-  });
-  it('the Hard Runner, main phase (its search playouts inside it)', () => {
-    const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    const base = (ai as unknown as { base: HeuristicRunnerAI }).base;
-    const got = count(ai, () => ai.chooseAction(mainState()), r => (r === base ? 'base' : 'playout'));
-    check('hardMain', got);
-  });
-  it('the Hard Runner, a prompt and a run under way (the base answers them)', () => {
-    for (const [s, key] of [[promptState(), 'hardPrompt'], [runState(), 'hardRun']] as const) {
-      const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-      const base = (ai as unknown as { base: HeuristicRunnerAI }).base;
-      check(key, count(ai, () => ai.chooseAction(s), r => (r === base ? 'base' : 'playout')));
-    }
-  });
-  it('the Hard Runner, a full Read-Write Share (not noted)', () => {
-    const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    const base = (ai as unknown as { base: HeuristicRunnerAI }).base;
-    const s = mainState();
-    fullShare(s);
-    check('hardShare', count(ai, () => ai.chooseAction(s), r => (r === base ? 'base' : 'playout')));
-  });
-  it('the Hard Runner, off-turn', () => {
-    const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    const base = (ai as unknown as { base: HeuristicRunnerAI }).base;
-    check('hardOff', count(ai, () => ai.chooseOffTurn!(offTurnState()), r => (r === base ? 'base' : 'playout')));
-  });
-  it("the Hard Corp's search playout Runners (no memory)", () => {
-    const ai = createAgent('corp', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    check('hardCorp', count(ai, () => ai.chooseAction(corpMain()), () => 'playout'));
   });
   it("the Normal Corp's reply Runners", () => {
     const ai = createAgent('corp', 'normal');
@@ -300,7 +271,7 @@ describe('the context each caller hands the order (table (a))', () => {
     const mine = seen.filter(x => x.ctx.memory === ai.knownCards());
     expect(mine).toHaveLength(1);
     isOwn(mine[0].ctx, ai);
-    expect([mine[0].ctx.view, !!mine[0].ctx.lookahead, mine[0].ctx.noteCounted, !!mine[0].ctx.base]).toEqual(['dealt', true, true, false]);
+    expect([mine[0].ctx.view, !!mine[0].ctx.lookahead]).toEqual(['dealt', true]);
     // the rollout answers prompts only, so on this state it is never handed the order; its context is built the same way
     const rollout = new HeuristicRunnerAI({ planner: false });
     const ctx = rollout.runnerContext();
@@ -313,35 +284,10 @@ describe('the context each caller hands the order (table (a))', () => {
     expect(seen.map(x => x.kind)).toEqual(['off']);
     isOwn(seen[0].ctx, ai);
   });
-  it("the Hard Runner: the base's context with base, observe, an un-noted counted pick and the search; its playouts: fresh agents holding the Hard Runner's map", () => {
-    const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    const base = (ai as unknown as { base: HeuristicRunnerAI }).base;
-    base.knownCards().set('inst-zz', '30066');
-    const seen = record(() => ai.chooseAction(mainState()));
-    const hard = seen.filter(x => x.ctx.memory === base.knownCards());
-    expect(hard).toHaveLength(1);
-    const ctx = hard[0].ctx;
-    expect([ctx.view, ctx.noteCounted, !!ctx.base, !!ctx.lookahead, 'debug' in ctx]).toEqual(['given', false, true, true, false]);
-    const playouts = seen.filter(x => x !== hard[0]);
-    expect(playouts.length).toBeGreaterThan(0);
-    for (const p of playouts) {
-      expect([p.ctx.view, !!p.ctx.lookahead, p.ctx.noteCounted, !!p.ctx.base, p.ctx.memory === base.knownCards()]).toEqual(['given', false, true, false, false]);
-      expect(p.ctx.memory.get('inst-zz')).toBe('30066');
-    }
-  });
-  it("the Hard Corp's playout Runners: an empty map at their first decision", () => {
-    const ai = createAgent('corp', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    const seen = record(() => ai.chooseAction(corpMain()));
-    const firsts = new Map<unknown, number>();
-    for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
-    expect(firsts.size).toBeGreaterThan(0);
-    expect([...firsts.values()].every(n => n === 0)).toBe(true);
-    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead)).toBe(true);
-  });
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
     const seen = record(() => createAgent('corp', 'normal').chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && x.ctx.noteCounted && !('debug' in x.ctx))).toBe(true);
+    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
     for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
     expect(firsts.size).toBeGreaterThan(1);
@@ -357,7 +303,7 @@ describe('the context each caller hands the order (table (a))', () => {
       const seen = record(() => createAgent('corp', 'normal').chooseAction(s));
       const oracle = seen.filter(x => x.ctx.view === 'dealt');
       expect(oracle.length).toBeGreaterThan(0);
-      expect(oracle.every(x => !!x.ctx.lookahead && x.ctx.noteCounted && !x.ctx.base)).toBe(true);
+      expect(oracle.every(x => !!x.ctx.lookahead)).toBe(true);
     } finally {
       tuning.plan = was;
     }
@@ -396,20 +342,6 @@ describe('bar 2: each planted fault changes its input', () => {
     ai.observe(gone);
     expect(ai.knownCards().get(asset.instanceId)).toBe('30054');
     expect(new HeuristicRunnerAI({ planner: false }).knownCards().size).toBe(0);
-  });
-  it("playoutMemory: the Hard search's playout Runners hold the Hard Runner's map (see the table (a) test), which the fault drops", () => {
-    const ai = createAgent('runner', 'hard', { seed: 1, samples: 1, candidates: 2 });
-    (ai as unknown as { base: HeuristicRunnerAI }).base.knownCards().set('inst-zz', '30066');
-    contexts.seen.length = 0;
-    contexts.on = true;
-    try {
-      ai.chooseAction(mainState());
-    } finally {
-      contexts.on = false;
-    }
-    const playouts = contexts.seen.filter(x => !x.ctx.base);
-    expect(playouts.length).toBeGreaterThan(0);
-    expect(playouts.every(x => x.ctx.memory.has('inst-zz'))).toBe(true);
   });
   // offTurnHolder's input test went with savingFor (R-C2 Part 3 F4; tracker R-77 closes): the off-turn scores read no carried
   // field (F6 deleted digForBreakers, the last)
@@ -479,8 +411,6 @@ describe('bar 2 (b): a built state on which each unseen fault changes a rank lis
 
 // Recorded on the base (beta ff04f60) by this file with RECORD=1, unchanged since; reply's frozen 232 to 229 and remember 126 to 123 with F108
 // (2026-11-25: a reply playout reaches a tagged board, where a Runner card is now priced at the untagged rate)
-// B1b (2026-11-26): hardMain's live 45 to 44 and hardCorp's 55 to 54: the search's re-note after its look-ahead is gone
-// (search.ts; the brief's N2: one frame per decision); the answers and every other count are unchanged
 const RECORDED: Record<string, unknown> = {
   // R-C1 W2 (reader 1, the bound): the rollout's rankings read the walk; the answer is the same, its rollout answers 3 prompts (0 before) and 15 frozen frames (12)
   // Learned round 1 part 7 (pin-gate triage V #30-35): under the Runner's shipped round 1 table the decider installs inst-46
@@ -493,25 +423,6 @@ const RECORDED: Record<string, unknown> = {
   normalRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   normalOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
   normalShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 1}}},
-  // R-D 2a commit 2 (the access answers read accessAnswer, not the margin): the playouts' Runners take other access answers,
-  // live 44 to 48, playout remember 18 to 22; the answer is the same
-  // Learned round 1 part 7 (triage V): under the shipped round 1 table the playouts' Runners play other lines (live 48 to 40,
-  // playout remember 22 to 14); the answer is the same
-  // R-336 (the damage clock reads the Corp's hand chance): the same answer; the playouts make 4 more memory reads
-  hardMain: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-46\"}","live":44,"frozen":0,"byRole":{"base":{"instances":1,"remember":1,"rank":1,"start":1,"played":1},"playout":{"instances":2,"remember":18,"rank":8,"start":8,"played":8}}},
-  // R-C1 CP2 O (A2): as normalPrompt
-  hardPrompt: {"answer": "{\"type\":\"RESOLVE_PROMPT\",\"player\":\"runner\",\"promptId\":\"prompt-3\",\"choice\":{\"kind\":\"discard\",\"cardInstanceIds\":[\"inst-48\",\"inst-50\",\"inst-43\",\"inst-42\"]}}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
-  hardRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 2, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
-  hardShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
-  hardOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"base": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
-  // F229 (an ice not installed priced where the order offers its install, with its share of the money): the Hard Corp's
-  // answer is the same; its playouts' Runners remember fewer boards (28 -> 22, live 54 -> 48)
-  // Agenda-chance owner (Spin Doctor's Runner branch at the Archives agenda share): the playouts' Runners stop pricing a
-  // spent Spin Doctor at the pool's odds, so the Hard Corp installs Spin Doctor in a new remote (inst-18), not Hansei
-  // Review (inst-14); the call counts are the same
-  // R-336 with beta's agenda-chance b2/b3 (for the Corp side): the Hard Corp's opening pick on newGame(1) moves from Spin
-  // Doctor in a new remote to Hansei Review; the playouts read the same
-  hardCorp: {"answer":"{\"type\":\"PLAY_OPERATION_OR_EVENT\",\"player\":\"corp\",\"cardInstanceId\":\"inst-14\"}","live":49,"frozen":0,"byRole":{"playout":{"instances":2,"remember":21,"rank":10,"start":10,"played":10}}},
   // Untangle U1c commit 1 (arm C): the reply's later rankings and runs read the walk; the answer is the same, frozen 229 to 230, remember 123 to 124
   // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with plan.corpDebts.placementRules on
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board

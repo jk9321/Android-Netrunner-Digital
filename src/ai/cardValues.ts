@@ -36,8 +36,9 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  * Worth of an installed Corp asset or upgrade (1 if not listed). With a game state, a card profile (step 4) prices it instead.
  * Owner of a Corp card's worth before it is installed (docs/ai-priced-quantities.md, valuation table).
  * `at`, for a card in a server's root (evaluate.ts corpCardWorth): an asset's trash risk reads whether ice protects
- * the server (assetRisk), and an upgrade is worth its formula's value for that server, a remote's or a central's
- * (CorpEffect.upgrade). Without it (a card in HQ or R&D, a hidden card's odds): the bare risk and the formula's keep.
+ * the server (the Runner's frames only), and an upgrade is worth its formula's value for that server, a remote's or a
+ * central's (CorpEffect.upgrade; the Corp's view, plan.rezPlacement.upgradeWorth). Without it (a card in HQ or R&D, a
+ * hidden card's odds): the bare risk and the formula's keep.
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>
   logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced, at?.slot), at?.slot?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.slot?.server);

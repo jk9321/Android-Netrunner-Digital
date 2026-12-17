@@ -46,7 +46,7 @@ for (const c of corpDecks) {
       valueLoops.clear();
       moves = [];
       try {
-        const pair = { corp: createAgent('corp', 'normal', {}), runner: createAgent('runner', 'normal', {}) };
+        const pair = { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') };
         agents = pair;
         const record = playLogged(createInitialGameState(deckGameSetup(seed, c, r)), pair, { corp: c.name, runner: r.name });
         out.push({ config: { seed, corpDeck: c, runnerDeck: r, ai: 'both', difficulty: 'normal' }, moves, winner: record.winner, reason: record.reason, turns: record.turns });

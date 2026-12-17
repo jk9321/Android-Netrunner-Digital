@@ -235,7 +235,7 @@ async function main() {
     });
   vm.valueLoops.clear();
   const start = core.createInitialGameState(decks.deckGameSetup(SEED, found.c, found.r));
-  const agents = { corp: wrap(ai.createAgent('corp', 'normal', {})), runner: wrap(ai.createAgent('runner', 'normal', {})) };
+  const agents = { corp: wrap(ai.createAgent('corp', 'normal')), runner: wrap(ai.createAgent('runner', 'normal')) };
   if (VARIANT === 'plain') {
     const g = new ai.GameRunner(start, agents);
     const cr: number[] = [];

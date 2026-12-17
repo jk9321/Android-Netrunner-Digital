@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, activePrompt, cardDef, createCardInstance } from '../src/core';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
-import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpBoardValue, corpCardValue } from '../src/ai/evaluate';
 import { installDiagnostics } from '../src/ai/diagnostics';
@@ -12,11 +12,11 @@ import { createAgent } from '../src/ai';
  * R-316: the Runner reads ice in front of an installed Corp root card's server as the Corp does (evaluate.ts rootPlace,
  * support build 2): an asset's trash risk. Public (rule 4.6.2: the location of each card in the play area is open; a
  * server's ice count is open); a facedown card's identity is not, and its price still comes from the hidden-card odds
- * (hiddenCardOdds), place-free. An upgrade's central-or-remote slot stays the Corp's view only.
+ * (hiddenCardOdds), place-free. The Runner's reads of an upgrade are place-blind.
  */
 const NICO = '30037';
 const REFUGE = '33033';
-const MANEGARM = '30042'; // an upgrade: the Corp's view prices it by its server, a central or a remote (effectValues.ts rootSlot)
+const MANEGARM = '30042'; // an upgrade
 const ICE = '33043'; // Anemone: any ice; only its presence in front of the server is read
 const rootCard = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id)!;
 const inRunner = <T>(s: GameState, f: () => T): T => asSide('runner', () => inDecision(s, 'runner', () => f()));
@@ -51,12 +51,12 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
   for (const code of [NICO, REFUGE]) {
     const title = cardDef({ cardCode: code } as CardInstance).title;
 
-    it(`${title}: the Runner's view and its trash-or-leave (left) read the iced place, as the Corp's view does`, () => {
+    it(`${title}: the Runner's view and its trash-or-leave (left) read the iced place, as the Corp's view does in the Runner's frame`, () => {
       const { s, card } = assetBoard(code, true);
-      const corp = icedReads(code, () => corpCardValue(card, structuredClone(s), 'corp'));
+      const corp = icedReads(code, () => inRunner(s, () => corpCardValue(card, structuredClone(s), 'corp')));
       expect(corp).toContain(true);
       // The Runner's two readers ask the card's formula with the inputs the Corp's view does
-      for (const left of [false, true]) expect({ left, reads: icedReads(code, () => corpCardValue(card, structuredClone(s), 'runner', left)) }).toEqual({ left, reads: corp });
+      for (const left of [false, true]) expect({ left, reads: icedReads(code, () => inRunner(s, () => corpCardValue(card, structuredClone(s), 'runner', left))) }).toEqual({ left, reads: corp });
     });
 
     it(`${title}: the Runner prices it higher behind ice, in its view and as left, and a bare one as before`, () => {
@@ -102,14 +102,12 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
     // (hiddenCardOdds' average of what a facedown card could be)
     expect(icedReads(REFUGE, () => leaf(board(REFUGE, NICO, true)))).not.toContain(true);
   });
-  it("an upgrade's server (central or remote) stays the Corp's view only: the Runner's reads of it are place-blind", () => {
+  it("an upgrade's server (central or remote): the Runner's reads of it are place-blind", () => {
     const s = newGame();
     const onHq = rootCard(s, installCorpForTest(s, MANEGARM, 'hq'));
     const onRemote = rootCard(s, installCorpForTest(s, MANEGARM, 'remote-9'));
     onHq.runnerKnows = onRemote.runnerKnows = true;
-    // Asked in the same (the Runner's) decision, so only the viewer differs
-    const diff = (viewer: 'corp' | 'runner', left = false) => inRunner(s, () => corpCardValue(onHq, s, viewer, left) - corpCardValue(onRemote, s, viewer, left));
-    expect(Math.abs(diff('corp'))).toBeGreaterThan(0.1);
+    const diff = (viewer: 'runner', left = false) => inRunner(s, () => corpCardValue(onHq, s, viewer, left) - corpCardValue(onRemote, s, viewer, left));
     for (const left of [false, true]) expect(diff('runner', left)).toBeCloseTo(0, 9);
   });
 
@@ -129,7 +127,7 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
     expect(left(iced)).toBeGreaterThan(inRunner(iced.s, () => corpCardValue(iced.card, iced.s, 'runner')));
   });
 
-  it('the trash decision (chooseAction at the access): a rezzed Refuge Campaign behind ice is trashed for 4 of 5 credits; off, left', () => {
+  it('the trash decision (chooseAction at the access): a rezzed Refuge Campaign behind ice is trashed for 4 of 5 credits', () => {
     /** A rezzed Refuge Campaign in remote-9, iced (an unrezzed ice, passed) or bare; the Runner at its access with 5 credits. */
     const atAccess = (iced: boolean) => {
       const s0 = newGame(1);
@@ -143,15 +141,7 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
       expect(activePrompt(s)?.message).toMatch(/trash Refuge Campaign/);
       return s;
     };
-    const trashes = (s: GameState, on: boolean) => {
-      const a = withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, runnerPlace: on } } }, () => createAgent('runner', 'normal').chooseAction(structuredClone(s)));
-      return (a as { choice?: { trash?: boolean } }).choice?.trash;
-    };
-    const iced = atAccess(true);
-    expect(trashes(iced, true)).toBe(true);
-    expect(trashes(iced, false)).toBe(false);
-    // the bare one is decided as before
-    const bare = atAccess(false);
-    expect(trashes(bare, true)).toBe(trashes(bare, false));
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(atAccess(true)));
+    expect((a as { choice?: { trash?: boolean } }).choice?.trash).toBe(true);
   });
 });

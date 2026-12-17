@@ -38,8 +38,8 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // the hand copy went to a remote (remote-2, protects' clamp ties the servers); under the shipped Corp table it goes on a
   // central. The score still ties new, HQ and R&D exactly; the tie rule for an ice install prompt's servers (prompts.ts
   // iceServerTie: a central over a new remote, HQ and R&D in the ice fallback's order) picks R&D, the bare central
-  it('installs Doomscroll on HQ or R&D, not Archives or the asset remote (Normal and Hard)', () => {
-    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
+  it('installs Doomscroll on HQ or R&D, not Archives or the asset remote', () => {
+    for (const agent of [createAgent('corp', 'normal')]) {
       const s0 = outOfClicks();
       // The hand copy (HQ's ice already holds a rezzed Doomscroll, so the installed card is found by its instance)
       const id = s0.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!.instanceId;
@@ -51,8 +51,8 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
 
   // The rev 2 pin: an agenda in HQ is never the free install's card, as the install reveals it (the price of the reveal
   // is hidden information the score cannot see; L-48, Blind)
-  it('never reveals the agenda: Doomscroll goes in, Offworld Office stays in HQ (Normal and Hard)', () => {
-    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
+  it('never reveals the agenda: Doomscroll goes in, Offworld Office stays in HQ', () => {
+    for (const agent of [createAgent('corp', 'normal')]) {
       const s = answerAll(outOfClicks(), agent);
       expect(s.corp.hq.map(c => cardDef(c).title)).toEqual(['Offworld Office']);
       expect(Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]).some(c => cardDef(c).title === 'Doomscroll')).toBe(true);
@@ -62,8 +62,8 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // With the Runner's last click to come, neither Doomscroll rezzable (Corp 2 credits, Doomscroll 3) and no breaker in the
   // rig, the install doubles the odds that an HQ access takes Offworld Office: priced, the Corp keeps Doomscroll in HQ.
   // The free ice's own worth is about 0 on this board (install minus decline -0.13 without the HQ price), a gap of its own
-  it('with the Runner on 1 click, keeps Doomscroll in HQ beside the agenda (Normal and Hard)', () => {
-    for (const agent of [createAgent('corp', 'normal'), createAgent('corp', 'hard', { samples: 6, seed: 1 })]) {
+  it('with the Runner on 1 click, keeps Doomscroll in HQ beside the agenda', () => {
+    for (const agent of [createAgent('corp', 'normal')]) {
       const s0 = fixture();
       expect(s0.runner.clicks).toBe(1);
       const s = answerAll(s0, agent);

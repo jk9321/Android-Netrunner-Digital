@@ -139,8 +139,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runs:NO_STEAL_HIT': STATIC,
   'runs:accessFires': STATS,
   'runs:TOLL_OPTIONS': STATIC,
-  'search:DEFAULTS': 'NONE: Hard AI settings (Hard is off, RULE-HIDDEN-INFO)',
-  'search:SearchAI.corpMemory': 'NONE: Hard AI only (off)',
   'stepCounts:chainStats': STATS,
   'stepCounts:runTermStats': STATS,
   'stepCounts:installChainAudit': STATS,

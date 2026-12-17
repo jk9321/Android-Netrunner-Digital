@@ -9,13 +9,11 @@ import { abilityOrderAnswer } from '../prompts';
 /**
  * The Runner's order of questions, one function for every caller, as
  * corp/core.ts is the Corp's. The callers build a RunnerContext: the agent (runnerAI.ts HeuristicRunnerAI.runnerContext:
- * the Normal Runner, the planner's rollout, the reply's Runner, the Hard search's playout Runners, the oracle playout's
- * Runner) and the Hard Runner (search.ts SearchAI). The bodies (the ranking, the prompt answer, the memory, the planner)
+ * the Normal Runner, the planner's rollout, the reply's Runner, the oracle playout's Runner). The bodies (the ranking, the prompt answer, the memory, the planner)
  * stay methods of the agent and are reached through the context's callbacks; the decision during a run is the walk's
  * (runner/inRun.ts), else runner/run.ts's, the same for every caller. Nothing here prices anything.
  *
- *   runnerDecide   the decision context; [Hard: a prompt, a run under way or the Corp's turn-start step go to the base
- *                  Runner whole]; the memory brought up to date; a prompt; a run under way (its answer, else the first
+ *   runnerDecide   the decision context; the memory brought up to date; a prompt; a run under way (its answer, else the first
  *                  legal action); the counted slot (a full Read-Write Share, after the run step: its ability costs no
  *                  click and is legal in a run); the ranking; the look-ahead over it; the pick (the look-ahead's, else
  *                  the ranking's first above minus infinity, else END_TURN, else the first legal action); the loop
@@ -23,16 +21,10 @@ import { abilityOrderAnswer } from '../prompts';
  *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the decision context; the memory; the off-turn scores (no
  *                  make-room installs; nothing the last ranking left is read); the best above minus infinity, noted, or null.
  *
- * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn (and the Hard
- * Runner's chooseAction) run inside asSide('runner'); the ranking does not enter it itself.
+ * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn run inside
+ * asSide('runner'); the ranking does not enter it itself.
  * No field repeats a field of pricing.ts's context (side, frozen, decisionSeed, known, anchor): those are pricing's.
  */
-
-/** A look-ahead's pick and what the order does with it: note it in the loop guard. */
-export interface RunnerPick {
-  action: GameAction;
-  note: boolean;
-}
 
 export interface RunnerContext {
   /**
@@ -48,18 +40,14 @@ export interface RunnerContext {
   memory: RunnerMemory;
   /** The line the walk last gave in a run (runner/inRun.ts LineHolder), the agent's own: reader 3's step at a prompt. */
   walkLine?: LineHolder;
-  /** Brings `memory` up to date with what the engine marks (runnerAI.ts remember; the Hard Runner's observe). */
+  /** Brings `memory` up to date with what the engine marks (runnerAI.ts remember). */
   remember(state: GameState): void;
-  /** Hard only: the base Runner's whole decision, for a prompt, a run under way and the Corp's turn-start step. */
-  base?(state: GameState): GameAction;
   prompt(state: GameState): GameAction;
   /** The counted slot: what exists today and nothing else, a full Read-Write Share (r-b.md decision 1). */
   counted(state: GameState, legal: GameAction[]): GameAction | undefined;
-  /** Whether the counted pick is noted in the loop guard (the agent: yes; the Hard Runner: no). */
-  noteCounted: boolean;
   rank(state: GameState, legal: GameAction[]): ScoredAction[];
-  /** The look-ahead over the ranking (the turn planner, the Hard search); absent or null: the ranking's own pick. */
-  lookahead?(state: GameState, ranked: ScoredAction[]): RunnerPick | null;
+  /** The look-ahead over the ranking (the turn planner); absent or null: the ranking's own pick. */
+  lookahead?(state: GameState, ranked: ScoredAction[]): GameAction | null;
   /** The off-turn question's scores, best first (the agent's own; not the ranking). */
   offTurnRank(state: GameState): ScoredAction[];
   /** The action played (the loop guard's count). */
@@ -72,7 +60,6 @@ export function runnerDecide(state: GameState, ctx: RunnerContext): GameAction {
 }
 
 function decide(state: GameState, ctx: RunnerContext): GameAction {
-  if (ctx.base && (activePrompt(state) || state.activeRun || state.turnStep?.kind === 'corp_turn_start')) return ctx.base(state);
   ctx.remember(state);
   // Reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
   // which prices each answer's board by the walk there)
@@ -83,18 +70,15 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
   const full = ctx.counted(state, legal);
   if (full) {
-    if (ctx.noteCounted) ctx.note(full);
+    ctx.note(full);
     return full;
   }
   const ranked = ctx.rank(state, legal);
-  const pick = ctx.lookahead?.(state, ranked) ?? {
-    action: ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0],
-    note: true,
-  };
-  if (pick.note) ctx.note(pick.action);
+  const pick = ctx.lookahead?.(state, ranked) ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+  ctx.note(pick);
   // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
-  if (pick.action.type === 'INITIATE_RUN') holdRunLine(state, pick.action.targetServerId, ctx.memory, ctx.walkLine);
-  return pick.action;
+  if (pick.type === 'INITIATE_RUN') holdRunLine(state, pick.targetServerId, ctx.memory, ctx.walkLine);
+  return pick;
 }
 
 /** The Runner's paid ability on the Corp's turn, or null (see the file comment). */

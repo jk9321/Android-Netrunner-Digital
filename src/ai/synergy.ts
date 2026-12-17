@@ -31,49 +31,13 @@ export const tuning = {
      */
     iceProtects: true,
     /**
-     * The Corp prices the agendas it holds in HQ by the Runner's next turn's runs there (evaluate.ts hqAgendasExposure).
-     * Corp only. Remove after the combined support-build batch reads it.
-     */
-    hqExposure: true,
-    /**
-     * A remote whose root holds an asset (no agenda) is still open to the Corp's next agenda, at that asset's worth (rule
-     * 8.5.6a: the install trashes it): while an agenda waits in HQ the ice there keeps the scoring remote's planned stake
-     * (iceValues.ts serverStake, board.ts scoringRemote's asset form) and that agenda may be priced into it (handValues.ts
-     * playedWorth); with none, an asset in the scoring remote still gives the stake up. Off: an
-     * asset closes the remote, so emptying it raised the board's worth and the Corp overwrote its own assets (F273). Corp only.
-     * Remove after the combined support-build batch reads it.
-     */
-    assetRootOpen: true,
-    /**
-     * The Corp prices advancement counters on ice in its board value (iceValues.ts counteredCost: the telescoping worth
-     * of the counters to the ice's threshold), which ADVANCE, every placement answer and the planner's leaf read. Off: the
-     * old per-reader prices (ADVANCE's iceAdvanceValue extra, PT Untaian's ice by card code). Corp only. Remove after the
-     * combined support-build batch reads it, with the off path's iceAdvanceValue and iceAdvanceWorth.
-     */
-    iceCounters: true,
-    /**
-     * A root card's run toll (Manegarm Skunkworks, Cayambe Grid, Cold Site Server) is worth, on each run its server draws,
-     * the cheaper of the toll the Runner can pay by its clicks and credits and the access it gives up (effectValues.ts
-     * tollWorth), not the toll on every run. Off: the toll alone (Cayambe a flat guess). Corp only. Remove after the combined
-     * support-build batch reads it.
-     */
-    tollStops: true,
-    /**
-     * An agenda in Archives is found (Jeff 12-15: a person checks Archives; a breach accesses every card there, 7.3.2, 7.4):
-     * the Corp prices it as stolen the moment it is there at the leaf (evaluate.ts archivedAgendaLoss), so a line that
-     * shuffles it back out (Spin Doctor) carries no loss and ice on Archives buys none back (iceValues.ts serverStake). Off:
-     * the measured AI-Runner breach rate (PACE.facedownBreach) over the turns left. Corp only. Remove after the combined
-     * support-build batch reads it, with PACE.facedownBreach.
-     */
-    archivesFound: true,
-    /**
      * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
      * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
      */
     clearinghouseRez: true,
     /**
      * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
-     * 1.17.2, 1.17.3). Off: the planner and Hard's look-ahead play on with the rule ranking. scoreNow does not cover it:
+     * 1.17.2, 1.17.3). Off: the planner plays on with the rule ranking. scoreNow does not cover it:
      * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried
      * before keepsScore lets the Corp's own pick stand. Remove after learned round 1's ablations.
      */
@@ -107,50 +71,6 @@ export const tuning = {
      */
     hiddenDraws: true,
     /**
-     * The Corp planner's support slot (corp/candidates.ts plannerIntake): the first support play the order filed behind
-     * the credit click (an operation, ability or non-agenda advance whose one-step value is below its clicks' credits, not
-     * a play that only gains credits on this board: candidates.ts supportPlay) is always played out. Temporary (RULE-NUMBERS-SWITCHES): the base switch of build 1's count and keep; removed
-     * once the keep is read (kept on) or the build is dropped. Off: today's intake. Corp only. It also switches RD1
-     * (turnPlanner.ts planTurn: a remembered step is decided afresh once a support play the plan never saw is legal).
-     */
-    supportSlot: true,
-    /**
-     * The support slot's line is always among the lines the pick may come from and gets the top-k lines' extra reply
-     * samples (runnerReply.ts topBudget `pinned`), so a support line valued above the pick is not left out on its one
-     * first sample. Temporary (RULE-NUMBERS-SWITCHES): build 1's switch, kept or deleted with the combined batch. Off:
-     * topBudget's top k alone. Corp only.
-     */
-    supportPickable: true,
-    /**
-     * Part 1b of build 1: the counted two-turn line (corp/lines.ts scoreInTwo, lineHolds) counts counters a card places on
-     * the agenda this turn (a placer played on an engine copy after the advances: Flood the Market, Seamless Launch) and
-     * La Costa Grid's counter as the next turn begins. Temporary (RULE-NUMBERS-SWITCHES): kept or deleted with the
-     * combined batch. Off: advances only. Corp only.
-     */
-    linePlacers: true,
-    /**
-     * Support build 2 (assets and upgrades used on board), one switch per part, each the base switch of the build's count
-     * and keep (RULE-NUMBERS-SWITCHES: temporary; removed once the combined batch reads, kept on, or the part is dropped).
-     * Off: today's play for that part. Corp only, but runnerPlace.
-     *   assetRisk     an installed asset behind ice is priced at the iced trash risk in the Corp's view (evaluate.ts
-     *                 rootPlace, effectValues.ts rezzedWorth), and the iced risk never above the bare one (cardProfiles.ts
-     *                 assetRisk: every iced reader, the Runner's too)
-     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
-     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess)
-     *   upgradeJoins  an upgrade bound for a new remote joins the agendas' remote, and a paid build pair's ice goes in front
-     *                 of an upgrades-only remote (corp/placement.ts upgradePartner, iceForUpgrades)
-     *   rezThenUse    the Corp's playout line uses a click-only asset as the step after its rez (corp/core.ts playoutLine);
-     *                 rezToUse's legality test is not switched (its old form asked the order's first candidate)
-     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed for the counters
-     *                 it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not its flat keep
-     *   coverWorth    the asset line (corpDebts.assetCover: ice from HQ in front first) covers an asset with no money
-     *                 profile too when it is worth more behind ice and worth its rez there (corp/placement.ts coverPays)
-     *   runnerPlace   the Runner's reads of a root card (its leaf, Chain Reaction, trash-or-leave `left`) take the ice in
-     *                 front of its server as the Corp's view does (evaluate.ts rootPlace), so both sides agree on an iced
-     *                 asset's worth; off: the Runner reads the bare input. Central or remote stays the Corp's only.
-     *                 Removed after the combined batch reads it
-     */
-    /**
      * F279 (#107: five ice on the scoring remote, HQ and R&D at one each): the ice redirect (corp/placement.ts
      * iceRedirect) is retired; an ice install is offered at HQ, R&D and the scoring remote beside place's own
      * destinations, out of the placementRules debt (corp/candidates.ts placedInstalls), and the planner's intake keeps the
@@ -159,35 +79,17 @@ export const tuning = {
      */
     iceOffers: true,
     /**
-     * F285 (Earth Station's one remote churned by installs over its root): an asset or upgrade install that trashes a root
-     * card (rule 8.5.6a) takes line 4's credit test (corp/candidates.ts rootTraded), so a trade worth no more than a credit
-     * click files behind and the order's continuation no longer plays it before a draw or credit. Temporary
-     * (RULE-NUMBERS-SWITCHES): read by the next combined batch, then removed. Off: the install keeps line 4 at any value.
+     * Support build 2's two kept parts (the other five were deleted with their code; the Runner's frames keep the iced
+     * asset reads, pricing.ts runnerFrame). Temporary (RULE-NUMBERS-SWITCHES): removed once the Node g3 that plays these
+     * two on against all seven parts off reads (folded if keeping them costs nothing, else deleted with their code).
+     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
+     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess); off:
+     *                 the formula's keep, place-blind
+     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed in that window
+     *                 for the counters it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not
+     *                 its flat keep; off: the flat keep, rezzed like any asset
      */
-    rootTrades: true,
-    /**
-     * F285 part 2: an upgrade's slot on HQ (effectValues.ts slotAccess, read by Flagship, Anoetic Void and the run tolls
-     * through tollWorth) prices one access there at R&D's density, what HQ refills with over the turns the card stands,
-     * not at today's HQ mix (the HQ exposure's quantity). Today's mix made every card played out of HQ raise each HQ
-     * protector's worth and every draw lower it. Temporary (RULE-NUMBERS-SWITCHES): read by the next combined batch,
-     * then removed. Off: today's HQ, and tollWorth's floor at the deck's average. Corp view only.
-     */
-    hqSlotDensity: true,
-    rezPlacement: { assetRisk: true, upgradeWorth: true, upgradeJoins: true, rezThenUse: true, rootReads: true, coverWorth: true, runnerPlace: true },
-    /**
-     * Build 1: the money step (Q6, corpDebts.moneyStep) keeps the click where the look-ahead's pick is a support play (the
-     * order's `effect` mark), so Q6 no longer plays an econ operation over it (forward board 7: Sudden Commandment over
-     * Petty Cash). Temporary (RULE-NUMBERS-SWITCHES): the combined batch keeps or deletes it. Off: Q6 as before. Corp only.
-     */
-    supportMoneyYield: true,
-    /**
-     * F280 (#107 T8: Anoetic Void resolved before Manegarm Skunkworks, the Runner at 0 credits): the Corp prices the order
-     * of its abilities that triggered together (rules 9.2.8d), each order played to where they have resolved
-     * (prompts.ts pricedOrder, answerBoard). Temporary (RULE-NUMBERS-SWITCHES): read by the combined batch, then removed.
-     * Off: option 0, the engine's order, as X-05 shipped. Corp only: off in the Runner's frames (sideOff.runner), so the
-     * Runner's walk and look-ahead read the Corp's order as option 0 (Runner frozen 12-15) and its own order stays option 0.
-     */
-    orderPriced: true,
+    rezPlacement: { upgradeWorth: true, rootReads: true },
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
@@ -195,7 +97,7 @@ export const tuning = {
      * grip counts as seen. safestRemote: the Corp is told whether the Runner AI steals a remote's agenda on its next turn.
      * rd: the Corp knows its own R&D order. think (a decision-quality ceiling, not knowledge): the Corp planner plays 8
      * candidates, the best agenda install and advance always among them, against 4 Runner-reply samples. gripThreat /
-     * gripReply: grip's knowledge in one channel only, the threat's (and the Hard search's) deal or the planner's
+     * gripReply: grip's knowledge in one channel only, the threat's deal or the planner's
      * played-out Runner reply, to find where grip's worth flows.
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
@@ -260,16 +162,19 @@ export const tuning = {
 /**
  * Plan switches off for one side only (Jeff's rule), on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
  * list is the Corp's own pieces (its scoring searches, its trash and ice pricing, its knowledge of its own ice) and the
- * measurement oracles.
+ * measurement oracles. The Corp pieces folded 12-15 that the frozen Runner reads differently are split by frame in
+ * pricing.ts runnerFrame, not here.
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['orderPriced', 'scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'hqExposure', 'assetRootOpen', 'iceCounters', 'tollStops', 'archivesFound', 'clearinghouseRez', 'ownIceKnown', 'oracle', 'rootTrades', 'hqSlotDensity'],
+  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
 };
 
 /**
  * Switches folded into the code: always on, their off paths deleted. A PLAN_OFF or planWith naming one throws, so a batch
- * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md.
+ * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md. The Corp pieces folded
+ * 2026-12-15 (hqExposure to orderPriced, last line) were off in the Runner's frames: those keep the off path there
+ * (pricing.ts runnerFrame).
  */
 export const FOLDED: readonly string[] = [
   'shortCentral',
@@ -302,6 +207,8 @@ export const FOLDED: readonly string[] = [
   'bypass', 'openSteal', 'openStealUnrun', 'iceStopRunner', 'iceStopAnchor', 'plannerSearch', 'plannerSeed', 'plannerDiscard',
   'corpTurnDamageOwn',
   'takeGrain',
+  'hqExposure', 'supportSlot', 'supportPickable', 'linePlacers', 'supportMoneyYield', 'assetRootOpen', 'iceCounters', 'archivesFound',
+  'rootTrades', 'hqSlotDensity', 'orderPriced',
 ];
 
 /**
@@ -322,25 +229,33 @@ export const DELETED: readonly string[] = [
 ];
 
 /**
- * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off.
+ * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off
+ * (history: docs/ai-history.md).
  */
-export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord'];
+export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops'];
 
-/** Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). */
-export const DELETED_PARTS: readonly string[] = ['runnerDebts.taoFloor', 'corpDebts.cohortTrash'];
+/**
+ * Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). The five
+ * rezPlacement parts: the Corp's path left is the one they turned off; assetRisk and runnerPlace stay on in the Runner's
+ * frames (pricing.ts runnerFrame).
+ */
+export const DELETED_PARTS: readonly string[] = [
+  'runnerDebts.taoFloor', 'corpDebts.cohortTrash',
+  'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
+];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
  *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
 function checkSwitch(name: string, part?: string) {
   if (!(name in tuning.plan)) {
     if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
-    if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted 2026-11-16 (ai-threat-delete): its off path is what is left`);
+    if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted with the code it switched on: its off path is what is left`);
     if (DELETED.includes(name)) throw new Error(`plan.${name} was deleted (audit Step 3, Step 4 Stage C7): only the path it shipped with is left`);
     throw new Error(`no plan switch named ${name}`);
   }
   const v: unknown = tuning.plan[name as keyof typeof tuning.plan];
   if (part === undefined || (typeof v === 'object' && v !== null && part in v)) return;
-  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted: only the path it shipped with is left`);
+  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
   throw new Error(`no plan switch named ${name}.${part}`);
 }
 

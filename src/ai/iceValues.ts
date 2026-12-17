@@ -10,7 +10,7 @@ import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
-import { actingSide, P, plan, pricing } from './pricing';
+import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
 import { scoringRemote } from './board';
 import { unseenKey } from './handValues';
@@ -123,10 +123,10 @@ export const ICE_COUNTER_THRESHOLD = 3;
  *   the T - n advances still to pay, their price and the turns the Corp waits for the clicks and credits (advanceTempo, the
  *   agendas' own count).
  * - Telescoping: a step from n to n + k counters is V(n + k) - V(n) (iceCounterStep), never a sum of per-step shares.
- * plan.iceCounters off (until the combined support-build batch): the break cost alone, as before.
+ * In the Runner's frames (pricing.ts runnerFrame): the break cost alone, as the frozen Runner reads it.
  */
 function counteredCost(state: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
-  if (!plan().iceCounters) return scale(now, 0);
+  if (runnerFrame()) return scale(now, 0);
   const n = ice.advancementCounters;
   const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
   const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
@@ -203,8 +203,8 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode, delta =
   if (server) return protectsIn(state, server, undefined, delta);
   // Ice not installed (in HQ, as handValues prices it): what it would protect on the best server it could join, so
   // holding it and installing it compare like with like. A new remote holds nothing, unless the Corp has no scoring
-  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; under
-  // assetRootOpen, an agenda in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form)
+  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; with an agenda
+  // in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form: assetRootOpen)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
     const found = plannedRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
@@ -249,8 +249,9 @@ export function serverStake(state: GameState, server: ServerState): number {
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
-    // plan.archivesFound: an agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake
-    if (plan().archivesFound) return 0;
+    // An agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake; in the Runner's frames
+    // (pricing.ts runnerFrame) its archivedAgendaLoss, as the frozen Runner reads it
+    if (!runnerFrame()) return 0;
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
   }
   let stake = 0;
@@ -274,27 +275,27 @@ export function serverStake(state: GameState, server: ServerState): number {
 
 /**
  * The remote the planned stake sits on: the scoring remote (board.ts scoringRemote), in its asset form while
- * assetRootOpen holds. Read by serverStake and effectValues.ts tollWorth.
+ * assetRootOpen holds. Read by serverStake and iceProtects.
  */
-export function plannedRemote(state: GameState): ServerState | null {
+function plannedRemote(state: GameState): ServerState | null {
   return scoringRemote(state, assetRootOpen(state));
 }
 
 /**
- * plan.assetRootOpen (Corp view only) while an agenda waits in HQ: an iced remote holding an asset counts as the scoring
+ * While an agenda waits in HQ (not in the Runner's frames: pricing.ts runnerFrame): an iced remote holding an asset counts as the scoring
  * remote (board.ts scoringRemote's asset form), the agenda going there by trashing the asset (8.5.6a), at the price
  * handValues.ts playedWorth gives that install. With none in HQ the asset holds the root (3.3.1) and the planned stake
  * stays with an open root, so an asset placed in the scoring remote still gives that stake up.
  */
 function assetRootOpen(state: GameState): boolean {
-  return plan().assetRootOpen && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
+  return !runnerFrame() && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
 }
 
 /**
  * The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ
- * and R&D, as the Corp knows them). Also read by effectValues.ts tollWorth (a toll on a remote with no agenda).
+ * and R&D, as the Corp knows them).
  */
-export function plannedStake(state: GameState): number {
+function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
