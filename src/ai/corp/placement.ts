@@ -89,8 +89,8 @@ export function place(state: GameState, card: CardInstance, ctx: PlaceContext): 
   if (ctx.scoreNow) return keepsScore(state, from, ctx.scoreNow) ? [placementOf(from, 'pick')] : [];
   // 1. The counted line (scoreInTwoPick changes the held line it is given: a copy)
   const held = ctx.held ? structuredClone(ctx.held) : null;
-  // plan.corpDebts.placementRules (B2, an L-48 debt): place vetoes a pick that breaks the line's hold
-  const two = scoreInTwoPick(state, from, held, plan().corpDebts.placementRules);
+  // B2: place vetoes a pick that breaks the line's hold (Q5's veto, no switch)
+  const two = scoreInTwoPick(state, from, held, true);
   const line = two.held && two.held.game === state.id ? two.held : null;
   if (two.action !== from) {
     // A counted line whose step installs this card: a two-turn score line (its ice in front of the agenda, or the
@@ -244,7 +244,7 @@ function startTurnStep(state: GameState, held: HeldLine): GameAction | null | 'd
  * a main-phase decision and the line it holds. A held line is re-checked every decision and continued while the count
  * still holds (dropped otherwise); with none held, scoreInTwo may begin one. On the line's first turn its steps are
  * played (ice from HQ, the agenda, the advances now), and the spare clicks follow the Corp's pick as picked (place's veto
- * aside, plan.corpDebts.placementRules). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
+ * aside, B2). A later turn advances and scores the agenda (1.17.3a-c, 1.18.1,
  * 5.2.6f); the hold is judged by capability against the Runner's credits plus its clicks' (holdCost; 3.4.3a, 6.9.2b-c).
  */
 export function scoreInTwoPick(state: GameState, pick: GameAction, held: HeldLine | null, veto = false): { action: GameAction; held: HeldLine | null } {
@@ -321,7 +321,7 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
     }
     return { action: step, held: h };
   }
-  // The spare clicks: the Corp's pick, as picked. At place (`veto`, plan.corpDebts.placementRules, B2, an L-48 debt): a credit when the pick breaks the line's hold
+  // The spare clicks: the Corp's pick, as picked. At place (`veto`, B2): a credit when the pick breaks the line's hold
   if (!pick || !veto || lineHolds(isLegalAction(state, pick) ? builtBoard(state, pick) : state, h.line.agendaId)) return { action: pick, held: h };
   return { action: legalShape(state, { type: 'GAIN_CREDIT' }) ?? pick, held: h };
 }

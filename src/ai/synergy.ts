@@ -134,11 +134,10 @@ export const tuning = {
      *              trashes lost)
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
-     *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls, corp/placement.ts place):
-     *              the counted rule's destination alone (B0/B4), place's veto of a pick that breaks the held line's
-     *              hold (B2), no agenda over an agenda or asset in the root (B9); covering for where a placed card is
-     *              safe, which the look-ahead does not price; off: every proposal offered. The re-test after a learned
-     *              round may split it into B0/B4, B2, B9
+     *   placementRules  the placement rules as deciders (corp/candidates.ts placedInstalls): the counted rule's
+     *              destination alone (B0/B4), covering for where a placed card is safe, which the look-ahead does not
+     *              price; off: every proposal offered. place's veto of a pick that breaks the held line's hold (B2,
+     *              Q5's) and no agenda over an agenda in the root (B9, rule 8.5.6a) read no switch
      *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
      *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
      *              pick stands

@@ -47,8 +47,10 @@ import { rootAssetKeep } from '../cardValues';
 
 export interface Candidate {
   action: GameAction;
-  /** The intent line, 1 to 9. */
+  /** The intent line, 1 to 9 (10: ending the turn); kept for the intake's caps, logs and tests. */
   line: number;
+  /** The candidate's place in the order (sectionOf, set at filing): the order sorts by it, then by `keys`. */
+  section: number;
   /** Fails a condition (below keep, ice not paid for, a play below a credit): sorts after every line and ending the turn. */
   behind: boolean;
   /** The tie-break inside the line, lowest first (owner outputs and play values only). */
@@ -69,6 +71,12 @@ export interface CandidateOptions {
   /** The free-action guard has run out (loop safety): moves that spend no click are left out. */
   freeExhausted: boolean;
 }
+
+/** A candidate as a line files it: its section is the order's (sectionOf). */
+type Filed = Omit<Candidate, 'section'>;
+
+/** The section a filed candidate takes in the order: its line (the nine lines' order, ending the turn tenth). */
+const sectionOf = (c: Filed): number => c.line;
 
 const typeOf = (c: CardInstance | undefined) => (c ? cardDef(c).type_code : undefined);
 const idNum = (id: string | undefined) => Number((id ?? '').replace(/\D/g, '')) || 0;
@@ -259,11 +267,11 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
   /**
-   * An agenda install over an agenda in the root (rule 8.5.6a trashes it), not offered under plan.corpDebts.placementRules.
+   * An agenda install over an agenda in the root (rule 8.5.6a trashes it), not offered (B9: a rules-shaped exclusion, no switch).
    * Over an asset it is offered: the board prices that remote as open to the next agenda at the asset's worth (iceValues.ts
    * serverStake, handValues.ts playedWorth), so the order offers what the board counts on, and the look-ahead prices the trade.
    */
-  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
+  const overRoot = (a: GameAction) => a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -271,7 +279,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const credit = legal.find(a => a.type === 'GAIN_CREDIT');
   const creditValue = credit ? value(credit)?.v ?? 0 : 0;
   const out: Candidate[] = [];
-  const add = (c: Candidate) => out.push(c);
+  const add = (c: Filed) => out.push({ ...c, section: sectionOf(c) });
 
   /**
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
@@ -400,8 +408,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, shortId);
-      // An agenda over an agenda in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules is on
-      // (B9, an L-48 debt); off: the look-ahead prices the loss. Over an asset it is offered (overRoot)
+      // An agenda over an agenda in the root trashes it (rule 8.5.6a): not offered (B9). Over an asset it is offered (overRoot)
       else if (t === 'agenda') {
         if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
       }
@@ -555,9 +562,9 @@ function passRank(state: GameState, ranked: ScoredAction[], dominated: Dominated
   return ranked.filter(r => r.action.type === 'SCORE_AGENDA' || r.action === money);
 }
 
-/** The full order: the nine lines, then ending the turn, then the behind group in the same order, then each line's keys. */
+/** The full order: the sections, ending the turn after them, then the behind group in the same order, then each section's keys. */
 export function sortCandidates(list: Candidate[]): Candidate[] {
-  const rank = (c: Candidate) => (c.line === 10 ? 99 : c.behind ? 100 + c.line : c.line <= 7 ? c.line : 50 + c.line);
+  const rank = (c: Candidate) => (c.behind && c.line !== 10 ? 100 : 0) + c.section;
   return [...list].sort((a, b) => {
     const d = rank(a) - rank(b);
     if (d) return d;
@@ -581,7 +588,7 @@ function rootTraded(state: GameState, a: Install, after: GameState): boolean {
 const findInstalled = (state: GameState, id: string) => Object.values(state.corp.servers).flatMap(v => [...v.root, ...v.ice]).find(c => c.instanceId === id);
 
 /** Lines 2, 6, 8: an ice install at its placement (see the file comment and the tie-break contract, spec 1.3). */
-function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null, short: () => string | null) {
+function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, short: () => string | null) {
   const paid = icePaid(state, card, a, keep);
   const cost = (a.asNewRemote || !a.targetServerId ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
   const after = afterOf(a);
@@ -613,7 +620,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
 }
 
 /** Lines 3 and 9: an agenda install or advance, by whether its server holds after the move (margin as an order key, never a veto). */
-function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null, shown = 0) {
+function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, shown = 0) {
   const after = afterOf(a);
   if (!after) return;
   const server = serverOfCard(after, card.instanceId);
@@ -630,11 +637,11 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
 /**
  * Line 7's condition: draw while the Corp holds fewer cards it can use now than the clicks after this one to
  * use them, and HQ is under its hand size (4.3.6); otherwise a credit. A card it can use is a card in HQ with a
- * candidate in lines 1 to 6 that is not in the behind group: one whose only moves are
+ * candidate in sections 1 to 6 that is not in the behind group: one whose only moves are
  * a build (8) or an open agenda (9) does not count. Counts only.
  */
 function drawFirst(state: GameState, out: Candidate[]): boolean {
   const hq = new Set(state.corp.hq.map(c => c.instanceId));
-  const usable = new Set(out.filter(c => c.line <= 6 && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
+  const usable = new Set(out.filter(c => c.section <= 6 && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
   return state.corp.hq.length < state.corp.handSizeLimit && usable < state.corp.clicks - 1;
 }

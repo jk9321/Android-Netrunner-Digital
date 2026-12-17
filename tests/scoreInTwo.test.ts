@@ -122,15 +122,15 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     expect(kept.held).toBe(first.held);
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
-    // At place (B2, plan.corpDebts.placementRules, an L-48 debt since U-M's fail split): the veto makes it a credit, so the
-    // third ice is not offered; off (U-M commit 2's deletion), the install is offered as picked
+    // At place (B2, Q5's veto): the veto makes it a credit, so the third ice is not offered; since the corp gameplan A0
+    // split B2 reads no switch, so plan.corpDebts.placementRules off (B0/B4 only) leaves it vetoed
     const card = s.corp.hq.find(x => x.instanceId === fly)!;
     expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, true)).action.type).toBe('GAIN_CREDIT');
     expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
     const planWas = tuning.plan;
     try {
       applyPlanOff('corpDebts.placementRules');
-      expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) })).length).toBe(1);
+      expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
     } finally {
       tuning.plan = planWas;
     }
