@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, cardDef } from '../src/core';
 import { breakerTypeWorth, iceTypeOdds } from '../src/ai/iceValues';
+import { runnerRigValue } from '../src/ai/evaluate';
+import { breakerScript } from '../src/core/engine/ice';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { ALL_CARDS } from '../src/core/cards';
 import { serverValue } from '../src/ai/runs';
 import { agentDecision, asSide, P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
@@ -58,7 +62,7 @@ describe('R-376 D: a breaker type is worth at least the centrals it alone keeps 
     expect(agentDecision('corp', () => asSide('runner', () => breakerTypeWorth(s, 'barrier')))).toBeCloseTo(asSide('runner', () => breakerTypeWorth(s, 'barrier')), 9);
     expect(agentDecision('corp', () => breakerTypeWorth(s, 'barrier'))).toBeCloseTo(agentDecision('corp', () => generic(s, 'barrier')), 9);
   });
-  it('an AI breaker installed opens nothing by one type (red team M1)', () => {
+  it('an AI breaker installed opens nothing for a type no dedicated breaker breaks (red team M1)', () => {
     const s = board(6);
     s.runner.rig.programs = [];
     const id = installProgramForTest(s, AI_BREAKER);
@@ -84,6 +88,47 @@ describe('R-376 D: a breaker type is worth at least the centrals it alone keeps 
     expect(r2).toBe(r1);
     expect(r3).toBeCloseTo(r1, 9);
     expect(c2).toBeCloseTo(c1, 9);
+  });
+  it('a run made this turn does not lower what the breaker opens: the next run is priced on a fresh turn (red team M2)', () => {
+    const s = board(6);
+    for (const code of [WHITESPACE, WHITESPACE, TITHE, TITHE]) installIceForTest(s, code, 'remote1');
+    const ran = structuredClone(s);
+    ran.runsThisTurn = [{ server: 'hq', successful: true }, { server: 'hq', successful: true }];
+    asSide('runner', () => expect(breakerTypeWorth(ran, 'barrier')).toBeCloseTo(breakerTypeWorth(s, 'barrier'), 9));
+  });
+  /** board(6) with HQ behind a rezzed barrier and a rezzed code gate, and the rig's dedicated breakers for `types`. */
+  function twoTypeHq(types: string[], ai = false): GameState {
+    const s = board(6);
+    installIceForTest(s, WHITESPACE, 'hq');
+    for (const t of types) {
+      const code = ALL_CARDS.map(c => c.code).find(c => {
+        try { return breakerScript(createCardInstance(s, c))?.breaks === t; } catch { return false; }
+      })!;
+      installProgramForTest(s, code);
+    }
+    if (ai) installProgramForTest(s, AI_BREAKER);
+    return s;
+  }
+  it('a central that needs two types is credited once across the rig: each needed type reads half its breach (red team N1)', () => {
+    for (const rig of [['barrier'], ['barrier', 'code gate']]) {
+      const s = twoTypeHq(rig);
+      asSide('runner', () => {
+        const half = Math.max(0, serverValue(s, 'hq')) / 2;
+        expect(breakerTypeWorth(s, 'barrier')).toBeCloseTo(rig.includes('code gate') ? Math.max(generic(s, 'barrier'), half) : generic(s, 'barrier'), 9);
+        expect(breakerTypeWorth(s, 'code gate')).toBeCloseTo(Math.max(generic(s, 'code gate'), half), 9);
+      });
+    }
+  });
+  it('adding an AI breaker never lowers what the dedicated breakers open (red team N2)', () => {
+    const full = twoTypeHq(['barrier', 'code gate']);
+    const withAi = twoTypeHq(['barrier', 'code gate'], true);
+    asSide('runner', () => {
+      for (const t of ['barrier', 'code gate']) expect(breakerTypeWorth(withAi, t)).toBeCloseTo(breakerTypeWorth(full, t), 9);
+      expect(runnerRigValue(withAi)).toBeGreaterThanOrEqual(runnerRigValue(full));
+    });
+    // an AI breaker beside a lone barrier breaker opens HQ's code gate: the barrier takes the whole breach
+    const one = twoTypeHq(['barrier'], true);
+    asSide('runner', () => expect(breakerTypeWorth(one, 'barrier')).toBeCloseTo(Math.max(generic(one, 'barrier'), Math.max(0, serverValue(one, 'hq'))), 9));
   });
   it('HQ already open (no rezzed ice): every type is the long-run stops', () => {
     const s = board(0);
