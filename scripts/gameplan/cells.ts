@@ -1,0 +1,78 @@
+/**
+ * Corp gameplan counts, the big-rig cell (brief "Big-rig cell", Jeff 20:28Z: the hold loop starts once the Runner has a big
+ * rig). A Corp turn is in the cell when the Corp has rezzed central ice and the Runner's installed breakers (rigCoverage, the
+ * Runner's own count of what its rig breaks) cover every subtype on it. Per Corp turn (the turn and the Runner turn after
+ * it): agendas in HQ at the start, a locked window at the start (an agenda in HQ and an iced empty remote whose break-in,
+ * every ice read as rezzed with the Runner at 4 clicks, exceeds the Runner's credits + 3: window-count-1216's definition),
+ * agendas installed and scored, the Runner's credits at each score, steals by server, agendas discarded from HQ.
+ * Read by fork.ts and why-hold.ts; cells.py splits their JSON by the cell.
+ */
+import type { CardInstance, GameAction, GameState } from '../../src/core';
+import { cardDef } from '../../src/core';
+import { iceSubtypes } from '../../src/core/engine/ice';
+import { rigCoverage } from '../../src/ai/evaluate';
+import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
+
+const CENTRAL = ['hq', 'rd', 'archives'] as const;
+const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 'agenda';
+
+/** The Runner's installed breakers cover every subtype of the Corp's rezzed central ice (and there is some). */
+export function bigRig(s: GameState): boolean {
+  const ice = CENTRAL.flatMap(id => s.corp.servers[id]?.ice ?? []).filter(c => c.isRezzed);
+  if (!ice.length) return false;
+  const { covered, anyBreakers } = rigCoverage(s.runner.rig.programs, s.runner.grip);
+  return ice.every(c => iceSubtypes(c, s).every(t => covered.has(t) || anyBreakers > 0));
+}
+
+/** Credits the Runner needs on its next turn to get through every ice on the server, all read as rezzed; Infinity if it can't. */
+export function breakIn(state: GameState, serverId: string): number {
+  const sv = state.corp.servers[serverId];
+  if (!sv) return Infinity;
+  const s: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } };
+  let sum = 0;
+  for (const ice of sv.ice) {
+    let n: number;
+    try { n = iceCreditNeed(s, asRezzed(s, ice)); } catch { n = Infinity; }
+    if (!Number.isFinite(n)) return Infinity;
+    sum += n;
+  }
+  return sum;
+}
+
+/** A locked window: an agenda in HQ and an iced remote with an empty root the Runner can't afford to break into. */
+export const lockedWindow = (s: GameState): boolean =>
+  s.corp.hq.some(isAgenda) && Object.values(s.corp.servers).some(v => v.isRemote && v.ice.length > 0 && v.root.length === 0 && breakIn(s, v.id) > s.runner.credits + 3);
+
+export interface TurnCell { t: number; big: boolean; hqAg: number; win: boolean; inst: number; scored: number; rcAtScore: number[]; stolen: Record<string, number>; disc: number }
+
+/** Per Corp turn tally; call `step(before, after, action)` around every game step. */
+export class CellTrack {
+  turns: TurnCell[] = [];
+  private cur: TurnCell | null = null;
+  private lastTurn = -1;
+  step(s: GameState, a: GameState, act: GameAction | null | undefined): void {
+    if (s.activePlayer === 'corp' && s.phase === 'corp_turn' && s.turnNumber !== this.lastTurn) {
+      this.lastTurn = s.turnNumber;
+      this.cur = { t: s.turnNumber, big: bigRig(s), hqAg: s.corp.hq.filter(isAgenda).length, win: lockedWindow(s), inst: 0, scored: 0, rcAtScore: [], stolen: {}, disc: 0 };
+      this.turns.push(this.cur);
+    }
+    const c = this.cur;
+    if (!c) return;
+    const rootAgendas = (x: GameState) => Object.values(x.corp.servers).flatMap(v => v.root).filter(isAgenda).length;
+    if (act?.type === 'INSTALL_CARD' && rootAgendas(a) > rootAgendas(s)) c.inst++;
+    const scored = a.corp.scoreArea.filter(isAgenda).length - s.corp.scoreArea.filter(isAgenda).length;
+    if (scored > 0) { c.scored += scored; c.rcAtScore.push(s.runner.credits); }
+    const stolen = a.runner.scoreArea.length - s.runner.scoreArea.length;
+    if (stolen > 0) {
+      const run = s.activeRun?.server;
+      const k = run ? ((CENTRAL as readonly string[]).includes(run) ? run : 'remote') : 'other';
+      c.stolen[k] = (c.stolen[k] ?? 0) + stolen;
+    }
+    const arch = new Set([...a.corp.archives.faceDown, ...a.corp.archives.faceUp].map((x: CardInstance) => x.instanceId));
+    c.disc += s.corp.hq.filter(x => isAgenda(x) && arch.has(x.instanceId) && !a.corp.hq.some(y => y.instanceId === x.instanceId)).length;
+  }
+  /** The game's cell record: the first big-rig Corp turn (null if never) and every turn's tally. */
+  summary(): { bigFrom: number | null; cells: TurnCell[] } {
+    return { bigFrom: this.turns.find(x => x.big)?.t ?? null, cells: this.turns };
+  }
+}
