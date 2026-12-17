@@ -6682,10 +6682,8 @@
         "kind": "effect_cards",
         "cardInstanceIds": [
           "inst-62",
-          "inst-57",
           "inst-58",
-          "inst-92",
-          "inst-91"
+          "inst-92"
         ]
       }
     },
