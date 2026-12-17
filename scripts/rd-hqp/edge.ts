@@ -2,6 +2,11 @@
    saved games as Runner; beta and label Runners v the beta Corp on those decks, seed + 7919*k), one JSON line a game:
    Runner points by source, Corp scores with turns, runs by server, runs into a remote holding an agenda or an advanced
    card, remote agendas stolen, Runner credits and grip at each Runner turn start, length, winner and win reason.
+   R-378 adds: the Runner's board at each Runner turn start (programs, breakers, types covered v the rezzed ice the Corp
+   shows, economy cards by text), and the Corp's scoring windows at each Corp turn start (window-count-1216's definition:
+   turn >= 3, an agenda in HQ, a remote with ice and an empty root whose break-in (sum of iceCreditNeed on the ice read as
+   rezzed, Runner at 4 clicks) is out of reach or above the Runner's credits + 3; used = the Corp installs a remote agenda
+   or scores that turn), remote agenda installs, advances.
    Args: human <out.jsonl> | ai <beta|label> <file> <k> <out.jsonl>; SHARD=<k>/<n> as count.ts. */
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,10 +16,36 @@ import { createAgent, GameRunner } from '../../src/ai';
 import '../../src/ai';
 import { aiCacheClears } from '../cache-clears';
 import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
+import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
 const args = process.argv.slice(2).filter(a => a !== '--');
 const dir = 'tests/fixtures/human-games';
 const isAgenda = (c: CardInstance) => getCardDefinition(c.cardCode)?.type_code === 'agenda';
 const cls = (id: string) => (id.startsWith('remote') ? 'remote' : id);
+const def = (c: CardInstance) => getCardDefinition(c.cardCode);
+const kwOf = (c: CardInstance) => (def(c)?.keywords ?? '').toLowerCase();
+const NEED: Record<string, string> = { barrier: 'fracter', 'code gate': 'decoder', sentry: 'killer' };
+/** Break-in cost of a server next Runner turn (window-count-1216 win.ts breakIn): Infinity if a piece can't be passed. */
+function breakIn(state: GameState, serverId: string): number {
+  const sv = state.corp.servers[serverId];
+  if (!sv) return Infinity;
+  const s: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } } as GameState;
+  let sum = 0;
+  for (const ice of sv.ice) { let n: number; try { n = iceCreditNeed(s, asRezzed(s, ice)); } catch { n = NaN; } if (!Number.isFinite(n)) return Infinity; sum += n; }
+  return sum;
+}
+function breakers(s: GameState): Set<string> {
+  const out = new Set<string>();
+  for (const p of s.runner.rig.programs) { const k = kwOf(p); if (!k.includes('icebreaker')) continue; for (const t of ['fracter', 'decoder', 'killer']) if (k.includes(t)) out.add(t); if (/\bai\b/.test(k)) out.add('ai'); }
+  return out;
+}
+/** Breaker types the rezzed ice on `ids` needs (keywords). */
+function needs(s: GameState, ids: string[]): Set<string> {
+  const need = new Set<string>();
+  for (const id of ids) for (const ice of s.corp.servers[id]?.ice ?? []) { if (!ice.isRezzed) continue; const k = kwOf(ice); for (const [t, b] of Object.entries(NEED)) if (k.includes(t)) need.add(b); }
+  return need;
+}
+const ECON = /\b(gain|take|place|load) \d+ ?(\[credit\]|credits?)|recurring[- ]credit|spend hosted credits/i;
+const isEcon = (c: CardInstance) => ECON.test(def(c)?.stripped_text ?? def(c)?.text ?? '');
 class Track {
   pts: Record<string, number> = {};
   corpScores: [number, number][] = [];
@@ -22,12 +53,36 @@ class Track {
   remoteLive = 0; // runs started on a remote whose root holds an agenda or an advanced card
   remoteLiveAgenda = 0; // ... whose root holds an agenda
   remoteStolen = 0; // agendas stolen on remote runs
-  turns: { turn: number; credits: number; grip: number }[] = [];
+  turns: { turn: number; credits: number; grip: number; programs: number; breakers: number; hardware: number; resources: number; econ: number; types: number; need: number; needCovered: number; centralsOpen: boolean | null }[] = [];
+  corpTurns: { turn: number; hqAg: number; window: boolean; loose: boolean; used: boolean; remoteIce: number; centralIce: number; rezzedShare: number }[] = [];
+  remoteAgendaInstalls = 0;
+  advances = 0;
   private last = -1;
+  private lastCorp = -1;
   before(s: GameState) {
     if (s.activePlayer === 'runner' && !s.activeRun && !activePrompt(s) && s.pendingPrompts.length === 0 && s.runner.clicks > 0 && s.turnNumber !== this.last) {
       this.last = s.turnNumber;
-      this.turns.push({ turn: s.turnNumber, credits: s.runner.credits, grip: s.runner.grip.length });
+      const have = breakers(s);
+      const need = needs(s, Object.keys(s.corp.servers));
+      const cNeed = needs(s, ['hq', 'rd']);
+      const covers = (t: string) => have.has(t) || have.has('ai');
+      const rig = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
+      this.turns.push({ turn: s.turnNumber, credits: s.runner.credits, grip: s.runner.grip.length, programs: s.runner.rig.programs.length,
+        breakers: s.runner.rig.programs.filter(p => kwOf(p).includes('icebreaker')).length, hardware: s.runner.rig.hardware.length, resources: s.runner.rig.resources.length,
+        econ: rig.filter(isEcon).length, types: ['fracter', 'decoder', 'killer'].filter(covers).length, need: need.size, needCovered: [...need].filter(covers).length,
+        centralsOpen: cNeed.size ? [...cNeed].every(covers) : null });
+    }
+    if (s.activePlayer === 'corp' && !s.activeRun && !activePrompt(s) && s.pendingPrompts.length === 0 && s.corp.clicks > 0 && s.turnNumber !== this.lastCorp) {
+      this.lastCorp = s.turnNumber;
+      const hqAg = s.corp.hq.filter(isAgenda).length;
+      const remotes = Object.entries(s.corp.servers).filter(([id]) => id.startsWith('remote'));
+      const empties = remotes.filter(([, sv]) => sv.ice.length > 0 && sv.root.every(c => def(c)?.type_code === 'upgrade')).map(([id]) => breakIn(s, id));
+      const rc = s.runner.credits;
+      const ice = Object.values(s.corp.servers).flatMap(sv => sv.ice);
+      this.corpTurns.push({ turn: s.turnNumber, hqAg, window: s.turnNumber >= 3 && hqAg > 0 && empties.some(c => !Number.isFinite(c) || c > rc + 3),
+        loose: s.turnNumber >= 3 && hqAg > 0 && empties.some(c => !Number.isFinite(c) || c > rc), used: false,
+        remoteIce: remotes.reduce((n, [, sv]) => n + sv.ice.length, 0), centralIce: ['hq', 'rd', 'archives'].reduce((n, id) => n + (s.corp.servers[id]?.ice.length ?? 0), 0),
+        rezzedShare: ice.length ? ice.filter(i => i.isRezzed).length / ice.length : NaN });
     }
   }
   step(b: GameState, s: GameState) {
@@ -49,8 +104,16 @@ class Track {
     }
     const dc = s.corp.score - b.corp.score;
     if (dc > 0) this.corpScores.push([s.turnNumber, dc]);
+    const remAg = (x: GameState) => new Set(Object.entries(x.corp.servers).filter(([id]) => id.startsWith('remote')).flatMap(([, sv]) => sv.root.filter(isAgenda).map(c => c.instanceId)));
+    const before = remAg(b);
+    const fresh = [...remAg(s)].filter(id => !before.has(id)).length;
+    this.remoteAgendaInstalls += fresh;
+    const adv = (x: GameState) => Object.values(x.corp.servers).flatMap(sv => sv.root).reduce((n, c) => n + (c.advancementCounters ?? 0), 0);
+    if (b.activePlayer === 'corp' && adv(s) > adv(b)) this.advances += adv(s) - adv(b);
+    const ct = this.corpTurns.at(-1);
+    if (ct && ct.turn === s.turnNumber && b.activePlayer === 'corp' && (fresh > 0 || dc > 0)) ct.used = true;
   }
-  row() { return { pts: this.pts, corpScores: this.corpScores, runs: this.runs, remoteLive: this.remoteLive, remoteLiveAgenda: this.remoteLiveAgenda, remoteStolen: this.remoteStolen, turnsCurve: this.turns }; }
+  row() { return { pts: this.pts, corpScores: this.corpScores, runs: this.runs, remoteLive: this.remoteLive, remoteLiveAgenda: this.remoteLiveAgenda, remoteStolen: this.remoteStolen, turnsCurve: this.turns, corpTurns: this.corpTurns, remoteAgendaInstalls: this.remoteAgendaInstalls, advances: this.advances }; }
 }
 function playHuman(out: string) {
   for (const file of readdirSync(dir).filter(x => x.endsWith('.json')).sort()) {
