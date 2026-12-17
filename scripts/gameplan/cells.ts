@@ -12,6 +12,8 @@ import { cardDef } from '../../src/core';
 import { iceSubtypes } from '../../src/core/engine/ice';
 import { rigCoverage } from '../../src/ai/evaluate';
 import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
+import { stealOdds } from '../../src/ai/effectValues';
+import { inDecision } from '../../src/ai/handValues';
 
 const CENTRAL = ['hq', 'rd', 'archives'] as const;
 const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 'agenda';
@@ -52,12 +54,17 @@ export interface TurnCell {
   steals: Steal[];
 }
 
+/** An agenda install into a remote: the Corp's own steal odds for the Runner's next turn as it went in, the break-in, the
+ * Runner's credits, its ice (rezzed), and how it ended (stolen or scored, and the turn). */
+export interface Install { t: number; ice: number; rez: number; pred: number; breakIn: number; rc: number; end?: 'stolen' | 'scored'; at?: number }
+
 /** Per Corp turn tally; call `step(before, after, action)` around every game step. */
 export class CellTrack {
   turns: TurnCell[] = [];
   private cur: TurnCell | null = null;
   private lastTurn = -1;
   private placed = new Map<string, number>();
+  installs = new Map<string, Install>();
   step(s: GameState, a: GameState, act: GameAction | null | undefined): void {
     if (s.activePlayer === 'corp' && s.phase === 'corp_turn' && s.turnNumber !== this.lastTurn) {
       this.lastTurn = s.turnNumber;
@@ -71,7 +78,17 @@ export class CellTrack {
     if (!c) return;
     const rootAgendas = (x: GameState) => Object.values(x.corp.servers).flatMap(v => v.root).filter(isAgenda).length;
     if (act?.type === 'INSTALL_CARD' && rootAgendas(a) > rootAgendas(s)) c.inst++;
-    for (const v of Object.values(a.corp.servers)) for (const x of v.root) if (isAgenda(x) && !this.placed.has(x.instanceId)) this.placed.set(x.instanceId, c.t);
+    for (const v of Object.values(a.corp.servers)) for (const x of v.root) if (isAgenda(x) && !this.placed.has(x.instanceId)) {
+      this.placed.set(x.instanceId, c.t);
+      if (!v.isRemote) continue;
+      let pred = NaN;
+      const copy = structuredClone(a); // priced on a copy: the value caches live on the state object
+      try { pred = inDecision(copy, 'corp', () => stealOdds(copy, v.id)); } catch { /* measurement only */ }
+      const b = breakIn(a, v.id);
+      this.installs.set(x.instanceId, { t: c.t, ice: v.ice.length, rez: v.ice.filter(i => i.isRezzed).length, pred: Math.round(pred * 1000) / 1000, breakIn: Number.isFinite(b) ? b : 999, rc: a.runner.credits });
+    }
+    for (const x of a.corp.scoreArea) { const r = this.installs.get(x.instanceId); if (r && !r.end) { r.end = 'scored'; r.at = c.t; } }
+    for (const x of a.runner.scoreArea) { const r = this.installs.get(x.instanceId); if (r && !r.end) { r.end = 'stolen'; r.at = c.t; } }
     const scored = a.corp.scoreArea.filter(isAgenda).length - s.corp.scoreArea.filter(isAgenda).length;
     if (scored > 0) { c.scored += scored; c.rcAtScore.push(s.runner.credits); }
     const stolen = a.runner.scoreArea.length - s.runner.scoreArea.length;
@@ -87,7 +104,7 @@ export class CellTrack {
     c.disc += s.corp.hq.filter(x => isAgenda(x) && arch.has(x.instanceId) && !a.corp.hq.some(y => y.instanceId === x.instanceId)).length;
   }
   /** The game's cell record: the first big-rig Corp turn (null if never) and every turn's tally. */
-  summary(): { bigFrom: number | null; cells: TurnCell[] } {
-    return { bigFrom: this.turns.find(x => x.big)?.t ?? null, cells: this.turns };
+  summary(): { bigFrom: number | null; cells: TurnCell[]; installs: Install[] } {
+    return { bigFrom: this.turns.find(x => x.big)?.t ?? null, cells: this.turns, installs: [...this.installs.values()] };
   }
 }
