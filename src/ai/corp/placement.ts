@@ -8,7 +8,7 @@ import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
 import { entriesUpTo, serverHold } from './hold';
-import { lineKeep, rezMoney } from './rezMoney';
+import { corpCreditsOnRunnerTurn, lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { freeRezTargets } from '../freeRez';
 import { rezzableAside } from '../runs';
@@ -153,12 +153,14 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
 
 /**
  * Whether the Corp can install `card` (ice) behind `install` ice already there (1 credit each, rule 8.5.11a) and still rez
- * it within keep: the one paid test (the order's lines and the fallback below). Ice a free rez coming this turn pays
- * for (freeRezTargets, the costliest unrezzed ice per pending free rez; Send a Message, rules 1.16.5c) costs 0 to rez.
+ * it within keep when the Runner next runs (corpCreditsOnRunnerTurn: the clicks left after the install as credits, rule
+ * 6.9.2b: the rez waits for the approach): the one paid test (the order's sections and the fallback below). Ice a free
+ * rez coming this turn pays for (freeRezTargets, the costliest unrezzed ice per pending free rez; Send a Message, rules
+ * 1.16.5c) costs 0 to rez.
  */
 export function icePaidAt(state: GameState, card: CardInstance, install: number, keep: number): boolean {
   const rez = freeRezTargets(state, card).has(card.instanceId) ? 0 : rezCostOf(state, card);
-  return state.corp.credits - install - rez >= keep;
+  return corpCreditsOnRunnerTurn(state, install) - rez >= keep;
 }
 
 /**
@@ -346,7 +348,7 @@ export function scoringShort(state: GameState): ServerLike | null {
   if (!scoring) return null;
   const agendas = state.corp.hq.filter(isAgenda);
   const floor = lineKeep(state, agendas, scoring.id);
-  const end = state.corp.credits + Math.max(0, state.corp.clicks - 1);
+  const end = corpCreditsOnRunnerTurn(state);
   return serverHold(state, scoring.id, { when: 'runnerTurn', corpCredits: end - floor }).holds ? null : scoring;
 }
 

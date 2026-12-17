@@ -177,6 +177,16 @@ export function lineFloor(state: GameState, agendaId: string, quiet = false): nu
   return keep;
 }
 
+/**
+ * Owner (registry row "Corp credits on the Runner's next turn"): the credits the Corp holds when the Runner next runs, its
+ * credits now plus one for each click left after this one (a click for a credit, rule 5.2.6a), less `cost`, what the move
+ * judged pays now. No income: the Corp's turn-start money (5.6.1) comes after the Runner's turn. Read by the paid test
+ * (placement.ts icePaidAt) and scoringShort.
+ */
+export function corpCreditsOnRunnerTurn(state: GameState, cost = 0): number {
+  return state.corp.credits + Math.max(0, state.corp.clicks - 1) - cost;
+}
+
 /** lineFloor's keep against the byServer sum (scripts/stage-c/floor-log.ts). */
 export const floorLog = { on: false, checked: 0, differ: [] as { keep: number; sum: number }[] };
 
