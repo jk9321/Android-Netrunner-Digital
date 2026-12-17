@@ -84,6 +84,18 @@ const capped = (agent: Agent, deadline: number, seen: { last: Seen }): Agent =>
           };
         },
       });
+// Reactive-Corp count (12-17): each side's summed AI call time per game (every agent method, prompts included)
+const timed = (agent: Agent, ms: { corp: number; runner: number }, side: 'corp' | 'runner'): Agent =>
+  new Proxy(agent, {
+    get(target, prop) {
+      const v = Reflect.get(target, prop, target) as unknown;
+      if (typeof v !== 'function') return v;
+      return (...args: unknown[]) => {
+        const t0 = performance.now();
+        try { return (v as (...a: unknown[]) => unknown).apply(target, args); } finally { ms[side] += performance.now() - t0; }
+      };
+    },
+  });
 // R-115: FREEZE=1 freezes every board the AI is asked on, so a write to one throws (a crashed deal, its error named as the
 // freeze). Off by default: step 0 measured +17-21% of AI time (run 46151346616), over the brief's 15% bar
 askedFreeze.on = process.env.FREEZE === '1';
@@ -161,14 +173,15 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const start = createInitialGameState(deckGameSetup(seed, c, r));
     const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
     const deadline = started + gameCap * 1000;
-    const agents = { corp: capped(agent('corp'), deadline, seen), runner: capped(agent('runner'), deadline, seen) };
+    const ms = { corp: 0, runner: 0 };
+    const agents = { corp: timed(capped(agent('corp'), deadline, seen), ms, 'corp'), runner: timed(capped(agent('runner'), deadline, seen), ms, 'runner') };
     // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
     if (measuring) startMeasure(agents);
     const before = { ...plannerSink.planner };
     const record0 = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
     // Teacher net P2: the planner's tallies this game (capped decisions, the net's asks and moved picks)
-    const planner = Object.fromEntries(['decisions', 'capped', 'teacherNetAsked', 'teacherNetMoved'].map(k => [k, plannerSink.planner[k as keyof typeof before] - before[k as keyof typeof before]]));
-    const record = { ...record0, planner } as GameRecord;
+    const planner = Object.fromEntries(['decisions', 'capped'].map(k => [k, plannerSink.planner[k as keyof typeof before] - before[k as keyof typeof before]]));
+    const record = { ...record0, planner: { ...planner, corpMs: Math.round(ms.corp), runnerMs: Math.round(ms.runner) } } as GameRecord;
     // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix
     // ORACLE_ICE: every game names the setup; one whose R&D held no ice played without it (counted in the summary)
     // secs: the deal's wall seconds (learned round 1 part 1: training-mode time against play, per deal)

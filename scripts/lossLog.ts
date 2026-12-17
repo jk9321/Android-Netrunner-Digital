@@ -8,7 +8,7 @@ import { GameState } from '../src/core';
 import { cardDef } from '../src/core/cards';
 import { rezCost } from '../src/core/engine/cardEffects';
 import { CardInstance } from '../src/core';
-import { iceCost, isTrap } from '../src/ai/runs';
+import { iceCost, isTrap, iceCreditNeed, asRezzed } from '../src/ai/runs';
 import { CARD_PROFILES } from '../src/ai/cardProfiles';
 import { cardSynergy } from '../src/ai/synergyTags';
 import { counters } from '../src/core/engine/cardEffects';
@@ -124,6 +124,8 @@ export interface GameRecord {
   /** Teacher net P2 (red team M2): agendas in HQ summed over the Corp's turn starts, and Runner runs on HQ */
   hqAgendaTurns?: number;
   hqRuns?: number;
+  /** Reactive-Corp count (12-17, window-count-1216 definitions): see playLogged's turn-start block */
+  win?: { windows: number; hqAgStarts: number; iceRemote: number; iceCentral: number; iceRezzed: number; iceTurns: number; rcSum: number; rcN: number };
   /** Teacher net P2: Corp agendas in its score area at the end (corpScore holds their points) */
   corpAgendasScored?: number;
   /** Averages over the Corp's turns: remotes, remotes with ice, ice in remotes, ice on the best-iced remote, ice on HQ and R&D */
@@ -330,6 +332,7 @@ export function playLogged(
   let idleAgendaTurns = 0;
   let hqAgendaTurns = 0;
   let hqRuns = 0;
+  const win = { windows: 0, hqAgStarts: 0, iceRemote: 0, iceCentral: 0, iceRezzed: 0, iceTurns: 0, rcSum: 0, rcN: 0 };
   const board = { remotes: 0, icedRemotes: 0, remoteIce: 0, maxRemoteIce: 0, hqIce: 0, rdIce: 0 };
   let corpTurns = 0;
   let lastTurn = -1;
@@ -433,6 +436,23 @@ export function playLogged(
       const remoteAgenda = Object.entries(before.corp.servers).some(([id, s]) => id.startsWith('remote') && s.root.some(isAgenda));
       if (!remoteAgenda && before.corp.hq.some(isAgenda)) idleAgendaTurns++;
       hqAgendaTurns += before.corp.hq.filter(isAgenda).length;
+      // Reactive-Corp count: a locked window = turn >= 3, an agenda in HQ and an iced remote with nothing but upgrades in
+      // its root that the Runner can't get through next turn even after clicking for 3 (breakIn > credits + 3 or no breaker)
+      const t = before.turnNumber;
+      if (t >= 3 && before.corp.hq.some(isAgenda)) {
+        win.hqAgStarts++;
+        const rc = before.runner.credits;
+        const locked = Object.entries(before.corp.servers).some(([id, sv]) => id.startsWith('remote') && sv.ice.length > 0 && sv.root.every(c => cardDef(c)?.type_code === 'upgrade') && breakIn(before, id) > rc + 3);
+        if (locked) win.windows++;
+      }
+      if (t >= 4 && t <= 14) {
+        win.iceTurns++;
+        for (const [id, sv] of Object.entries(before.corp.servers)) {
+          if (id.startsWith('remote')) win.iceRemote += sv.ice.length; else win.iceCentral += sv.ice.length;
+          win.iceRezzed += sv.ice.filter(i => i.isRezzed).length;
+        }
+      }
+      if (t >= 6 && t <= 14) { win.rcSum += before.runner.credits; win.rcN++; }
       const remotes = Object.values(before.corp.servers).filter(s => s.isRemote);
       corpTurns++;
       board.remotes += remotes.length;
@@ -665,6 +685,7 @@ export function playLogged(
     idleAgendaTurns,
     hqAgendaTurns,
     hqRuns,
+    win,
     corpAgendasScored: s.corp.scoreArea.filter(isAgenda).length,
     board: Object.fromEntries(Object.entries(board).map(([k, v]) => [k, v / Math.max(corpTurns, 1)])) as GameRecord['board'],
     runs,
@@ -684,4 +705,19 @@ export function playLogged(
     opening: openingTracker?.done(s),
     ...(search ? { search } : {}),
   };
+}
+
+/** Reactive-Corp count: credits the Runner needs next turn to get through every ice on the server, all read as rezzed (Infinity if it can't; window-count-1216 win.ts). */
+function breakIn(state: GameState, serverId: string): number {
+  const sv = state.corp.servers[serverId];
+  if (!sv) return Infinity;
+  const s: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } };
+  let sum = 0;
+  for (const ice of sv.ice) {
+    let n: number;
+    try { n = iceCreditNeed(s, asRezzed(s, ice)); } catch { n = Infinity; }
+    if (!Number.isFinite(n)) return Infinity;
+    sum += n;
+  }
+  return sum;
 }
