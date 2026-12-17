@@ -56,8 +56,7 @@
      }
     }
    ],
-   "iceCost": 4.5,
-   "corpRez": "rez"
+   "iceCost": 4.5
   }
  },
  "Lobisomem / barrier, no counter": {
@@ -77,8 +76,7 @@
      }
     }
    ],
-   "iceCost": 4.5,
-   "corpRez": "rez"
+   "iceCost": 4.5
   }
  },
  "Lobisomem / code gate, a counter": {

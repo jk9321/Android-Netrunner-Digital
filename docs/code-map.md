@@ -47,6 +47,7 @@ goes in the shared files.
 | A card's own AI worth, prompt answer, synergy tags | its entry in `src/ai/cards/<set>.ts` (never a card code in a shared value file) |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
+| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |

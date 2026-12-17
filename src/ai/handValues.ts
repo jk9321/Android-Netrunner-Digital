@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
-import { breakerScript, isIcebreaker } from '../core/engine/ice';
+import { isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
-import { agendaWorth, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
+import { agendaWorth, breakerTypesNow, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
@@ -87,9 +87,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     return adds - cost - P(K.click);
   }
   if (isIcebreaker(card)) {
-    const breaks = breakerScript(card)?.breaks;
-    const covered = state.runner.rig.programs.some(p => isIcebreaker(p) && breakerScript(p)?.breaks === breaks);
-    let worth = !breaks || breaks === 'any' ? P(K.anyBreaker) + P(K.anyBreakerExtra) : covered ? 1 : breakerTypeWorth(state, breaks);
+    // Each subtype it breaks now that no installed breaker does (breakerTypesNow); 1 when the rig already breaks them all
+    const types = breakerTypesNow(state, card);
+    const covered = new Set(state.runner.rig.programs.filter(isIcebreaker).flatMap(p => { const t = breakerTypesNow(state, p); return t && t !== 'any' ? t : []; }));
+    const open = types && types !== 'any' ? types.filter(t => !covered.has(t)) : [];
+    let worth = !types || types === 'any' ? P(K.anyBreaker) + P(K.anyBreakerExtra) : open.length ? open.reduce((n, t) => n + breakerTypeWorth(state, t), 0) : 1;
     if (isOneUse(card)) worth /= P(K.oneUseDivisor); // Mayfly: one run, then trashed
     return worth - cost - P(K.click);
   }
