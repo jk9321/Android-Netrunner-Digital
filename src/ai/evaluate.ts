@@ -166,6 +166,17 @@ export function corpCardValue(card: CardInstance, state?: GameState, viewer: Sid
   return logValue('boardCard', 'corpCardValue', state, guardLoop(state, `corp card ${cardDef(card).title} ${card.instanceId}${left ? ' left' : ''}`, flat, () => corpCardWorth(card, state, viewer, left)), card, viewer, left);
 }
 
+/**
+ * What an agenda installed in a remote root gives up: the root's assets, each at its price on this board in the Corp's
+ * view (corpCardValue: a spent card's remainder, a rezzed load asset's credits left, an unrezzed profiled one's payouts
+ * less its rez), trashed by the install (rule 8.5.6a), so the order's key, the held agenda's hand price and the leaf price
+ * an overwrite alike. Upgrades stay (8.5.6a trashes only an agenda or asset). Inside the deck's average card (pricing
+ * `averaging`: a draw's worth, which a spent asset's own price reads through hiddenCardOdds) the listed keep, as a
+ * conditional operation's plan is left out there (handValues.ts playedWorth): the board price would loop.
+ */
+export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): number =>
+  root.reduce((n, c) => n + (cardDef(c).type_code === 'asset' ? Math.max(0, pricing().averaging ? corpKeepValue(c.cardCode) : corpCardValue(c, state, 'corp')) : 0), 0);
+
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)

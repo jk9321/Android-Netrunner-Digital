@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
 import { breakerScript, isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
-import { corpKeepValue, rootAssetKeep, runnerCardValue } from './cardValues';
+import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
-import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
+import { agendaWorth, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
@@ -56,7 +56,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       // (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it.
       const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];
       const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
-      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root);
+      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root, state);
       const requirement = advancementRequirement(state, card);
       const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true) - trashed(s)));
       return best - P(K.click);
