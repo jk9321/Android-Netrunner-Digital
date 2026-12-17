@@ -526,6 +526,10 @@ export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): Ga
 
 
 /** The end of the turn: hand by what each card will do later, clicks as the model prices them. */
+/** R-382 count branch only (measurement): `fn` in a line leaf's frame (lineLeaf + leafValue's pricing). */
+export const inLeafFrame = <T>(state: GameState, side: SideCode, seen: readonly string[] | undefined, fn: () => T): T =>
+  withKnownCards(side, inHand(state, side, seen ?? []), () => withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, fn));
+
 function leafValue(state: GameState, side: SideCode): number {
   return withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, () => evaluate(state, side));
 }
@@ -785,6 +789,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     if (supportAt >= 0 && outOfPick.has(supportAt) && best && scored[supportAt].value > best.value) tally('planner', 'supportOutOfPick');
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
+      d.onLines?.(side, root, scored.map(x => ({ action: x.action, value: x.value, end: x.ends.state, seen: x.ends.seen, bonus: x.ends.bonus })), best?.action ?? null);
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
     });
     // The decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
