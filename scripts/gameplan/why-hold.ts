@@ -7,7 +7,12 @@
  * them (the end board's leaf alone), so the gap splits into the end board's part and the imagined Runner's part. When
  * no such install was a candidate: whether the order had it (section, place) or not. One JSON line a turn ("hold") and
  * one a game ("game"). Measurement only: play is unchanged (the extra playouts run after the decision on a copy).
+ * Each held turn also lists the assets in the iced remotes' roots (the ones an agenda install would trash, 8.5.6a): the
+ * card, rezzed, its counters, profiled and unique, its price on that board (corpCardValue) and its listed keep, the copies
+ * in HQ and left in R&D, and the turn it went in against the turn the first agenda now in HQ arrived.
  *   SHARD=0/2 npx vite-node scripts/gameplan/why-hold.ts   (GAME, ATS, SEEDS as fork.ts)
+ *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 ...    (whole games from the deal list: [seed, corp deck, runner deck];
+ *   on CI: args deals=scripts/gameplan/g3-deals.json; the list is beta f377b99b's g3 base, run 50063763509)
  */
 import { readFileSync } from 'node:fs';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, getLegalActions } from '../../src/core';
@@ -22,13 +27,28 @@ import { PlannerAI, corpDecisionView, playout } from '../../src/ai/turnPlanner';
 import { corpCandidates } from '../../src/ai/corp/candidates';
 import { serverHold } from '../../src/ai/corp/hold';
 import { runSuccess, stealOdds } from '../../src/ai/effectValues';
-import { corpBoardValue, hqAgendasExposure, sideStrength } from '../../src/ai/evaluate';
+import { corpBoardValue, corpCardValue, hqAgendasExposure, sideStrength } from '../../src/ai/evaluate';
+import { corpKeepValue } from '../../src/ai/cardValues';
+import { profileOf } from '../../src/ai/cardProfiles';
+import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
+import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
+import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import type { CardInstance } from '../../src/core';
 
 const saved = JSON.parse(readFileSync(process.env.GAME ?? 'tests/fixtures/human-games/report-114.json', 'utf8')) as { config: { seed: number; corpDeck: never; runnerDeck: never }; startStops?: GameState['stops']; moves: GameAction[] };
 const ats = (process.env.ATS ?? '104,162,248').split(',').map(Number);
 const seeds = process.env.SEEDS ? process.env.SEEDS.split(',').map(Number) : Array.from({ length: 20 }, (_, i) => i + 1);
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
-const jobs = ats.flatMap(at => seeds.map(seed => ({ at, seed }))).filter((_, i) => i % shards === shard);
+const dealsPath = process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1];
+const deals = dealsPath ? (JSON.parse(readFileSync(dealsPath, 'utf8')) as [number, string, string][]) : null;
+const jobs: { at: number; seed: number; deal?: [number, string, string] }[] = (deals ? deals.map(d => ({ at: -1, seed: d[0], deal: d })) : ats.flatMap(at => seeds.map(seed => ({ at, seed })))).filter((_, i) => i % shards === shard);
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+const deckNamed = (name: string) => {
+  const d = DECKS.find(x => x.name === name);
+  if (!d) throw new Error('no deck ' + name);
+  return d;
+};
 const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 'agenda';
 const num = (v: number) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
 
@@ -64,12 +84,31 @@ function noReply(s: GameState, a: GameAction) {
   return { value, credits: end?.corp.credits ?? null, hqAgendas: end ? end.corp.hq.filter(isAgenda).length : null, parts };
 }
 
-for (const { at, seed } of jobs) {
-  const s0 = structuredClone(boardAt(at));
-  const rng = createRng(seed * 7919 + at);
-  shuffleInPlace(rng, s0.corp.rd);
-  shuffleInPlace(rng, s0.runner.stack);
-  s0.rng = rng;
+/** One asset in an iced remote's root that an agenda install there would trash (8.5.6a), with what prices it. */
+function assetRow(s: GameState, server: string, c: CardInstance, since: number, firstAgenda: number) {
+  const def = cardDef(c);
+  const copies = (cards: readonly CardInstance[]) => cards.filter(x => x.cardCode === c.cardCode).length;
+  const price = inDecision(s, 'corp', () => withPricing({ frozen: true }, () => corpCardValue(c, s, 'corp')));
+  return {
+    server, title: def.title, rezzed: !!c.rezzed, counters: c.tokens ?? {}, advanced: c.advancementCounters ?? 0,
+    profiled: !!profileOf(c.cardCode), unique: !!def.uniqueness, price: num(price), listed: num(corpKeepValue(c.cardCode)),
+    hqCopies: copies(s.corp.hq), rdCopies: copies(s.corp.rd), installedTurn: since, firstAgendaTurn: firstAgenda, before: since < firstAgenda,
+  };
+}
+
+for (const { at, seed, deal } of jobs) {
+  let s0: GameState;
+  if (deal) s0 = createInitialGameState(deckGameSetup(seed, deckNamed(deal[1]) as never, deckNamed(deal[2]) as never));
+  else {
+    s0 = structuredClone(boardAt(at));
+    const rng = createRng(seed * 7919 + at);
+    shuffleInPlace(rng, s0.corp.rd);
+    shuffleInPlace(rng, s0.runner.stack);
+    s0.rng = rng;
+  }
+  // When each root card went into a remote and each agenda reached HQ (Corp turn numbers), for the blocking-asset columns
+  const rootSince = new Map<string, number>();
+  const hqSince = new Map<string, number>();
   const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   let pending: Record<string, unknown> | null = null;
   let turn = -1, recorded = false, used = false, qualified = 0, holds = 0;
@@ -93,6 +132,8 @@ for (const { at, seed } of jobs) {
         recorded = false;
         used = false;
       }
+      for (const v of Object.values(s.corp.servers)) for (const c of v.root) if (!rootSince.has(c.instanceId)) rootSince.set(c.instanceId, s.turnNumber);
+      for (const c of s.corp.hq) if (isAgenda(c) && !hqSince.has(c.instanceId)) hqSince.set(c.instanceId, s.turnNumber);
       const remotes = new Set(icedRemotes(s).map(v => v.id));
       const ask = !recorded && isMain(s) && remotes.size > 0 && s.corp.hq.some(isAgenda);
       seen = null;
@@ -108,12 +149,14 @@ for (const { at, seed } of jobs) {
       if (used) continue;
       holds++;
       const got = seen as { values: number[]; actions: GameAction[] } | null;
-      const iced = [...remotes].map(id => ({ id, ice: s.corp.servers[id].ice.length, asset: s.corp.servers[id].root.length > 0, holds: inDecision(s, 'corp', () => serverHold(s, id, { when: 'runnerTurn' }).holds) }));
+      const iced = [...remotes].map(id => ({ id, ice: s.corp.servers[id].ice.length, asset: s.corp.servers[id].root.some(c => cardDef(c).type_code === 'asset'), upgrade: s.corp.servers[id].root.some(c => cardDef(c).type_code === 'upgrade'), holds: inDecision(s, 'corp', () => serverHold(s, id, { when: 'runnerTurn' }).holds) }));
       const row: Record<string, unknown> = {
-        kind: 'hold', at, seed, turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, runnerCredits: s.runner.credits,
+        kind: 'hold', at, seed, corp: deal?.[1], runner: deal?.[2], turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, runnerCredits: s.runner.credits,
         hqAgendas: s.corp.hq.filter(isAgenda).length, hqCards: s.corp.hq.length, iced, pick: title(s, pick),
         hqRisk: num(inDecision(s, 'corp', () => runSuccess(s, 'hq'))),
       };
+      const firstAgenda = Math.min(...s.corp.hq.filter(isAgenda).map(c => hqSince.get(c.instanceId) ?? s.turnNumber));
+      row.assets = [...remotes].flatMap(id => s.corp.servers[id].root.filter(c => cardDef(c).type_code === 'asset').map(c => assetRow(s, id, c, rootSince.get(c.instanceId) ?? s.turnNumber, firstAgenda)));
       const pickAt = got ? got.actions.findIndex(x => JSON.stringify(x) === JSON.stringify(pick)) : -1;
       const inst = got ? got.actions.map((x, i) => ({ x, v: got.values[i] })).filter(c => agendaInto(s, c.x, remotes)).sort((p, q) => q.v - p.v)[0] : undefined;
       row.searched = !!got;
@@ -143,5 +186,5 @@ for (const { at, seed } of jobs) {
     flush();
   });
   const s = gr.state;
-  console.log(JSON.stringify({ kind: 'game', at, seed, winner: s.winner, turns: s.turnNumber, qualified, holds, secs: Math.round((Date.now() - t0) / 1000) }));
+  console.log(JSON.stringify({ kind: 'game', at, seed, corp: deal?.[1], runner: deal?.[2], winner: s.winner, turns: s.turnNumber, qualified, holds, secs: Math.round((Date.now() - t0) / 1000) }));
 }
