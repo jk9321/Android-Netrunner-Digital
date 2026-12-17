@@ -123,10 +123,10 @@ export function runnerRigValue(state: GameState): number {
   const rig = state.runner.rig;
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
   const { covered, anyBreakers } = rigCoverage(rig.programs, state.runner.grip);
-  // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount
+  // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount (the centrals a type opens count in full)
   const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
-  let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+  let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? breakerTypeWorth(state, t, odds) : anyBreakers > 0 ? breakerTypeWorth(state, t, odds, aiShare) : 0), 0);
   for (const card of cards) value = addRigCard(state, card, value);
   // Combos in play (Knickknack burning Principia, Baker on stealth credits)
   return value + boardPlansWorth(state, 'runner');

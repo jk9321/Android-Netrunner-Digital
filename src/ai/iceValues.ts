@@ -448,22 +448,23 @@ function countIceShare(state: GameState): Record<string, number> {
  * flat rate did. `odds`: iceTypeOdds(state), passed in by a caller that prices all three types on one board
  * (runnerRigValue).
  * In the Runner's own frames, at least the centrals the type opens now (centralsOpened): the deck's long-run stops and
- * the access it opens are two readings of one worth, so the larger stands and the two are never added.
+ * the access it opens are two readings of one worth, so the larger stands and the two are never added. `stopsShare`: the
+ * share of the stops a type is broken for (runnerRigValue's AI-breaker share); the centrals it opens count in full.
  */
-export function breakerTypeWorth(state: GameState, type: string, odds: Record<string, number> = iceTypeOdds(state)): number {
+export function breakerTypeWorth(state: GameState, type: string, odds: Record<string, number> = iceTypeOdds(state), stopsShare = 1): number {
   const clock = Math.min(1, turnsLeft(state) / P(K.breakerClockTurns));
-  return Math.max(3 * P(K.iceStop) * odds[type] * clock, centralsOpened(state, type));
+  return Math.max(stopsShare * 3 * P(K.iceStop) * odds[type] * clock, centralsOpened(state, type));
 }
 
 /**
- * What breaking `type` opens now: the breach worth (runs.ts serverValue, one run) of each central whose rezzed ice `type`
- * alone keeps shut, its other types broken by the rig (rigCoverage; an installed AI breaker breaks every type the
- * dedicated breakers leave). Read as if `type` were covered, so an installed breaker of it keeps the worth and an
- * install's row is the difference. Each central is credited once across the rig: its breach is shared among the needed
- * types the dedicated breakers break (`type` counted), so a full rig sums to one breach. A type the AI breaker breaks
- * gets no share (its worth stays the stops, at runnerRigValue's AI share), so adding an AI breaker never lowers what the
- * dedicated ones open. Runner frames only, as hqAgendasExposure is the Corp's only: the Runner prices its own access (in
- * a Corp decision's played-out Runner reply too); the Corp's model of the Runner's rig keeps the stops alone.
+ * What breaking `type` opens now: the breach worth (runs.ts serverValue, one run) of each central whose rezzed ice needs
+ * `type`, its other needed types broken by the rig (rigCoverage: a dedicated breaker, or an installed AI breaker, which
+ * breaks every type). Read as if `type` were broken, so an installed breaker keeps the worth and an install's row is the
+ * difference. Each central is credited once across the rig: its breach is shared equally among its needed types, so a
+ * rig that breaks them all sums to one breach, and a dedicated breaker beside an AI breaker that already opens the
+ * central adds only its share's gain over the AI breaker's. Runner frames only, as hqAgendasExposure is the Corp's only:
+ * the Runner prices its own access (in a Corp decision's played-out Runner reply too); the Corp's model of the Runner's
+ * rig keeps the stops alone.
  * Named limits: centrals only (a remote's breach reads the unseen root's odds, remoteAgendaOdds, which the counts found
  * over-priced; Archives is rarely iced); unrezzed ice is not read (the Runner doesn't know its type); one breach, not the
  * runs of the turns left; the credits to break are the walk's question, not this one's.
@@ -473,7 +474,6 @@ function centralsOpened(state: GameState, type: string): number {
   return memo(state, `centralsOpened:${type}`, () =>
     guardLoop(state, `centralsOpened ${type}`, () => 0, () => {
       const { covered, anyBreakers } = rigCoverage(state.runner.rig.programs, state.runner.grip);
-      if (anyBreakers > 0 && !covered.has(type)) return 0;
       // On a fresh turn's board (no runs made yet): the next run the breaker opens, not a same-turn re-run
       const fresh: GameState = state.runsThisTurn?.length ? { ...state, runsThisTurn: [] } : state;
       let worth = 0;
@@ -481,8 +481,7 @@ function centralsOpened(state: GameState, type: string): number {
         const ice = state.corp.servers[id]?.ice.filter(i => i.isRezzed) ?? [];
         const needs = new Set<string>(ice.flatMap(i => iceSubtypes(i, state)).filter(t => (ICE_TYPES as readonly string[]).includes(t)));
         if (!needs.has(type) || (anyBreakers === 0 && [...needs].some(t => t !== type && !covered.has(t)))) continue;
-        const sharers = [...needs].filter(t => t === type || covered.has(t)).length;
-        worth += Math.max(0, serverValue(fresh, id)) / sharers;
+        worth += Math.max(0, serverValue(fresh, id)) / needs.size;
       }
       return worth;
     }),
