@@ -15,6 +15,8 @@ import { installDiagnostics } from '../../src/ai/diagnostics';
 import { inDecision } from '../../tests/helpers/pricing';
 import { runnerDecisionView } from '../../src/ai/turnPlanner';
 import { runLine } from '../../src/ai/runner/runLine';
+import { runClick } from '../../src/ai/runs';
+import { runSpendSurcharge } from '../../src/ai/runner/walkWorth';
 import R0 from '../../src/ai/params/round-0.json';
 import R1 from '../../src/ai/params/round-1.json';
 import { makeTable, PLAY_TABLES } from '../../src/ai/params';
@@ -58,16 +60,26 @@ const lab = (s: GameState, a: Row['action']) => {
   const c = a.cardInstanceId ? s.runner.grip.find(x => x.instanceId === a.cardInstanceId) : undefined;
   return a.type.replace('_CARD', '').replace('PLAY_OPERATION_OR_EVENT', 'PLAY') + (c ? ` ${getCardDefinition(c.cardCode)?.title}` : '');
 };
-const line = (s: GameState) => {
+const lineAt = (s: GameState) => {
   try {
     const c = structuredClone(s);
     return inDecision(c, 'runner', () => {
       const v = arm === 'label' ? c : runnerDecisionView(c);
       const l = inDecision(v, 'runner', () => runLine(v, 'hq'));
       const p = (l.parts ?? {}) as Record<string, number | boolean>;
-      return { kind: l.refused ? 'refused' : ((l.end as { kind?: string } | null)?.kind ?? null), worth: +(l.worth ?? 0).toFixed(3), breach: p.breach ?? null, outside: p.outside ?? null, money: p.money ?? null };
+      // E (R-D 05:55Z): every end part, the click and the start-of-run surcharge, so a cut row can be split by term
+      const parts = Object.fromEntries(Object.entries(p).map(([k, x]) => [k, typeof x === 'number' ? +x.toFixed(3) : x]));
+      const click = inDecision(v, 'runner', () => runClick(v));
+      const surcharge = l.parts ? runSpendSurcharge(l.parts as never) : 0;
+      return { kind: l.refused ? 'refused' : ((l.end as { kind?: string } | null)?.kind ?? null), worth: +(l.worth ?? 0).toFixed(3), breach: p.breach ?? null, outside: p.outside ?? null, money: p.money ?? null, parts, click: +click.toFixed(3), surcharge: +surcharge.toFixed(3) };
     });
   } catch (e) { return { kind: 'error', err: String(e).slice(0, 80) }; }
+};
+const line = (s: GameState) => {
+  const play = lineAt(s);
+  // the same line at round-0 point values and at the whole round-0 Runner table (information only: learned numbers)
+  const at = (t: typeof T_PTS) => withParams({ corp: PLAY_TABLES.corp, runner: t }, () => lineAt(s));
+  return { ...play, r0points: at(T_PTS), r0runner: at(T_R0RUN) };
 };
 const rerank = (b: GameState) => {
   const out: Record<string, unknown> = {};
