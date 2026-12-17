@@ -563,7 +563,7 @@ describe('AI code health (audit guards)', () => {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
-      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
+      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
@@ -598,7 +598,6 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
         'rezModel.ts#throughIce': "the Corp's rez model",
-        'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row, the Corp side's 11.2 answer 4)",
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
         'runs.ts#runBypasses': "bypassesAhead's, read by rezModel.ts runBypassed (the Corp's, U7) and by iceCreditsAhead (accessCredits' purse, R-157)",
         'runs.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
@@ -608,8 +607,6 @@ describe('AI code health (audit guards)', () => {
         'rezModel.ts#atRezzed': "the Corp's rez model",
         'rezModel.ts#modelRezParts': "the Corp's rez model",
         'rezModel.ts#throughIce': "the Corp's rez model",
-        'effectValues.ts#canTank': "runSuccess's pass odds (the debt row)",
-        'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row)",
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",

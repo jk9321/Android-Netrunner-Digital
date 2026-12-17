@@ -23,7 +23,7 @@ import { corpSeenGrip } from './oracle';
  * another card (4.1.7c: its location is its host, so no breach reaches it, 7.4.1a; 1.13.2b: it may be on a Runner card).
  *
  * The viewer is always passed by the reader: a Runner-view reader, and the Corp's models of the Runner
- * (boardNeed, the reply's Runner, the Runner's rig in the Corp's leaf, canTank), pass 'runner'; only the Corp's own card
+ * (boardNeed, the reply's Runner, the Runner's rig in the Corp's leaf, passOdds' steal worth), pass 'runner'; only the Corp's own card
  * formulas and Spin Doctor's `spent` pass 'corp' (tests/u5Pools.test.ts pins the list).
  */
 export interface HiddenPool {

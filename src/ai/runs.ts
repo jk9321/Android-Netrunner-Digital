@@ -3060,7 +3060,7 @@ export function breachAccesses(state: GameState, serverId: string): { accesses: 
  * rezzed ice's tank damage adds up to more than the grip, the tank whose break costs least more per card saved is
  * broken instead (its `noDamage` price). Null when no choice leaves the damage within the grip.
  */
-function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
+export function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
   const prices = new Map(ices.map(ice => [ice.instanceId, icePrice(state, ice)] as const));
   const damageOf = () => ices.reduce((n, ice) => n + (ice.isRezzed ? prices.get(ice.instanceId)!.damage ?? 0 : 0), 0);
   for (let damage = damageOf(); damage > state.runner.grip.length; damage = damageOf()) {
