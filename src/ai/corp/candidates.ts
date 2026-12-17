@@ -31,7 +31,8 @@ import { stake } from './pools';
  *   score         [1] a score (it costs no click, rule 7.1.1)
  *   bareCentral   [4] ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on Archives while Archives
  *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section; and
- *                 ice on HQ or R&D while one run there takes the points that win the Runner the game (stealWins)
+ *                 ice that changes the hold count of HQ or R&D while one run there takes the points that win the Runner
+ *                 the game (stealWins)
  *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or (an install) the Runner's
  *                 chance to steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
  *                 from HQ or after the hand-size discard from Archives (hqAgendaRisk), so the agenda leaves HQ before
@@ -653,8 +654,8 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const gain = now.margin === was.margin ? 0 : now.margin - was.margin;
   const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !paid || bare, keys, card: card.instanceId });
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
-  // point clock) is protected first, bare or not
-  const lethal = (to === 'hq' || to === 'rd') && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
+  // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
+  const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
   if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
