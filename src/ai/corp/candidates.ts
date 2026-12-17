@@ -655,7 +655,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !paid || bare, keys, card: card.instanceId });
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
   // point clock) is protected first, bare or not
-  const lethal = (to === 'hq' || to === 'rd') && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
+  const lethal = false && (to === 'hq' || to === 'rd') && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
   if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root) > 0) file('assetIce', [-rootAssetKeep(root), cost, id]);
