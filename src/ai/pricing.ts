@@ -171,7 +171,14 @@ function playTables(sides: Readonly<Record<SideCode, Table>>): Tables {
   const runner = compositeTable('runner', 'runner', roles);
   return { ...roles, none: ROUND_0_TABLE, read: { corp: { corp, runner: corp }, runner: { corp: runner, runner } } };
 }
-const PLAY = playTables(PLAY_TABLES);
+/** R0 split, R0-play (count-only branch, never merges): the Runner plays round-0 in its own decisions; the Corp's model of the Runner (published) stays shipped. One composite per (frame, root), params.ts compositeTable. */
+function splitTables(active: Readonly<Record<SideCode, Table>>, published: Readonly<Record<SideCode, Table>>): Tables {
+  const roles = { active: { ...active }, published: { ...published } };
+  const at = (frame: SideCode, root: SideCode) => compositeTable(frame, root, roles);
+  return { ...roles, none: ROUND_0_TABLE, read: { corp: { corp: at('corp', 'corp'), runner: at('corp', 'runner') }, runner: { corp: at('runner', 'corp'), runner: at('runner', 'runner') } } };
+}
+const PLAY = splitTables({ corp: PLAY_TABLES.corp, runner: ROUND_0_TABLE }, { ...PLAY_TABLES });
+void playTables;
 /** Read outside every decision in training: a throw (part1-brief.md 2.2: a side-null read has no table to read). */
 export const NO_TABLE: Table = Object.freeze({
   id: 'none',
