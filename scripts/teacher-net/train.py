@@ -36,6 +36,7 @@ ap.add_argument('--boot', type=int, default=300)
 ap.add_argument('--models', default='L,M')
 ap.add_argument('--out', default='')
 ap.add_argument('--export', default='')
+ap.add_argument('--save-oof', default='', help='write the game-fold out-of-fold predictions (dec, line, pred) of the last model to this tsv')
 ap.add_argument('--seed', type=int, default=1)
 ap.add_argument('--deals', default='4+', help="teacher deals the target and the scores read: '4+' (not phase 1's deals 0-3, red team S1) or 'all'")
 ap.add_argument('--rows', default='set', help="'set': train and centre on the 1x pickable set only (the lines play re-ranks); 'all': every replied line, picks still within the set")
@@ -385,7 +386,10 @@ else:
     fold_deck = {d: i % max(1, args.deck_folds) for i, d in enumerate(dperm)}
     fold_game_by_deck = {g: fold_deck[c] for g, c in zip(seed, R.corp.values)}
     for m in args.models.split(','):
-        res = evaluate(cross_fit(m, fold_game, args.folds, f'{m} game folds'), f'{m}: {args.folds} folds by game')
+        oof = cross_fit(m, fold_game, args.folds, f'{m} game folds')
+        if args.save_oof:
+            pd.DataFrame({'dec': R.dec.values, 'line': R.line.values, 'pred': oof}).to_csv(args.save_oof, sep='\t', index=False)
+        res = evaluate(oof, f'{m}: {args.folds} folds by game')
         show(res)
         results.append(res)
         if args.deck_folds:
