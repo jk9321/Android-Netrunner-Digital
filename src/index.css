@@ -1431,6 +1431,23 @@
     0 0 22px rgba(244, 63, 94, 0.6);
   animation: fx-lockdown-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Active run-event counter pop & strip flash (opacity/transform only — RULE-FX-PERF) */
+@keyframes fx-run-event-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.fx-run-event-pop {
+  animation: fx-run-event-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes fx-run-event-flash {
+  0% { opacity: 0.9; transform: scale(0.98); }
+  100% { opacity: 0; transform: scale(1.03); }
+}
+.fx-run-event-flash {
+  animation: fx-run-event-flash 420ms ease-out forwards;
+}
 .fx-click-halo {
   --ring-sx: 1.15;
   --ring-sy: 1.68;
@@ -1744,6 +1761,8 @@
   .fx-lockdown-open,
   .fx-lockdown-lock,
   .fx-lockdown-trigger,
+  .fx-run-event-pop,
+  .fx-run-event-flash,
   .fx-purge-sweep,
   .fx-mulligan-out,
   .fx-mulligan-in,
@@ -1883,6 +1902,8 @@
 :root[data-animations='off'] .fx-lockdown-open,
 :root[data-animations='off'] .fx-lockdown-lock,
 :root[data-animations='off'] .fx-lockdown-trigger,
+:root[data-animations='off'] .fx-run-event-pop,
+:root[data-animations='off'] .fx-run-event-flash,
 :root[data-animations='off'] .fx-purge-sweep,
 :root[data-animations='off'] .fx-mulligan-out,
 :root[data-animations='off'] .fx-mulligan-in,

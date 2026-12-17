@@ -200,10 +200,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     // A card with more than one ability usable here (Arruaceiras Crew) names each one, with its cost
     const shared = !compactLabel && abilityActions.filter(o => o.cardInstanceId === a.cardInstanceId && !breakerIds.has(o.cardInstanceId)).length > 1;
     const cost = [ability.credits ? `${ability.credits} credits` : '', ability.trashSelf ? 'trash' : ''].filter(Boolean).join(', ');
+    const counterSuffix = ability.counters
+      ? ` (${card.tokens[ability.counters.type] ?? 0} left)`
+      : '';
     const text = !compactLabel
       ? shared
-        ? `${cardDef(card).title}: ${ability.label.replace(/\.$/, '')}${cost ? ` (${cost})` : ''}`
-        : cardDef(card).title
+        ? `${cardDef(card).title}: ${ability.label.replace(/\.$/, '')}${cost ? ` (${cost})` : ''}${counterSuffix}`
+        : `${cardDef(card).title}${counterSuffix}`
       : ability.counters && effect
         ? `Spend ${ability.counters.count} ${ability.counters.type}: ${effect} (${card.tokens[ability.counters.type] ?? 0} left)`
         : ability.label.replace(/\.$/, '');

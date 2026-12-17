@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { renderAs } from './seatHelpers';
-import { createCardInstance, executeAction, GameAction } from '../src/core';
+import { createCardInstance, executeAction, GameAction, RunFlag } from '../src/core';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { RunOverlay } from '../src/ui/components/RunOverlay';
+import { activeRunEventReadout } from '../src/ui/liveValues';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce } from './helpers';
 
 const PHAROS = '30063';
@@ -201,4 +203,138 @@ describe('Encounter panel: breaker sorting, wrong-type collapse, and pinned subr
     expect(html).not.toContain('max-h-[46%]');
   });
 });
+
+describe('Active run-event readout & tightened RunOverlay header', () => {
+  const PALISADE = '30072';
+  const RAINDROPS = '33068';
+  const SPREE = '34086';
+  const BAHIA = '34030';
+  const BRAVADO = '26074';
+  const DEPTHS = '33023';
+  const BOTULUS = '30004';
+
+  const makeRun = (eventCode: string | null) => {
+    const s = newGame();
+    installIceForTest(s, PALISADE, 'hq');
+    const started = runIntoFirstIce(s, 'hq');
+    const copy = structuredClone(started);
+    copy.activeRun!.eventCode = eventCode;
+    return copy;
+  };
+
+  it('computes live readouts for Raindrops Cut Stone, Spree, Bahia Bands, Bravado, and Into the Depths', () => {
+    // Plain run & accessOnly -> null
+    expect(activeRunEventReadout(makeRun(null))).toBeNull();
+    const accessOnly = makeRun(RAINDROPS);
+    accessOnly.activeRun!.accessOnly = true;
+    expect(activeRunEventReadout(accessOnly)).toBeNull();
+
+    // Raindrops Cut Stone
+    const sRain = makeRun(RAINDROPS);
+    const rainCard = createCardInstance(sRain, RAINDROPS);
+    sRain.runner.heap.push(rainCard);
+    sRain.activeRun!.runEffects.push({ cardCode: RAINDROPS, instanceId: rainCard.instanceId });
+    expect(activeRunEventReadout(sRain)?.readout).toBe('0 power · +3c on end');
+    sRain.activeRun!.runFlags = { [RunFlag.subroutineResolved]: 2 };
+    const rainOut = activeRunEventReadout(sRain);
+    expect(rainOut?.title).toBe('Raindrops Cut Stone');
+    expect(rainOut?.count).toBe(2);
+    expect(rainOut?.readout).toBe('2 power · draw 2 + 3c');
+    expect(rainOut?.card?.instanceId).toBe(rainCard.instanceId);
+
+    // Spree
+    const sSpree = makeRun(SPREE);
+    const spreeCard = createCardInstance(sSpree, SPREE);
+    spreeCard.tokens.power = 3;
+    sSpree.runner.heap.push(spreeCard);
+    sSpree.activeRun!.runEffects.push({ cardCode: SPREE, instanceId: spreeCard.instanceId });
+    const spreeOut = activeRunEventReadout(sSpree);
+    expect(spreeOut?.title).toBe('Spree');
+    expect(spreeOut?.count).toBe(3);
+    expect(spreeOut?.readout).toBe('3 power left');
+
+    // Bahia Bands: hidden until trash credits are hosted, visible once hosted
+    const sBahia = makeRun(BAHIA);
+    const bahiaCard = createCardInstance(sBahia, BAHIA);
+    sBahia.runner.heap.push(bahiaCard);
+    expect(activeRunEventReadout(sBahia)).toBeNull();
+    bahiaCard.tokens.credit = 4;
+    sBahia.activeRun!.trashCreditHosts = [bahiaCard.instanceId];
+    const bahiaOut = activeRunEventReadout(sBahia);
+    expect(bahiaOut?.title).toBe('Bahia Bands');
+    expect(bahiaOut?.readout).toBe('4c trash only');
+
+    // Bravado
+    const sBrav = makeRun(BRAVADO);
+    const bravCard = createCardInstance(sBrav, BRAVADO);
+    sBrav.runner.heap.push(bravCard);
+    sBrav.activeRun!.runEffects.push({ cardCode: BRAVADO, instanceId: bravCard.instanceId });
+    sBrav.activeRun!.runFlags = { [`bravado-passed:${bravCard.instanceId}`]: 2 };
+    expect(activeRunEventReadout(sBrav)?.readout).toBe('2 passed · +8c');
+
+    // Into the Depths
+    const sDepths = makeRun(DEPTHS);
+    sDepths.activeRun!.icePassed = 2;
+    expect(activeRunEventReadout(sDepths)?.readout).toBe('2/3 modes on success');
+  });
+
+  it('renders inline phase without PHASE: badge and shows active run-event strip in docked, mobile, and floating RunOverlay', () => {
+    const s = makeRun(RAINDROPS);
+    const rainCard = createCardInstance(s, RAINDROPS);
+    s.runner.heap.push(rainCard);
+    s.activeRun!.runEffects.push({ cardCode: RAINDROPS, instanceId: rainCard.instanceId });
+    s.activeRun!.runFlags = { [RunFlag.subroutineResolved]: 3 };
+
+    const commonProps = {
+      onContinueRun: () => {},
+      onJackOut: () => {},
+      runnerControls: true,
+      canPeekCorp: false,
+      onAction: () => {},
+      onInspectCard: () => {},
+    };
+
+    const dockedHtml = renderAs(s, 'runner', seat => (
+      <RunOverlay state={seat.state} {...commonProps} docked />
+    ));
+    expect(dockedHtml).toContain('RUN // HQ');
+    expect(dockedHtml).toContain('data-testid="run-phase-inline"');
+    expect(dockedHtml).not.toContain('PHASE:');
+    expect(dockedHtml).toContain('data-testid="run-event-strip"');
+    expect(dockedHtml).toContain('Raindrops Cut Stone');
+    expect(dockedHtml).toContain('3 power · draw 3 + 3c');
+
+    const mobileHtml = renderAs(s, 'runner', seat => (
+      <RunOverlay state={seat.state} {...commonProps} docked embeddedInSheet />
+    ));
+    expect(mobileHtml).not.toContain('PHASE:');
+    expect(mobileHtml).toContain('data-testid="run-event-strip"');
+    expect(mobileHtml).toContain('3 power · draw 3 + 3c');
+
+    const floatingHtml = renderAs(s, 'runner', seat => (
+      <RunOverlay state={seat.state} {...commonProps} />
+    ));
+    expect(floatingHtml).toContain('data-testid="run-phase-inline"');
+    expect(floatingHtml).not.toContain('PHASE:');
+    expect(floatingHtml).toContain('data-testid="run-event-strip"');
+  });
+
+  it('shows remaining power counter count on Spree ability button in EncounterPanel', () => {
+    const s = makeRun(SPREE);
+    const spreeCard = createCardInstance(s, SPREE);
+    spreeCard.tokens.power = 3;
+    s.runner.heap.push(spreeCard);
+    s.activeRun!.runEffects.push({ cardCode: SPREE, instanceId: spreeCard.instanceId });
+    // Host a trojan (Botulus) on an ice so Spree's ability is legal during the encounter
+    const hqIce = s.corp.servers.hq.ice[0];
+    const botulus = createCardInstance(s, BOTULUS);
+    botulus.hostedOnId = hqIce.instanceId;
+    hqIce.hostedCardIds.push(botulus.instanceId);
+    s.runner.rig.programs.push(botulus);
+
+    const html = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
+    expect(html).toContain('Spree (3 left)');
+  });
+});
+
 

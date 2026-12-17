@@ -92,6 +92,157 @@ export function runCreditPools(state: GameState): { runner?: RunPoolBreakdown; c
   return out;
 }
 
+export interface ActiveRunEventReadout {
+  /** Card code of the active run event. */
+  cardCode: string;
+  /** Display title of the event. */
+  title: string;
+  /** Live CardInstance (in the Runner's Heap) for click-to-inspect. */
+  card: CardInstance | null;
+  /** Numeric counter/tally value used for change animations. */
+  count: number;
+  /** Compact readout pill shown on the right of the slim strip. */
+  readout: string;
+  /** Full explanatory tooltip on hover. */
+  tooltip: string;
+  /** Visual accent tone matching the mechanic. */
+  tone: 'amber' | 'violet' | 'emerald' | 'cyan';
+  /** Leading icon kind (power counter, credit, or ice-passed). */
+  icon: 'power' | 'credit' | 'ice';
+}
+
+const RAINDROPS_CUT_STONE = '33068';
+const SPREE = '34086';
+const BAHIA_BANDS = '34030';
+const BRAVADO = '26074';
+const INTO_THE_DEPTHS = '33023';
+
+function findActiveRunEventCard(state: GameState, code: string): CardInstance | null {
+  const run = state.activeRun;
+  if (!run) return null;
+  const effect = run.runEffects.find(e => e.cardCode === code && e.instanceId);
+  if (effect?.instanceId) {
+    const found = findCardAnywhere(state, effect.instanceId);
+    if (found) return found;
+  }
+  // Fallback to the most recently played copy in the public Runner heap
+  for (let i = state.runner.heap.length - 1; i >= 0; i--) {
+    if (state.runner.heap[i].cardCode === code) return state.runner.heap[i];
+  }
+  return null;
+}
+
+/**
+ * Computes a compact live readout for active Runner run events whose mid-run
+ * counters or tallies would otherwise stay hidden in the Heap (Raindrops Cut
+ * Stone, Spree, Bahia Bands trash credits, Bravado, Into the Depths).
+ * Reads only public RunView / Heap state so it is safe for both seats.
+ */
+export function activeRunEventReadout(state: GameState): ActiveRunEventReadout | null {
+  const run = state.activeRun;
+  if (!run || run.accessOnly) return null;
+
+  const hasEvent = (code: string) =>
+    run.eventCode === code || run.runEffects.some(e => e.cardCode === code);
+
+  if (hasEvent(RAINDROPS_CUT_STONE)) {
+    const card = findActiveRunEventCard(state, RAINDROPS_CUT_STONE);
+    const n = runFlagOf(run, RunFlag.subroutineResolved);
+    return {
+      cardCode: RAINDROPS_CUT_STONE,
+      title: getCardDefinition(RAINDROPS_CUT_STONE).title,
+      card,
+      count: n,
+      readout: n > 0 ? `${n} power · draw ${n} + 3c` : '0 power · +3c on end',
+      tooltip: `Raindrops Cut Stone: ${n} power counter${n === 1 ? '' : 's'} (${n} subroutine${n === 1 ? '' : 's'} resolved this run). Draw ${n} and gain 3 credits when the run ends.`,
+      tone: 'amber',
+      icon: 'power',
+    };
+  }
+
+  if (hasEvent(SPREE)) {
+    const card = findActiveRunEventCard(state, SPREE);
+    const n = card ? counters(card, 'power') : 0;
+    return {
+      cardCode: SPREE,
+      title: getCardDefinition(SPREE).title,
+      card,
+      count: n,
+      readout: `${n} power left`,
+      tooltip: `Spree: ${n} hosted power counter${n === 1 ? '' : 's'} remaining to host an installed trojan on ice protecting this server.`,
+      tone: 'violet',
+      icon: 'power',
+    };
+  }
+
+  // Bahia Bands only needs a strip once the Runner chose its 4 trash-only credits mode
+  for (const hostId of run.trashCreditHosts ?? []) {
+    const card = findCardAnywhere(state, hostId) ?? null;
+    if (!card) continue;
+    const amt = counters(card, 'credit');
+    if (amt <= 0) continue;
+    const title = cardDef(card).title;
+    return {
+      cardCode: card.cardCode,
+      title,
+      card,
+      count: amt,
+      readout: `${amt}c trash only`,
+      tooltip: `${title}: ${amt} hosted credit${amt === 1 ? '' : 's'} usable only to pay trash costs for the remainder of this run.`,
+      tone: 'emerald',
+      icon: 'credit',
+    };
+  }
+  if (hasEvent(BAHIA_BANDS)) {
+    const card = findActiveRunEventCard(state, BAHIA_BANDS);
+    const amt = card ? counters(card, 'credit') : 0;
+    if (amt > 0) {
+      return {
+        cardCode: BAHIA_BANDS,
+        title: getCardDefinition(BAHIA_BANDS).title,
+        card,
+        count: amt,
+        readout: `${amt}c trash only`,
+        tooltip: `Bahia Bands: ${amt} hosted credit${amt === 1 ? '' : 's'} usable only to pay trash costs for the remainder of this run.`,
+        tone: 'emerald',
+        icon: 'credit',
+      };
+    }
+  }
+
+  if (hasEvent(BRAVADO)) {
+    const card = findActiveRunEventCard(state, BRAVADO);
+    const passed = card ? runFlagOf(run, `bravado-passed:${card.instanceId}`) : run.icePassed;
+    return {
+      cardCode: BRAVADO,
+      title: getCardDefinition(BRAVADO).title,
+      card,
+      count: passed,
+      readout: `${passed} passed · +${6 + passed}c`,
+      tooltip: `Bravado: ${passed} piece${passed === 1 ? '' : 's'} of ice passed this run. Gain ${6 + passed} credits when the run ends.`,
+      tone: 'cyan',
+      icon: 'ice',
+    };
+  }
+
+  if (hasEvent(INTO_THE_DEPTHS)) {
+    const card = findActiveRunEventCard(state, INTO_THE_DEPTHS);
+    const modes = Math.min(3, run.icePassed);
+    return {
+      cardCode: INTO_THE_DEPTHS,
+      title: getCardDefinition(INTO_THE_DEPTHS).title,
+      card,
+      count: modes,
+      readout: `${modes}/3 mode${modes === 1 ? '' : 's'} on success`,
+      tooltip: `Into the Depths: ${run.icePassed} piece${run.icePassed === 1 ? '' : 's'} of ice passed this run (${modes} of 3 modes if successful).`,
+      tone: 'cyan',
+      icon: 'ice',
+    };
+  }
+
+  return null;
+}
+
 /**
  * Hypothetical state with this program in the rig, for breakers that count
  * installed icebreakers "including this one" (Echelon, Unity) while in the grip.
