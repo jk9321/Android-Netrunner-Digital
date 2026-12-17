@@ -20,7 +20,7 @@ const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 
 export function bigRig(s: GameState): boolean {
   const ice = CENTRAL.flatMap(id => s.corp.servers[id]?.ice ?? []).filter(c => c.isRezzed);
   if (!ice.length) return false;
-  const { covered, anyBreakers } = rigCoverage(s.runner.rig.programs, s.runner.grip);
+  const { covered, anyBreakers } = rigCoverage(s, s.runner.rig.programs, s.runner.grip);
   return ice.every(c => iceSubtypes(c, s).every(t => covered.has(t) || anyBreakers > 0));
 }
 
@@ -43,23 +43,35 @@ export function breakIn(state: GameState, serverId: string): number {
 export const lockedWindow = (s: GameState): boolean =>
   s.corp.hq.some(isAgenda) && Object.values(s.corp.servers).some(v => v.isRemote && v.ice.length > 0 && v.root.length === 0 && breakIn(s, v.id) > s.runner.credits + 3);
 
-export interface TurnCell { t: number; big: boolean; hqAg: number; win: boolean; inst: number; scored: number; rcAtScore: number[]; stolen: Record<string, number>; disc: number }
+/** A steal: the server kind, its ice and rezzed ice as the run began, and for a remote the Corp turn its agenda went in. */
+export interface Steal { k: string; ice: number; rez: number; since?: number }
+export interface TurnCell {
+  t: number; big: boolean; hqAg: number; win: boolean; inst: number; scored: number; rcAtScore: number[]; stolen: Record<string, number>; disc: number;
+  /** Ice at the Corp turn's start: HQ, R&D, Archives (count and rezzed), iced remotes and the most ice on one remote. */
+  ice: { hq: number; rd: number; arch: number; hqRez: number; rdRez: number; remotes: number; remoteMax: number };
+  steals: Steal[];
+}
 
 /** Per Corp turn tally; call `step(before, after, action)` around every game step. */
 export class CellTrack {
   turns: TurnCell[] = [];
   private cur: TurnCell | null = null;
   private lastTurn = -1;
+  private placed = new Map<string, number>();
   step(s: GameState, a: GameState, act: GameAction | null | undefined): void {
     if (s.activePlayer === 'corp' && s.phase === 'corp_turn' && s.turnNumber !== this.lastTurn) {
       this.lastTurn = s.turnNumber;
-      this.cur = { t: s.turnNumber, big: bigRig(s), hqAg: s.corp.hq.filter(isAgenda).length, win: lockedWindow(s), inst: 0, scored: 0, rcAtScore: [], stolen: {}, disc: 0 };
+      const sv = (id: string) => s.corp.servers[id]?.ice ?? [];
+      const remotes = Object.values(s.corp.servers).filter(v => v.isRemote && v.ice.length > 0);
+      const ice = { hq: sv('hq').length, rd: sv('rd').length, arch: sv('archives').length, hqRez: sv('hq').filter(c => c.isRezzed).length, rdRez: sv('rd').filter(c => c.isRezzed).length, remotes: remotes.length, remoteMax: Math.max(0, ...remotes.map(v => v.ice.length)) };
+      this.cur = { t: s.turnNumber, big: bigRig(s), hqAg: s.corp.hq.filter(isAgenda).length, win: lockedWindow(s), inst: 0, scored: 0, rcAtScore: [], stolen: {}, disc: 0, ice, steals: [] };
       this.turns.push(this.cur);
     }
     const c = this.cur;
     if (!c) return;
     const rootAgendas = (x: GameState) => Object.values(x.corp.servers).flatMap(v => v.root).filter(isAgenda).length;
     if (act?.type === 'INSTALL_CARD' && rootAgendas(a) > rootAgendas(s)) c.inst++;
+    for (const v of Object.values(a.corp.servers)) for (const x of v.root) if (isAgenda(x) && !this.placed.has(x.instanceId)) this.placed.set(x.instanceId, c.t);
     const scored = a.corp.scoreArea.filter(isAgenda).length - s.corp.scoreArea.filter(isAgenda).length;
     if (scored > 0) { c.scored += scored; c.rcAtScore.push(s.runner.credits); }
     const stolen = a.runner.scoreArea.length - s.runner.scoreArea.length;
@@ -67,6 +79,9 @@ export class CellTrack {
       const run = s.activeRun?.server;
       const k = run ? ((CENTRAL as readonly string[]).includes(run) ? run : 'remote') : 'other';
       c.stolen[k] = (c.stolen[k] ?? 0) + stolen;
+      const ice = run ? (s.corp.servers[run]?.ice ?? []) : [];
+      const took = a.runner.scoreArea.filter(x => !s.runner.scoreArea.some(y => y.instanceId === x.instanceId));
+      for (const x of took) c.steals.push({ k, ice: ice.length, rez: ice.filter(i => i.isRezzed).length, since: this.placed.get(x.instanceId) });
     }
     const arch = new Set([...a.corp.archives.faceDown, ...a.corp.archives.faceUp].map((x: CardInstance) => x.instanceId));
     c.disc += s.corp.hq.filter(x => isAgenda(x) && arch.has(x.instanceId) && !a.corp.hq.some(y => y.instanceId === x.instanceId)).length;
