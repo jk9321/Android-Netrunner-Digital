@@ -6,7 +6,7 @@ import { addCounters, counters, drawForEffect, removeCounters } from '../../../e
 import { addBreakerStrength, isIcebreaker } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { choice, choiceQuestion, prompts } from '../../steps';
-import { isSelf, keywords } from './helpers';
+import { isSelf, hasKeyword } from './helpers';
 import { inBreakWindow } from '../../cardHelpers';
 
 // Gourmand: Access -> trash: Trash the non-agenda card you are accessing. If you do, draw 1 card.
@@ -47,7 +47,7 @@ export const risingTide: CardScript = {
     breakCost: () => 1,
     boostCost: 1,
     boostAmount: () => 1,
-    strengthModifier: state => state.runner.heap.filter(c => /fracter/i.test(keywords(c))).length,
+    strengthModifier: state => state.runner.heap.filter(c => hasKeyword(c, 'fracter')).length,
   },
 };
 

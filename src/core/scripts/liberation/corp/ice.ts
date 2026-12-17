@@ -20,7 +20,6 @@ import {
   installable,
   installAmongQuestion,
   isSelf,
-  keywords,
   lycianIs,
   placeAdvancement,
   placeAdvancementQuestion,
@@ -757,7 +756,7 @@ export const hammer: CardScript = {
     subroutines: [
       tagSub(1),
       hammerTrash(['resources', 'hardware'], 'Trash 1 installed resource or piece of hardware.'),
-      hammerTrash(['programs'], 'Trash 1 installed program that is not a decoder, fracter, or killer.', c => !/\b(decoder|fracter|killer)\b/i.test(keywords(c))),
+      hammerTrash(['programs'], 'Trash 1 installed program that is not a decoder, fracter, or killer.', c => !['decoder', 'fracter', 'killer'].some(k => hasKeyword(c, k))),
     ],
   },
   ...hammerFlow.script,

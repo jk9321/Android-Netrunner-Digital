@@ -1,6 +1,6 @@
 import { CardInstance } from '../../../types/card';
-import { isSelf, keywords } from '../../cardHelpers';
+import { isSelf, hasKeyword } from '../../cardHelpers';
 
-export { isSelf, keywords };
+export { isSelf, hasKeyword };
 
 export const onceKey = (card: CardInstance) => `once:${card.instanceId}`;

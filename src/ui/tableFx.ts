@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
-import { cardDef, findCardAnywhere, getCardDefinition, grantedBefore, iceSubroutines, isHidden, newSignals } from '../core';
+import { cardDef, defSubtypes, findCardAnywhere, getCardDefinition, grantedBefore, iceSubroutines, isHidden, newSignals } from '../core';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -868,8 +868,8 @@ export function detectTableFx(
           } else {
             const playSig = signals.find(sg => sg.type === 'play' && sg.side === side);
             if (playSig && playSig.type === 'play') {
-              const kw = getCardDefinition(playSig.cardCode).keywords ?? '';
-              const expectedCost = /\bTriple\b/i.test(kw) ? 3 : /\bDouble\b/i.test(kw) ? 2 : 1;
+              const kw = defSubtypes(getCardDefinition(playSig.cardCode));
+              const expectedCost = kw.includes('triple') ? 3 : kw.includes('double') ? 2 : 1;
               if (lost > expectedCost) effectLost = lost - expectedCost;
             }
           }

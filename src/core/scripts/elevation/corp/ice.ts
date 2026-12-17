@@ -23,7 +23,7 @@ import { CardScript, EffectContext, Subroutine } from '../../types';
 import { getCardScript } from '../../index';
 import { advanceableInstalled, installCorpChoice } from '../../effects';
 import { cards, CardsStep, cardsQuestion, choice, choiceQuestion, Flow, InstallData, NoData, prompts } from '../../steps';
-import { archivesCards, ids, installable, keywords, serverOf, type } from './helpers';
+import { archivesCards, ids, installable, hasKeyword, serverOf, type } from './helpers';
 import { endTheRunSub } from '../../cardHelpers';
 
 const netDamageSub = (amount: number): Subroutine => ({ label: `Do ${amount} net damage.`, resolve: ({ state }) => void dealNetDamage(state, amount) });
@@ -51,7 +51,7 @@ const trashProgramStep = () =>
 // Bumi 1.0 (Sentry - Bioroid - AP - Destroyer): When you rez this ice during a run against
 // this server, you may trash 1 installed trojan program. Lose click: Break 1 subroutine.
 // Subroutine: Trash 1 installed program. Subroutine: Do 1 core damage.
-const trojans = (state: GameState) => state.runner.rig.programs.filter(p => /trojan/i.test(keywords(p)));
+const trojans = (state: GameState) => state.runner.rig.programs.filter(p => hasKeyword(p, 'trojan'));
 
 const bumiFlow = prompts({ trash_program: trashProgramStep() });
 
@@ -139,7 +139,7 @@ const mycowebRezTargets = (state: GameState) =>
 const hasRezHooks = (card: CardInstance) => !!(getScript(card)?.rezBlocker || getScript(card)?.payRez);
 
 const rezzedOfSubtype = (state: GameState, subtype: string, except?: CardInstance) =>
-  installedIce(state).filter(c => c.isRezzed && c !== except && new RegExp(subtype, 'i').test(keywords(c)) && (getScript(c)?.ice?.subroutines.length ?? 0) > 0);
+  installedIce(state).filter(c => c.isRezzed && c !== except && hasKeyword(c, subtype) && (getScript(c)?.ice?.subroutines.length ?? 0) > 0);
 
 const mycowebFlow = prompts({
   install: cards((ctx, a) => {

@@ -32,7 +32,7 @@ helper computes, not only its name. For the AI, the owner of each priced quantit
 | A card's script shape (`CardScript`, `EffectContext`, `Subroutine`) | `types.ts` |
 | Multi-step prompts (`prompts()`, `choice`, `cards`, `cardsQuestion`, `choiceQuestion`) | `steps.ts` |
 | Bigger shared effects: gain credits, install choices (Corp and Runner), sabotage, "unless pays", take from or arrange R&D, psi games, traces, naming a card | `effects.ts` |
-| Small one-liners every set uses: `isSelf`, `type`, `keywords`, `hasKeyword`, `title`, `ids`, `yesNo`, `runSource`, `archivesCards`, `installedCorpCards`, `serverOf`, `inBreakWindow`, `unbrokenIndices`, `brokeAllWith`, `chargeQuestion`, `runnerTurnBegins`, ... | `cardHelpers.ts` |
+| Small one-liners every set uses: `isSelf`, `type`, `hasKeyword` (subtype check on the parsed `keywords` list, `core/cards.ts`), `title`, `ids`, `yesNo`, `runSource`, `archivesCards`, `installedCorpCards`, `serverOf`, `inBreakWindow`, `unbrokenIndices`, `brokeAllWith`, `chargeQuestion`, `runnerTurnBegins`, ... | `cardHelpers.ts` |
 | Helpers one set shares among its own cards | `<set>/corp/helpers.ts`, `<set>/runner/helpers.ts` (these re-export the `cardHelpers.ts` ones their cards import) |
 | Registering a set's cards | `index.ts` and `<set>/index.ts` |
 

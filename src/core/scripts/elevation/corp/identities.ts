@@ -9,7 +9,7 @@ import { addCounters, counters, drawForEffect, flipIdentity, noteRevealed, remov
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
-import { ids, installable, keywords, onceKey, type } from './helpers';
+import { ids, installable, hasKeyword, onceKey, type } from './helpers';
 import { noteArchived } from '../../../engine/helpers';
 
 // LEO Construction: Once per turn -> Trash 1 rezzed bioroid card in the root of or
@@ -17,7 +17,7 @@ import { noteArchived } from '../../../engine/helpers';
 const leoTargets = (state: GameState) => {
   const run = state.activeRun;
   const server = run && !run.accessOnly ? state.corp.servers[run.server] : undefined;
-  return server ? [...server.ice, ...server.root].filter(c => c.isRezzed && /bioroid/i.test(keywords(c))) : [];
+  return server ? [...server.ice, ...server.root].filter(c => c.isRezzed && hasKeyword(c, 'bioroid')) : [];
 };
 
 const leoFlow = prompts({

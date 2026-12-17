@@ -13,7 +13,7 @@ import { CardScript, EffectContext } from '../../types';
 import { getCardScript } from '../../index';
 import { installRunnerHostChoice, installableRunnerCards } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { isSelf, keywords } from './helpers';
+import { isSelf, hasKeyword } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
 // Bling: +1 MU. Whenever you install a card without spending credits, you may host
@@ -154,7 +154,7 @@ export const maglectric: CardScript = {
 // strength. Abilities that increase its strength last for the remainder of the run.
 const gamedragonHostQuestion = (ctx: EffectContext) => {
   const breakers = ctx.state.runner.rig.programs.filter(
-    p => isIcebreaker(p) && !/\bAI\b/.test(keywords(p)) && p.instanceId !== ctx.card.hostedOnId
+    p => isIcebreaker(p) && !hasKeyword(p, 'ai') && p.instanceId !== ctx.card.hostedOnId
   );
   if (breakers.length === 0) return null;
   return choiceQuestion('runner', 'GAMEDRAGON™ Pro: host it on an icebreaker?', [

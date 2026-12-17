@@ -1,6 +1,6 @@
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
-import { cardDef } from '../cards';
+import { cardDef, hasKeyword } from '../cards';
 import { findInstalledCorpCard, removeCard } from '../engine/helpers';
 import { installedRunnerCards } from '../engine/damage';
 import { charge, chargeableCards, installedIce } from '../engine/cardEffects';
@@ -19,10 +19,8 @@ export const isSelf = (ctx: EffectContext, card: CardInstance) => card.instanceI
 
 export const type = (card: CardInstance) => cardDef(card).type_code;
 
-export const keywords = (card: CardInstance) => cardDef(card).keywords ?? '';
-
-/** The card's printed keywords include this word (whole word, any case). */
-export const hasKeyword = (card: CardInstance, word: string) => new RegExp(`\\b${word}\\b`, 'i').test(keywords(card));
+/** The card has this subtype (card data `keywords`, parsed once: core/cards.ts). */
+export { hasKeyword };
 
 export const title = (card: CardInstance) => cardDef(card).title;
 
