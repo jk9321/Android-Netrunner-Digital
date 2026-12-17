@@ -3,7 +3,7 @@ import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
 import { ScoreLine, keepsScore } from '../winNow';
-import { plan, runnerFrame } from '../pricing';
+import { plan } from '../pricing';
 import { note, tally } from '../diagnostics';
 import { withIceInstalled } from '../board';
 import { profileOf } from '../cardProfiles';
@@ -335,14 +335,6 @@ function twoTurn(state: GameState, pick: GameAction | null, held: HeldLine | nul
 }
 
 /**
- * The scoring remote's form in the Corp's own frames: a remote whose root holds an asset counts too (board.ts
- * scoringRemote `assets`, F273), after an open root with as much ice, since the next agenda goes there by trashing the asset
- * (rule 8.5.6a): a remote prepared with a placeholder asset is the scoring remote. The Runner's frames read an asset root
- * as closed, as the frozen Runner does (pricing.ts runnerFrame).
- */
-export const corpAssetRoots = (): boolean => !runnerFrame();
-
-/**
  * The scoring remote when it does not hold by the count (serverHold against the Runner's budget with what the Corp ends
  * the turn on, less lineKeep (rezMoney.ts) for its agendas with the scoring remote itself left out of the pools: its own
  * holding rez is the question asked here, so it is not also kept; AI-SCORING-SHORT-DOUBLE-COUNT); null
@@ -352,7 +344,7 @@ export const corpAssetRoots = (): boolean => !runnerFrame();
  * `scoring` flag, read by the fallback).
  */
 export function scoringShort(state: GameState): ServerLike | null {
-  const scoring = scoringRemote(state, corpAssetRoots());
+  const scoring = scoringRemote(state);
   if (!scoring) return null;
   const agendas = state.corp.hq.filter(isAgenda);
   const floor = lineKeep(state, agendas, scoring.id);
@@ -375,7 +367,7 @@ export function scoringShort(state: GameState): ServerLike | null {
  */
 export function reservedForAgenda(state: GameState): ServerLike | null {
   const agendas = state.corp.hq.filter(isAgenda);
-  const scoring = agendas.length ? scoringRemote(state, corpAssetRoots()) : null;
+  const scoring = agendas.length ? scoringRemote(state) : null;
   if (!scoring) return scoring;
   const floor = lineKeep(state, agendas);
   // The line's money on its next turn with no rez spent and no click on the agenda yet (the most a line could have)
@@ -411,7 +403,7 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
   if (!(p && p.pay > 0 && p.load > rezCost)) return null;
   tally('assetCover', 'asked');
   const target = a.asNewRemote ? null : a.targetServerId ? state.corp.servers[a.targetServerId] : null;
-  const scoring = scoringRemote(state, corpAssetRoots());
+  const scoring = scoringRemote(state);
   if (target && (!target.isRemote || target.ice.length > 0 || target.id === scoring?.id)) return (tally('assetCover', 'iced'), null);
   const income = knownIncome(state);
   const line = (server: string, form: TwoTurnLine['form'], ice?: { id: string; rez: number }): TwoTurnLine => ({ kind: 'asset', agenda: cardDef(asset).title, agendaId: asset.instanceId, server, form, ...(ice ? { iceId: ice.id } : {}), advanceNow: 0, advanceNext: 0, rez: ice?.rez ?? 0 });

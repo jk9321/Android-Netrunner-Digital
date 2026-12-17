@@ -42,12 +42,10 @@ describe('F285 part 2: an HQ upgrade reads HQ at R&D\'s density', () => {
 
   // Moved by the switch cleanup (2026-12-15): with the Corp's plan.rezPlacement.assetRisk gone (played off in the measured
   // base; base with corp:rezPlacement.assetRisk off alone leads line 4 too) the trade passes line 4's credit test and leads
-  // line 4 again. Since the Corp reads an iced asset root as its scoring remote (scoringRemote's assets form in Corp
-  // frames), remote-1 (four ice over Anthill) is the scoring remote kept for the two agendas in HQ (SDS Drone Deployment,
-  // The Basalt Spire), so the asset-over-asset trade there files behind: the agenda, not another asset, overwrites it
-  it('f285-flag-404-n443.json: Spin Doctor over Anthill Excavation Contract files behind (the scoring remote is kept for the agendas)', () => {
+  // line 4 again
+  it('f285-flag-404-n443.json: Spin Doctor over Anthill Excavation Contract leads line 4', () => {
     const s = read('f285-flag-404-n443.json');
     expect(s.corp.servers['remote-1'].root.some(c => cardDef(c).title === 'Anthill Excavation Contract')).toBe(true);
-    expect(corp(() => spinOver(s, order(s)))).toMatchObject({ line: 4, behind: true });
+    expect(corp(() => spinOver(s, order(s)))).toMatchObject({ line: 4, behind: false });
   });
 });
