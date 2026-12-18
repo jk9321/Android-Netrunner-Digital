@@ -243,7 +243,7 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 
 /** Where a playout ended (the reply is sampled from it) and what it added on the way; installedAgenda: its continuation installed an agenda. */
 /** What a playout hands on: its end board, bonus, and (F117 D1, the line frame) the seen arrivals the line holds at its end. */
-type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
+type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[]; /** R-392 count branch only: the line's actions and its run. */ path?: GameAction[]; run?: { server: string; worth: number } };
 /** The line's leaf in the line frame (F117 D1): `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
@@ -324,6 +324,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     // click is given back, the play's other clicks are the board's
     const out = ai.runOutcome(mainBefore, after.activeRun.server, mainCard, after);
     if (out === null) return null;
+    if (ends) ends.run = { server: after.activeRun.server, worth: out.worth };
     bonus += out.worth + runClick(mainBefore);
     return out.after;
   };
@@ -334,6 +335,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
       ran = true;
       const out = ai.runOutcome(state, action.targetServerId);
       if (out === null) return null;
+      if (ends) ends.run = { server: action.targetServerId, worth: out.worth };
       bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both (S8)
       return out.after;
     }
@@ -358,6 +360,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
   const how = arrivalHow(start, side, false);
   const advance = (state: GameState, action: GameAction): GameState | null => {
     const next = step(state, action);
+    if (next && ends) (ends.path ??= []).push(action);
     if (next) seen = inHand(next, side, [...new Set([...seen, ...seenArrivals(state, action, next, side, how)])]) as string[];
     return next;
   };
@@ -526,6 +529,10 @@ export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): Ga
 
 
 /** The end of the turn: hand by what each card will do later, clicks as the model prices them. */
+/** R-382 count branch only (measurement): `fn` in a line leaf's frame (lineLeaf + leafValue's pricing). */
+export const inLeafFrame = <T>(state: GameState, side: SideCode, seen: readonly string[] | undefined, fn: () => T): T =>
+  withKnownCards(side, inHand(state, side, seen ?? []), () => withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, fn));
+
 function leafValue(state: GameState, side: SideCode): number {
   return withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, () => evaluate(state, side));
 }
@@ -785,6 +792,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     if (supportAt >= 0 && outOfPick.has(supportAt) && best && scored[supportAt].value > best.value) tally('planner', 'supportOutOfPick');
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
+      d.onLines?.(side, root, scored.map(x => ({ action: x.action, value: x.value, end: x.ends.state, seen: x.ends.seen, bonus: x.ends.bonus, path: x.ends.path, run: x.ends.run })), best?.action ?? null);
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
     });
     // The decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
