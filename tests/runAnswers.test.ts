@@ -307,9 +307,8 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
 
   // Untangle U-M commit 1 (D4): Lycian's block (the subtypes the Runner has no breaker for, barrier + sentry here) is deleted,
   // so today's answer is the chain's scoredAnswer; the pin keeps the run term's two best answers and that it decides
-  it("a tie goes to today's answer: Lycian alone, a Runner with only a decoder (Buzzsaw): barrier and barrier + sentry keep it out at the same price, and the pick is one of them (review R4)", () => {
-    // The run term's best answers are barrier and barrier + sentry (out, equal one-step boards: the subtypes change no
-    // score); options list barrier first
+  it("Lycian alone, a Runner with only a decoder (Buzzsaw): barrier and barrier + sentry keep it out, barrier + sentry scores above (the Runner's answer coming), and the pick is one of them (review R4)", () => {
+    // The run term's best answers are barrier and barrier + sentry (both out); options list barrier first
     let s = board(st => {
       installIceForTest(st, '34100', 'remote1', false);
       installProgramForTest(st, '30005');
@@ -332,7 +331,9 @@ describe('the run term ahead of the per-card blocks (ruling 8.1)', () => {
     );
     expect(stands).toEqual({ barrier: 'out', 'code gate': 'in', sentry: 'in', 'barrier+code gate': 'in', 'barrier+sentry': 'out', 'code gate+sentry': 'in', all: 'in' });
     clearCaches();
-    expect(scoreOutcome(s, after('barrier'), 'corp', undefined)).toBe(scoreOutcome(s, after('barrier+sentry'), 'corp', undefined));
+    // The Corp's steal odds read the Runner's answer coming (effectValues.ts answerComing): with only a decoder it must
+    // find a fracter for barrier, and a fracter and a killer for barrier + sentry, so barrier + sentry now scores above
+    expect(scoreOutcome(s, after('barrier+sentry'), 'corp', undefined)).toBeGreaterThan(scoreOutcome(s, after('barrier'), 'corp', undefined));
     const decided = runTermStats.decided;
     expect(['barrier', 'barrier+sentry']).toContain(pick(corpMove(s)));
     expect(runTermStats.decided).toBe(decided + 1);
@@ -990,8 +991,18 @@ describe("the run term's correction: a program trash priced by the rig's movemen
         const hosted = swap ? ['30029', '30033'] : ['30021', '30027'];
         rws.hostedCards = hosted.map(code => Object.assign(createCardInstance(s, code), { hostedOnId: rws.instanceId }));
         if (swap) {
-          s.runner.grip = s.runner.grip.map(c => Object.assign(createCardInstance(s, c.cardCode === '30030' ? '30006' : '30030'), {}));
-          s.runner.stack = [...s.runner.stack].reverse();
+          // The grip's cards traded one for one with the stack's (codes that differ first), the stack reversed: the hidden
+          // cards move, the deck list less what is public stays the same (the Corp may know it, RULE-HIDDEN-INFO: its steal
+          // odds read it)
+          const grip = [...s.runner.grip];
+          const stack = [...s.runner.stack];
+          for (let i = 0; i < grip.length; i++) {
+            const k = stack.findIndex(x => x.cardCode !== grip[i].cardCode && !grip.some(g => g.cardCode === x.cardCode));
+            if (k < 0) continue;
+            [grip[i], stack[k]] = [stack[k], grip[i]];
+          }
+          s.runner.grip = grip;
+          s.runner.stack = stack.reverse();
         }
         s.runner.credits = 8;
         s.activeRun = { ...s.activeRun!, server: 'remote-1', icePosition: 1 };
