@@ -459,6 +459,9 @@ export function gameplanGoal(state: GameState): GameplanGoal | null {
  * (core.ts, Q5) and before the money step and the look-ahead; one of `legal` or null. Counted ('goal' tallies): the goal's
  * kind on each counted board asked, and each step played.
  */
+/** PAIR MEASUREMENT (ai-corp-stake-pair-a, never merges): the A-only arm, goalStep's credit steps off. */
+const PAIR_B_OFF = true;
+
 export function goalStep(state: GameState, legal: GameAction[]): GameAction | null {
   if (!isCorpMain(state) || state.corp.clicks <= 0) return null;
   const goal = gameplanGoal(state);
@@ -469,7 +472,7 @@ export function goalStep(state: GameState, legal: GameAction[]): GameAction | nu
     // are kept for credits (5.2.6a), so a click spent elsewhere does not undo the hold it assumed. Not over the hand size (4.3.6)
     const metByClicks = !!goal.scoring && state.corp.hq.length <= state.corp.handSizeLimit
       && !serverHold(state, goal.scoring.id, { when: 'runnerTurn', corpCredits: state.corp.credits - lineKeep(state, state.corp.hq.filter(isAgenda), goal.scoring.id) }).holds;
-    const credit = metByClicks ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
+    const credit = PAIR_B_OFF ? undefined : metByClicks ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
     if (credit) tally('goal', 'metCredit');
     return credit ?? null;
   }
@@ -491,7 +494,7 @@ export function goalStep(state: GameState, legal: GameAction[]): GameAction | nu
     const grow = runnerTurnIncome(state);
     const without = nextTurnCredits(state, state.corp.credits, 0, 0) - lineKeep(state, agendas);
     const byMoney = holdsBy(state, goal.scoring, [], goalHorizon(state, agendas), grow) === 'money' && !holdsBy(state, goal.scoring, [], without, grow);
-    const credit = byMoney ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
+    const credit = PAIR_B_OFF ? undefined : byMoney ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
     if (credit) tally('goal', 'gapCredit');
     return credit ?? null;
   }
