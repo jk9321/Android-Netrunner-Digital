@@ -663,7 +663,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
  * send agendas to Archives (HQ over its limit by more than its other cards, counted on HQ as it is now), the chance a run
  * on Archives gets in (runSuccess): the agenda installed now is one of those. 0 with HQ empty.
  */
-function hqAgendaRisk(state: GameState): number {
+export function hqAgendaRisk(state: GameState): number {
   const hq = state.corp.hq;
   if (!hq.length) return 0;
   const { success, accesses } = hqRunBreach(state);
