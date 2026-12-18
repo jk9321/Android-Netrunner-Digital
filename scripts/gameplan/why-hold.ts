@@ -37,6 +37,10 @@ import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import type { CardInstance } from '../../src/core';
 import { CellTrack, bigRig } from './cells';
+import { applyPlanOff } from '../../src/ai/synergy';
+
+// Leave-one-out arms: PLAN_OFF as ai-script's plan_off input gives it (synergy.ts applyPlanOff; empty = no change)
+applyPlanOff(process.env.PLAN_OFF ?? '');
 
 const saved = JSON.parse(readFileSync(process.env.GAME ?? 'tests/fixtures/human-games/report-114.json', 'utf8')) as { config: { seed: number; corpDeck: never; runnerDeck: never }; startStops?: GameState['stops']; moves: GameAction[] };
 const ats = (process.env.ATS ?? '104,162,248').split(',').map(Number);
