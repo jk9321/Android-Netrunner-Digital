@@ -86,10 +86,12 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // gate the Runner's view (an unknown ice at its own price, the facedown card at its agenda read): Send a Message on
   // remote-1 behind the unrezzed Attini (no end-the-run) reads 0.383 stolen next turn (the Runner prices the unknown ice at
   // 1.5 credits against a 27% agenda read; was 0.045 while Attini read as a wall), so the Corp draws (look-ahead: draw
-  // -5.05, install -5.76) and keeps building money. Recorded as found (Corp coordinator ruling): the Normal Runner did not
-  // run it in the played-out turns either (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
-  it('T2 #12: the Normal Corp draws rather than put Send a Message behind the unrezzed Attini', () => {
+  // -5.05, install -5.76) and keeps building money. Since the gate prices the unknown ice as the Runner's walk does
+  // (runs.ts unknownIcePrice: 1.5 credits and 11.8 damage risk at the 3-card grip) the gate closes (0.038), and with the
+  // Runner's next-turn money read (nextTurnMoney.ts runnerMoney) the Corp installs it: the Normal Runner did not run it in
+  // the played-out turns, Attini unrezzed or rezzed (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
+  it('T2 #12: the Normal Corp puts Send a Message behind the unrezzed Attini', () => {
     const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12)));
-    expect(pick).toMatchObject({ type: 'DRAW_CARD' });
+    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
   }, 240_000);
 });

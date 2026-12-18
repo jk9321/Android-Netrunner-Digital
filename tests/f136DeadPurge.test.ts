@@ -75,8 +75,11 @@ describe('F136: no dead purge', () => {
     const { pick, cands } = decide(s);
     expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
     expect(pick.type).not.toBe('PURGE_VIRUS');
-    // The money step is the order's draw or credit (draw since the gameplan order's money slot)
-    const ok = pick.type === 'GAIN_CREDIT' || pick.type === 'DRAW_CARD' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives'].includes(pick.targetServerId ?? ''));
+    // The money step is the order's draw or credit (draw since the gameplan order's money slot). Since the Corp reads the
+    // Runner's next-turn money (nextTurnMoney.ts runnerMoney) and counts its own clicks on the Runner's turn
+    // (runnerTurnHold), the Kessleroid may go on remote-3 too, the bare remote with Otto Campaign and Manegarm Skunkworks
+    // (recorded as found)
+    const ok = pick.type === 'GAIN_CREDIT' || pick.type === 'DRAW_CARD' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives', 'remote-3'].includes(pick.targetServerId ?? ''));
     expect(ok, JSON.stringify(pick)).toBe(true);
   }, 120000);
 
