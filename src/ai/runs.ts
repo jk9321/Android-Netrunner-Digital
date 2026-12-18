@@ -1763,16 +1763,6 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
 }
 
 /**
- * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (the CHECK view; where the agendas
- * are is the belief, hiddenPool.ts rootAgendaBelief, over the same counts). Read by the Runner's own decisions: serverWorth
- * and corpBoardValue's Runner leaf. An advanced card is one of the
- * cards that can be advanced (advancedShares). An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
- * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
- * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
- * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
- * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
- */
-/**
  * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
  * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
  * serverValue's root loop and the Corp's run gate (effectValues.ts runnerSeenSteal).
@@ -1782,6 +1772,16 @@ export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): numbe
 /** A fresh facedown root card, as the Runner reads a card the Corp would install in an empty root (no counters, unseen). */
 export const FRESH_ROOT: CardInstance = { instanceId: '', cardCode: '', isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
 
+/**
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (the CHECK view; where the agendas
+ * are is the belief, hiddenPool.ts rootAgendaBelief, over the same counts). Read by the Runner's own decisions: serverWorth
+ * and corpBoardValue's Runner leaf. An advanced card is one of the
+ * cards that can be advanced (advancedShares). An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
+ * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
+ * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
+ * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
+ * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
