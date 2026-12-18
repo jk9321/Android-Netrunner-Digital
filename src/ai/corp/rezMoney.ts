@@ -181,7 +181,9 @@ export function lineFloor(state: GameState, agendaId: string, quiet = false): nu
  * Owner (registry row "Corp credits on the Runner's next turn"): the credits the Corp holds when the Runner next runs, its
  * credits now plus one for each click left after this one (a click for a credit, rule 5.2.6a), less `cost`, what the move
  * judged pays now. No income: the Corp's turn-start money (5.6.1) comes after the Runner's turn. Read by the paid test
- * (placement.ts icePaidAt) and scoringShort.
+ * (placement.ts icePaidAt, and through it centralIce), every runner-turn hold count of a move (placement.ts
+ * runnerTurnHold: iceCount, scoringShort, the candidates' ice and agenda lines) and assetCover; reservedForAgenda starts
+ * its next turn (nextTurnCredits) from it.
  */
 export function corpCreditsOnRunnerTurn(state: GameState, cost = 0): number {
   return state.corp.credits + Math.max(0, state.corp.clicks - 1) - cost;

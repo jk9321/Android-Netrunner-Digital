@@ -5,10 +5,9 @@ import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
-import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
-import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, scoringShort } from './placement';
+import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { breachAccesses } from '../runs';
@@ -633,7 +632,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const id = idNum(card.instanceId);
   if (a.asNewRemote || !a.targetServerId) {
     const server = serverOfCard(after, card.instanceId);
-    const hold = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }) : null;
+    const hold = server ? runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after) : null;
     const margin = hold?.margin ?? 0;
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
     // A new remote is the scoring remote's section only while there is none
@@ -690,7 +689,7 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
   const after = afterOf(a);
   if (!after) return;
   const server = serverOfCard(after, card.instanceId);
-  const hold = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }) : null;
+  const hold = server ? runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after) : null;
   const steal = server ? stealOdds(after, server) : 1;
   // The HQ comparison is for an install only: it takes the agenda out of HQ; an advance leaves HQ's agendas where they are
   const safe = !!hold?.holds || (a.type === 'INSTALL_CARD' && steal < hqRisk());

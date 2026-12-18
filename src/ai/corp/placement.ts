@@ -134,6 +134,17 @@ function placeRules(state: GameState, card: CardInstance, from: Install): { acti
 }
 
 /**
+ * The hold count of `server` on the Runner's next turn with the Corp's money then (corpCreditsOnRunnerTurn: credits and
+ * the clicks left after the move judged, less `cost`, what that move pays now). `board`: the board the count walks, the
+ * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts. The one money
+ * read of every runner-turn hold count of a move (iceCount, scoringShort, the candidates' ice and agenda lines), so they
+ * agree on one board.
+ */
+export function runnerTurnHold(state: GameState, server: string, cost = 0, board: GameState = state) {
+  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
+}
+
+/**
  * What an ice install does to the hold count of its server (the hold owner, runner's next turn): whether the count
  * improves (the server comes to hold, or the Runner has fewer entries), the stake there, and whether the server is the
  * scoring remote that does not hold (at stake by purpose). Null for a new remote.
@@ -144,8 +155,8 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
   const server = a.targetServerId;
   const loss = stake(state, server, { leaving: card.instanceId }).loss;
   const scoring = !(loss > 0) && scoringShort(state)?.id === server;
-  const was = serverHold(state, server, { when: 'runnerTurn' });
-  const now = serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits });
+  const was = runnerTurnHold(state, server);
+  const now = runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after);
   // `now` walked no further than was.entries runs: the comparison needs no proof that one run more fails
   const improves = (now.holds && !was.holds) || (!now.holds && entriesUpTo(now, was.entries) < was.entries);
   return { server, loss, scoring, was, now, improves, staked: improves && (loss > 0 || scoring) };
@@ -356,8 +367,7 @@ export function scoringShort(state: GameState): ServerLike | null {
   if (!scoring) return null;
   const agendas = state.corp.hq.filter(isAgenda);
   const floor = lineKeep(state, agendas, scoring.id);
-  const end = corpCreditsOnRunnerTurn(state);
-  return serverHold(state, scoring.id, { when: 'runnerTurn', corpCredits: end - floor }).holds ? null : scoring;
+  return runnerTurnHold(state, scoring.id, floor).holds ? null : scoring;
 }
 
 /**
@@ -379,7 +389,7 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
   if (!scoring) return scoring;
   const floor = lineKeep(state, agendas);
   // The line's money on its next turn with no rez spent and no click on the agenda yet (the most a line could have)
-  const horizon = nextTurnCredits(state, state.corp.credits + Math.max(0, state.corp.clicks - 1), 0, 0) - floor;
+  const horizon = nextTurnCredits(state, corpCreditsOnRunnerTurn(state), 0, 0) - floor;
   if (serverHold(state, scoring.id, { when: 'runnerTurn', corpCredits: horizon }).holds) return scoring;
   for (const ice of uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice'))) {
     const view = withIceInstalled(state, ice, scoring);
@@ -419,10 +429,11 @@ export function assetCover(state: GameState, pick: GameAction): TwoTurnLine | nu
   // scoring remote while an agenda waits in HQ
   const reserved = reservedForAgenda(state);
   const waiting = waitingRemotes(state, reserved)[0];
-  if (waiting && state.corp.credits + (state.corp.clicks - 1) + income >= rezCost) return line(waiting.id, 'install');
+  if (waiting && corpCreditsOnRunnerTurn(state) + income >= rezCost) return line(waiting.id, 'install');
   if (reserved && scoringShort(state)) return (tally('assetCover', 'scoringShort'), null);
   if (state.corp.clicks < 2) return (tally('assetCover', 'clicks'), null);
-  const end = state.corp.credits + (state.corp.clicks - 2);
+  // The ice's install click is a credit not taken (5.2.6a)
+  const end = corpCreditsOnRunnerTurn(state, 1);
   const all = uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice')).map(c => ({ c, rez: rezCostOf(state, c) }));
   if (!all.length) return (tally('assetCover', 'noIce'), null);
   if (end + income < rezCost) return (tally('assetCover', 'rezMoney'), null);
@@ -473,8 +484,9 @@ export function centralIce(state: GameState, pick: GameAction): GameAction | nul
   const card = state.corp.hq.find(c => c.instanceId === a.cardInstanceId);
   if (!card || typeOf(card) !== 'ice') return null;
   if (!a.asNewRemote && !state.corp.servers[a.targetServerId ?? '']?.isRemote) return null;
-  // The Corp can pay the ice's rez and still keep rez money's keep (the money its staked servers' holding rezzes need)
-  if (state.corp.credits - rezCostOf(state, card) < rezMoney(state).keep) return null;
+  // The Corp can pay the ice's rez when the Runner next runs and still keep rez money's keep (the money its staked
+  // servers' holding rezzes need): the one paid test
+  if (!icePaidAt(state, card, 0, rezMoney(state).keep)) return null;
   const bare = (['hq', 'rd'] as const).filter(id => coverOf(state, id) === 0);
   if (!bare.length) return null;
   const stake = centralStake(state, card.instanceId);
