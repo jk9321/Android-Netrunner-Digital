@@ -380,7 +380,7 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
  * The line's money on its next turn with no rez spent and no click on the agenda yet (the most a line could have): what
  * the Corp ends this turn on, its known income and next turn's clicks as credits (5.2.6a), less lineKeep for `agendas`.
  */
-const goalHorizon = (state: GameState, agendas: CardInstance[]) => nextTurnCredits(state, corpCreditsOnRunnerTurn(state), 0, 0) - lineKeep(state, agendas);
+export const goalHorizon = (state: GameState, agendas: CardInstance[]) => nextTurnCredits(state, corpCreditsOnRunnerTurn(state), 0, 0) - lineKeep(state, agendas);
 
 /**
  * The goal walk (reservedForAgenda's, shared with gameplanGoal): does `server` (null: a new remote, withIceInstalled's
@@ -389,7 +389,7 @@ const goalHorizon = (state: GameState, agendas: CardInstance[]) => nextTurnCredi
  * single run's margin must beat them (hold margin = need - budget; 0: the count's own verdict). The money ('money') or
  * the first ice that makes it hold; null when none does.
  */
-function holdsBy(state: GameState, server: ServerLike | null, ices: CardInstance[], horizon: number, grow: number): 'money' | CardInstance | null {
+export function holdsBy(state: GameState, server: ServerLike | null, ices: CardInstance[], horizon: number, grow: number): 'money' | CardInstance | null {
   const held = (board: GameState, id: string, credits: number) => {
     const h = serverHold(board, id, { when: 'runnerTurn', corpCredits: credits });
     return h.holds && (grow <= 0 || h.margin > grow);
