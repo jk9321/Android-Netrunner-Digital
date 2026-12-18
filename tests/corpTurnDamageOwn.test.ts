@@ -60,19 +60,9 @@ describe('game 12 (bug report #44): the damage clock counts only damage the Corp
     const s = corpTurn(2);
     expect(s.corp.servers.hq.ice).toHaveLength(0);
     expect(s.corp.hq.filter(c => cardDef(c).type_code === 'agenda').length).toBeGreaterThanOrEqual(2);
-    // The turn's first click: a free play before it (Spin Doctor's no-click shuffle of Archives into R&D, ahead of Tithe
-    // since the Corp prices the Runner turns its HQ agendas wait) does not count
-    const agent = createAgent('corp', 'normal');
-    let t = s;
-    let pick = agent.chooseAction(t);
-    for (let i = 0; i < 4 && pick.type !== 'INSTALL_CARD' && t.corp.clicks === s.corp.clicks && pick.type !== 'END_TURN'; i++) {
-      t = executeAction(t, pick);
-      if (t.corp.clicks !== s.corp.clicks) break;
-      pick = agent.chooseAction(t);
-    }
-    expect(t.corp.clicks).toBe(s.corp.clicks);
+    const pick = createAgent('corp', 'normal').chooseAction(s);
     expect(pick.type).toBe('INSTALL_CARD');
-    expect(pick.type === 'INSTALL_CARD' && cardDef(findCardAnywhere(t, pick.cardInstanceId)!).title).toBe('Tithe');
+    expect(pick.type === 'INSTALL_CARD' && cardDef(findCardAnywhere(s, pick.cardInstanceId)!).title).toBe('Tithe');
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId).toBe('hq');
   });
 });
