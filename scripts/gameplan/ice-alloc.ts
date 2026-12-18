@@ -2,7 +2,8 @@
  * Which ice goes where. The g3 deals, Normal v Normal, whole games. At each Corp ice install: the server it goes to
  * (hq, rd, archives, the scoring remote, another remote, a new remote), the installed ice's break-in against the
  * Runner's rig now (iceCreditNeed, read as rezzed) and its rez cost, and the same for every other ice in HQ then (the
- * strongest the Corp held back). At each Corp turn start: break-in per server class. One JSON line an install
+ * strongest the Corp held back). At each Corp turn start: break-in per server class, and the whole toll (iceCost: credits
+ * plus damage and tags in credits), since break-in counts only run-ending subroutines. One JSON line an install
  * ("ice"), a turn ("turn"), a game ("game"). Measurement only: play is unchanged.
  *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 npx vite-node scripts/gameplan/ice-alloc.ts
  */
@@ -17,7 +18,7 @@ import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
 import { scoringRemote } from '../../src/ai/board';
-import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
+import { asRezzed, iceCost, iceCreditNeed } from '../../src/ai/runs';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const dealsPath = process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1];
@@ -32,6 +33,8 @@ const deckNamed = (name: string) => {
 const BLOCKED = 99;
 const typeOf = (c: CardInstance) => cardDef(c).type_code;
 const need = (s: GameState, c: CardInstance) => Math.min(BLOCKED, iceCreditNeed(s, asRezzed(s, c)));
+/** The Runner's whole price to get past (runs.ts iceCost: credits plus the harm let through, damage and tags in credits). */
+const toll = (s: GameState, c: CardInstance) => Math.min(BLOCKED, iceCost(s, asRezzed(s, c)));
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string };
 const classOf = (s: GameState, id: string | undefined) => {
   if (!id) return 'new';
@@ -49,13 +52,13 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (s.winner) break;
     if (s.activePlayer === 'corp' && s.turnNumber !== lastTurn && !s.activeRun) {
       lastTurn = s.turnNumber;
-      const per: Record<string, { ice: number; breakIn: number }> = {};
+      const per: Record<string, { ice: number; breakIn: number; toll: number }> = {};
       for (const v of Object.values(s.corp.servers)) {
         if (!v.ice.length) continue;
         const k = classOf(s, v.id);
         const b = Math.min(BLOCKED, v.ice.reduce((t, c) => t + need(s, c), 0));
         if (k === 'remote' && per.remote && per.remote.ice >= v.ice.length) continue;
-        per[k] = { ice: v.ice.length, breakIn: b };
+        per[k] = { ice: v.ice.length, breakIn: b, toll: Math.min(BLOCKED, v.ice.reduce((t, c) => t + toll(s, c), 0)) };
       }
       console.log(JSON.stringify({ kind: 'turn', seed, corp: corpName, turn: s.turnNumber, runnerCredits: s.runner.credits, hqAgendas: s.corp.hq.filter(c => typeOf(c) === 'agenda').length, per }));
     }
