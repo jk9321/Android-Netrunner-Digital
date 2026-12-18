@@ -203,10 +203,10 @@ function opensInstallOnly(board: GameState): boolean {
   return !!next && next.id !== p.id && next.side === 'corp' && next.kind === 'effect_choice' && !!next.source.data?.install && next.source.data.cardId === pick.choice.cardInstanceIds[0] && next.source.instanceId === p.source.instanceId;
 }
 
-/** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
+/** Ice the Corp can install and still rez within keep where the rez is due (rule 8.5.11a: 1 credit per ice already protecting the server; placement.ts icePaidAt). */
 function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
   const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
-  return icePaidAt(state, card, server ? server.ice.length : 0, keep);
+  return icePaidAt(state, card, server ? server.ice.length : 0, keep, server ? server.id : null);
 }
 
 /** The server a just-installed card sits in after `after`. */
