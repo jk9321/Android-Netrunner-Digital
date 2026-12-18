@@ -2,7 +2,10 @@ import { CardInstance, GameState, ServerState, SideCode, advancementRequirement,
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { knownIncome, nextClicks, runnerMoney } from './nextTurnMoney';
+import { knownIncome, nextClicks, nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
+import { breakerScript, iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
+import { runnerInstallCost } from '../core/engine/actions/install';
+import type { IceSubtype } from '../core/scripts/types';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
@@ -13,7 +16,7 @@ import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, si
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
 import { BLOCK, FRESH_ROOT, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
-import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
+import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -198,6 +201,7 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
  * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unrezzed
  * ice at its own unknown-ice icePrice) against the steal worth at its own chance the root holds an agenda (`worth`).
+ * Where its only stops are rezzed ice the rig has no way past, the Runner's answer coming weighs them (answerComing).
  */
 function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0, view?: { ice: CardInstance[]; worth: number }): number {
   let credits = state.runner.credits + income;
@@ -206,27 +210,105 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   let stopped = !prices;
   let spent = 0;
   let lost = 0;
+  // The stealOdds path (`view`): rezzed ice the rig has no way past, and whether any stop is the money's instead
+  const noWay: CardInstance[] = [];
+  let broke = !prices;
+  let answered = 1;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
-      pass *= corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
+      const rate = corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
+      pass *= rate;
+      answered *= rate;
       continue;
     }
     const price = prices?.get(ice.instanceId);
     if (!price || price.credits >= BLOCK || price.value >= BLOCK || price.credits > credits) {
       pass *= P(K.blockedPass);
       stopped = true;
+      if (!price || price.credits >= BLOCK || price.value >= BLOCK) {
+        noWay.push(ice);
+        answered *= ICE_PASS.passed;
+      } else broke = true;
       continue;
     }
     credits -= price.credits;
     spent += price.credits;
     lost += price.value;
-    pass *= price.credits === 0 && price.value > 0 ? P(K.tankedPass) : ICE_PASS.passed;
+    const rate = price.credits === 0 && price.value > 0 ? P(K.tankedPass) : ICE_PASS.passed;
+    pass *= rate;
+    answered *= rate;
   }
-  if (stopped) return pass;
+  if (stopped) return view && !broke && noWay.length ? answerComing(state, pass, answered, noWay) : pass;
   const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
   const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
   if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(state, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
   return pass;
+}
+
+/**
+ * The Runner's answer coming (stealOdds only): where the only stops are rezzed ice the rig has no way past, the chance
+ * the Runner has or finds by its run an icebreaker for every subtype the rig lacks there, and can pay to install it
+ * (breakerOdds: its deck list less what is public, the grip and the draws its clicks leave; rule 10.2.2a, no hidden card
+ * read). With it those ice pass at the passed rate (`answered`); without it they stop the run as before (`stopped`: the
+ * pass with them at blockedPass). The break's own price with the new breaker is not counted (the rig's prices know no grip card).
+ * Ice whose subtypes the rig covers but whose break it can't make is no answer's: breakerOdds reads the rig as covering.
+ */
+function answerComing(state: GameState, stopped: number, answered: number, noWay: CardInstance[]): number {
+  const found = breakerOdds(state, noWay);
+  if (found.rig || found.chance <= 0) return stopped;
+  return (1 - found.chance) * stopped + found.chance * answered;
+}
+
+/**
+ * The Runner's breaker odds: the chance that on its next turn it has icebreakers that break every subtype of an ice line,
+ * from its rig, else from its deck list less what is public (RULE-HIDDEN-INFO: the Corp may know the list, not the grip).
+ * A pure find chance, no Corp policy. Its reader in play is the Corp's steal odds (effectValues.ts answerComing: the
+ * Runner's answer coming for a remote's ice the rig has no way past); Jeff asked for it as a reusable piece for the
+ * level-up search too. It lives beside its reader (a module of its own joined the import cycle). Its pins are
+ * tests/breakerOdds.test.ts and tests/answerComing.test.ts.
+ *
+ * The model (`rig`: the rig alone covers the line):
+ *  - A subtype an installed icebreaker breaks (its script's `breaks`; 'any' breaks all) is covered: a line the rig covers
+ *    gives 1. What the rig pays to break, and its strength, are the hold walk's (corp/hold.ts), not this.
+ *  - A list card covers a subtype it breaks if the Runner can pay its install (runnerInstallCost, rules 8.5) from its credits
+ *    and its next turn's start money (runnerEarnings with no click spent); one it cannot pay covers nothing.
+ *  - A grip card the Corp has seen is found. The rest (the grip's unseen cards and the stack, as the Corp's guesses deal
+ *    them: runnerHidden) are found if dealt within the grip or the draws its clicks leave: a click to install each open
+ *    subtype's breaker and one to run (5.2.7c, 5.2.7d, 5.2.7f), so the draws are the clicks less 1 less the open
+ *    subtypes.
+ *  - The chance every open subtype has a found card that covers it, exact for one deal of the pool (inclusion-exclusion
+ *    over the subtypes left uncovered).
+ */
+export function breakerOdds(state: GameState, ice: CardInstance[]): { chance: number; rig: boolean } {
+  const rig = installedIcebreakers(state).map(c => breakerScript(c)?.breaks);
+  const open = new Set<IceSubtype>(rig.includes('any') ? [] : ice.flatMap(c => iceSubtypes(c, state)).filter(t => !rig.includes(t)));
+  return open.size ? { chance: listChance(state, open), rig: false } : { chance: 1, rig: true };
+}
+
+/** breakerOdds' list part: the chance found list cards cover every subtype in `open`. */
+function listChance(state: GameState, open: Set<IceSubtype>): number {
+  const budget = state.runner.credits + runnerEarnings(state)[0];
+  // The open subtypes a card covers: none if it is no icebreaker or the Runner cannot pay to install it
+  const covers = (card: CardInstance): IceSubtype[] => {
+    const breaks = isIcebreaker(card) ? breakerScript(card)?.breaks : undefined;
+    if (!breaks || runnerInstallCost(state, card) > budget) return [];
+    return breaks === 'any' ? [...open] : open.has(breaks) ? [breaks] : [];
+  };
+  const { seen, unseen, grip } = runnerHidden(state);
+  for (const card of seen) for (const t of covers(card)) open.delete(t);
+  if (!open.size) return 1;
+  const depth = grip + Math.max(0, nextTurnClicks(state, 'runner') - 1 - open.size);
+  const n = unseen.length;
+  const cover = unseen.map(covers);
+  const subtypes = [...open];
+  let chance = 0;
+  // Inclusion-exclusion: each set S of open subtypes adds (-1)^|S| times the chance no card covering any of S is found
+  for (let mask = 0; mask < 1 << subtypes.length; mask++) {
+    const missing = subtypes.filter((_, i) => mask & (1 << i));
+    const marked = cover.filter(c => c.some(t => missing.includes(t))).length;
+    chance += (missing.length % 2 ? -1 : 1) * noneFound(n, marked, Math.min(depth, n));
+  }
+  return Math.min(1, Math.max(0, chance));
 }
 
 /**

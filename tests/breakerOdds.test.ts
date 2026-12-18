@@ -1,6 +1,6 @@
 /**
- * The Runner's breaker odds (src/ai/breakerOdds.ts; RULE-HIDDEN-INFO: the Corp may know the deck list, never the grip),
- * kept for the level-up search with no reader in play.
+ * The Runner's breaker odds (src/ai/effectValues.ts breakerOdds; RULE-HIDDEN-INFO: the Corp may know the deck list, never the grip),
+ * read by the Corp's steal odds (tests/answerComing.test.ts) and kept for the level-up search.
  * Rules (Comprehensive Rules v26.03): 5.2.7c (draw), 5.2.7d (install from the grip), 5.2.7f (run), 8.5 (install cost),
  * 10.2.2a (the grip and the stack's order are hidden), 10.2.2b (a card seen in a
  * hidden zone is known while surely there).
@@ -13,7 +13,7 @@ import { GameState, getCardDefinition } from '../src/core';
 import '../src/ai';
 import { isIcebreaker } from '../src/core/engine/ice';
 import { revealInHand } from '../src/core/engine/helpers';
-import { breakerOdds } from '../src/ai/breakerOdds';
+import { breakerOdds } from '../src/ai/effectValues';
 import { serverHold } from '../src/ai/corp/hold';
 import { inDecision } from '../src/ai/handValues';
 import { installIceForTest, installProgramForTest, newGame } from './helpers';
