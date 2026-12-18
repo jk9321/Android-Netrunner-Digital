@@ -61,16 +61,15 @@ function stopIncome(state: GameState): number {
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
  * read one footing: corp/rez.ts stopGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
- * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a
- * Corp-turn board becomes the Runner's turn (the Runner active with its clicks; a tag it takes there can be cleared and
- * damage drawn back, as on its own turn). One board per board (memo), so the prices asked on it share their caches; a
- * board already on this footing is itself.
+ * 5.7.2a) is iceWorthOf's own, not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
+ * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
+  if (state.activePlayer !== 'runner') return state;
   const clicks = allottedClicks(state, 'runner'); // F204: a later turn's clicks, Basilar's included, no one-turn bonus
-  if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
-  return memo(state, 'laterTurns', () => ({ ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
+  if (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
+  return memo(state, 'laterTurns', () => ({ ...state, activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
 }
 
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */
@@ -90,7 +89,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   if (ice.isRezzed) {
     const now = Math.min(iceStop(state), iceCost(state, ice));
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
-    return P(K.ice) + counteredCost(state, original, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
+    return P(K.ice) + counteredCost(state, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
   }
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
   if (viewer === 'runner') return P(K.ice) + iceCost(state, ice);
@@ -102,7 +101,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const rezzed = asRezzed(state, ice);
   const stop = Math.min(iceStop(state), iceCost(state, rezzed));
   if (share <= 0) return P(K.ice);
-  return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
+  return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
 }
 
 /**
@@ -128,18 +127,18 @@ export const ICE_COUNTER_THRESHOLD = 3;
  *   from T on (Syailendra's placements). q(n), the share of the rest of the jump the Corp can count on now, comes from the
  *   board: 0 for ice the Corp can't advance (engine isAdvanceable) or past T; else waited x max(0, 1 - price / jump), with
  *   the T - n advances still to pay, their price and the turns the Corp waits for the clicks and credits (advanceTempo, the
- *   agendas' own count), read on `turn`, the board as it stands (the break prices read `state`, the Runner's next turn).
+ *   agendas' own count).
  * - Telescoping: a step from n to n + k counters is V(n + k) - V(n) (iceCounterStep), never a sum of per-step shares.
  * In the Runner's frames (pricing.ts runnerFrame): the break cost alone, as the frozen Runner reads it.
  */
-function counteredCost(state: GameState, turn: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
+function counteredCost(state: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
   if (runnerFrame()) return scale(now, 0);
   const n = ice.advancementCounters;
   const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
   const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
   const worth = scale(now, 0) + ownAt(n);
   if (!installed || n >= at || !isAdvanceable(ice)) return worth;
-  const tempo = advanceTempo(turn, at - n); // the advances are the Corp's, from the board as it stands (its turn and clicks)
+  const tempo = advanceTempo(state, at - n);
   // At the threshold the server's ice costs more in all, so what this ice protects is that much less of it (protects' delta)
   const then = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, at)));
   const top = scale(then, then - now) + ownAt(at);
@@ -179,7 +178,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
     if (share <= 0) return P(K.ice) - install;
     const rezzed = asRezzed(state, at);
     const stop = Math.min(iceStop(state), iceCost(state, rezzed));
-    return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protectsAt(original, at, server, stop, d), share, true) - install;
+    return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protectsAt(original, at, server, stop, d), share, true) - install;
   }), ice, 'corp');
 }
 
