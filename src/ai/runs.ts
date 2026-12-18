@@ -1183,6 +1183,16 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
   return damages.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, undefined, true) : 0), 0) / damages.length;
 }
 
+/**
+ * The Runner's price of an unknown unrezzed ice: icePrice's credit guess, and in its value the run's damage risk
+ * (unrezzedDamageRisk). Read by the walk's outside price (walkWorth.ts outsidePrice) and the Corp's stealOdds gate
+ * (effectValues.ts seenWayIn, the Runner's view).
+ */
+export function unknownIcePrice(state: GameState, ice: CardInstance): IcePrice {
+  const price = icePrice(state, ice);
+  return { credits: price.credits, value: price.value + unrezzedDamageRisk(state, ice) };
+}
+
 /** Estimated cost to get past one piece of ice, as the Runner sees it: icePrice's credits and value together. */
 export function iceCost(state: GameState, ice: CardInstance): number {
   return total(icePrice(state, ice));

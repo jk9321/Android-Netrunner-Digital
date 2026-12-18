@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards, isAdvanceable, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { knownIncome, nextClicks } from './nextTurnMoney';
@@ -12,7 +12,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, icePrice, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unseenStealWorth } from './runs';
+import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -230,18 +230,20 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
 }
 
 /**
- * The way into a server as the Runner sees its ice (passOdds' run gate): rezzed ice by runPrices (its own way past, the
- * tanks together within the grip), unrezzed ice at its own unknown-ice price (icePrice); null where it sees no way past or
- * can't pay the known part from `credits`.
+ * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
+ * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
+ * (runs.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * way past or can't pay the known part from `credits`.
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
-  const prices = runPrices(state, ice.filter(i => i.isRezzed));
+  const seen = ice.map(i => (i.isRezzed || hiddenFromRunner(i) ? i : asRezzed(state, i)));
+  const prices = runPrices(state, seen.filter(i => i.isRezzed));
   if (!prices) return null;
   let spent = 0;
   let known = 0;
   let lost = 0;
-  for (const i of ice) {
-    const price = i.isRezzed ? prices.get(i.instanceId) : icePrice(state, i);
+  for (const i of seen) {
+    const price = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
     if (!price || price.credits >= BLOCK || price.value >= BLOCK) return null;
     spent += price.credits;
     if (i.isRezzed) known += price.credits;

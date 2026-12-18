@@ -588,8 +588,7 @@ describe('AI code health (audit guards)', () => {
         'runs.ts#iceCost': 'its total',
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked)",
-        'effectValues.ts#seenWayIn': "stealOdds' run gate: an unrezzed ice at the Runner's own unknown-ice price (R-D ruling, rd-coread-steal-odds 12-18)",
+        'runs.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,
