@@ -636,7 +636,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     // With an agenda waiting, the new scoring remote's ice ranks by what it protects (iceProtects): a bare server's entries
     // are one a Runner click (nextTurnClicks)
     const protects = build && hold && waiting(state) ? iceProtects(nextTurnClicks(state, 'runner'), hold, false, carried(state)) : null;
-    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, 0, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
@@ -658,13 +658,14 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const agendaWaits = waiting(state);
   // Ice follows the stake (Jeff 12-18 17:54Z): while an agenda waits in HQ, ice on a bare central, on the short scoring
   // remote and on a bare asset remote competes in one rank by what it protects (iceProtects: the hold count's fall times
-  // what a breach there takes); the lethal guard and, with no agenda waiting, the bare centrals stay first
+  // what a breach there takes); the lethal guard and, with no agenda waiting, the bare centrals stay first. Where what they
+  // protect ties (none takes an entry away), the bare centrals rank by their stake first, as with no agenda waiting
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (bareCentral) file('scoringRemote', [-iceProtects(was.entries, now, was.holds, loss), cost, id]);
-  else if (to === remote().short) file('scoringRemote', [agendaWaits ? -iceProtects(was.entries, now, was.holds, carried(state)) : -gain, cost, id]);
+  else if (bareCentral) file('scoringRemote', [-iceProtects(was.entries, now, was.holds, loss), -loss, cost, id]);
+  else if (to === remote().short) file('scoringRemote', agendaWaits ? [-iceProtects(was.entries, now, was.holds, carried(state)), 0, cost, id] : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
-  // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); later ice falls to the hold sections
-  else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0) file('scoringRemote', [-(trashOpen(state, to, was) && !trashOpen(state, to, now) ? rootAssetKeep(root, state) : 0), cost, id]);
+  // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections
+  else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0 && trashOpen(state, to, was) && !trashOpen(state, to, now)) file('scoringRemote', [-rootAssetKeep(root, state), 0, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
   else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);

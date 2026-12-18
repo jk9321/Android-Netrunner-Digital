@@ -106,10 +106,13 @@ describe('support remotes: about one ice, the trash cost read', () => {
     expect(asset).toBeLessThan(hq);
   });
 
-  it('a Runner rich enough to break the ice and still pay the trash: the first ice protects nothing there', () => {
+  it('a Runner rich enough to break the ice and still pay the trash: the first ice protects nothing there, not in the rank', () => {
     const { s } = assetBoard(20);
-    const offer = iceOffers(s).find(o => o.to === 'remote-2');
-    expect(Math.abs(offer?.keys[0] ?? 0)).toBe(0);
+    const offers = iceOffers(s);
+    const asset = offers.findIndex(o => o.to === 'remote-2');
+    expect(asset).toBeGreaterThanOrEqual(0);
+    expect(offers[asset].section).not.toBe('scoringRemote');
+    expect(offers.findIndex(o => o.to === 'remote-1')).toBeLessThan(asset);
   });
 
   it('a second ice on a one-ice asset remote ranks below the short scoring remote', () => {
