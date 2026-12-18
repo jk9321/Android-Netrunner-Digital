@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
-import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
+import { agendaWorth, evaluate, hqAgendasExposure, hqTake, hqWaits } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
 import { centralAccess } from '../src/ai/threatModel';
 import { PACE, runSuccess } from '../src/ai/effectValues';
@@ -40,13 +40,25 @@ function board(opts: { iced?: boolean; agendas?: boolean; clicks?: number } = {}
 
 const expected = (s: GameState, held: number) => PACE.runs * PACE.hqShare * centralAccess(s, 'swing').hqNow * runSuccess(s, 'hq') * held;
 
+/** The Runner turns HQ's agendas wait, averaged (hqWaits), each later turn at the chance the agenda was not taken yet
+ * (hqTake), the first by the share of a turn left on the Runner's turn. */
+const held = (s: GameState) => {
+  const take = hqTake(s);
+  const first = s.activePlayer === 'runner' ? Math.min(1, s.runner.clicks / PACE.runs) : 1;
+  const turns = (w: number) => Array.from({ length: w }, (_, t) => (1 - take) ** t * (t === 0 ? first : 1)).reduce((a, b) => a + b, 0);
+  const waits = hqWaits(s);
+  return waits.reduce((n, w) => n + turns(w), 0) / waits.length;
+};
+
 describe('agendas held in HQ are priced at risk (Corp view)', () => {
   it('a bare HQ holding agendas scores below the same HQ holding assets, by the term', () => {
     const agendas = board();
     const assets = board({ agendas: false });
     const term = hqAgendasExposure(agendas, 'corp');
     expect(term).toBeGreaterThan(1);
-    expect(term).toBeCloseTo(expected(agendas, 1), 6);
+    // Three agendas, no clicks left: each waits its install (and the installs and advances ahead of it), so more than one turn
+    expect(held(agendas)).toBeGreaterThan(1);
+    expect(term).toBeCloseTo(expected(agendas, held(agendas)), 6);
     expect(hqAgendasExposure(assets, 'corp')).toBe(0);
   });
 
@@ -54,10 +66,13 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     expect(hqAgendasExposure(board({ iced: true }), 'corp')).toBeLessThan(0.1 * hqAgendasExposure(board(), 'corp'));
   });
 
-  it('charged only for the agendas the Corp cannot install before the Runner’s turn (one click each)', () => {
-    const full = hqAgendasExposure(board({ clicks: 0 }), 'corp');
-    expect(hqAgendasExposure(board({ clicks: 3 }), 'corp')).toBe(0);
-    expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
+  it('the Corp’s clicks shorten the wait: an agenda installed this turn waits no Runner turn (hqWaits)', () => {
+    const at = (clicks: number) => hqAgendasExposure(board({ clicks }), 'corp');
+    expect(at(1)).toBeLessThan(at(0));
+    expect(at(3)).toBeLessThan(at(1));
+    const s = board({ clicks: 3 });
+    expect(hqWaits(s)[0]).toBe(0);
+    expect(at(3)).toBeCloseTo(expected(s, held(s)), 6);
   });
 
   it('on the Runner’s turn, every agenda waits out the rest of it: a turn’s runs, at most one a click left (rules 5.2.7e-f)', () => {
@@ -68,11 +83,11 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
       return s;
     };
     const whole = hqAgendasExposure(at(4), 'corp');
-    expect(whole).toBeCloseTo(expected(at(4), 1), 6);
-    // Two clicks still make a turn's runs (PACE.runs 1.33); the last click makes one run of them
+    expect(whole).toBeCloseTo(expected(at(4), held(at(4))), 6);
+    // Two clicks still make a turn's runs (PACE.runs 1.33); the last click makes one run of them; none, only the later turns
     expect(hqAgendasExposure(at(2), 'corp')).toBeCloseTo(whole, 6);
-    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole / PACE.runs, 6);
-    expect(hqAgendasExposure(at(0), 'corp')).toBe(0);
+    expect(hqAgendasExposure(at(1), 'corp')).toBeCloseTo(whole - expected(at(1), 1 - 1 / PACE.runs), 6);
+    expect(hqAgendasExposure(at(0), 'corp')).toBeCloseTo(whole - expected(at(0), 1), 6);
   });
 
   it('a card the Corp drew in a look-ahead is priced by R&D’s make-up before the draw, whatever it is (RULE-HIDDEN-INFO)', () => {
@@ -99,14 +114,14 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     afterEach(() => {
       entry.breachAccess = was;
     });
-    it('two counters on an HQ entry: three accesses', () => {
-      const one = hqAgendasExposure(board(), 'corp');
+    it('two counters on an HQ entry: three accesses a run, and each later turn takes three cards of HQ (hqTake)', () => {
       const s = board();
       const drone = createCardInstance(s, DEVADATTA);
       drone.tokens = { ...drone.tokens, power: 2 };
       s.runner.rig.hardware.push(drone);
       entry.breachAccess = { server: 'hq', counter: 'power', most: 2 };
-      expect(hqAgendasExposure(s, 'corp')).toBeCloseTo(3 * one, 6);
+      expect(hqTake(s)).toBeCloseTo(3 * hqTake(board()), 9);
+      expect(hqAgendasExposure(s, 'corp')).toBeCloseTo(3 * expected(s, held(s)), 6);
     });
   });
 

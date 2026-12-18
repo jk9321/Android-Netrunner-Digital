@@ -463,14 +463,15 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
     expect(g[C.RED_ROOM]).toBeGreaterThan(g[C.LEO]);
     expect(stopper(s)).toBe(C.RED_ROOM);
   });
-  // Pin 1: the report's board itself (2 Offworld Office, 4 Palisade, no click left): both fire, The Red Room by 2.74 (its
-  // spent counter at evaluate's own counterWorth, rev 1 S1: runLoss 5.33 less 2.00 is +3.33; LEO +0.59)
-  it("part 2 pin 1: LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): The Red Room by 2.74 (F171)", { timeout: T }, () => {
+  // Pin 1: the report's board itself (2 Offworld Office, 4 Palisade, no click left): both fire, The Red Room by 3.18 (its
+  // spent counter at evaluate's own counterWorth, rev 1 S1: runLoss less 2.00; LEO +0.59). 2.74 before HQ's agendas were
+  // charged for the Runner turns they wait (hqWaits): a run on HQ that goes on costs more, so ending it gains more
+  it("part 2 pin 1: LEO with The Red Room, the report's HQ (2 Offworld Office, 4 Palisade): The Red Room by 3.18 (F171)", { timeout: T }, () => {
     const s = atHq(true, REPORT_HQ);
     expect(usableOn(s).sort()).toEqual([C.LEO, C.RED_ROOM].sort());
     const g = gains(s);
     expect(g[C.LEO]).toBeGreaterThan(0);
-    expect(g[C.RED_ROOM] - g[C.LEO]).toBeCloseTo(2.74, 1);
+    expect(g[C.RED_ROOM] - g[C.LEO]).toBeCloseTo(3.18, 1);
     expect(stopper(s)).toBe(C.RED_ROOM);
   });
   // Pin 3: HQ of three Send a Message: LEO's trash is worth it (+20.25), The Red Room's end more (+23.00)
