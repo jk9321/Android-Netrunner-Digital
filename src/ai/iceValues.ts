@@ -15,7 +15,7 @@ import { K } from './params';
 import { scoringRemote } from './board';
 import { unseenKey } from './handValues';
 import { corpPorts } from './corpPorts';
-import { allottedClicks } from './nextTurnMoney';
+import { allottedClicks, corpTurnIncome, runnerTurnIncome } from './nextTurnMoney';
 
 /**
  * Ice priced in credits, as what it costs the Runner to get past it with
@@ -26,14 +26,13 @@ import { allottedClicks } from './nextTurnMoney';
  */
 
 /* Worth of ice that stops the Runner outright: the entry iceStop (8; breakerTypeWorth keeps this base rate). */
-/** Credits a Runner raises in a turn, for iceStop (a named guess: 4 clicks at a credit each). */
-export const RUNNER_TURN_INCOME = 4;
 /**
  * Most a piece of ice is worth (Jeff's rule): what a full stop counts as. Past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
- * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
+ * their credits plus two turns of income (nextTurnMoney.ts runnerTurnIncome; at least the base 8), and unbreakable ice counts
+ * at that ceiling. Both read the decision's start (stopCredits).
  */
 export function iceStop(state?: GameState): number {
-  if (state) return Math.max(P(K.iceStop), stopCredits(state) + 2 * RUNNER_TURN_INCOME);
+  if (state) return Math.max(P(K.iceStop), stopCredits(state) + 2 * stopIncome(state));
   return P(K.iceStop);
 }
 
@@ -45,6 +44,13 @@ export function iceStop(state?: GameState): number {
  */
 function stopCredits(state: GameState): number {
   return pricing().anchor?.id === state.id ? pricing().anchor!.credits : state.runner.credits;
+}
+
+/** The Runner's turn of income as the decision started (an econ card installed in a line raises no ice's cap). */
+function stopIncome(state: GameState): number {
+  const root = pricing().anchor?.id === state.id ? pricing().anchor!.root : undefined;
+  const board = root ?? state;
+  return memo(board, 'runnerTurnIncome', () => runnerTurnIncome(board));
 }
 
 /**
@@ -317,8 +323,6 @@ export function hqRunStake(state: GameState, price: StealPrice): number {
  * pay): the entry rezNowShare; for ice the pool can't cover now but next turn's income would (one Runner turn
  * unprotected, not the whole game): rezNextShare.
  */
-/** Credits a Corp raises in a turn, for the rez budget (a named guess: 3 clicks at a credit each). */
-export const CORP_TURN_INCOME = 3;
 
 /**
  * The rez budget: the unrezzed ice draws its rez costs from one pool, best stop first (what it would cost the Runner once
@@ -358,7 +362,7 @@ function countRezBudget(state: GameState, placed?: { ice: CardInstance; install:
   }
   if (placed && rezzableAside(state, placed.ice)) waiting.push({ ice: placed.ice, id: placed.ice.instanceId, cost: rezCost(state, placed.ice), stop: 0 });
   let now = Math.max(0, state.corp.credits - (placed?.install ?? 0));
-  let next = CORP_TURN_INCOME;
+  let next = corpTurnIncome(state);
   // The order only matters when ice competes for the money: when the ice the credits cover now fits all at once and no
   // ice waits on next turn's income, the shares are the same in any order (the rest is out of reach either way), and
   // the stops (iceCost, the costly part) aren't needed

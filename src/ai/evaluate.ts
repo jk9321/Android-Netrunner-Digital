@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { allottedClicks } from './nextTurnMoney';
+import { allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
@@ -67,7 +67,7 @@ export function digValue(state: GameState, side: SideCode): number {
     // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside)
     const iced = (id: string) => !!corp.servers[id]?.ice.some(c => c.isRezzed || rezzableAside(state, c));
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
-    const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, 3);
+    const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, corpTurnIncome(state));
     const needIce = !corp.hq.some(usableIce) && (!iced('rd') || !iced('hq') || corp.hq.some(c => cardDef(c).type_code === 'agenda'));
     const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
     // plan.oracle.rd: the next card itself

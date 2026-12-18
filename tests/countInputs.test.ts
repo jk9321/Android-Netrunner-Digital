@@ -21,7 +21,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, createCardInstance } from '../src/core';
 import { tuning } from '../src/ai/synergy';
-import { runnerBudget, runnerMoney } from '../src/ai/corp/hold';
+import { runnerBudget } from '../src/ai/corp/hold';
+import { runnerMoney } from '../src/ai/nextTurnMoney';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { lineFloor as afterLineFloor } from '../src/ai/corp/rezMoney';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';

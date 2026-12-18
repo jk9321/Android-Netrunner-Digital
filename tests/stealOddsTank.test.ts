@@ -21,8 +21,8 @@ const odds = (s: GameState, server: string) => inDecision(s, 'corp', () => steal
 describe('steal odds: ice the Runner walks through is no wall', () => {
   // Stolen in play, so open is right. The gate prices the unknown Doomscroll as the Runner's walk does (runs.ts
   // unknownIcePrice: 1.5 credits and 11.1 damage risk at the 1-card grip it starts its next turn with), so it reads closed:
-  // the Runner draws, then runs, within that turn, and the gate prices no in-turn plan (no income, no draw). The Runner's
-  // next-turn state (credits and grip together) is the next-turn money owner's job; that commit must turn this green
+  // the Runner draws, then runs, within that turn, and the gate prices no draw in that turn. Its next-turn money is in
+  // (stealOdds reads nextTurnMoney.ts runnerMoney) and leaves this at 0.038: the grip it would draw first is still unpriced
   it.fails('seed 2071 T3: Sericulture Expansion behind an unrezzed Doomscroll the Corp can rez (2 credits, 1-card grip: its tag and no net damage at 1 tag)', () => {
     expect(odds(board('doomscroll'), 'remote-1')).toBeGreaterThan(0.2);
   });
@@ -38,6 +38,14 @@ describe('steal odds: ice the Runner walks through is no wall', () => {
   // The board is the Corp's turn: before F191 the tag was priced on it (the Runner at 0 clicks, so the tag stuck through the
   // Corp's next turn: 17.6 a tag, Funhouse 35), a wall the Runner took that turn. On the Runner's next turn (iceValues.ts
   // laterTurns) a tag is 3.25 and Funhouse 6.5
+  // The Runner's money before the run is its credits and its next turn's earning but the run's click (runnerMoney)
+  it("seed 2072 T11 with the Runner at 0 credits: its next turn's clicks pay the way in (no income read: closed)", () => {
+    const s = board('semak');
+    s.runner.credits = 0;
+    expect(inDecision(s, 'corp', () => stealOdds(s, 'remote-1', undefined, 0))).toBeLessThan(0.1);
+    expect(odds(s, 'remote-1')).toBeGreaterThan(0.2);
+  });
+
   it('seed 1423 T3: Orbital Superiority behind an unrezzed Funhouse (Runner 6 credits; stolen that turn)', () => {
     expect(odds(board('funhouse'), 'remote-1')).toBeGreaterThan(0.2);
   });

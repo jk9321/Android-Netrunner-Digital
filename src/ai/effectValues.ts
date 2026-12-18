@@ -2,7 +2,7 @@ import { CardInstance, GameState, ServerState, SideCode, advancementRequirement,
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { knownIncome, nextClicks } from './nextTurnMoney';
+import { knownIncome, nextClicks, runnerMoney } from './nextTurnMoney';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
@@ -273,18 +273,15 @@ function runnerSeenSteal(state: GameState, server: ServerState, deny: number): n
  * Chance the Runner steals an agenda installed in `serverId` on its next
  * turn (Jeff's rule). Measured with scripts/steal-odds.ts:
  * the share of agenda turns behind ice the Runner can afford that end in a
- * steal (the entry stealRun), against the credits it holds (STEAL.income: credits it
- * raises first; 12,100 agenda turns measured). Open remotes are a sure
+ * steal (the entry stealRun), against the credits it holds and what it raises first (`income`; by default its next
+ * turn's earning but the run's click, nextTurnMoney.ts runnerMoney; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export const STEAL = { income: 0 };
-
-export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income = STEAL.income): number {
+export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income?: number): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
-  // On the Runner's own turn: the clicks it has left, one kept for the run
-  const coming = state.activePlayer === 'runner' ? Math.max(0, Math.min(income, state.runner.clicks - 1)) : income;
+  const coming = income ?? memo(state, 'runnerMoney', () => runnerMoney(state));
   return memo(state, `stealOdds:${serverId}:${run}:${coming}`, () => {
     const ice = ownIce(state, server);
     return withPricing({ pricingIce: true }, () => {

@@ -106,22 +106,13 @@ export const CHECK = { runnerExtra: 0 };
 
 /**
  * The Runner's budget for one run on its next turn, from public facts: its credits, and what its installed cards and
- * every click but the run's make (runnerMoney: card entries, never the grip; 5.2.7a), so a loaded Telework Contract counts.
+ * every click but the run's make (nextTurnMoney.ts runnerMoney: card entries, never the grip; 5.2.7a), so a loaded Telework Contract counts.
  */
 export const runnerBudget = (s: GameState, from: TurnFrom = nextTurn(s)): number => from.credits + runnerEarnings(s, from)[Math.max(0, from.clicks - 1)] + CHECK.runnerExtra;
 
 /** Where the walk starts for the rest of the Runner's turn under way (TurnFrom, nextTurnMoney.ts). */
 export const restOfTurn = (s: GameState, credits = s.runner.credits): TurnFrom => ({ rest: true, clicks: Math.max(0, s.runner.clicks), credits });
 
-/**
- * The credits the Runner's installed cards and its clicks but the run's make on its next turn: each installed card's
- * turn-start payment (no more than it holds), then the best set of its paying click abilities (one use each: Telework
- * Contract is once per turn, Fermenter and Rent Rioters are trashed, Pennyshaver pays 1 after its first use), the
- * other clicks 1 credit each (5.2.7a).
- */
-export function runnerMoney(s: GameState): number {
-  return runnerEarnings(s)[Math.max(0, nextTurn(s).clicks - 1)];
-}
 
 /** Does the server hold, and by how much (see the file comment)? */
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {

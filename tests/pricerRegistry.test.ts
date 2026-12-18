@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 /** Measured tables (self-play or human counts). A new measured table joins this list. */
-const MEASURED_TABLES = ['PACE', 'ICE_PASS', 'STEAL', 'ARCHIVES_CHOSEN_SHARE', 'BARE_REMOTE_AGENDA_SHARE', 'MEASURED_TURNS_LEFT', 'PAYOUT_RISK'];
+const MEASURED_TABLES = ['PACE', 'ICE_PASS', 'ARCHIVES_CHOSEN_SHARE', 'BARE_REMOTE_AGENDA_SHARE', 'MEASURED_TURNS_LEFT', 'PAYOUT_RISK'];
 
 /**
  * Functions that read such a number and are named in neither doc, keyed `file:name` (path under src/ai, no .ts), each
