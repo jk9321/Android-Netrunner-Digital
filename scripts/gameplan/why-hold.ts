@@ -116,7 +116,14 @@ for (const { at, seed, deal } of jobs) {
   const track = new CellTrack();
   let turn = -1, recorded = false, used = false, qualified = 0, holds = 0;
   const t0 = Date.now();
+  // The goal pair's extra counts (goal-plan.md checks): who took each counted Corp click, the goal's tallies (arm only),
+  // and at each Corp turn end the turns with no ice in HQ, the ice by server class and the remotes' rezzed share
+  const decided: Record<string, number> = {};
+  const ends = { n: 0, noHqIce: 0, centralIce: 0, remoteIce: 0, remoteRezzed: 0 };
+  let goalTally: unknown = null;
   withDiagnostics(d => {
+    d.onDecided = step => { decided[step] = (decided[step] ?? 0) + 1; };
+    goalTally = (d as unknown as Record<string, unknown>).goal ?? null;
     let seen: { values: number[]; actions: GameAction[] } | null = null;
     d.onCandidates = (side, values, actions) => {
       if (side === 'corp' && !seen) seen = { values: [...values], actions: [...actions] };
@@ -145,6 +152,13 @@ for (const { at, seed, deal } of jobs) {
       if (!gr.step()) break;
       const a = gr.state;
       track.step(s, a, gr.last);
+      if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
+        ends.n++;
+        if (!a.corp.hq.some(c => cardDef(c).type_code === 'ice')) ends.noHqIce++;
+        for (const v of Object.values(a.corp.servers)) {
+          if (v.isRemote) { ends.remoteIce += v.ice.length; ends.remoteRezzed += v.ice.filter(c => c.isRezzed).length; } else ends.centralIce += v.ice.length;
+        }
+      }
       if (s.activePlayer === 'corp' && remoteAgendas(a).some(id => !before.has(id))) used = true;
       if (!ask) continue;
       recorded = true;
@@ -190,5 +204,5 @@ for (const { at, seed, deal } of jobs) {
     flush();
   });
   const s = gr.state;
-  console.log(JSON.stringify({ kind: 'game', at, seed, corp: deal?.[1], runner: deal?.[2], winner: s.winner, turns: s.turnNumber, qualified, holds, ...track.summary(), secs: Math.round((Date.now() - t0) / 1000) }));
+  console.log(JSON.stringify({ kind: 'game', at, seed, corp: deal?.[1], runner: deal?.[2], winner: s.winner, turns: s.turnNumber, qualified, holds, decided, goal: goalTally, ends, ...track.summary(), secs: Math.round((Date.now() - t0) / 1000) }));
 }
