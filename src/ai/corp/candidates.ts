@@ -203,10 +203,14 @@ function opensInstallOnly(board: GameState): boolean {
   return !!next && next.id !== p.id && next.side === 'corp' && next.kind === 'effect_choice' && !!next.source.data?.install && next.source.data.cardId === pick.choice.cardInstanceIds[0] && next.source.instanceId === p.source.instanceId;
 }
 
-/** Ice the Corp can install and still rez within keep where the rez is due (rule 8.5.11a: 1 credit per ice already protecting the server; placement.ts icePaidAt). */
-function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
+/**
+ * Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server;
+ * placement.ts icePaidAt). `build`: ice building the scoring remote (its section): there an empty root's rez is due once a
+ * card goes in, so the install alone is tested; elsewhere the rez is asked by the Runner's next turn.
+ */
+function icePaid(state: GameState, card: CardInstance, a: Install, keep: number, build = false): boolean {
   const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
-  return icePaidAt(state, card, server ? server.ice.length : 0, keep, server ? server.id : null);
+  return icePaidAt(state, card, server ? server.ice.length : 0, keep, build ? (server ? server.id : null) : undefined);
 }
 
 /** The server a just-installed card sits in after `after`. */
@@ -625,6 +629,7 @@ type Remote = () => { scoring: string | null; short: string | null; holds: boole
  */
 function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, remote: Remote) {
   const paid = icePaid(state, card, a, keep);
+  const built = () => icePaid(state, card, a, keep, true);
   const cost = (a.asNewRemote || !a.targetServerId ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
   const after = afterOf(a);
   if (!after) return;
@@ -636,7 +641,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
     // A new remote is the scoring remote's section only while there is none
     const build = root && !remote().scoring;
-    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !(build ? built() : paid), keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
@@ -650,7 +655,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const root = state.corp.servers[to]?.root ?? [];
   // The hold margin's change (an unbreakable server's margin is infinite before and after: no change)
   const gain = now.margin === was.margin ? 0 : now.margin - was.margin;
-  const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !paid || bare, keys, card: card.instanceId });
+  const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !(section === 'scoringRemote' ? built() : paid) || bare, keys, card: card.instanceId });
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
   // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
   const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
