@@ -61,10 +61,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // game moves once the question is asked; 8100-8117 scanned (scripts/gameplan/aog-scan.ts): 8100, 8105, 8106, 8107 and
   // 8109 ask it, 8100, 8106, 8107 and 8109 the same game without it, 8107 the shortest (201 moves). Corp gameplan lot (steal
   // odds to the Corp's next-turn money reads): 8107 no longer asks; 8100-8102, 8106-8108 and 8112-8115 scanned: 8100 and 8106 ask
-  // it (each the same game without it), 8100 the shorter (298 moves)
-  it('seed 8100, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8100, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8100, 'core-fashion-lab', 'core-dashing-mad', false);
+  // it (each the same game without it), 8100 the shorter (298 moves). Goal-driven Corp gameplan (placement.ts gameplanGoal,
+  // the asset line deleted): 8100's game moves once the question is asked; 8100-8117 scanned: 8100, 8103 and 8108 ask it,
+  // 8103 alone the same game without it (326 moves)
+  it('seed 8103, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8103, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8103, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

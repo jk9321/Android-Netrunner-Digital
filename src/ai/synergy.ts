@@ -126,11 +126,8 @@ export const tuning = {
      *              trashes lost)
      *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
      *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
-     *   assetCover   an econ asset the Corp's pick puts bare in a new or empty remote begins an asset line, the cheapest
-     *              ice from HQ in front (placement.ts assetCover), covering for the risk the Runner trashes it (kept by Jeff's call); off: the
-     *              pick stands
      */
-    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true, assetCover: true },
+    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true },
   },
 };
 
@@ -217,7 +214,7 @@ export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'al
  * gameplan order offers every legal install); its other two rules stay as plain rules (placement.ts).
  */
 export const DELETED_PARTS: readonly string[] = [
-  'runnerDebts.taoFloor', 'corpDebts.cohortTrash', 'corpDebts.placementRules',
+  'runnerDebts.taoFloor', 'corpDebts.cohortTrash', 'corpDebts.placementRules', 'corpDebts.assetCover',
   'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
 ];
 

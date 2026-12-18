@@ -299,6 +299,16 @@ Deleted 2026-12-15 (R-325 fix A): the odds re-count measured that ice in front o
 
 Reason as written: trap/agenda odds' flat part over ice (D1): how much more the Corp guards agendas; not a count of the pool. Kept below 1 (cap 0.9 >= 0.45 + base).
 
+## plan.corpDebts.assetCover
+
+Deleted 2026-12-18 (goal-driven Corp gameplan, leave-one-out on the goal tip, fixes/corp-gameplan-1217/goal-loo/report.md,
+Corp coordinator ruling 16:45Z): off, wins +0.015 (0.013) and scored +0.018 (0.031) on 663 g3 games, behaviour flat;
+its off path (the Corp's pick stands) is what is left. Kept by Jeff's call 2026-12-01 (report-39) until then. Was:
+`assetCover: true` in `corpDebts`: an econ asset the Corp's pick puts bare in a new or empty remote began an asset line,
+the cheapest ice from HQ in front (placement.ts assetCover, the line kind 'asset', the placement reason 'assetCover'
+with `pairWith`), covering for the risk the Runner trashes it. assetPartner (an iced remote that waits takes an asset
+headed for a new bare remote) stays.
+
 ## src/ai/board.ts
 
 ```text

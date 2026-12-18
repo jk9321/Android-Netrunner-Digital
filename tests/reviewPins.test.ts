@@ -554,33 +554,8 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(inCorp(s, () => reservedForAgenda(s)?.id)).toBe('remote-1');
   });
 
-  // AI-ASSET-COVER-PLANNER-MISMATCH. placedInstalls (corp/candidates.ts) keeps the bare install for every assetCover
-  // placement ("Q5 plays its ice first"), which is right for the ice-pair form only: in the waiting-remote form `place`
-  // puts the asset on the iced remote and the candidate (and so the look-ahead's play of it) is a new remote. Regolith
-  // Mining License in HQ; remote-1 a rezzed Palisade, empty root; no agenda in HQ; Corp 5 and 3 clicks.
-  // Fixed by bundle P fix 2 (the waiting form's candidate is the install place gives; tests/placementWiring.test.ts)
-  // Untangle U-M: assetCover kept as the L-48 debt plan.corpDebts.assetCover (Jeff's report-39); the waiting remote is its
-  // placement (then the destination alone under the placementRules debt; the gameplan order now offers every legal server)
-  it('asset cover, the waiting remote: the candidate installs Regolith where place says (remote-1)', { timeout: T }, () => {
-    const s = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      st.corp.credits = 5;
-    });
-    const reg = toHq(s, C.REGOLITH);
-    const fromNew = installs(s, reg.instanceId).find(a => a.asNewRemote)!;
-    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'remote-1', reason: 'assetCover' }]);
-    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['remote-1']);
-  });
-  it('asset cover mirror, the ice pair (Regolith and a Palisade in HQ, no remote): place pairs them on a new remote; the candidate is the asset\'s own install, as today', { timeout: T }, () => {
-    const s = board(st => {
-      st.corp.credits = 5;
-    });
-    const reg = toHq(s, C.REGOLITH);
-    const ice = toHq(s, C.PALISADE);
-    const fromNew = installs(s, reg.instanceId).find(a => a.asNewRemote)!;
-    expect(inCorp(s, () => place(s, reg, { from: fromNew, held: null }))).toEqual([{ server: 'new', pairWith: ice.instanceId, reason: 'assetCover' }]);
-    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).toEqual(['new']);
-  });
+  // AI-ASSET-COVER-PLANNER-MISMATCH (bundle P fix 2): went with the asset line (plan.corpDebts.assetCover deleted after
+  // the goal build's leave-one-out; tests/placementWiring.test.ts pins the Corp's own install on its board)
 
   // AI-PLACED-INSTALLS-DROPS-SERVERS: spec 1.3 point 3 (Jeff 2026-11-10: "when a counted placement rule applies, place
   // returns one destination"). Jeff's R2.10 (2026-11-30: a rule that picks over the look-ahead is deleted or listed): the

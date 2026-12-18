@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, isLegalAction } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqRunBreach, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -220,12 +220,10 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
   return Math.ceil((short - now) / Math.max(1, allottedClicks(state, 'corp')));
 }
 
-const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
-
 /**
  * The installs of `card` the order offers: every legal install at its own server (the gameplan fold: the order's sections
  * rank where a card goes, no rule moves a proposal), but where a counted line places it (placement.ts countedPlace: a
- * two-turn line's step, the asset line). A counted line that takes the click with another step, or place's veto (B2),
+ * two-turn line's step). A counted line that takes the click with another step, or place's veto (B2),
  * offers none of that install.
  */
 function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null): { action: Install; placement: Placement }[] {
@@ -241,13 +239,7 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
       continue;
     }
     if (!p.length) continue;
-    const placement = p[0];
-    // An asset line (assetCover) is begun from the asset's own install. The ice pair: Q5 (scoreInTwoPick) plays its ice
-    // first, so the candidate stays the asset's own install. The waiting form (no pairWith: the asset at the iced remote
-    // that waits, or a held asset line's next step, the same move) is one install, so the candidate is that install, the
-    // move the Corp makes; Q5 begins no line from it (its target is iced). A placed install the engine refuses keeps the
-    // asset's own install (bundle P fix 2, AI-ASSET-COVER-PLANNER-MISMATCH)
-    offer(placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from), placement);
+    offer(placedInstall(from, p[0]), p[0]);
   }
   return [...seen.values()];
 }
@@ -268,7 +260,7 @@ export function offeredIceServers(state: GameState, card: CardInstance): string[
   }
   const installs = getLegalActions(view, 'corp').filter((a): a is Install => isInstall(a) && a.cardInstanceId === card.instanceId);
   const placed = installs.flatMap(from => place(view, card, { from, held: null }).slice(0, 1));
-  const counted = placed.find(p => p.reason === 'scoreLine' || p.reason === 'assetCover' || p.reason === 'centralIce');
+  const counted = placed.find(p => p.reason === 'scoreLine' || p.reason === 'centralIce');
   if (counted) return [counted.server];
   const servers = new Set(placed.map(p => p.server));
   const scoring = scoringRemote(view)?.id;

@@ -63,7 +63,10 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // The re-counted odds (beta c8f8f1f) merged into build 1: the pick is DRAW_CARD again (the counts below are the pin).
     // The Corp gameplan lot (the unknown-ice price, one rez read, the next-turn money reads, runnerTurnHold): the click for
     // a credit (recorded as found; the counts below are the pin)
-    expect(action).toEqual({ player: 'corp', type: 'GAIN_CREDIT' });
+    // The goal-driven gameplan (corp/placement.ts gameplanGoal): the goal is out of reach and HQ holds 3 agendas, so the
+    // contest offers Above the Law (inst-3) into the iced remote-2 as a safe line, and the look-ahead takes it (11,291
+    // prices, 5,506 rig values, 0 inside, 4,983 rez budgets, 16,708 hold counts: all under the caps)
+    expect(action).toEqual({ player: 'corp', type: 'INSTALL_CARD', cardInstanceId: 'inst-3', targetServerId: 'remote-2' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
