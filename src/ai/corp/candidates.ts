@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
-import { evaluate, handValue, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
+import { evaluate, handValue, hqRunBreach, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
@@ -10,7 +10,6 @@ import { HeldLine, isCorpMain, scoringRemote } from './lines';
 import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
-import { breachAccesses } from '../runs';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
 import { stealWins } from '../valueModel';
@@ -665,16 +664,16 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
 }
 
 /**
- * The chance an agenda left in HQ is taken on the Runner's next turn: a run there gets in (runSuccess) times the share of
- * HQ a breach accesses (1 + the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), the read
- * hqAgendasExposure (evaluate.ts) prices HQ's agendas with; plus, while the end-of-turn discard to hand size (4.3.6) must
+ * The chance an agenda left in HQ is taken on the Runner's next turn: a run there gets in times the share of HQ its
+ * breach accesses (evaluate.ts hqRunBreach, the read hqAgendasExposure prices HQ's agendas with); plus, while the end-of-turn discard to hand size (4.3.6) must
  * send agendas to Archives (HQ over its limit by more than its other cards, counted on HQ as it is now), the chance a run
  * on Archives gets in (runSuccess): the agenda installed now is one of those. 0 with HQ empty.
  */
 function hqAgendaRisk(state: GameState): number {
   const hq = state.corp.hq;
   if (!hq.length) return 0;
-  const taken = runSuccess(state, 'hq') * Math.min(1 + breachAccesses(state, 'hq').accesses, hq.length) / hq.length;
+  const { success, accesses } = hqRunBreach(state);
+  const taken = success * accesses / hq.length;
   const discarded = hq.length - state.corp.handSizeLimit - hq.filter(c => typeOf(c) !== 'agenda').length;
   return taken + (discarded > 0 ? runSuccess(state, 'archives') : 0);
 }

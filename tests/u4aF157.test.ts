@@ -4,7 +4,7 @@ import { GameAction, GameState, cardDef } from '../src/core';
 import { createAgent } from '../src/ai';
 
 /**
- * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 in the plan.corpDebts.placementRules debt). Untangle
+ * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 then in the placementRules debt, a plain rule since the gameplan order). Untangle
  * U4a (brief u4a-placement-debt-split.md rev 1, results netrunner-ai/untangle/u4a/results.md): B9 was measured as part of
  * the debt and stays in it (the arm "tip minus commit 1" recovered +1.2 ± 1.0 points). The hunt's board a510-T15-k1
  * (adversarial/2026-12-01-u-cp1-hunt/states) is recorded with each answer as found, not asserted to be any install: with

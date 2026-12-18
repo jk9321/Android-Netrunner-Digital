@@ -99,7 +99,7 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
     const c = id ? s.corp.hq.find(x => x.instanceId === id) : undefined;
     return `${a.type}:${c ? cardDef(c).title : ''}:${(a as { targetServerId?: string }).targetServerId ?? ''}`;
   };
-  // Untangle U-M: with plan.corpDebts.placementRules on, the look-ahead's pick is Brân 1.0 on remote-4, in front of the
+  // Untangle U-M: with the placementRules debt on (retired since: the gameplan order offers every legal install), the look-ahead's pick is Brân 1.0 on remote-4, in front of the
   // bare Offworld Office there, and the money step yields to it (E1, incomeLine.ts protectsAgenda)
   // R-D 2b (R-209, 10.3.1c; Corp coordinator's trace ask 2026-12-02 22:40Z): the Corp's look-ahead now prices the reply
   // Runner's steals that win the game from 5 (after the Offworld Office). Traced: every reply breach with a win chance was
@@ -124,9 +124,9 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
       tuning.plan = was;
     }
   });
-  // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with plan.corpDebts.placementRules on
+  // Untangle U-M commit 2 (placement proposals kept) made this Government Subsidy too; with the placementRules debt on (retired since)
   // (an L-48 debt since U-M's fail split) it is ad3768f's answer again
-  // F279 (plan.iceOffers: ice offered at HQ, R&D and the scoring remote): off, the pick is Karunā on R&D, R-D 2b's answer
+  // F279 (ice offered at HQ, R&D and the scoring remote; a switch then, part of the gameplan order now): off, the pick is Karunā on R&D, R-D 2b's answer
   // (-18.265 against the tie's -21.153 before the change), accepted in the Corp review as the better pick by the planner's value
   it('off, the Corp plays one of the tied pickable answers (Brân 1.0 on remote-4 or Government Subsidy) or Karunā on R&D', { timeout: 120_000 }, () => {
     const was = tuning.plan;

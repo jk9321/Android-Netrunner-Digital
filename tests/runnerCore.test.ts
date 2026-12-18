@@ -424,7 +424,7 @@ const RECORDED: Record<string, unknown> = {
   normalOff: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":1}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 1, "played": 1}}},
   normalShare: {"answer": "{\"type\":\"USE_ABILITY\",\"player\":\"runner\",\"cardInstanceId\":\"inst-63\",\"abilityIndex\":0}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 1}}},
   // Untangle U1c commit 1 (arm C): the reply's later rankings and runs read the walk; the answer is the same, frozen 229 to 230, remember 123 to 124
-  // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with plan.corpDebts.placementRules on
+  // Untangle U-M commit 2 (placement proposals kept) moved frozen 230 to 228; back to 230 with the placementRules debt on (retired since with the gameplan order)
   // R-C2 Part 2a (run rows on the board's scale): the reply Runners' run rows move, so the Normal Corp's answer on this board
   // moves from an R&D ice install to a new remote (inst-27); frozen 230 to 226, remember 124 to 120
   // Untangle U5 V1-1 (merged over 2a): the reply Runners read the one hidden-card pool, and the answer goes back to the R&D
@@ -464,8 +464,8 @@ const RECORDED: Record<string, unknown> = {
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
-  // Untangle U-M commit 2 (placement proposals kept) put Kessleroid on HQ here (frozen 278); with plan.corpDebts.placementRules
-  // on (an L-48 debt since U-M's fail split), centralIce's destination alone again: R&D
+  // Untangle U-M commit 2 (placement proposals kept) put Kessleroid on HQ here (frozen 278); with the placementRules
+  // debt on (an L-48 debt since U-M's fail split, retired since with the gameplan order), centralIce's destination alone again: R&D
   // R-C2 Part 1e (R-179): a planner line whose row begins a second run drops that row and goes on, so its planner-off ranker ranks 6 more boards
   // (rank and start 92 to 98, remember 125 to 131, frozen 247 to 259); the answer is the same
   // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same.

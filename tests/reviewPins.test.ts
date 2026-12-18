@@ -560,7 +560,7 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
   // Mining License in HQ; remote-1 a rezzed Palisade, empty root; no agenda in HQ; Corp 5 and 3 clicks.
   // Fixed by bundle P fix 2 (the waiting form's candidate is the install place gives; tests/placementWiring.test.ts)
   // Untangle U-M: assetCover kept as the L-48 debt plan.corpDebts.assetCover (Jeff's report-39); the waiting remote is its
-  // placement, the destination alone under plan.corpDebts.placementRules
+  // placement (then the destination alone under the placementRules debt; the gameplan order now offers every legal server)
   it('asset cover, the waiting remote: the candidate installs Regolith where place says (remote-1)', { timeout: T }, () => {
     const s = board(st => {
       installIceForTest(st, C.PALISADE, 'remote-1', true);

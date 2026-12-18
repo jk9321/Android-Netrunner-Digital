@@ -362,6 +362,15 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 }
 
 /**
+ * One run on HQ on the Runner's next turn: the chance it gets in (runSuccess) and the HQ cards its breach accesses (1 +
+ * the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), at most all of HQ. Read by
+ * hqAgendasExposure and the agenda gate's HQ side (corp/candidates.ts hqAgendaRisk).
+ */
+export function hqRunBreach(state: GameState): { success: number; accesses: number } {
+  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
+}
+
+/**
  * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
  * runnerFrame): each access to HQ is a
  * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
@@ -374,12 +383,12 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
-  const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
+  const { success, accesses } = hqRunBreach(state);
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * success * accesses * held * turnLeft, viewer);
 }
 
 /**

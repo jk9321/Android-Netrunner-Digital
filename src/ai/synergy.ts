@@ -184,6 +184,7 @@ export const FOLDED: readonly string[] = [
   'takeGrain',
   'hqExposure', 'supportSlot', 'supportPickable', 'linePlacers', 'supportMoneyYield', 'assetRootOpen', 'iceCounters', 'archivesFound',
   'rootTrades', 'hqSlotDensity', 'orderPriced',
+  'iceOffers',
 ];
 
 /**
@@ -212,10 +213,11 @@ export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'al
 /**
  * Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). The five
  * rezPlacement parts: the Corp's path left is the one they turned off; assetRisk and runnerPlace stay on in the Runner's
- * frames (pricing.ts runnerFrame).
+ * frames (pricing.ts runnerFrame). corpDebts.placementRules: the counted destination as the sole offer is gone (the
+ * gameplan order offers every legal install); its other two rules stay as plain rules (placement.ts).
  */
 export const DELETED_PARTS: readonly string[] = [
-  'runnerDebts.taoFloor', 'corpDebts.cohortTrash',
+  'runnerDebts.taoFloor', 'corpDebts.cohortTrash', 'corpDebts.placementRules',
   'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
 ];
 
