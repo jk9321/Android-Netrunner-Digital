@@ -5,7 +5,9 @@
  * credits gained by operations, rezzes and their cost, ice installed by server, the scoring remote (board.ts
  * scoringRemote) at the turn's end with its ice, rezzed ice, break-in (iceCreditNeed, run-ending subroutines) and whole
  * toll (iceCost: damage and tags in credits too), all ice read as rezzed, against the Runner's credits; agenda installs
- * in remotes and scores, each with the Runner's credits at that moment. Each Runner turn: its credits gained and spent by
+ * in remotes and scores, each with the Runner's credits at that moment; the goal gap at the turn's end (break-in and
+ * whole toll v the Runner's credits + next-turn money, the rez money short for the remote's unrezzed ice, and the same
+ * with every ice in HQ added). Each Runner turn: its credits gained and spent by
  * kind (clicks, events, abilities, installs, breaking, the rest of a run, tags) and its runs by server. One JSON line a
  * Corp turn ("turn"), a Runner turn ("rturn"), a game.
  * Measurement only: play is unchanged.
@@ -19,6 +21,8 @@ import { GameRunner } from '../../src/ai/playout';
 import { createAgent } from '../../src/ai';
 import { scoringRemote } from '../../src/ai/board';
 import { asRezzed, iceCost, iceCreditNeed } from '../../src/ai/runs';
+import { runnerMoney } from '../../src/ai/nextTurnMoney';
+import { rezCost } from '../../src/core/engine/cardEffects';
 
 const DIR = 'tests/fixtures/human-games';
 type Report = { config: { seed: number; ai?: string; corpDeck: never; runnerDeck: never; difficulty?: string }; moves: GameAction[]; startStops?: GameState['stops'] };
@@ -53,6 +57,17 @@ function tracker(game: Record<string, unknown>) {
   const close = (s: GameState) => {
     if (!t) return;
     const sr = scoringRemote(s);
+    // The goal a remote the Runner can't afford (break-in v its credits + next-turn money, nextTurnMoney.ts runnerMoney)
+    // with the rez money banked for its unrezzed ice; and whether the ice in HQ could reach the break-in at all
+    const budget = s.runner.credits + runnerMoney(s);
+    const hqIce = s.corp.hq.filter(c => typeOf(c) === 'ice');
+    const srIce = sr?.ice ?? [];
+    const breakIn = sum(s, srIce, iceCreditNeed);
+    const rezDue = srIce.filter(c => !c.isRezzed).reduce((n, c) => n + rezCost(s, c), 0);
+    t.goal = {
+      budget, breakGap: budget - breakIn, tollGap: budget - sum(s, srIce, iceCost), rezGap: rezDue - s.corp.credits,
+      hqIce: hqIce.length, withHq: budget - sum(s, [...srIce, ...hqIce], iceCreditNeed), withHqRez: rezDue + hqIce.reduce((n, c) => n + rezCost(s, c), 0) - s.corp.credits,
+    };
     t.end = {
       credits: s.corp.credits,
       scoring: sr ? { ice: sr.ice.length, rez: sr.ice.filter(c => c.isRezzed).length, breakIn: sum(s, sr.ice, iceCreditNeed), toll: sum(s, sr.ice, iceCost), root: sr.root.length } : null,
