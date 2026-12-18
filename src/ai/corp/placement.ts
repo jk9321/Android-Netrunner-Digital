@@ -167,15 +167,10 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
  * it within keep when the Runner next runs (corpCreditsOnRunnerTurn: the clicks left after the install as credits, rule
  * 6.9.2b: the rez waits for the approach): the one paid test (the order's sections and the fallback below). Ice a free
  * rez coming this turn pays for (freeRezTargets, the costliest unrezzed ice per pending free rez; Send a Message, rules
- * 1.16.5c) costs 0 to rez. `server`: where the ice goes (null: a new remote). A remote with nothing in its root holds
- * nothing a run there takes (7.3.3: a remote breach's candidates are its root's cards), so its rez is not due when the Runner next runs: the
- * install alone is tested; the rez is due when a card goes into the root, and an agenda's own test (runnerTurnHold, the
- * Corp's money on the Runner's turn) asks it then.
+ * 1.16.5c) costs 0 to rez.
  */
-export function icePaidAt(state: GameState, card: CardInstance, install: number, keep: number, server?: string | null): boolean {
-  const target = server === undefined ? undefined : server === null ? null : state.corp.servers[server];
-  const due = target === undefined || (target !== null && (!target.isRemote || target.root.length > 0));
-  const rez = !due || freeRezTargets(state, card).has(card.instanceId) ? 0 : rezCostOf(state, card);
+export function icePaidAt(state: GameState, card: CardInstance, install: number, keep: number): boolean {
+  const rez = freeRezTargets(state, card).has(card.instanceId) ? 0 : rezCostOf(state, card);
   return corpCreditsOnRunnerTurn(state, install) - rez >= keep;
 }
 
