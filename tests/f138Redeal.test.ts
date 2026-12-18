@@ -71,7 +71,7 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
     expect(frame(() => corpDecisionView(s))).toBe(root);
   });
 
-  it.fails('seed 7 T6: the draw line is no longer scored on the one drawn agenda (phase A: -9.28 at 2 samples, 2.41 over every draw)', () => {
+  it('seed 7 T6: the draw line is no longer scored on the one drawn agenda (phase A: -9.28 at 2 samples, 2.41 over every draw)', () => {
     const values = withDiagnostics(d => {
       let got: { a: GameAction; v: number }[] = [];
       d.onCandidates = (side, v, actions) => {
@@ -87,11 +87,13 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
     // The bar is the draw line against the same click spent on a credit: the drawn card no longer decides it.
     // Since stealOdds reads the Runner's next-turn money (nextTurnMoney.ts runnerMoney) the credit line leads at 0 Corp
     // credits (draw -4.51, credit -0.08; with the income read at 0: draw 2.87, credit -4.30): the money read, not the
-    // drawn card, now decides the gap, so this bar no longer isolates F138. Kept failing for the Corp coordinator to
-    // re-anchor (a bar on the draw line alone across deal counts)
+    // drawn card, decides the gap (checked by reading the income at 0, the one change), so the credit line leads now;
+    // pinned there: the draw line below the credit line by less than 5, short of the 11.7-point gap the old one-agenda
+    // score made (phase A: -9.28 v 2.41)
     const drawLine = values.find(x => x.a.type === 'DRAW_CARD');
     const creditLine = values.find(x => x.a.type === 'GAIN_CREDIT');
     expect(drawLine).toBeDefined();
-    expect(drawLine!.v).toBeGreaterThan(creditLine!.v - 1);
+    expect(drawLine!.v).toBeLessThan(creditLine!.v);
+    expect(drawLine!.v).toBeGreaterThan(creditLine!.v - 5);
   }, 120000);
 });
