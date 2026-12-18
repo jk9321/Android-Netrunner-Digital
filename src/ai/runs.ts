@@ -1135,9 +1135,19 @@ const BLOCKED: IcePrice = { credits: BLOCK, value: BLOCK };
 const total = (p: IcePrice): number => p.credits + p.value;
 const cheaper = (a: IcePrice, b: IcePrice): IcePrice => (total(b) < total(a) ? b : a);
 
+/**
+ * The one "can the Corp rez it" read for a card the Corp has not rezzed, as the Runner's prices and the Corp's steal odds
+ * ask it: the Corp's credits (and `income` it gains first) cover `cost`. An unknown ice's default is the measured
+ * rich/broke split (K.unknownIceRichAt: the odds re-count measured the pass rates there, effectValues.ts ICE_PASS). Readers
+ * whose number differs on purpose pass it in: a known card's own rez cost (unrezzedDamageRisk's pool cards, an Archives
+ * grid the Runner knows, the Corp's ice in HQ for digValue), the walk's "the least it can pay" (corpCanRez: 1 + rezTax).
+ * The credit slide's broke point (valueModel.ts K.brokeCredits) is not this read: a learned point on a slope, for both sides.
+ */
+export const corpRezzes = (state: GameState, cost: number = P(K.unknownIceRichAt), income = 0): boolean => state.corp.credits + income >= cost;
+
 export function icePrice(state: GameState, ice: CardInstance): IcePrice {
   // Unrezzed: a guess at the credits it will take (rezzed on approach, 6.9.2c); its damage risk is the run's (unrezzedDamageRisk)
-  if (!ice.isRezzed) return { credits: state.corp.credits >= P(K.unknownIceRichAt) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
+  if (!ice.isRezzed) return { credits: corpRezzes(state) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
   const plain = plainIcePrice(state, ice);
   const physarum = physarumCost(state, ice);
   return physarum !== undefined ? cheaper(plain, { credits: physarum, value: 0 }) : plain;
@@ -1158,12 +1168,12 @@ export function unseenIcePool(state: GameState): CardInstance[] {
  * Corp that can pay its rez cost, does the damage its subroutines let through in order (tankDamage) when the Runner
  * can't pay to break them; priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
  * the 0 the flat guess gave (RUNNER-UNREZZED-FLAT: Karunā's 2 net on 1 card, Empiricist and Doomscroll on 2). Read by
- * the Runner's run prices (runRestWorth, the walk's outside price), not by icePrice, which the Corp's own ice valuations also read.
+ * the Runner's run prices (runRestWorth, and unknownIcePrice for the walk's outside price and the Corp's steal gate), not by
+ * icePrice, which the Corp's own ice valuations also read.
  * Priced once per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
  */
 export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number {
   const damages = memo(state, 'unrezzedIceDamage', () => {
-    const corp = state.corp;
     const pool = unseenIcePool(state);
     const byCode = new Map<string, number>();
     return pool.map(c => {
@@ -1173,7 +1183,7 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
       const as: CardInstance = { ...ice, instanceId: `${ice.instanceId}~${c.cardCode}`, cardCode: c.cardCode, isRezzed: true };
       const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
       const plan = bestBreakPlan(state, as, subs.length);
-      const rezzable = (getCardDefinition(c.cardCode).cost ?? 0) <= corp.credits;
+      const rezzable = corpRezzes(state, getCardDefinition(c.cardCode).cost ?? 0);
       const damage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(state, subs).damage;
       byCode.set(c.cardCode, damage);
       return damage;

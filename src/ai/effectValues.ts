@@ -12,7 +12,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -208,7 +208,7 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   let lost = 0;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
-      pass *= state.corp.credits >= P(K.unknownIceRichAt) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
+      pass *= corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
       continue;
     }
     const price = prices?.get(ice.instanceId);

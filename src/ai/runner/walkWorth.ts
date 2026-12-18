@@ -37,7 +37,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { arrangeLineWorth, asRezzed, bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unknownIcePrice } from '../runs';
+import { arrangeLineWorth, asRezzed, bouncedCardPrice, corpRezzes, breachAccesses, creditCost, iceCreditNeed, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unknownIcePrice } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -97,7 +97,7 @@ export interface Outside {
  * the Corp can rez. S-Dobrado's run takes an unknown unrezzed outermost ice free (runBypasses' rule).
  */
 /** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
-export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= 1 + (options.rezTax ?? 0);
+export const corpCanRez = (state: GameState, options: RunOptions): boolean => corpRezzes(state, 1 + (options.rezTax ?? 0));
 
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
   const out: Outside = { credits: 0, lost: 0, waste: 0 };
