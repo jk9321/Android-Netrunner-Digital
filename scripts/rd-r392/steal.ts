@@ -156,7 +156,7 @@ function finish(turns: TurnRec[]) {
     for (const r of t.rows) {
       r.took = t.ran.some(x => x.server === r.server && x.successful);
       r.ranAt = t.ran.some(x => x.server === r.server);
-      r.tookNext = !!nx && nx.turn === t.turn + 2 && nx.ran.some(x => x.server === r.server && x.successful);
+      r.tookNext = !!nx && nx.turn === t.turn + 1 && nx.ran.some(x => x.server === r.server && x.successful);
       delete r._acts;
     }
   }
