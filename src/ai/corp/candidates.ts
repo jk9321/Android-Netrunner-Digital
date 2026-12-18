@@ -661,7 +661,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // what a breach there takes); the lethal guard and, with no agenda waiting, the bare centrals stay first. Where what they
   // protect ties (none takes an entry away), the bare centrals rank by their stake first, as with no agenda waiting
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (bareCentral) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
+  else if (bareCentral || ((to === 'hq' || to === 'rd' || archives) && agendaWaits && count.improves)) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
   else if (to === remote().short) file('scoringRemote', agendaWaits ? (now.holds && !was.holds ? [-carried(state), 0, cost, id] : [0, 0, cost, id]) : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
   // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections
