@@ -327,7 +327,7 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
  * The Runner turns that pass before the Corp has spent `clicks` more clicks, from `budget` clicks left this turn (its
  * allotted clicks a later turn, rule 5.6.1a; allottedClicks, the one-turn bonus left out): on the Corp's turn none if
  * this turn's clicks cover them; on the Runner's turn the one under way first. One statement for an agenda's wait
- * (agendaRunnerTurns) and an HQ agenda's wait to leave HQ (hqWaits).
+ * (agendaRunnerTurns) and an HQ agenda's wait to be installed (heldShare).
  */
 function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
   const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
@@ -364,69 +364,38 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 /**
  * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
  * runnerFrame): each access to HQ is a
- * random card of it (rules 7.3.4a, 7.3.5a), so each Runner turn an agenda waits in HQ takes HQ's run stake (hqRunStake:
- * PACE's runs there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there
- * gets in (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses
- * take k / |HQ| of HQ's agendas). Charged for the Runner turns each agenda still waits in HQ (hqWaits), each turn's share
- * the chance it was not taken on an earlier one (hqTake), and on the Runner's own turn the first by the runs its clicks
- * left can make. The horizon starts at the Runner turn after the board: at the planner's leaf (the start of the Corp's
- * next turn, after the sampled reply) the reply's own HQ runs are on the board already, so none of them is charged again.
- * agendaWorth's hand price (inHand) prices the time an agenda takes to score and the steal risk of the remote it goes to,
- * never HQ's; this is HQ's steal risk only. Owner of an agenda lost to an HQ access (registry).
+ * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
+ * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
+ * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
+ * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
+ * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
-  const waits = hqWaits(state);
+  const held = heldShare(state);
+  if (held <= 0) return 0;
+  const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  const take = hqTake(state);
-  const turns = (w: number) => {
-    let n = 0;
-    let left = 1;
-    for (let t = 0; t < w; t++) {
-      n += left * (t === 0 ? turnLeft : 1);
-      left *= 1 - take;
-    }
-    return n;
-  };
-  const held = waits.reduce((n, w) => n + turns(w), 0) / waits.length;
-  if (held <= 0) return 0;
-  const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
-  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held, viewer);
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
 }
 
 /**
- * The chance a card in HQ is taken in one Runner turn: a run there gets in (runSuccess) times the share of HQ a breach
- * accesses (1 + the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b). 0 with HQ empty. Read by
- * hqAgendasExposure (the later turns of a wait) and the Corp's install-or-hold read (corp/candidates.ts hqAgendaRisk).
+ * The share of HQ's agendas still in HQ on the Runner's next turn, as the hand price assumes them installed (handValues
+ * playedWorth, agendaRunnerTurns): one click each (rule 5.2.6), the Corp's clicks left taken by them in turn, so on the
+ * Corp's turn max(0, a - clicks) of a known agendas; on the Runner's turn all. With no agenda the Corp knows of (HQ's
+ * look-ahead draws only), the wait of one.
  */
-export function hqTake(state: GameState): number {
-  const hq = state.corp.hq;
-  return hq.length ? runSuccess(state, 'hq') * Math.min(1 + breachAccesses(state, 'hq').accesses, hq.length) / hq.length : 0;
-}
-
-/**
- * The Runner turns each agenda the Corp knows in HQ waits there (runnerTurnsUntil, agendaRunnerTurns' count): through one
- * scoring remote, the cheapest to finish first, an agenda leaves HQ once the Corp has installed it and installed and
- * advanced each agenda ahead of it (rule 5.2.6: a click each, a credit each advance, a click for each credit short). A
- * floor, the mechanical one: the Corp may wait longer for a remote it judges safe. With no agenda the Corp knows of
- * (HQ's look-ahead draws only), the wait of one install.
- */
-export function hqWaits(state: GameState): number[] {
+function heldShare(state: GameState): number {
   const unseen = new Set(unseenInHand(state, 'corp').map(c => c.instanceId));
-  const needs = state.corp.hq.filter(c => !unseen.has(c.instanceId) && cardDef(c).type_code === 'agenda')
-    .map(c => advancementRequirement(state, c)).sort((a, b) => a - b);
-  if (!needs.length) return [runnerTurnsUntil(state, 1, state.corp.clicks)];
-  const out: number[] = [];
-  let ahead = 0;
-  needs.forEach((need, i) => {
-    const short = Math.max(0, ahead - state.corp.credits);
-    out.push(runnerTurnsUntil(state, i + 1 + ahead + short, state.corp.clicks));
-    ahead += need;
-  });
-  return out;
+  const known = state.corp.hq.filter(c => !unseen.has(c.instanceId) && cardDef(c).type_code === 'agenda').length;
+  const waits = (i: number) => runnerTurnsUntil(state, 1, state.corp.clicks - i) >= 1;
+  if (known === 0) return waits(0) ? 1 : 0;
+  let held = 0;
+  for (let i = 0; i < known; i++) if (waits(i)) held++;
+  return held / known;
 }
 
 /**
