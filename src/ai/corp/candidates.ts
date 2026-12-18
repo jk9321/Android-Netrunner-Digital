@@ -700,7 +700,9 @@ function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: n
   const contest = () => {
     if (a.type !== 'INSTALL_CARD' || goal()?.kind !== 'out' || stealWins(state, cardDef(card).agenda_points ?? 0)) return false;
     const flooded = state.corp.hq.filter(c => typeOf(c) === 'agenda').length >= 3 && !!server && (after.corp.servers[server]?.ice.length ?? 0) > 0;
-    return flooded || steal < hqRisk();
+    // Leave-one-out arm (measurement only): the old gate's steal < hqRisk test off; the contest is the flood only
+    void hqRisk;
+    return flooded;
   };
   const safe = !!hold?.holds || contest();
   if (!hold?.holds && a.type === 'INSTALL_CARD') tally('goal', safe ? 'contest' : goal()?.kind === 'out' ? 'contestRefused' : 'waits');
