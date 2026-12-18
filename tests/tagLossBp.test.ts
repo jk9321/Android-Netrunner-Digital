@@ -172,6 +172,10 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // the hand chance is 0)
   // runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices; canTank gone): 372 of
   // 1,986 boards move (median 3.2%); report-36 board 5 6.0 -> 27.8 (tag and damage ice the rig walks through no longer a wall)
+  // F191 (iceValues.ts laterTurns: a Corp-turn board's run odds read on the Runner's next turn): 9 of 2,204 boards move (6
+  // reports, median 0.23%); report-52 board 36 64.1 -> 53.3: R&D's N-Pot, priced free on the Corp's turn, costs its 3-credit
+  // break on the Runner's (Funhouse 3 + N-Pot 3 over the Runner's 5), runSuccess(rd) 0.90 -> 0.10 (Conduit, Unity, Botulus,
+  // Rising Tide read it)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

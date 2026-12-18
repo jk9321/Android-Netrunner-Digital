@@ -28,7 +28,8 @@
  * them); re-recorded on the branch (the fault rows kept as they were).
  * runSuccess on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices; the Runner's run cards read the
  * servers' new odds, so the damage and trash prices that read the rig's worths move): 37 of 58 rows move; re-recorded on the
- * branch (the fault rows kept as they were).
+ * branch (the fault rows kept as they were). F191 (iceValues.ts laterTurns: a Corp-turn board is read on the Runner's next
+ * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

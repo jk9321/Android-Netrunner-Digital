@@ -30,11 +30,10 @@ describe('steal odds: ice the Runner walks through is no wall', () => {
     expect(odds(board('semak'), 'remote-1')).toBeGreaterThan(0.2);
   });
 
-  // Still read as a wall: the Corp prices Funhouse's tags in its own view (17.6 a tag with its HQ known, the Runner's own
-  // view 7.1), and the run-price owner prices its "1 tag unless the Runner pays 4" subroutine as a tag, not the 4 credits
-  // (6.1): 35 against a steal worth less. The Runner took it that turn. Both are outside the pass test (the frame's tag
-  // price and plainIcePrice's subroutine price): reported with the ruling's follow-ups.
-  it.fails('seed 1423 T3: Orbital Superiority behind an unrezzed Funhouse (Runner 6 credits; stolen that turn)', () => {
+  // The board is the Corp's turn: before F191 the tag was priced on it (the Runner at 0 clicks, so the tag stuck through the
+  // Corp's next turn: 17.6 a tag, Funhouse 35), a wall the Runner took that turn. On the Runner's next turn (iceValues.ts
+  // laterTurns) a tag is 3.25 and Funhouse 6.5
+  it('seed 1423 T3: Orbital Superiority behind an unrezzed Funhouse (Runner 6 credits; stolen that turn)', () => {
     expect(odds(board('funhouse'), 'remote-1')).toBeGreaterThan(0.2);
   });
 });

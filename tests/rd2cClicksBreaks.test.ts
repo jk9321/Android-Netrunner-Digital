@@ -155,8 +155,8 @@ describe("R-D 2c c3: a breachAccess prompt reads the walk's price", () => {
 
 // c1 (R-162; red team S1, S2, S4, M3): the standing worth of the Corp's ice, and the Runner's standing run odds, read the
 // Runner's next turn (iceValues.ts laterTurns: its full clicks, no run, this turn's runs and flags cleared; the grip is cut
-// to its hand size by iceWorthOf's own plan.iceGripCap, not by laterTurns), one board per board, on the Runner's turn only
-// (tracker F191 holds the Corp's turn).
+// to its hand size by iceWorthOf's own plan.iceGripCap, not by laterTurns), one board per board. Since F191 a Corp-turn
+// board reads the same footing: the Runner's next turn, the Runner active with its full clicks.
 describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
   const PHAROS = "30063";
   const MARJANAH = "30016";
@@ -187,7 +187,7 @@ describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
     expect(worth(at(s, 2, true), pharos)).toBeCloseTo(worth(at(s, 2), pharos), 9);
   });
 
-  it("laterTurns: one board per board, a board on the footing is itself, Hannah's fifth click reads 4, the Corp's turn is kept", () => {
+  it("laterTurns: one board per board, a board on the footing is itself, Hannah's fifth click reads 4, the Corp's turn becomes the Runner's", () => {
     const s = at(board().s, 2, true);
     const later = laterTurns(s);
     expect(laterTurns(s)).toBe(later);
@@ -195,8 +195,25 @@ describe("R-D 2c c1: the standing board is the Runner's next turn", () => {
     expect(later.runner.clicks).toBe(s.runner.maxClicks);
     expect(later.runsThisTurn).toEqual([]);
     expect(laterTurns(at(s, s.runner.maxClicks + 1)).runner.clicks).toBe(s.runner.maxClicks);
-    const corp: GameState = { ...s, activePlayer: "corp" };
-    expect(laterTurns(corp)).toBe(corp);
+    const corp: GameState = { ...s, activePlayer: "corp", runner: { ...s.runner, clicks: 0 } };
+    const next = laterTurns(corp);
+    expect(laterTurns(corp)).toBe(next);
+    expect(laterTurns(next)).toBe(next);
+    expect(next.activePlayer).toBe("runner");
+    expect(next.runner.clicks).toBe(s.runner.maxClicks);
+    expect(next.runsThisTurn).toEqual([]);
+  });
+
+  // F191: on the Corp's turn (Runner at 0 clicks) Tithe read 8.44 where the Runner's next full turn reads 1.55 (damage with
+  // no draw-back, tags stuck: the Corp-turn footing). Both sides now read it at the Runner's next turn, the turn it fires
+  it("F191: Tithe reads the same on the Corp's turn as on the Runner's next turn, in both views", () => {
+    const { s, tithe } = board();
+    const full = at(s, s.runner.maxClicks);
+    const corpTurn: GameState = { ...s, activePlayer: "corp", runner: { ...s.runner, clicks: 0 } };
+    for (const viewer of ["runner", "corp"] as const) {
+      const read = (b: GameState) => asSide(viewer, () => inDecision(b, viewer, () => iceWorth(b, tithe, viewer)));
+      expect(read(corpTurn), `${viewer}'s view`).toBeCloseTo(read(full), 9);
+    }
   });
 
   // Self-play 3001 (The Syndicate starter v Bowel Movements) T13, the Runner's turn: Karunā rezzed on remote-2 over two root

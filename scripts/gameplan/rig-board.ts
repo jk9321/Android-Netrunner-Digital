@@ -39,6 +39,7 @@ for (const [i, move] of (report.moves as GameAction[]).entries()) {
 }
 if (!board) throw new Error('no such board');
 const b = board;
+if (process.env.DUMP) (await import('node:fs')).writeFileSync(process.env.DUMP, JSON.stringify(b));
 const name = (c: { cardCode: string }) => cardDef(c as never).title;
 console.log(`Runner $${b.runner.credits} grip ${b.runner.grip.length} tags ${b.runner.tags}; Corp $${b.corp.credits}`);
 console.log('rig: ' + [...b.runner.rig.programs, ...b.runner.rig.hardware, ...b.runner.rig.resources].map(name).join(', '));

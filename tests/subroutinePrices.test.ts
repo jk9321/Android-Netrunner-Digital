@@ -12,6 +12,8 @@
  *    rezzed sentry" and "Reveal the grip"); re-written that way, the fault labels kept as they were.
  *    runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices) moved the same 19;
  *    re-written the same way.
+ *    F191 (iceValues.ts laterTurns: a Corp-turn board read on the Runner's next turn, damage drawn back and tags cleared
+ *    as on its own turn) moved the same 19 again; re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
