@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, getCardDefinition } from '../src/core';
 import '../src/ai';
 import { isIcebreaker } from '../src/core/engine/ice';
-import { revealInHand } from '../src/core/engine/helpers';
+import { revealInHand, turnKey } from '../src/core/engine/helpers';
 import { breakerOdds } from '../src/ai/effectValues';
 import { serverHold } from '../src/ai/corp/hold';
 import { inDecision } from '../src/ai/handValues';
@@ -58,7 +58,7 @@ describe('breakerOdds: the chance the Runner has breakers for an ice line next t
     const s = oneCleaver();
     const id = installProgramForTest(s, LOBISOMEM);
     const lob = s.runner.rig.programs.find(c => c.instanceId === id)!;
-    lob.installedTurn = s.turnNumber;
+    lob.installedTurn = turnKey(s);
     lob.tokens = { ...lob.tokens, power: 1 };
     expect(odds(s)).toEqual({ chance: 1, rig: true });
   });
@@ -66,7 +66,7 @@ describe('breakerOdds: the chance the Runner has breakers for an ice line next t
   it('an installed Lobisomem with no power counter left does not cover the barrier: the list is asked', () => {
     const s = oneCleaver();
     const id = installProgramForTest(s, LOBISOMEM);
-    s.runner.rig.programs.find(c => c.instanceId === id)!.installedTurn = s.turnNumber;
+    s.runner.rig.programs.find(c => c.instanceId === id)!.installedTurn = turnKey(s);
     expect(odds(s).rig).toBe(false);
   });
 
