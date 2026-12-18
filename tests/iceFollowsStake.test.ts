@@ -52,7 +52,7 @@ const iceOffers = (s: GameState) =>
 
 describe('ice follows the stake: one rank while an agenda waits', () => {
   it('one agenda in HQ and a short scoring remote: the remote gets the ice before the bare centrals', () => {
-    const offers = iceOffers(board(1, { remoteIce: [PALISADE] }));
+    const offers = iceOffers(board(1, { remoteIce: [PALISADE], runnerCredits: 3 }));
     expect(offers[0].to).toBe('remote-1');
     expect(offers.find(o => o.to === 'hq')?.section).toBe('scoringRemote'); // the bare central competes, not first by section
   });

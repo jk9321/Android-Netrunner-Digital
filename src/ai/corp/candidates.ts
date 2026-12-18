@@ -635,7 +635,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     const build = root && !remote().scoring;
     // With an agenda waiting, the new scoring remote's ice ranks by what it protects (iceProtects): a bare server's entries
     // are one a Runner click (nextTurnClicks)
-    const protects = build && hold && waiting(state) ? iceProtects(nextTurnClicks(state, 'runner'), hold, false, carried(state)) : null;
+    const protects = build && hold && waiting(state) ? (hold.holds ? carried(state) : 0) : null;
     add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, 0, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
@@ -661,8 +661,8 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // what a breach there takes); the lethal guard and, with no agenda waiting, the bare centrals stay first. Where what they
   // protect ties (none takes an entry away), the bare centrals rank by their stake first, as with no agenda waiting
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (bareCentral) file('scoringRemote', [-iceProtects(was.entries, now, was.holds, loss), -loss, cost, id]);
-  else if (to === remote().short) file('scoringRemote', agendaWaits ? [-iceProtects(was.entries, now, was.holds, carried(state)), 0, cost, id] : [-gain, cost, id]);
+  else if (bareCentral) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
+  else if (to === remote().short) file('scoringRemote', agendaWaits ? (now.holds && !was.holds ? [-carried(state), 0, cost, id] : [0, 0, cost, id]) : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
   // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections
   else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0 && trashOpen(state, to, was) && !trashOpen(state, to, now)) file('scoringRemote', [-rootAssetKeep(root, state), 0, cost, id]);
@@ -686,6 +686,16 @@ const waiting = (state: GameState) => STAKE.a && state.corp.hq.some(c => typeOf(
  */
 function iceProtects(wasEntries: number, now: { holds: boolean; entries: number }, wasHolds: boolean, perBreach: number): number {
   return Math.max(0, wasEntries - now.entries + (now.holds && !wasHolds ? 1 : 0)) * perBreach;
+}
+
+/**
+ * A bare central's fall (scratch v3): the breaches' take, capped as a server gives up each card once: HQ by its agendas'
+ * steals (a breach accesses a random card), R&D and Archives by one breach (the top card stays until taken).
+ */
+function centralFall(state: GameState, server: string, was: { holds: boolean; entries: number }, now: { holds: boolean; entries: number }, loss: number): number {
+  const cap = server === 'hq' ? state.corp.hq.filter(c => typeOf(c) === 'agenda').reduce((k, c) => k + stealPrice(state, cardDef(c).agenda_points ?? 0), 0) : loss;
+  const take = (h: { holds: boolean; entries: number }) => (h.holds ? 0 : Math.min(cap, h.entries * loss));
+  return Math.max(0, take(was) - take(now));
 }
 
 /** What one breach of the scoring remote takes once an HQ agenda is in it: the costliest HQ agenda's steal (pools.ts stealPrice). */
