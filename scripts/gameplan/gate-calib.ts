@@ -4,7 +4,7 @@
  * side as the gate reads it (runSuccess(hq) x accesses / |HQ|, plus Archives' runSuccess when the hand-size discard
  * must take an agenda), and on the Runner turn that follows, the share of those agendas taken from HQ (or from Archives
  * after the discard). At the end of each Corp turn with an agenda in a remote root: the remote's stealOdds and whether
- * it was stolen that Runner turn. One JSON line a Corp turn ("turn"). Measurement only.
+ * it was stolen that Runner turn, with the Runner's icebreakers before and after that turn, its credits and grip. One JSON line a Corp turn ("turn"). Measurement only.
  *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 npx vite-node scripts/gameplan/gate-calib.ts
  */
 import { readFileSync } from 'node:fs';
@@ -33,11 +33,12 @@ const deckNamed = (name: string) => {
 
 const isAgenda = (c: { cardCode: string }) => cardDef(c as never).type_code === 'agenda';
 const runnerAgendas = (s: GameState) => new Set(s.runner.scoreArea.map(c => c.instanceId));
+const breakers = (s: GameState) => s.runner.rig.programs.filter(c => (cardDef(c).keywords ?? '').toLowerCase().includes('icebreaker')).map(c => cardDef(c).title);
 
 for (const [seed, corpName, runnerName] of jobs) {
   const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
   const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
-  let open: { t: number; hq: string[]; pred: number; take: number; discard: number; remotes: { id: string; agenda: string; odds: number; ice: number }[] } | null = null;
+  let open: { rig: string[]; credits: number; grip: number; t: number; hq: string[]; pred: number; take: number; discard: number; remotes: { id: string; agenda: string; odds: number; ice: number }[] } | null = null;
   for (let n = 0; n < 20000; n++) {
     const s = gr.state;
     if (s.winner) break;
@@ -54,13 +55,13 @@ for (const [seed, corpName, runnerName] of jobs) {
         const discard = over > 0 ? runSuccess(a, 'archives') : 0;
         return { take, discard, remotes: remotes.map(({ v, c }) => ({ id: v.id, agenda: c.instanceId, odds: stealOdds(a, v.id), ice: v.ice.length })) };
       });
-      open = { t: s.turnNumber, hq, pred: read.take + read.discard, take: read.take, discard: read.discard, remotes: read.remotes };
+      open = { rig: breakers(a), credits: a.runner.credits, grip: a.runner.grip.length, t: s.turnNumber, hq, pred: read.take + read.discard, take: read.take, discard: read.discard, remotes: read.remotes };
     }
     // The Runner's turn has ended: what was taken
     if (open && s.activePlayer === 'runner' && a.activePlayer === 'corp') {
       const got = runnerAgendas(a);
       console.log(JSON.stringify({ kind: 'turn', seed, corp: corpName, t: open.t, hqN: open.hq.length, hqSize: s.corp.hq.length, pred: open.pred, take: open.take, discard: open.discard, hqTaken: open.hq.filter(id => got.has(id)).length,
-        remotes: open.remotes.map(r => ({ ...r, stolen: got.has(r.agenda) })) }));
+        remotes: open.remotes.map(r => ({ ...r, stolen: got.has(r.agenda) })), rigBefore: open.rig, rigAfter: breakers(a), runnerCredits: open.credits, grip: open.grip }));
       open = null;
     }
   }
