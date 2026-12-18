@@ -12,6 +12,7 @@ import { CardInstance, GameState, activePrompt, cardDef, createInitialGameState,
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
+import { withDiagnostics } from '../../src/ai/diagnostics';
 import { inDecision } from '../../src/ai/handValues';
 import { asSide } from '../../src/ai/pricing';
 import { corpDecisionView } from '../../src/ai/turnPlanner';
@@ -62,9 +63,14 @@ for (const [seed, corpName, runnerName] of deals) {
   const t0 = Date.now();
   const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   let n = 0;
+  let pending: Record<string, unknown> | null = null;
+  withDiagnostics(d => {
+  const decidedNow: string[] = [];
+  d.onDecided = step => void decidedNow.push(step);
   for (let k = 0; k < 20000; k++) {
     const s = gr.state;
     if (s.winner) break;
+    decidedNow.length = 0;
     if (isMain(s) && s.corp.hq.some(c => typeOf(c) === 'agenda') && s.corp.hq.some(c => typeOf(c) === 'ice')) {
       const info = asSide('corp', () => inDecision(s, 'corp', () => {
         const v = corpDecisionView(structuredClone(s));
@@ -74,10 +80,16 @@ for (const [seed, corpName, runnerName] of deals) {
       }));
       const out = { base: ask(s, false, false), a: ask(s, true, false), b: ask(s, false, true), ab: ask(s, true, true) };
       n++;
-      console.log(JSON.stringify({ kind: 'dec', seed, turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, hqAgendas: s.corp.hq.filter(c => typeOf(c) === 'agenda').length, ...info, ...out }));
+      pending = { kind: 'dec', seed, turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, hqSize: s.corp.hq.length, handLimit: s.corp.handSizeLimit, hqAgendas: s.corp.hq.filter(c => typeOf(c) === 'agenda').length, ...info, ...out };
     }
     if (!gr.step()) break;
+    if (pending) {
+      const act = gr.last as { type: string; targetServerId?: string; asNewRemote?: boolean; cardInstanceId?: string } | undefined;
+      console.log(JSON.stringify({ ...pending, by: [...decidedNow], played: act ? { type: act.type, to: act.type === 'INSTALL_CARD' ? where(act as never) : null, card: act.cardInstanceId ?? null } : null }));
+      pending = null;
+    }
   }
+  });
   const s = gr.state;
   console.log(JSON.stringify({ kind: 'game', seed, corp: corpName, runner: runnerName, winner: s.winner, turns: s.turnNumber, decisions: n, secs: Math.round((Date.now() - t0) / 1000) }));
 }

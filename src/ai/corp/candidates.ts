@@ -660,6 +660,8 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   if (STEP0.a && waiting && bareC && !lethal) file('scoringRemote', [-stakeAValue(state, after, to, 'central', card.instanceId), cost, id]);
   else if (bareC || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (to === remote().short) file('scoringRemote', [STEP0.a && waiting ? -stakeAValue(state, after, to, 'remote') : -gain, cost, id]);
+  // A (Jeff 20:46Z, support remotes): with an agenda waiting, ice on an asset remote competes on the same terms, its stake the root's assets (rootAssetKeep)
+  else if (STEP0.a && waiting && rootAssetKeep(root, state) > 0) file('scoringRemote', [-stakeAValue(state, after, to, 'asset'), cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
   else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);
@@ -673,9 +675,11 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
  * it stays at stake. A central: its stake (pools.ts stake, one breach) for the turns the agendas wait in HQ (one leaves a
  * turn: the HQ agenda count). The scoring remote: each HQ agenda passes through it once (pointGain on the Runner's progress).
  */
-function stakeAValue(state: GameState, after: GameState, server: string, kind: 'central' | 'remote', leaving?: string): number {
+function stakeAValue(state: GameState, after: GameState, server: string, kind: 'central' | 'remote' | 'asset', leaving?: string): number {
   const fall = Math.max(0, stealOdds(state, server) - stealOdds(after, server));
   const agendas = state.corp.hq.filter(c => typeOf(c) === 'agenda');
+  // An asset remote: its root's assets (rootAssetKeep, the value model's scale as pointGain) for the same turns
+  if (kind === 'asset') return fall * rootAssetKeep(state.corp.servers[server]?.root ?? [], state) * agendas.length;
   if (kind === 'central') return fall * stake(state, server, { leaving }).loss * agendas.length;
   const prog = progress(state, 'runner');
   return fall * agendas.reduce((n, c) => n + pointGain(prog, cardDef(c).agenda_points ?? 0), 0);
