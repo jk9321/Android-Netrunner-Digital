@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, rezCostOf } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqRunBreach, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
@@ -12,7 +12,7 @@ import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
-import { stealWins } from '../valueModel';
+import { pointGain, progress, stealWins } from '../valueModel';
 import { stake } from './pools';
 
 
@@ -204,9 +204,14 @@ function opensInstallOnly(board: GameState): boolean {
 }
 
 /** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
+/** STEP 0 SCRATCH (measurement branch ai-corp-stake-step0, never merges): plan ice-follows-stake A and B as switches. */
+export const STEP0 = { a: false, b: false };
+
 function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
   const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
-  return icePaidAt(state, card, server ? server.ice.length : 0, keep);
+  // B: the server's other unrezzed ice is rezzed from the same money (counted as more install cost)
+  const others = STEP0.b && server ? server.ice.filter(c => !c.isRezzed && c.instanceId !== card.instanceId).reduce((n, c) => n + rezCostOf(state, c), 0) : 0;
+  return icePaidAt(state, card, (server ? server.ice.length : 0) + others, keep);
 }
 
 /** The server a just-installed card sits in after `after`. */
@@ -630,7 +635,8 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
     // A new remote is the scoring remote's section only while there is none
     const build = root && !remote().scoring;
-    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
+    const aKey = STEP0.a && build && server ? stakeAValue(state, after, server, 'remote') : null;
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (aKey !== null ? [-aKey, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
@@ -648,13 +654,31 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
   // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
   const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
-  if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
+  const waiting = state.corp.hq.some(c => typeOf(c) === 'agenda');
+  const bareC = (to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0;
+  // A: with an agenda waiting, a bare central (not lethal) competes with the short scoring remote by the points protected
+  if (STEP0.a && waiting && bareC && !lethal) file('scoringRemote', [-stakeAValue(state, after, to, 'central', card.instanceId), cost, id]);
+  else if (bareC || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
+  else if (to === remote().short) file('scoringRemote', [STEP0.a && waiting ? -stakeAValue(state, after, to, 'remote') : -gain, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
   else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);
   // A server that does not hold first, where ice that changes no count this turn can count once the Corp can rez it
   else file('paidIce', [now.holds ? 1 : 0, -loss, -gain, cost, id]);
+}
+
+/**
+ * STEP 0 SCRATCH, plan A: the points an ice protects until the agendas waiting in HQ move. Both sides on one scale: the
+ * fall in the Runner's chance to get in (stealOdds before less after) times what a breach there takes, times the turns
+ * it stays at stake. A central: its stake (pools.ts stake, one breach) for the turns the agendas wait in HQ (one leaves a
+ * turn: the HQ agenda count). The scoring remote: each HQ agenda passes through it once (pointGain on the Runner's progress).
+ */
+function stakeAValue(state: GameState, after: GameState, server: string, kind: 'central' | 'remote', leaving?: string): number {
+  const fall = Math.max(0, stealOdds(state, server) - stealOdds(after, server));
+  const agendas = state.corp.hq.filter(c => typeOf(c) === 'agenda');
+  if (kind === 'central') return fall * stake(state, server, { leaving }).loss * agendas.length;
+  const prog = progress(state, 'runner');
+  return fall * agendas.reduce((n, c) => n + pointGain(prog, cardDef(c).agenda_points ?? 0), 0);
 }
 
 /**
