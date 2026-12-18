@@ -7,6 +7,7 @@ import { ScoredAction } from '../agent';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
+import { plainStepOf } from '../board';
 import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
@@ -204,10 +205,10 @@ function opensInstallOnly(board: GameState): boolean {
   return !!next && next.id !== p.id && next.side === 'corp' && next.kind === 'effect_choice' && !!next.source.data?.install && next.source.data.cardId === pick.choice.cardInstanceIds[0] && next.source.instanceId === p.source.instanceId;
 }
 
-/** Ice the Corp can install and still rez within keep where the rez is due (rule 8.5.11a: 1 credit per ice already protecting the server; placement.ts icePaidAt). */
+/** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
 function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
   const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
-  return icePaidAt(state, card, server ? server.ice.length : 0, keep, server ? server.id : null);
+  return icePaidAt(state, card, server ? server.ice.length : 0, keep);
 }
 
 /** The server a just-installed card sits in after `after`. */
@@ -453,7 +454,51 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
-  return sortCandidates(out);
+  return plainSteps(state, sortCandidates(out));
+}
+
+/**
+ * MEASUREMENT ARM (branch ai-corp-gameplan-plain-steps, never merges; Jeff 05:35Z): a plain step order, as a person plays
+ * it. Step 1: one ice on each of HQ and R&D. Step 2: build ONE remote (the scoring remote, board.ts scoringRemote; a new
+ * one while none) to two ice. Step 3: install agendas there and advance and score them. Ice off the step and agenda
+ * installs off step 3 are not offered at all; while the step has a move (a score, a play gone if not made now, the step's
+ * agenda install or advance, or its ice when paid), the order is only those, so the look-ahead picks within the step and
+ * cannot reorder steps. With no step move in front (no card for it, or no money), the rest of the order as before.
+ */
+function plainSteps(state: GameState, list: Candidate[]): Candidate[] {
+  const corp = state.corp;
+  const { step, bare, remote: sr } = plainStepOf(state);
+  const hasAgenda = (id: string) => !!corp.servers[id]?.root.some(c => typeOf(c) === 'agenda');
+  const info = (c: Candidate) => {
+    const a = c.action as Install;
+    if (a.type === 'INSTALL_CARD') {
+      const card = corp.hq.find(k => k.instanceId === a.cardInstanceId);
+      return { kind: card ? typeOf(card) : undefined, to: a.asNewRemote || !a.targetServerId ? 'new' : a.targetServerId };
+    }
+    if (a.type === 'ADVANCE_CARD') {
+      const card = findInstalled(state, a.cardInstanceId);
+      return { kind: card && typeOf(card) === 'agenda' ? 'advance' : undefined, to: Object.values(corp.servers).find(v => v.root.some(k => k.instanceId === a.cardInstanceId))?.id };
+    }
+    return { kind: undefined, to: undefined };
+  };
+  const isStep = (c: Candidate) => {
+    if (c.section === 'score' || c.section === 'gone') return true;
+    const { kind, to } = info(c);
+    if (kind === 'ice') return step === 1 ? bare.includes(to ?? '') : step === 2 ? to === (sr ? sr.id : 'new') : false;
+    if (kind === 'agenda') return step === 3 && !!sr && to === sr.id && !hasAgenda(sr.id);
+    if (kind === 'advance') return step === 3;
+    return false;
+  };
+  const offStep = (c: Candidate) => {
+    const { kind } = info(c);
+    if (kind === 'ice') return step < 3 && !isStep(c);
+    if (kind === 'agenda') return !isStep(c);
+    return false;
+  };
+  const kept = list.filter(c => !offStep(c));
+  // The step's agenda install and advances go in front whatever the gates say (the step is the rule); its ice when paid
+  const front = kept.filter(c => isStep(c) && (!c.behind || ['agenda', 'advance'].includes(info(c).kind ?? '')));
+  return front.length ? front : kept;
 }
 
 /**

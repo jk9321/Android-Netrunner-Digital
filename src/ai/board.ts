@@ -26,3 +26,14 @@ export function withIceInstalled(state: GameState, ice: CardInstance, server: Se
   const target: ServerState = server ?? { id: 'remote-placed', name: 'New remote', isRemote: true, ice: [], root: [] };
   return { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [target.id]: { ...target, ice: [...target.ice, ice] } } } };
 }
+
+/**
+ * MEASUREMENT ARM (ai-corp-gameplan-plain-steps): the plain step a person's Corp is on. 1: HQ or R&D has no ice. 2: the
+ * scoring remote (scoringRemote) has fewer than two ice, or there is none. 3: install and score there. Read by the order
+ * (corp/candidates.ts plainSteps) and the two-turn line's start (corp/placement.ts twoTurn).
+ */
+export function plainStepOf(state: GameState): { step: 1 | 2 | 3; bare: string[]; remote: ServerState | null } {
+  const bare = (['hq', 'rd'] as const).filter(id => state.corp.servers[id].ice.length === 0) as string[];
+  const remote = scoringRemote(state);
+  return { step: bare.length ? 1 : !remote || remote.ice.length < 2 ? 2 : 3, bare, remote };
+}
