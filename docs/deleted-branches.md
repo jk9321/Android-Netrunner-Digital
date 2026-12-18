@@ -120,12 +120,31 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 | ai-untangle-umirror-arm5 | 355e162bfc721f842137fde28f1e35fc96bcec14 | 2026-12-01 | U-M split measurement arm |
 | ai-corp-f201-f202-base | c1be3568563e429a06013a9e11d50873af89c617 | 2026-12-04 | F201/F202 measurement base (beta + the corp-losses deck change only); the work merged to beta |
 
-## Parked, not deleted (both archived 2026-12-15 in the fifth list; restore from tag `archive/<branch>`)
+## Parked, not deleted (the first two archived 2026-12-15 in the fifth list; restore from tag `archive/<branch>`)
 
 | Branch | Tip SHA | Parked | Why it stays |
 |---|---|---|---|
 | ai-corp-wide-root | c4d01b5feb83954662bfaed6565dbeb94e00aca7 | 2026-12-12 | Level-up 4a root widening (Corp K=8): no gain (-0.1 ± 1.2 at equal work, -0.8 ± 1.2 at +18%); per-side candidates structure and lockstep TIP_K kept for a re-test once the reply is cheaper. Results: netrunner-ai/levelup-step1/wide-root/results.md. Can go with the next one-time delete list (tag archive/ first). |
 | ai-rd-runner-alloc | 040ef95d67b027eb5f4499e9c9aa7cec9845d851 | 2026-12-12 | Level-up 4b (the Runner's sampled Corp reply with 4a's top-k rule), paused by Jeff before any CI run: the tree search plan comes next. Commit 664ec9f (one reply sampler for both sides, play identical; HeuristicCorpAI ownView) is what the tree's Runner reply would reuse; 040ef95 adds leafTop behind a batch-only switch, tests pass, never measured. Notes: netrunner-ai/levelup-step1/runner-alloc/ (step0.md, ruling-step0.md, parked.md). |
+| ai-corp-gameplan-plain-steps | 462b80b4872be5f98a2e6d653d8092559a598c26 | 2026-12-18 | Jeff's plain step-order arm (12-18 05:35Z: ice each central, one remote to 2 ice, then score there): lost v the lot (wins -0.094 ± 0.023, scored -0.53 ± 0.06; agendas behind unrezzed ice stolen). Kept for Jeff's call; results netrunner-ai/fixes/corp-gameplan-1217/overnight-1218-leads.md (lead 3). |
+
+## Pending for the next one-time delete list (Corp gameplan, 12-17/18)
+
+Measurement arms and bases from the Corp gameplan work (merged to beta 9821b3df); never meant to merge. Results:
+netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
+
+| Branch | Tip SHA | Last commit | Why it could go |
+|---|---|---|---|
+| ai-corp-gameplan-base-cells | d4f522572c1441e769571d00cd7b3e6ba2c969b8 | 2026-12-17 | Corp gameplan measurement base (cells script on beta) |
+| ai-corp-gameplan-base-beta | 3d31ebc88f25564a074a4ea96ea6173b810a74f1 | 2026-12-17 | Corp gameplan g3 base run (beta + why-hold scripts) |
+| ai-corp-gameplan-no-d2 | 730f92fb6557f89a4b767c5262d869592266031f | 2026-12-17 | Leave-one-out arm (gameplan d part 2 off) |
+| ai-corp-gameplan-steal-wip | 7086a1a6130a4493003ba21b957f81333dc9b840 | 2026-12-17 | Steal-odds work in progress, superseded by the merged commits |
+| ai-corp-gameplan-nof191 | efc97b853d3980a2b8a4f1d09133e0c696832079 | 2026-12-18 | Leave-one-out arm (F191 off), within noise |
+| ai-corp-gameplan-probe-l | 79141b8740feedefa717380120263d2cab238082 | 2026-12-17 | Probe arm |
+| ai-corp-gameplan-probe-k | 6f9b2fdce3df86cf8f81ec14bb57e5dfaeb2ccb3 | 2026-12-17 | Probe arm |
+| ai-corp-gameplan-nohqwait | f6243914fff4947f180663dfb1bf3bf8db43451c | 2026-12-18 | Arm without the HQ wait (lead 1 leave-one-out); the HQ wait was reverted |
+| ai-corp-gameplan-rf-scoring | 5255c18bcd66d0694a65905c6d008aabafb282f0 | 2026-12-18 | Lead 2b arm (empty-remote rez waiver, scoring remote only): lost |
+| ai-corp-gameplan-rf-scoring-nohq | f58140209bb5685ce6a71f7515f2b4b7ac7ba81b | 2026-12-18 | Lead 2b arm without the HQ wait: lost |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
