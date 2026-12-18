@@ -5,10 +5,12 @@
  * credits gained by operations, rezzes and their cost, ice installed by server, the scoring remote (board.ts
  * scoringRemote) at the turn's end with its ice, rezzed ice, break-in (iceCreditNeed, run-ending subroutines) and whole
  * toll (iceCost: damage and tags in credits too), all ice read as rezzed, against the Runner's credits; agenda installs
- * in remotes and scores, each with the Runner's credits at that moment. One JSON line a Corp turn ("turn"), one a game.
+ * in remotes and scores, each with the Runner's credits at that moment. Each Runner turn: its credits gained and spent by
+ * kind (clicks, events, abilities, installs, breaking, the rest of a run, tags) and its runs by server. One JSON line a
+ * Corp turn ("turn"), a Runner turn ("rturn"), a game.
  * Measurement only: play is unchanged.
  *   MODE=jeff npx vite-node scripts/gameplan/tempo.ts                      (every Jeff-as-Corp fixture, replayed)
- *   MODE=ai SEEDS=10 SHARD=0/64 npx vite-node scripts/gameplan/tempo.ts    (the AI Corp on those deck pairs)
+ *   MODE=ai SEEDS=10 RUNNER=normal|hard SHARD=0/64 npx vite-node scripts/gameplan/tempo.ts    (the AI Corp on those deck pairs)
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../../src/core';
@@ -24,6 +26,7 @@ const reports = readdirSync(DIR).filter(f => /^report-\d+\.json$/.test(f)).map(f
 const mode = process.env.MODE ?? process.env.ARGS?.match(/mode=(\w+)/)?.[1] ?? 'jeff';
 const seeds = Number(process.env.SEEDS ?? process.env.ARGS?.match(/seeds=(\d+)/)?.[1] ?? 10);
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const runnerLevel = (process.env.RUNNER ?? process.env.ARGS?.match(/runner=(\w+)/)?.[1] ?? 'normal') as 'normal' | 'hard';
 
 const BLOCKED = 99;
 const typeOf = (c: CardInstance) => cardDef(c).type_code;
@@ -36,7 +39,17 @@ type Turn = Record<string, unknown> & { clicks: Record<string, number>; ice: Rec
 /** Feeds each (before, action, after) of a game; writes one line a Corp turn. */
 function tracker(game: Record<string, unknown>) {
   let t: Turn | null = null;
-  const out: Turn[] = [];
+  const out: Record<string, unknown>[] = [];
+  // The Runner's money each Runner turn: credits gained and spent by kind, runs made and where (the Corp's money drain or not)
+  let r: { kind: 'rturn'; turn: number; credits: number; gain: Record<string, number>; spend: Record<string, number>; runs: Record<string, number>; got: number } | null = null;
+  let corpSide = 0;
+  const flow = (a: GameState, act: GameAction, b: GameState) => {
+    const d = b.runner.credits - a.runner.credits;
+    if (!d || !r) return;
+    const k = act.type === 'BREAK_SUBROUTINE' || act.type === 'BOOST_BREAKER' ? 'break' : a.activeRun || b.activeRun ? 'run other' : act.type === 'INSTALL_CARD' ? 'install' : act.type === 'PLAY_OPERATION_OR_EVENT' ? 'event' : act.type === 'GAIN_CREDIT' ? 'click' : act.type === 'USE_ABILITY' ? 'ability' : act.type === 'REMOVE_TAG' ? 'tag' : act.player === 'corp' ? 'corp' : 'other';
+    if (d > 0) r.gain[k] = (r.gain[k] ?? 0) + d;
+    else r.spend[k] = (r.spend[k] ?? 0) - d;
+  };
   const close = (s: GameState) => {
     if (!t) return;
     const sr = scoringRemote(s);
@@ -47,6 +60,7 @@ function tracker(game: Record<string, unknown>) {
       iceTotal: Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length, 0),
       iceRezzed: Object.values(s.corp.servers).reduce((n, v) => n + v.ice.filter(c => c.isRezzed).length, 0),
       runnerCredits: s.runner.credits,
+      runnerDelta: corpSide,
       corpPts: s.corp.scoreArea.length, runnerPts: s.runner.scoreArea.length,
     };
     out.push(t);
@@ -54,7 +68,19 @@ function tracker(game: Record<string, unknown>) {
   };
   return {
     step(a: GameState, act: GameAction, b: GameState) {
+      if (a.activePlayer === 'runner' && !r) r = { kind: 'rturn', ...game, turn: a.turnNumber, credits: a.runner.credits, gain: {}, spend: {}, runs: {}, got: 0 } as never;
+      if (a.activePlayer === 'runner' && r) {
+        flow(a, act, b);
+        if (act.type === 'INITIATE_RUN') {
+          const sv = (act as GameAction & { targetServerId?: string }).targetServerId ?? b.activeRun?.server ?? '?';
+          const k = sv.startsWith('remote') ? 'remote' : sv;
+          r.runs[k] = (r.runs[k] ?? 0) + 1;
+        }
+        if (b.runner.scoreArea.length > a.runner.scoreArea.length) r.got += b.runner.scoreArea.length - a.runner.scoreArea.length;
+        if (b.activePlayer === 'corp') { out.push({ ...r, end: b.runner.credits }); r = null; }
+      } else if (a.activePlayer === 'corp' && b.runner.credits !== a.runner.credits) corpSide += b.runner.credits - a.runner.credits;
       if (a.activePlayer === 'corp' && !t && a.phase === 'corp_turn') {
+        corpSide = 0;
         t = { kind: 'turn', ...game, turn: a.turnNumber, credits: a.corp.credits, runnerCredits: a.runner.credits, hqAgendas: a.corp.hq.filter(c => typeOf(c) === 'agenda').length, clicks: {}, ice: {}, agendaInstalls: [], scores: [], rez: { n: 0, cost: 0 }, opGain: 0 };
       }
       if (t && a.activePlayer === 'corp' && act.player === 'corp') {
@@ -106,8 +132,8 @@ if (mode === 'jeff') {
   const jobs = reports.flatMap(({ id, r }) => Array.from({ length: seeds }, (_, k) => ({ id, r, seed: 9000 + 97 * k + id }))).filter((_, i) => i % shards === shard);
   for (const { id, r, seed } of jobs) {
     const s0 = createInitialGameState(deckGameSetup(seed, r.config.corpDeck, r.config.runnerDeck));
-    const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
-    const tr = tracker({ src: 'ai', report: id, seed, corp: (r.config.corpDeck as { name: string }).name });
+    const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', runnerLevel) });
+    const tr = tracker({ src: 'ai', runner: runnerLevel, report: id, seed, corp: (r.config.corpDeck as { name: string }).name });
     for (let n = 0; n < 20000; n++) {
       const a = gr.state;
       if (a.winner || !gr.step()) break;
