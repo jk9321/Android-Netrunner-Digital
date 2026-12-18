@@ -380,6 +380,9 @@ export function hqRunBreach(state: GameState): { success: number; accesses: numb
  * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
+  // Leave-one-out arm (measurement only): F262's HQ-exposure leaf term off
+  const off = true;
+  if (off) return 0;
   if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
