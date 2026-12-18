@@ -460,7 +460,10 @@ const RECORDED: Record<string, unknown> = {
   // F275 (lines that reach one end board are one reply line): the same answer; one repeated line's reply sample is not played (instances 15 -> 14, frozen 319 -> 298, remember 187 -> 173)
   // Corp gameplan order (sections; every legal server offered): the same answer; one more reply Runner (instances 14 -> 15, frozen 298 -> 291, remember 173 -> 155)
   // The Corp's next-turn money reads (nextTurnMoney.ts runnerMoney in stealOdds, corpTurnIncome, runnerTurnHold): the same answer, the same instances; 2 fewer remembers (frozen 291 -> 289, remember 155 -> 153)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":289,"byRole":{"reply.plannerOff":{"instances":15,"remember":153,"rank":75,"start":75,"played":75}}},
+  // Empty-remote ice paid by its install (icePaidAt's server: the rez is due once the root holds a card): more ice
+  // candidates in front, two more reply Runners (instances 15 -> 17, frozen 289 -> 308, remember 153 -> 162); the answer moves
+  // from Pharos on a new remote (inst-27) to ice on HQ (inst-13)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"hq\"}","live":2,"frozen":308,"byRole":{"reply.plannerOff":{"instances":17,"remember":162,"rank":85,"start":85,"played":85}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
