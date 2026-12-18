@@ -1772,6 +1772,16 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
  * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
  * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
+/**
+ * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
+ * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
+ * serverValue's root loop and the Corp's run gate (effectValues.ts runnerSeenSteal).
+ */
+export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
+
+/** A fresh facedown root card, as the Runner reads a card the Corp would install in an empty root (no counters, unseen). */
+export const FRESH_ROOT: CardInstance = { instanceId: '', cardCode: '', isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
+
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
   // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
@@ -2700,7 +2710,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda, 'check');
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral), purse, grip, { tolled: rootTolled });
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181: a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs

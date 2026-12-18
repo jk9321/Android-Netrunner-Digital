@@ -12,7 +12,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, FRESH_ROOT, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -261,11 +261,10 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
 function runnerSeenSteal(state: GameState, server: ServerState, deny: number): number {
   const points = agendaOdds(state).points;
   // An empty root: the card the Corp would install there, fresh and facedown (the pool's share, as the Runner reads a new card)
-  const root = server.root.length ? server.root : [{ instanceId: '', cardCode: '', advancementCounters: 0 } as unknown as CardInstance];
+  const root = server.root.length ? server.root : [FRESH_ROOT];
   return root.reduce((n, card) => {
     if (openInstalled(card)) return n + (cardDef(card).type_code === 'agenda' ? unseenStealWorth(state, deny, points) : 0);
-    const share = card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral);
-    return n + remoteAgendaOdds(state, server, card) * unseenStealWorth(state, share, points);
+    return n + remoteAgendaOdds(state, server, card) * unseenStealWorth(state, rootDeny(card), points);
   }, 0);
 }
 
