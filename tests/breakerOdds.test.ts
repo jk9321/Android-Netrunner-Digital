@@ -20,6 +20,7 @@ import { installIceForTest, installProgramForTest, newGame } from './helpers';
 
 const CLEAVER = '30006'; // fracter (barrier), install 3
 const PALISADE = '30072'; // barrier, rez 3
+const LOBISOMEM = '34090'; // decoder (code gate) by its script, barriers with a hosted power counter
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f227/board-${name}.json`, import.meta.url), 'utf8')) as GameState;
 const odds = (s: GameState, server = 'remote-1') => inDecision(s, 'corp', () => breakerOdds(s, s.corp.servers[server].ice));
@@ -49,6 +50,24 @@ describe('breakerOdds: the chance the Runner has breakers for an ice line next t
 
   it('a breaker the Runner cannot pay to install covers nothing: 0', () => {
     expect(odds(oneCleaver(0))).toEqual({ chance: 0, rig: false });
+  });
+
+  // A breaker's second subtype (evaluate.ts breakerTypesNow): Lobisomem (Decoder - Fracter) breaks code gates by its
+  // script and barriers with a hosted power counter ("X credits, hosted power counter: Break X barrier subroutines")
+  it('an installed Lobisomem with a power counter covers the barrier line: 1, from the rig', () => {
+    const s = oneCleaver();
+    const id = installProgramForTest(s, LOBISOMEM);
+    const lob = s.runner.rig.programs.find(c => c.instanceId === id)!;
+    lob.installedTurn = s.turnNumber;
+    lob.tokens = { ...lob.tokens, power: 1 };
+    expect(odds(s)).toEqual({ chance: 1, rig: true });
+  });
+
+  it('an installed Lobisomem with no power counter left does not cover the barrier: the list is asked', () => {
+    const s = oneCleaver();
+    const id = installProgramForTest(s, LOBISOMEM);
+    s.runner.rig.programs.find(c => c.instanceId === id)!.installedTurn = s.turnNumber;
+    expect(odds(s).rig).toBe(false);
   });
 
   it('a seen grip card is found: 1', () => {

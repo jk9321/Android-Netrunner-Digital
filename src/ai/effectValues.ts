@@ -3,7 +3,7 @@ import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { knownIncome, nextClicks, nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
-import { breakerScript, iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
+import { iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
 import { runnerInstallCost } from '../core/engine/actions/install';
 import type { IceSubtype } from '../core/scripts/types';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
@@ -14,7 +14,7 @@ import { centralAccess } from './threatModel';
 import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
 import { BLOCK, FRESH_ROOT, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -268,9 +268,10 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  * tests/breakerOdds.test.ts and tests/answerComing.test.ts.
  *
  * The model (`rig`: the rig alone covers the line):
- *  - A subtype an installed icebreaker breaks (its script's `breaks`; 'any' breaks all) is covered: a line the rig covers
+ *  - A subtype an installed icebreaker breaks now (evaluate.ts breakerTypesNow: its script's `breaks`, a second subtype
+ *    while it holds, a counter break while usable; 'any' breaks all) is covered: a line the rig covers
  *    gives 1. What the rig pays to break, and its strength, are the hold walk's (corp/hold.ts), not this.
- *  - A list card covers a subtype it breaks if the Runner can pay its install (runnerInstallCost, rules 8.5) from its credits
+ *  - A list card covers each subtype it breaks (breakerTypesNow) if the Runner can pay its install (runnerInstallCost, rules 8.5) from its credits
  *    and its next turn's start money (runnerEarnings with no click spent); one it cannot pay covers nothing.
  *  - A grip card the Corp has seen is found. The rest (the grip's unseen cards and the stack, as the Corp's guesses deal
  *    them: runnerHidden) are found if dealt within the grip or the draws its clicks leave: a click to install each open
@@ -280,8 +281,10 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  *    over the subtypes left uncovered).
  */
 export function breakerOdds(state: GameState, ice: CardInstance[]): { chance: number; rig: boolean } {
-  const rig = installedIcebreakers(state).map(c => breakerScript(c)?.breaks);
-  const open = new Set<IceSubtype>(rig.includes('any') ? [] : ice.flatMap(c => iceSubtypes(c, state)).filter(t => !rig.includes(t)));
+  const rig = installedIcebreakers(state).map(c => breakerTypesNow(state, c));
+  const any = rig.includes('any');
+  const covered = new Set(rig.flatMap(t => (t && t !== 'any' ? t : [])));
+  const open = new Set<IceSubtype>(any ? [] : ice.flatMap(c => iceSubtypes(c, state)).filter(t => !covered.has(t)));
   return open.size ? { chance: listChance(state, open), rig: false } : { chance: 1, rig: true };
 }
 
@@ -290,9 +293,9 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
   const budget = state.runner.credits + runnerEarnings(state)[0];
   // The open subtypes a card covers: none if it is no icebreaker or the Runner cannot pay to install it
   const covers = (card: CardInstance): IceSubtype[] => {
-    const breaks = isIcebreaker(card) ? breakerScript(card)?.breaks : undefined;
+    const breaks = isIcebreaker(card) ? breakerTypesNow(state, card) : null;
     if (!breaks || runnerInstallCost(state, card) > budget) return [];
-    return breaks === 'any' ? [...open] : open.has(breaks) ? [breaks] : [];
+    return breaks === 'any' ? [...open] : breaks.filter(t => open.has(t));
   };
   const { seen, unseen, grip } = runnerHidden(state);
   for (const card of seen) for (const t of covers(card)) open.delete(t);
