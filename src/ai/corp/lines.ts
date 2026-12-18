@@ -46,7 +46,7 @@ export interface TwoTurnLine {
   advanceNext: number;
   rez: number;
   /**
-   * plan.linePlacers: a card played this turn after the advances that places `placed` counters on the agenda (Flood the
+   * A card played this turn after the advances that places `placed` counters on the agenda (Flood the
    * Market, Seamless Launch on an agenda from an earlier turn), its action's type and ability.
    */
   placer?: { id: string; type: 'PLAY_OPERATION_OR_EVENT' | 'USE_ABILITY'; abilityIndex?: number; placed: number };
@@ -70,12 +70,11 @@ export interface HeldLine {
 }
 
 /**
- * plan.linePlacers: counters placed on a card in `server`'s root as the Corp's turn begins (a rezzed card there whose
+ * Counters placed on a card in `server`'s root as the Corp's turn begins (a rezzed card there whose
  * entry has placesAdvancement turnStart: La Costa Grid; rule 5.6.1, rezzed only, which is conservative: an unrezzed one
  * could be rezzed before the turn begins).
  */
 export function turnStartPlaced(state: GameState, server: string): number {
-  if (!plan().linePlacers) return 0;
   return (state.corp.servers[server]?.root ?? []).filter(c => c.isRezzed && turnStartPlacesOf(c.cardCode)).length;
 }
 
@@ -154,7 +153,7 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
   for (const t of tries) {
     const left = advancementRequirement(state, t.agenda) - t.agenda.advancementCounters;
     if (left <= 0) continue; // scorable now: the this-turn check's case
-    // La Costa Grid in the agenda's root places one as next turn begins (plan.linePlacers)
+    // La Costa Grid in the agenda's root places one as next turn begins
     const start = t.form === 'install+ice' && t.server === 'new remote' ? 0 : turnStartPlaced(state, t.server);
     let plain: { line: TwoTurnLine; spend: number } | null = null;
     for (let a = 0; a <= Math.min(left - 1, C - t.clicks); a++) {
@@ -169,7 +168,7 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
       plain = { line: { agenda: cardDef(t.agenda).title, agendaId: t.agenda.instanceId, server: t.server, form: t.form, ...(t.iceId ? { iceId: t.iceId } : {}), advanceNow: a, advanceNext: r, rez }, spend: t.clicks + a + t.credits + a + 2 * r };
       break;
     }
-    const placed = t.form !== 'install+ice' && plan().linePlacers && canPlace(state) ? placerLine(state, t, left, start, finishes) : null;
+    const placed = t.form !== 'install+ice' && canPlace(state) ? placerLine(state, t, left, start, finishes) : null;
     // A placer line replaces the plain one only where the plain one cannot finish, or where it spends less (or the same
     // for fewer advances next turn): the card's own worth stays the look-ahead's (1b red team S4c)
     const line = placed && (!plain || placed.spend < plain.spend || (placed.spend === plain.spend && placed.line.advanceNext < plain.line.advanceNext)) ? placed.line : plain?.line;
@@ -179,7 +178,7 @@ export function scoreInTwo(state: GameState): TwoTurnLine | null {
 }
 
 /**
- * The try's line with a placer this turn (plan.linePlacers): on an engine copy, the agenda's install ('install'), `a`
+ * The try's line with a placer this turn: on an engine copy, the agenda's install ('install'), `a`
  * advances, then a card that places counters (placerActions), its own prompts answered as the Corp answers them; counted
  * only where the counters went on the agenda and it is not scored this turn (a + placed <= left - 1). The end clicks
  * and credits, the hold and the spend are read from the copy. The fewest advances first, as the plain line; at that

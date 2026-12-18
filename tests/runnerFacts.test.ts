@@ -269,6 +269,9 @@ describe("the golden boards (leg 1c)", () => {
   // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT) moved rankMainActions' scores on 10 boards (20 entries with
   // the twins), the top row unchanged where the overlay held one; the damage clock on the Corp's hand chance (R-336) moved
   // rankMainActions' scores on 9 boards (one order, Chain Reaction's; no top pick) and corpRez on Audrey v2's ice it does not break (pass -> rez)
+  // R-385 (a breaker covers every subtype it breaks now, evaluate.ts breakerTypesNow): Lobisomem covers barriers, so the Corp
+  // passes Capacitor on both Lobisomem barrier twins (rez -> the earlier layers' pass). The no-counter board is built
+  // without the engine's install (installedTurn unset), which reads as a Lobisomem about to place its install counter
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

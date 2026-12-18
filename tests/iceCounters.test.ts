@@ -1,9 +1,9 @@
 /**
  * One owner for advancement counters on ice (brief netrunner-ai/agenda-ice-1214/k3-brief.md rev 1 and its rulings): the telescoping worth inside the Corp-viewer iceWorth (iceValues.ts counteredCost), which
- * ADVANCE, every placement answer and the planner's leaf read (plan.iceCounters; off: the old per-reader prices).
+ * ADVANCE, every placement answer and the planner's leaf read (Corp frames; the Runner's frame keeps the old per-reader prices).
  * Rules: an advance costs a click and a credit (5.2.6); "you can advance this ice" (Pharos, Syailendra, Tree Line) is the
  * engine's isAdvanceable; Pharos gets +5 strength at 3 or more hosted counters (card text).
- * Pins marked "fails on beta" fail with the switch off (beta's prices) and pass with it on.
+ * Pins marked "fails on beta" failed on the old per-reader prices.
  */
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
@@ -12,7 +12,6 @@ import { iceCounterStep, iceWorth } from '../src/ai/iceValues';
 import { placedCounterWorth } from '../src/ai/effectValues';
 import { untaianPick } from '../src/ai/prompts';
 import { evaluate } from '../src/ai/evaluate';
-import { tuning } from '../src/ai/synergy';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, run } from './helpers';
@@ -23,16 +22,6 @@ const CLEARINGHOUSE = '30061', SERICULTURE = '35049';
 // Cleaver (fracter), Buzzsaw (decoder), Carmen (killer): Pharos at 3 counters (strength 8) costs more to break than at 0
 const RIG = ['30006', '30005', '30015'];
 
-/** The switch flipped for `fn` (plan.iceCounters off = beta's prices). */
-const arm = <T>(on: boolean, fn: () => T): T => {
-  const was = tuning.plan;
-  tuning.plan = { ...was, iceCounters: on };
-  try {
-    return fn();
-  } finally {
-    tuning.plan = was;
-  }
-};
 const card = (s: GameState, id: string): CardInstance => findCardAnywhere(s, id)!;
 const withRig = (s: GameState): void => {
   s.runner.rig.programs = [];
@@ -91,21 +80,13 @@ describe('ice counter owner: advancement counters on ice (iceValues.ts countered
   it('pin 5 (fails on beta): a counter on ice that does nothing with it reads 0, not the trap bluff floor', () => {
     const { s } = pharosBoard(0);
     const pal = card(s, installIceForTest(s, PALISADE, 'remote-1', true));
-    expect(arm(true, () => inDecision(s, 'corp', () => placedCounterWorth(s, pal, 1)))).toBe(0);
-    expect(arm(false, () => inDecision(s, 'corp', () => placedCounterWorth(s, pal, 1)))).toBeGreaterThan(0);
+    expect(inDecision(s, 'corp', () => placedCounterWorth(s, pal, 1))).toBe(0);
   });
 
-  it('is the Corp viewer only: the Runner\'s iceWorth is the same either way', () => {
-    for (const n of [0, 2]) {
-      const { s, ice } = pharosBoard(n);
-      expect(arm(true, () => worth(s, ice, 'runner'))).toBe(arm(false, () => worth(s, ice, 'runner')));
-    }
-  });
-
-  it('switch off reads the break cost alone (beta): no forward term below the threshold', () => {
+  it('the Runner\'s frame (the frozen Runner) reads the break cost alone: no forward term below the threshold', () => {
     const at = (n: number) => {
       const { s, ice } = pharosBoard(n);
-      return arm(false, () => worth(s, ice));
+      return inDecision(s, 'runner', () => iceWorth(s, ice, 'corp'));
     };
     expect(at(0)).toBe(at(2));
   });
@@ -138,9 +119,7 @@ describe('ice counter readers: placements read the owner', () => {
     for (const n of [0, 1]) {
       const { s, pharosId } = syailendraEncounter(n);
       expect(s.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', side: 'corp' });
-      const answer = (on: boolean) => arm(on, () => createAgent('corp', 'normal', {}).chooseAction(structuredClone(s)));
-      expect(answer(true)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
-      expect(answer(false)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [] } });
+      expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
     }
   }, 120_000);
 
@@ -162,14 +141,9 @@ describe('ice counter readers: placements read the owner', () => {
     const used = executeAction(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: use.id, choice: { kind: 'effect_choice', optionId: 'use' } });
     const place = used.pendingPrompts[0];
     // The answer is scoreOutcome's evaluate(after) (prompts.ts): the margin of Pharos over the trap
-    const margin = (on: boolean) =>
-      arm(on, () => {
-        const after = (id: string) => inDecision(used, 'corp', () => evaluate(executeAction(used, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: place.id, choice: { kind: 'effect_cards', cardInstanceIds: [id] } }), 'corp'));
-        return after(pharos) - after(trap);
-      });
-    expect(margin(false)).toBeCloseTo(0, 9);
-    expect(margin(true)).toBeGreaterThan(1);
-    expect(arm(true, () => createAgent('corp', 'normal', {}).chooseAction(structuredClone(used)))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
+    const after = (id: string) => inDecision(used, 'corp', () => evaluate(executeAction(used, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: place.id, choice: { kind: 'effect_cards', cardInstanceIds: [id] } }), 'corp'));
+    expect(after(pharos) - after(trap)).toBeGreaterThan(1);
+    expect(createAgent('corp', 'normal').chooseAction(structuredClone(used))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
   }, 120_000);
 
   it('pin 4 (fails on beta): PT Untaian picks by the owner\'s step, not by card code (beta: ice never reached 1)', () => {
@@ -177,13 +151,12 @@ describe('ice counter readers: placements read the owner', () => {
       const { s, ice } = pharosBoard(n);
       const pal = installIceForTest(s, PALISADE, 'remote-1', true);
       s.corp.credits = 5;
-      expect(arm(true, () => inDecision(s, 'corp', () => untaianPick(s, [ice.instanceId, pal])))).toEqual([ice.instanceId]);
-      expect(arm(false, () => inDecision(s, 'corp', () => untaianPick(s, [ice.instanceId, pal])))).toEqual([]);
+      expect(inDecision(s, 'corp', () => untaianPick(s, [ice.instanceId, pal]))).toEqual([ice.instanceId]);
     }
   });
 });
 
-describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arms: the board already prices counters that arrive)', () => {
+describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board already prices counters that arrive)', () => {
   /** A Still no targets deal (standardPool.ts std-still-no-targets: 3 Pharos, 3 Tree Line), HQ emptied into R&D. */
   function stillNoTargets(): GameState {
     const corp = STANDARD_POOL_DECKS.find(d => d.id === 'std-still-no-targets')!;
@@ -210,7 +183,7 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arms: 
       card(s, installIceForTest(s, PHAROS, 'remote-1', true)).advancementCounters = n;
       const tree = giveCard(s, 'corp', TREE_LINE);
       giveCard(s, 'corp', SEND);
-      for (const on of [true, false]) expect(arm(on, () => createAgent('corp', 'normal', {}).chooseAction(structuredClone(s)))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: tree });
+      expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: tree });
     }
   }, 240_000);
 
@@ -233,7 +206,7 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (both arms: 
     installCorpForTest(s, SEND, 'remote-6');
     card(s, installCorpForTest(s, SEND, 'remote-7')).advancementCounters = 2;
     expect(getLegalActions(s, 'corp').some(a => a.type === 'USE_ABILITY')).toBe(true);
-    for (const on of [true, false]) expect(arm(on, () => createAgent('corp', 'normal', {}).chooseAction(structuredClone(s)))).not.toMatchObject({ type: 'USE_ABILITY' });
+    expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).not.toMatchObject({ type: 'USE_ABILITY' });
   }, 240_000);
 });
 

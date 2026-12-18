@@ -24,32 +24,13 @@ const key = (a: GameAction) => JSON.stringify(Object.fromEntries(Object.entries(
 const cardOf = (a: GameAction) => ('cardInstanceId' in a ? (a.cardInstanceId as string) : undefined);
 
 describe('the Corp candidate order (Stage C)', () => {
-  // plan.corpDebts.placementRules (an L-48 debt since untangle U-M's fail split): spec 1.3's one destination where a
-  // counted rule places the card
-  // plan.iceOffers off (F279: the ice redirect's destination alone)
-  it('plan.iceOffers off: gives Whitespace one destination where a counted rule places it (deal 1001 T10: the scoring remote)', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const list = core(() => asSide('corp', () => inDecision(s, 'corp', () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }))), { iceOffers: false });
-    const whitespace = list.filter(c => c.action.type === 'INSTALL_CARD' && cardOf(c.action) === 'inst-29');
-    expect(whitespace.map(c => (c.action as { targetServerId?: string }).targetServerId)).toEqual(['remote-1']);
-  });
-
-  // plan.iceOffers (F279): ice is out of the debt; HQ and R&D are offered beside the scoring remote, which is still first
-  it('plan.iceOffers: Whitespace is offered at the scoring remote first (line 2), with HQ and R&D beside it (deal 1001 T10)', () => {
+  // The corp gameplan fold: every legal install is offered and the sections rank them; the scoring remote's ice first
+  // while it does not hold (deal 1001 T10: remote-1 is short)
+  it('Whitespace is offered at every server, the scoring remote first in its section (deal 1001 T10)', () => {
     const list = candidates(read('ice-redirect-1001-t10.json'));
     const whitespace = list.filter(c => c.action.type === 'INSTALL_CARD' && cardOf(c.action) === 'inst-29');
-    expect(whitespace[0]).toMatchObject({ line: 2, scoringIce: true, action: { targetServerId: 'remote-1' } });
-    expect(whitespace.map(c => (c.action as { targetServerId?: string }).targetServerId)).toEqual(expect.arrayContaining(['hq', 'rd']));
-  });
-
-  // The debt off (untangle U-M commit 2, "proposals kept"): the ice redirect's destination is offered first, and each
-  // install it moved is offered beside it
-  it('placementRules off: Whitespace gets the counted rule\'s destination and the proposals it moved (the scoring remote first)', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const list = core(() => asSide('corp', () => inDecision(s, 'corp', () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }))), { corpDebts: { ...plan().corpDebts, placementRules: false } });
-    const whitespace = list.filter(c => c.action.type === 'INSTALL_CARD' && cardOf(c.action) === 'inst-29');
+    expect(whitespace[0]).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'remote-1' } });
     const dests = whitespace.map(c => (c.action as { targetServerId?: string }).targetServerId ?? 'new');
-    expect(dests[0]).toBe('remote-1');
     expect([...dests].sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-4']);
   });
 

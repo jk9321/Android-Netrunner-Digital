@@ -5,9 +5,9 @@ import { playBlocker, playCardFrom } from '../../../engine/actions/play';
 import { EffectContext } from '../../types';
 import { cards, choice, prompts } from '../../steps';
 import { installCorpChoice } from '../../effects';
-import { isSelf, type, keywords, archivesCards, serverOf, ids, installable } from '../../cardHelpers';
+import { isSelf, type, hasKeyword, archivesCards, serverOf, ids, installable } from '../../cardHelpers';
 
-export { isSelf, type, keywords, archivesCards, serverOf, ids, installable };
+export { isSelf, type, hasKeyword, archivesCards, serverOf, ids, installable };
 
 export const onceKey = (card: CardInstance) => `once:${card.instanceId}`;
 

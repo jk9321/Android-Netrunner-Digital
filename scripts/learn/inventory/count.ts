@@ -101,7 +101,7 @@ async function main() {
       const started = Date.now();
       const decisions = { corp: 0, runner: 0 };
       const wrapAgent = (side: 'corp' | 'runner') => {
-        const a = createAgent(side, 'normal', {});
+        const a = createAgent(side, 'normal');
         const around =
           <A extends unknown[], R>(f: ((...x: A) => R) | undefined) =>
           (...x: A): R => {

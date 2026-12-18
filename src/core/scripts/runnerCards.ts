@@ -1,6 +1,6 @@
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
-import { cardDef } from '../cards';
+import { cardDef, hasKeyword } from '../cards';
 import { addLog } from '../engine/log';
 import { illegal, removeCard } from '../engine/helpers';
 import { startRun, trashAccessedCard } from '../engine/actions/run';
@@ -26,7 +26,7 @@ import { isSelf, inBreakWindow } from './cardHelpers';
 /** Runner identities, hardware, resources and non-icebreaker programs from System Gateway. */
 
 const CENTRALS = ['hq', 'rd', 'archives'];
-const isVirus = (card: CardInstance) => /\bvirus\b/i.test(cardDef(card).keywords ?? '');
+const isVirus = (card: CardInstance) => hasKeyword(card, 'virus');
 
 /** "When you install this program and when your turn begins, place 1 virus counter on this program." */
 function virusGrowth(after?: (ctx: EffectContext) => void): CardScript['triggers'] {

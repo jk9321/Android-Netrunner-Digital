@@ -18,7 +18,7 @@ import { fingerprint } from './valueModel';
 /**
  * The Runner's grip cards the deciding Corp counts as seen: those it surely knows are there (certainHandCards; the rest is hidden
  * information, rules 10.2.2a-b), or every card in the grip with plan.oracle.grip on. `channel` is the caller's deal:
- * plan.oracle.gripThreat opens the grip to the threat's and the Hard search's deals only, gripReply to the planner's
+ * plan.oracle.gripThreat opens the grip to the threat's deals only, gripReply to the planner's
  * played-out Runner reply only (where the grip's worth flows). The stack and its order stay hidden either way.
  */
 export function corpSeenGrip(state: GameState, channel: 'threat' | 'reply'): Set<string> {
@@ -73,8 +73,7 @@ function positionKey(state: GameState): string {
 /**
  * plan.oracle.safestRemote: plays the Runner AI's next turn from `state` with the real hidden cards (the grip, the
  * stack, R&D and every facedown card as they are), the Corp giving up any clicks it has left, and reads what the Runner
- * did. The Runner plays as the Normal batch Runner does (HeuristicRunnerAI, its planner on; a Hard batch's Runner
- * differs); the Corp answers its rez windows and prompts with the rule-based Corp. Null when the engine refuses the
+ * did. The Runner plays as the Normal batch Runner does (HeuristicRunnerAI, its planner on); the Corp answers its rez windows and prompts with the rule-based Corp. Null when the engine refuses the
  * position (a look-ahead's hand-built board).
  */
 function runnerNextTurn(state: GameState): RunnerTurn | null {
@@ -146,7 +145,7 @@ export function oracleSteal(state: GameState, serverId: string): number | undefi
 
 /**
  * plan.oracle.rd (spec-round2.md oracle 4): the Corp deciding knows its own R&D order (hidden information to both
- * players, rules 10.2.2a; the Hard Runner already has this edge). Off, or for the Runner, false.
+ * players, rules 10.2.2a). Off, or for the Runner, false.
  */
 export const corpKnowsRd = (): boolean => !!plan().oracle?.rd && actingSide() === 'corp';
 

@@ -1,21 +1,21 @@
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
-import { certainHandCards, isAdvanceable, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { allottedClicks, knownIncome, nextClicks } from './nextTurnMoney';
+import { knownIncome, nextClicks, runnerMoney } from './nextTurnMoney';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess } from './threatModel';
 import { actingSide } from './synergy';
-import { cardRate, clickRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage, trashNetNoPurse } from './runs';
+import { BLOCK, FRESH_ROOT, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
-import { plan, pricing, withPricing } from './pricing';
-import { iceCounterStep, laterTurns, plannedRemote, plannedStake, rezBudget } from './iceValues';
+import { plan, pricing, runnerFrame, withPricing } from './pricing';
+import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -139,20 +139,6 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
  * it breaks those). Rezzed ice the rig pays to break passes at the measured ICE_PASS.passed below.
  */
 /**
- * The Runner tanks an ice's subroutines on the way to an agenda when it can pay to break the ones
- * that end the run and the rest cost it less than half the agenda is worth to it (net damage
- * priced on the damage clock, so a small grip won't take it).
- */
-function canTank(state: GameState, ice: CardInstance, credits: number): boolean {
-  if (iceCreditNeed(state, ice) > credits) return false;
-  const priced = plannedSubroutines(state, ice).map((s, i) => ({ label: s.label, i, cost: subroutineCost(state, s.label, ice) })).filter(s => s.cost < BLOCK);
-  // The tanked subroutines' damage together, in order (tankDamage, the owner; RM-TANK-NOT-SINGLE): more than the grip is no way past
-  if (tankDamage(state, priced).lethal !== undefined) return false;
-  const tank = priced.reduce((n, s) => n + s.cost, 0);
-  return tank < P(K.tankShare) * pointGain(progress(state, 'runner'), agendaOdds(state).points);
-}
-
-/**
  * Measured pass rates per ice approach (900 Standard-pool self-play games, scripts/odds-recount.ts;
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md): `passed` for rezzed ice the Runner can pay for (96.7% of
  * 3,350) and for unrezzed ice when the Corp is broke, under unknownIceRichAt credits (93.2% of 1,252: it rezzed 8.9%);
@@ -174,7 +160,7 @@ export function runSuccess(state: GameState, serverId: string): number {
   return memo(state, 'runSuccess:' + serverId, () => {
     // The rez budget outside the guard: the same memo entry the leaf's ice pricing already filled
     const ice = ownIce(state, server);
-    return withPricing({ pricingIce: true }, () => passOdds(state, ice));
+    return withPricing({ pricingIce: true }, () => passOdds(state, ice, serverDeny(state, serverId)));
   });
 }
 
@@ -200,49 +186,109 @@ export function priceIce(state: GameState, ice: CardInstance): number {
   return withPricing({ pricingIce: true }, () => iceCost(state, ice));
 }
 
-function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
+/**
+ * The odds the Runner gets through `ices` into the server on its next turn, by the Runner's own way past (runs.ts runPrices:
+ * icePrice per rezzed ice, the cheaper of break and tank, with the tanks together kept within the grip; RULE-ONE-OWNER). A
+ * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
+ * compares with credits), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
+ * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
+ * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
+ * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
+ * passes at the measured unknown-ice rates.
+ * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
+ * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unrezzed
+ * ice at its own unknown-ice icePrice) against the steal worth at its own chance the root holds an agenda (`worth`).
+ */
+function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0, view?: { ice: CardInstance[]; worth: number }): number {
   let credits = state.runner.credits + income;
+  const prices = runPrices(state, ices.filter(ice => ice.isRezzed));
   let pass = 1;
+  let stopped = !prices;
+  let spent = 0;
+  let lost = 0;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
-      pass *= state.corp.credits >= P(K.unknownIceRichAt) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
+      pass *= corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
       continue;
     }
-    const cost = iceCost(state, ice);
-    if (cost <= credits) {
-      credits -= cost;
-      pass *= ICE_PASS.passed;
-    } else if (canTank(state, ice, credits)) {
-      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
-      credits -= iceCreditNeed(state, ice);
-      pass *= P(K.tankedPass);
-    } else pass *= P(K.blockedPass);
+    const price = prices?.get(ice.instanceId);
+    if (!price || price.credits >= BLOCK || price.value >= BLOCK || price.credits > credits) {
+      pass *= P(K.blockedPass);
+      stopped = true;
+      continue;
+    }
+    credits -= price.credits;
+    spent += price.credits;
+    lost += price.value;
+    pass *= price.credits === 0 && price.value > 0 ? P(K.tankedPass) : ICE_PASS.passed;
   }
+  if (stopped) return pass;
+  const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
+  const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
+  if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(state, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
   return pass;
+}
+
+/**
+ * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
+ * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
+ * (runs.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * way past or can't pay the known part from `credits`.
+ */
+function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
+  const seen = ice.map(i => (i.isRezzed || hiddenFromRunner(i) ? i : asRezzed(state, i)));
+  const prices = runPrices(state, seen.filter(i => i.isRezzed));
+  if (!prices) return null;
+  let spent = 0;
+  let known = 0;
+  let lost = 0;
+  for (const i of seen) {
+    const price = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
+    if (!price || price.credits >= BLOCK || price.value >= BLOCK) return null;
+    spent += price.credits;
+    if (i.isRezzed) known += price.credits;
+    lost += price.value;
+  }
+  return known > credits ? null : { spent, lost };
+}
+
+/**
+ * A remote's steal as the Runner prices the cards it can't see (serverWorth's root loop: runs.ts remoteAgendaOdds, the
+ * Runner's own chance a facedown card is an agenda, the deny share by its counters), summed over the root; a card the
+ * Runner sees is priced as it is (an agenda at the remote share); an empty root as one fresh facedown card. The trap and
+ * trash parts of an access are left out: the gate weighs the steal.
+ */
+function runnerSeenSteal(state: GameState, server: ServerState, deny: number): number {
+  const points = agendaOdds(state).points;
+  // An empty root: the card the Corp would install there, fresh and facedown (the pool's share, as the Runner reads a new card)
+  const root = server.root.length ? server.root : [FRESH_ROOT];
+  return root.reduce((n, card) => {
+    if (openInstalled(card)) return n + (cardDef(card).type_code === 'agenda' ? unseenStealWorth(state, deny, points) : 0);
+    return n + remoteAgendaOdds(state, server, card) * unseenStealWorth(state, rootDeny(card), points);
+  }, 0);
 }
 
 /**
  * Chance the Runner steals an agenda installed in `serverId` on its next
  * turn (Jeff's rule). Measured with scripts/steal-odds.ts:
  * the share of agenda turns behind ice the Runner can afford that end in a
- * steal (the entry stealRun), against the credits it holds (STEAL.income: credits it
- * raises first; 12,100 agenda turns measured). Open remotes are a sure
+ * steal (the entry stealRun), against the credits it holds and what it raises first (`income`; by default its next
+ * turn's earning but the run's click, nextTurnMoney.ts runnerMoney; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export const STEAL = { income: 0 };
-
-export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income = STEAL.income): number {
+export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income?: number): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
-  // On the Runner's own turn: the clicks it has left, one kept for the run
-  const coming = state.activePlayer === 'runner' ? Math.max(0, Math.min(income, state.runner.clicks - 1)) : income;
+  const coming = income ?? memo(state, 'runnerMoney', () => runnerMoney(state));
   return memo(state, `stealOdds:${serverId}:${run}:${coming}`, () => {
     const ice = ownIce(state, server);
     return withPricing({ pricingIce: true }, () => {
       // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
       if (server.isRemote && server.ice.length === 0) return 1;
-      return run * passOdds(state, ice, coming);
+      const deny = serverDeny(state, serverId);
+      const view = server.isRemote ? { ice: server.ice, worth: runnerSeenSteal(state, server, deny) } : undefined;
+      return run * passOdds(state, ice, deny, coming, view);
     });
   });
 }
@@ -842,58 +888,18 @@ export function rootRunShare(state: GameState, card: CardInstance): number {
 }
 
 /**
- * What one access to a server takes from the Corp, in the Runner's points, as the Corp knows it: HQ and R&D through
- * accessWorth's Corp view (centralAccess), Archives and a remote root by the agendas there (every card accessed, rules
- * 7.4.1d-e), less `self`. Agendas only: an asset's trash is the Runner's choice and is priced by the asset's own risk.
- * HQ (plan.hqSlotDensity) at R&D's density: a slot is priced over the turns its card stands, and HQ refills from R&D
- * (the mandatory draw, CR 5.6.1e) while the Corp plays its cards out, so today's mix is not the mix those turns see. HQ
- * as it is on the Runner's next turn is the HQ exposure's (iceValues.ts hqRunStake), not a slot's: today's mix would
- * make every card played out of HQ raise each HQ protector's worth and every draw lower it.
+ * What one access to a server takes from the Corp, in the Runner's points, as the Corp knows it: R&D, and HQ at R&D's
+ * density, through accessWorth's Corp view (centralAccess), Archives and a remote root by the agendas there (every card
+ * accessed, rules 7.4.1d-e), less `self`. Agendas only: an asset's trash is the Runner's choice and is priced by the
+ * asset's own risk. HQ at R&D's density: a slot is priced over the turns its card stands, and HQ refills from R&D (the
+ * mandatory draw, CR 5.6.1e) while the Corp plays its cards out, so today's mix is not the mix those turns see. HQ as it
+ * is on the Runner's next turn is the HQ exposure's (iceValues.ts hqRunStake), not a slot's: today's mix would make
+ * every card played out of HQ raise each HQ protector's worth and every draw lower it.
  */
 function slotAccess(state: GameState, server: ServerState, self: string): number {
-  if (server.id === 'rd' || (server.id === 'hq' && plan().hqSlotDensity)) return accessWorth(state, 'rd', 'corp');
-  if (server.id === 'hq') return accessWorth(state, 'hq', 'corp');
+  if (server.id === 'rd' || server.id === 'hq') return accessWorth(state, 'rd', 'corp');
   const cards = server.id === 'archives' ? [...state.corp.archives.faceDown, ...state.corp.archives.faceUp] : server.root.filter(c => c.instanceId !== self);
   return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
-}
-
-/**
- * What a run toll on a root card's server takes from the Runner on one run there, as the Corp prices it (plan.tollStops;
- * the one owner of "toll or deterred access"): the Runner pays the cheapest of `unless` it can (its choice, 1.16.11b;
- * clicks at clickRate while a turn's allotment less the run's own click covers them, credits it holds) or gives the access
- * up, whichever costs it less; with neither payable the run ends there and the access is kept. A cost to run the server
- * (Cold Site Server's click and credits, `both`) has the same shape: pay all of it or make no run. The access: one access
- * there as the Corp knows it (slot.access) plus the trash gain of an asset in the root, as the Runner's own trash decision
- * prices it (runs.ts trashNetNoPurse). `viewer` 'runner': only a rezzed root asset is read by its card; an unseen
- * root card is the slot's to price (the slot's access, from the viewer's own odds when the Runner is given a slot).
- */
-export function tollWorth(state: GameState, slot: RootSlot, unless: { clicks?: number; credits?: number; both?: true }, viewer: SideCode = 'corp'): number {
-  const runner = state.runner;
-  const clicksOk = (n: number) => n <= allottedClicks(state, 'runner') - 1;
-  const both = unless.both && clicksOk(unless.clicks ?? 0) && (unless.credits ?? 0) <= runner.credits ? (unless.clicks ?? 0) * clickRate() + (unless.credits ?? 0) : Infinity;
-  const byClicks = !unless.both && unless.clicks !== undefined && clicksOk(unless.clicks) ? unless.clicks * clickRate() : Infinity;
-  const byCredits = !unless.both && unless.credits !== undefined && unless.credits <= runner.credits ? unless.credits : Infinity;
-  const root = state.corp.servers[slot.server]?.root ?? [];
-  // The Runner reads only open root cards (rule 10.2.2a): a facedown one is priced by its slot's access (the Runner's pool odds)
-  // The Runner's own trash net (runs.ts trashNetNoPurse): its price for the card, the engine's trash cost after the run's ice, the grip cost and the trash's own hit
-  const trash = root.filter(c => (viewer === 'corp' || c.isRezzed) && cardDef(c).type_code === 'asset').reduce((n, c) => n + trashNetNoPurse(state, c, slot.server, runner.grip.length), 0);
-  // HQ's access over the turns the toll stands is the slot's own (slotAccess: R&D's density, HQ refills from R&D); off
-  // (plan.hqSlotDensity), today's HQ, at least the deck's average access
-  const access = slot.server === 'hq' ? (plan().hqSlotDensity ? slot.access : Math.max(slot.access, accessWorth(state, 'rd', viewer))) : Math.max(slot.access, plannedHere(state, slot, viewer));
-  return logValue('effect', 'tollWorth', state, Math.min(both, byClicks, byCredits, access + trash), slot.server, unless.clicks, unless.credits);
-}
-
-/**
- * A toll on the remote the next agenda goes to guards it: the planned stake (iceValues.ts plannedStake, serverStake's
- * owner). That remote is the scoring remote (iceValues.ts plannedRemote) when there is one; with none (no iced remote),
- * any remote that holds no agenda, where a toll upgrade marks the server agendas go to. The Corp's view only: the stake
- * reads the agendas in HQ and R&D as the Corp knows them (rule 10.2.2a).
- */
-function plannedHere(state: GameState, slot: RootSlot, viewer: SideCode): number {
-  const server = state.corp.servers[slot.server];
-  if (viewer !== 'corp' || !server?.isRemote || server.root.some(c => cardDef(c).type_code === 'agenda')) return 0;
-  const home = plannedRemote(state);
-  return !home || home.id === server.id ? plannedStake(state) : 0;
 }
 
 /** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */
@@ -926,14 +932,15 @@ export const effectsOn = (): boolean => true;
  */
 
 /**
- * Worth of a Corp root card once rezzed, less its rez cost (rez decisions on the Corp's own turn): an asset at the trash
- * risk of its server (inIcedServer), as the Corp's board prices it (evaluate.ts corpCardWorth).
+ * Worth of a Corp root card once rezzed, less its rez cost (rez decisions on the Corp's own turn): its formula's worth at
+ * its slot (rootSlot), an asset at the bare trash risk (the iced one in the Runner's frame, pricing.ts runnerFrame), or a
+ * turn-start placer's counters to come (plan.rezPlacement.rootReads).
  */
 export function rezzedWorth(state: GameState, card: CardInstance, rezCost: number): number {
   const own = CARDS[card.cardCode]?.rezzed;
   const placer = !own && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode);
   const slot = own || placer ? undefined : rootSlot(state, card);
-  const fx = own || placer ? undefined : corpEffect(state, card.cardCode, true, plan().rezPlacement.assetRisk && inIcedServer(state, card), slot);
+  const fx = own || placer ? undefined : corpEffect(state, card.cardCode, true, runnerFrame() && inIcedServer(state, card), slot);
   const worth = placer ? turnStartPlacerWorth(state, card) : effectAt(fx, slot?.central);
   return logValue('cardBeforeInstall', 'rezzedWorth', state, own ? own(state, card, rezCost) : worth !== undefined ? worth - rezCost : -1, card, rezCost);
 }
@@ -988,18 +995,6 @@ export function firesOnIceApproach(card: CardInstance): boolean {
 }
 
 /**
- * plan.iceCounters' off path (deleted with the switch after the combined support-build batch; the owner is iceValues.ts
- * counteredCost): one more advancement counter on a piece of ice that grows with them, as a share of the jump left.
- */
-export function iceAdvanceWorth(state: GameState, card: CardInstance, iceCostAt: (counters: number) => number): number {
-  const left = 3 - card.advancementCounters;
-  if (left <= 0) return 0;
-  const own = CARDS[card.cardCode]?.thresholdWorth;
-  if (own) return own(state, card) / left;
-  return Math.max(0, iceCostAt(3) - iceCostAt(card.advancementCounters)) / left;
-}
-
-/**
  * A trap the Runner has accessed (spec-jeff-games-48-50.md Part D; card.runnerKnows): the Runner saw it (7.1.2) and
  * learned it through a rule (10.2.2b), and the Corp saw that access too, so it knows the Runner knows. Advancing it no
  * longer reads as an agenda, and the Runner has no reason to access it again. Read by placedCounterWorth and corpAI's
@@ -1009,12 +1004,13 @@ export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && 
 
 /**
  * Worth of `count` advancement counters placed by an effect (Sericulture, Syailendra) on this card: an agenda's
- * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; plan.iceCounters); any other
- * card's one-counter worth taken a counter at a time (0 on a card the Runner sees that cannot be advanced).
+ * worth(n + count) - worth(n); installed ice its owner's step (iceValues.ts iceCounterStep; in the Runner's frames, as any
+ * other card: pricing.ts runnerFrame); any other card's one-counter worth taken a counter at a time (0 on a card the Runner
+ * sees that cannot be advanced).
  */
 export function placedCounterWorth(state: GameState, card: CardInstance, count = 1): number {
   const def = cardDef(card);
-  if (def.type_code === 'ice' && plan().iceCounters) return logValue('ice', 'placedCounterWorth', state, iceCounterStep(state, card, count), card, count);
+  if (def.type_code === 'ice' && !runnerFrame()) return logValue('ice', 'placedCounterWorth', state, iceCounterStep(state, card, count), card, count);
   if (def.type_code === 'agenda') {
     // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;

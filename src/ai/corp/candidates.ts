@@ -1,55 +1,76 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions, isLegalAction } from '../../core';
 import { allInstalledCards, counters } from '../../core/engine/cardEffects';
-import { evaluate, handValue, hqTrashCardsLoss } from '../evaluate';
+import { evaluate, handValue, hqRunBreach, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
 import { ScoredAction } from '../agent';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
-import { serverHold } from './hold';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
-import { Placement, PlacementReason, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, scoringShort } from './placement';
+import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
-import { iceAdvanceValue } from './cardRules';
-import { placedCounterWorth } from '../effectValues';
+import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
-import { rootAssetKeep } from '../cardValues';
+import { stealWins } from '../valueModel';
+import { stake } from './pools';
 
 
 /**
- * The Corp's ordinary move (Q7). Every main-phase action the Corp can take, each complete and at the server `place` gives it, in
- * an order of nine intent lines fixed from evidence, with a counted tie-break inside each line. No hand-set rank: inside
- * a line a candidate is ordered by an owner's output (serverHold, stake, rezMoney) or by the valuation model's own play
- * value (evaluate after the move, less before); the last key is always the instance id, so the order is total and
- * deterministic for a given state (it draws no rng of its own; a simulated play resolves on the state's rng).
+ * The Corp's ordinary move (Q7): the gameplan order. Every main-phase action the Corp can take, each complete, every
+ * legal install at its own server (a counted line's step at the line's: placedInstalls), in sections fixed from evidence
+ * (brief fixes/corp-gameplan-1217 rev 6, step 0's V1 order), with a counted tie-break inside each section. No hand-set
+ * rank: inside a section a candidate is ordered by an owner's output (serverHold, stake, rootAssetKeep, rezMoney) or by
+ * the valuation model's own play value (evaluate after the move, less before); the last key is always the instance id,
+ * so the order is total and deterministic for a given state (it draws no rng of its own; a simulated play resolves on
+ * the state's rng). The sections, in order (SECTIONS; the brief's numbers in brackets):
  *
- *   1 a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6)
- *   2 ice that improves the hold count on a server at stake (a stake loss, or the scoring remote while it does not hold:
- *     the ice redirect's question), paid for
- *   3 an agenda installed or advanced behind a server that holds (and a score)
- *   4 every other play, by the model's play value
- *   5 a purge (rule 5.2.6h)
- *   6 ice that changes no count, paid for (plan.iceOffers: on a server that does not hold first)
- *   7 draw (while the Corp holds fewer cards it can use than clicks to use them) or credit (rule 5.2.6a)
- *   8 a build pair: ice into a new remote with an agenda or asset in HQ to go behind it, paid for
- *   9 an agenda into a server that does not hold
+ *   gone          [1] a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6)
+ *   score         [1] a score (it costs no click, rule 7.1.1)
+ *   bareCentral   [4] ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on Archives while Archives
+ *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section; and
+ *                 ice that changes the hold count of HQ or R&D while one run there takes the points that win the Runner
+ *                 the game (stealWins)
+ *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or (an install) the Runner's
+ *                 chance to steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
+ *                 from HQ or after the hand-size discard from Archives (hqAgendaRisk), so the agenda leaves HQ before
+ *                 more ice goes on the scoring remote (brief rev 7)
+ *   scoringRemote [2] ice on the scoring remote while it does not hold (scoringShort), whatever the count says this
+ *                 turn; with no scoring remote, ice into a new remote with an agenda or asset in HQ to go behind it
+ *   assetIce      [5] once the scoring remote holds: ice that makes a remote holding an asset come to hold, the
+ *                 asset's keep first (rootAssetKeep)
+ *   play          [6] every other play, by the model's play value; an asset into the scoring remote's root while an
+ *                 agenda waits in HQ files behind
+ *   purge         a purge (rule 5.2.6h)
+ *   holdIce       [7] ice that changes a hold count (more entries stopped, or the server comes to hold)
+ *   paidIce       [7b] ice that changes no count, paid for: a server that does not hold first
+ *   money         [8] draw (while the Corp holds fewer cards it can use than clicks to use them) or credit (5.2.6a)
+ *   openAgenda    [9] an agenda into a server that does not hold
+ *   end           ending (or starting) the turn
  *
- * Behind all nine and ending the turn, in the same order among themselves: a move that leaves fewer credits than
+ * Behind all of them and ending the turn, in the same order among themselves: a move that leaves fewer credits than
  * rezMoney's keep (1.5), ice the Corp could not also rez (its install cost, rule 8.5.11a, and its rez cost leave less
  * than keep), and a play whose whole value is on the board (an operation, ability, trash or dead purge, or an asset or
  * upgrade install that trashes a root card, rule 8.5.6a) that the model values at or below the credits its clicks would
  * take instead (addendum 03:58Z, P3 b). These are order keys, not filters: the
- * look-ahead still sees them; with no look-ahead they are never played, since a credit is always there.
+ * look-ahead still sees them; with no look-ahead they are never played, since a credit is always there. Each candidate
+ * keeps its intent line (1 to 9, 10 ending the turn) for the intake's caps, logs and tests.
  *
  * Reads only the state it is given (10.2.2a); the deciding Corp gives it its own view (turnPlanner.ts corpDecisionView:
  * R&D's order, the Runner's unseen grip and the rng a guess), the rollouts and the reply's Corp their playout's deal.
  */
 
+/** The gameplan order's sections, in order (see the file comment). */
+export const SECTIONS = ['gone', 'score', 'bareCentral', 'agenda', 'scoringRemote', 'assetIce', 'play', 'purge', 'holdIce', 'paidIce', 'money', 'openAgenda', 'end'] as const;
+export type Section = (typeof SECTIONS)[number];
+const sectionRank = (section: Section) => SECTIONS.indexOf(section);
+
 export interface Candidate {
   action: GameAction;
-  /** The intent line, 1 to 9. */
+  /** The intent line, 1 to 9 (10: ending the turn); kept for the intake's caps, logs and tests. */
   line: number;
+  /** The candidate's section of the order (set at filing; sectionOf by default): the order sorts by it, then by `keys`. */
+  section: Section;
   /** Fails a condition (below keep, ice not paid for, a play below a credit): sorts after every line and ending the turn. */
   behind: boolean;
   /** The tie-break inside the line, lowest first (owner outputs and play values only). */
@@ -58,10 +79,10 @@ export interface Candidate {
   card?: string;
   /** A support play, or an install that trades a root card, the credit test filed behind (plannerIntake's support slot; see supportPlay). */
   support?: boolean;
-  /** A support play wherever the order files it (supportPlay; plan.supportSlot): what turnPlanner.ts's RD1 compares. */
+  /** A support play wherever the order files it (supportPlay): what turnPlanner.ts's RD1 compares. */
   effect?: boolean;
-  /** Ice at the scoring remote while it does not hold (placement.ts scoringShort): plannerIntake's 'remote' slot (plan.iceOffers). */
-  scoringIce?: boolean;
+  /** A money play in the play section: an operation or ability that leaves more credits and does no more (plannerIntake's money slot). */
+  econ?: boolean;
 }
 
 export interface CandidateOptions {
@@ -70,6 +91,13 @@ export interface CandidateOptions {
   /** The free-action guard has run out (loop safety): moves that spend no click are left out. */
   freeExhausted: boolean;
 }
+
+/** A candidate as a line files it: its section is the line's (sectionOf) unless it names one (ice, a score). */
+type Filed = Omit<Candidate, 'section'> & { section?: Section };
+
+/** The section of a play by its line: 1 gone now, 3 an agenda that holds, 4 a play, 5 a purge, 7 money, 9 an open agenda, 10 the turn's end. */
+const LINE_SECTION: Record<number, Section> = { 1: 'gone', 3: 'agenda', 4: 'play', 5: 'purge', 7: 'money', 9: 'openAgenda', 10: 'end' };
+const sectionOf = (c: Filed): Section => c.section ?? LINE_SECTION[c.line];
 
 const typeOf = (c: CardInstance | undefined) => (c ? cardDef(c).type_code : undefined);
 const idNum = (id: string | undefined) => Number((id ?? '').replace(/\D/g, '')) || 0;
@@ -140,6 +168,13 @@ function boardBesidesMoney(state: GameState, played: string, advancement = true)
 /** How many of the Corp's own prompts a valued play follows (as the old playScore did; carried number, registry). */
 const RESOLVE_STEPS = 3;
 
+/** `f`'s value, asked on the first call only. */
+function once<T>(f: () => T): () => T {
+  let done = false;
+  let v: T;
+  return () => (done ? v : ((done = true), (v = f())));
+}
+
 /** The board after the Corp's move with its own prompts answered (Predictive Planogram, Seamless Launch), or null. */
 function resolved(state: GameState, action: GameAction): GameState | null {
   let after = simulate(state, action);
@@ -187,14 +222,11 @@ function turnsToScore(state: GameState, agenda: CardInstance, clicksUsed: number
 
 const legalOr = (state: GameState, a: Install, otherwise: Install): Install => (isLegalAction(state, a) ? a : otherwise);
 
-/** The rules of place that move a proposal elsewhere; each is a proposer: the proposal stays offered. */
-const MOVERS: readonly PlacementReason[] = ['centralIce', 'iceRedirect', 'assetPartner', 'fallback'];
-
 /**
- * The destinations `place` gives a card's installs, each offered (a rule that picks over the look-ahead is deleted or
- * listed as a debt). A rule that moved the proposal (MOVERS) offers its
- * destination beside the unmoved proposal; the look-ahead judges between them, within the intake's 2-a-card cap
- * (plannerIntake, by the order's play value).
+ * The installs of `card` the order offers: every legal install at its own server (the gameplan fold: the order's sections
+ * rank where a card goes, no rule moves a proposal), but where a counted line places it (placement.ts countedPlace: a
+ * two-turn line's step, the asset line). A counted line that takes the click with another step, or place's veto (B2),
+ * offers none of that install.
  */
 function placedInstalls(state: GameState, card: CardInstance, installs: Install[], held: HeldLine | null): { action: Install; placement: Placement }[] {
   const seen = new Map<string, { action: Install; placement: Placement }>();
@@ -202,15 +234,12 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     const key = JSON.stringify(placementAction(card, placement));
     if (!seen.has(key)) seen.set(key, { action, placement });
   };
-  // plan.corpDebts.placementRules (B0/B4, an L-48 debt): the counted rule's destination alone, and no unmoved proposal;
-  // off: every proposal offered. Under plan.iceOffers ice is out of the debt (F279) but for centralIce: a counted line's
-  // step and the central-first rule stand alone
-  const rules = plan().corpDebts.placementRules;
-  const ice = plan().iceOffers && typeOf(card) === 'ice';
-  const LINES: readonly PlacementReason[] = ['scoreLine', 'assetCover'];
-  let counted: { action: Install; placement: Placement } | undefined;
   for (const from of installs) {
-    const p = place(state, card, { from, held: held ? structuredClone(held) : null });
+    const p = countedPlace(state, card, { from, held: held ? structuredClone(held) : null });
+    if (!p) {
+      offer(from, placementOf(from, 'pick'));
+      continue;
+    }
     if (!p.length) continue;
     const placement = p[0];
     // An asset line (assetCover) is begun from the asset's own install. The ice pair: Q5 (scoreInTwoPick) plays its ice
@@ -218,28 +247,18 @@ function placedInstalls(state: GameState, card: CardInstance, installs: Install[
     // that waits, or a held asset line's next step, the same move) is one install, so the candidate is that install, the
     // move the Corp makes; Q5 begins no line from it (its target is iced). A placed install the engine refuses keeps the
     // asset's own install (bundle P fix 2, AI-ASSET-COVER-PLANNER-MISMATCH)
-    const clean = placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from);
-    offer(clean, placement);
-    // Central ice before remote ice (Jeff's rule, placement.ts centralIce) stays the card's one offer under the debt
-    if (ice && (LINES.includes(placement.reason) || (rules && placement.reason === 'centralIce'))) counted ??= { action: clean, placement };
-    else if (rules && !ice) counted ??= placement.reason !== 'pick' && placement.reason !== 'fallback' ? { action: clean, placement } : undefined;
-    else if (!rules && MOVERS.includes(placement.reason)) offer(from, placementOf(from, 'pick'));
-  }
-  if (counted) return [counted];
-  // plan.iceOffers (F279, #107: five ice on the scoring remote, HQ and R&D at one each): HQ, R&D and the scoring remote
-  // are always offered beside place's destinations, and the look-ahead weighs them (plannerIntake keeps the scoring remote's)
-  if (ice && seen.size) {
-    const scoring = scoringRemote(state)?.id;
-    for (const a of installs) if (!a.asNewRemote && (a.targetServerId === 'hq' || a.targetServerId === 'rd' || a.targetServerId === scoring)) offer(a, placementOf(a, 'pick'));
+    offer(placement.reason !== 'assetCover' ? placedInstall(from, placement) : placement.pairWith ? from : legalOr(state, placedInstall(from, placement), from), placement);
   }
   return [...seen.values()];
 }
 
 /**
- * The servers the order offers an install of the ice `card` at (placedInstalls over its legal installs; 'new' for a new
- * remote), read by the price of an ice in R&D (corpPorts.iceServers, handValues.ts placedIce). A deck card is
- * asked as if drawn into HQ; a board off the main phase (a prompt or run open, the Runner's turn) as the main phase the
- * Corp next acts in, with a click. Empty when no install is offered (a counted line takes the click, or none is legal).
+ * The servers an ice's install goes to by place's rules ('new' for a new remote), read by the price of an ice in R&D
+ * (corpPorts.iceServers, handValues.ts placedIce). Kept as the order offered them before the gameplan fold (brief rev 6:
+ * the price does not move in part A): a counted line's or the central-first rule's server alone; otherwise place's
+ * destinations, then HQ, R&D and the scoring remote. A deck card is asked as if drawn into HQ; a board off the main phase
+ * (a prompt or run open, the Runner's turn) as the main phase the Corp next acts in, with a click. Empty when no install
+ * is offered (a counted line takes the click, or none is legal).
  */
 export function offeredIceServers(state: GameState, card: CardInstance): string[] {
   const corp = state.corp;
@@ -248,7 +267,13 @@ export function offeredIceServers(state: GameState, card: CardInstance): string[
     view = { ...view, activePlayer: 'corp', phase: 'corp_turn', activeRun: null, pendingPrompts: [], turnStep: null, priority: null, corp: { ...view.corp, clicks: Math.max(1, view.corp.clicks) } } as GameState;
   }
   const installs = getLegalActions(view, 'corp').filter((a): a is Install => isInstall(a) && a.cardInstanceId === card.instanceId);
-  return [...new Set(placedInstalls(view, card, installs, null).map(p => p.placement.server))];
+  const placed = installs.flatMap(from => place(view, card, { from, held: null }).slice(0, 1));
+  const counted = placed.find(p => p.reason === 'scoreLine' || p.reason === 'assetCover' || p.reason === 'centralIce');
+  if (counted) return [counted.server];
+  const servers = new Set(placed.map(p => p.server));
+  const scoring = scoringRemote(view)?.id;
+  if (servers.size) for (const a of installs) if (!a.asNewRemote && a.targetServerId && (a.targetServerId === 'hq' || a.targetServerId === 'rd' || a.targetServerId === scoring)) servers.add(a.targetServerId);
+  return [...servers];
 }
 
 /**
@@ -260,13 +285,11 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const before = evaluate(state, 'corp');
   const afterOf = (a: GameAction) => simulate(state, a);
   /**
-   * An agenda install over an agenda or asset in the root (rule 8.5.6a trashes it), not offered under
-   * plan.corpDebts.placementRules. Over an asset it is offered under plan.assetRootOpen, which prices that remote as open
-   * to the next agenda at the asset's worth (iceValues.ts serverStake, handValues.ts playedWorth): the order offers what
-   * the board counts on, and the look-ahead prices the trade.
+   * An agenda install over an agenda in the root (rule 8.5.6a trashes it), not offered (B9: a rules-shaped exclusion, no switch).
+   * Over an asset it is offered: the board prices that remote as open to the next agenda at the asset's worth (iceValues.ts
+   * serverStake, handValues.ts playedWorth), so the order offers what the board counts on, and the look-ahead prices the trade.
    */
-  const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
-  const overRoot = (a: GameAction) => plan().corpDebts.placementRules && a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => closed.includes(typeOf(c) ?? ''));
+  const overRoot = (a: GameAction) => a.type === 'INSTALL_CARD' && !!a.targetServerId && !!corp.servers[a.targetServerId]?.root.some(c => typeOf(c) === 'agenda');
   const value = (a: GameAction) => {
     const after = resolved(state, a);
     return after ? { after, v: evaluate(after, 'corp') - before, clicks: corp.clicks - after.corp.clicks } : null;
@@ -274,7 +297,9 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const credit = legal.find(a => a.type === 'GAIN_CREDIT');
   const creditValue = credit ? value(credit)?.v ?? 0 : 0;
   const out: Candidate[] = [];
-  const add = (c: Candidate) => out.push(c);
+  const add = (c: Filed) => out.push({ ...c, section: sectionOf(c) });
+  // An HQ agenda's chance to be taken on the Runner's next turn (the agenda section's bar), asked once
+  const hqRisk = once(() => hqAgendaRisk(state));
 
   /**
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
@@ -284,7 +309,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
    * the test files behind is the planner's support slot's to play out, as a support play's (its worth can come after its
    * rez and use: Spin Doctor over an agenda, then its shuffle back into R&D), and the order's continuation skips it.
    */
-  const play = (a: GameAction, line: number, creditTest: boolean | ((after: GameState) => boolean) = true, extra = 0) => {
+  const play = (a: GameAction, line: number, creditTest: boolean | ((after: GameState) => boolean) = true, extra = 0, kept = false) => {
     const r0 = value(a);
     if (!r0) return;
     // A play whose whole effect is advancement counters worth nothing where they land is not offered (placesNothing)
@@ -295,8 +320,10 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     const trade = typeof creditTest === 'function' && tested;
     const byCredit = tested && r.v <= Math.max(0, r.clicks) * creditValue;
     const belowKeep = r.after.corp.credits < keep && r.after.corp.credits < corp.credits;
-    const effect = plan().supportSlot && supportPlay(state, a, r.after);
-    add({ action: a, line, behind: byCredit || belowKeep, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...((effect || trade) && byCredit && !belowKeep ? { support: true } : {}) });
+    const effect = supportPlay(state, a, r.after);
+    // A money play (plannerIntake's money slot): an operation or ability that gains credits and is no support play
+    const econ = line === 4 && !effect && (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') && r.after.corp.credits > corp.credits;
+    add({ action: a, line, behind: byCredit || belowKeep || kept, keys: [-r.v, idNum(cardIdOf(a))], card: cardIdOf(a), ...(effect ? { effect } : {}), ...((effect || trade) && byCredit && !belowKeep ? { support: true } : {}), ...(econ ? { econ } : {}) });
   };
 
   // Installs, grouped by card so each card gets place's destinations
@@ -367,22 +394,22 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       case 'ADVANCE_CARD': {
         const card = findInstalled(state, a.cardInstanceId);
         if (!card) break;
-        if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf);
+        if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf, hqRisk);
         else {
           // An advance on an asset (registry row "an advance on an unknown asset"): the board's value of the click and
           // credit, plus what the counter is worth by its owner, which the board does not price (placedCounterWorth).
           // On ice the board prices the counter itself (iceValues.ts counteredCost, registry row "advancement counters on
-          // ice"); plan.iceCounters off: the old extra (iceAdvanceValue)
+          // ice")
           const server = Object.values(corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
           if (typeOf(card) === 'asset' && server) play(a, 4, true, placedCounterWorth(state, card));
           // Any advanceable ice
-          else if (typeOf(card) === 'ice') play(a, 4, true, plan().iceCounters ? 0 : iceAdvanceValue(state, card));
+          else if (typeOf(card) === 'ice') play(a, 4);
         }
         break;
       }
       case 'SCORE_AGENDA': {
-        // Scored first in line 3 (the look-ahead prices Dividends' counters)
-        add({ action: a, line: 3, behind: false, keys: [-2, idNum(a.cardInstanceId)], card: a.cardInstanceId });
+        // The score section, line 3 (the look-ahead prices Dividends' counters)
+        add({ action: a, line: 3, section: 'score', behind: false, keys: [idNum(a.cardInstanceId)], card: a.cardInstanceId });
         break;
       }
       case 'DRAW_CARD':
@@ -394,29 +421,34 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     }
   }
 
-  // plan.iceOffers: the scoring remote while it does not hold, asked once (plannerIntake's 'remote' slot)
-  let short: string | null | undefined;
-  const shortId = () => (short === undefined ? (short = plan().iceOffers ? scoringShort(state)?.id ?? null : null) : short);
+  // The scoring remote and whether it holds (scoringShort), and the remote kept for an agenda (reservedForAgenda), each asked once
+  const remote = once(() => {
+    const scoring = scoringRemote(state, corpAssetRoots());
+    const short = scoring ? scoringShort(state)?.id ?? null : null;
+    return { scoring: scoring?.id ?? null, short, holds: !!scoring && !short };
+  });
+  // The scoring remote's root is kept for an agenda while one waits in HQ (rule 3.3.1: one agenda or asset per root)
+  const reserved = once(() => (corp.hq.some(c => typeOf(c) === 'agenda') ? remote().scoring : null));
   for (const [id, installs] of installsByCard) {
     const card = corp.hq.find(c => c.instanceId === id);
     if (!card) continue;
     for (const { action } of placedInstalls(state, card, installs, opts.held)) {
       const t = typeOf(card);
-      if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, shortId);
-      // An agenda over an agenda or asset in the root trashes it (rule 8.5.6a): not offered while plan.corpDebts.placementRules
-      // is on (B9, an L-48 debt); off: the look-ahead prices the loss
+      if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, remote);
+      // An agenda over an agenda in the root trashes it (rule 8.5.6a): not offered (B9). Over an asset it is offered (overRoot)
       else if (t === 'agenda') {
-        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf);
+        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf, hqRisk);
       }
       // An asset or upgrade install that trashes a card from its root (rule 8.5.6a: another asset or agenda, a region, or
       // a root card the Corp chose to trash first) is a trade whose both halves the board prices: it takes the credit
       // test, so a trade worth no more than a credit click files behind and the order's continuation takes the click
-      // instead; the look-ahead still weighs it as a first action through the support slot (plan.rootTrades)
-      else play(action, 4, after => plan().rootTrades && rootTraded(state, action, after));
+      // instead; the look-ahead still weighs it as a first action through the support slot
+      // An asset into the scoring remote's root while an agenda waits in HQ files behind
+      else play(action, 4, after => rootTraded(state, action, after), 0, t === 'asset' && !!action.targetServerId && action.targetServerId === reserved());
     }
   }
 
-  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, 1);
+  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, hqRisk, 1);
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
@@ -437,7 +469,7 @@ export function asRanked(state: GameState, list: Candidate[]): RankedCandidate[]
     card: c.card,
     ...(c.support ? { support: true } : {}),
     ...(c.effect ? { effect: true } : {}),
-    ...(c.scoringIce ? { scoringIce: true } : {}),
+    ...(c.econ ? { econ: true } : {}),
     ...(i === 0 && c.line === 1 && !c.behind && c.action.type === 'TRASH_RESOURCE' && state.runner.tags > 0 ? { tagFirst: true } : {}),
   }));
 }
@@ -449,21 +481,20 @@ export interface RankedCandidate extends ScoredAction {
   card?: string;
   support?: boolean;
   effect?: boolean;
-  scoringIce?: boolean;
+  econ?: boolean;
 }
 
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
-/** Which of the always-in-K slots a candidate fills ('econ': plan.intakeEcon, tree stage 0 measurement). */
-export type IntakeSlot = 'agenda' | 'build' | 'support' | 'remote' | 'econ';
+/** Which of the always-in-K slots a candidate fills. */
+export type IntakeSlot = 'agenda' | 'support' | 'money';
 
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
  * one card and at most two candidates of one line (the next candidate in the order takes each freed slot); then the
  * candidates always in K, when they exist and are not in already, in its last places: the best agenda candidate (line 3,
- * else 9), the best build pair (line 8), (plan.supportSlot) the first support play the credit test filed behind,
- * (plan.iceOffers) the first ice at the scoring remote while it does not hold and (plan.intakeEcon) the draw and the
- * credit click. `open` is the order as the planner filtered it (no turn end, nothing
+ * else 9), the first support play the credit test filed behind, and money: the order's draw or credit (line 7) and its
+ * best money play (econ, not behind). `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
  * pass that takes a dead purge's place, or null where the purge is live.
  */
@@ -472,9 +503,9 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   const perLine = new Map<number, number>();
   const perCard = new Map<string, number>();
   const picked: ScoredAction[] = [];
-  // plan.iceOffers: the card cap counts a card's placements only, so an ice offered at three servers leaves room for its
-  // own play from HQ (Tree Line's trash for counters); off: every candidate of the card
-  const placement = (c: RankedCandidate) => !plan().iceOffers || c.action.type === 'INSTALL_CARD';
+  // The card cap counts a card's placements only, so an ice offered at three servers leaves room for its own play from HQ
+  // (Tree Line's trash for counters)
+  const placement = (c: RankedCandidate) => c.action.type === 'INSTALL_CARD';
   for (const c of list) {
     if (picked.length >= k) break;
     if ((perLine.get(c.line) ?? 0) >= 2) continue;
@@ -490,16 +521,12 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   if (swap) picked[at] = swap;
   const slots = new Map<ScoredAction, IntakeSlot>();
   const agenda = list.find(c => c.line === 3) ?? list.find(c => c.line === 9);
-  const build = list.find(c => c.line === 8);
-  // plan.supportSlot: the first support play the credit test filed behind (supportPlay), which the first K never reach
-  const support = plan().supportSlot ? list.find(c => c.support && !picked.includes(c)) : undefined;
-  // plan.iceOffers (F279): the first ice at the scoring remote while it does not hold, which the redirect used to make the only offer
-  const remote = plan().iceOffers ? list.find(c => c.scoringIce) : undefined;
-  // plan.intakeEcon (tree stage 0, measurement, ai-tree-stage0/ai-tree-teacher): the draw and the credit click always in K too, last
-  const draw = plan().intakeEcon ? list.find(c => c.action.type === 'DRAW_CARD') : undefined;
-  const credit = plan().intakeEcon ? list.find(c => c.action.type === 'GAIN_CREDIT') : undefined;
-  const slotted = [['agenda', agenda], ['build', build], ['support', support], ['remote', remote], ['econ', draw], ['econ', credit]] as const;
-  for (const [slot, c] of slotted) {
+  // The first support play the credit test filed behind (supportPlay), which the first K never reach
+  const support = list.find(c => c.support && !picked.includes(c));
+  // Money (step 0: the sections push draw/credit and money plays out of K): the order's draw or credit and its best money play
+  const draw = list.find(c => c.line === 7);
+  const econ = list.find(c => c.econ && !c.behind);
+  for (const [slot, c] of [['agenda', agenda], ['support', support], ['money', draw], ['money', econ]] as const) {
     if (!c || picked.includes(c)) continue;
     picked.push(c);
     slots.set(c, slot);
@@ -563,9 +590,9 @@ function passRank(state: GameState, ranked: ScoredAction[], dominated: Dominated
   return ranked.filter(r => r.action.type === 'SCORE_AGENDA' || r.action === money);
 }
 
-/** The full order: the nine lines, then ending the turn, then the behind group in the same order, then each line's keys. */
+/** The full order: the sections, ending the turn after them, then the behind group in the same order, then each section's keys. */
 export function sortCandidates(list: Candidate[]): Candidate[] {
-  const rank = (c: Candidate) => (c.line === 10 ? 99 : c.behind ? 100 + c.line : c.line <= 7 ? c.line : 50 + c.line);
+  const rank = (c: Candidate) => (c.behind && c.section !== 'end' ? SECTIONS.length : 0) + sectionRank(c.section);
   return [...list].sort((a, b) => {
     const d = rank(a) - rank(b);
     if (d) return d;
@@ -588,8 +615,15 @@ function rootTraded(state: GameState, a: Install, after: GameState): boolean {
 
 const findInstalled = (state: GameState, id: string) => Object.values(state.corp.servers).flatMap(v => [...v.root, ...v.ice]).find(c => c.instanceId === id);
 
-/** Lines 2, 6, 8: an ice install at its placement (see the file comment and the tie-break contract, spec 1.3). */
-function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null, short: () => string | null) {
+/** The scoring remote (scoringRemote), the one that does not hold (scoringShort) and whether it holds, asked once a decision. */
+type Remote = () => { scoring: string | null; short: string | null; holds: boolean };
+
+/**
+ * An ice install at its server, filed in its section (see the file comment): bareCentral, scoringRemote, assetIce,
+ * holdIce or paidIce. Its line stays today's for the intake's caps: 2 where it improves the count on a staked server,
+ * 8 a new remote with an agenda or asset in HQ to go behind it, 6 otherwise.
+ */
+function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, remote: Remote) {
   const paid = icePaid(state, card, a, keep);
   const cost = (a.asNewRemote || !a.targetServerId ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
   const after = afterOf(a);
@@ -597,52 +631,86 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const id = idNum(card.instanceId);
   if (a.asNewRemote || !a.targetServerId) {
     const server = serverOfCard(after, card.instanceId);
-    const margin = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }).margin : 0;
+    const hold = server ? runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after) : null;
+    const margin = hold?.margin ?? 0;
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
-    add({ action: a, line: root ? 8 : 6, behind: !paid, keys: root ? [-margin, cost, id] : [0, -margin, cost, id], card: card.instanceId });
+    // A new remote is the scoring remote's section only while there is none
+    const build = root && !remote().scoring;
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
   if (!count) return;
   const { loss, was, now } = count;
-  const scoringIce = a.targetServerId === short() ? { scoringIce: true } : {};
+  const to = a.targetServerId;
   // R6 (countedRez): ice on Archives only while Archives is worth ice (the rez owner)
-  const bare = a.targetServerId === 'archives' && !archivesWantsIce(state);
-  if (count.staked) {
-    // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
-    const fall = loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0));
-    add({ action: a, line: 2, behind: !paid || bare, keys: [-fall, cost, -now.margin, id], card: card.instanceId, ...scoringIce });
-  } else {
-    // plan.iceOffers (F279): a server that does not hold first, where ice that changes no count this turn can count
-    // once the Corp can rez it (the redirect's purpose, as an order key: the look-ahead and its rollouts still see the rest)
-    const held = plan().iceOffers && now.holds ? 1 : 0;
-    add({ action: a, line: 6, behind: !paid || bare, keys: [held, -loss, -(now.margin - was.margin), cost, id], card: card.instanceId, ...scoringIce });
-  }
+  const archives = to === 'archives' && archivesWantsIce(state);
+  const bare = to === 'archives' && !archives;
+  const line = count.staked ? 2 : 6;
+  const root = state.corp.servers[to]?.root ?? [];
+  // The hold margin's change (an unbreakable server's margin is infinite before and after: no change)
+  const gain = now.margin === was.margin ? 0 : now.margin - was.margin;
+  const file = (section: Section, keys: number[]) => add({ action: a, line, section, behind: !paid || bare, keys, card: card.instanceId });
+  // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
+  // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
+  const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
+  if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
+  else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
+  else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
+  // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
+  else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);
+  // A server that does not hold first, where ice that changes no count this turn can count once the Corp can rez it
+  else file('paidIce', [now.holds ? 1 : 0, -loss, -gain, cost, id]);
 }
 
-/** Lines 3 and 9: an agenda install or advance, by whether its server holds after the move (margin as an order key, never a veto). */
-function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Candidate) => void, afterOf: (a: GameAction) => GameState | null, shown = 0) {
+/**
+ * The chance an agenda left in HQ is taken on the Runner's next turn: a run there gets in times the share of HQ its
+ * breach accesses (evaluate.ts hqRunBreach, the read hqAgendasExposure prices HQ's agendas with); plus, while the end-of-turn discard to hand size (4.3.6) must
+ * send agendas to Archives (HQ over its limit by more than its other cards, counted on HQ as it is now), the chance a run
+ * on Archives gets in (runSuccess): the agenda installed now is one of those. 0 with HQ empty.
+ */
+function hqAgendaRisk(state: GameState): number {
+  const hq = state.corp.hq;
+  if (!hq.length) return 0;
+  const { success, accesses } = hqRunBreach(state);
+  const taken = success * accesses / hq.length;
+  const discarded = hq.length - state.corp.handSizeLimit - hq.filter(c => typeOf(c) !== 'agenda').length;
+  return taken + (discarded > 0 ? runSuccess(state, 'archives') : 0);
+}
+
+/**
+ * An agenda install or advance: the agenda section (line 3) where its server holds after the move, or where the Runner's
+ * chance to steal it there (stealOdds) is below an HQ agenda's (hqAgendaRisk) for an install, which takes it out of HQ;
+ * else an open agenda (line 9). Turns to
+ * score, then that chance, then the margin are order keys, never vetoes.
+ */
+function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, hqRisk: () => number, shown = 0) {
   const after = afterOf(a);
   if (!after) return;
   const server = serverOfCard(after, card.instanceId);
-  const hold = server ? serverHold(after, server, { when: 'runnerTurn', corpCredits: after.corp.credits }) : null;
+  const hold = server ? runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after) : null;
+  const steal = server ? stealOdds(after, server) : 1;
+  // The HQ comparison is for an install only: it takes the agenda out of HQ; an advance leaves HQ's agendas where they are
+  const safe = !!hold?.holds || (a.type === 'INSTALL_CARD' && steal < hqRisk());
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
-  // An install over a root asset (plan.assetRootOpen) trashes it (rule 8.5.6a): the asset's keep is a cost against the
+  // An install over a root asset trashes it (rule 8.5.6a): the asset's keep is a cost against the
   // server's hold margin, so an overwrite ranks behind an open remote that holds about as well
-  const trashed = a.type === 'INSTALL_CARD' && a.targetServerId ? rootAssetKeep(state.corp.servers[a.targetServerId]?.root ?? []) : 0;
-  add({ action: a, line: hold?.holds ? 3 : 9, behind: below, keys: [turns, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
+  const trashed = a.type === 'INSTALL_CARD' && a.targetServerId ? rootAssetKeep(state.corp.servers[a.targetServerId]?.root ?? [], state) : 0;
+  // The Runner's chance to steal it there before the hold margin: an iced remote the Runner gets into rarely ranks
+  // above a bare one though neither holds (the margin reads both as short)
+  add({ action: a, line: safe ? 3 : 9, behind: below, keys: [turns, steal, -(hold?.margin ?? 0) + trashed, -(cardDef(card).agenda_points ?? 0), shown, idNum(card.instanceId)], card: card.instanceId });
 }
 
 /**
  * Line 7's condition: draw while the Corp holds fewer cards it can use now than the clicks after this one to
  * use them, and HQ is under its hand size (4.3.6); otherwise a credit. A card it can use is a card in HQ with a
- * candidate in lines 1 to 6 that is not in the behind group: one whose only moves are
- * a build (8) or an open agenda (9) does not count. Counts only.
+ * candidate in a section before money that is not in the behind group: one whose only move is an open agenda does not
+ * count. Counts only.
  */
 function drawFirst(state: GameState, out: Candidate[]): boolean {
   const hq = new Set(state.corp.hq.map(c => c.instanceId));
-  const usable = new Set(out.filter(c => c.line <= 6 && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
+  const usable = new Set(out.filter(c => sectionRank(c.section) < sectionRank('money') && !c.behind && c.card && hq.has(c.card)).map(c => c.card)).size;
   return state.corp.hq.length < state.corp.handSizeLimit && usable < state.corp.clicks - 1;
 }

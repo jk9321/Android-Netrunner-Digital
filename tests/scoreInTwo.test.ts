@@ -19,7 +19,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, executeAction, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { tuning } from '../src/ai/synergy';
 import { place, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { knownIncome } from '../src/ai/nextTurnMoney';
@@ -52,8 +52,8 @@ function corpMain(credits: number, clicks = 3): GameState {
 
 /** Normal against Normal from the Corp's decision to the end of its next turn. */
 function throughNextCorpTurn(s: GameState): { state: GameState; corpMoves: GameAction[][] } {
-  const corp = createAgent('corp', 'normal', {});
-  const runner = createAgent('runner', 'normal', {});
+  const corp = createAgent('corp', 'normal');
+  const runner = createAgent('runner', 'normal');
   const corpMoves: GameAction[][] = [[]];
   let corpTurns = 1;
   for (let i = 0; i < 150 && !s.winner; i++) {
@@ -122,18 +122,10 @@ describe('plan.scoreInTwo: the Corp scores over two turns when the count holds (
     expect(kept.held).toBe(first.held);
     const c = credit(s);
     expect(pick(s, c, first.held).action).toBe(c);
-    // At place (B2, plan.corpDebts.placementRules, an L-48 debt since U-M's fail split): the veto makes it a credit, so the
-    // third ice is not offered; off (U-M commit 2's deletion), the install is offered as picked
+    // At place (B2, Q5's veto, no switch): the veto makes it a credit, so the third ice is not offered
     const card = s.corp.hq.find(x => x.instanceId === fly)!;
     expect(inDecision(s, 'corp', () => scoreInTwoPick(s, third, first.held, true)).action.type).toBe('GAIN_CREDIT');
     expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) }))).toEqual([]);
-    const planWas = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.placementRules');
-      expect(inDecision(s, 'corp', () => place(s, card, { from: third as never, held: structuredClone(first.held) })).length).toBe(1);
-    } finally {
-      tuning.plan = planWas;
-    }
   });
 
   it('the count fails (a Runner with Cleaver and money breaks the remote): no line is begun and the pick stands', () => {

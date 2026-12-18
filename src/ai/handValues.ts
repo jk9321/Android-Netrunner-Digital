@@ -1,13 +1,13 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
-import { breakerScript, isIcebreaker } from '../core/engine/ice';
+import { isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
-import { corpKeepValue, rootAssetKeep, runnerCardValue } from './cardValues';
+import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
-import { agendaWorth, isOneUse, runnerRigValue } from './evaluate';
+import { agendaWorth, breakerTypesNow, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
-import { Anchor, actingSide, frameKeys, leafHandByCard, plan, pricing, valueSet, withPricing } from './pricing';
+import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, runnerFrame, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
 import { boardsTop } from './boards';
@@ -50,12 +50,13 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     }
     case 'agenda': {
       const points = def.agenda_points ?? 1;
-      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. plan.assetRootOpen:
-      // a remote whose root holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the
-      // install trashes it), so an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not.
-      const closed = plan().assetRootOpen ? ['agenda'] : ['agenda', 'asset'];
+      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. A remote whose root
+      // holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the install trashes it), so an
+      // asset never costs the hand the iced remote it sits in; a remote holding an agenda is not. In the Runner's frames
+      // (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it.
+      const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];
       const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
-      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root);
+      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root, state);
       const requirement = advancementRequirement(state, card);
       const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true) - trashed(s)));
       return best - P(K.click);
@@ -86,9 +87,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     return adds - cost - P(K.click);
   }
   if (isIcebreaker(card)) {
-    const breaks = breakerScript(card)?.breaks;
-    const covered = state.runner.rig.programs.some(p => isIcebreaker(p) && breakerScript(p)?.breaks === breaks);
-    let worth = !breaks || breaks === 'any' ? P(K.anyBreaker) + P(K.anyBreakerExtra) : covered ? 1 : breakerTypeWorth(state, breaks);
+    // Each subtype it breaks now that no installed breaker does (breakerTypesNow); 1 when the rig already breaks them all
+    const types = breakerTypesNow(state, card);
+    const covered = new Set(state.runner.rig.programs.filter(isIcebreaker).flatMap(p => { const t = breakerTypesNow(state, p); return t && t !== 'any' ? t : []; }));
+    const open = types && types !== 'any' ? types.filter(t => !covered.has(t)) : [];
+    let worth = !types || types === 'any' ? P(K.anyBreaker) + P(K.anyBreakerExtra) : open.length ? open.reduce((n, t) => n + breakerTypeWorth(state, t), 0) : 1;
     if (isOneUse(card)) worth /= P(K.oneUseDivisor); // Mayfly: one run, then trashed
     return worth - cost - P(K.click);
   }

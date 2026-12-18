@@ -1,7 +1,7 @@
 import { CardInstance } from '../../../types/card';
-import { isSelf, type, keywords, title, ids, archivesCards, serverOf, runOnServerOf, takeFromCorpZone } from '../../cardHelpers';
+import { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, runOnServerOf, takeFromCorpZone } from '../../cardHelpers';
 
-export { isSelf, type, keywords, title, ids, archivesCards, serverOf, runOnServerOf, takeFromCorpZone };
+export { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, runOnServerOf, takeFromCorpZone };
 
 export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
 

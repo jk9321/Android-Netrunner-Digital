@@ -55,10 +55,16 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // the shortest game (117 moves). The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 8115 no
   // longer asks; 8100-8117 scanned: 8100, 8102, 8104, 8105, 8108 and 8111 ask it (each the same game without it), 8102 the
   // shortest game (160 moves). Merged with F160: 8102 no longer asks; 8100-8116 scanned (8105, 8108, 8111 not finished):
-  // 8100 and 8104 ask it (each the same game without it), 8104 the shorter game (301 moves)
-  it('seed 8104, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
-    const before = play(8104, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8104, 'core-fashion-lab', 'core-dashing-mad', false);
+  // 8100 and 8104 ask it (each the same game without it), 8104 the shorter game (301 moves). Switch cleanup (five Corp
+  // plan.rezPlacement parts gone): 8104's game moves once the question is asked; 8100-8117 scanned: 8104, 8105, 8106, 8108 and
+  // 8112 ask it, 8105, 8106 and 8108 the same game without it, 8105 the shortest (132 moves). Corp gameplan order: 8105's
+  // game moves once the question is asked; 8100-8117 scanned (scripts/gameplan/aog-scan.ts): 8100, 8105, 8106, 8107 and
+  // 8109 ask it, 8100, 8106, 8107 and 8109 the same game without it, 8107 the shortest (201 moves). Corp gameplan lot (steal
+  // odds to the Corp's next-turn money reads): 8107 no longer asks; 8100-8102, 8106-8108 and 8112-8115 scanned: 8100 and 8106 ask
+  // it (each the same game without it), 8100 the shorter (298 moves)
+  it('seed 8100, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+    const before = play(8100, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8100, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

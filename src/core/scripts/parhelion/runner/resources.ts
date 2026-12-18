@@ -7,7 +7,7 @@ import { bumpTurnFlag, counters, currentMark, drawForEffect, identifyMark, turnF
 import { EncounterFlag, setEncounterFlag, tsakhiaChosen, tsakhiaChosenKey, tsakhiaUsedKey } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits } from '../../effects';
-import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
+import { cards, cardsQuestion, choice, choiceQuestion, differentNamesQuestion, prompts } from '../../steps';
 import { hasKeyword, ids, isInstalled, isSelf, place, spendLoad, title } from '../../liberation/runner/helpers';
 import { runnerTurnBegins } from '../../cardHelpers';
 
@@ -62,9 +62,8 @@ const tsakhiaBankharGantulga: CardScript = {
 // more hosted cards, trash this resource.
 const asmundFlow = prompts({
   search: cards(({ state, card }, a) => {
-    const picked = state.runner.stack.filter(c => a.ids.includes(c.instanceId));
-    // Different names: a second copy of the same card is left in the stack
-    const distinct = picked.filter((c, i) => picked.findIndex(o => title(o) === title(c)) === i);
+    // The prompt holds the pick to different names (differentNamesQuestion, rules 2.1.5)
+    const distinct = state.runner.stack.filter(c => a.ids.includes(c.instanceId));
     for (const c of distinct) removeCard(state.runner.stack, c);
     card.hostedCards = [...(card.hostedCards ?? []), ...distinct];
     shuffleRunnerStack(state);
@@ -96,7 +95,7 @@ const asmundPudlat: CardScript = {
         shuffleRunnerStack(ctx.state);
         return void addLog(ctx.state, 'runner', 'Asmund Pudlat: no virus or weapon card in the stack.');
       }
-      asmundFlow.cards(ctx, 'search', cardsQuestion('runner', 'Asmund Pudlat: search your stack for up to 2 virus or weapon cards with different names.', ids(options), 0, 2));
+      asmundFlow.cards(ctx, 'search', differentNamesQuestion('runner', 'Asmund Pudlat: search your stack for up to 2 virus or weapon cards with different names.', ids(options), 0, 2));
     },
     turn_begins: runnerTurnBegins(ctx => {
       const hosted = ctx.card.hostedCards ?? [];

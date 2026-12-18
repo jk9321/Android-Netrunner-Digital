@@ -13,7 +13,7 @@ import { bypassIce, encounteredIce } from '../../../engine/ice';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, resolveSabotage, sabotageQuestion, SabotageData } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { isSelf, keywords } from './helpers';
+import { isSelf, hasKeyword } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
 // Cacophony: The first time each turn you steal or trash a Corp card, place 1 power
@@ -97,7 +97,7 @@ const fransofiaWard: CardScript = {
 export const openMarket: CardScript = {
   trashWhenEmpty: true,
   paysFor: (_state, _self, purpose) =>
-    purpose.kind === 'install' && cardDef(purpose.card).type_code === 'resource' && /\b(connection|job)\b/i.test(keywords(purpose.card)),
+    purpose.kind === 'install' && cardDef(purpose.card).type_code === 'resource' && (hasKeyword(purpose.card, 'connection') || hasKeyword(purpose.card, 'job')),
   triggers: {
     installed: (ctx, e) => isSelf(ctx, e.card) && loadCredits(ctx.state, ctx.card, 6),
     turn_begins: ({ state, card }, e) => e.side === 'runner' && counters(card, 'credit') > 0 && takeHostedCredits(state, card, 1),

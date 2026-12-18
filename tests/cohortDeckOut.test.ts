@@ -67,7 +67,10 @@ describe('Cohort Guidance stops drawing as R&D runs out (issue #92, F237)', () =
     expect(asks.filter(x => x.capped > 0)).toEqual([]);
   });
 
-  it('the agent on its own dealt view (corpDecisionView, rule 10.2.2a): no draw', () => {
+  // Six full Corp decisions on late deck-out boards (board 3 alone ~10 s): 12-13 s alone on beta 44daf5d6, 16-17 s on the
+  // Corp gameplan branch (the same 105k steal reads over the same 36k boards, each ~3.7x the work since the run gate reads
+  // the Runner's view of the ice, plus the order's offered installs), so 20 s timed out under full-suite load
+  it('the agent on its own dealt view (corpDecisionView, rule 10.2.2a): no draw', { timeout: 40_000 }, () => {
     const picks = boards.map(s => optionOf(new HeuristicCorpAI().chooseAction(structuredClone(s))));
     expect(picks.length).toBe(6);
     expect(picks.filter(x => x === 'trash')).toEqual([]);

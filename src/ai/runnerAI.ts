@@ -124,14 +124,8 @@ export class HeuristicRunnerAI implements Agent {
       walkLine: this.walkLine,
       prompt: s => this.promptAnswer(s),
       counted: readWriteFullShuffle,
-      noteCounted: true,
       rank: (s, legal) => this.rankMainActions(s, legal),
-      lookahead: this.planner
-        ? (s, ranked) => {
-            const planned = plannerOn('runner') ? this.plan(s, ranked) : null;
-            return planned && { action: planned, note: true };
-          }
-        : undefined,
+      lookahead: this.planner ? (s, ranked) => (plannerOn('runner') ? this.plan(s, ranked) : null) : undefined,
       offTurnRank: s => this.offTurnRank(s),
       note: a => this.notePlayed(a),
     };

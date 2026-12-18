@@ -48,11 +48,10 @@ describe('a Corp with no credits (Jeff’s bug report, plan.agendaCredits)', () 
     expect(credit).toBeLessThan(bare);
   });
 
-  it('installs no more bare agendas (Normal and Hard)', () => {
+  it('installs no more bare agendas', () => {
     expect(bareAgendas(turn17())).toBe(2);
     // At most the two already out (an asset installed over a bare agenda trashes it facedown, rules 8.5.6a, 4.4.6b)
     expect(bareAgendas(playTurn(turn17()))).toBeLessThanOrEqual(2);
-    expect(bareAgendas(playTurn(turn17(), createAgent('corp', 'hard', { samples: 6, seed: 1 })))).toBeLessThanOrEqual(2);
   // 410 s: twice the slowest of the last five beta CI runs (205 s, run 43507030194; 144-205 s in runs 43504371759 to
   // 43510792338, audit Step 0d)
   }, 410_000);
@@ -96,7 +95,7 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
   }, 60_000); // a whole planned turn: about 4 s here, over vitest's 5 s default on CI since the Corp's effect values came back on
 
   // From Jeff's bug report #2 follow-up (RULE-PIN-HOLES). Known failing after untangle U-M commit 4 (C1 deleted: Petty Cash
-  // ordered by play value at line 4, sixth here); passes again with plan.corpDebts.placementRules on (U-M's fail split).
+  // ordered by play value at line 4, sixth here); passes again with the placementRules debt on (U-M's fail split; retired since with the gameplan order).
   it('two agendas share one turn’s clicks: only one of them looks scored this turn', { timeout: 30_000 }, () => {
     const s = threeCredits();
     // Send a Message (2 to go) and Project Ingatan (3 to go) with 3 clicks: Petty Cash is still a candidate

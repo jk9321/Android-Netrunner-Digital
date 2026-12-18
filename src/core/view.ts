@@ -183,6 +183,8 @@ export interface MyPromptView {
   candidateIds?: string[];
   min?: number;
   max?: number;
+  /** The chosen cards must have different names (rules 2.1.5). */
+  differentNames?: boolean;
   source?: { cardCode: string; instanceId?: string; step: string; shuffle?: ShuffleIntent };
   /** The prompt installs a card (source.data.install): the UI offers cards to trash first (rules 8.5.6). */
   installs?: boolean;
@@ -802,6 +804,7 @@ export function viewFor(state: GameState, side: SideCode, ids: ViewIds, gameId: 
           v.candidateIds = refs(p.candidateIds);
           v.min = p.min;
           v.max = p.max;
+          if (p.differentNames) v.differentNames = true;
         }
         const src = ref(p.source.instanceId);
         v.source = { cardCode: p.source.cardCode, step: p.source.step, ...(src && { instanceId: src }), ...(p.source.shuffle && { shuffle: { ...p.source.shuffle } }) };

@@ -432,7 +432,7 @@ function lMoney(s: GameState) {
   const runBudget = asRunner(s, () => T.runs.runBudget(s)) as number; // runScore's budget (credits now + run-only hosted)
   const from = T.hold.restOfTurn(s);
   const walk = T.hold.runnerBudget(s, from) as number; // the walk's: credits + runnerEarnings over the clicks but the run's
-  const iceStopFlat = s.runner.credits + T.iceValues.RUNNER_TURN_INCOME; // iceStop's flat 4 a turn
+  const iceStopFlat = s.runner.credits + 4; // iceStop's flat 4 a turn (iceStop now reads nextTurnMoney.ts runnerTurnIncome)
   const locked = s.runner.rig.resources.concat(s.runner.rig.hardware).some(c => /\bAircheck\b|\bWhitespace\b/i.test(def(c).title));
   const grip = gripMoney(s, Math.max(0, s.runner.clicks - 1));
   return {

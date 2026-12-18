@@ -94,7 +94,7 @@ function prompt(p: MyPromptView): Prompt {
     case 'effect_choice':
       return { ...base, kind: 'effect_choice', options: (p.options ?? []).map(o => ({ ...o })), source: source() };
     case 'effect_cards':
-      return { ...base, kind: 'effect_cards', candidateIds: [...(p.candidateIds ?? [])], min: p.min ?? 0, max: p.max ?? 0, source: source() };
+      return { ...base, kind: 'effect_cards', candidateIds: [...(p.candidateIds ?? [])], min: p.min ?? 0, max: p.max ?? 0, ...(p.differentNames && { differentNames: true }), source: source() };
   }
 }
 

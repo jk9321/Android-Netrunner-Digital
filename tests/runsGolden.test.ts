@@ -23,6 +23,13 @@
  * (hiddenPool.ts PLAYED_CARDS_WEIGHT): 48 of 58 rows move (the access each ice guards is worth what the zones now read);
  * re-recorded the same way. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 48 of 58
  * rows move; re-recorded the same way.
+ * R-385 (evaluate.ts breakerTypesNow): Lobisomem, installed on the table's boards with a power counter, covers barriers, so
+ * the worths its rig and grip read move and 12 rows move (all AP or Destroyer ice: the damage and trash prices that read
+ * them); re-recorded on the branch (the fault rows kept as they were).
+ * runSuccess on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices; the Runner's run cards read the
+ * servers' new odds, so the damage and trash prices that read the rig's worths move): 37 of 58 rows move; re-recorded on the
+ * branch (the fault rows kept as they were). F191 (iceValues.ts laterTurns: a Corp-turn board is read on the Runner's next
+ * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

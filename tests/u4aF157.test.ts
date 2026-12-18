@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { createAgent } from '../src/ai';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 
 /**
- * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 in the plan.corpDebts.placementRules debt). Untangle
+ * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 then in the placementRules debt, a plain rule since the gameplan order). Untangle
  * U4a (brief u4a-placement-debt-split.md rev 1, results netrunner-ai/untangle/u4a/results.md): B9 was measured as part of
  * the debt and stays in it (the arm "tip minus commit 1" recovered +1.2 ± 1.0 points). The hunt's board a510-T15-k1
  * (adversarial/2026-12-01-u-cp1-hunt/states) is recorded with each answer as found, not asserted to be any install: with
@@ -24,15 +23,11 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // shipped round 1 table, the Corp installs Manegarm Skunkworks into remote-3 (4 rezzed ice) with the debt on or off; round
   // 0's answers (Superconducting Hub in a new, unprotected remote with the Runner on 4 points and 6 credits, debt on; in
   // remote-3, debt off) were the naked agenda, the worse answer. Zone odds (hiddenPool.ts zoneAgendas; recorded as found,
-  // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp draws, debt on or off
-  it('placementRules on: a draw; off: the same (Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+  // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp drew, debt on or off.
+  // Since the Corp's steal odds read the Runner's own way past (passOdds on runPrices): a credit; since they read the
+  // Runner's next-turn money (nextTurnMoney.ts runnerMoney) and the Corp's money reads count its clicks: a draw (both
+  // recorded as found)
+  it('a draw (a credit before the next-turn money reads; a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
     expect(corpPick(board())).toBe('DRAW_CARD::');
-    const was = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.placementRules');
-      expect(corpPick(board())).toBe('DRAW_CARD::');
-    } finally {
-      tuning.plan = was;
-    }
   }, 300_000);
 });

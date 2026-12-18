@@ -9,7 +9,7 @@ import { drawCardsAndNotify, takeBadPublicity } from '../../../engine/cardEffect
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, ChoiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { ids, keywords } from './helpers';
+import { ids, hasKeyword } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
 import { pushRemovedFromGame, shuffleRunnerStack } from '../../../engine/signals';
 import { installedCorpCards } from '../../cardHelpers';
@@ -219,7 +219,7 @@ const betaBuildFlow = prompts({
 export const betaBuild: CardScript = {
   onPlay: ctx => {
     const { state } = ctx;
-    const programs = state.runner.stack.filter(c => cardDef(c).type_code === 'program' && !/\bvirus\b/i.test(keywords(c)));
+    const programs = state.runner.stack.filter(c => cardDef(c).type_code === 'program' && !hasKeyword(c, 'virus'));
     if (programs.length === 0) {
       shuffleRunnerStack(state);
       addLog(state, 'runner', 'Runner searched their stack but found no non-virus program (Beta Build).');

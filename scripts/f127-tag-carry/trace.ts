@@ -583,7 +583,7 @@ function play(pool: string, seed: number, c: any, r: any) {
   let record: any;
   try {
     const start = S.core.createInitialGameState(S.decks.deckGameSetup(seed, c, r));
-    const agents = { corp: watched('corp', S.ai.createAgent('corp', 'normal', {})), runner: watched('runner', S.ai.createAgent('runner', 'normal', {})) };
+    const agents = { corp: watched('corp', S.ai.createAgent('corp', 'normal')), runner: watched('runner', S.ai.createAgent('runner', 'normal')) };
     if (PLAIN) {
       // PLAIN=1: a bare GameRunner (scripts/value-b5/moves.ts plays this way) with an AlarmTracker beside it, no other tracker
       const g = new S.po.GameRunner(start, agents);

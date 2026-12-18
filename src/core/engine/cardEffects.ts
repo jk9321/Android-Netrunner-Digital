@@ -2,7 +2,7 @@ import { CardInstance, SideCode } from '../types/card';
 import type { GameAction, PaymentPlan } from '../types/actions';
 import { GameState, SettledEvent } from '../types/state';
 import type { ChoiceOption } from '../types/prompts';
-import { cardDef } from '../cards';
+import { cardDef, hasKeyword } from '../cards';
 import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
 import { nextInt } from '../rng';
@@ -226,7 +226,7 @@ export function purgeVirusCounters(state: GameState): number {
 // --- Credits ----------------------------------------------------------------
 
 /** A Stealth card by its keyword: the engine's test of what pays a stealth cost, read by the AI too (walk/runCredits.ts). */
-export const isStealth = (card: CardInstance): boolean => /\bstealth\b/i.test(cardDef(card).keywords ?? '');
+export const isStealth = (card: CardInstance): boolean => hasKeyword(card, 'stealth');
 
 /** The run in progress, for the Runner's run-only credits (not Detente's access outside a run). */
 const runnerRun = (state: GameState, side: SideCode) => (side === 'runner' && state.activeRun && !state.activeRun.accessOnly ? state.activeRun : null);
@@ -839,7 +839,7 @@ export function sameNameUniques(state: GameState, card: CardInstance): CardInsta
  */
 export function enforceInstallLimits(state: GameState, newCard: CardInstance): void {
   const def = cardDef(newCard);
-  const isConsole = (c: CardInstance) => /\bconsole\b/i.test(cardDef(c).keywords ?? '');
+  const isConsole = (c: CardInstance) => hasKeyword(c, 'console');
   const others = activeCards(state, def.side_code, true).filter(c => c.instanceId !== newCard.instanceId); // uniqueness is not an ability
   const uniques = new Set(sameNameUniques(state, newCard));
   for (const old of others) {
@@ -880,7 +880,7 @@ export function upgradeAllowedIn(state: GameState, upgrade: CardInstance, server
   if (only === 'central' && server.isRemote) return false;
   if (only === 'remote' && !server.isRemote) return false;
   if (only === 'hq-rd' && serverId !== 'hq' && serverId !== 'rd') return false;
-  const isRegion = (c: CardInstance) => /\bregion\b/i.test(cardDef(c).keywords ?? '');
+  const isRegion = (c: CardInstance) => hasKeyword(c, 'region');
   // `leaving`: a card swapped out of that root as this one comes in (Project Yagi-Uda) does not count
   return !(isRegion(upgrade) && server.root.some(c => c.instanceId !== upgrade.instanceId && c !== leaving && isRegion(c)));
 }

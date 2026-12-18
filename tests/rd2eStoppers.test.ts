@@ -196,8 +196,10 @@ describe("the Corp's rez model reads the line without stoppers (co-read E1)", ()
     // the round 2 tables: pass -19.798, rez -18.504. Zone odds (hiddenPool.ts zoneAgendas, the Corp's model of the Runner's
     // reads): rez -18.512, pass unchanged. Re-counted run pace: rez -17.776, pass unchanged. The played cards weighing in
     // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; the model's Runner HQ odds 0.154 -> 0.136): rez -17.7779, pass unchanged. The clock on the
-    // Corp's hand chance: rez -17.7008, pass unchanged (rez still above pass)
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.700751623940846, stops: false });
+    // Corp's hand chance: rez -17.7008, pass unchanged (rez still above pass). runSuccess on the Runner's own way past
+    // (effectValues.ts passOdds on runs.ts runPrices; the rig's run cards read the servers' new odds): rez -17.6950, pass
+    // unchanged
+    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.69497950667194, stops: false });
   }, 300_000);
 });
 

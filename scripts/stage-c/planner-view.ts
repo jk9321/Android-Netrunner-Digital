@@ -58,8 +58,8 @@ function planned(s: GameState, core: boolean): { actions: GameAction[] | null; s
     clearCaches();
     createAgent('corp', 'normal').chooseAction(structuredClone(s));
   });
-  const { agendaSlot, agendaSlotWins, buildSlot, buildSlotWins } = diag.planner;
-  return { actions: seen, slots: { agendaSlot, agendaSlotWins, buildSlot, buildSlotWins } };
+  const { agendaSlot, agendaSlotWins, moneySlot, moneySlotWins } = diag.planner;
+  return { actions: seen, slots: { agendaSlot, agendaSlotWins, moneySlot, moneySlotWins } };
 }
 
 forEachRecorded({

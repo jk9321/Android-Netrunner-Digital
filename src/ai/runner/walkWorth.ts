@@ -22,7 +22,7 @@
  *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
  *                    for the access's steal and trash costs: BreachRest.purse), the
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
- *   unknown ice      icePrice's credits and value and unrezzedDamageRisk for each unknown
+ *   unknown ice      unknownIcePrice (icePrice's credits and value with unrezzedDamageRisk) for each unknown
  *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
  * damage (R-253 item 3) and the bounced card's bouncedCardPrice (item 7, the rig-wide card until R-257). R-204: a
@@ -37,7 +37,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { arrangeLineWorth, asRezzed, bouncedCardPrice, breachAccesses, creditCost, iceCreditNeed, icePrice, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unrezzedDamageRisk } from '../runs';
+import { arrangeLineWorth, asRezzed, bouncedCardPrice, corpRezzes, breachAccesses, creditCost, iceCreditNeed, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unknownIcePrice } from '../runs';
 import type { BreachPurse, RunOptions } from '../runs';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -97,7 +97,7 @@ export interface Outside {
  * the Corp can rez. S-Dobrado's run takes an unknown unrezzed outermost ice free (runBypasses' rule).
  */
 /** D4's rez policy for unknown unrezzed ice: the Corp rezzes when it can pay the least (outsidePrice; plannedFirstIce). */
-export const corpCanRez = (state: GameState, options: RunOptions): boolean => state.corp.credits >= 1 + (options.rezTax ?? 0);
+export const corpCanRez = (state: GameState, options: RunOptions): boolean => corpRezzes(state, 1 + (options.rezTax ?? 0));
 
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
   const out: Outside = { credits: 0, lost: 0, waste: 0 };
@@ -108,9 +108,9 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   const share = options.rezTax ? P(K.rezTaxShare) : 1;
   for (const ice of q.unrezzed) {
     if (ice === skip) continue;
-    const price = icePrice(state, ice);
+    const price = unknownIcePrice(state, ice);
     out.credits += share * price.credits;
-    out.lost += share * (price.value + unrezzedDamageRisk(state, ice));
+    out.lost += share * price.value;
   }
   // A run event's bonus is the plan's only: mid-run runBudget (availableCredits) holds
   // the run's credits already

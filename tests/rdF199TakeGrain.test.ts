@@ -16,6 +16,8 @@
  * Learned round 2 (pin-gate triage V): every board's worth recorded again under the Runner's round 2 table (savedHq -3.76 to
  * -3.07, savedRemote2 -2.63 to -1.72, A1 -5.54 to -7.5, C1, D1, ballista1/2, M1); lines, ends and end boards as before.
  * The damage clock on the Corp's hand chance: D1 -8.544 to -8.282; every other board, line, end and end-board count as before.
+ * runSuccess on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices): D1 -8.282 to -8.310 (the rig's
+ * run cards read the servers' new odds); every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

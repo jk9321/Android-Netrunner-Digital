@@ -38,7 +38,7 @@ function corpTurn(file: string, turn: number): GameState {
 
 /** The Normal Corp plays out the rest of its turn. */
 function playTurn(s: GameState): GameState {
-  const corp = createAgent('corp', 'normal', {});
+  const corp = createAgent('corp', 'normal');
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner && actingSide(s) === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }

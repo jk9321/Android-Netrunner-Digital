@@ -50,21 +50,25 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // one hosted breaker's price) and the Mayfly's own worth are unchanged. Zone odds (hiddenPool.ts zoneAgendas): both move
     // by the same -2.340 (HQ and R&D read by the count; were 55.9614473480561, 56.9174473480561); the difference holds.
     // Re-counted run pace: both by the same +1.957 (were 53.62156093137109, 54.57756093137108). The played cards weigh in
-    // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): both by the same +1.341 (were 55.578325672631436, 56.53432567263144)
-    expect(runnerRigValue(hangState(0))).toBe(56.91964286275811);
+    // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): both by the same +1.341 (were 55.578325672631436, 56.53432567263144).
+    // runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices): the run cards'
+    // worths read the servers' new odds, and a Mayfly in the rig is now a way past the ice it breaks, so the two move by
+    // different amounts (-0.0499, -0.0150; were 56.91964286275811, 57.87564286275811) and the Mayfly's worth rises
+    // 0.1157 -> 0.1656
+    expect(runnerRigValue(hangState(0))).toBe(56.86976786275811);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(57.87564286275811);
+    expect(runnerRigValue(hangState(1))).toBe(57.86068036275812);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)
     const s = hangState(1);
-    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(0.1157142857142901, 12);
+    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(0.1655892857142902, 12);
     clearHandCaches();
     // a Mayfly in the grip, nothing hosted beside it: two rig values, as on beta
     const [g, m] = gripMayfly(0);
     const [w0, n0] = counted(() => playedWorth(g, m));
     expect(n0).toBe(2);
-    expect(w0).toBeCloseTo(0.1157142857142901, 12);
+    expect(w0).toBeCloseTo(0.1655892857142902, 12);
   });
 
   it('a breaker in the grip beside a hosted one prices the rig twice, the hosted one rule-based (beta: 6 calls)', () => {
@@ -72,7 +76,7 @@ describe('a hosted breaker is priced at most one level deep', () => {
     const [v, n] = counted(() => playedWorth(g, m));
     expect(n).toBe(2);
     // the same worth as with nothing hosted (a hosted breaker is rule-based on both sides of the difference)
-    expect(v).toBeCloseTo(0.1157142857142901, 10);
+    expect(v).toBeCloseTo(0.1655892857142902, 10);
   });
 
   it('two and four hosted breakers: finite, the same on a second call, whatever the host order', () => {

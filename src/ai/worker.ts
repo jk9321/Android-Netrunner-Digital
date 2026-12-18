@@ -5,7 +5,7 @@ import { AskTiming, timedAsk } from './askTiming';
 
 /**
  * Runs the computer player off the main thread, so the board stays
- * responsive while the Hard AI thinks. One worker serves one game.
+ * responsive while the AI thinks. One worker serves one game.
  */
 export type AIRequest =
   | { type: 'init'; side: SideCode; difficulty: Difficulty }

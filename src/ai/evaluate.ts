@@ -1,4 +1,5 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
+import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
 import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
@@ -12,11 +13,11 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCreditValue, creditsLessCost } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
-import { P, plan, pricing, withPricing } from './pricing';
+import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
+import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { allottedClicks } from './nextTurnMoney';
+import { allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
@@ -66,7 +67,7 @@ export function digValue(state: GameState, side: SideCode): number {
     // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside)
     const iced = (id: string) => !!corp.servers[id]?.ice.some(c => c.isRezzed || rezzableAside(state, c));
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
-    const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && ((cardDef(c).cost ?? 0) <= corp.credits + 3);
+    const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, corpTurnIncome(state));
     const needIce = !corp.hq.some(usableIce) && (!iced('rd') || !iced('hq') || corp.hq.some(c => cardDef(c).type_code === 'agenda'));
     const needMoney = corp.credits < 5 && !corp.hq.some(isEcon);
     // plan.oracle.rd: the next card itself
@@ -81,12 +82,12 @@ export function digValue(state: GameState, side: SideCode): number {
   const corpAt = progress(state, 'corp');
   const pressure = (corpAt >= 5 ? 1 : corpAt >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
   // Ice types the Corp has shown that nothing installed or in the grip breaks
-  const covered = rigCoverage([...runner.rig.programs, ...runner.grip], runner.grip);
+  const covered = rigCoverage(state, [...runner.rig.programs, ...runner.grip], runner.grip);
   if (covered.anyBreakers === 0) {
     const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i, state))));
     for (const type of ICE_TYPES) {
       if (!faced.has(type) || covered.covered.has(type)) continue;
-      value += Math.min(1.2, 3 * odds(runner.stack, c => { const b = breakerScript(c); return !!b && (b.breaks === type || b.breaks === 'any'); }) * (1 + pressure));
+      value += Math.min(1.2, 3 * odds(runner.stack, c => { const b = breakerTypesNow(state, c); return b === 'any' || !!b?.includes(type); }) * (1 + pressure));
     }
   }
   if (runner.credits < 4 && !runner.grip.some(isEcon)) value += Math.min(1.2, 3 * odds(runner.stack, isEcon) * (1 + pressure));
@@ -101,15 +102,37 @@ export function digValue(state: GameState, side: SideCode): number {
 const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
   !CARDS[card.cardCode]?.hostsCopies || [...(card.hostedCards ?? []), ...grip].some(h => h.cardCode === card.cardCode && h.instanceId !== card.instanceId);
 
-/** Icebreaker coverage: each ice subtype the rig can break is worth a lot. */
-export function rigCoverage(cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number } {
+/**
+ * Every ice subtype an icebreaker can break now ('any' for an AI breaker; null for no icebreaker): its script's `breaks`,
+ * the script's second subtype while it holds (`alsoBreaks`: Penrose's barriers, only the turn it was installed), and the
+ * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
+ * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
+ * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
+ * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (runs.ts) check
+ * each ice on its own.
+ */
+export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
+  const script = breakerScript(card);
+  if (!script) return null;
+  if (script.breaks === 'any') return 'any';
+  const types = new Set<IceSubtype>([script.breaks]);
+  const also = script.alsoBreaks?.(state, card);
+  if (also) types.add(also);
+  const byCounter = CARDS[card.cardCode]?.runFacts?.breaker?.breakByCounter;
+  const fit = byCounter?.fits?.subtype;
+  if (byCounter && fit && (card.installedTurn === undefined || counters(card, byCounter.kind) > 0)) types.add(fit);
+  return [...types];
+}
+
+/** Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now). */
+export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number } {
   const covered = new Set<string>();
   let anyBreakers = 0;
   for (const card of cards) {
-    const script = breakerScript(card);
-    if (!script || !covers(card, grip)) continue;
-    if (script.breaks === 'any') anyBreakers++;
-    else covered.add(script.breaks);
+    const types = breakerTypesNow(state, card);
+    if (!types || !covers(card, grip)) continue;
+    if (types === 'any') anyBreakers++;
+    else for (const t of types) covered.add(t);
   }
   return { covered, anyBreakers };
 }
@@ -122,7 +145,7 @@ export const isOneUse = (card: CardInstance): boolean => /when (?:the|this) run 
 export function runnerRigValue(state: GameState): number {
   const rig = state.runner.rig;
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
-  const { covered, anyBreakers } = rigCoverage(rig.programs, state.runner.grip);
+  const { covered, anyBreakers } = rigCoverage(state, rig.programs, state.runner.grip);
   // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount
   const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
@@ -166,6 +189,17 @@ export function corpCardValue(card: CardInstance, state?: GameState, viewer: Sid
   return logValue('boardCard', 'corpCardValue', state, guardLoop(state, `corp card ${cardDef(card).title} ${card.instanceId}${left ? ' left' : ''}`, flat, () => corpCardWorth(card, state, viewer, left)), card, viewer, left);
 }
 
+/**
+ * What an agenda installed in a remote root gives up: the root's assets, each at its price on this board in the Corp's
+ * view (corpCardValue: a spent card's remainder, a rezzed load asset's credits left, an unrezzed profiled one's payouts
+ * less its rez), trashed by the install (rule 8.5.6a), so the order's key, the held agenda's hand price and the leaf price
+ * an overwrite alike. Upgrades stay (8.5.6a trashes only an agenda or asset). Inside the deck's average card (pricing
+ * `averaging`: a draw's worth, which a spent asset's own price reads through hiddenCardOdds) the listed keep, as a
+ * conditional operation's plan is left out there (handValues.ts playedWorth): the board price would loop.
+ */
+export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): number =>
+  root.reduce((n, c) => n + (cardDef(c).type_code === 'asset' ? Math.max(0, pricing().averaging ? corpKeepValue(c.cardCode) : corpCardValue(c, state, 'corp')) : 0), 0);
+
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
@@ -178,28 +212,29 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
   const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
-  // A turn-start placer in the Corp's view (support build 2 rootReads): at least the counters it would place on its root's
-  // card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which a
-  // facedown card hides from the Runner
+  // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
+  // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
+  // a facedown card hides from the Runner
   if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
   return keep;
 }
 
 /**
  * Where an installed root card sits, as its worth reads it (cardValues.ts corpKeepValue): ice in front of its server
- * (an asset's trash risk, assetRisk) and its server's slot (an upgrade's value: central or remote, its server's runs).
- * The server is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice
- * count is open too). Ice in front is read by every viewer: the Corp's view, the Runner's (its leaf, Chain Reaction) and
- * `left` (the Runner's trash-or-leave), so the run, the trash and the Corp's own price of an asset agree
- * (plan.rezPlacement.runnerPlace; off, the Runner's viewers and `left` read no place, as before). The slot is the Corp's
- * view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's identity.
+ * (an asset's trash risk) and its server's slot (an upgrade's value: central or remote, its server's runs). The server
+ * is public (rule 4.6.2: the location of each card in the play area is open information; a server's ice count is open
+ * too). Ice in front is read in the Runner's frames only (pricing.ts runnerFrame: its leaf, Chain Reaction and `left`,
+ * the Runner's trash-or-leave), so the frozen Runner's run, trash and asset price agree; the Corp's frames read it as
+ * bare. The slot is the Corp's view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's
+ * identity.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
   const corpView = viewer === 'corp' && !left;
-  if (!corpView && !plan().rezPlacement.runnerPlace) return undefined;
+  const runner = runnerFrame();
+  if (!corpView && !runner) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: plan().rezPlacement.assetRisk && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
+  return { iced: runner && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
 }
 
 /**
@@ -305,11 +340,12 @@ function runnerTurnsUntil(state: GameState, clicks: number, budget: number): num
  * 7.4), so a discarded agenda is a likely steal: its points to the Runner,
  * by the odds of a successful Archives run (as often as the Runner breaches
  * an Archives that holds facedown cards, scripts/pace.ts) on one of the turns left.
- * Under plan.archivesFound it is found: the Runner's points, read off the leaf's board.
+ * Found (Jeff 12-15: a person checks Archives): the Runner's points, read off the leaf's board. In the Runner's frames
+ * (pricing.ts runnerFrame) the measured breach rate below, as the frozen Runner reads it.
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
-  // plan.archivesFound: found, the Runner's points on the clock (the Corp's own are gone with the card); no chance read
-  if (plan().archivesFound) return stolenAgendaCost(state, points, 'runner');
+  // Found, the Runner's points on the clock (the Corp's own are gone with the card); no chance read
+  if (!runnerFrame()) return stolenAgendaCost(state, points, 'runner');
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
@@ -326,7 +362,17 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 }
 
 /**
- * Agendas held in HQ (Jeff's rule, plan.hqExposure; Corp view only, the Runner can't see HQ): each access to HQ is a
+ * One run on HQ on the Runner's next turn: the chance it gets in (runSuccess) and the HQ cards its breach accesses (1 +
+ * the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), at most all of HQ. Read by
+ * hqAgendasExposure and the agenda gate's HQ side (corp/candidates.ts hqAgendaRisk).
+ */
+export function hqRunBreach(state: GameState): { success: number; accesses: number } {
+  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
+}
+
+/**
+ * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
+ * runnerFrame): each access to HQ is a
  * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
  * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
  * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
@@ -334,15 +380,15 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
 export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
-  if (viewer !== 'corp' || !plan().hqExposure || state.corp.hq.length === 0) return 0;
+  if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
-  const accesses = Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length);
+  const { success, accesses } = hqRunBreach(state);
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * runSuccess(state, 'hq') * accesses * held * turnLeft, viewer);
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * success * accesses * held * turnLeft, viewer);
 }
 
 /**

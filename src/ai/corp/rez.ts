@@ -556,7 +556,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
 /**
  * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
  * its window (rezTimingBlocked); a click-only asset only when its use is legal right after the rez with the clicks it
- * needs (rezToUse: the planner's line then uses it, rezzedUse); never an agenda or an access trap (it waits for the access), a card
+ * needs (rezToUse); never an agenda or an access trap (it waits for the access), a card
  * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
  * rezzed here); an upgrade in a remote with no agenda only while
  * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money); never a second copy of an
@@ -579,8 +579,7 @@ export function rezAllowed(state: GameState, card: CardInstance, keep: number): 
 
 /**
  * Rezzing a click-only asset: only when its use is legal right after the rez (its clicks are left: rezTimingBlocked).
- * The rez is worth its use, so the planner's line that rezzes it uses it next (rezzedUse); not in the window before
- * the turn begins, where no click can follow.
+ * The rez is worth its use; not in the window before the turn begins, where no click can follow.
  */
 function rezToUse(state: GameState, card: CardInstance): boolean {
   if (state.turnStep?.kind === 'corp_turn_start') return false;
@@ -592,12 +591,3 @@ function rezToUse(state: GameState, card: CardInstance): boolean {
 const useOf = (state: GameState, id: string): GameAction | undefined =>
   getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id);
 
-/**
- * For the Corp's planner line (corp/core.ts playoutLine): the step after one that rezzed `id`. A click-only asset is
- * rezzed only to be used (rezToUse), so its use, when legal in `state`, is the line's next step. Undefined for any
- * other card, or when the use is not legal: the line goes on as ranked.
- */
-export function rezzedUse(state: GameState, id: string): GameAction | undefined {
-  const card = Object.values(state.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id);
-  return card?.isRezzed && clickOnly(card) ? useOf(state, id) : undefined;
-}

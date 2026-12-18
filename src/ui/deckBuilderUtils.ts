@@ -1,5 +1,5 @@
 import { CardDefinition, CardInstance, CardTypeCode, SideCode } from '../core/types/card';
-import { getCardScript, influenceCost } from '../core';
+import { defSubtypes, getCardScript, influenceCost } from '../core';
 import { ALL_CARDS } from '../data/cards';
 import type { DeckList } from '../data/decks';
 
@@ -105,7 +105,7 @@ export function deckComposition(defs: CardDefinition[], side: SideCode): DeckCom
     for (const d of defs) {
       if (d.type_code !== 'ice') continue;
       total++;
-      const kw = (d.keywords ?? '').toLowerCase();
+      const kw = defSubtypes(d);
       let matched = false;
       if (kw.includes('barrier')) { barrier++; matched = true; }
       if (kw.includes('code gate')) { codeGate++; matched = true; }
@@ -123,11 +123,11 @@ export function deckComposition(defs: CardDefinition[], side: SideCode): DeckCom
   for (const d of defs) {
     if (d.type_code !== 'program') continue;
     totalMu += d.memory_cost ?? 0;
-    const kw = (d.keywords ?? '').toLowerCase();
+    const kw = defSubtypes(d);
     if (kw.includes('fracter')) fracter++;
     if (kw.includes('decoder')) decoder++;
     if (kw.includes('killer')) killer++;
-    if (/\bai\b/.test(kw)) ai++;
+    if (kw.includes('ai')) ai++;
   }
   return { costCurve, runnerRig: { fracter, decoder, killer, ai, totalMu } };
 }

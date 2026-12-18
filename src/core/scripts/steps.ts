@@ -115,6 +115,8 @@ export interface CardsQuestion {
   max: number;
   /** The chosen cards are shuffled into a deck (EffectSource.shuffle). */
   shuffle?: ShuffleIntent;
+  /** The chosen cards must all have different names (rules 2.1.5). */
+  differentNames?: boolean;
 }
 export interface ChoiceQuestion {
   side: SideCode;
@@ -130,6 +132,11 @@ export const cardsQuestion = (side: SideCode, message: string, candidateIds: str
   min,
   max,
   ...(shuffle && { shuffle }),
+});
+/** A card question whose chosen cards must all have different names (rules 2.1.5): the prompt, the UI and the legal answers enforce it. */
+export const differentNamesQuestion = (side: SideCode, message: string, candidateIds: string[], min: number, max: number): CardsQuestion => ({
+  ...cardsQuestion(side, message, candidateIds, min, max),
+  differentNames: true,
 });
 /** A choice question, positional like askChoice. */
 export const choiceQuestion = (side: SideCode, message: string, options: ChoiceOption[]): ChoiceQuestion => ({ side, message, options });
@@ -250,7 +257,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
 
   const ask = (ctx: EffectContext, step: string, q: CardsQuestion | ChoiceQuestion, data: StepData | undefined) => {
     if (steps[step]?.kind !== ('candidateIds' in q ? 'cards' : 'choice')) throw new Error(`${ctx.card.cardCode}: step '${step}' asked as the wrong kind`);
-    if ('candidateIds' in q) askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data, q.shuffle);
+    if ('candidateIds' in q) askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data, q.shuffle, q.differentNames);
     else askChoice(ctx, q.side, q.message, q.options, step, data);
   };
   const flow: Flow<T> = {
@@ -260,7 +267,7 @@ export function prompts<T extends Steps>(steps: T): Flow<T> {
       if (q) ask(ctx, step, q, data[0]);
       return !!q;
     },
-    cards: (ctx, step, q, ...data) => askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data[0], q.shuffle),
+    cards: (ctx, step, q, ...data) => askCards(ctx, q.side, q.message, q.candidateIds, q.min, q.max, step, data[0], q.shuffle, q.differentNames),
     choice: (ctx, step, q, ...data) => askChoice(ctx, q.side, q.message, q.options, step, data[0]),
     runnerInstall: (ctx, step, q, ...data) => askRunnerInstall(ctx, q.message, q.candidateIds, q.min, q.max, step, data[0]),
     corpInstall: (ctx, cardId, step, opts = {}, ...data) => askCorpInstall(ctx, cardId, step, opts, data[0] as StepData | undefined),

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Eye, Play, Shield } from 'lucide-react';
+import { Eye, Lock, Play, Shield } from 'lucide-react';
 import {
   CardInstance,
   GameState,
@@ -528,6 +528,28 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
     />
   );
 
+  const lockdownBanner = corp.lockdown ? (
+    <button
+      type="button"
+      data-testid="corp-lockdown"
+      onClick={() => onTapCard(corp.lockdown!)}
+      className="shrink-0 mx-1 mt-1 px-2 py-1 rounded-[3px] border border-amber-400/80 bg-amber-950/75 text-amber-200 flex items-center justify-between gap-2 text-[11px] font-mono shadow active:brightness-110"
+      title={`${cardDef(corp.lockdown).title} — active lockdown until the Corp's next turn begins`}
+    >
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        <Lock className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+        <span className="text-[9px] uppercase tracking-wider font-bold text-amber-300 shrink-0">Lockdown</span>
+        <span className="font-bold text-slate-100 truncate">{cardDef(corp.lockdown).title}</span>
+        {corp.lockdown.chosenServerId && (
+          <span className="text-[10px] text-amber-200/90 shrink-0">
+            → {(corp.servers[corp.lockdown.chosenServerId]?.name ?? corp.lockdown.chosenServerId).replace(/^Remote Server\b/, 'Remote')}
+          </span>
+        )}
+      </span>
+      <span className="text-[9px] uppercase tracking-wider text-amber-300/80 shrink-0">Inspect</span>
+    </button>
+  ) : null;
+
   return (
     <section
       id="corp-board"
@@ -535,6 +557,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
       className="flex-[54] min-h-0 min-w-0 flex flex-col bg-[#060c14] border border-cyan-950/90 rounded-[3px] overflow-hidden"
     >
       {!mirrored && statusBar}
+      {!mirrored && lockdownBanner}
       <ScrollEdgeContainer
         axis="x"
         tone="corp"
@@ -562,6 +585,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
           />
         ))}
       </ScrollEdgeContainer>
+      {mirrored && lockdownBanner}
       {mirrored && statusBar}
     </section>
   );

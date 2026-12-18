@@ -2,9 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, getLegalActions } from '../src/core';
 import { asSide } from '../src/ai/pricing';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { inDecision } from '../src/ai/handValues';
-import { iceRedirect } from '../src/ai/corp/placement';
 import { runnerBudget, serverHold } from '../src/ai/corp/hold';
 import { lineFloor, rezMoney, stakedServers } from '../src/ai/corp/rezMoney';
 import { corpPools, rdAgendaOdds, stake } from '../src/ai/corp/pools';
@@ -116,28 +114,6 @@ describe('corpPools and stake: the Corp pool (corp/pools.ts)', () => {
 
 describe('place: where a card goes, today rules in today order (corp/placement.ts)', () => {
   const installs = (s: GameState, id: string) => getLegalActions(s, 'corp').filter(a => a.type === 'INSTALL_CARD' && (a as { cardInstanceId?: string }).cardInstanceId === id) as (GameAction & { targetServerId?: string; asNewRemote?: boolean })[];
-
-  it('ice redirect (plan.iceOffers off): Whitespace for remote-4 or a new remote goes to the scoring remote, outermost (8.5.11a)', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const card = s.corp.hq.find(c => c.instanceId === 'inst-29')!;
-    const was = tuning.plan;
-    try {
-      applyPlanOff('iceOffers');
-      for (const from of installs(s, 'inst-29').filter(a => a.targetServerId === 'remote-4' || a.asNewRemote)) {
-        const p = inCorp(s, () => place(s, card, { from, held: null }));
-        expect(p[0]).toMatchObject({ server: 'remote-1', reason: 'iceRedirect' });
-        expect(inCorp(s, () => iceRedirect(s, from))).toMatchObject({ targetServerId: p[0].server });
-      }
-    } finally {
-      tuning.plan = was;
-    }
-  });
-
-  it('plan.iceOffers (F279): the redirect is retired, so place never gives it', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const card = s.corp.hq.find(c => c.instanceId === 'inst-29')!;
-    for (const from of installs(s, 'inst-29')) expect(inCorp(s, () => place(s, card, { from, held: null }))[0]?.reason).not.toBe('iceRedirect');
-  });
 
   it('central ice stays where the pick put it', () => {
     const s = read('ice-redirect-1001-t10.json');

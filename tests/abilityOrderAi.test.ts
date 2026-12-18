@@ -1,7 +1,7 @@
 /**
  * X-05 and F280 (rules 9.2.8d): the Runner answers the ability-order question with option 0, the engine's order; the
  * Corp prices every order on the board where the abilities have resolved (src/ai/prompts.ts pricedOrder, answerBoard,
- * plan.orderPriced, off in the Runner's frames by sideOff.runner). Every Runner read (its walk, its look-ahead) keeps
+ * not in the Runner's frames, prompts.ts ordersPriced). Every Runner read (its walk, its look-ahead) keeps
  * option 0 for the Corp's order, as X-05 shipped; only the Corp's own frames price it.
  */
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { runRest } from '../src/ai/runner/inRun';
 import { abilityOrderAnswer, answerPrompt, promptAnswers, simulate, walkStepTerms } from '../src/ai/prompts';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { asSide } from '../src/ai/pricing';
 import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
 
@@ -37,19 +36,11 @@ const worth = (s: GameState, a: Parameters<typeof simulate>[1]) => {
   return walkStepTerms(s, next).terms + runRest(next, undefined);
 };
 
-/** `fn` with plan.orderPriced off (option 0, as X-05 shipped). */
-const unpriced = <T>(fn: () => T): T => {
-  const was = tuning.plan;
-  try {
-    applyPlanOff('orderPriced');
-    return fn();
-  } finally {
-    tuning.plan = was;
-  }
-};
+/** `fn` in the Runner's frame, where the Corp's order is option 0 alone (as X-05 shipped). */
+const unpriced = <T>(fn: () => T): T => asSide('runner', fn);
 
 describe('X-05 and F280: each side\'s order is priced as that side plays it', () => {
-  it('R1: the Corp lists every order (plan.orderPriced); off, option 0 alone', () => {
+  it('R1: the Corp lists every order; in the Runner\'s frame, option 0 alone', () => {
     const s = approached();
     const legal = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
     expect(legal).toHaveLength(2);
@@ -58,17 +49,16 @@ describe('X-05 and F280: each side\'s order is priced as that side plays it', ()
     unpriced(() => expect(promptAnswers(s, 'corp')).toEqual([abilityOrderAnswer(s)]));
   });
 
-  it('R2: the Runner\'s frames read the order the X-05 Corp plays (option 0): plan.orderPriced is off there (sideOff.runner)', () => {
+  it('R2: the Runner\'s frames read the order the X-05 Corp plays (option 0): prompts.ts ordersPriced', () => {
     const s = approached();
     const [first, other] = getLegalActions(s, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
     // Outside any frame the two orders differ in worth for the walk: Manegarm first takes the Runner's toll before Anoetic Void can end the run
     expect(worth(s, other)).toBeLessThan(worth(s, first) - 1);
-    // The Runner's frame (its decisions and the Corp's imagined Runner turns): option 0 only, the walk the same as with the switch off
+    // The Runner's frame (its decisions and the Corp's imagined Runner turns): option 0 only
     asSide('runner', () => {
       expect(abilityOrderAnswer(s)).toEqual(first);
       expect(promptAnswers(s, 'corp')).toEqual([first]);
     });
-    expect(asSide('runner', () => runRest(s, undefined))).toBe(unpriced(() => asSide('runner', () => runRest(s, undefined))));
     // The Corp's frame prices the order: both orders listed
     expect(asSide('corp', () => promptAnswers(s, 'corp'))).toHaveLength(2);
   });

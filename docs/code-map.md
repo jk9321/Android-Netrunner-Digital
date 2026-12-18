@@ -32,7 +32,7 @@ helper computes, not only its name. For the AI, the owner of each priced quantit
 | A card's script shape (`CardScript`, `EffectContext`, `Subroutine`) | `types.ts` |
 | Multi-step prompts (`prompts()`, `choice`, `cards`, `cardsQuestion`, `choiceQuestion`) | `steps.ts` |
 | Bigger shared effects: gain credits, install choices (Corp and Runner), sabotage, "unless pays", take from or arrange R&D, psi games, traces, naming a card | `effects.ts` |
-| Small one-liners every set uses: `isSelf`, `type`, `keywords`, `hasKeyword`, `title`, `ids`, `yesNo`, `runSource`, `archivesCards`, `installedCorpCards`, `serverOf`, `inBreakWindow`, `unbrokenIndices`, `brokeAllWith`, `chargeQuestion`, `runnerTurnBegins`, ... | `cardHelpers.ts` |
+| Small one-liners every set uses: `isSelf`, `type`, `hasKeyword` (subtype check on the parsed `keywords` list, `core/cards.ts`), `title`, `ids`, `yesNo`, `runSource`, `archivesCards`, `installedCorpCards`, `serverOf`, `inBreakWindow`, `unbrokenIndices`, `brokeAllWith`, `chargeQuestion`, `runnerTurnBegins`, ... | `cardHelpers.ts` |
 | Helpers one set shares among its own cards | `<set>/corp/helpers.ts`, `<set>/runner/helpers.ts` (these re-export the `cardHelpers.ts` ones their cards import) |
 | Registering a set's cards | `index.ts` and `<set>/index.ts` |
 
@@ -47,6 +47,7 @@ goes in the shared files.
 | A card's own AI worth, prompt answer, synergy tags | its entry in `src/ai/cards/<set>.ts` (never a card code in a shared value file) |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
+| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |

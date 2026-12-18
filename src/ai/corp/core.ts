@@ -8,13 +8,11 @@ import { HeldLine, heldLaterStep, sameAction } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
 import { lineStep, scoreInTwoPick } from './placement';
-import { rezzedUse } from './rez';
 import { keptActions } from './legal';
 
 /**
  * The Corp's decision pipeline, Q0 to Q7, one function for the
- * Normal Corp (corpAI.ts HeuristicCorpAI, its look-ahead the turn planner), the Hard Corp (search.ts SearchAI, its
- * look-ahead the search) and the planner's rollouts (no look-ahead, no counted questions).
+ * Normal Corp (corpAI.ts HeuristicCorpAI, its look-ahead the turn planner) and the planner's rollouts (no look-ahead, no counted questions).
  *
  *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore) · Q0 a prompt
  *   (prompts.ts) · Q7 the order (corp/candidates.ts, the caller's rank) with the look-ahead over it, skipped once a
@@ -31,12 +29,12 @@ export interface CorpMemory {
 }
 
 export interface CorpContext {
-  /** The counted questions (Q1, Q3 to Q6): the deciding Corp, Normal or Hard; off in the planner's rollouts. */
+  /** The counted questions (Q1, Q3 to Q6): the deciding Corp; off in the planner's rollouts. */
   counted: boolean;
   memory: CorpMemory;
   /** Q7's order: main-phase actions, first first (corp/candidates.ts asRanked). */
   rank(state: GameState, legal: GameAction[]): ScoredAction[];
-  /** Q7's look-ahead over the order (the turn planner or the Hard search); null: the order's first. */
+  /** Q7's look-ahead over the order (the turn planner); null: the order's first. */
   lookahead?(state: GameState, ranked: ScoredAction[]): GameAction | null;
   /** The action played (the caller's loop guard). */
   note(action: GameAction): void;
@@ -55,7 +53,7 @@ export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (h
 /**
  * The Corp's action at `state` (see the file comment). `view`: the state every question reads (ai-honest-corp-decision,
  * rule 10.2.2a: the deciding Corp's own deal, turnPlanner.ts corpDecisionView; by default the state itself, as for the
- * Hard Corp and the planner's rollouts). The legal list is the real state's. The answer must be legal on the real
+ * planner's rollouts). The legal list is the real state's. The answer must be legal on the real
  * state: one that is not (the view and the state disagree about something public) is thrown away before anything is
  * committed (the loop guard, the held line, the planner's line) and the decision is
  * taken again on the real state, and counted (countHonest). So is a prompt whose named cards the view cannot hold where
@@ -124,9 +122,9 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click.
-    // So does a look-ahead pick that is a support play (plan.supportMoneyYield; candidates.ts supportPlay: the order's `effect`):
+    // So does a look-ahead pick that is a support play (candidates.ts supportPlay: the order's `effect`):
     // the look-ahead played it out against the other candidates, the econ plays among them
-    const ownSupport = !!planned && plan().supportSlot && plan().supportMoneyYield && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
+    const ownSupport = !!planned && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
     if (ownSupport && !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep) tally('money', 'supportKept');
     const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep && !ownSupport ? moneyPick(view, planned ?? ranked[0]?.action) : null;
     let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
@@ -182,22 +180,16 @@ export function lineAsk(state: GameState, held: HeldLine | null, choose: (lineFi
  */
 export function playoutLine(held: HeldLine | null, rank: (state: GameState, held: HeldLine | null) => ScoredAction[]) {
   let line = held;
-  // The card the last step rezzed: a click-only asset's use is the next step (rezzedUse)
-  let rezzed: string | undefined;
-  const rezOf = (a: GameAction | null) => (rezzed = a?.type === 'REZ_CARD' ? a.cardInstanceId : undefined);
   return {
     rank: (state: GameState) => rank(state, line),
     /** The playout's held line now (stage 0 arm D reads it at the line's end). */
     held: () => line,
     // Only the held line is kept (F146)
     first: (state: GameState, action: GameAction) => {
-      rezOf(action);
       line = unsunk(() => scoreInTwoPick(state, action, line)).held;
     },
     step(state: GameState, pick: GameAction | null): GameAction | null {
-      if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), rezOf(pick), pick);
-      const use = rezzed && plan().rezPlacement.rezThenUse ? rezzedUse(state, rezzed) : undefined;
-      if (use) return (tally('playoutLine', 'rezzedUse'), rezOf(use), use);
+      if (pick?.type === 'SCORE_AGENDA') return (tally('playoutLine', 'scoreFirst'), pick);
       const two = unsunk(() => lineAsk(state, line, lineFirst => lineFirst ?? pick));
       tally('playoutLine', two.later ? 'q4Asks' : 'q5Asks');
       const why = two.later ? 'q4Takes' : two.held?.line.kind === 'asset' ? (two.lineFirst ? 'assetSteps' : 'assetFromPick') : 'q5Steps';
@@ -206,7 +198,6 @@ export function playoutLine(held: HeldLine | null, rank: (state: GameState, held
         note(d => d.onPlayoutLine?.(pick, two.action!, why));
       }
       line = two.held;
-      rezOf(two.action);
       return two.action;
     },
   };

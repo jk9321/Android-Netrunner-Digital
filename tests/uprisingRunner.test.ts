@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardDef } from '../src/core/cards';
-import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
+import { createCardInstance, executeAction, findCardAnywhere, GameState, getLegalActions, isLegalAction } from '../src/core';
 import { counters, trashInstalledCard, turnFlag, TurnFlag } from '../src/core/engine/cardEffects';
 import { dealDamage } from '../src/core/engine/damage';
 import { breakerStrength, breakUseCost, iceStrength } from '../src/core/engine/ice';
@@ -113,7 +113,16 @@ describe('Uprising: Runner events', () => {
     s.runner.heap.push(a, b, c);
     let id: string;
     [s, id] = playRunner(s, U.harmony);
-    s = pick(s, [a.instanceId, b.instanceId, c.instanceId]);
+    // Two copies of Sure Gamble can't both be chosen (rules 2.1.5): not legal, not listed, refused by the engine
+    const p = prompt(s);
+    expect(p).toMatchObject({ kind: 'effect_cards', differentNames: true });
+    const both = { type: 'RESOLVE_PROMPT' as const, player: 'runner' as const, promptId: p.id, choice: { kind: 'effect_cards' as const, cardInstanceIds: [a.instanceId, b.instanceId, c.instanceId] } };
+    expect(isLegalAction(s, both)).toBe(false);
+    expect(() => executeAction(s, both)).toThrow(/different names/);
+    const listed = getLegalActions(s, 'runner').flatMap(x => (x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_cards' ? [x.choice.cardInstanceIds] : []));
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.some(ids => ids.includes(a.instanceId) && ids.includes(b.instanceId))).toBe(false);
+    s = pick(s, [a.instanceId, c.instanceId]);
     expect(inHeap(s, b.instanceId)).toBe(true);
     expect(s.runner.stack.some(x => x.instanceId === a.instanceId)).toBe(true);
     expect(s.runner.stack.some(x => x.instanceId === c.instanceId)).toBe(true);

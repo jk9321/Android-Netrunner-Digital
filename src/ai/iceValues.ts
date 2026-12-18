@@ -10,12 +10,12 @@ import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
-import { actingSide, P, plan, pricing } from './pricing';
+import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
 import { scoringRemote } from './board';
 import { unseenKey } from './handValues';
 import { corpPorts } from './corpPorts';
-import { allottedClicks } from './nextTurnMoney';
+import { allottedClicks, corpTurnIncome, runnerTurnIncome } from './nextTurnMoney';
 
 /**
  * Ice priced in credits, as what it costs the Runner to get past it with
@@ -26,14 +26,13 @@ import { allottedClicks } from './nextTurnMoney';
  */
 
 /* Worth of ice that stops the Runner outright: the entry iceStop (8; breakerTypeWorth keeps this base rate). */
-/** Credits a Runner raises in a turn, for iceStop (a named guess: 4 clicks at a credit each). */
-export const RUNNER_TURN_INCOME = 4;
 /**
  * Most a piece of ice is worth (Jeff's rule): what a full stop counts as. Past what this Runner can raise in about two turns, more cost buys nothing, so the cap is
- * their credits plus two turns of income (at least the base 8), and unbreakable ice counts at that ceiling.
+ * their credits plus two turns of income (nextTurnMoney.ts runnerTurnIncome; at least the base 8), and unbreakable ice counts
+ * at that ceiling. Both read the decision's start (stopCredits).
  */
 export function iceStop(state?: GameState): number {
-  if (state) return Math.max(P(K.iceStop), stopCredits(state) + 2 * RUNNER_TURN_INCOME);
+  if (state) return Math.max(P(K.iceStop), stopCredits(state) + 2 * stopIncome(state));
   return P(K.iceStop);
 }
 
@@ -47,6 +46,13 @@ function stopCredits(state: GameState): number {
   return pricing().anchor?.id === state.id ? pricing().anchor!.credits : state.runner.credits;
 }
 
+/** The Runner's turn of income as the decision started (an econ card installed in a line raises no ice's cap). */
+function stopIncome(state: GameState): number {
+  const root = pricing().anchor?.id === state.id ? pricing().anchor!.root : undefined;
+  const board = root ?? state;
+  return memo(board, 'runnerTurnIncome', () => runnerTurnIncome(board));
+}
+
 /**
  * R-216 and R-162: the board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
@@ -55,15 +61,16 @@ function stopCredits(state: GameState): number {
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
  * read one footing: corp/rez.ts stopGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
- * 5.7.2a) is iceWorthOf's own, not repeated here. Only on the Runner's turn: the Corp's turn keeps its boards (tracker F191). One board per board
- * (memo), so the prices asked on it share their caches; a board already on this footing is itself.
+ * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a
+ * Corp-turn board becomes the Runner's turn (the Runner active with its clicks; a tag it takes there can be cleared and
+ * damage drawn back, as on its own turn). One board per board (memo), so the prices asked on it share their caches; a
+ * board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
-  if (state.activePlayer !== 'runner') return state;
   const clicks = allottedClicks(state, 'runner'); // F204: a later turn's clicks, Basilar's included, no one-turn bonus
-  if (!state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
-  return memo(state, 'laterTurns', () => ({ ...state, activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
+  if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
+  return memo(state, 'laterTurns', () => ({ ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
 }
 
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */
@@ -83,7 +90,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   if (ice.isRezzed) {
     const now = Math.min(iceStop(state), iceCost(state, ice));
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
-    return P(K.ice) + counteredCost(state, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
+    return P(K.ice) + counteredCost(state, original, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
   }
   // The Runner doesn't know what it is: iceCost's guess for unrezzed ice
   if (viewer === 'runner') return P(K.ice) + iceCost(state, ice);
@@ -95,7 +102,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const rezzed = asRezzed(state, ice);
   const stop = Math.min(iceStop(state), iceCost(state, rezzed));
   if (share <= 0) return P(K.ice);
-  return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
+  return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
 }
 
 /**
@@ -121,18 +128,18 @@ export const ICE_COUNTER_THRESHOLD = 3;
  *   from T on (Syailendra's placements). q(n), the share of the rest of the jump the Corp can count on now, comes from the
  *   board: 0 for ice the Corp can't advance (engine isAdvanceable) or past T; else waited x max(0, 1 - price / jump), with
  *   the T - n advances still to pay, their price and the turns the Corp waits for the clicks and credits (advanceTempo, the
- *   agendas' own count).
+ *   agendas' own count), read on `turn`, the board as it stands (the break prices read `state`, the Runner's next turn).
  * - Telescoping: a step from n to n + k counters is V(n + k) - V(n) (iceCounterStep), never a sum of per-step shares.
- * plan.iceCounters off (until the combined support-build batch): the break cost alone, as before.
+ * In the Runner's frames (pricing.ts runnerFrame): the break cost alone, as the frozen Runner reads it.
  */
-function counteredCost(state: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
-  if (!plan().iceCounters) return scale(now, 0);
+function counteredCost(state: GameState, turn: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
+  if (runnerFrame()) return scale(now, 0);
   const n = ice.advancementCounters;
   const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
   const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
   const worth = scale(now, 0) + ownAt(n);
   if (!installed || n >= at || !isAdvanceable(ice)) return worth;
-  const tempo = advanceTempo(state, at - n);
+  const tempo = advanceTempo(turn, at - n); // the advances are the Corp's, from the board as it stands (its turn and clicks)
   // At the threshold the server's ice costs more in all, so what this ice protects is that much less of it (protects' delta)
   const then = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, at)));
   const top = scale(then, then - now) + ownAt(at);
@@ -172,7 +179,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
     if (share <= 0) return P(K.ice) - install;
     const rezzed = asRezzed(state, at);
     const stop = Math.min(iceStop(state), iceCost(state, rezzed));
-    return P(K.ice) + counteredCost(state, rezzed, stop, (x, d) => share * x * protectsAt(original, at, server, stop, d), share, true) - install;
+    return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protectsAt(original, at, server, stop, d), share, true) - install;
   }), ice, 'corp');
 }
 
@@ -203,8 +210,8 @@ function protects(state: GameState, ice: CardInstance, viewer: SideCode, delta =
   if (server) return protectsIn(state, server, undefined, delta);
   // Ice not installed (in HQ, as handValues prices it): what it would protect on the best server it could join, so
   // holding it and installing it compare like with like. A new remote holds nothing, unless the Corp has no scoring
-  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; under
-  // assetRootOpen, an agenda in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form)
+  // remote yet: then this ice would found one, the place the next agenda goes (as serverStake prices one; with an agenda
+  // in HQ, an iced remote holding an asset is one, board.ts scoringRemote's asset form: assetRootOpen)
   return memo(state, `iceProtects:hand:${ice.cardCode}:${unseenKey(state)}`, () => {
     const existing = Object.values(state.corp.servers).map(s => protectsIn(state, s, ice));
     const found = plannedRemote(state) ? 0 : Math.min(1, plannedStake(state) / Math.max(1e-9, Math.min(iceStop(state), iceCost(state, asRezzed(state, ice)))));
@@ -249,8 +256,9 @@ export function serverStake(state: GameState, server: ServerState): number {
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
-    // plan.archivesFound: an agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake
-    if (plan().archivesFound) return 0;
+    // An agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake; in the Runner's frames
+    // (pricing.ts runnerFrame) its archivedAgendaLoss, as the frozen Runner reads it
+    if (!runnerFrame()) return 0;
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
   }
   let stake = 0;
@@ -274,27 +282,27 @@ export function serverStake(state: GameState, server: ServerState): number {
 
 /**
  * The remote the planned stake sits on: the scoring remote (board.ts scoringRemote), in its asset form while
- * assetRootOpen holds. Read by serverStake and effectValues.ts tollWorth.
+ * assetRootOpen holds. Read by serverStake and iceProtects.
  */
-export function plannedRemote(state: GameState): ServerState | null {
+function plannedRemote(state: GameState): ServerState | null {
   return scoringRemote(state, assetRootOpen(state));
 }
 
 /**
- * plan.assetRootOpen (Corp view only) while an agenda waits in HQ: an iced remote holding an asset counts as the scoring
+ * While an agenda waits in HQ (not in the Runner's frames: pricing.ts runnerFrame): an iced remote holding an asset counts as the scoring
  * remote (board.ts scoringRemote's asset form), the agenda going there by trashing the asset (8.5.6a), at the price
  * handValues.ts playedWorth gives that install. With none in HQ the asset holds the root (3.3.1) and the planned stake
  * stays with an open root, so an asset placed in the scoring remote still gives that stake up.
  */
 function assetRootOpen(state: GameState): boolean {
-  return plan().assetRootOpen && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
+  return !runnerFrame() && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
 }
 
 /**
  * The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ
- * and R&D, as the Corp knows them). Also read by effectValues.ts tollWorth (a toll on a remote with no agenda).
+ * and R&D, as the Corp knows them).
  */
-export function plannedStake(state: GameState): number {
+function plannedStake(state: GameState): number {
   const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
   if (!agendas.length) return 0;
   const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
@@ -315,8 +323,6 @@ export function hqRunStake(state: GameState, price: StealPrice): number {
  * pay): the entry rezNowShare; for ice the pool can't cover now but next turn's income would (one Runner turn
  * unprotected, not the whole game): rezNextShare.
  */
-/** Credits a Corp raises in a turn, for the rez budget (a named guess: 3 clicks at a credit each). */
-export const CORP_TURN_INCOME = 3;
 
 /**
  * The rez budget: the unrezzed ice draws its rez costs from one pool, best stop first (what it would cost the Runner once
@@ -356,7 +362,7 @@ function countRezBudget(state: GameState, placed?: { ice: CardInstance; install:
   }
   if (placed && rezzableAside(state, placed.ice)) waiting.push({ ice: placed.ice, id: placed.ice.instanceId, cost: rezCost(state, placed.ice), stop: 0 });
   let now = Math.max(0, state.corp.credits - (placed?.install ?? 0));
-  let next = CORP_TURN_INCOME;
+  let next = corpTurnIncome(state);
   // The order only matters when ice competes for the money: when the ice the credits cover now fits all at once and no
   // ice waits on next turn's income, the shares are the same in any order (the rest is out of reach either way), and
   // the stops (iceCost, the costly part) aren't needed

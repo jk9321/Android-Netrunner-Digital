@@ -93,7 +93,6 @@
   "lockdown": 0.9,
   "blockedPass": 0.1,
   "tankedPass": 0.85,
-  "tankShare": 0.5,
   "stealRun": 0.45,
   "flatlineLands": 0.5,
   "flatlineSpread": 1.2,

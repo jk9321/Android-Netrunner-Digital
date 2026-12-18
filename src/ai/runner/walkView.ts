@@ -24,7 +24,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
-import { asRezzed, runFire, runFirstIceUses, subroutineFacts } from '../runs';
+import { asRezzed, corpRezzes, runFire, runFirstIceUses, subroutineFacts } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
@@ -110,7 +110,7 @@ function oddCost(state: GameState): number | undefined {
 function archivesSubOf(state: GameState, server: string): WalkBoard['archivesSub'] {
   const facedown = state.corp.archives.faceDown.length;
   const root = state.corp.servers[server]?.root ?? [];
-  const grid = root.some(c => CARDS[c.cardCode]?.holdFacts?.approachArchivesSub && (c.isRezzed || (!hiddenFromRunner(c) && state.corp.credits >= (cardDef(c).cost ?? 0))));
+  const grid = root.some(c => CARDS[c.cardCode]?.holdFacts?.approachArchivesSub && (c.isRezzed || (!hiddenFromRunner(c) && corpRezzes(state, cardDef(c).cost ?? 0))));
   if (!facedown || !grid) return undefined;
   const pool = onePool(state, 'runner');
   if (!pool.codes.length) return undefined;

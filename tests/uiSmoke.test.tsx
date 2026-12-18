@@ -955,6 +955,29 @@ describe('UI component smoke renders', () => {
     expect(brokenHtml).toContain('All broken');
   });
 
+  it('EncounterPanel keeps a breaker whose printed second subtype matches (Lobisomem on a barrier) out of "wrong type"', () => {
+    const base = newGame();
+    startRunnerTurn(base);
+    // Palisade (Barrier) raised to str 4 vs Lobisomem (Decoder - Fracter, str 2): its barrier ability is not legal
+    // until it boosts, so only its printed Fracter subtype keeps the row (and its boost) in view
+    const iceId = installIceForTest(base, '30072', 'hq', true);
+    const lobId = installProgramForTest(base, '34090');
+    const s = executeAction(base, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+    const runState = s.activeRun!;
+    runState.phase = 'encounter_ice';
+    runState.icePosition = 0;
+    runState.encounter = { iceId, broken: [false], resolvingIndex: null, boosts: {}, iceStrengthModifier: 2 };
+    const seat = { can: () => false, reason: () => 'Not enough credits', legal: [], waitingOn: null } as unknown as React.ContextType<typeof SeatContext>;
+    const html = renderToStaticMarkup(
+      <SeatContext.Provider value={seat}>
+        <EncounterPanel state={s} onAction={() => {}} />
+      </SeatContext.Provider>,
+    );
+    expect(html).toContain(`data-testid="breaker-status-${lobId}"`);
+    expect(html).toContain('Needs +2 str');
+    expect(html).not.toContain('data-testid="wrong-type-breakers-toggle"');
+  });
+
   it('AbilityBar omits actions already listed in excludeKeys', () => {
     const s = newGame();
     const fermenterId = installProgramForTest(s, '30007');

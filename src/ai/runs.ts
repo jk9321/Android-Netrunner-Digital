@@ -1135,9 +1135,19 @@ const BLOCKED: IcePrice = { credits: BLOCK, value: BLOCK };
 const total = (p: IcePrice): number => p.credits + p.value;
 const cheaper = (a: IcePrice, b: IcePrice): IcePrice => (total(b) < total(a) ? b : a);
 
+/**
+ * The one "can the Corp rez it" read for a card the Corp has not rezzed, as the Runner's prices and the Corp's steal odds
+ * ask it: the Corp's credits (and `income` it gains first) cover `cost`. An unknown ice's default is the measured
+ * rich/broke split (K.unknownIceRichAt: the odds re-count measured the pass rates there, effectValues.ts ICE_PASS). Readers
+ * whose number differs on purpose pass it in: a known card's own rez cost (unrezzedDamageRisk's pool cards, an Archives
+ * grid the Runner knows, the Corp's ice in HQ for digValue), the walk's "the least it can pay" (corpCanRez: 1 + rezTax).
+ * The credit slide's broke point (valueModel.ts K.brokeCredits) is not this read: a learned point on a slope, for both sides.
+ */
+export const corpRezzes = (state: GameState, cost: number = P(K.unknownIceRichAt), income = 0): boolean => state.corp.credits + income >= cost;
+
 export function icePrice(state: GameState, ice: CardInstance): IcePrice {
   // Unrezzed: a guess at the credits it will take (rezzed on approach, 6.9.2c); its damage risk is the run's (unrezzedDamageRisk)
-  if (!ice.isRezzed) return { credits: state.corp.credits >= P(K.unknownIceRichAt) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
+  if (!ice.isRezzed) return { credits: corpRezzes(state) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
   const plain = plainIcePrice(state, ice);
   const physarum = physarumCost(state, ice);
   return physarum !== undefined ? cheaper(plain, { credits: physarum, value: 0 }) : plain;
@@ -1158,12 +1168,12 @@ export function unseenIcePool(state: GameState): CardInstance[] {
  * Corp that can pay its rez cost, does the damage its subroutines let through in order (tankDamage) when the Runner
  * can't pay to break them; priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
  * the 0 the flat guess gave (RUNNER-UNREZZED-FLAT: Karunā's 2 net on 1 card, Empiricist and Doomscroll on 2). Read by
- * the Runner's run prices (runRestWorth, the walk's outside price), not by icePrice, which the Corp's own ice valuations also read.
+ * the Runner's run prices (runRestWorth, and unknownIcePrice for the walk's outside price and the Corp's steal gate), not by
+ * icePrice, which the Corp's own ice valuations also read.
  * Priced once per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
  */
 export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number {
   const damages = memo(state, 'unrezzedIceDamage', () => {
-    const corp = state.corp;
     const pool = unseenIcePool(state);
     const byCode = new Map<string, number>();
     return pool.map(c => {
@@ -1173,7 +1183,7 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
       const as: CardInstance = { ...ice, instanceId: `${ice.instanceId}~${c.cardCode}`, cardCode: c.cardCode, isRezzed: true };
       const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
       const plan = bestBreakPlan(state, as, subs.length);
-      const rezzable = (getCardDefinition(c.cardCode).cost ?? 0) <= corp.credits;
+      const rezzable = corpRezzes(state, getCardDefinition(c.cardCode).cost ?? 0);
       const damage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(state, subs).damage;
       byCode.set(c.cardCode, damage);
       return damage;
@@ -1181,6 +1191,16 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
   });
   if (damages.length === 0) return 0;
   return damages.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, undefined, true) : 0), 0) / damages.length;
+}
+
+/**
+ * The Runner's price of an unknown unrezzed ice: icePrice's credit guess, and in its value the run's damage risk
+ * (unrezzedDamageRisk). Read by the walk's outside price (walkWorth.ts outsidePrice) and the Corp's stealOdds gate
+ * (effectValues.ts seenWayIn, the Runner's view).
+ */
+export function unknownIcePrice(state: GameState, ice: CardInstance): IcePrice {
+  const price = icePrice(state, ice);
+  return { credits: price.credits, value: price.value + unrezzedDamageRisk(state, ice) };
 }
 
 /** Estimated cost to get past one piece of ice, as the Runner sees it: icePrice's credits and value together. */
@@ -1743,6 +1763,16 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
 }
 
 /**
+ * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
+ * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
+ * serverValue's root loop and the Corp's run gate (effectValues.ts runnerSeenSteal).
+ */
+export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
+
+/** A fresh facedown root card, as the Runner reads a card the Corp would install in an empty root (no counters, unseen). */
+export const FRESH_ROOT: CardInstance = { instanceId: '', cardCode: '', isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
+
+/**
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (the CHECK view; where the agendas
  * are is the belief, hiddenPool.ts rootAgendaBelief, over the same counts). Read by the Runner's own decisions: serverWorth
  * and corpBoardValue's Runner leaf. An advanced card is one of the
@@ -2261,6 +2291,15 @@ function unseenAgendas(state: GameState): { points: number; codes: string[]; eac
   });
 }
 
+/**
+ * The share of the Corp's gain a steal on `serverId` also denies (stealWorth's `deny`): none from Archives (an agenda
+ * there is out of the Corp's reach already), the remote share for a remote, the central share for HQ and R&D.
+ */
+export function serverDeny(state: GameState, serverId: string): number {
+  if (serverId === 'archives') return 0;
+  return state.corp.servers[serverId]?.isRemote ? P(K.denyRemote) : P(K.denyCentral);
+}
+
 /** An unseen agenda's steal worth: by the pool's whole-point agendas where one of them wins (1.17.1, 10.3.1c), else at their mean points. */
 export function unseenStealWorth(state: GameState, deny: number, points = unseenAgendas(state).points): number {
   const { each } = unseenAgendas(state);
@@ -2424,8 +2463,8 @@ function trashNet(state: GameState, card: CardInstance, serverId: string, at: Br
   return at ? accessTrash(state, card, at, grip, tolled)?.net ?? 0 : trashNetNoPurse(state, card, serverId, grip, tolled);
 }
 
-/** trashNet without a purse (runRestWorth and accessCredits: no purse; effectValues.ts tollWorth: the trash a root asset gives a run). */
-export function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): number {
+/** trashNet without a purse (runRestWorth and accessCredits: no purse). */
+function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): number {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return 0;
   // The credits left at the access, after the run's ice (accessCredits), not the purse before the run
@@ -2671,7 +2710,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda, 'check');
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral), purse, grip, { tolled: rootTolled });
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // R-181: a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
@@ -2794,7 +2833,7 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   if (prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP) {
     const agenda = findCardAnywhere(state, prompt.source.instanceId);
     if (!agenda) return undefined;
-    const deny = breached === 'archives' ? 0 : state.corp.servers[breached]?.isRemote ? P(K.denyRemote) : P(K.denyCentral);
+    const deny = serverDeny(state, breached);
     const points = cardDef(agenda).agenda_points ?? 1;
     const taken = stolenPointsOf(agenda.cardCode, breached);
     const hit = stealHit(state, run.server, agenda, state.runner.grip.length, purse);
@@ -3060,7 +3099,7 @@ export function breachAccesses(state: GameState, serverId: string): { accesses: 
  * rezzed ice's tank damage adds up to more than the grip, the tank whose break costs least more per card saved is
  * broken instead (its `noDamage` price). Null when no choice leaves the damage within the grip.
  */
-function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
+export function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
   const prices = new Map(ices.map(ice => [ice.instanceId, icePrice(state, ice)] as const));
   const damageOf = () => ices.reduce((n, ice) => n + (ice.isRezzed ? prices.get(ice.instanceId)!.damage ?? 0 : 0), 0);
   for (let damage = damageOf(); damage > state.runner.grip.length; damage = damageOf()) {

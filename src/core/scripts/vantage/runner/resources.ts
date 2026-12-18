@@ -9,7 +9,7 @@ import { grantSubroutine } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { gainCredits } from '../../effects';
 import { choice, choiceQuestion, prompts } from '../../steps';
-import { isInstalled, keywords } from './helpers';
+import { isInstalled, hasKeyword } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
 // Hackerspace (Location): You can install unique companion resources and unique connection
@@ -20,13 +20,13 @@ const hostedOn = (state: GameState, host: CardInstance) => state.runner.rig.reso
 
 export const hackerspace: CardScript = {
   hostsInstalled: (_state, _self, card) =>
-    cardDef(card).type_code === 'resource' && !!cardDef(card).uniqueness && /\b(companion|connection)\b/i.test(keywords(card)),
+    cardDef(card).type_code === 'resource' && !!cardDef(card).uniqueness && (hasKeyword(card, 'companion') || hasKeyword(card, 'connection')),
   hostedInstallDiscount: 1,
   modifiers: {
     handSize: (state, self) => {
       const hosted = hostedOn(state, self);
-      const has = (k: RegExp) => hosted.some(c => k.test(keywords(c)));
-      return has(/\bcompanion\b/i) && has(/\bconnection\b/i) ? 2 : 0;
+      const has = (k: string) => hosted.some(c => hasKeyword(c, k));
+      return has('companion') && has('connection') ? 2 : 0;
     },
   },
 };

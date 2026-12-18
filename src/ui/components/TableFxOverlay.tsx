@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Crosshair, Link2 } from 'lucide-react';
+import { Crosshair, Link2, Lock } from 'lucide-react';
 import { type CardInstance, type RunState, type SideCode, getCardDefinition } from '../../core';
 import { getCardBackUrl, getCardImageUrl } from '../../data/cards';
 import { shouldReduceMotion } from '../animations';
@@ -479,6 +479,14 @@ function measureAnchorRect(
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return r.width > 0 ? { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height } : null;
+  }
+  if (anchor === 'corp-lockdown') {
+    const el = container.querySelector<HTMLElement>('[data-testid="corp-lockdown"]');
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0) return { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height };
+    }
+    return cachedServers.get('__corp-lockdown__') ?? null;
   }
   const el = container.querySelector<HTMLElement>(`[data-testid="${escapeAttr(anchor)}"]`);
   if (!el) return null;
@@ -1377,6 +1385,18 @@ export const TabletopFxStage: React.FC<{
         });
       }
     });
+    const lockdownEl = container.querySelector<HTMLElement>('[data-testid="corp-lockdown"]');
+    if (lockdownEl) {
+      const r = lockdownEl.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedServersRef.current.set('__corp-lockdown__', {
+          left: r.left - box.left,
+          top: r.top - box.top,
+          width: r.width,
+          height: r.height,
+        });
+      }
+    }
     container.querySelectorAll<HTMLElement>('[data-card-id]').forEach(el => {
       const id = el.dataset.cardId;
       if (!id) return;
@@ -1817,6 +1837,7 @@ export const TabletopFxStage: React.FC<{
                   ? 'fx-card-return'
                   : 'fx-card-fly';
 
+        const isLockdownPlay = isPlay && flight.badge === 'Lockdown';
         const style = {
           width: `${w}px`,
           height: `${h}px`,
@@ -1829,7 +1850,11 @@ export const TabletopFxStage: React.FC<{
           ['--r0' as string]: flight.kind === 'draw' ? '-5deg' : '4deg',
           ['--rot' as string]: `${rot}deg`,
           ['--rot2' as string]: `${rot * 1.6}deg`,
-          ['--glow' as string]: isCorp ? 'rgba(56, 189, 248, 0.58)' : 'rgba(244, 114, 182, 0.6)',
+          ['--glow' as string]: isLockdownPlay
+            ? 'rgba(251, 191, 36, 0.62)'
+            : isCorp
+              ? 'rgba(56, 189, 248, 0.58)'
+              : 'rgba(244, 114, 182, 0.6)',
           animationDelay: flight.delayMs ? `${flight.delayMs}ms` : undefined,
         } as React.CSSProperties;
 
@@ -1845,9 +1870,11 @@ export const TabletopFxStage: React.FC<{
               title={`Inspect ${def.title}`}
               style={style}
               className={`${animClass} z-[35] pointer-events-auto cursor-pointer absolute top-0 left-0 overflow-hidden border-2 shadow-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                isCorp
-                  ? 'rounded-[8px] border-sky-400/90 bg-[#0b1526]'
-                  : 'rounded-[4px] border-pink-400/90 bg-[#180812]'
+                isLockdownPlay
+                  ? 'rounded-[8px] border-amber-400/95 bg-[#161108]'
+                  : isCorp
+                    ? 'rounded-[8px] border-sky-400/90 bg-[#0b1526]'
+                    : 'rounded-[4px] border-pink-400/90 bg-[#180812]'
               }`}
             >
               <CardArtImage
@@ -1859,11 +1886,20 @@ export const TabletopFxStage: React.FC<{
               />
               <div
                 className={`absolute inset-x-0 bottom-0 px-1.5 py-1 bg-black/85 border-t flex items-center justify-between gap-1 ${
-                  isCorp ? 'border-sky-400/40' : 'border-pink-400/40'
+                  isLockdownPlay ? 'border-amber-400/50' : isCorp ? 'border-sky-400/40' : 'border-pink-400/40'
                 }`}
               >
-                <span className={`text-[9px] font-bold uppercase tracking-wider shrink-0 ${isCorp ? 'text-sky-300 font-corp' : 'text-pink-300 font-mono'}`}>
-                  {isCorp ? 'Corp' : 'Runner'}
+                <span
+                  className={`inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                    isLockdownPlay
+                      ? 'text-amber-300 font-mono'
+                      : isCorp
+                        ? 'text-sky-300 font-corp'
+                        : 'text-pink-300 font-mono'
+                  }`}
+                >
+                  {isLockdownPlay && <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />}
+                  {isLockdownPlay ? 'Lockdown' : isCorp ? 'Corp' : 'Runner'}
                 </span>
                 <span className="text-[10px] font-bold text-slate-100 truncate">{flight.title ?? def.title}</span>
               </div>

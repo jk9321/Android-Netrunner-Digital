@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pettyCashReplay, iceAdvanceWorth, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
+import { pettyCashReplay, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agendaWorth } from '../src/ai/evaluate';
 import { newGame } from './helpers';
@@ -17,16 +17,6 @@ describe('value hacks replaced by the model (Jeff, 2026-10-28; plan.modelHacks)'
     expect(rezzedWorth(s, idio, 1)).toBe(9);
     const clearing = createCardInstance(s, '30061');
     expect(rezzedWorth(s, clearing, 0)).toBeLessThan(0);
-  });
-
-  it('Pharos: an advance is worth its share of the +5 strength at 3 counters, nothing once there', () => {
-    const s = newGame();
-    const pharos = createCardInstance(s, '30063');
-    pharos.advancementCounters = 2;
-    const at = (n: number) => (n >= 3 ? 8 : 2);
-    expect(iceAdvanceWorth(s, pharos, at)).toBe(6);
-    pharos.advancementCounters = 3;
-    expect(iceAdvanceWorth(s, pharos, at)).toBe(0);
   });
 
   // V-B B6 item 17: an agenda's counter is the owner's step (agendaWorth on its server, corpBoardValue's arguments), whose
@@ -77,7 +67,7 @@ describe('the last two hacks on the model (Jeff, 2026-10-28; plan.modelHacks.fin
     const nano = game.nano;
     let s = game.s;
     const agenda = s.corp.servers['remote-9'].root[0].instanceId;
-    const corp = createAgent('corp', 'normal', {});
+    const corp = createAgent('corp', 'normal');
     for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner && !actingSideIsRunner(s); i++) s = executeAction(s, corp.chooseAction(s));
     expect(s.corp.scoreArea.map(c => c.instanceId)).toContain(agenda);
     expect(s.corp.hq.map(c => c.instanceId)).not.toContain(nano.instanceId);

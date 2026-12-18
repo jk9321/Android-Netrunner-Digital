@@ -66,7 +66,6 @@ const PART2 = /(serverImportance|agendaStakes|STOP_IMPORTANCE|SELF_TRASH_IMPORTA
 function draftClass(l: Literal, r: ReturnType<typeof reads>): string {
   if (l.file.startsWith('src/ai/cards/')) return 'per-card';
   if (l.file.startsWith('src/ai/walk/')) return 'walk (R-D: price-like = bug)';
-  if (l.file === 'src/ai/search.ts') return 'structural? (Hard AI, off)';
   if (l.file === 'src/ai/prompts.ts' && /breaching \? 1 : 0\.8/.test(l.source)) return 'retired (R-187)';
   if (PART2.test(`${l.name} ${l.fn}`)) return 'retired? (part 2 Corp compare)';
   if (ANCHOR.test(l.name)) return 'anchor (fixed)';

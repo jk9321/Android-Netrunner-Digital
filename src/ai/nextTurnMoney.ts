@@ -92,6 +92,26 @@ export function runnerEarnings(s: GameState, from: TurnFrom = nextTurn(s)): numb
 }
 
 /**
+ * The credits the Runner's installed cards and its clicks but the run's make on its next turn: each installed card's
+ * turn-start payment (no more than it holds), then the best set of its paying click abilities (one use each: Telework
+ * Contract is once per turn, Fermenter and Rent Rioters are trashed, Pennyshaver pays 1 after its first use), the
+ * other clicks 1 credit each (5.2.7a). What the Runner raises before its run: the Corp's steal odds (effectValues.ts
+ * stealOdds) read it.
+ */
+export function runnerMoney(s: GameState): number {
+  return runnerEarnings(s)[Math.max(0, nextTurn(s).clicks - 1)];
+}
+
+/**
+ * What the Runner raises in a whole turn of earning (every click; a turn's start payments): runnerEarnings on its own
+ * turn's allotted clicks (a one-turn bonus left out, as a reader over several turns needs). A bare rig is 4.
+ */
+export const runnerTurnIncome = (s: GameState): number => {
+  const e = runnerEarnings(s, { rest: false, clicks: allottedClicks(s, 'runner'), credits: s.runner.credits });
+  return e[e.length - 1];
+};
+
+/**
  * What `card` pays its owner as their turn begins (its entry's turnIncome, read on public state; a campaign no more than
  * it holds), counting a `may` payment only with `may` set: the one reading of the entry.
  */
@@ -123,3 +143,9 @@ export const nextClicks = (state: GameState) => nextTurnClicks(state, 'corp');
  * (5.2.6a). scoreInTwo, lineHolds and reservedForAgenda read it, so their horizons cannot drift.
  */
 export const nextTurnCredits = (state: GameState, end: number, rez: number, r: number) => end - rez + knownIncome(state) + (nextClicks(state) - r);
+
+/**
+ * What the Corp raises in its next turn: its known income (turn-start payments) and every click as a credit (5.2.6a).
+ * The rez budget's next-turn money (iceValues.ts) and digValue's "ice it can rez soon" read it. A bare board is 3.
+ */
+export const corpTurnIncome = (state: GameState): number => knownIncome(state) + nextClicks(state);

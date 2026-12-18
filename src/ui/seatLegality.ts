@@ -9,7 +9,7 @@
  * isLegalAction for the own-side probes, and executeAction for the reason
  * text of a blocked action, both on the viewer's reconstruction only.
  */
-import { GameAction, GameState, GameView, PaymentQuote, SideCode, executeAction, isLegalAction, paymentQuote } from '../core';
+import { GameAction, GameState, GameView, PaymentQuote, SideCode, executeAction, isLegalAction, namesRepeat, paymentQuote } from '../core';
 import { installedCardsGained, installedCardsLost, isInstallAction, replacementMessage } from './installReplacements';
 import type { Viewer } from './viewer';
 
@@ -77,7 +77,7 @@ function validCardsAnswer(state: GameState, action: GameAction): boolean {
   const p = state.pendingPrompts[0];
   if (!p || p.id !== action.promptId || p.kind !== 'effect_cards' || p.side !== action.player) return false;
   const ids = action.choice.cardInstanceIds;
-  return new Set(ids).size === ids.length && ids.length >= p.min && ids.length <= p.max && ids.every(id => p.candidateIds.includes(id));
+  return new Set(ids).size === ids.length && ids.length >= p.min && ids.length <= p.max && ids.every(id => p.candidateIds.includes(id)) && !(p.differentNames && namesRepeat(state, ids));
 }
 
 /**

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameAction, GameState } from '../src/core';
+import { getCardDefinition } from '../src/core';
 import { createAgent } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { type PlannerAI, endBoardKey, replyRounds } from '../src/ai/turnPlanner';
 import type { ReplyBudget } from '../src/ai/runnerReply';
-import { planWith, tuning } from '../src/ai/synergy';
 import { newGame } from './helpers';
 
 /**
@@ -76,37 +76,34 @@ describe('F275: one end board, one reply line', () => {
   });
 
   // Lockstep board (scripts/f275/lockstep.ts, seed 7000 Flower in a Hurricane v I love hate, T2 with 2 clicks): Anoetic Void
-  // on HQ and La Costa Grid on a new remote are one end board (the rest of the turn plays the other card). Before, both took
-  // places in the top 3 and the credit click (best by its one sample) was left out of the extras and the pick; now the board
-  // is one line, the credit click gets its 4 samples (-4.77) and beats Charlotte Caçador's advance (-5.71).
-  // Run with plan.hqSlotDensity off: this pins the duplicate-board rule on the board as recorded. With it on, Anoetic Void
-  // on HQ reads one HQ access at R&D's density (3.38, not today's 6.25 with Fujii Asset Retrieval held), falls from first
-  // to fifth in the order and leaves the planner's candidates, so the board has no pair to merge (the pick stays the
-  // credit click).
-  it('lockstep board 7000 T2: the repeated board is one line and the extras reach the credit click, the pick', () => {
+  // on HQ and La Costa Grid on a new remote were one end board (the rest of the turn plays the other card); before F275 both
+  // took places in the top 3 and the credit click was left out of the extras and the pick. Anoetic Void on HQ now reads
+  // one HQ access at R&D's density (effectValues.ts slotAccess: 3.38, not today's 6.25 with Fujii Asset Retrieval held),
+  // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
+  // click (the rule's pin is the unit test above). Since the corp gameplan order the Corp builds its scoring remote here
+  // instead (Vampyronassa on a new remote, then Fujii Asset Retrieval behind it), beta's credit click then La Costa Grid
+  // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices), Vampyronassa
+  // (no end-the-run subroutine: lose 2 credits, 2 net damage) is no wall to a 10-credit Runner, so Fujii Asset Retrieval
+  // behind it reads stolen (that line 0.67 -> -11.29): the Corp advances Charlotte Caçador instead (recorded as found)
+  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick advances Charlotte Caçador', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
-    const was = tuning.plan;
-    tuning.plan = planWith(was, ['hqSlotDensity']);
-    let seen: ReturnType<typeof decide>;
-    try {
-      seen = decide(s);
-    } finally {
-      tuning.plan = was;
-    }
-    const { pick, values, actions } = seen;
+    const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
-    const at = (code: string) => values[actions.findIndex(a => title(a) === code)];
-    // Anoetic Void (30050) on HQ and La Costa Grid (26112) on a new remote: one board, one value
-    expect(at('30050')).toBe(at('26112'));
-    expect(pick.type).toBe('GAIN_CREDIT');
+    expect(actions.some(a => title(a) === '30050')).toBe(false);
+    expect(pick).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: s.corp.servers['remote-1'].root[0].instanceId });
   }, 120000);
 
   // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge
-  // (scripts/f275/boards.ts); pinned by its pick
-  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: ice on R&D)', () => {
+  // (scripts/f275/boards.ts); pinned by its pick. Since the corp gameplan order the Corp takes the credit first and then
+  // ices R&D twice (Whitespace, Palisade: bare-central ice), where beta iced R&D, then remote-1. With an asset root read as
+  // a scoring remote in Corp frames (scoringRemote's assets form: remote-3, two Brân over Urtica Cipher, outranks remote-1's
+  // one Tithe) the money step is Regolith Mining License's 3 credits rather than the click's 1, and Palisade guards the bare
+  // Regolith remote: the pin is a money click first
+  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: money first, R&D ice after)', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/hidden-draws-1001-t10.json', import.meta.url), 'utf8'));
     const { pick } = decide(s);
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-29', targetServerId: 'rd' });
+    const regolith = Object.values(s.corp.servers).flatMap(v => v.root).filter(c => getCardDefinition(c.cardCode).title === 'Regolith Mining License').map(c => c.instanceId);
+    expect(pick.type === 'GAIN_CREDIT' || (pick.type === 'USE_ABILITY' && regolith.includes(pick.cardInstanceId)), JSON.stringify(pick)).toBe(true);
   }, 120000);
 });
 

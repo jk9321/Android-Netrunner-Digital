@@ -9,7 +9,7 @@ import { createAgent } from '../src/ai';
  * netrunner-ai/fixes/corp-1215/laneA/trace.md): with 10 credits the Corp drew three times from 4 cards, then discarded
  * Boto and La Costa Grid at its hand size (rule 5.6.3a). The discard was priced (turnPlanner.ts discardStep); the second
  * draw won because Boto was offered only behind, at remote-1, and the third on one of four reply samples. Fixed by F279
- * (plan.iceOffers: Boto offered at HQ, R&D and a new remote): on beta 8885f25 #31 installs Boto in 23 of 24 deals and #32
+ * (Boto offered at HQ, R&D and a new remote; a switch then, part of the gameplan order now): on beta 8885f25 #31 installs Boto in 23 of 24 deals and #32
  * La Costa Grid in 24 of 24. Move numbers index the fixture's moves (the board before that move).
  */
 interface Saved {

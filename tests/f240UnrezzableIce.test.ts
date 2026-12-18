@@ -99,7 +99,8 @@ describe('F240: ice the engine cannot rez is not counted as ice (#94)', () => {
   it('T4 (move 48): the ice fallback reads HQ (only Bloop) as bare: the second Bloop goes to HQ, the larger stake, not R&D', () => {
     const s = replayTo(48);
     expect(s.corp.servers.hq.ice.map(title)).toEqual(['Bloop']);
-    expect(placedAt(s, hqIce(s, 'Bloop'))).toEqual(['hq']);
+    // Since the corp gameplan fold every server is offered and the order ranks them: HQ first (bare-central ice)
+    expect(placedAt(s, hqIce(s, 'Bloop'))[0]).toBe('hq');
   });
 
   it.each([

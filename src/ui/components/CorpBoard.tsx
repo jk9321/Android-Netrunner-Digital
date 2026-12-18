@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Lock } from 'lucide-react';
 import { CardInstance, GameAction, GameState, cardDef, iceSubtypes, knownInRd } from '../../core';
 import { shouldReduceMotion } from '../animations';
 import type { Seat } from '../seatLegality';
-import { useRemoteCollapses } from '../tableFx';
+import { useIncomingCard, useLockdownPulse, useRemoteCollapses } from '../tableFx';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { useAutoFit } from '../useAutoFit';
 import { useStickToBottom } from '../useStickToBottom';
@@ -25,6 +26,93 @@ interface ServerSlotSnapshot {
   width: number;
   height: number;
   afterId: string;
+}
+
+function formatLockdownServer(state: GameState, serverId: string | undefined): string | null {
+  if (!serverId) return null;
+  const srv = state.corp.servers[serverId];
+  if (srv?.name) return srv.name.replace(/^Remote Server\b/, 'Remote');
+  if (serverId === 'hq') return 'HQ';
+  if (serverId === 'rd') return 'R&D';
+  if (serverId === 'archives') return 'Archives';
+  return serverId;
+}
+
+/** Dedicated faceup Lockdown slot (Left of Archives) while a Corp Lockdown operation persists in play (rules 3.5.1c). */
+function CorpLockdownSlot({
+  lockdown,
+  chosenServerLabel,
+  mirrored,
+  onInspectCard,
+}: {
+  lockdown: CardInstance;
+  chosenServerLabel: string | null;
+  mirrored: boolean;
+  onInspectCard: (card: CardInstance) => void;
+}) {
+  const reduced = shouldReduceMotion();
+  const incoming = useIncomingCard(lockdown.instanceId);
+  const pulse = useLockdownPulse();
+
+  const headerEl = (
+    <div className="w-full flex flex-col items-center gap-0.5 px-1">
+      <div className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full bg-amber-950/85 border border-amber-400/70 text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-amber-300 shadow-sm">
+        <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+        <span>Lockdown</span>
+      </div>
+      {chosenServerLabel && (
+        <span
+          data-testid="corp-lockdown-server"
+          className="text-[10px] leading-tight font-mono text-amber-200/90 truncate max-w-full"
+          title={`Active on ${chosenServerLabel}`}
+        >
+          → {chosenServerLabel}
+        </span>
+      )}
+    </div>
+  );
+
+  const cardEl = (
+    <div className={incoming && !reduced ? 'opacity-0' : 'opacity-100 transition-opacity duration-100'}>
+      <CardView card={lockdown} size="fit" notInstalled onInspect={onInspectCard} />
+    </div>
+  );
+
+  return (
+    <div className="flex items-start gap-2 shrink-0">
+      <div
+        data-testid="corp-lockdown"
+        data-card-id={lockdown.instanceId}
+        title={`${cardDef(lockdown).title} — active lockdown until the Corp's next turn begins`}
+        className={`relative shrink-0 rounded-[10px] border border-amber-400/80 bg-[#141008]/85 p-1.5 flex flex-col items-center gap-1.5 shadow-[0_6px_20px_rgba(251,191,36,0.16)] ${
+          !reduced ? 'fx-lockdown-open' : ''
+        }`}
+      >
+        {pulse && !reduced && (
+          <div
+            key={`lockdown-pulse-${pulse.id}`}
+            data-testid={`lockdown-pulse-${pulse.kind}`}
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 rounded-[10px] z-20 ${
+              pulse.kind === 'trigger' ? 'fx-lockdown-trigger' : 'fx-lockdown-lock'
+            }`}
+          />
+        )}
+        {mirrored ? (
+          <>
+            {cardEl}
+            {headerEl}
+          </>
+        ) : (
+          <>
+            {headerEl}
+            {cardEl}
+          </>
+        )}
+      </div>
+      <div aria-hidden="true" className="w-px self-stretch my-2 bg-amber-400/25 shrink-0" />
+    </div>
+  );
 }
 
 interface CorpBoardProps {
@@ -360,6 +448,14 @@ export function CorpBoard({
           } gap-2 overflow-auto pt-2 pb-1`}
           testId="auto-fit-area"
         >
+          {corp.lockdown && (
+            <CorpLockdownSlot
+              lockdown={corp.lockdown}
+              chosenServerLabel={formatLockdownServer(gameState, corp.lockdown.chosenServerId)}
+              mirrored={mirrored}
+              onInspectCard={onInspectCard}
+            />
+          )}
           {serversView}
         </ScrollEdgeContainer>
 

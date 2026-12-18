@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, encounteredIce, findCardAnywhere, iceStrength, locateCorpCard, trashableFirst, effectTrashableFirst } from '../../core';
+import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, encounteredIce, findCardAnywhere, iceStrength, locateCorpCard, namesRepeat, trashableFirst, effectTrashableFirst } from '../../core';
 import { useSeat } from '../seat';
 import { TrashFirstPicker, TrashSplitSegment } from './TrashFirstPicker';
 import { CardView } from './CardView';
@@ -122,11 +122,16 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     prompt?.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: [optionId], trashFirst: trash } : { kind: 'effect_choice', optionId, trashFirst: trash };
   const trashing = !!prompt && installs && trashingFor?.promptId === prompt.id ? trashingFor.optionId : null;
   const maxSelected = prompt?.kind === 'discard' ? prompt.count : prompt?.kind === 'effect_cards' ? prompt.max : Infinity;
+  // A choice of cards "with different names" (rules 2.1.5): a copy of a name already picked can't be added
+  const nameTaken = (sel: string[], id: string) =>
+    prompt?.kind === 'effect_cards' && !!prompt.differentNames && !sel.includes(id) && namesRepeat(state, [...sel, id]);
   const toggle = (id: string) =>
     setSelected(sel =>
       sel.includes(id)
         ? sel.filter(s => s !== id)
-        : sel.length < maxSelected
+        : nameTaken(sel, id)
+          ? sel
+          : sel.length < maxSelected
           ? [...sel, id]
           : maxSelected === 1
             ? [id]
@@ -682,10 +687,14 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
               // The Runner never sees the face of an unrezzed Corp card it is choosing (Tāo Salonga)
               const secret = !!card && !isCorp && isFacedownCorpCard(state, card);
               const position = card ? cardPositionLabel(state, card) : null;
+              // A copy of a name already picked stays in view, dimmed (rules 2.1.5)
+              const taken = nameTaken(selected, id);
               return card ? (
                 <div
                   key={id}
-                  className="flex flex-col items-center gap-1 shrink-0"
+                  data-testid={taken ? 'prompt-card-name-taken' : undefined}
+                  title={taken ? 'A card with this name is already chosen' : undefined}
+                  className={`flex flex-col items-center gap-1 shrink-0 transition-opacity ${taken ? 'opacity-40' : ''}`}
                   onMouseEnter={() => hoverPromptTarget({ id, label: position })}
                   onMouseLeave={() => hoverPromptTarget(null)}
                 >
@@ -696,7 +705,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                     isFaceDown={secret}
                     canPeek={!secret}
                     typeIcons
-                    isSelectable={!isFull || selected.includes(id)}
+                    isSelectable={(!isFull || selected.includes(id)) && !taken}
                     isSelected={selected.includes(id)}
                     onClick={() => toggle(id)}
                     onInspect={secret ? undefined : onInspectCard}

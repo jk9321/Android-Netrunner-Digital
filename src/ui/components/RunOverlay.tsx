@@ -16,15 +16,15 @@ import {
 } from '../../core';
 import { legalFor, useSeat } from '../seat';
 import { EncounterPanel } from './EncounterPanel';
-import { ArrowRight, LogOut, CheckCircle2, ShieldAlert, Play, ExternalLink, PanelRight, Eye } from 'lucide-react';
-import { Credits } from './CreditIcon';
+import { ArrowRight, LogOut, CheckCircle2, ShieldAlert, Play, ExternalLink, PanelRight, Eye, ChevronsRight } from 'lucide-react';
+import { CreditIcon, Credits, PowerIcon } from './CreditIcon';
 import { breakerTypes } from './IceTypeIcons';
 import { RezIcon } from './ServerColumn';
 import { FloatingPanel } from './FloatingPanel';
 import { Keyword } from './Keyword';
 import { ScrollEdgeContainer } from './ScrollEdgeCue';
 import { cardTextHtml } from '../cardText';
-import { runCreditPools } from '../liveValues';
+import { activeRunEventReadout, runCreditPools, type ActiveRunEventReadout } from '../liveValues';
 import { SpendableTally } from './SpendableTally';
 import { runDestinationLabel } from '../cardLabels';
 import { type BoardCardTarget, clearBoardTargets, setBoardTargets } from '../promptHighlight';
@@ -152,6 +152,25 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     return ids;
   }, [runnerControls, activeRun, state, seat]);
 
+  const activeEvent = activeRunEventReadout(state);
+  const eventTrackKey = activeEvent && activeRun
+    ? `${state.turnNumber}:${activeRun.server}:${activeEvent.cardCode}:${activeEvent.card?.instanceId ?? ''}`
+    : '';
+  const activeEventCount = activeEvent?.count ?? null;
+  const prevEventRef = useRef<{ key: string; count: number } | null>(null);
+  const [eventPulseSeq, setEventPulseSeq] = useState(0);
+  useEffect(() => {
+    if (activeEventCount === null || !eventTrackKey) {
+      prevEventRef.current = null;
+      return;
+    }
+    const prev = prevEventRef.current;
+    if (prev && prev.key === eventTrackKey && prev.count !== activeEventCount) {
+      setEventPulseSeq(s => s + 1);
+    }
+    prevEventRef.current = { key: eventTrackKey, count: activeEventCount };
+  }, [eventTrackKey, activeEventCount]);
+
   if (!activeRun) return null;
 
   const server = state.corp.servers[activeRun.server];
@@ -228,17 +247,97 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     </>
   );
 
-  const statusBadges = (
-    <div className={`flex items-center gap-1.5 flex-wrap ${docked ? '' : 'sm:gap-2 justify-end'}`}>
-      {creditPoolBadges}
-      <span
-        className={`text-[11px] sm:text-xs font-mono bg-pink-950 text-pink-300 px-2 py-0.5 rounded-[2px] border border-pink-700/80 font-bold shrink-0 ${
-          docked ? '' : 'sm:px-2.5 sm:py-1'
-        }`}
+  const eventToneStyles: Record<
+    ActiveRunEventReadout['tone'],
+    { bar: string; pill: string; flash: string }
+  > = {
+    amber: {
+      bar: 'bg-amber-950/55 border-amber-600/40 text-amber-200',
+      pill: 'bg-amber-400/20 text-amber-100 border-amber-400/70',
+      flash: 'bg-amber-400/25',
+    },
+    violet: {
+      bar: 'bg-violet-950/55 border-violet-500/45 text-violet-200',
+      pill: 'bg-violet-400/20 text-violet-100 border-violet-400/70',
+      flash: 'bg-violet-400/25',
+    },
+    emerald: {
+      bar: 'bg-emerald-950/50 border-emerald-500/45 text-emerald-200',
+      pill: 'bg-emerald-400/20 text-emerald-100 border-emerald-400/70',
+      flash: 'bg-emerald-400/25',
+    },
+    cyan: {
+      bar: 'bg-cyan-950/50 border-cyan-500/45 text-cyan-200',
+      pill: 'bg-cyan-400/20 text-cyan-100 border-cyan-400/70',
+      flash: 'bg-cyan-400/25',
+    },
+  };
+
+  const renderEventIcon = (icon: ActiveRunEventReadout['icon']) => {
+    if (icon === 'power') return <PowerIcon className="w-3.5 h-3.5 shrink-0" />;
+    if (icon === 'credit') return <CreditIcon className="w-3.5 h-3.5 shrink-0" />;
+    return <ChevronsRight className="w-3.5 h-3.5 shrink-0" />;
+  };
+
+  const activeEventStrip = activeEvent ? (() => {
+    const tone = eventToneStyles[activeEvent.tone];
+    const canInspect = Boolean(activeEvent.card && onInspectCard);
+    const content = (
+      <>
+        {eventPulseSeq > 0 && (
+          <span
+            key={`flash-${eventPulseSeq}`}
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 ${tone.flash} fx-run-event-flash`}
+          />
+        )}
+        <span className="relative inline-flex items-center gap-1.5 min-w-0 font-bold truncate">
+          {renderEventIcon(activeEvent.icon)}
+          <span className="truncate">{activeEvent.title}</span>
+        </span>
+        <span
+          key={eventPulseSeq > 0 ? `val-${eventPulseSeq}` : 'val-0'}
+          data-testid="run-event-readout"
+          className={`relative text-[11px] sm:text-xs px-1.5 py-0.5 rounded-[2px] border font-bold shrink-0 tabular-nums ${tone.pill} ${
+            eventPulseSeq > 0 ? 'fx-run-event-pop' : ''
+          }`}
+        >
+          {activeEvent.readout}
+        </span>
+      </>
+    );
+    const baseClass = `relative w-full overflow-hidden text-left font-mono text-[11px] sm:text-xs flex items-center justify-between gap-2 shrink-0 ${tone.bar} ${
+      docked
+        ? 'px-3 py-1.5 border-b'
+        : 'px-3 py-1.5 rounded-[2px] border mt-2'
+    } ${canInspect ? 'cursor-pointer hover:brightness-110 transition-all' : ''}`;
+
+    return canInspect ? (
+      <button
+        type="button"
+        data-testid="run-event-strip"
+        title={activeEvent.tooltip}
+        onClick={() => activeEvent.card && onInspectCard?.(activeEvent.card)}
+        className={baseClass}
       >
-        PHASE: <Keyword id={PHASE_KEYWORD[activeRun.phase] ?? 'run'}>{phaseLabel}</Keyword>
-      </span>
-    </div>
+        {content}
+      </button>
+    ) : (
+      <div data-testid="run-event-strip" title={activeEvent.tooltip} className={baseClass}>
+        {content}
+      </div>
+    );
+  })() : null;
+
+  const inlinePhase = (
+    <span
+      data-testid="run-phase-inline"
+      className={`text-[11px] sm:text-xs truncate ${
+        isCorpTheme ? 'font-corp font-medium text-rose-200/90' : 'font-mono font-semibold text-pink-300'
+      }`}
+    >
+      <Keyword id={PHASE_KEYWORD[activeRun.phase] ?? 'run'}>{phaseLabel}</Keyword>
+    </span>
   );
 
   const btnPad = docked ? 'px-3 py-1.5' : 'px-4 sm:px-5 py-2';
@@ -437,58 +536,70 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
         } ${className}`}
       >
         {embeddedInSheet ? (
-          hasPoolBadges && (
+          <>
+            {hasPoolBadges && (
+              <div
+                className={`px-2.5 py-1.5 border-b shrink-0 flex items-center gap-1.5 flex-wrap ${
+                  isCorpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#0c121d]'
+                }`}
+              >
+                {creditPoolBadges}
+              </div>
+            )}
+            {activeEventStrip}
+          </>
+        ) : (
+          <>
             <div
-              className={`px-2.5 py-1.5 border-b shrink-0 flex items-center gap-1.5 flex-wrap ${
+              className={`px-3 py-2 border-b shrink-0 space-y-1.5 ${
                 isCorpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#0c121d]'
               }`}
             >
-              {creditPoolBadges}
-            </div>
-          )
-        ) : (
-          <div
-            className={`px-3 py-2 border-b shrink-0 space-y-1.5 ${
-              isCorpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#0c121d]'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="relative flex h-3 w-3 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-cyber-neonPink"></span>
-                </span>
-                <h3
-                  className={`text-xs truncate ${
-                    isCorpTheme
-                      ? 'font-corp font-semibold text-rose-300'
-                      : 'font-cyber font-bold text-cyber-neonPink tracking-wider'
-                  }`}
-                >
-                  {isCorpTheme
-                    ? `Run · ${runDestinationLabel(state)}`
-                    : `RUN // ${runDestinationLabel(state).toUpperCase()}`}
-                </h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyber-neonPink"></span>
+                  </span>
+                  <h3
+                    className={`text-xs shrink-0 ${
+                      isCorpTheme
+                        ? 'font-corp font-semibold text-rose-300'
+                        : 'font-cyber font-bold text-cyber-neonPink tracking-wider'
+                    }`}
+                  >
+                    {isCorpTheme
+                      ? `Run · ${runDestinationLabel(state)}`
+                      : `RUN // ${runDestinationLabel(state).toUpperCase()}`}
+                  </h3>
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">·</span>
+                  {inlinePhase}
+                </div>
+                {onToggleDock && (
+                  <button
+                    type="button"
+                    onClick={onToggleDock}
+                    data-testid="run-overlay-popout"
+                    title="Pop out into floating window"
+                    aria-label="Pop out run panel"
+                    className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] text-slate-300 hover:text-white border ${
+                      isCorpTheme
+                        ? 'rounded-[6px] font-corp font-medium bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20'
+                        : 'rounded-[2px] font-mono bg-slate-900 hover:bg-slate-800 border-slate-700'
+                    }`}
+                  >
+                    <ExternalLink className="w-3 h-3" /> Pop out
+                  </button>
+                )}
               </div>
-              {onToggleDock && (
-                <button
-                  type="button"
-                  onClick={onToggleDock}
-                  data-testid="run-overlay-popout"
-                  title="Pop out into floating window"
-                  aria-label="Pop out run panel"
-                  className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] text-slate-300 hover:text-white border ${
-                    isCorpTheme
-                      ? 'rounded-[6px] font-corp font-medium bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20'
-                      : 'rounded-[2px] font-mono bg-slate-900 hover:bg-slate-800 border-slate-700'
-                  }`}
-                >
-                  <ExternalLink className="w-3 h-3" /> Pop out
-                </button>
+              {hasPoolBadges && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {creditPoolBadges}
+                </div>
               )}
             </div>
-            {statusBadges}
-          </div>
+            {activeEventStrip}
+          </>
         )}
 
         {compactDockedEncounter ? (
@@ -591,14 +702,21 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 sm:h-3.5 sm:w-3.5 bg-cyber-neonPink"></span>
             </span>
-            <h3 className="font-cyber font-bold text-cyber-neonPink text-xs sm:text-sm tracking-wider truncate">
+            <h3 className="font-cyber font-bold text-cyber-neonPink text-xs sm:text-sm tracking-wider shrink-0">
               RUN IN PROGRESS // {runDestinationLabel(state).toUpperCase()}
             </h3>
+            <span aria-hidden="true" className="text-slate-600 shrink-0">·</span>
+            {inlinePhase}
           </div>
-          {statusBadges}
+          {hasPoolBadges && (
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+              {creditPoolBadges}
+            </div>
+          )}
         </div>
       }
     >
+      {activeEventStrip}
       {runTips}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-5 my-2">
         {currentIce ? (

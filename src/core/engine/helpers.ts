@@ -147,6 +147,22 @@ export function findCardAnywhere(state: GameState, instanceId: string): CardInst
 }
 
 /**
+ * Whether two of these cards share a name, which a choice of cards "with different names" may not do (rules 2.1.5).
+ * Checked by the engine, the legal-answer list and the prompt panel, so a prompt with `differentNames` is held to it in one place.
+ */
+export function namesRepeat(state: GameState, instanceIds: string[]): boolean {
+  const seen = new Set<string>();
+  for (const id of instanceIds) {
+    const card = findCardAnywhere(state, id);
+    if (!card) continue;
+    const name = cardDef(card).title;
+    if (seen.has(name)) return true;
+    seen.add(name);
+  }
+  return false;
+}
+
+/**
  * Draws up to `count` cards. A Corp draw from an empty R&D loses the game;
  * the Runner simply draws as many as the Stack holds.
  */

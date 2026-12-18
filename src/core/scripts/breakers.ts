@@ -1,12 +1,12 @@
 import { GameState } from '../types/state';
 import { madeSuccessfulRunThisTurn } from '../engine/helpers';
-import { cardDef } from '../cards';
+import { hasKeyword } from '../cards';
 import { BreakerScript, CardScript } from './types';
 
 /** Icebreakers from System Gateway. */
 
 function icebreakerCount(state: GameState): number {
-  return state.runner.rig.programs.filter(c => /icebreaker/i.test(cardDef(c).keywords ?? '')).length;
+  return state.runner.rig.programs.filter(c => hasKeyword(c, 'icebreaker')).length;
 }
 
 const breaker = (script: BreakerScript, extra: Partial<CardScript> = {}): CardScript => ({ breaker: script, ...extra });

@@ -96,7 +96,6 @@ row,entry,file,line,text,name
 253,lockdown,src/ai/effectValues.ts,135,0.9,LOCKDOWN
 254,blockedPass,src/ai/effectValues.ts,137,0.1,BLOCKED_PASS
 255,tankedPass,src/ai/effectValues.ts,139,0.85,TANKED_PASS
-256,tankShare,src/ai/effectValues.ts,151,0.5,
 259,unknownIceRichAt,src/ai/effectValues.ts,200,3,
 261,stealRun,src/ai/effectValues.ts,224,0.45,STEAL.run
 266,flatlineLands,src/ai/effectValues.ts,475,0.5,FLATLINE_LANDS

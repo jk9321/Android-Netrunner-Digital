@@ -9,7 +9,7 @@ import { addCounters, corpTrashFromHQ, counters, drawForEffect, gainFromCard, in
 import { CardScript, EffectContext, Subroutine } from '../../types';
 import { corpInstallOptions, answerUnlessPays, installCorpChoice, unlessPaysQuestion } from '../../effects';
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, CardsQuestion, InstallData, prompts } from '../../steps';
-import { archivesCards, ids, isCentral, isSelf, keywords, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
+import { archivesCards, ids, isCentral, isSelf, hasKeyword, runOnServerOf, serverOf, takeFromCorpZone, title, type } from './helpers';
 import { RunFlag, runFlagOf, setRunFlag } from '../../../engine/flags';
 import { pushRemovedFromGame, signalReveal } from '../../../engine/signals';
 import { endTheRunSub } from '../../cardHelpers';
@@ -464,7 +464,7 @@ export const flywheel: CardScript = {
 // R&D for up to 1 barrier and up to 1 sentry and reveal them. Add those cards to HQ.
 // Subroutines: The Runner loses 2 credits. End the run. End the run.
 const iceOfType = (state: GameState, subtype: string) =>
-  state.corp.rd.filter(c => type(c) === 'ice' && new RegExp(`\\b${subtype}\\b`, 'i').test(keywords(c)));
+  state.corp.rd.filter(c => type(c) === 'ice' && hasKeyword(c, subtype));
 
 /**
  * Tocsin's search: each ice found is set aside (rules 8.7.2, 4.8.4) until the search is done, then R&D is shuffled

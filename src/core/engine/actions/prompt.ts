@@ -5,7 +5,7 @@ import { SideCode } from '../../types/card';
 import { cardDef } from '../../cards';
 import { shuffleRD } from '../rdKnowledge';
 import { addLog } from '../log';
-import { findCardAnywhere, illegal, locateCorpCard, noteTrashedFromHand, offeredCandidates, removeCard, noteArchived } from '../helpers';
+import { findCardAnywhere, illegal, locateCorpCard, namesRepeat, noteTrashedFromHand, offeredCandidates, removeCard, noteArchived } from '../helpers';
 import { getCardScript } from '../../scripts';
 import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
@@ -121,6 +121,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
       if (ids.length < prompt.min || ids.length > prompt.max) {
         illegal(prompt.min === prompt.max ? `Choose exactly ${prompt.min} card(s)` : `Choose ${prompt.min}-${prompt.max} card(s)`);
       }
+      if (prompt.differentNames && namesRepeat(state, ids)) illegal('Choose cards with different names');
       if (prompt.source.step === STEAL_PROGRAMS_STEP) {
         const data = prompt.source.data ?? {};
         resolveStealPrograms(state, prompt.source.instanceId, ids, {

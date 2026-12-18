@@ -1,7 +1,7 @@
 import { CardInstance } from '../types/card';
 import { GameState } from '../types/state';
 import type { ChoiceOption } from '../types/prompts';
-import { cardDef } from '../cards';
+import { cardDef, hasKeyword } from '../cards';
 import { getCardScript } from '../scripts';
 import { BreakerScript, IceScript, IceSubtype, Subroutine } from '../scripts/types';
 import { addLog } from './log';
@@ -24,7 +24,6 @@ export function breakerScript(card: CardInstance): BreakerScript | undefined {
 
 /** The ice's subtypes, including ones granted by programs hosted on it (Chromatophores) when `state` is given. */
 export function iceSubtypes(ice: CardInstance, state?: GameState): IceSubtype[] {
-  const keywords = (cardDef(ice).keywords ?? '').toLowerCase();
   const granted: string[] = state
     ? state.runner.rig.programs.filter(p => p.hostedOnId === ice.instanceId).flatMap(p => getCardScript(p.cardCode)?.grantsIceSubtypes ?? [])
     : [];
@@ -33,7 +32,7 @@ export function iceSubtypes(ice: CardInstance, state?: GameState): IceSubtype[] 
   // Subtypes it gained for the encounter in progress (Pelangi)
   const encounter = state?.activeRun?.encounter;
   if (encounter?.iceId === ice.instanceId) granted.push(...encounterGainedSubtypes(encounter));
-  return (['barrier', 'code gate', 'sentry'] as const).filter(t => keywords.includes(t) || granted.includes(t));
+  return (['barrier', 'code gate', 'sentry'] as const).filter(t => hasKeyword(ice, t) || granted.includes(t));
 }
 
 /** The cost of one use of a breaker's strength ability (Sang Kancil's depends on the run). */
@@ -56,7 +55,7 @@ export function breakUseCost(state: GameState, breaker: CardInstance, subCount: 
 }
 
 function isFracter(card: CardInstance): boolean {
-  return /fracter/i.test(cardDef(card).keywords ?? '');
+  return hasKeyword(card, 'fracter');
 }
 
 /**
@@ -131,11 +130,11 @@ export function breakableTogether(state: GameState, ice: CardInstance, breaker: 
 }
 
 export function isBioroid(ice: CardInstance): boolean {
-  return /bioroid/i.test(cardDef(ice).keywords ?? '');
+  return hasKeyword(ice, 'bioroid');
 }
 
 export function isIcebreaker(card: CardInstance): boolean {
-  return /icebreaker/i.test(cardDef(card).keywords ?? '');
+  return hasKeyword(card, 'icebreaker');
 }
 
 export function installedIcebreakers(state: GameState): CardInstance[] {

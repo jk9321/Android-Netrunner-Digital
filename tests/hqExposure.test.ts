@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
-import { agendaWorth, corpBoardValue, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
+import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
 import { centralAccess } from '../src/ai/threatModel';
 import { PACE, runSuccess } from '../src/ai/effectValues';
 import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost } from '../src/ai/valueModel';
-import { plan, valueSet, withPricing } from '../src/ai/pricing';
+import { asSide, valueSet, withPricing } from '../src/ai/pricing';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { CARDS } from '../src/ai/cards';
 import { installIceForTest, newGame } from './helpers';
 
 /**
- * HQ exposure (plan.hqExposure): an agenda held in HQ is at risk on the Runner's next turn, each HQ access a random card
+ * HQ exposure: an agenda held in HQ is at risk on the Runner's next turn, each HQ access a random card
  * (rules 7.3.4a, 7.3.5a), as installed agendas (agendaWorth) and Archives agendas (rule 7.3.2) already are.
  */
 
@@ -38,7 +38,6 @@ function board(opts: { iced?: boolean; agendas?: boolean; clicks?: number } = {}
   return s;
 }
 
-const off = <T>(f: () => T): T => withPricing({ plan: { ...plan(), hqExposure: false } }, f);
 const expected = (s: GameState, held: number) => PACE.runs * PACE.hqShare * centralAccess(s, 'swing').hqNow * runSuccess(s, 'hq') * held;
 
 describe('agendas held in HQ are priced at risk (Corp view)', () => {
@@ -49,8 +48,6 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     expect(term).toBeGreaterThan(1);
     expect(term).toBeCloseTo(expected(agendas, 1), 6);
     expect(hqAgendasExposure(assets, 'corp')).toBe(0);
-    // on beta (switch off) the two boards scored the same; now the agendas cost the term
-    expect(off(() => corpBoardValue(agendas, 'corp')) - corpBoardValue(agendas, 'corp')).toBeCloseTo(term, 6);
   });
 
   it('behind ice the Runner cannot get through, about nothing', () => {
@@ -113,8 +110,8 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     });
   });
 
-  it('switch off: no term', () => {
-    expect(off(() => hqAgendasExposure(board(), 'corp'))).toBe(0);
+  it('in the Runner\'s frame (the frozen Runner\'s read of a Corp board): no term', () => {
+    expect(asSide('runner', () => hqAgendasExposure(board(), 'corp'))).toBe(0);
   });
 });
 

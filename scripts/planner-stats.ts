@@ -41,5 +41,5 @@ for (let g = 0; g < games; g++) {
   if (s.winner === 'corp') corpWins++;
 }
 // The planner's own builders and their added/addedWins counts went with the ranking (Step 4 Stage C7): the order's two slots
-const stats = { decisions: diag.planner.decisions, agendaSlot: diag.planner.agendaSlot, agendaSlotWins: diag.planner.agendaSlotWins, buildSlot: diag.planner.buildSlot, buildSlotWins: diag.planner.buildSlotWins };
+const stats = { decisions: diag.planner.decisions, agendaSlot: diag.planner.agendaSlot, agendaSlotWins: diag.planner.agendaSlotWins, moneySlot: diag.planner.moneySlot, moneySlotWins: diag.planner.moneySlotWins };
 console.log(JSON.stringify({ games, corpWins, ...stats, corpMs: +(time.corp.ms / time.corp.n).toFixed(1), corpMax: time.corp.max, runnerMs: +(time.runner.ms / time.runner.n).toFixed(1), runnerMax: time.runner.max }));

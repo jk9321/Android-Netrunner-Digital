@@ -79,6 +79,7 @@ const PRICING_DECLARATIONS: Record<string, string> = {
   'function asSide': 'a side scope (a frame through withPricing)',
   'function leafHandByCard': 'reads the pointer',
   'const actingSide': 'reads the pointer',
+  'const runnerFrame': 'reads the pointer',
   'interface FrameKeys': 'a type',
   'const keysOf': "a cache of each frame's keys, keyed by the frame object (frames are immutable)",
   'function frameKeys': 'the key method',
@@ -535,7 +536,6 @@ describe('AI code health (audit guards)', () => {
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'index.ts': 'createAgent: the Normal Runner',
-      'search.ts': "the Hard Runner's base and the search playouts' Runners (heuristicFor); the Hard Corp's and Runner's rankMainActions",
       'runnerReply.ts': "the reply's Runner and the oracle playout's Runner",
       'corpAI.ts': "the Corp agent's own rankMainActions (not the Runner's)",
     };
@@ -567,7 +567,7 @@ describe('AI code health (audit guards)', () => {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
-      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth') },
+      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
@@ -592,10 +592,9 @@ describe('AI code health (audit guards)', () => {
         'runs.ts#iceCost': 'its total',
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked)",
+        'runs.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
       iceCost: {
-        'corp/cardRules.ts#iceAdvanceValue': CORP,
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
@@ -603,7 +602,6 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
         'rezModel.ts#throughIce': "the Corp's rez model",
-        'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row, the Corp side's 11.2 answer 4)",
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
         'runs.ts#runBypasses': "bypassesAhead's, read by rezModel.ts runBypassed (the Corp's, U7) and by iceCreditsAhead (accessCredits' purse, R-157)",
         'runs.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
@@ -613,8 +611,6 @@ describe('AI code health (audit guards)', () => {
         'rezModel.ts#atRezzed': "the Corp's rez model",
         'rezModel.ts#modelRezParts': "the Corp's rez model",
         'rezModel.ts#throughIce': "the Corp's rez model",
-        'effectValues.ts#canTank': "runSuccess's pass odds (the debt row)",
-        'effectValues.ts#passOdds': "runSuccess's pass odds (the debt row)",
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
@@ -648,7 +644,7 @@ describe('AI code health (audit guards)', () => {
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
-    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'base', 'prompt', 'counted', 'noteCounted', 'rank', 'lookahead', 'offTurnRank', 'note']);
+    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'note']);
     const UNREAD: Record<string, string> = {
       view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
     };
@@ -773,7 +769,6 @@ describe('AI code health (audit guards)', () => {
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
       'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
-      'search.ts': 'the Hard Corp agent (corpDecide)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
@@ -800,7 +795,7 @@ describe('AI code health (audit guards)', () => {
   // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
   it('keeps the card rules of corp/cardRules.ts to this list (shrink only)', () => {
     const names = [...aiText('corp/cardRules.ts').matchAll(/^export (?:function|const) (\w+)/gm)].map(m => m[1]).sort();
-    expect(names).toEqual(['iceAdvanceValue']);
+    expect(names).toEqual([]);
   });
 
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {

@@ -53,7 +53,7 @@ describe('saved game', () => {
     // The reloaded game plays on identically to the one that never left memory. 60 steps on (150 before untangle U-M):
     // under U-M's Corp this seed no longer ends on turn 6 (beta 502c98d: the Runner won 7-1), so 150 steps ran to turn 14
     // on each copy (35 s alone, past 60 s under load); 60 steps still cover two more turns of both sides
-    // F279 (plan.iceOffers): this seed's game no longer ends on turn 5 (the Corp ices its remote and the game runs past
+    // F279 (ice offers, part of the gameplan order now): this seed's game no longer ends on turn 5 (the Corp ices its remote and the game runs past
     // turn 9), so 60 steps of real decisions ran 79 s alone; 30 steps still cover a turn of each side
     const a = playAIGame(mid, 30).state;
     const b = playAIGame(loaded.state, 30).state;
@@ -89,7 +89,7 @@ describe('saved game', () => {
   it('resumes a game saved on Hard as Normal (Hard is switched off)', () => {
     fakeStorage();
     const start = createInitialGameState(deckGameSetup(config.seed, corpDeck, runnerDeck));
-    saveGame({ config: { ...config, difficulty: 'hard' }, state: start, table });
+    saveGame({ config: { ...config, difficulty: 'hard' as unknown as GameConfig['difficulty'] }, state: start, table });
     expect(loadSavedGame()!.config.difficulty).toBe('normal');
   });
 

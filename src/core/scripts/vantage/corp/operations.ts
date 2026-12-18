@@ -24,7 +24,7 @@ import { corpInstallCost } from '../../../engine/actions/install';
 import { CardScript } from '../../types';
 import { advanceableInstalled, corpInstallOptions, installCorpChoice } from '../../effects';
 import { ArrangeData, cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
-import { archivesCards, ids, keywords, title, type } from './helpers';
+import { archivesCards, ids, hasKeyword, title, type } from './helpers';
 
 // Caveat Emptor (Transaction): Resolve 1 of the following: Gain 6 credits. The Runner gets -1
 // allotted click for their next turn. / Gain 10 credits. The Runner gets +1 allotted click for their next turn.
@@ -276,7 +276,7 @@ const reanimationFlow = prompts({
     state.corp.credits -= total;
     addLog(state, 'corp', `Corp installed and rezzed ${title(ice)} for ${total} [credit] (Reanimation Protocol).`, undefined, 'rez');
     rezForFree(state, ice);
-    if (!/\bliability\b/i.test(keywords(ice))) takeBadPublicity(state, 1);
+    if (!hasKeyword(ice, 'liability')) takeBadPublicity(state, 1);
   }),
 });
 
