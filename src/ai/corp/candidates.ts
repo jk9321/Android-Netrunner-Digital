@@ -635,7 +635,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     const build = root && !remote().scoring;
     // With an agenda waiting, the new scoring remote's ice ranks by what it protects (iceProtects): a bare server's entries
     // are one a Runner click (nextTurnClicks)
-    const protects = build && hold && waiting(state) ? (hold.holds ? carried(state) : 0) : null;
+    const protects = build && hold && waiting(state) ? carried(state) * gapClosed({ holds: false, margin: -hold.budget }, hold) : null;
     add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, 0, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
@@ -662,7 +662,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // protect ties (none takes an entry away), the bare centrals rank by their stake first, as with no agenda waiting
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (bareCentral || ((to === 'hq' || to === 'rd' || archives) && agendaWaits && count.improves)) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
-  else if (to === remote().short) file('scoringRemote', agendaWaits ? (now.holds && !was.holds ? [-carried(state), 0, cost, id] : [0, 0, cost, id]) : [-gain, cost, id]);
+  else if (to === remote().short) file('scoringRemote', agendaWaits ? [-carried(state) * gapClosed(was, now), 0, cost, id] : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
   // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections
   else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0 && trashOpen(state, to, was) && !trashOpen(state, to, now)) file('scoringRemote', [-rootAssetKeep(root, state), 0, cost, id]);
@@ -696,6 +696,13 @@ function centralFall(state: GameState, server: string, was: { holds: boolean; en
   const cap = server === 'hq' ? state.corp.hq.filter(c => typeOf(c) === 'agenda').reduce((k, c) => k + stealPrice(state, cardDef(c).agenda_points ?? 0), 0) : loss;
   const take = (h: { holds: boolean; entries: number }) => (h.holds ? 0 : Math.min(cap, h.entries * loss));
   return Math.max(0, take(was) - take(now));
+}
+
+/** v5 scratch: the share of the hold gap (the hold count's margin below 0) an ice closes; 1 where it comes to hold. */
+function gapClosed(was: { holds: boolean; margin: number }, now: { holds: boolean; margin: number }): number {
+  if (was.holds) return 0;
+  if (now.holds) return 1;
+  return was.margin < 0 && Number.isFinite(now.margin) ? Math.max(0, Math.min(1, (now.margin - was.margin) / -was.margin)) : 0;
 }
 
 /** What one breach of the scoring remote takes once an HQ agenda is in it: the costliest HQ agenda's steal (pools.ts stealPrice). */
