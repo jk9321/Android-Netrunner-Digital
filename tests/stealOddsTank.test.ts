@@ -9,7 +9,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../src/core';
+import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
+import { deckGameSetup } from '../src/data/decks';
 import '../src/ai';
 import { stealOdds } from '../src/ai/effectValues';
 import { inDecision } from '../src/ai/handValues';
@@ -35,5 +36,37 @@ describe('steal odds: ice the Runner walks through is no wall', () => {
   // laterTurns) a tag is 3.25 and Funhouse 6.5
   it('seed 1423 T3: Orbital Superiority behind an unrezzed Funhouse (Runner 6 credits; stolen that turn)', () => {
     expect(odds(board('funhouse'), 'remote-1')).toBeGreaterThan(0.2);
+  });
+
+  // The run gate is the Runner's call on what it can see (passOdds `view`; R-D's ruling in
+  // netrunner-ai/fixes/corp-gameplan-1217/rd-coread-steal-odds.md): the ice as the Runner sees it and the steal at its own
+  // chance the facedown card is an agenda (runs.ts remoteAgendaOdds, 0.27 here), while the pass rate keeps the true ice.
+  // report-107 move 12 (tests/f279IceOffers T2 #12): Send a Message goes on remote-1 behind Attini (three "1 net damage
+  // unless the Runner pays 2", no end-the-run), Runner 1 credit and a 3-card grip, Corp 9 credits
+  const attini = (rezzed: boolean): GameState => {
+    const r = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-107.json', import.meta.url), 'utf8'));
+    let s = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+    if (r.startStops) s = { ...s, stops: r.startStops };
+    for (let i = 0; i < 12; i++) s = executeAction(s, r.moves[i]);
+    s = structuredClone(executeAction(s, { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: 'inst-21', targetServerId: 'remote-1' } as GameAction));
+    if (rezzed) for (const ice of s.corp.servers['remote-1'].ice) Object.assign(ice, { isRezzed: true, runnerKnows: true });
+    return s;
+  };
+
+  it('report-107 T2: unrezzed Attini is an unknown ice the Runner prices at 1.5 credits, so the gate is open', () => {
+    expect(odds(attini(false), 'remote-1')).toBeGreaterThan(0.2);
+  });
+
+  it('report-107 T2: rezzed, Attini empties the 3-card grip (cost 20.8) for a 27% agenda chance (8.9): the gate is closed', () => {
+    expect(odds(attini(true), 'remote-1')).toBeLessThan(0.1);
+  });
+
+  // With Attini rezzed nothing but the gate reads the root (unrezzed, the Corp's own rez budget does: it would not rez
+  // Attini for an asset, the true pass rate, which the Corp knows)
+  it('the gate reads no hidden card: Send a Message swapped for an asset (Nico Campaign) behind rezzed Attini, the odds unchanged', () => {
+    const s = attini(true);
+    const swapped = structuredClone(s);
+    swapped.corp.servers['remote-1'].root[0].cardCode = '30037';
+    expect(odds(swapped, 'remote-1')).toBe(odds(s, 'remote-1'));
   });
 });

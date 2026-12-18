@@ -563,7 +563,7 @@ describe('AI code health (audit guards)', () => {
         'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
-      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)" },
+      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
@@ -589,6 +589,7 @@ describe('AI code health (audit guards)', () => {
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
         'runner/walkWorth.ts#outsidePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked)",
+        'effectValues.ts#seenWayIn': "stealOdds' run gate: an unrezzed ice at the Runner's own unknown-ice price (R-D ruling, rd-coread-steal-odds 12-18)",
       },
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,

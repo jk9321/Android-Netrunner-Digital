@@ -12,7 +12,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, spendCost, unseenStealWorth } from './runs';
+import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, icePrice, isTrap, remoteAgendaOdds, runPrices, serverDeny, spendCost, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -195,8 +195,11 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
  * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
  * passes at the measured unknown-ice rates.
+ * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
+ * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unrezzed
+ * ice at its own unknown-ice icePrice) against the steal worth at its own chance the root holds an agenda (`worth`).
  */
-function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0): number {
+function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0, view?: { ice: CardInstance[]; worth: number }): number {
   let credits = state.runner.credits + income;
   const prices = runPrices(state, ices.filter(ice => ice.isRezzed));
   let pass = 1;
@@ -219,8 +222,49 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
     lost += price.value;
     pass *= price.credits === 0 && price.value > 0 ? P(K.tankedPass) : ICE_PASS.passed;
   }
-  if (!stopped && (spent > 0 || lost > 0) && spendCost(state, spent) + lost >= unseenStealWorth(state, deny, agendaOdds(state).points)) pass *= P(K.blockedPass);
+  if (stopped) return pass;
+  const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
+  const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
+  if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(state, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
   return pass;
+}
+
+/**
+ * The way into a server as the Runner sees its ice (passOdds' run gate): rezzed ice by runPrices (its own way past, the
+ * tanks together within the grip), unrezzed ice at its own unknown-ice price (icePrice); null where it sees no way past or
+ * can't pay the known part from `credits`.
+ */
+function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
+  const prices = runPrices(state, ice.filter(i => i.isRezzed));
+  if (!prices) return null;
+  let spent = 0;
+  let known = 0;
+  let lost = 0;
+  for (const i of ice) {
+    const price = i.isRezzed ? prices.get(i.instanceId) : icePrice(state, i);
+    if (!price || price.credits >= BLOCK || price.value >= BLOCK) return null;
+    spent += price.credits;
+    if (i.isRezzed) known += price.credits;
+    lost += price.value;
+  }
+  return known > credits ? null : { spent, lost };
+}
+
+/**
+ * A remote's steal as the Runner prices the cards it can't see (serverWorth's root loop: runs.ts remoteAgendaOdds, the
+ * Runner's own chance a facedown card is an agenda, the deny share by its counters), summed over the root; a card the
+ * Runner sees is priced as it is (an agenda at the remote share); an empty root as one fresh facedown card. The trap and
+ * trash parts of an access are left out: the gate weighs the steal.
+ */
+function runnerSeenSteal(state: GameState, server: ServerState, deny: number): number {
+  const points = agendaOdds(state).points;
+  // An empty root: the card the Corp would install there, fresh and facedown (the pool's share, as the Runner reads a new card)
+  const root = server.root.length ? server.root : [{ instanceId: '', cardCode: '', advancementCounters: 0 } as unknown as CardInstance];
+  return root.reduce((n, card) => {
+    if (openInstalled(card)) return n + (cardDef(card).type_code === 'agenda' ? unseenStealWorth(state, deny, points) : 0);
+    const share = card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral);
+    return n + remoteAgendaOdds(state, server, card) * unseenStealWorth(state, share, points);
+  }, 0);
 }
 
 /**
@@ -244,7 +288,9 @@ export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun
     return withPricing({ pricingIce: true }, () => {
       // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
       if (server.isRemote && server.ice.length === 0) return 1;
-      return run * passOdds(state, ice, serverDeny(state, serverId), coming);
+      const deny = serverDeny(state, serverId);
+      const view = server.isRemote ? { ice: server.ice, worth: runnerSeenSteal(state, server, deny) } : undefined;
+      return run * passOdds(state, ice, deny, coming, view);
     });
   });
 }

@@ -82,13 +82,14 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
     expect(order.map(c => (c.action as Install).targetServerId)).toEqual(expect.arrayContaining(['hq', 'rd']));
   });
 
-  // OPEN REGRESSION, kept failing (Corp coordinator ruling): since the Corp's steal odds read the Runner's own way past
-  // (effectValues.ts passOdds on runs.ts runPrices), remote-1's Attini (no end-the-run subroutine: three "1 net damage
-  // unless the Runner pays 2") is no wall to a Runner it can't flatline, so Send a Message there reads 0.383 stolen next
-  // turn (was 0.045, Attini read as blocking) and the look-ahead draws instead (install 0.39 -> -5.78, draw -8.23 ->
-  // -5.09). Trace: scripts/gameplan/pick-trace.ts
-  it.fails('T2 #12: the Normal Corp still builds its first scoring remote (Send a Message on remote-1)', () => {
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12))) as Install;
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-21', targetServerId: 'remote-1' });
+  // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices) and its run
+  // gate the Runner's view (an unknown ice at its own price, the facedown card at its agenda read): Send a Message on
+  // remote-1 behind the unrezzed Attini (no end-the-run) reads 0.383 stolen next turn (the Runner prices the unknown ice at
+  // 1.5 credits against a 27% agenda read; was 0.045 while Attini read as a wall), so the Corp draws (look-ahead: draw
+  // -5.05, install -5.76) and keeps building money. Recorded as found (Corp coordinator ruling): the Normal Runner did not
+  // run it in the played-out turns either (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
+  it('T2 #12: the Normal Corp draws rather than put Send a Message behind the unrezzed Attini', () => {
+    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12)));
+    expect(pick).toMatchObject({ type: 'DRAW_CARD' });
   }, 240_000);
 });

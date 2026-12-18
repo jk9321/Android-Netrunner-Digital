@@ -176,6 +176,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // reports, median 0.23%); report-52 board 36 64.1 -> 53.3: R&D's N-Pot, priced free on the Corp's turn, costs its 3-credit
   // break on the Runner's (Funhouse 3 + N-Pot 3 over the Runner's 5), runSuccess(rd) 0.90 -> 0.10 (Conduit, Unity, Botulus,
   // Rising Tide read it)
+  // stealOdds' run gate on the Runner's view (passOdds `view`; the rig's agenda worths read it): 9 of 2,204 boards move
+  // (report-112 only, all up, at most 1.0%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
