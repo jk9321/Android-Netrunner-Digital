@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, sameNameUniques, getCardScript, getLegalActions } from '../../core';
-import { allInstalledCards, counters } from '../../core/engine/cardEffects';
+import { allInstalledCards, counters, trashCost } from '../../core/engine/cardEffects';
 import { evaluate, handValue, hqRunBreach, hqTrashCardsLoss, rootAssetKeep } from '../evaluate';
 import { resourceTrashHqCost } from '../../core/engine/actions/basic';
 import { plan } from '../pricing';
@@ -11,9 +11,9 @@ import { GameplanGoal, Placement, corpAssetRoots, countedPlace, coverOf, gamepla
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
-import { allottedClicks } from '../nextTurnMoney';
+import { allottedClicks, nextTurnClicks } from '../nextTurnMoney';
 import { stealWins } from '../valueModel';
-import { stake } from './pools';
+import { stake, stealPrice } from './pools';
 
 
 /**
@@ -27,16 +27,19 @@ import { stake } from './pools';
  *
  *   gone          [1] a play gone if not made now (a resource trash while the Runner is tagged, rule 5.2.6)
  *   score         [1] a score (it costs no click, rule 7.1.1)
- *   bareCentral   [4] ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on Archives while Archives
- *                 is worth ice (archivesWantsIce), the larger stake first: Jeff's central-first rule as a section; and
- *                 ice that changes the hold count of HQ or R&D while one run there takes the points that win the Runner
- *                 the game (stealWins)
+ *   bareCentral   [4] with no agenda in HQ: ice on HQ or R&D with no ice that can stop a Runner (coverOf 0), or on
+ *                 Archives while Archives is worth ice (archivesWantsIce), the larger stake first; always: ice that
+ *                 changes the hold count of HQ or R&D while one run there takes the points that win the Runner the game
+ *                 (stealWins)
  *   agenda        [3] an agenda installed or advanced where it is safe: its server holds, or (an install) the Runner's
  *                 chance to steal it there (stealOdds) is below an HQ agenda's chance to be taken on the Runner's next turn,
  *                 from HQ or after the hand-size discard from Archives (hqAgendaRisk), so the agenda leaves HQ before
  *                 more ice goes on the scoring remote (brief rev 7)
  *   scoringRemote [2] ice on the scoring remote while it does not hold (scoringShort), whatever the count says this
- *                 turn; with no scoring remote, ice into a new remote with an agenda or asset in HQ to go behind it
+ *                 turn; with no scoring remote, ice into a new remote with an agenda or asset in HQ to go behind it.
+ *                 While an agenda waits in HQ this is one rank for ice by what it protects (iceProtects: ice follows the
+ *                 stake, Jeff 12-18): the bare centrals, the scoring remote (or the new one) and a bare asset remote whose
+ *                 first ice takes away the Runner's paid trash (trashOpen)
  *   assetIce      [5] once the scoring remote holds: ice that makes a remote holding an asset come to hold, the
  *                 asset's keep first (rootAssetKeep)
  *   play          [6] every other play, by the model's play value; an asset into the scoring remote's root while an
@@ -630,7 +633,10 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     const root = state.corp.hq.some(c => c.instanceId !== card.instanceId && ['agenda', 'asset'].includes(typeOf(c) ?? ''));
     // A new remote is the scoring remote's section only while there is none
     const build = root && !remote().scoring;
-    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? [-margin, cost, id] : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
+    // With an agenda waiting, the new scoring remote's ice ranks by what it protects (iceProtects): a bare server's entries
+    // are one a Runner click (nextTurnClicks)
+    const protects = build && hold && waiting(state) ? iceProtects(nextTurnClicks(state, 'runner'), hold, false, carried(state)) : null;
+    add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
   const count = iceCount(state, a, card, after);
@@ -648,13 +654,48 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
   // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
   const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
-  if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
+  const bareCentral = (to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0;
+  const agendaWaits = waiting(state);
+  // Ice follows the stake (Jeff 12-18 17:54Z): while an agenda waits in HQ, ice on a bare central, on the short scoring
+  // remote and on a bare asset remote competes in one rank by what it protects (iceProtects: the hold count's fall times
+  // what a breach there takes); the lethal guard and, with no agenda waiting, the bare centrals stay first
+  if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
+  else if (bareCentral) file('scoringRemote', [-iceProtects(was.entries, now, was.holds, loss), cost, id]);
+  else if (to === remote().short) file('scoringRemote', [agendaWaits ? -iceProtects(was.entries, now, was.holds, carried(state)) : -gain, cost, id]);
+  // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
+  // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); later ice falls to the hold sections
+  else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0) file('scoringRemote', [-(trashOpen(state, to, was) && !trashOpen(state, to, now) ? rootAssetKeep(root, state) : 0), cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
   else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);
   // A server that does not hold first, where ice that changes no count this turn can count once the Corp can rez it
   else file('paidIce', [now.holds ? 1 : 0, -loss, -gain, cost, id]);
+}
+
+const waiting = (state: GameState) => state.corp.hq.some(c => typeOf(c) === 'agenda');
+
+/**
+ * What an ice protects (ice follows the stake): the Runner's entries it takes away on its next turn (the hold count,
+ * runnerTurnHold: `wasEntries` before, `now` after; a server that comes to hold counts one more, as holdIce's key) times
+ * what one breach there takes: a central's stake (pools.ts stake), the scoring remote's the costliest HQ agenda it would
+ * carry (carried). The hold count prices the Corp's rez money (corpCreditsOnRunnerTurn), so ice it cannot rez protects
+ * little. Known gap: the turns the agendas wait are not counted (no owner gives them).
+ */
+function iceProtects(wasEntries: number, now: { holds: boolean; entries: number }, wasHolds: boolean, perBreach: number): number {
+  return Math.max(0, wasEntries - now.entries + (now.holds && !wasHolds ? 1 : 0)) * perBreach;
+}
+
+/** What one breach of the scoring remote takes once an HQ agenda is in it: the costliest HQ agenda's steal (pools.ts stealPrice). */
+const carried = (state: GameState): number => Math.max(0, ...state.corp.hq.filter(c => typeOf(c) === 'agenda').map(c => stealPrice(state, cardDef(c).agenda_points ?? 0)));
+
+/**
+ * Whether the Runner gets into `server` on its next turn with the trash cost of its cheapest asset left over (the hold
+ * count `h`: not held, and the budget less the need covers the trash, trashCost). A support remote's ice is worth its
+ * root when it takes that away.
+ */
+function trashOpen(state: GameState, server: string, h: { holds: boolean; budget: number; need: number }): boolean {
+  const costs = (state.corp.servers[server]?.root ?? []).filter(c => typeOf(c) === 'asset').map(c => trashCost(state, c) ?? Infinity);
+  return !h.holds && costs.length > 0 && h.budget - h.need >= Math.min(...costs);
 }
 
 /**

@@ -1,0 +1,121 @@
+/**
+ * Ice follows the stake (src/ai/corp/candidates.ts iceMove, iceProtects, trashOpen; placement.ts goalStep's credit;
+ * fixes/corp-gameplan-1217/ice-follows-stake-plan.md, Jeff 12-18 17:54Z: "light HQ when a remote can take them, heavy HQ
+ * when they're all in hand"; 20:46Z/20:53Z: support remotes need about one ice, a high trash cost less). While an agenda
+ * waits in HQ, ice on a bare central, on the short scoring remote and on a bare asset remote compete in one rank by what
+ * the ice protects: the Runner's entries it takes away on its next turn (the hold count, with the Corp's rez money) times
+ * what one breach there takes. The lethal guard stays first. When the goal waits on rez money, goalStep takes a credit
+ * (Jeff's habit: stop icing, click credits), not over the hand size.
+ * Rules (Comprehensive Rules v26.03): 1.7.2a (7 points win), 4.3.6 (hand size), 5.2.6a (credit), 8.5.11a (install cost
+ * of ice).
+ */
+import { describe, expect, it } from 'vitest';
+import { GameState, cardDef, getLegalActions } from '../src/core';
+import { trashCost } from '../src/core/engine/cardEffects';
+import '../src/ai';
+import { corpCandidates } from '../src/ai/corp/candidates';
+import { inDecision } from '../src/ai/handValues';
+import { installForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
+
+const PALISADE = '30072'; // barrier, rez 3
+const CLEAVER = '30006'; // fracter: breaks Palisade
+const isType = (t: string) => (c: { cardCode: string }) => cardDef(c as never).type_code === t;
+
+/**
+ * A starter Corp at its main phase, Runner with Cleaver: `agendas` agendas, two ice and other cards in HQ (5 cards), the
+ * rest in R&D. `remoteIce`: rezzed ice on remote-1 (the scoring remote), `hqIce`/`rdIce` rezzed ice on the centrals.
+ */
+function board(agendas: number, opts: { remoteIce?: string[]; credits?: number; runnerCredits?: number; hqIce?: string[]; rdIce?: string[] } = {}): GameState {
+  const s = structuredClone(newGame(1));
+  installProgramForTest(s, CLEAVER);
+  for (const code of opts.remoteIce ?? []) installIceForTest(s, code, 'remote-1', true);
+  for (const code of opts.hqIce ?? []) installIceForTest(s, code, 'hq', true);
+  for (const code of opts.rdIce ?? []) installIceForTest(s, code, 'rd', true);
+  const all = [...s.corp.hq, ...s.corp.rd];
+  const ag = all.filter(isType('agenda')).slice(0, agendas);
+  const ice = all.filter(isType('ice')).slice(0, 2);
+  const other = all.filter(c => !ag.includes(c) && !ice.includes(c) && !isType('agenda')(c) && !isType('ice')(c)).slice(0, Math.max(0, 5 - agendas - ice.length));
+  s.corp.hq = [...ag, ...ice, ...other];
+  s.corp.rd = all.filter(c => !s.corp.hq.includes(c));
+  s.corp.credits = opts.credits ?? 8;
+  s.runner.credits = opts.runnerCredits ?? 6;
+  return s;
+}
+
+/** The ice installs the gameplan order offers, in its order. */
+const iceOffers = (s: GameState) =>
+  inDecision(s, 'corp', () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }))
+    .filter(c => c.action.type === 'INSTALL_CARD' && s.corp.hq.some(h => h.instanceId === (c.action as { cardInstanceId?: string }).cardInstanceId && isType('ice')(h)))
+    .map(c => ({ to: (c.action as { asNewRemote?: boolean }).asNewRemote ? 'new' : (c.action as { targetServerId?: string }).targetServerId, section: c.section, keys: c.keys }));
+
+describe('ice follows the stake: one rank while an agenda waits', () => {
+  it('one agenda in HQ and a short scoring remote: the remote gets the ice before the bare centrals', () => {
+    const offers = iceOffers(board(1, { remoteIce: [PALISADE] }));
+    expect(offers[0].to).toBe('remote-1');
+    expect(offers.find(o => o.to === 'hq')?.section).toBe('scoringRemote'); // the bare central competes, not first by section
+  });
+
+  it('three agendas in HQ: HQ guards more than the remote would carry, HQ gets the ice', () => {
+    const offers = iceOffers(board(3, { remoteIce: [PALISADE] }));
+    expect(offers[0].to).toBe('hq');
+    expect(offers[0].section).toBe('scoringRemote');
+  });
+
+  it('the lethal guard stays first: one HQ run wins the Runner the game, bare HQ ice files in bareCentral', () => {
+    const s = board(1, { remoteIce: [PALISADE] });
+    // Agendas from R&D to the Runner's score area until an HQ steal wins (rule 1.7.2a)
+    const hqPts = cardDef(s.corp.hq.find(isType('agenda'))!).agenda_points ?? 0;
+    for (const c of s.corp.rd.filter(isType('agenda'))) {
+      if (s.runner.score + hqPts >= 7) break;
+      s.corp.rd = s.corp.rd.filter(x => x !== c);
+      s.runner.scoreArea.push(c);
+      s.runner.score += cardDef(c).agenda_points ?? 0;
+    }
+    expect(s.runner.score + hqPts).toBeGreaterThanOrEqual(7);
+    const offers = iceOffers(s);
+    expect(offers[0]).toMatchObject({ to: 'hq', section: 'bareCentral' });
+  });
+
+  it('no agenda waiting: the bare centrals stay first (bareCentral)', () => {
+    const offers = iceOffers(board(0));
+    expect(offers[0].section).toBe('bareCentral');
+  });
+});
+
+describe('support remotes: about one ice, the trash cost read', () => {
+  /** remote-2 with an asset from R&D in its root; HQ and R&D covered by rezzed Palisades the Runner's Cleaver breaks. */
+  function assetBoard(runnerCredits: number, assetIce: string[] = []) {
+    const s = board(1, { remoteIce: [PALISADE], hqIce: [PALISADE], rdIce: [PALISADE], runnerCredits });
+    const id = installForTest(s, 'asset', 'remote-2');
+    for (const code of assetIce) installIceForTest(s, code, 'remote-2', true);
+    const asset = s.corp.servers['remote-2'].root.find(c => c.instanceId === id)!;
+    return { s, trash: trashCost(s, asset) ?? 0 };
+  }
+
+  it("a bare asset remote's first ice outranks a covered central when it takes away the Runner's paid trash", () => {
+    // A poor Runner (its budget: credits and next turn's money) trashes a bare asset, not one behind the ice
+    const { s, trash } = assetBoard(0);
+    expect(trash).toBeGreaterThan(0);
+    const offers = iceOffers(s);
+    const asset = offers.findIndex(o => o.to === 'remote-2');
+    const hq = offers.findIndex(o => o.to === 'hq');
+    expect(offers[asset]).toMatchObject({ section: 'scoringRemote' });
+    expect(offers[asset].keys[0]).toBeLessThan(0);
+    expect(asset).toBeLessThan(hq);
+  });
+
+  it('a Runner rich enough to break the ice and still pay the trash: the first ice protects nothing there', () => {
+    const { s } = assetBoard(20);
+    const offer = iceOffers(s).find(o => o.to === 'remote-2');
+    expect(Math.abs(offer?.keys[0] ?? 0)).toBe(0);
+  });
+
+  it('a second ice on a one-ice asset remote ranks below the short scoring remote', () => {
+    const { s } = assetBoard(0, [PALISADE]);
+    const offers = iceOffers(s);
+    const asset = offers.findIndex(o => o.to === 'remote-2');
+    const scoring = offers.findIndex(o => o.to === 'remote-1');
+    expect(offers[asset].section).not.toBe('scoringRemote');
+    expect(scoring).toBeLessThan(asset);
+  });
+});
