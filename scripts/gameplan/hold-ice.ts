@@ -23,7 +23,7 @@ import { corpDecisionView } from '../../src/ai/turnPlanner';
 import { icePaidAt } from '../../src/ai/corp/placement';
 import { rezMoney } from '../../src/ai/corp/rezMoney';
 import { scoringRemote } from '../../src/ai/board';
-import { iceCreditNeed } from '../../src/ai/runs';
+import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
 import { stealOdds } from '../../src/ai/effectValues';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -40,7 +40,7 @@ const typeOf = (c: CardInstance) => cardDef(c).type_code;
 const isMain = (s: GameState) => s.activePlayer === 'corp' && s.phase === 'corp_turn' && !activePrompt(s) && !s.activeRun && s.corp.clicks > 0 && getLegalActions(s, 'corp').some(a => a.type === 'GAIN_CREDIT');
 type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean };
 const BLOCKED = 99;
-const breakIn = (s: GameState, ice: CardInstance[]) => Math.min(BLOCKED, ice.reduce((t, c) => t + Math.min(BLOCKED, iceCreditNeed(s, { ...c, rezzed: true })), 0));
+const breakIn = (s: GameState, ice: CardInstance[]) => Math.min(BLOCKED, ice.reduce((t, c) => t + Math.min(BLOCKED, iceCreditNeed(s, asRezzed(s, c))), 0));
 const iceBy = (s: GameState) => {
   const out: Record<string, number> = {};
   for (const v of Object.values(s.corp.servers)) out[v.id] = v.ice.length;
@@ -108,7 +108,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       open = {
         kind: 'turn', seed, corp: corpName, turn: s.turnNumber, credits: s.corp.credits, runnerCredits: s.runner.credits,
         hqAgendas: s.corp.hq.filter(c => typeOf(c) === 'agenda').length, hqIce: iceHq.length, affordable,
-        scoring: sr?.id ?? null, srIce: sr?.ice.length ?? 0, srRez: sr?.ice.filter(c => c.rezzed).length ?? 0,
+        scoring: sr?.id ?? null, srIce: sr?.ice.length ?? 0, srRez: sr?.ice.filter(c => c.isRezzed).length ?? 0,
         srBreakIn: sr ? breakIn(s, sr.ice) : 0, srSteal: sr ? inDecision(view, 'corp', () => stealOdds(view, sr.id)) : null,
         centralIce: { hq: s.corp.servers.hq.ice.length, rd: s.corp.servers.rd.ice.length },
         rows,
