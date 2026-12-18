@@ -1,10 +1,11 @@
 /**
- * Ice follows the stake (src/ai/corp/candidates.ts iceMove, iceProtects, trashOpen; placement.ts goalStep's credit;
+ * Ice follows the stake (src/ai/corp/candidates.ts iceMove, centralFall, carried, trashOpen; placement.ts goalStep's credit;
  * fixes/corp-gameplan-1217/ice-follows-stake-plan.md, Jeff 12-18 17:54Z: "light HQ when a remote can take them, heavy HQ
  * when they're all in hand"; 20:46Z/20:53Z: support remotes need about one ice, a high trash cost less). While an agenda
  * waits in HQ, ice on a bare central, on the short scoring remote and on a bare asset remote compete in one rank by what
- * the ice protects: the Runner's entries it takes away on its next turn (the hold count, with the Corp's rez money) times
- * what one breach there takes. The lethal guard stays first. When the goal waits on rez money, or is met only by this
+ * the ice protects, each server giving up a card once: on HQ what the Runner's next-turn breaches take (the hold count,
+ * with the Corp's rez money), capped by HQ's agendas; on R&D one breach; on the remote the agenda it will carry where the
+ * ice makes it hold. The lethal guard stays first. When the goal waits on rez money, or is met only by this
  * turn's clicks as credits, goalStep takes a credit (Jeff's habit: stop icing, click credits), not over the hand size.
  * Rules (Comprehensive Rules v26.03): 1.7.2a (7 points win), 4.3.6 (hand size), 5.2.6a (credit), 8.5.11a (install cost
  * of ice).
@@ -51,8 +52,14 @@ const iceOffers = (s: GameState) =>
     .map(c => ({ to: (c.action as { asNewRemote?: boolean }).asNewRemote ? 'new' : (c.action as { targetServerId?: string }).targetServerId, section: c.section, keys: c.keys }));
 
 describe('ice follows the stake: one rank while an agenda waits', () => {
-  it('one agenda in HQ and a short scoring remote: the remote gets the ice before the bare centrals', () => {
-    const offers = iceOffers(board(1, { remoteIce: [PALISADE] }));
+  it("one agenda and a remote the Runner still gets into: HQ's ice protects, the remote's (giving up its agenda once) not", () => {
+    const offers = iceOffers(board(1, { remoteIce: [PALISADE], runnerCredits: 6 }));
+    expect(offers[0].to).toBe('hq');
+    expect(offers.find(o => o.to === 'remote-1')?.keys[0]).toBe(0);
+  });
+
+  it('one agenda in HQ and a scoring remote one ice from holding: the remote gets the ice before the bare centrals', () => {
+    const offers = iceOffers(board(1, { remoteIce: [PALISADE], runnerCredits: 3 }));
     expect(offers[0].to).toBe('remote-1');
     expect(offers.find(o => o.to === 'hq')?.section).toBe('scoringRemote'); // the bare central competes, not first by section
   });

@@ -164,9 +164,12 @@ describe('forward boards (build 1: the support play won when played forward to a
   // Runner reads a facedown Archives card at the Archives agenda share (hiddenPool.ts archivesAgendaShare), its sampled
   // reply no longer spends its turn on this Spin Doctor (inferred, not traced), and every line that keeps the Spin Doctor installed falls
   // (first samples: Perfect Recall on Archives 24.99 -> 21.12, Logjam on R&D 22.35 -> 19.89; the Spin Doctor use 20.62,
-  // unchanged), so the Corp uses it. The reply's valuation still does not see what forward play sees
-  it('board 4: uses Spin Doctor', () => {
-    expect(pick(board(4))).toBe('USE_ABILITY Spin Doctor');
+  // unchanged), so the Corp used it. Since ice follows the stake (one rank while an agenda waits, candidates.ts centralFall,
+  // carried) Logjam on the scoring remote (one ice from holding) is a first-order candidate; the look-ahead values it above
+  // the Spin Doctor use (35.65 v 31.95). Forward play from this board, Normal v Normal, re-dealt: Logjam on the remote won 2
+  // of 3 for the Corp, Spin Doctor 3 of 4, Logjam on R&D 2 of 3: no loser shown, so the pin follows the pick (moved pin)
+  it('board 4: ices the scoring remote with Logjam (was: uses Spin Doctor)', () => {
+    expect(pick(board(4))).toBe('INSTALL_CARD Logjam');
   }, 180_000);
   // Board 7 (A Kingly Gift v Pop Sound, seed 101, turn 2, 3 clicks): the money step (Q6) played Petty Cash over the
   // look-ahead's Sudden Commandment; Q6 now keeps the click where the look-ahead's pick is a support play. Forward: 3/3 v 1/3
