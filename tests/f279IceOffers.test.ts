@@ -48,7 +48,10 @@ const offered = (s: GameState, card: CardInstance) =>
     .map(c => (c.action as Install).targetServerId ?? 'new'));
 
 describe('F279 (#107): ice is offered at every server, the scoring remote first while it does not hold', () => {
-  it('T8 #123: Tatu-Bola is offered at HQ, R&D, remote-1 and more; remote-1 (short) is its first, in the scoringRemote section', () => {
+  // Since ice follows the stake (candidates.ts centralFall): Tatu-Bola does not make remote-1 hold (the remote would give
+  // up its agenda anyway) while on HQ it cuts the Runner's entries, so HQ's ice is first in the one rank (moved pin; #107's
+  // remote stack is the case this answers)
+  it('T8 #123: Tatu-Bola is offered at HQ, R&D, remote-1 and more; HQ (its count improves, the remote does not hold) is first, in the scoringRemote section', () => {
     const s = replayTo(123);
     const tatu = iceIn(s, 'Tatu-Bola');
     expect(s.corp.hq.some(c => cardDef(c).title === 'Fujii Asset Retrieval')).toBe(true);
@@ -59,7 +62,7 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
     });
     expect(offered(s, tatu)).toEqual(expect.arrayContaining(['hq', 'rd', 'remote-1', 'new']));
     const first = inCorp(s, v => corpCandidates(v, getLegalActions(s, 'corp'), { held: null, freeExhausted: false })).find(c => c.card === tatu.instanceId);
-    expect(first).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'remote-1' } });
+    expect(first).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'hq' } });
     expect(newRemote(s, tatu)).toBeDefined();
   });
 

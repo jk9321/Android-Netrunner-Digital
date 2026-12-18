@@ -38,8 +38,9 @@ import { stake, stealPrice } from './pools';
  *   scoringRemote [2] ice on the scoring remote while it does not hold (scoringShort), whatever the count says this
  *                 turn; with no scoring remote, ice into a new remote with an agenda or asset in HQ to go behind it.
  *                 While an agenda waits in HQ this is one rank for ice by what it protects (centralFall,
- *                 carried: ice follows the stake, Jeff 12-18): the bare centrals, the scoring remote (or the new one) and a bare asset remote whose
- *                 first ice takes away the Runner's paid trash (trashOpen)
+ *                 carried: ice follows the stake, Jeff 12-18): the centrals (bare, or covered where the ice improves
+ *                 the count), the scoring remote (or the new one) and a bare asset remote whose first ice takes away
+ *                 the Runner's paid trash (trashOpen)
  *   assetIce      [5] once the scoring remote holds: ice that makes a remote holding an asset come to hold, the
  *                 asset's keep first (rootAssetKeep)
  *   play          [6] every other play, by the model's play value; an asset into the scoring remote's root while an
@@ -654,15 +655,16 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // A central whose one run takes the points that win the Runner the game (rule 1.7.2a; the stake owner's points on the
   // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
   const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
-  const bareCentral = (to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0;
+  const central = to === 'hq' || to === 'rd' || archives;
+  const bareCentral = central && coverOf(state, to) === 0;
   const agendaWaits = waiting(state);
-  // Ice follows the stake (Jeff 12-18 17:54Z): while an agenda waits in HQ, ice on a bare central, on the short scoring
-  // remote and on a bare asset remote competes in one rank by what it protects (centralFall: what the breaches take,
+  // Ice follows the stake (Jeff 12-18 17:54Z): while an agenda waits in HQ, ice on a central (bare, or covered where the
+  // ice improves its hold count), on the short scoring remote and on a bare asset remote competes in one rank by what it protects (centralFall: what the breaches take,
   // capped as a server gives up a card once; carried: the agenda a remote the ice makes hold will carry); the lethal guard
   // and, with no agenda waiting, the bare centrals stay first. Where what they protect ties (none takes an entry away),
   // the bare centrals rank by their stake first, as with no agenda waiting
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (bareCentral) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
+  else if (bareCentral || (central && agendaWaits && count.improves)) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
   else if (to === remote().short) file('scoringRemote', agendaWaits ? [now.holds && !was.holds ? -carried(state) : 0, 0, cost, id] : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
   // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections

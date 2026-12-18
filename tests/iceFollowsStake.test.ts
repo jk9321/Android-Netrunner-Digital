@@ -92,9 +92,10 @@ describe('ice follows the stake: one rank while an agenda waits', () => {
 });
 
 describe('support remotes: about one ice, the trash cost read', () => {
-  /** remote-2 with an asset from R&D in its root; HQ and R&D covered by rezzed Palisades the Runner's Cleaver breaks. */
+  /** remote-2 with an asset from R&D in its root; HQ and R&D covered by rezzed Ballistas the Runner cannot break. */
   function assetBoard(runnerCredits: number, assetIce: string[] = []) {
-    const s = board(1, { remoteIce: [PALISADE], hqIce: [PALISADE], rdIce: [PALISADE], runnerCredits });
+    // HQ and R&D behind a Ballista the Runner cannot break: more central ice changes no count, so stays out of the rank
+    const s = board(1, { remoteIce: [PALISADE], hqIce: [BALLISTA], rdIce: [BALLISTA], runnerCredits });
     const id = installForTest(s, 'asset', 'remote-2');
     for (const code of assetIce) installIceForTest(s, code, 'remote-2', true);
     const asset = s.corp.servers['remote-2'].root.find(c => c.instanceId === id)!;
