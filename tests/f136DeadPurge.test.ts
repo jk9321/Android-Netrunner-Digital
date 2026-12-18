@@ -35,11 +35,15 @@ const botulus = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/pur
 function decide(s: GameState) {
   return withDiagnostics(d => {
     let cands: GameAction[] = [];
+    let order: { action: GameAction; behind?: boolean }[] = [];
     d.onCandidates = (side, _v, actions) => {
       if (side === 'corp' && !cands.length) cands = [...actions];
     };
+    d.onOrder = (_s, ranked) => {
+      if (!order.length) order = [...ranked];
+    };
     const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
-    return { pick, cands, passIn: d.planner.passIn, passPicked: d.planner.passPicked };
+    return { pick, cands, order, passIn: d.planner.passIn, passPicked: d.planner.passPicked };
   });
 }
 
@@ -93,11 +97,15 @@ describe('F136: no dead purge', () => {
   }, 120000);
 
   // A live purge's worth is not one step, so the order's credit test does not put it behind (corp/candidates.ts
-  // PURGE_VIRUS); the look-ahead prices it (with K=20, purge then draw by +8.1 under the shipped Corp table)
+  // PURGE_VIRUS); the look-ahead prices it (with K=20, purge then draw by +8.1 under the shipped Corp table).
+  // The gameplan's goal (corp/placement.ts goalStep): Salvo Testing waits in HQ and Tatu-Bola makes remote-1 hold, so the
+  // gap step takes this click and the look-ahead is not asked; the purge stays in the order, not behind
   it('nrdb:1961 T8 (Physarum Entangler on the Corp\'s ice): the purge is live and stays a candidate', () => {
-    const { cands, passIn } = decide(board('nrdb-1961-t8'));
+    const { cands, passIn, order, pick } = decide(board('nrdb-1961-t8'));
     expect(passIn).toBe(0);
-    expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(true);
+    expect(cands).toEqual([]);
+    expect(order.some(r => r.action.type === 'PURGE_VIRUS' && !r.behind)).toBe(true);
+    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
   }, 120000);
 
   it('nrdb:1961 T8 with the Entangler taken off: the purge is dead and is not a candidate (the order puts it behind here)', () => {

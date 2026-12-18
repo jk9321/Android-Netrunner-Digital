@@ -7,7 +7,7 @@ import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep, sameAction } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
-import { lineStep, scoreInTwoPick } from './placement';
+import { goalStep, lineStep, scoreInTwoPick } from './placement';
 import { keptActions } from './legal';
 
 /**
@@ -17,7 +17,9 @@ import { keptActions } from './legal';
  *   Q1 win now (winNow.ts) · Q3 score now (scoreNowPlan; a pick that keeps the score stands, keepsScore) · Q0 a prompt
  *   (prompts.ts) · Q7 the order (corp/candidates.ts, the caller's rank) with the look-ahead over it, skipped once a
  *   counted question has the click · Q6 money (incomeLine.ts moneyPick) · Q4/Q5 the held line's step or a two-turn line
- *   begun (scoreInTwoPick, corp/placement.ts; lineAsk, which the planner's playouts ask too: playoutLine). Placement is inside the candidates: each install is already at place's
+ *   begun (scoreInTwoPick, corp/placement.ts; lineAsk, which the planner's playouts ask too: playoutLine) · the gap step
+ *   (placement.ts goalStep: the gameplan's goal can be reached, after Q5 and before Q6; counted decisions only, the
+ *   playouts do not ask it). Placement is inside the candidates: each install is already at place's
  *   server, so nothing rewrites the pick.
  *
  * Q2 (the turn-start window, rule 5.6.1b) is the order's (the rez candidates at corp_turn_start, line 4).
@@ -119,18 +121,20 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // look-ahead and never weighed by it.
   let by = 'order';
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
-    const planned = ctx.lookahead && !turnStart && !decided ? ctx.lookahead(view, ranked) : null;
+    // The gap step (placement.ts goalStep): the gameplan's goal decides the click, so the look-ahead is not run
+    const goal = !decided && ctx.counted && !turnStart ? goalStep(view, legal) : null;
+    const planned = ctx.lookahead && !turnStart && !decided && !goal ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click.
     // So does a look-ahead pick that is a support play (candidates.ts supportPlay: the order's `effect`):
     // the look-ahead played it out against the other candidates, the econ plays among them
     const ownSupport = !!planned && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
     if (ownSupport && !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep) tally('money', 'supportKept');
-    const money = !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep && !ownSupport ? moneyPick(view, planned ?? ranked[0]?.action) : null;
-    let chosen = lineFirst ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+    const money = !decided && !goal && ctx.counted && !turnStart && plan().corpDebts.moneyStep && !ownSupport ? moneyPick(view, planned ?? ranked[0]?.action) : null;
+    let chosen = lineFirst ?? goal ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
     if (!lineFirst && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
-    by = chosen === lineFirst ? 'lineStep' : chosen === money ? 'money' : chosen === planned ? 'lookahead' : 'order';
+    by = chosen === lineFirst ? 'lineStep' : chosen === goal ? 'goalStep' : chosen === money ? 'money' : chosen === planned ? 'lookahead' : 'order';
     return chosen;
   };
   if (score) {

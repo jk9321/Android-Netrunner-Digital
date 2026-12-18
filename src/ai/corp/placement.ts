@@ -1,7 +1,9 @@
 import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
 import { builtBoard } from '../boards';
 import { HeldLine, TwoTurnLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
-import { knownIncome, nextTurnCredits } from '../nextTurnMoney';
+import { knownIncome, nextTurnCredits, runnerTurnIncome } from '../nextTurnMoney';
+import { noneFound, onePool } from '../hiddenPool';
+import { memo } from '../valueModel';
 import { ScoreLine, keepsScore } from '../winNow';
 import { plan, runnerFrame } from '../pricing';
 import { note, tally } from '../diagnostics';
@@ -387,15 +389,105 @@ export function reservedForAgenda(state: GameState): ServerLike | null {
   const agendas = state.corp.hq.filter(isAgenda);
   const scoring = agendas.length ? scoringRemote(state, corpAssetRoots()) : null;
   if (!scoring) return scoring;
-  const floor = lineKeep(state, agendas);
-  // The line's money on its next turn with no rez spent and no click on the agenda yet (the most a line could have)
-  const horizon = nextTurnCredits(state, corpCreditsOnRunnerTurn(state), 0, 0) - floor;
-  if (serverHold(state, scoring.id, { when: 'runnerTurn', corpCredits: horizon }).holds) return scoring;
-  for (const ice of uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice'))) {
-    const view = withIceInstalled(state, ice, scoring);
-    if (serverHold(view, scoring.id, { when: 'runnerTurn', corpCredits: horizon - scoring.ice.length }).holds) return scoring;
-  }
+  return holdsBy(state, scoring, uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice')), goalHorizon(state, agendas), 0) ? scoring : null;
+}
+
+/**
+ * The line's money on its next turn with no rez spent and no click on the agenda yet (the most a line could have): what
+ * the Corp ends this turn on, its known income and next turn's clicks as credits (5.2.6a), less lineKeep for `agendas`.
+ */
+const goalHorizon = (state: GameState, agendas: CardInstance[]) => nextTurnCredits(state, corpCreditsOnRunnerTurn(state), 0, 0) - lineKeep(state, agendas);
+
+/**
+ * The goal walk (reservedForAgenda's, shared with gameplanGoal): does `server` (null: a new remote, withIceInstalled's
+ * 'remote-placed') hold on the Runner's turn with `horizon` to rez, by the money alone, else with one of `ices` installed
+ * outermost (1 credit per ice already there, 8.5.11a)? `grow`: credits the Runner earns more while the Corp waits; the
+ * single run's margin must beat them (hold margin = need - budget; 0: the count's own verdict). The money ('money') or
+ * the first ice that makes it hold; null when none does.
+ */
+function holdsBy(state: GameState, server: ServerLike | null, ices: CardInstance[], horizon: number, grow: number): 'money' | CardInstance | null {
+  const held = (board: GameState, id: string, credits: number) => {
+    const h = serverHold(board, id, { when: 'runnerTurn', corpCredits: credits });
+    return h.holds && (grow <= 0 || h.margin > grow);
+  };
+  if (server && held(state, server.id, horizon)) return 'money';
+  for (const ice of ices) if (held(withIceInstalled(state, ice, server), server?.id ?? 'remote-placed', horizon - (server?.ice.length ?? 0))) return ice;
   return null;
+}
+
+/** The goal of the Corp's gameplan on a board (gameplanGoal). */
+export interface GameplanGoal {
+  /** 'met': the scoring remote holds now (scoringShort null); 'reach': it can by the agenda's turn; 'out': out of reach. */
+  kind: 'met' | 'reach' | 'out';
+  /** The scoring remote (null: none yet; the gap step builds a new one). */
+  scoring: ServerLike | null;
+  /** 'reach' by an ice in HQ: that ice (the gap step installs it on the scoring remote). */
+  ice: CardInstance | null;
+  /** 'reach' by draws: the clicks to draw this turn (0: next turn's mandatory draw is enough, 5.6.1e). */
+  draws: number;
+}
+
+/**
+ * The goal of the Corp's gameplan (goal-plan.md, Jeff 12-18 "longer range goals that it works towards one turn at a time
+ * without look ahead"): while an agenda waits in HQ, a scoring remote that holds on the Runner's turn the agenda would sit
+ * there, with the money to rez its ice (the hold owner, serverHold, at goalHorizon's rez money). Asked on boards with an
+ * agenda in HQ; null without one.
+ *  - met: the scoring remote holds now (scoringShort null), so an agenda goes in this turn.
+ *  - reach: it holds by next turn, against the Runner's budget grown by one turn of its earning (runnerTurnIncome: the
+ *    Runner grows while the Corp waits), by next turn's money alone or with one ice from HQ (holdsBy, the walk
+ *    reservedForAgenda asks); or, EXPECTED, not certain, with an ice the Corp is more likely than not to draw by then:
+ *    the R&D ice that would hold, from its own R&D pool (hiddenPool onePool 'corp': the multiset, never the order,
+ *    10.2.2a), among the cards it sees by its next turn: next turn's mandatory draw (5.6.1e) and `draws` clicks drawn
+ *    this turn, each a credit not taken (5.2.6a), so the horizon falls by one a draw. One half is "more likely than not".
+ *  - out: neither; the agenda is played as a contest (candidates.ts agendaMove).
+ * Kept per board (memo).
+ */
+export function gameplanGoal(state: GameState): GameplanGoal | null {
+  const agendas = state.corp.hq.filter(isAgenda);
+  if (!agendas.length) return null;
+  return memo(state, 'gameplanGoal', () => {
+    const scoring = scoringRemote(state, corpAssetRoots());
+    if (scoring && !scoringShort(state)) return { kind: 'met', scoring, ice: null, draws: 0 } as GameplanGoal;
+    const horizon = goalHorizon(state, agendas);
+    const grow = runnerTurnIncome(state);
+    const by = holdsBy(state, scoring, uniqueByCode(state.corp.hq.filter(c => typeOf(c) === 'ice')), horizon, grow);
+    if (by) return { kind: 'reach', scoring, ice: by === 'money' ? null : by, draws: 0 } as GameplanGoal;
+    // The draws: the R&D ice codes (one card each carries its code; the pool is a multiset) that would hold at the horizon
+    const rd = onePool(state, 'corp').codes;
+    const carriers = uniqueByCode(state.corp.rd.filter(c => typeOf(c) === 'ice'));
+    const room = Math.max(0, Math.min(state.corp.clicks, state.corp.handSizeLimit - state.corp.hq.length, rd.length - 1));
+    for (let draws = 0; draws <= room; draws++) {
+      const holding = new Set(carriers.filter(c => holdsBy(state, scoring, [c], horizon - draws, grow)).map(c => c.cardCode));
+      const marked = rd.filter(code => holding.has(code)).length;
+      if (marked && 1 - noneFound(rd.length, marked, Math.min(rd.length, draws + 1)) >= 0.5) return { kind: 'reach', scoring, ice: null, draws } as GameplanGoal;
+    }
+    return { kind: 'out', scoring, ice: null, draws: 0 } as GameplanGoal;
+  });
+}
+
+/**
+ * The gap step (goal-plan.md "each turn"): while the goal can be reached and is not met (gameplanGoal 'reach'), the step
+ * that closes the gap, decided by this rule and not by the look-ahead: the HQ ice that makes the scoring remote hold,
+ * installed on it (a new remote when there is none), or a draw while the goal waits on an ice the Corp is likely to draw
+ * this turn. Next turn's money alone, or the mandatory draw alone, asks no step. Asked after the two-turn line's step
+ * (core.ts, Q5) and before the money step and the look-ahead; one of `legal` or null. Counted ('goal' tallies): the goal's
+ * kind on each counted board asked, and each step played.
+ */
+export function goalStep(state: GameState, legal: GameAction[]): GameAction | null {
+  if (!isCorpMain(state) || state.corp.clicks <= 0) return null;
+  const goal = gameplanGoal(state);
+  if (!goal) return null;
+  tally('goal', goal.kind);
+  if (goal.kind !== 'reach') return null;
+  if (goal.ice) {
+    const id = goal.ice.instanceId;
+    const step = legal.find(a => sameAction(a, goal.scoring ? { type: 'INSTALL_CARD', cardInstanceId: id, targetServerId: goal.scoring.id } : { type: 'INSTALL_CARD', cardInstanceId: id, asNewRemote: true }));
+    if (step) tally('goal', 'gapIce');
+    return step ?? null;
+  }
+  const draw = goal.draws > 0 ? legal.find(a => a.type === 'DRAW_CARD') : undefined;
+  if (draw) tally('goal', 'gapDraw');
+  return draw ?? null;
 }
 
 /**

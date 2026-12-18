@@ -26,8 +26,9 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp drew, debt on or off.
   // Since the Corp's steal odds read the Runner's own way past (passOdds on runPrices): a credit; since they read the
   // Runner's next-turn money (nextTurnMoney.ts runnerMoney) and the Corp's money reads count its clicks: a draw (both
-  // recorded as found)
-  it('a draw (a credit before the next-turn money reads; a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
-    expect(corpPick(board())).toBe('DRAW_CARD::');
+  // recorded as found). The gameplan's goal (corp/placement.ts gameplanGoal): out of reach with three agendas in HQ;
+  // the contest's filing of the agenda installs moves the look-ahead's intake: a credit (recorded as found)
+  it('a credit (a draw before the gameplan goal; a credit before the next-turn money reads; a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+    expect(corpPick(board())).toBe('GAIN_CREDIT::');
   }, 300_000);
 });

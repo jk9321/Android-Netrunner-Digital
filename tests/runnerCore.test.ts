@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
+import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere, getCardDefinition } from '../src/core';
 import { createAgent } from '../src/ai';
 import { FreeActionGuard } from '../src/ai/agent';
 import { HeuristicRunnerAI, readWriteFullShuffle } from '../src/ai/runnerAI';
@@ -188,6 +188,10 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
       // an agenda in HQ and one click: a line that installs it in a remote ends the turn, and the oracle is asked about it
       putInHand(s, 'corp', 'agenda');
       s.corp.clicks = 1;
+      // No ice in HQ or R&D: the gameplan's goal is out of reach (corp/placement.ts gameplanGoal), so the click is the
+      // look-ahead's and not the gap step's (which would put HQ's ice in a new remote for the agenda and ask no oracle)
+      s.corp.hq = s.corp.hq.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
+      s.corp.rd = s.corp.rd.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
       const ai = createAgent('corp', 'normal');
       check('oracle', count(ai, () => ai.chooseAction(s), r => `nested.${planOf(r)}`));
     } finally {
@@ -489,7 +493,10 @@ const RECORDED: Record<string, unknown> = {
   // Agenda-chance owner (Spin Doctor's Runner branch): the answer moves from Spin Doctor in a new remote (inst-18) to
   // Karuna on R&D (inst-13); one fewer plannerOff board remembered (193 -> 179, frozen 347 -> 333)
   // Corp gameplan order (sections; every legal server offered): the answer moves from Karuna on R&D to Karuna on HQ (both bare-central ice); one more nested Runner (instances 19 -> 20, frozen 333 -> 344)
-  oracle: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"hq\"}","live":40,"frozen":344,"byRole":{"nested.plannerOff":{"instances":20,"remember":181,"rank":116,"start":116,"played":80},"nested.plannerOn":{"instances":2,"remember":23,"rank":10,"start":10,"played":10}}},
+  // The gameplan's goal (gap step): on this board it installs HQ's ice in a new remote for the agenda and asks no oracle, so
+  // the board drops HQ's and R&D's ice (goal out of reach); recorded with the whole file on beta and the branch alike (the
+  // same counts): the answer is a draw, the oracle still asked (plannerOff instances 20, plannerOn 2)
+  oracle: {"answer":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","live":42,"frozen":358,"byRole":{"nested.plannerOff":{"instances":20,"remember":209,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":26,"rank":10,"start":10,"played":10}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

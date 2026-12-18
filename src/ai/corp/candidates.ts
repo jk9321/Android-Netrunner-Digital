@@ -7,7 +7,7 @@ import { ScoredAction } from '../agent';
 import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
-import { Placement, corpAssetRoots, countedPlace, coverOf, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
+import { GameplanGoal, Placement, corpAssetRoots, countedPlace, coverOf, gameplanGoal, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
@@ -300,6 +300,8 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
   const add = (c: Filed) => out.push({ ...c, section: sectionOf(c) });
   // An HQ agenda's chance to be taken on the Runner's next turn (the agenda section's bar), asked once
   const hqRisk = once(() => hqAgendaRisk(state));
+  // The gameplan's goal (placement.ts gameplanGoal), asked only where an install's safety turns on it
+  const goal = once(() => gameplanGoal(state));
 
   /**
    * A play: lines 1, 4, 5. Behind when it leaves less than keep, or (`creditTest`) its value is not above the credits its
@@ -394,7 +396,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       case 'ADVANCE_CARD': {
         const card = findInstalled(state, a.cardInstanceId);
         if (!card) break;
-        if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf, hqRisk);
+        if (typeOf(card) === 'agenda') agendaMove(state, a, card, keep, add, afterOf, hqRisk, goal);
         else {
           // An advance on an asset (registry row "an advance on an unknown asset"): the board's value of the click and
           // credit, plus what the counter is worth by its owner, which the board does not price (placedCounterWorth).
@@ -437,7 +439,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
       if (t === 'ice') iceMove(state, action, card, keep, add, afterOf, remote);
       // An agenda over an agenda in the root trashes it (rule 8.5.6a): not offered (B9). Over an asset it is offered (overRoot)
       else if (t === 'agenda') {
-        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf, hqRisk);
+        if (!overRoot(action)) agendaMove(state, action, card, keep, add, afterOf, hqRisk, goal);
       }
       // An asset or upgrade install that trashes a card from its root (rule 8.5.6a: another asset or agenda, a region, or
       // a root card the Corp chose to trash first) is a trade whose both halves the board prices: it takes the credit
@@ -448,7 +450,7 @@ export function corpCandidates(state: GameState, legal: GameAction[], opts: Cand
     }
   }
 
-  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, hqRisk, 1);
+  for (const { a, card } of faceUp) if (!overRoot(a)) agendaMove(state, a, card, keep, add, afterOf, hqRisk, goal, 1);
   // Line 7: draw while the Corp holds fewer cards it can use than clicks to use them, else a credit
   const draw = drawFirst(state, out);
   for (const a of legal) if (a.type === 'DRAW_CARD' || a.type === 'GAIN_CREDIT') add({ action: a, line: 7, behind: false, keys: [draw === (a.type === 'DRAW_CARD') ? 0 : 1], card: undefined });
@@ -679,19 +681,29 @@ function hqAgendaRisk(state: GameState): number {
 }
 
 /**
- * An agenda install or advance: the agenda section (line 3) where its server holds after the move, or where the Runner's
- * chance to steal it there (stealOdds) is below an HQ agenda's (hqAgendaRisk) for an install, which takes it out of HQ;
- * else an open agenda (line 9). Turns to
- * score, then that chance, then the margin are order keys, never vetoes.
+ * An agenda install or advance: the agenda section (line 3) where its server holds after the move (the gameplan's goal
+ * met: placement.ts gameplanGoal); else an open agenda (line 9). An install that does not hold is a contest, safe only
+ * while the goal is out of reach (no scoring remote that holds by the agenda's turn, even with HQ's ice or a likely draw):
+ * where the Runner's chance to steal it there (stealOdds, the Runner's answer coming in it) is below an HQ agenda's
+ * (hqAgendaRisk), which takes it out of HQ; or, with 3+ agendas in HQ (flooded), anywhere the Runner must get past ice to
+ * take it; never an agenda whose steal wins the Runner the game (stealWins, rule 1.7.2a). While the goal can be reached the
+ * agenda waits in HQ and the gap step builds (core.ts goalStep). Turns to score, then that chance, then the margin are
+ * order keys, never vetoes.
  */
-function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, hqRisk: () => number, shown = 0) {
+function agendaMove(state: GameState, a: GameAction, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, hqRisk: () => number, goal: () => GameplanGoal | null, shown = 0) {
   const after = afterOf(a);
   if (!after) return;
   const server = serverOfCard(after, card.instanceId);
   const hold = server ? runnerTurnHold(state, server, state.corp.credits - after.corp.credits, after) : null;
   const steal = server ? stealOdds(after, server) : 1;
-  // The HQ comparison is for an install only: it takes the agenda out of HQ; an advance leaves HQ's agendas where they are
-  const safe = !!hold?.holds || (a.type === 'INSTALL_CARD' && steal < hqRisk());
+  // The contest is for an install only: it takes the agenda out of HQ; an advance leaves HQ's agendas where they are
+  const contest = () => {
+    if (a.type !== 'INSTALL_CARD' || goal()?.kind !== 'out' || stealWins(state, cardDef(card).agenda_points ?? 0)) return false;
+    const flooded = state.corp.hq.filter(c => typeOf(c) === 'agenda').length >= 3 && !!server && (after.corp.servers[server]?.ice.length ?? 0) > 0;
+    return flooded || steal < hqRisk();
+  };
+  const safe = !!hold?.holds || contest();
+  if (!hold?.holds && a.type === 'INSTALL_CARD') tally('goal', safe ? 'contest' : goal()?.kind === 'out' ? 'contestRefused' : 'waits');
   const placed = findInstalled(after, card.instanceId) ?? card;
   const turns = turnsToScore(after, placed, 0);
   const below = after.corp.credits < keep && after.corp.credits < state.corp.credits;
