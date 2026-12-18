@@ -454,7 +454,8 @@ export function gameplanGoal(state: GameState): GameplanGoal | null {
  * that closes the gap, decided by this rule and not by the look-ahead: the HQ ice that makes the scoring remote hold,
  * installed on it (a new remote when there is none), a draw while the goal waits on an ice the Corp is likely to draw
  * this turn, or a credit while it waits on rez money that this turn's clicks as credits bring and the money it holds
- * does not (not over the hand size). Next turn's money alone, or the mandatory draw alone, asks no step. Asked after the two-turn line's step
+ * does not (not over the hand size). Next turn's money alone, or the mandatory draw alone, asks no step. While the goal
+ * is met only by this turn's clicks as credits (scoringShort's read), a credit too: the read's clicks are not spent elsewhere. Asked after the two-turn line's step
  * (core.ts, Q5) and before the money step and the look-ahead; one of `legal` or null. Counted ('goal' tallies): the goal's
  * kind on each counted board asked, and each step played.
  */
@@ -463,6 +464,15 @@ export function goalStep(state: GameState, legal: GameAction[]): GameAction | nu
   const goal = gameplanGoal(state);
   if (!goal) return null;
   tally('goal', goal.kind);
+  if (goal.kind === 'met') {
+    // Met only on this turn's clicks as credits (scoringShort reads corpCreditsOnRunnerTurn): the clicks the read counted
+    // are kept for credits (5.2.6a), so a click spent elsewhere does not undo the hold it assumed. Not over the hand size (4.3.6)
+    const metByClicks = !!goal.scoring && state.corp.hq.length <= state.corp.handSizeLimit
+      && !serverHold(state, goal.scoring.id, { when: 'runnerTurn', corpCredits: state.corp.credits - lineKeep(state, state.corp.hq.filter(isAgenda), goal.scoring.id) }).holds;
+    const credit = metByClicks ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
+    if (credit) tally('goal', 'metCredit');
+    return credit ?? null;
+  }
   if (goal.kind !== 'reach') return null;
   if (goal.ice) {
     const id = goal.ice.instanceId;
