@@ -14,10 +14,12 @@ import { GameState, cardDef, getLegalActions } from '../src/core';
 import { trashCost } from '../src/core/engine/cardEffects';
 import '../src/ai';
 import { corpCandidates } from '../src/ai/corp/candidates';
+import { gameplanGoal, goalStep } from '../src/ai/corp/placement';
 import { inDecision } from '../src/ai/handValues';
 import { installForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
 
 const PALISADE = '30072'; // barrier, rez 3
+const BALLISTA = '30062'; // sentry
 const CLEAVER = '30006'; // fracter: breaks Palisade
 const isType = (t: string) => (c: { cardCode: string }) => cardDef(c as never).type_code === t;
 
@@ -117,5 +119,37 @@ describe('support remotes: about one ice, the trash cost read', () => {
     const scoring = offers.findIndex(o => o.to === 'remote-1');
     expect(offers[asset].section).not.toBe('scoringRemote');
     expect(scoring).toBeLessThan(asset);
+  });
+});
+
+describe('goalStep: a credit while the goal waits on rez money', () => {
+  /** remote-1 behind an unrezzed Ballista the Runner has no answer to; one agenda in HQ; the Corp's credits `credits`. */
+  function moneyBoard(credits: number) {
+    const s = board(1, { credits, runnerCredits: 3 });
+    installIceForTest(s, BALLISTA, 'remote-1', false);
+    return s;
+  }
+  const goalOf = (s: GameState) => inDecision(s, 'corp', () => gameplanGoal(s));
+  const stepOf = (s: GameState) => inDecision(s, 'corp', () => goalStep(s, getLegalActions(s, 'corp')));
+
+  it('the remote holds by next turn only with the clicks as credits: the step is a credit', () => {
+    const s = moneyBoard(0);
+    expect(goalOf(s)).toMatchObject({ kind: 'reach', ice: null, draws: 0 });
+    expect(stepOf(s)?.type).toBe('GAIN_CREDIT');
+  });
+
+  it('the money it holds already reaches the rez: no step', () => {
+    const s = moneyBoard(2);
+    expect(goalOf(s)?.kind).toBe('reach');
+    expect(stepOf(s)).toBeNull();
+  });
+
+  it('over the hand size a credit would cost a card at the discard (4.3.6): no credit step', () => {
+    const s = moneyBoard(0);
+    while (s.corp.hq.length <= s.corp.handSizeLimit) {
+      s.corp.hq.push(s.corp.rd.find(c => !isType('agenda')(c) && !isType('ice')(c))!);
+      s.corp.rd = s.corp.rd.filter(c => !s.corp.hq.includes(c));
+    }
+    expect(stepOf(s)).toBeNull();
   });
 });

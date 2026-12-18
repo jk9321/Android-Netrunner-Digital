@@ -452,8 +452,9 @@ export function gameplanGoal(state: GameState): GameplanGoal | null {
 /**
  * The gap step (goal-plan.md "each turn"): while the goal can be reached and is not met (gameplanGoal 'reach'), the step
  * that closes the gap, decided by this rule and not by the look-ahead: the HQ ice that makes the scoring remote hold,
- * installed on it (a new remote when there is none), or a draw while the goal waits on an ice the Corp is likely to draw
- * this turn. Next turn's money alone, or the mandatory draw alone, asks no step. Asked after the two-turn line's step
+ * installed on it (a new remote when there is none), a draw while the goal waits on an ice the Corp is likely to draw
+ * this turn, or a credit while it waits on rez money that this turn's clicks as credits bring and the money it holds
+ * does not (not over the hand size). Next turn's money alone, or the mandatory draw alone, asks no step. Asked after the two-turn line's step
  * (core.ts, Q5) and before the money step and the look-ahead; one of `legal` or null. Counted ('goal' tallies): the goal's
  * kind on each counted board asked, and each step played.
  */
@@ -471,7 +472,20 @@ export function goalStep(state: GameState, legal: GameAction[]): GameAction | nu
   }
   const draw = goal.draws > 0 ? legal.find(a => a.type === 'DRAW_CARD') : undefined;
   if (draw) tally('goal', 'gapDraw');
-  return draw ?? null;
+  if (draw) return draw;
+  // Reach by money: the horizon counted this turn's clicks left as credits (corpCreditsOnRunnerTurn); where the remote
+  // would not hold on the money the Corp ends on without them, the gap is rez money and the step is a credit (5.2.6a;
+  // Jeff 12-18: stop icing, click credits). Not over the hand size, where a credit costs a card at the discard (4.3.6)
+  if (goal.scoring && state.corp.hq.length <= state.corp.handSizeLimit) {
+    const agendas = state.corp.hq.filter(isAgenda);
+    const grow = runnerTurnIncome(state);
+    const without = nextTurnCredits(state, state.corp.credits, 0, 0) - lineKeep(state, agendas);
+    const byMoney = holdsBy(state, goal.scoring, [], goalHorizon(state, agendas), grow) === 'money' && !holdsBy(state, goal.scoring, [], without, grow);
+    const credit = byMoney ? legal.find(a => a.type === 'GAIN_CREDIT') : undefined;
+    if (credit) tally('goal', 'gapCredit');
+    return credit ?? null;
+  }
+  return null;
 }
 
 /**
