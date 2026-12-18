@@ -13,6 +13,7 @@ import { corpCreditsOnRunnerTurn, lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { freeRezTargets } from '../freeRez';
 import { rezzableAside } from '../runs';
+import { STAKE } from './candidates';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -476,7 +477,7 @@ export function goalStep(state: GameState, legal: GameAction[]): GameAction | nu
   // Reach by money: the horizon counted this turn's clicks left as credits (corpCreditsOnRunnerTurn); where the remote
   // would not hold on the money the Corp ends on without them, the gap is rez money and the step is a credit (5.2.6a;
   // Jeff 12-18: stop icing, click credits). Not over the hand size, where a credit costs a card at the discard (4.3.6)
-  if (goal.scoring && state.corp.hq.length <= state.corp.handSizeLimit) {
+  if (STAKE.b && goal.scoring && state.corp.hq.length <= state.corp.handSizeLimit) {
     const agendas = state.corp.hq.filter(isAgenda);
     const grow = runnerTurnIncome(state);
     const without = nextTurnCredits(state, state.corp.credits, 0, 0) - lineKeep(state, agendas);

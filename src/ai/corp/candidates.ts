@@ -673,7 +673,9 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   else file('paidIce', [now.holds ? 1 : 0, -loss, -gain, cost, id]);
 }
 
-const waiting = (state: GameState) => state.corp.hq.some(c => typeOf(c) === 'agenda');
+/** STEP 0b SCRATCH (measurement branch ai-corp-stake-step0b, never merges): A and B off restores beta's order and goal step. */
+export const STAKE = { a: true, b: true };
+const waiting = (state: GameState) => STAKE.a && state.corp.hq.some(c => typeOf(c) === 'agenda');
 
 /**
  * What an ice protects (ice follows the stake): the Runner's entries it takes away on its next turn (the hold count,
