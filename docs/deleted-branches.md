@@ -145,6 +145,7 @@ netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
 | ai-corp-gameplan-nohqwait | f6243914fff4947f180663dfb1bf3bf8db43451c | 2026-12-18 | Arm without the HQ wait (lead 1 leave-one-out); the HQ wait was reverted |
 | ai-corp-gameplan-rf-scoring | 5255c18bcd66d0694a65905c6d008aabafb282f0 | 2026-12-18 | Lead 2b arm (empty-remote rez waiver, scoring remote only): lost |
 | ai-corp-gameplan-rf-scoring-nohq | f58140209bb5685ce6a71f7515f2b4b7ac7ba81b | 2026-12-18 | Lead 2b arm without the HQ wait: lost |
+| ai-corp-tempo-count | 91db19e9798fb3e0ea52ff7afa68d596dedfa0a3 | 2026-12-18 | Read-only counts (Jeff's Corp tempo; goal-plan step 0): scripts only, results in fixes/corp-gameplan-1217/jeff-tempo/ |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
