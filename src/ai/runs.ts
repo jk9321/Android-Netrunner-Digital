@@ -2261,6 +2261,15 @@ function unseenAgendas(state: GameState): { points: number; codes: string[]; eac
   });
 }
 
+/**
+ * The share of the Corp's gain a steal on `serverId` also denies (stealWorth's `deny`): none from Archives (an agenda
+ * there is out of the Corp's reach already), the remote share for a remote, the central share for HQ and R&D.
+ */
+export function serverDeny(state: GameState, serverId: string): number {
+  if (serverId === 'archives') return 0;
+  return state.corp.servers[serverId]?.isRemote ? P(K.denyRemote) : P(K.denyCentral);
+}
+
 /** An unseen agenda's steal worth: by the pool's whole-point agendas where one of them wins (1.17.1, 10.3.1c), else at their mean points. */
 export function unseenStealWorth(state: GameState, deny: number, points = unseenAgendas(state).points): number {
   const { each } = unseenAgendas(state);
@@ -2794,7 +2803,7 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   if (prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP) {
     const agenda = findCardAnywhere(state, prompt.source.instanceId);
     if (!agenda) return undefined;
-    const deny = breached === 'archives' ? 0 : state.corp.servers[breached]?.isRemote ? P(K.denyRemote) : P(K.denyCentral);
+    const deny = serverDeny(state, breached);
     const points = cardDef(agenda).agenda_points ?? 1;
     const taken = stolenPointsOf(agenda.cardCode, breached);
     const hit = stealHit(state, run.server, agenda, state.runner.grip.length, purse);
@@ -3060,7 +3069,7 @@ export function breachAccesses(state: GameState, serverId: string): { accesses: 
  * rezzed ice's tank damage adds up to more than the grip, the tank whose break costs least more per card saved is
  * broken instead (its `noDamage` price). Null when no choice leaves the damage within the grip.
  */
-function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
+export function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
   const prices = new Map(ices.map(ice => [ice.instanceId, icePrice(state, ice)] as const));
   const damageOf = () => ices.reduce((n, ice) => n + (ice.isRezzed ? prices.get(ice.instanceId)!.damage ?? 0 : 0), 0);
   for (let damage = damageOf(); damage > state.runner.grip.length; damage = damageOf()) {

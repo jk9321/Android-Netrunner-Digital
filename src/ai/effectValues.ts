@@ -12,7 +12,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, iceCreditNeed, isTrap, plannedSubroutines, subroutineCost, tankDamage } from './runs';
+import { BLOCK, asRezzed, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, spendCost, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -139,20 +139,6 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
  * it breaks those). Rezzed ice the rig pays to break passes at the measured ICE_PASS.passed below.
  */
 /**
- * The Runner tanks an ice's subroutines on the way to an agenda when it can pay to break the ones
- * that end the run and the rest cost it less than half the agenda is worth to it (net damage
- * priced on the damage clock, so a small grip won't take it).
- */
-function canTank(state: GameState, ice: CardInstance, credits: number): boolean {
-  if (iceCreditNeed(state, ice) > credits) return false;
-  const priced = plannedSubroutines(state, ice).map((s, i) => ({ label: s.label, i, cost: subroutineCost(state, s.label, ice) })).filter(s => s.cost < BLOCK);
-  // The tanked subroutines' damage together, in order (tankDamage, the owner; RM-TANK-NOT-SINGLE): more than the grip is no way past
-  if (tankDamage(state, priced).lethal !== undefined) return false;
-  const tank = priced.reduce((n, s) => n + s.cost, 0);
-  return tank < P(K.tankShare) * pointGain(progress(state, 'runner'), agendaOdds(state).points);
-}
-
-/**
  * Measured pass rates per ice approach (900 Standard-pool self-play games, scripts/odds-recount.ts;
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md): `passed` for rezzed ice the Runner can pay for (96.7% of
  * 3,350) and for unrezzed ice when the Corp is broke, under unknownIceRichAt credits (93.2% of 1,252: it rezzed 8.9%);
@@ -174,7 +160,7 @@ export function runSuccess(state: GameState, serverId: string): number {
   return memo(state, 'runSuccess:' + serverId, () => {
     // The rez budget outside the guard: the same memo entry the leaf's ice pricing already filled
     const ice = ownIce(state, server);
-    return withPricing({ pricingIce: true }, () => passOdds(state, ice));
+    return withPricing({ pricingIce: true }, () => passOdds(state, ice, serverDeny(state, serverId)));
   });
 }
 
@@ -200,24 +186,40 @@ export function priceIce(state: GameState, ice: CardInstance): number {
   return withPricing({ pricingIce: true }, () => iceCost(state, ice));
 }
 
-function passOdds(state: GameState, ices: CardInstance[], income = 0): number {
+/**
+ * The odds the Runner gets through `ices` into the server on its next turn, by the Runner's own way past (runs.ts runPrices:
+ * icePrice per rezzed ice, the cheaper of break and tank, with the tanks together kept within the grip; RULE-ONE-OWNER). A
+ * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
+ * compares with credits), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
+ * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
+ * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
+ * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
+ * passes at the measured unknown-ice rates.
+ */
+function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0): number {
   let credits = state.runner.credits + income;
+  const prices = runPrices(state, ices.filter(ice => ice.isRezzed));
   let pass = 1;
+  let stopped = !prices;
+  let spent = 0;
+  let lost = 0;
   for (const ice of [...ices].reverse()) {
     if (!ice.isRezzed) {
       pass *= state.corp.credits >= P(K.unknownIceRichAt) ? ICE_PASS.unrezzedRich : ICE_PASS.passed;
       continue;
     }
-    const cost = iceCost(state, ice);
-    if (cost <= credits) {
-      credits -= cost;
-      pass *= ICE_PASS.passed;
-    } else if (canTank(state, ice, credits)) {
-      // Ice that can't end the run (Doomscroll) doesn't stop a Runner who can take what it does (Jeff's rule)
-      credits -= iceCreditNeed(state, ice);
-      pass *= P(K.tankedPass);
-    } else pass *= P(K.blockedPass);
+    const price = prices?.get(ice.instanceId);
+    if (!price || price.credits >= BLOCK || price.value >= BLOCK || price.credits > credits) {
+      pass *= P(K.blockedPass);
+      stopped = true;
+      continue;
+    }
+    credits -= price.credits;
+    spent += price.credits;
+    lost += price.value;
+    pass *= price.credits === 0 && price.value > 0 ? P(K.tankedPass) : ICE_PASS.passed;
   }
+  if (!stopped && (spent > 0 || lost > 0) && spendCost(state, spent) + lost >= unseenStealWorth(state, deny, agendaOdds(state).points)) pass *= P(K.blockedPass);
   return pass;
 }
 
@@ -242,7 +244,7 @@ export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun
     return withPricing({ pricingIce: true }, () => {
       // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
       if (server.isRemote && server.ice.length === 0) return 1;
-      return run * passOdds(state, ice, coming);
+      return run * passOdds(state, ice, serverDeny(state, serverId), coming);
     });
   });
 }

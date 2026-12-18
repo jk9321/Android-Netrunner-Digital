@@ -82,7 +82,12 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
     expect(order.map(c => (c.action as Install).targetServerId)).toEqual(expect.arrayContaining(['hq', 'rd']));
   });
 
-  it('T2 #12: the Normal Corp still builds its first scoring remote (Send a Message on remote-1)', () => {
+  // OPEN REGRESSION, kept failing (Corp coordinator ruling): since the Corp's steal odds read the Runner's own way past
+  // (effectValues.ts passOdds on runs.ts runPrices), remote-1's Attini (no end-the-run subroutine: three "1 net damage
+  // unless the Runner pays 2") is no wall to a Runner it can't flatline, so Send a Message there reads 0.383 stolen next
+  // turn (was 0.045, Attini read as blocking) and the look-ahead draws instead (install 0.39 -> -5.78, draw -8.23 ->
+  // -5.09). Trace: scripts/gameplan/pick-trace.ts
+  it.fails('T2 #12: the Normal Corp still builds its first scoring remote (Send a Message on remote-1)', () => {
     const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12))) as Install;
     expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-21', targetServerId: 'remote-1' });
   }, 240_000);

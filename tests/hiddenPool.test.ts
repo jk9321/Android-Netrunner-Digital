@@ -75,7 +75,7 @@ describe('U5 V1: the one hidden-card pool', () => {
 // Rev 1 S2 (the viewer rule, hidden information): the viewer is passed, never read from the pricing frame, and only the
 // Corp's own card formulas (`corp:` entries, corpEffect) and Spin Doctor's `spent` (by its own viewer, M5) read the Corp's
 // pool. Every other reader, the Corp's models of the Runner among them (boardNeed, the reply's Runner, the Runner's rig in
-// the Corp's leaf, canTank), reads the Runner's. A new 'corp' or viewer-variable call to a reading of the pool fails here.
+// the Corp's leaf, passOdds' steal worth), reads the Runner's. A new 'corp' or viewer-variable call to a reading of the pool fails here.
 describe('U5 V1 (rev 1 S2): who reads the Corp pool', () => {
   it('only the listed Corp entries pass the Corp or a viewer variable to a reading of the pool', () => {
     const dir = new URL('../src/ai/', import.meta.url);

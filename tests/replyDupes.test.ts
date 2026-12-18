@@ -82,13 +82,15 @@ describe('F275: one end board, one reply line', () => {
   // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
   // click (the rule's pin is the unit test above). Since the corp gameplan order the Corp builds its scoring remote here
   // instead (Vampyronassa on a new remote, then Fujii Asset Retrieval behind it), beta's credit click then La Costa Grid
-  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick is ice on a new remote', () => {
+  // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices), Vampyronassa
+  // (no end-the-run subroutine: lose 2 credits, 2 net damage) is no wall to a 10-credit Runner, so Fujii Asset Retrieval
+  // behind it reads stolen (that line 0.67 -> -11.29): the Corp advances Charlotte Caçador instead (recorded as found)
+  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick advances Charlotte Caçador', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
     const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
     expect(actions.some(a => title(a) === '30050')).toBe(false);
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', asNewRemote: true });
-    expect(s.corp.hq.find(c => 'cardInstanceId' in pick && c.instanceId === pick.cardInstanceId)?.cardCode).not.toBe('30050');
+    expect(pick).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: s.corp.servers['remote-1'].root[0].instanceId });
   }, 120000);
 
   // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge

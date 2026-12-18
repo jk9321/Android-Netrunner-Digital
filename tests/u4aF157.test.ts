@@ -23,8 +23,9 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // shipped round 1 table, the Corp installs Manegarm Skunkworks into remote-3 (4 rezzed ice) with the debt on or off; round
   // 0's answers (Superconducting Hub in a new, unprotected remote with the Runner on 4 points and 6 credits, debt on; in
   // remote-3, debt off) were the naked agenda, the worse answer. Zone odds (hiddenPool.ts zoneAgendas; recorded as found,
-  // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp draws, debt on or off
-  it('a draw (Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
-    expect(corpPick(board())).toBe('DRAW_CARD::');
+  // for the Corp side to judge): the Corp's model of the Runner reads HQ by the count, and the Corp drew, debt on or off.
+  // Since the Corp's steal odds read the Runner's own way past (passOdds on runPrices): a credit (recorded as found)
+  it('a credit (a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+    expect(corpPick(board())).toBe('GAIN_CREDIT::');
   }, 300_000);
 });
