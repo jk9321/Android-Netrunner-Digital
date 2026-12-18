@@ -1,0 +1,118 @@
+/**
+ * The Corp's tempo, turn by turn: Jeff's own Corp games (replayed from tests/fixtures/human-games, config.ai 'runner')
+ * against the AI Corp on the same deck pairs (Normal v Normal, fresh seeds). For each Corp turn: credits at its start and
+ * end, clicks spent by kind (credit, draw, install by card type and server, advance, operation, ability, purge, trash),
+ * credits gained by operations, rezzes and their cost, ice installed by server, the scoring remote (board.ts
+ * scoringRemote) at the turn's end with its ice, rezzed ice, break-in (iceCreditNeed, run-ending subroutines) and whole
+ * toll (iceCost: damage and tags in credits too), all ice read as rezzed, against the Runner's credits; agenda installs
+ * in remotes and scores, each with the Runner's credits at that moment. One JSON line a Corp turn ("turn"), one a game.
+ * Measurement only: play is unchanged.
+ *   MODE=jeff npx vite-node scripts/gameplan/tempo.ts                      (every Jeff-as-Corp fixture, replayed)
+ *   MODE=ai SEEDS=10 SHARD=0/64 npx vite-node scripts/gameplan/tempo.ts    (the AI Corp on those deck pairs)
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../../src/core';
+import { deckGameSetup } from '../../src/data/decks';
+import { GameRunner } from '../../src/ai/playout';
+import { createAgent } from '../../src/ai';
+import { scoringRemote } from '../../src/ai/board';
+import { asRezzed, iceCost, iceCreditNeed } from '../../src/ai/runs';
+
+const DIR = 'tests/fixtures/human-games';
+type Report = { config: { seed: number; ai?: string; corpDeck: never; runnerDeck: never; difficulty?: string }; moves: GameAction[]; startStops?: GameState['stops'] };
+const reports = readdirSync(DIR).filter(f => /^report-\d+\.json$/.test(f)).map(f => ({ id: Number(f.match(/\d+/)![0]), r: JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')) as Report })).filter(x => x.r.config.ai === 'runner').sort((a, b) => a.id - b.id);
+const mode = process.env.MODE ?? process.env.ARGS?.match(/mode=(\w+)/)?.[1] ?? 'jeff';
+const seeds = Number(process.env.SEEDS ?? process.env.ARGS?.match(/seeds=(\d+)/)?.[1] ?? 10);
+const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+
+const BLOCKED = 99;
+const typeOf = (c: CardInstance) => cardDef(c).type_code;
+const sum = (s: GameState, ice: CardInstance[], f: (s: GameState, c: CardInstance) => number) => Math.min(BLOCKED, ice.reduce((t, c) => t + Math.min(BLOCKED, f(s, asRezzed(s, c))), 0));
+const serverClass = (s: GameState, id: string | undefined, asNew?: boolean) => (asNew || !id ? 'new' : id.startsWith('remote') ? (scoringRemote(s)?.id === id ? 'scoring' : 'remote') : id);
+const remoteAgendaIds = (s: GameState) => new Set(Object.values(s.corp.servers).filter(v => v.isRemote).flatMap(v => v.root).filter(c => typeOf(c) === 'agenda').map(c => c.instanceId));
+
+type Turn = Record<string, unknown> & { clicks: Record<string, number>; ice: Record<string, number>; agendaInstalls: number[]; scores: number[]; rez: { n: number; cost: number }; opGain: number };
+
+/** Feeds each (before, action, after) of a game; writes one line a Corp turn. */
+function tracker(game: Record<string, unknown>) {
+  let t: Turn | null = null;
+  const out: Turn[] = [];
+  const close = (s: GameState) => {
+    if (!t) return;
+    const sr = scoringRemote(s);
+    t.end = {
+      credits: s.corp.credits,
+      scoring: sr ? { ice: sr.ice.length, rez: sr.ice.filter(c => c.isRezzed).length, breakIn: sum(s, sr.ice, iceCreditNeed), toll: sum(s, sr.ice, iceCost), root: sr.root.length } : null,
+      remoteMax: Math.max(0, ...Object.values(s.corp.servers).filter(v => v.isRemote).map(v => v.ice.length)),
+      iceTotal: Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length, 0),
+      iceRezzed: Object.values(s.corp.servers).reduce((n, v) => n + v.ice.filter(c => c.isRezzed).length, 0),
+      runnerCredits: s.runner.credits,
+      corpPts: s.corp.scoreArea.length, runnerPts: s.runner.scoreArea.length,
+    };
+    out.push(t);
+    t = null;
+  };
+  return {
+    step(a: GameState, act: GameAction, b: GameState) {
+      if (a.activePlayer === 'corp' && !t && a.phase === 'corp_turn') {
+        t = { kind: 'turn', ...game, turn: a.turnNumber, credits: a.corp.credits, runnerCredits: a.runner.credits, hqAgendas: a.corp.hq.filter(c => typeOf(c) === 'agenda').length, clicks: {}, ice: {}, agendaInstalls: [], scores: [], rez: { n: 0, cost: 0 }, opGain: 0 };
+      }
+      if (t && a.activePlayer === 'corp' && act.player === 'corp') {
+        const spent = a.activePlayer === b.activePlayer ? Math.max(0, a.corp.clicks - b.corp.clicks) : a.corp.clicks;
+        let k: string = act.type;
+        if (act.type === 'INSTALL_CARD') {
+          const i = act as GameAction & { cardInstanceId: string; targetServerId?: string; asNewRemote?: boolean };
+          const card = findCardAnywhere(a, i.cardInstanceId);
+          const type = card ? typeOf(card) : '?';
+          const where = serverClass(a, i.targetServerId, i.asNewRemote);
+          k = `install ${type} ${type === 'ice' ? where : where === 'hq' || where === 'rd' || where === 'archives' ? 'central' : 'remote'}`;
+          if (type === 'ice') t.ice[where] = (t.ice[where] ?? 0) + 1;
+        }
+        if (act.type === 'PLAY_OPERATION_OR_EVENT') t.opGain += Math.max(0, b.corp.credits - a.corp.credits);
+        if (act.type === 'REZ_CARD') { t.rez.n++; t.rez.cost += Math.max(0, a.corp.credits - b.corp.credits); }
+        if (spent > 0) t.clicks[k] = (t.clicks[k] ?? 0) + spent;
+      }
+      if (t) {
+        const before = remoteAgendaIds(a);
+        for (const id of remoteAgendaIds(b)) if (!before.has(id) && b.activePlayer === 'corp') t.agendaInstalls.push(b.runner.credits);
+        if (b.corp.scoreArea.length > a.corp.scoreArea.length) t.scores.push(b.runner.credits);
+      }
+      if (t && b.activePlayer === 'runner') close(b);
+    },
+    finish(s: GameState) {
+      close(s);
+      for (const x of out) console.log(JSON.stringify(x));
+      console.log(JSON.stringify({ kind: 'game', ...game, winner: s.winner, turns: s.turnNumber, corpPts: s.corp.scoreArea.length, runnerPts: s.runner.scoreArea.length }));
+    },
+  };
+}
+
+if (mode === 'jeff') {
+  for (const { id, r } of reports) {
+    let s: GameState = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+    if (r.startStops) s = { ...s, stops: r.startStops };
+    const tr = tracker({ src: 'jeff', report: id, corp: (r.config.corpDeck as { name: string }).name, difficulty: r.config.difficulty });
+    let err = '';
+    for (const m of r.moves) {
+      let b: GameState;
+      try { b = executeAction(s, m); } catch (e) { err = (e as Error).message.slice(0, 120); break; }
+      tr.step(s, m, b);
+      s = b;
+    }
+    tr.finish(s);
+    if (err) console.log(JSON.stringify({ kind: 'error', report: id, turn: s.turnNumber, err }));
+  }
+} else {
+  const jobs = reports.flatMap(({ id, r }) => Array.from({ length: seeds }, (_, k) => ({ id, r, seed: 9000 + 97 * k + id }))).filter((_, i) => i % shards === shard);
+  for (const { id, r, seed } of jobs) {
+    const s0 = createInitialGameState(deckGameSetup(seed, r.config.corpDeck, r.config.runnerDeck));
+    const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const tr = tracker({ src: 'ai', report: id, seed, corp: (r.config.corpDeck as { name: string }).name });
+    for (let n = 0; n < 20000; n++) {
+      const a = gr.state;
+      if (a.winner || !gr.step()) break;
+      tr.step(a, gr.last!, gr.state);
+    }
+    tr.finish(gr.state);
+  }
+}
