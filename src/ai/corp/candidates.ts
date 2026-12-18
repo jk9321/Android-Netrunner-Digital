@@ -11,7 +11,9 @@ import { GameplanGoal, Placement, corpAssetRoots, countedPlace, coverOf, gamepla
 import { archivesWantsIce, rezAllowed } from './rez';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
-import { allottedClicks } from '../nextTurnMoney';
+import { allottedClicks, runnerMoney } from '../nextTurnMoney';
+import { asRezzed, iceCreditNeed } from '../runs';
+import { trashCost } from '../../core/engine/cardEffects';
 import { pointGain, progress, stealWins } from '../valueModel';
 import { stake } from './pools';
 
@@ -205,7 +207,7 @@ function opensInstallOnly(board: GameState): boolean {
 
 /** Ice the Corp can install and still rez within keep (rule 8.5.11a: 1 credit per ice already protecting the server). */
 /** STEP 0 SCRATCH (measurement branch ai-corp-stake-step0, never merges): plan ice-follows-stake A and B as switches. */
-export const STEP0 = { a: false, b: false };
+export const STEP0 = { a: false, b: false, trashAfford: false };
 
 function icePaid(state: GameState, card: CardInstance, a: Install, keep: number): boolean {
   const server = a.asNewRemote || !a.targetServerId ? null : state.corp.servers[a.targetServerId];
@@ -679,7 +681,19 @@ function stakeAValue(state: GameState, after: GameState, server: string, kind: '
   const fall = Math.max(0, stealOdds(state, server) - stealOdds(after, server));
   const agendas = state.corp.hq.filter(c => typeOf(c) === 'agenda');
   // An asset remote: its root's assets (rootAssetKeep, the value model's scale as pointGain) for the same turns
-  if (kind === 'asset') return fall * rootAssetKeep(state.corp.servers[server]?.root ?? [], state) * agendas.length;
+  if (kind === 'asset') {
+    const root = state.corp.servers[server]?.root ?? [];
+    // trashAfford: the Runner can get in and pay the trash with its credits and next turn's money (iceCreditNeed, all ice
+    // as rezzed; the costliest asset's trash cost), before less after: 1 when this ice makes the trash unaffordable
+    const fallT = () => {
+      const assets = root.filter(c => cardDef(c).type_code === 'asset').map(c => trashCost(state, c) ?? Infinity);
+      const trash = assets.length ? Math.min(...assets) : Infinity;
+      const budget = state.runner.credits + runnerMoney(state);
+      const can = (b: GameState) => (b.corp.servers[server]?.ice ?? []).reduce((n, c) => n + Math.min(1e6, iceCreditNeed(b, asRezzed(b, c))), 0) + trash <= budget;
+      return (can(state) ? 1 : 0) - (can(after) ? 1 : 0);
+    };
+    return (STEP0.trashAfford ? Math.max(0, fallT()) : fall) * rootAssetKeep(root, state) * agendas.length;
+  }
   if (kind === 'central') return fall * stake(state, server, { leaving }).loss * agendas.length;
   const prog = progress(state, 'runner');
   return fall * agendas.reduce((n, c) => n + pointGain(prog, cardDef(c).agenda_points ?? 0), 0);

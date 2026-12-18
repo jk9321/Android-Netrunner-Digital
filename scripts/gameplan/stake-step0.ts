@@ -37,9 +37,10 @@ const typeOf = (c: CardInstance) => cardDef(c).type_code;
 const isMain = (s: GameState) => s.activePlayer === 'corp' && s.phase === 'corp_turn' && !activePrompt(s) && !s.activeRun && s.corp.clicks > 0;
 const where = (a: Record<string, unknown>) => (a.asNewRemote || !a.targetServerId ? 'new' : String(a.targetServerId));
 
-function ask(s: GameState, a: boolean, b: boolean) {
+function ask(s: GameState, a: boolean, b: boolean, t = false) {
   STEP0.a = a;
   STEP0.b = b;
+  STEP0.trashAfford = t;
   try {
     const v = corpDecisionView(structuredClone(s));
     return asSide('corp', () => inDecision(v, 'corp', () => {
@@ -56,6 +57,7 @@ function ask(s: GameState, a: boolean, b: boolean) {
   } finally {
     STEP0.a = false;
     STEP0.b = false;
+    STEP0.trashAfford = false;
   }
 }
 
@@ -78,7 +80,7 @@ for (const [seed, corpName, runnerName] of deals) {
         const sr = scoringRemote(v, true);
         return { case: goal?.kind ?? null, scoring: sr?.id ?? null, scoringIce: sr?.ice.length ?? 0, short: sr ? !!scoringShort(v) : null };
       }));
-      const out = { base: ask(s, false, false), a: ask(s, true, false), b: ask(s, false, true), ab: ask(s, true, true) };
+      const out = { base: ask(s, false, false), a: ask(s, true, false), b: ask(s, false, true), ab: ask(s, true, true), at: ask(s, true, false, true), abt: ask(s, true, true, true) };
       n++;
       pending = { kind: 'dec', seed, turn: s.turnNumber, clicks: s.corp.clicks, credits: s.corp.credits, hqSize: s.corp.hq.length, handLimit: s.corp.handSizeLimit, hqAgendas: s.corp.hq.filter(c => typeOf(c) === 'agenda').length, ...info, ...out };
     }
