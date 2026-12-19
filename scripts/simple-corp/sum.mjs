@@ -23,6 +23,9 @@ function table(gs, name) {
   console.log(`  remote ice at agenda install ${f(mean(inst))} +- ${f(se(inst))} (${inst.length} installs, ${f(inst.length / gs.length)}/game)   Jeff 1.6`);
   console.log(`  ice rezzed      ${f(100 * rez, 0)}% (per game ${f(100 * mean(rezPer), 0)} +- ${f(100 * se(rezPer), 0)})   Jeff 62-71%`);
   console.log(`  HQ agendas/turn ${f(mean(hqPer))} +- ${f(se(hqPer))}   Jeff 1.4`);
+  const st = {};
+  for (const g of gs) for (const [k, v] of Object.entries(g.stolen ?? {})) st[k] = (st[k] ?? 0) + v / gs.length;
+  console.log(`  Runner points/game by server: ${Object.entries(st).map(([k, v]) => k + ' ' + f(v)).join('  ')}`);
   console.log(`  broke turns/game ${f(mean(per('brokeTurns')))}  pts ${f(mean(per('corpPts')))}-${f(mean(per('runnerPts')))}  turns ${f(mean(per('turns')), 1)}  secs/game ${f(mean(per('secs')), 1)}`);
 }
 const arm = load(armFiles);
