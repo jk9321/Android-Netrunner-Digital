@@ -21,6 +21,7 @@ import { TurnFrom, nextTurn } from '../src/ai/nextTurnMoney';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { installIceForTest, newGame } from './helpers';
+import { rezSetPricer } from '../src/ai/rezPayment';
 import '../src/ai';
 import { installCorpFloorCheck } from './helpers/corpFloor';
 
@@ -29,21 +30,31 @@ beforeAll(() => installCorpFloorCheck());
 
 const inCorp = <X>(s: GameState, f: () => X): X => asSide('corp', () => inDecision(s, 'corp', () => f()));
 
-/** The parent's rez sets (beta 158a0c6 hold.ts turnQuestion's loop and sort), with F240's rule since: an ice the Corp cannot rez on the board money aside (WalkIce.unrezzable) is in no affordable set. */
+/**
+ * The parent's rez sets (beta 158a0c6 hold.ts turnQuestion's loop and sort), with F240's rule since: an ice the Corp
+ * cannot rez on the board money aside (WalkIce.unrezzable) is in no affordable set; and ai-corp-rez-pay's: a set's rez is
+ * what it takes from the pool (rezSetPricer, forfeits planned against the Corp's credits or its pool where the budget is
+ * unbounded), with each ice's pool part (`costs`) where the set pays some of it another way.
+ */
 function parentSets(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion['sets'] {
   const all = state.corp.servers[server]?.ice ?? [];
   const start = walkStart(state, true, !from.rest, picked);
   const base = walkIce(state, start, all);
   const n = Math.min(all.length, 10);
   const sets: TurnQuestion['sets'] = [];
+  const price = rezSetPricer(state, all.slice(0, n));
   for (let mask = 0; mask < 1 << n; mask++) {
     let rez = 0;
-    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed || base[i].unrezzable ? Infinity : rez + base[i].rezCost;
+    const idx: number[] = [];
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) base[i].rezzed || base[i].unrezzable ? (rez = Infinity) : idx.push(i);
+    const paid = rez < Infinity && idx.length ? price(idx, Number.isFinite(corpCredits) ? corpCredits : state.corp.credits) : undefined;
+    if (paid) rez = paid.pool;
     const affordable = rez < Infinity && rez <= corpCredits;
     if (!affordable && mask) continue;
+    const costs = paid && idx.some((i, k) => paid.each[k] !== base[i].rezCost) ? base.map((c, i) => (idx.includes(i) ? paid.each[idx.indexOf(i)] : c.rezCost)) : undefined;
     const target = runTarget(state, base, server, new Set(all.slice(0, n).filter((_, i) => mask & (1 << i)).map(c => c.instanceId)));
     const fits = target.ice.some(c => c.fits !== undefined) ? target.ice.map(c => c.fits ?? 0) : undefined;
-    sets.push({ mask, rez, affordable, ...(fits ? { fits } : {}) });
+    sets.push({ mask, rez, affordable, ...(fits ? { fits } : {}), ...(costs ? { costs } : {}) });
   }
   sets.sort((a, b) => a.rez - b.rez || a.mask - b.mask);
   return sets;

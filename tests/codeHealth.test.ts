@@ -330,6 +330,7 @@ describe('AI code health (audit guards)', () => {
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'rezModel.ts': [2, 'a modelled steal adds points to the score itself, then restores it'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
+      'rezPayment.ts': [1, "paidBoard: a forfeit paid for a rez takes the agenda's printed points off the Corp's score (forfeitAgenda, rules 1.16)"],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
@@ -388,7 +389,6 @@ describe('AI code health (audit guards)', () => {
       ['corp/rez.ts', 'if (!run || run.icePosition === null) return null;', `countedRez: ${REZ_WINDOW}`],
       ['corp/rez.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
       ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
-      ['corp/hold.ts', 'sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction', `runQuestion's paidAnotherWay: ${REZ_WINDOW}, and the rez's legality is asked`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
@@ -783,9 +783,10 @@ describe('AI code health (audit guards)', () => {
   // iceServers: where the order offers an ice's install, for the price of an ice in R&D (handValues.ts placedIce)
   // centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
-  it('keeps the Corp ports to exactly these seven (corpPorts.ts)', async () => {
+  // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
+  it('keeps the Corp ports to exactly these eight (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 

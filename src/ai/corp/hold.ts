@@ -1,4 +1,4 @@
-import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
+import { CardInstance, GameState, activePrompt, cardDef, getCardScript, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
@@ -6,6 +6,7 @@ import { approachFacts, asRezzed, bioroidBreakClicks, breakPlans, selfBreakCredi
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../runs';
+import { rezSetPricer } from '../rezPayment';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { corpDrawRoom, memo } from '../valueModel';
@@ -887,8 +888,11 @@ export interface TurnQuestion extends TurnInput {
   server: string;
   budget: number;
   ice: SearchIce[];
-  /** Each rez set: its mask, rez cost, whether affordable, and per ice the bypass modes that fit (runTarget). */
-  sets: { mask: number; rez: number; affordable: boolean; fits?: number[] }[];
+  /**
+   * Each rez set: its mask, what it takes from the Corp's pool (rezSetPricer), whether affordable, per ice the bypass
+   * modes that fit (runTarget), and per ice its pool part where a set pays some of it another way (`costs`).
+   */
+  sets: { mask: number; rez: number; affordable: boolean; fits?: number[]; costs?: number[] }[];
   /** The server's approach tolls (serverTolls), the same for every set. */
   approach?: TollFacts[];
 }
@@ -934,16 +938,25 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   // F146: runTarget's fits without a board per set where none can fit (bypassModes' count reads the rig alone; a set's
   // bypassBoard changes the server's ice); its approach tolls are every set's, asked once below
   const fitting = base.length > 0 && bypassModes(state, []).length > 0;
+  // What each set takes from the Corp's pool (rezPayment.ts, the one owner of the ways to pay: a forfeit for Biawak's
+  // 10 while the Corp is short, Mahkota Langit Grid's hosted credits), each ice's part for the walk's own payments
+  const price = rezSetPricer(state, all.slice(0, n));
   for (let mask = 0; mask < 1 << n; mask++) {
+    const idx: number[] = [];
     let rez = 0;
-    for (let i = 0; i < n; i++) if (mask & (1 << i)) rez = base[i].rezzed || base[i].unrezzable ? Infinity : rez + base[i].rezCost;
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) base[i].rezzed || base[i].unrezzable ? (rez = Infinity) : idx.push(i);
     // A set with an ice rezzed already is the set without it (its rez cost is no rez's; with the rez budget asked
     // as unlimited, by holdingRez, it was walked again for nothing)
+    // Forfeits are planned against the Corp's money: its credits asked, or with the budget unbounded (holdingRez) its pool
+    const paid = rez < Infinity && idx.length ? price(idx, Number.isFinite(corpCredits) ? corpCredits : state.corp.credits) : undefined;
+    if (paid) rez = paid.pool;
     const affordable = rez < Infinity && rez <= corpCredits;
     if (!affordable && mask) continue;
+    // Each ice's pool part where it is not its rez cost (paid another way), for the walk's payment at its approach
+    const costs = paid && idx.some((i, k) => paid.each[k] !== base[i].rezCost) ? base.map((c, i) => (idx.includes(i) ? paid.each[idx.indexOf(i)] : c.rezCost)) : undefined;
     const fit = fitting ? fitMasks(bypassBoard(state, server, base, new Set(all.slice(0, n).filter((_, i) => mask & (1 << i)).map(c => c.instanceId))), server) : undefined;
     const fits = fit && base.map((_, i) => fit[i] ?? 0);
-    sets.push({ mask, rez, affordable, ...(fits ? { fits } : {}) });
+    sets.push({ mask, rez, affordable, ...(fits ? { fits } : {}), ...(costs ? { costs } : {}) });
   }
   // Cheapest first, ties in mask order: the first that holds is the answer
   sets.sort((a, b) => a.rez - b.rez || a.mask - b.mask);
@@ -962,8 +975,12 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
 
 /** The run of a question's rez set: the ice as met, the set's ice rezzed as approached, the bypass modes that fit each. */
 function setTarget(q: TurnQuestion, k: number): SearchTarget {
-  const { mask, fits } = q.sets[k];
-  return { server: q.server, ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}) })), ...(q.approach ? { approach: q.approach } : {}) };
+  const { mask, fits, costs } = q.sets[k];
+  return {
+    server: q.server,
+    ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}), ...(costs ? { rezCost: costs[i] } : {}) })),
+    ...(q.approach ? { approach: q.approach } : {}),
+  };
 }
 
 /** The search of a question (pure: it reads `q` alone), with the walk work it cost (charged back on a cache hit). */
@@ -1298,8 +1315,8 @@ export interface RunQuestion {
   ice: SearchIce[];
   board: WalkBoard | null;
   first: WalkState | null;
-  /** In mask order over the unrezzed ice further in: the set's rez cost (the approached ice's included), its ice, per ice the bypass modes that fit. */
-  sets: { cost: number; up: string[]; fits?: number[] }[];
+  /** In mask order over the unrezzed ice further in: what the set takes from the Corp's pool (rezSetPricer, the approached ice's included), its ice, per ice the bypass modes that fit, and per ice its pool part where the set pays some of it another way (`costs`). */
+  sets: { cost: number; up: string[]; fits?: number[]; costs?: Record<string, number> }[];
   /** The server's approach tolls still ahead (serverTolls, `thisRun`). */
   approach?: TollFacts[];
 }
@@ -1325,27 +1342,36 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   const must = sv.ice.filter(c => opts.mustRez?.includes(c.instanceId));
   // An ice the Corp cannot rez on this board whatever its money (rezzableAside) is in no set
   if (must.some(c => !c.isRezzed && !rezzableAside(state, c))) return none;
-  const base = must.reduce((n, c) => n + rezCost(state, c), 0);
-  // The approached ice may be rezzable for less than its printed cost (Biawak's forfeit)
-  const paidAnotherWay = base > credits && must.length > 0 && must.every(c => c.instanceId === sv.ice[run.icePosition ?? -1]?.instanceId && isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: c.instanceId }));
-  if (base > credits && !paidAnotherWay) return none;
-  const spare = paidAnotherWay ? 0 : credits - base;
   const open = (opts.further ?? true) && pos > 0 ? sv.ice.slice(0, pos).filter(c => !c.isRezzed && rezzableAside(state, c)).slice(0, 10) : [];
+  // What each set takes from the Corp's pool (rezPayment.ts, the one owner of the ways to pay: Biawak's forfeit while
+  // the Corp is short, Mahkota Langit Grid's hosted credits), the must-rez ice first (rezSetPricer over must, then open)
+  const price = rezSetPricer(state, [...must, ...open]);
+  const mustIdx = must.map((_, i) => i);
+  // Forfeits are planned against the Corp's money: its credits asked, or with the budget unbounded its pool
+  const target = Number.isFinite(credits) ? credits : state.corp.credits;
+  const paidMust = price(mustIdx, target);
+  const base = paidMust.pool;
+  if (base > credits) return none;
+  const spare = credits - base;
   const start = walkStart(state, false);
   const ice0 = walkIce(state, start, sv.ice);
   const board = walkBoard(state, start, [{ server, ice: ice0 }]);
   const sets: RunQuestion['sets'] = [];
   for (let mask = 0; mask < 1 << open.length; mask++) {
     const extra = open.filter((_, i) => mask & (1 << i));
-    const cost = base + extra.reduce((n, c) => n + rezCost(state, c), 0);
-    if (cost - base > spare) continue;
+    const paid = mask ? price([...mustIdx, ...open.flatMap((_, i) => (mask & (1 << i) ? [must.length + i] : []))], target) : paidMust;
+    const cost = paid.pool;
+    if (cost > credits) continue;
+    // Each rezzed ice's pool part (paid.each, must first then extra), for the walk's payment at its approach
+    const part = new Map([...must, ...extra].map((c, k) => [c.instanceId, paid.each[k]]));
     const up = new Set([...must.map(c => c.instanceId), ...extra.map(c => c.instanceId)]);
     // The fit read without the encounter under way (a strength fit reads its boosts; 3.9.5b): the ice further in is met
     // in encounters of its own, and the encountered ice's bypass is offered as its encounter begins (6.9.3a, 6.5.8b),
     // before any boost; once that encounter is past its beginning (WalkIce.begun) the walk offers it no bypass
     const view = outsideEncounter(withServerIce(state, sv.id, sv.ice.map(c => (up.has(c.instanceId) ? asRezzed(state, c) : c))));
     const fits = fitMasks(view, sv.id);
-    sets.push({ cost, up: [...up], ...(fits ? { fits } : {}) });
+    const costs = [...part].some(([id, x]) => x !== rezCost(state, sv.ice.find(c => c.instanceId === id)!)) ? Object.fromEntries(part) : undefined;
+    sets.push({ cost, up: [...up], ...(fits ? { fits } : {}), ...(costs ? { costs } : {}) });
   }
   // The Corp pays each rez as its ice is approached (6.4.3): it starts with the approached ice's cost still in hand.
   // The run's own credits: the fund and Overclock's; the cards that pay during it are the first state's (runCredits)
@@ -1367,7 +1393,7 @@ function solveRun(q: RunQuestion): Hold {
   for (const set of q.sets) {
     if (set.cost >= best) continue;
     const up = new Set(set.up);
-    const ice = q.ice.map((c, i) => ({ ...c, inS: up.has(c.id), ...(set.fits ? { fits: set.fits[i] } : {}) }));
+    const ice = q.ice.map((c, i) => ({ ...c, inS: up.has(c.id), ...(set.fits ? { fits: set.fits[i] } : {}), ...(set.costs && c.id in set.costs ? { rezCost: set.costs[c.id] } : {}) }));
     const need = new Walk(q.board, [{ server: q.server, ice, ...(q.approach ? { approach: q.approach } : {}) }], undefined, false).fromIce({ ...q.first }, q.pos);
     if (need > mostNeed) mostNeed = need;
     if (need > budget) {

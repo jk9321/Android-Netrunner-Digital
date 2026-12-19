@@ -78,6 +78,10 @@ export const archivesPayoffOf = (code: string): boolean => !!CARDS[code]?.archiv
 export const movesItselfOf = (code: string): boolean => !!CARDS[code]?.movesItself;
 /** Credits an agenda gains the Corp when it is scored (CardAI scoreCredits), 0 when none. */
 export const scoreCreditsOf = (code: string): number => CARDS[code]?.scoreCredits ?? 0;
+/** Credits an agenda gains the Corp when it is forfeited (CardAI forfeitCredits), 0 when none. */
+export const forfeitCreditsOf = (code: string): number => CARDS[code]?.forfeitCredits ?? 0;
+/** A Corp card's rez paid some way other than credits alone (CardAI rezPayment), or undefined. */
+export const rezPaymentOf = (code: string): CardAI['rezPayment'] => CARDS[code]?.rezPayment;
 /** A Runner card's click ability that pays credits (CardAI clickMoney), or undefined. */
 export const clickMoneyOf = (code: string): CardAI['clickMoney'] => CARDS[code]?.clickMoney;
 /** Dividends N (CardAI dividends), 0 for a card without it. */

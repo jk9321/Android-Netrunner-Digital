@@ -580,6 +580,9 @@ function answerBoard(state: GameState, action: GameAction): GameState | null {
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
   const order = abilityOrderAnswer(state);
   if (order) return order;
+  // An ice's rez cost paid with a forfeit (Biawak): the one price the Corp's counts read (rezPayment.ts forfeitTaken)
+  const way = side === 'corp' ? corpPorts.rezCostAnswer(state) : undefined;
+  if (way) return { type: 'RESOLVE_PROMPT', player: side, promptId: activePrompt(state)!.id, choice: { kind: 'effect_choice', optionId: way } };
   // The run under way first (follow-up 3): when it separates the answers, it decides, ahead of the per-card blocks; a tie
   // goes to today's answer (a block's or the fallback's; a priced order's is the fallback's alone)
   const run = side === 'corp' ? runAnswer(state, memory, at) : null;
@@ -1777,10 +1780,14 @@ const COHORT = '34108';
  */
 export function freeRezSaving(before: GameState, after: GameState): number {
   if (after.corp.credits < before.corp.credits) return 0;
+  // The answer to an ice's own rez-cost prompt pays for that rez some other way (Biawak's forfeit, its credits paid back
+  // by Greenmail; rules 1.16.2e): a paid rez, not a free one (1.16.5c), and the board score already sees what it paid
+  const open = activePrompt(before);
+  const paying = open && 'source' in open ? open.source.instanceId : undefined;
   let saving = 0;
   for (const server of Object.values(before.corp.servers)) {
     for (const ice of server.ice) {
-      if (ice.isRezzed) continue;
+      if (ice.isRezzed || ice.instanceId === paying) continue;
       const now = after.corp.servers[server.id]?.ice.find(c => c.instanceId === ice.instanceId);
       if (!now?.isRezzed) continue;
       const cost = rezCost(before, ice);
