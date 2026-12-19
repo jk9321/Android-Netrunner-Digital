@@ -22,7 +22,8 @@ import { newGame } from './helpers';
 const P3_GAPS: Record<string, number> = {
   'Hype Machine': 6,
   Synchrocyclotron: 3,
-  'Nihilo Agent': 1,
+  // Nihilo Agent was 1 (both worths on the 0.3 floor); R-388: on this deck (Orbital Superiority) its tag carries the
+  // damage clock's change, so both worths clear the floor and the cost comes off once: 0
   'Isaac Liberdade': 2.3,
   'B-1001': 0.8,
 };
@@ -60,12 +61,13 @@ const P3_GAPS: Record<string, number> = {
  */
 /*
  * Re-counted run pace (scripts/odds-recount.ts): the floored gaps move (Nanisivik Grid, Letheia Nisei, Moon Pool, Vera
- * Ivanovna Shuyskaya, Mavirus).
+ * Ivanovna Shuyskaya, Mavirus). R-388 (a tag priced as if given carries the damage clock's change; this deck holds Orbital
+ * Superiority): Moon Pool's drawn ice worth moves, 1.52 -> 1.42 at score 0 and 1.87 -> 1.82 at score 4.
  */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.27, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.52, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.27, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.42, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
   // Mavirus at score 4: 0.86 (was 0.92) since its net damage reads the clock through the Corp's hand chance
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.27, 'Vera Ivanovna Shuyskaya': 0.73, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.87, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.86, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.27, 'Vera Ivanovna Shuyskaya': 0.73, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.82, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.86, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
 };
 
 describe('valuation V-A known answers', () => {
@@ -78,7 +80,7 @@ describe('valuation V-A known answers', () => {
   });
 
   for (const score of [0, 4]) {
-    it(`reproduces the P3 cost gaps at score ${score} (5 cards, 0.00 for the other 43)`, () => {
+    it(`reproduces the P3 cost gaps at score ${score} (4 cards, 0.00 for the other 44)`, () => {
       const s = structuredClone(newGame(3));
       s.corp.score = score;
       const got: Record<string, number> = {};
@@ -92,7 +94,7 @@ describe('valuation V-A known answers', () => {
       Object.assign(want, FLOORED[score]);
       // the audit printed two decimals and rounded Isaac Liberdade and B-1001 to one in the report
       for (const t of Object.keys(got)) expect(got[t], t).toBeCloseTo(want[t], 1);
-      expect(Object.values(got).filter(g => Math.abs(g) >= 0.05).length).toBe(5 + Object.keys(FLOORED[score]).length);
+      expect(Object.values(got).filter(g => Math.abs(g) >= 0.05).length).toBe(4 + Object.keys(FLOORED[score]).length);
     });
   }
 

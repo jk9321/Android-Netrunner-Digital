@@ -25,7 +25,7 @@ import { clickPrice } from '../src/ai/handValues';
 import { withPricing } from '../src/ai/pricing';
 import '../src/ai'; // the keep port (corpPorts.keep) is filled by corpAI: the tag clock's trash cost reads it (F110 part C)
 import { inDecision } from './helpers/pricing';
-import { installCorpForTest, newGame, run } from './helpers';
+import { installCorpForTest, newGame, run, swapCorpCard } from './helpers';
 
 /** The Runner's turn, 4 clicks and 6 credits; the Corp with 8 credits. */
 function runnerTurn(): GameState {
@@ -161,8 +161,9 @@ describe('F108 (d): inside the Runner view’s clock, a resource is priced at it
 
 describe('F108 (e): B-1001’s entry prices no tag', () => {
   it('two tagged boards whose clocks differ give the installed, known B-1001 the same worth', () => {
+    // R-388: on a deck without Orbital Superiority (Offworld Office in its place): with it, both tags cost the clear
     const board = (resource: boolean) => {
-      const s = withTags(runnerTurn(), 1);
+      const s = withTags(swapCorpCard(runnerTurn(), '30068', '30067'), 1);
       s.runner.rig.resources = [];
       if (resource) install(s, '34009'); // Lago Paranoá Shelter
       const id = installCorpForTest(s, '34065', 'remote-1', true); // B-1001, rezzed

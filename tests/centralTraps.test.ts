@@ -14,7 +14,7 @@ import { CARDS } from '../src/ai/cards';
 import { extraAccessWorth, serverValue } from '../src/ai/runs';
 import { accessDamage, accessHit, agendaOdds } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/synergy';
-import { cont, newGame, run, startRunnerTurn } from './helpers';
+import { cont, newGame, run, startRunnerTurn, swapCorpCard } from './helpers';
 
 const BYTE = '35050'; // "anywhere except in Archives, you may pay 4 credits. If you do, give the Runner 1 tag and do 3 net damage."
 const URTICA = '30045'; // "while it is installed, do 2 net damage plus 1 net damage for each hosted advancement counter."
@@ -188,7 +188,8 @@ describe('R-181 (red team M4): the extra-access answers read the access price', 
   it("Rotary takes no tag for an R&D access at the hunt's board, and takes it with no trap unseen", () => {
     const inRun = (s: GameState) => run(s, 'rd');
     expect(answerOf(ROTARY, 'breach', inRun(huntBoard()))).toEqual({ kind: 'effect_choice', optionId: 'no' });
-    const t = huntBoard({ bytes: 0 });
+    // R-388: on a deck without Orbital Superiority (Offworld Office in its place): with it, the tag carries Orbital's damage
+    const t = swapCorpCard(huntBoard({ bytes: 0 }), '30068', '30067');
     t.runner.credits = 20; // a tag cheap to clear
     expect(answerOf(ROTARY, 'breach', inRun(t))).toEqual({ kind: 'effect_choice', optionId: 'tag' });
   });

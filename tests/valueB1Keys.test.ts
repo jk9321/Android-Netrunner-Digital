@@ -248,6 +248,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     averaging: [one('averaging', true)],
     pricingRootDeck: [one('pricingRootDeck', true)],
     pricingTagLoss: [one('pricingTagLoss', true)],
+    pricingTagDamage: [one('pricingTagDamage', true)],
     pricingIce: [one('pricingIce', true)],
     countingHold: [one('countingHold', true)],
     planning: [one('planning', true)],

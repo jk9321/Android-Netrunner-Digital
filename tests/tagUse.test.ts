@@ -37,9 +37,12 @@ const inst = (code: string) => ({ cardCode: code }) as CardInstance;
 describe('F119-S: the tag clock reads the field, with today\'s membership', () => {
   it("the clock's punisher set equals today's flag rule in both views, on every Corp card of the four sets", () => {
     const differ: string[] = [];
+    const s = newGame(1);
     for (const code of corpCodes)
-      for (const viewer of ['corp', 'runner'] as const) if (tagPunisher(inst(code), viewer) !== todayPunisher(code, viewer)) differ.push(`${code} ${viewer}`);
-    expect(differ).toEqual([]);
+      for (const viewer of ['corp', 'runner'] as const) if (tagPunisher(inst(code), viewer, s) !== todayPunisher(code, viewer)) differ.push(`${code} ${viewer}`);
+    // R-388: the three whose tag use is damage the damage clock carries (Hypoxia, End of the Line, Orbital Superiority)
+    // left the tag clock in both views; Orbital was a punisher in the Runner's view only
+    expect(differ.sort()).toEqual(['30068 runner', '33101 corp', '33101 runner', '33125 corp', '33125 runner']);
   });
 
   it("today's flag set is the 14 cards the translation filled, Parhelion's 3 and Midnight Sun's 2 (a flag edit shows here first)", () => {

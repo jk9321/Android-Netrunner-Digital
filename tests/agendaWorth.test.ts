@@ -6,7 +6,7 @@ import { playedWorth } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
 import { pointValue } from '../src/ai/valueModel';
 import { createCardInstance } from '../src/core';
-import { installIceForTest, newGame } from './helpers';
+import { installIceForTest, newGame, swapCorpCard } from './helpers';
 import { runSuccess, stealOdds } from '../src/ai/effectValues';
 import { K } from '../src/ai/params';
 
@@ -155,8 +155,9 @@ describe('ice that cannot end the run (Jeff, 2026-10-30; plan.tankIce)', () => {
   };
 
   it('Doomscroll stops little against a broke Runner with a full grip', () => {
-    // passOdds' tank arithmetic under P(K.stealRun)
-    const s = newGame();
+    // passOdds' tank arithmetic under P(K.stealRun). R-388: on a deck without Orbital Superiority (Offworld Office in its
+    // place): with it, Doomscroll's tag to a broke Runner, who can't clear it, carries Orbital's damage
+    const s = swapCorpCard(newGame(), '30068', '30067');
     remote(s);
     s.runner.credits = 0;
     expect(s.runner.grip.length).toBeGreaterThanOrEqual(4);

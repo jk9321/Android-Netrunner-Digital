@@ -43,6 +43,15 @@ const FAULT_CODES: Record<string, string> = {
   '34117': 'R-290: Piranhas, "more cards in HQ than in the grip" read after its draw and its net damage (issue #96)',
   '34126': 'PF3 B: Hammer, "only 1 of its printed subroutines broken except with killers" read before the run begins (6.9.3a, 9.8.4a)',
   '34110': 'PF3 A: Cloud Eater, "Give the Runner 2 tags." priced as 2 tags (the tags row read 1)',
+  // R-388: a tag priced as if given carries the damage clock's change on a deck with a tag-needing damage card (the
+  // table's Corp holds Orbital Superiority), so every tag-giving ice moves
+  '30054': 'R-388: Funhouse, its tag carries the Orbital damage clock',
+  '30063': 'R-388: Pharos, its tag carries the Orbital damage clock',
+  '34035': 'R-388: Jaguarundi, its tag carries the Orbital damage clock',
+  '34053': 'R-388: Starlit Knight, its tag carries the Orbital damage clock',
+  '34118': 'R-388: Seraph, its tag carries the Orbital damage clock',
+  '35063': 'R-388: Doomscroll, its tag carries the Orbital damage clock',
+  '36042': 'R-388: Vicsek, its tag carries the Orbital damage clock',
 };
 
 describe('run prices: golden table', () => {

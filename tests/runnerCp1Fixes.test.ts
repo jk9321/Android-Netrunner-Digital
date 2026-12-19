@@ -24,7 +24,7 @@ import { paidBoard } from '../src/ai/runnerAI';
 import { endKey, runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { breachMemoKey, endParts, outsidePrice, type BreachMemo, type EndBoard } from '../src/ai/runner/walkWorth';
-import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
+import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn, swapCorpCard } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const MANEGARM = '30042', REGOLITH = '30071', PALISADE = '30072', METHUSELAH = '36020', TITHE_ICE = '30073';
@@ -103,8 +103,8 @@ describe('F1, a paid answer never takes a toll as itself (AI-W2-TOLL-STEP-PAYS)'
 describe('F1, the toll step fits exactly what each toll does (brief Rev 1 S2): Seraph\'s loss, Jaguarundi\'s tag', () => {
   const SERAPH = '34118', JAGUARUNDI = '34035';
   /** `code` rezzed on HQ; the Runner at `credits` with `grip` cards; the Corp at `score` points (Jaguarundi's threat). */
-  function encounter(code: string, grip: number, credits: number, score = 0): { at: GameState; ice: string; agent: ReturnType<typeof createAgent> } {
-    const s = newGame();
+  function encounter(code: string, grip: number, credits: number, score = 0, noOrbital = false): { at: GameState; ice: string; agent: ReturnType<typeof createAgent> } {
+    const s = noOrbital ? swapCorpCard(newGame(), '30068', '30067') : newGame();
     const ice = installIceForTest(s, code, 'hq', true);
     startRunnerTurn(s);
     s.corp.score = score;
@@ -134,7 +134,8 @@ describe('F1, the toll step fits exactly what each toll does (brief Rev 1 S2): S
   });
 
   it('Jaguarundi at threat 4: the toll taken as itself is the tag (an answer fits it, so the old chain is not asked)', () => {
-    const { at, ice, agent } = encounter(JAGUARUNDI, 3, 5, 4);
+    // R-388: on a deck without Orbital Superiority (Offworld Office in its place): with it, the tag carries Orbital's damage
+    const { at, ice, agent } = encounter(JAGUARUNDI, 3, 5, 4, true);
     expect(activePrompt(at)!.kind === 'effect_choice' && (activePrompt(at) as { options: { id: string }[] }).options.map(o => o.id)).toEqual(['click', 'tag']);
     const t = tollStep(at, ice);
     expect([optionOf(t?.action), t?.step?.kind]).toEqual(['tag', 'toll']);

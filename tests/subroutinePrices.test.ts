@@ -39,6 +39,12 @@ const labels = labelSet();
 const FAULT_LABELS: Record<string, string> = {
   'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
   'Give the Runner 2 tags.': 'PF3 (R-277): the tags row prices the tags the label gives (2), not one tag',
+  // R-388: a tag priced as if given carries the damage clock's change where the grid's Corp holds Orbital Superiority
+  'Give the Runner 1 tag unless they pay 4 credits.': 'R-388: the tag carries the Orbital damage clock',
+  'Give the Runner 1 tag.': 'R-388: the tag carries the Orbital damage clock',
+  "Do X net damage and give the Runner X tags (X = the Runner's tags).": 'R-388: the tag carries the Orbital damage clock',
+  'Give the Runner 1 tag. Trash this ice.': 'R-388: the tag carries the Orbital damage clock',
+  'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).': 'R-388: the tag carries the Orbital damage clock',
 };
 
 describe('the subroutine price is a table keyed by the facts (S item 1)', () => {

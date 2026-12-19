@@ -11,7 +11,7 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCreditValue, creditsLessCost } from './valueModel';
+import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -19,6 +19,7 @@ import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny }
 import { corpDrawPool, oracleSteal } from './oracle';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
+import type { CardAI, TagUse } from './cards/types';
 import { K } from './params';
 
 
@@ -477,6 +478,47 @@ export function tagsWorth(state: GameState, viewer: SideCode, count?: number, me
   const flat = () => logValue('tag', 'tagsWorth flat (loop)', state, tags * P(K.tagAgainstRunner), viewer, count);
   return logValue('tag', 'tagsWorth', state, guardLoop(state, `tags ${viewer}`, flat, () => tagClock(state, viewer, tags, actual, memoHome)), viewer, count, memoHome);
 }
+
+/**
+ * The damage clock (Jeff's rule): a small grip against the Corp's damage is a step toward a flatline. evaluate's board
+ * clock, and tagDamage's read of the same clock on a board with more tags. Registry V18.
+ */
+export function damageClock(state: GameState): number {
+  return flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true);
+}
+
+/**
+ * What `tags` tags priced as if given (the count the tag clock prices as held) add to the damage clock: its read with
+ * that many tags held less its read on the board as it is (a Runner already tagged gains no Orbital Superiority hit). Only where the Corp's live cards hold a tag use whose damage the damage clock carries
+ * (damageClockUse: Orbital Superiority, End of the Line, Hypoxia); every other board is 0 without a read. The clock is
+ * view-free, so both views read the same number. Inside its own read (pricingTagDamage) a tag has no damage part: a
+ * re-entry is counted as a value loop (valueModel valueLoops). Exported for tests/rd388OrbitalTagClock.test.ts.
+ */
+export function tagDamage(state: GameState, tags: number): number {
+  if (tags <= 0 || !tagDamagePossible(state)) return 0;
+  if (pricing().pricingTagDamage) {
+    valueLoops.set('tagDamage > tagDamage', (valueLoops.get('tagDamage > tagDamage') ?? 0) + 1);
+    return 0;
+  }
+  // The tag clock prices `tags` as the tags held; the board clock already reads the ones the Runner has, so only a count
+  // above those adds (tagTaken's difference of two counts is then the clock's own step)
+  const held: GameState = { ...state, runner: { ...state.runner, tags: Math.max(state.runner.tags, tags) } };
+  return withPricing({ pricingTagDamage: true }, () => damageClock(held) - damageClock(state));
+}
+
+/** By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a damage-clock tag use. */
+const tagDamageDecks = new WeakMap<GameState['corp'], boolean>();
+function tagDamagePossible(state: GameState): boolean {
+  const known = tagDamageDecks.get(state.corp);
+  if (known !== undefined) return known;
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  const possible = sideCards(state, 'corp').some(c => {
+    const entry = CARDS[c.cardCode];
+    return !gone.has(c.instanceId) && entry?.tagUse !== undefined && damageClockUse(state, entry.corpTurnDamage, entry.tagUse);
+  });
+  tagDamageDecks.set(state.corp, possible);
+  return possible;
+}
 /** One tag the Runner takes (`n` tags at once), and one it removes, as the Runner sees it: the owner's own difference (V-B B5; tagCost's). */
 export const tagTaken = (state: GameState, home?: GameState, n = 1): number => tagsWorth(state, 'runner', state.runner.tags + n, home) - tagsWorth(state, 'runner', state.runner.tags, home);
 export const tagRemoved = (state: GameState): number => tagsWorth(state, 'runner', state.runner.tags) - tagsWorth(state, 'runner', state.runner.tags - 1);
@@ -501,6 +543,9 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const perTurn = memoHome
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
+  // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
+  // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
+  const loss = perTurn + (actual ? 0 : tagDamage(state, tags));
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
@@ -512,10 +557,10 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   // given (by ice during a run, by an operation) keep the full clock: the Corp trashes with them on a later turn.
   const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
   const worth = corpTurn
-    ? Math.min(tags * clear, P(K.tagClockTaggedShare) * perTurn + P(K.tagClockTaggedExtra) * (tags - 1))
-    : Math.min((stuck ? perTurn : 0) + tags * clear, P(K.tagClockShare) * perTurn + P(K.tagClockExtra) * (tags - 1));
+    ? Math.min(tags * clear, P(K.tagClockTaggedShare) * loss + P(K.tagClockTaggedExtra) * (tags - 1))
+    : Math.min((stuck ? loss : 0) + tags * clear, P(K.tagClockShare) * loss + P(K.tagClockExtra) * (tags - 1));
   const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
-  return clearing ? Math.min(worth, clearing(state, tags, perTurn)) : worth;
+  return clearing ? Math.min(worth, clearing(state, tags, loss)) : worth;
 }
 
 /** What a tagged Runner stands to lose each Corp turn, as `viewer` sees it (exported for tests/tagLossTime.test.ts). */
@@ -554,7 +599,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
     trash = Math.max(0, nets[skip] ?? 0) - cost;
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
-  const punishes = (c: CardInstance) => tagPunisher(c, viewer);
+  const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -572,15 +617,26 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
  * views differ. A punisher is a card whose entry states a tag use the clock counts
  * (CardAI tagUse, F119; never the ifTagged synergy flag). Today's set is in the entries (the flag's set:
  * tests/tagUse.test.ts pins it), so a new set's punisher is one by its entry. The Corp's view: one the Corp plays from HQ
- * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play (Orbital
- * Superiority's damage is the damage clock's, effectValues.ts ownTurnDamage). The Runner's view counts every entry the
- * clock counts, as its tagCost has no other reader of Orbital's kill; the split goes when the damage is carried in both
- * views (tracker, F119). Exported for tests/tagUse.test.ts.
+ * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play. The
+ * Runner's view counts every entry the clock counts. In both views a use whose whole effect is damage the damage clock
+ * already carries on the Corp's turn (its corpTurnDamage entry: Orbital Superiority, End of the Line, Hypoxia) is the
+ * damage clock's (effectValues.ts ownTurnDamage), not a punisher: one owner prices that damage, in both views.
+ * Exported for tests/tagUse.test.ts.
  */
-export function tagPunisher(card: CardInstance, viewer: SideCode): boolean {
-  const use = CARDS[card.cardCode]?.tagUse;
+export function tagPunisher(card: CardInstance, viewer: SideCode, state: GameState): boolean {
+  const entry = CARDS[card.cardCode];
+  const use = entry?.tagUse;
   if (use === undefined || use.clock === false) return false;
+  if (damageClockUse(state, entry!.corpTurnDamage, use)) return false;
   return viewer === 'runner' || use.from === 'hq';
+}
+
+/** A tag use whose whole effect is damage, on a card whose corpTurnDamage entry puts that damage on the damage clock. */
+function damageClockUse(state: GameState, corpTurnDamage: CardAI['corpTurnDamage'], use: TagUse): boolean {
+  if (corpTurnDamage === undefined || corpTurnDamage === 0) return false;
+  const effect = use.does(state, Math.max(1, use.needs, state.runner.tags));
+  const keys = Object.entries(effect).filter(([, v]) => v !== undefined && v !== 0).map(([k]) => k);
+  return keys.length > 0 && keys.every(k => k === 'damage' || k === 'coreDamage');
 }
 
 /** A side's clicks left and its hand, each on its own. */
@@ -641,7 +697,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     tagsWorth(state, viewer) -
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
-    logValue('damage', 'board clock', state, flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true) + lifeCards(runner.grip.length)) +
+    logValue('damage', 'board clock', state, damageClock(state) + lifeCards(runner.grip.length)) +
     runnerRigValue(state)
   );
 }

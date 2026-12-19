@@ -43,7 +43,9 @@ function tagLossBefore(state: GameState, viewer: SideCode, skip: number): number
     const cost = pricing().countingHold ? P(K.click) + 2 : clickPrice(state, 'corp', viewer) + creditsLessCost(state, 'corp', viewer, 2);
     const trash = Math.max(0, nets[skip] ?? 0) - (corp.credits >= 2 ? cost : Infinity);
     const flagged = (c: CardInstance) => cardSynergy(cardDef(c)).when?.includes('ifTagged') ?? false;
-    const punishes = (c: CardInstance) => flagged(c) && (viewer === 'runner' || cardDef(c).type_code === 'operation');
+    // R-388: a damage tag use the damage clock carries (Orbital Superiority, Hypoxia, End of the Line) is not a punisher
+    const damageClock = (c: CardInstance) => ['30068', '33101', '33125'].includes(c.cardCode);
+    const punishes = (c: CardInstance) => flagged(c) && !damageClock(c) && (viewer === 'runner' || cardDef(c).type_code === 'operation');
     let held: number;
     if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
     else {

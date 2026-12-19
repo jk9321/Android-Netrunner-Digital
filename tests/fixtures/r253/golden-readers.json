@@ -225,7 +225,7 @@
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": -0.6465
+     "score": -0.6421
     },
     {
      "a": "GAIN_CREDIT",
@@ -595,6 +595,11 @@
  "Physarum Entangler / hosted on a barrier": {
   "readers": {
    "corpRez": "rez"
+  }
+ },
+ "Funhouse / rezzed, tagged": {
+  "readers": {
+   "iceCost": 0.2
   }
  },
  "Manegarm Skunkworks / rezzed, clicks cover it": {

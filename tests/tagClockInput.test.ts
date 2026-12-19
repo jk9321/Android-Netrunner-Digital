@@ -17,7 +17,7 @@ import { CardInstance, GameAction, GameState, cardDef, createCardInstance, creat
 import { deckGameSetup } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
-import { tagLossPerTurn, tagsWorth } from '../src/ai/evaluate';
+import { tagLossPerTurn, tagPunisher, tagsWorth } from '../src/ai/evaluate';
 import { centralShare, onePool } from '../src/ai/hiddenPool';
 import { creditsLessCost, sideCreditValue } from '../src/ai/valueModel';
 import { clearHandCaches, clickPrice } from '../src/ai/handValues';
@@ -155,9 +155,11 @@ describe('part P: in the Corp’s view a punisher is a flagged operation', () =>
   it('the Orbital board, both views (Runner rework coordinator, condition b): P moves the Corp’s price and not the Runner’s; C1 moves both', () => {
     const s = board([ARRUACEIRAS], 12, ['30068']);
     // The board's condition: Orbital Superiority (flagged, an agenda) in HQ, a resource that pays, the Runner seeing
-    // flagged cards in the Corp's unseen pool
+    // punishers in the Corp's unseen pool. R-388: Orbital's damage is the damage clock's in both views, so it is no
+    // punisher in either; the deck's other punishers still make the Runner's share
     expect(flagged(s.corp.hq[0])).toBe(true);
-    const share = centralShare(onePool(s, 'runner'), code => flagged({ instanceId: '', cardCode: code } as CardInstance));
+    for (const viewer of ['corp', 'runner'] as const) expect(tagPunisher(s.corp.hq[0], viewer, s)).toBe(false);
+    const share = centralShare(onePool(s, 'runner'), code => tagPunisher({ instanceId: '', cardCode: code } as CardInstance, 'runner', s));
     expect(share).toBeGreaterThan(0);
     const net = flatNet(ARRUACEIRAS);
     // The Corp's view: the trash part alone, at the Corp's owners' cost

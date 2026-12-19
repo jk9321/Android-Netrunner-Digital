@@ -68,6 +68,16 @@ export function installForTest(
 }
 
 /** Creates a new copy of a card (by code) directly in a player's hand (test setup only). */
+/**
+ * Swaps every copy of the Corp card `from` in HQ, R&D and Archives for `to` (a test deck without a card): R-388 moved
+ * pins whose subject is not that card off the starter Corp's Orbital Superiority this way.
+ */
+export function swapCorpCard(state: GameState, from: string, to: string): GameState {
+  for (const zone of [state.corp.hq, state.corp.rd, state.corp.archives.faceDown, state.corp.archives.faceUp])
+    zone.forEach((c, i) => c.cardCode === from && (zone[i] = { ...c, cardCode: to }));
+  return state;
+}
+
 export function giveCard(state: GameState, side: 'corp' | 'runner', code: string): string {
   const card = createCardInstance(state, code);
   (side === 'corp' ? state.corp.hq : state.runner.grip).push(card);

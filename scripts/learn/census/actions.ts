@@ -66,6 +66,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'effectValues:certainUses': 'NONE: the certain hits on a board (card text, public counters and the HQ cards the Runner surely knows: facts)',
   'evaluate:ICE_TYPES': STATIC,
   'evaluate:evalCalls': STATS,
+  'evaluate:tagDamageDecks': 'NONE: whether the Corp\'s live cards hold a damage-clock tag use (a deck fact, keyed by the Corp state object)',
   'handValues:deckAverage': FRAME,
   'handValues:drawAudit': STATS,
   'handValues:clickAudit': STATS,
