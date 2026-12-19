@@ -444,6 +444,7 @@ export class SimpleCorpAI implements Agent {
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
     const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
+    if (process.env.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
     return picked ?? c.actions[0];
   }
 
@@ -485,6 +486,36 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
   if (t2.winner || t2.activePlayer !== 'runner') return leaf(t2);
   return replySampled(t2, leaf, { range: { from: 0, count: 1 } }).mean;
 }
+
+/** Measurement only (SC_OVERRIDES): one stderr line where the look-ahead picked other than the rules' first choice. */
+function describe(s: GameState, a: GameAction): string {
+  const id = (a as { cardInstanceId?: string }).cardInstanceId;
+  const card = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(c => c.instanceId === id) : undefined;
+  const t = card ? cardDef(card).type_code : '';
+  const at = (a as { asNewRemote?: boolean }).asNewRemote ? 'new' : ((a as { targetServerId?: string }).targetServerId ?? '');
+  const where = at && s.corp.servers[at] ? `${at}(${s.corp.servers[at].ice.length}i)` : at;
+  return `${a.type}${card ? ` ${t}:${cardDef(card).title}` : ''}${where ? ` -> ${where}` : ''}`;
+}
+function logOverride(s: GameState, cands: GameAction[], picked: GameAction): void {
+  const sv = Object.values(s.corp.servers).map(v => `${v.id}:${v.ice.length}i${v.ice.filter(c => c.isRezzed).length}r[${v.root.map(c => cardDef(c).title + (isAgenda(c) ? '*' : '')).join('+')}]`).join(' ');
+  console.error(
+    'OVERRIDE ' +
+      JSON.stringify({
+        turn: s.turnNumber,
+        clicks: s.corp.clicks,
+        cr: s.corp.credits,
+        rc: s.runner.credits,
+        pts: `${s.corp.score}-${s.runner.scoreArea.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0)}`,
+        hqAgendas: s.corp.hq.filter(isAgenda).map(c => cardDef(c).title),
+        rig: installedIcebreakersTitles(s),
+        rules: describe(s, cands[0]),
+        picked: describe(s, picked),
+        others: cands.slice(1).map(a => describe(s, a)),
+        board: sv,
+      }),
+  );
+}
+const installedIcebreakersTitles = (s: GameState) => s.runner.rig.programs.map(c => cardDef(c).title);
 
 function fallback(state: GameState): GameAction {
   const legal = getLegalActions(state, 'corp');
