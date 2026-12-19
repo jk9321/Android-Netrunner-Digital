@@ -124,6 +124,11 @@ export const SIMPLE = {
   forks: false,
   /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
   depth2: false,
+  /** R1: R&D's second and later ice only while rdHitChance >= rdByOddsAt. */
+  rdByOdds: false,
+  rdByOddsAt: 0.3,
+  /** With lookahead: an agenda install/advance into a remote that passes the hold walk is not searched. */
+  protectAgenda: false,
   /** Engine steps the B3 Corp turn may take. */
   depth2Steps: 200,
   /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
@@ -437,6 +442,9 @@ export class SimpleCorpAI implements Agent {
     if (!this.search || SIMPLE.lookahead < 2) return mainStep(ctx);
     const c = mainCandidates(ctx, SIMPLE.lookahead);
     if (c.reflex || c.actions.length < 2) return c.actions[0];
+    // protectAgenda: the rules' agenda install or advance into a remote that holds over the Runner's next turn (hold walk)
+    // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand (Fable 12-19)
+    if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
     const rollout = new SimpleCorpAI({ search: false });
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
@@ -517,6 +525,18 @@ function logOverride(s: GameState, cands: GameAction[], picked: GameAction): voi
 }
 const installedIcebreakersTitles = (s: GameState) => s.runner.rig.programs.map(c => cardDef(c).title);
 
+function agendaIntoHeldRemote(s: GameState, a: GameAction): boolean {
+  if (a.type === 'INSTALL_CARD') {
+    const card = s.corp.hq.find(c => c.instanceId === a.cardInstanceId);
+    return !!card && isAgenda(card) && !a.asNewRemote && !!a.targetServerId && !isCentral(a.targetServerId) && remoteLocked(s, a.targetServerId, s.corp.servers[a.targetServerId].ice.length);
+  }
+  if (a.type === 'ADVANCE_CARD') {
+    const v = Object.values(s.corp.servers).find(x => x.root.some(c => c.instanceId === a.cardInstanceId));
+    return !!v && v.isRemote && v.root.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)) && remoteLocked(s, v.id, 1);
+  }
+  return false;
+}
+
 function fallback(state: GameState): GameAction {
   const legal = getLegalActions(state, 'corp');
   return legal.find(a => a.type === 'END_TURN') ?? legal.find(a => a.type === 'PASS') ?? legal.find(a => a.type === 'START_TURN') ?? legal[0];
@@ -578,6 +598,8 @@ function rdHitChance(s: GameState): number {
   for (let i = 0; i < k; i++) miss *= Math.max(0, n - a - i) / (n - i);
   return 1 - miss;
 }
+/** rdByOdds (R1): R&D past its first ice only while one R&D run (with the rig's extra accesses) finds an agenda often enough. */
+const rdMayTakeIce = (m: Main, v: ServerState) => !SIMPLE.rdByOdds || v !== m.rd || v.ice.length === 0 || rdHitChance(m.s) >= SIMPLE.rdByOddsAt;
 const rdWorthIcing = (s: GameState) => (SIMPLE.rdHitOdds == null ? rdAgendaShare(s) >= SIMPLE.rdDenseShare : rdHitChance(s) >= SIMPLE.rdHitOdds);
 
 /** Window: an agenda into the scoring remote when it is locked, or the anti-hoard valve. */
@@ -704,7 +726,7 @@ const STEPS: Record<string, Step> = {
   // v1: centrals to 2 and the remote to 4 once the remote is built, keeping the floor
   centrals: m => {
     if (!m.iceInHq.length || !m.remote || m.remote.ice.length < SIMPLE.remoteIce) return undefined;
-    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceLate).sort((a, b) => a.ice.length - b.ice.length)[0];
+    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceLate && rdMayTakeIce(m, v)).sort((a, b) => a.ice.length - b.ice.length)[0];
     if (central) {
       const pick = bestIceFor(m.ctx, central, m.iceInHq, true);
       if (pick && m.credits - installCost(central) >= m.floor) return pick.action;
@@ -719,7 +741,7 @@ const STEPS: Record<string, Step> = {
   // v1: a rich Corp ices deeper
   rich: m => {
     if (m.credits < m.floor + SIMPLE.richAbove || !m.iceInHq.length || !m.remote) return undefined;
-    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceRich).sort((a, b) => a.ice.length - b.ice.length)[0];
+    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceRich && rdMayTakeIce(m, v)).sort((a, b) => a.ice.length - b.ice.length)[0];
     const target = central && central.ice.length < m.remote.ice.length - 1 ? central : m.remote.ice.length < SIMPLE.remoteIceRich ? m.remote : central;
     if (!target) return undefined;
     const pick = bestIceFor(m.ctx, target, m.iceInHq, target !== m.remote);
