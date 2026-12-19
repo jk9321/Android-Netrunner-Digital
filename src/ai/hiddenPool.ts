@@ -372,13 +372,18 @@ export function rootAgendaBelief(state: GameState, p: HiddenPool, card: CardInst
  * advanced roots' expected cards (rootCounts; k facedown cards of one root share its one agenda or asset, 4.6.6e;
  * runnerRootKinds: none where the root allows only an upgrade, 3.6.1, 3.2.1, 3.3.1).
  */
+/** Count-only switch (never merges). */
+export const icedCount = { factor: 1 };
 export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstance): number {
   const fact = runnerRootKinds(state, card);
   if (fact?.upgradeOnly) return 0;
   const { agendas, assets, upgrades } = rootCounts(state, p);
   const k = 1 + (fact?.joint.length ?? 0);
   const share = upgrades + k * (agendas + assets);
-  return share > 0 ? agendas / share : 0;
+  const odds = share > 0 ? agendas / share : 0;
+  // Count-only (ai-rd-r399-count, never merges): R-399 step 0's iced-remote factor, off (1) in play
+  const iced = icedCount.factor !== 1 && Object.values(state.corp.servers).some(sv => sv.isRemote && sv.ice.length > 0 && sv.root.some(c => c.instanceId === card.instanceId));
+  return iced ? Math.min(1, odds * icedCount.factor) : odds;
 }
 
 /** What a facedown installed root card could be: the agenda share of the pool's root kinds, those agendas' typical cost and points, and the rest's mean `keep`. */

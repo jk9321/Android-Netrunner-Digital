@@ -24,13 +24,30 @@ import { inDecision } from '../../tests/helpers/pricing';
 import { runnerDecisionView } from '../../src/ai/turnPlanner';
 import { hiddenCardOdds } from '../../src/ai/evaluate';
 import { bareLiveThreat, remoteAgendaOdds } from '../../src/ai/runs';
-import { onePool, rootAgendaBelief, rootCounts } from '../../src/ai/hiddenPool';
+import { icedCount, onePool, rootAgendaBelief, rootCounts, sureHqCodes, zoneAgendas } from '../../src/ai/hiddenPool';
+import { certainRdMarks } from '../../src/core/engine/rdKnowledge';
+import { runnerRootKinds } from '../../src/core/engine/helpers';
 import { guessRunnerView } from '../../src/ai/runnerReply';
 import { progress, valueLoops } from '../../src/ai/valueModel';
 const r3 = (x: number) => (Number.isFinite(x) ? +x.toFixed(3) : null);
 const DEALS = Number(process.env.DEALS ?? 0);
 let firstSeen = new Map<string, number>();
 const isAgendaCode = (code: string) => getCardDefinition(code).type_code === 'agenda';
+/** R-399 step 0: zone reads (zoneAgendas, Runner frame) with the iced factor off (1) and on (ICED), and the truth. */
+const ICED = Number(process.env.ICED ?? 1.6);
+function zones(b: GameState): Record<string, unknown> {
+  return inDecision(structuredClone(b), 'runner', () => {
+    const read = (f: number) => { icedCount.factor = f; try { const v = runnerDecisionView(structuredClone(b)); const z = zoneAgendas(v); const iced = Object.values(v.corp.servers).filter(sv => sv.isRemote && sv.ice.length > 0).flatMap(sv => sv.root.filter(c => hiddenFromRunner(c) && !c.advancementCounters)).length; return { hq: r3(z.hq), rd: r3(z.rd), roots: r3(z.roots), archives: r3(z.archives), iced, sure: sureHqCodes(v) }; } finally { icedCount.factor = 1; } };
+    const off = read(1), on = read(ICED);
+    const sure = [...off.sure];
+    let hqTrue = 0;
+    for (const c of b.corp.hq) { const i = sure.indexOf(c.cardCode); if (i >= 0) { sure.splice(i, 1); continue; } if (isAgendaCode(c.cardCode)) hqTrue++; }
+    const marks = certainRdMarks(b);
+    const rdTrue = b.corp.rd.filter(c => isAgendaCode(c.cardCode)).length - marks.filter(e => isAgendaCode(e.code)).length;
+    const rootsTrue = Object.values(b.corp.servers).flatMap(sv => sv.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(b, c)?.upgradeOnly)).filter(c => isAgendaCode(c.cardCode)).length;
+    return { off: { ...off, sure: undefined }, on: { ...on, sure: undefined }, hqTrue, rdTrue, rootsTrue, hqSize: b.corp.hq.length, hqUnseen: b.corp.hq.length - off.sure.length };
+  });
+}
 function sites(b: GameState): Record<string, unknown>[] {
   return inDecision(structuredClone(b), 'runner', () => {
     const v = runnerDecisionView(structuredClone(b));
@@ -84,7 +101,7 @@ function game(corp: (typeof ALL_DECKS)[number], runner: (typeof ALL_DECKS)[numbe
     if (b.activePlayer === 'runner' && !done.has(b.turnNumber) && !b.activeRun && !activePrompt(b) && b.pendingPrompts.length === 0 && b.runner.clicks > 0) {
       done.add(b.turnNumber);
       const s = sites(b);
-      if (s.length) { pending = { turn: b.turnNumber, sites: s }; rows.push(pending); }
+      if (s.length) { pending = { turn: b.turnNumber, sites: s, zones: zones(b) }; rows.push(pending); }
     }
     if (!gr.step()) break;
   }
