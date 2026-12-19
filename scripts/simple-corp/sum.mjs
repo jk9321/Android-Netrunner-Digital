@@ -26,6 +26,10 @@ function table(gs, name) {
   const st = {};
   for (const g of gs) for (const [k, v] of Object.entries(g.stolen ?? {})) st[k] = (st[k] ?? 0) + v / gs.length;
   console.log(`  Runner points/game by server: ${Object.entries(st).map(([k, v]) => k + ' ' + f(v)).join('  ')}`);
+  const sp = {};
+  for (const g of gs) for (const [k, v] of Object.entries(g.iceSpend ?? {})) { const b = (sp[k] ??= { n: 0, cr: 0, rez: 0 }); b.n += v.n; b.cr += v.cr; b.rez += v.rez; }
+  const totN = Object.values(sp).reduce((a, b) => a + b.n, 0), totC = Object.values(sp).reduce((a, b) => a + b.cr, 0);
+  if (totN) console.log(`  ice installs (share, credits share) ${Object.entries(sp).sort().map(([k, v]) => `${k} ${f(v.n / gs.length)}/g (${f(100 * v.n / totN, 0)}%, cr ${f(100 * v.cr / Math.max(1, totC), 0)}%)`).join('  ')}`);
   console.log(`  broke turns/game ${f(mean(per('brokeTurns')))}  pts ${f(mean(per('corpPts')))}-${f(mean(per('runnerPts')))}  turns ${f(mean(per('turns')), 1)}  secs/game ${f(mean(per('secs')), 1)}`);
 }
 const arm = load(armFiles);
