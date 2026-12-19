@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { protectsAgenda } from '../src/ai/incomeLine';
 import { installForTest, installIceForTest, newGame } from './helpers';
 
@@ -18,7 +18,7 @@ const shown = (s: GameState, a: GameAction) => {
   const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
   return `${a.type}:${c ? cardDef(c).title : ''}:${'targetServerId' in a ? a.targetServerId ?? '' : ''}`;
 };
-const corpPick = (s: GameState) => shown(s, createAgent('corp', 'normal').chooseAction(structuredClone(s)));
+const corpPick = (s: GameState) => shown(s, new HeuristicCorpAI().chooseAction(structuredClone(s)));
 
 describe('U-M E1: the money step does not take the click that protects an installed agenda', () => {
   // Batch 501 T4 (Hidden Funds vs The Catalyst; Corp 0-5): Proprionegation naked in remote-3, the Runner at 5 wins on any

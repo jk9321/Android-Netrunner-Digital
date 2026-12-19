@@ -14,7 +14,7 @@ import { promptCardFaces, viewShownBeforePrompts } from '../src/core/view';
 import { deckGameSetup } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../scripts/nrdb-test-decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { promptShownIds } from '../src/ai/runner/prompt';
 
@@ -51,7 +51,7 @@ describe('F117: the prompt face rule, one copy', () => {
     let prompts = 0;
     let shown = 0;
     for (let k = 0; k < 3; k++) {
-      const g = new GameRunner(deal(3001 + k, corps[(5 * k) % corps.length].name, runners[(7 * k + 3) % runners.length].name), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      const g = new GameRunner(deal(3001 + k, corps[(5 * k) % corps.length].name, runners[(7 * k + 3) % runners.length].name), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
       for (let i = 0; i < 80 && g.step(); i++) {
         const s = g.state;
         if (!s.pendingPrompts.length) continue;

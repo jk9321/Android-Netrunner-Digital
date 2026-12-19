@@ -13,7 +13,7 @@ import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
-import { createAgent } from '../../src/ai';
+import { HeuristicCorpAI, createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, breakIn, lockCost, scoringRemote } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
@@ -50,7 +50,25 @@ const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? CORP;
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
   const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
-  const corp = CORP === 'simple' ? new SimpleCorpAI() : createAgent('corp', 'normal');
+  const corp = CORP === 'simple' ? new SimpleCorpAI() : new HeuristicCorpAI();
+  // Corp think time: every agent call timed (chooseAction, chooseRez, prompts), so B3's budget reads per decision.
+  const clock = { ms: 0, calls: 0, depth: 0 };
+  for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(corp)) as (keyof typeof corp)[]) {
+    const f = corp[key];
+    if (key === 'constructor' || typeof f !== 'function' || !/^choose/.test(String(key))) continue;
+    (corp as unknown as Record<string, unknown>)[key] = (...a: unknown[]) => {
+      if (clock.depth > 0) return (f as (...x: unknown[]) => unknown).apply(corp, a);
+      const t = performance.now();
+      clock.depth++;
+      try {
+        return (f as (...x: unknown[]) => unknown).apply(corp, a);
+      } finally {
+        clock.depth--;
+        clock.ms += performance.now() - t;
+        clock.calls++;
+      }
+    };
+  }
   const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: createAgent('runner', 'normal') });
   let windows = 0,
     windowsUsed = 0,
@@ -183,6 +201,8 @@ for (const [seed, corpName, runnerName] of jobs) {
       iceSpend,
       steps,
       secs: (Date.now() - t0) / 1000,
+      corpSecs: clock.ms / 1000,
+      corpCalls: clock.calls,
     })
   );
 }

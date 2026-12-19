@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth } from '../src/ai/valueModel';
 import { runnerReply } from '../src/ai/runnerReply';
 import { withDiagnostics } from '../src/ai/diagnostics';
@@ -45,7 +45,7 @@ function candidates(s: GameState): { name: string; value: number }[] {
         out.push({ name: `${x.type}${c ? ' ' + cardDef(c).title : ''}${x.targetServerId ? ' ' + x.targetServerId : x.asNewRemote ? ' new' : ''}`, value: values[i] });
       });
     };
-    createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    new HeuristicCorpAI().chooseAction(structuredClone(s));
   });
   return out;
 }

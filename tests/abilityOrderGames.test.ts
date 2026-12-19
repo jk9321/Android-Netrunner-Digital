@@ -9,7 +9,7 @@ import { createInitialGameState, type GameAction, type GameState } from '../src/
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 
 const strip = (a: GameAction) => JSON.stringify(a).replace(/"promptId":"prompt-\d+",?/, '');
@@ -23,7 +23,7 @@ function play(seed: number, corpId: string, runnerId: string, off: boolean) {
   abilityOrderHook.off = off;
   try {
     const runner = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corpId), deck(runnerId))), {
-      corp: createAgent('corp', 'normal'),
+      corp: new HeuristicCorpAI(),
       runner: createAgent('runner', 'normal'),
     });
     const moves: string[] = [];

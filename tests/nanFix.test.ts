@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -60,7 +60,7 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
   });
 
   it('turn-11 run on remote-5 (Send a Message behind Pharos and Bumi 1.0, Corp 18 credits): the Corp rezzes both (6.9.2b)', () => {
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     for (const [i, ice] of [
       [193, 'Bumi 1.0'],
       [196, 'Pharos'],
@@ -77,7 +77,7 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
 
   it("Send a Message stolen: the Corp uses its free rez on Pharos (it declined it with the NaN)", () => {
     const s = at(200);
-    const pick = createAgent('corp', 'normal').chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
+    const pick = new HeuristicCorpAI().chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
     expect(pick.type).toBe('RESOLVE_PROMPT');
     expect((pick.choice?.cardInstanceIds ?? []).map(id => title(iceById(s, id)))).toEqual(['Pharos']);
   }, 60_000);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, cardDef, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { counterWorth } from '../src/ai/counterValues';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -53,7 +53,7 @@ type Step = { action: string; card?: string; choice?: string };
 /** Plays the Corp's turn with the Normal agent, through its discard phase, and lists what it did. */
 function corpTurn(start: GameState): { steps: Step[]; end: GameState } {
   let s = structuredClone(start);
-  const agent = createAgent('corp', 'normal');
+  const agent = new HeuristicCorpAI();
   const steps: Step[] = [];
   for (let i = 0; i < 16 && s.activePlayer === 'corp' && !s.winner; i++) {
     const p = s.pendingPrompts[0];

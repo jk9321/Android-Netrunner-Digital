@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { builtBoard } from '../src/ai/boards';
 import { asRanked, corpCandidates, plannerIntake } from '../src/ai/corp/candidates';
 import { iceCount, scoringShort } from '../src/ai/corp/placement';
@@ -96,7 +96,7 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // the Corp draws too: remote-1 reads 0.038 stolen either way, and the install and the draw are a near tie (one reply
   // sample of four flips it, -9.09)
   it('T2 #12: the Normal Corp draws (R-396; it put Send a Message behind the unrezzed Attini before)', () => {
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12)));
+    const pick = new HeuristicCorpAI().chooseAction(structuredClone(replayTo(12)));
     expect(pick).toMatchObject({ type: 'DRAW_CARD' });
   }, 240_000);
 });

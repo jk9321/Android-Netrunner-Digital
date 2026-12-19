@@ -208,7 +208,7 @@ describe('planning (setup scoring)', () => {
     // The old score tier (plan.scoreSetup's 41) went in step 2 (+0.5 ± 0.5 at games=3): counted scoring (plan.scoreNow)
     // finds the line. 1 click: Seamless Launch places the 2 counters Offworld Office still needs (rule 1.17.3a)
     let t: GameState = s;
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner', 'normal');
     for (let i = 0; i < 12 && t.activePlayer === 'corp' && !t.winner; i++) t = executeAction(t, (actingSide(t) === 'corp' ? corp : runner).chooseAction(t));
     expect(t.corp.scoreArea.map(c => c.instanceId)).toContain(agenda.instanceId);

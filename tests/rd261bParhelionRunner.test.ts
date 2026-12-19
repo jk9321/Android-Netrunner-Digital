@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState, getCardScript } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { tsakhiaChosenKey, tsakhiaUsedKey } from '../src/core/engine/flags';
@@ -23,7 +23,7 @@ const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs:
 
 /** Plays the side to move until the turn passes; returns the board and the log lines it added. */
 function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
-  const corp = createAgent('corp'), runner = createAgent('runner');
+  const corp = new HeuristicCorpAI(), runner = createAgent('runner');
   let s = s0;
   const t0 = s0.turnNumber, side0 = s0.activePlayer;
   for (let i = 0; i < max && !s.winner && s.turnNumber === t0 && s.activePlayer === side0; i++) {

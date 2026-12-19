@@ -48,7 +48,7 @@ import './corpAI';
  * Every threshold is in SIMPLE (one place, named). Reads the deciding Corp's own view (rule 10.2.2a, corpDecisionView).
  */
 export const SIMPLE = {
-  /** The main phase's steps in order (STEPS); the default is v1's (V1_STEPS). */
+  /** The main phase's steps in order (STEPS); the default is the milestone's (SHIP_STEPS). */
   steps: [] as string[],
   /** Credits the Corp keeps above the scoring remote's lock money. */
   floorAbove: 3,
@@ -118,8 +118,8 @@ export const SIMPLE = {
   lockAfterAdvance: false,
   /** engine: the operation or ability that does the most (not the first that does anything), never below the floor. */
   engineBest: false,
-  /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. */
-  lookahead: 0,
+  /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. 3 = the 12-19 milestone (path B). */
+  lookahead: 3,
   /** With lookahead: candidates are distinct forks (agenda, remote ice, central ice, money, support), and a non-winning score line is searched, not forced. */
   forks: false,
   /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
@@ -296,7 +296,7 @@ function find(ctx: Ctx, pred: (a: GameAction) => boolean): GameAction | undefine
 }
 
 function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): GameAction | undefined {
-  return find(ctx, a => a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.faceUp && !a.trashFirst?.length && (server === 'new' ? !!a.asNewRemote : a.targetServerId === server.id));
+  return find(ctx, a => a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.faceUp && !a.trashFirst?.length && (server === 'new' ? a.asNewRemote === true : a.targetServerId === server.id));
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
@@ -452,7 +452,7 @@ export class SimpleCorpAI implements Agent {
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
     const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
-    if (process.env.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
+    if (typeof process !== 'undefined' && process.env?.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
     return picked ?? c.actions[0];
   }
 
@@ -759,7 +759,9 @@ const STEPS: Record<string, Step> = {
 
 /** The v1 order; arms reorder or swap steps (scripts/simple-corp/play.ts steps=...). */
 export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'build', 'purge', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
-SIMPLE.steps = [...V1_STEPS];
+/** The milestone's order (12-19, path B): v1 with hqFirst after trash. */
+export const SHIP_STEPS = ['advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'purge', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
+SIMPLE.steps = [...SHIP_STEPS];
 
 function mainStep(ctx: Ctx): GameAction {
   return mainCandidates(ctx, 1).actions[0];

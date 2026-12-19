@@ -1,6 +1,6 @@
 /**
  * Remote ice against the Runner's installed rig: the one owner of "does this server lock" and "does this ice fit the
- * rig", shared by the Corp planners (SimpleCorpAI, the step plan). Both read beta's hold walk (corp/hold.ts serverHold
+ * rig", shared by the Corp planners (SimpleCorpAI, the step plan). Both read beta's hold walk (corp/hold.ts
  * through corp/placement.ts runnerTurnHold): the Runner's next turn with its clicks split between earning and the run,
  * real click breaks, bypass, tanks, its installed income (runnerBudget) and the Corp's money that turn. Public
  * information only: the installed rig, never the grip (rules 1.13).

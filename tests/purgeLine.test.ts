@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
 
@@ -29,7 +29,7 @@ const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-b
 describe('line 5: a purge when the virus counters are worth more than three clicks', () => {
   it('deal 1041 T21: the Normal Corp purges 14 Botulus counters or installs its winning agenda this turn', () => {
     let s = t21();
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const agenda = s.corp.hq.find(c => getCardDefinition(c.cardCode).type_code === 'agenda')!;
     const turn = s.turnNumber;
     const played: GameAction[] = [];

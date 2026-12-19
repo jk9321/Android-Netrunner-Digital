@@ -12,7 +12,7 @@ import { ALL_CARDS } from '../src/core/cards';
 import { readFileSync } from 'node:fs';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { CHAIN_BUDGET, answerPrompt, chainStats, scoreAnswer, scoreOutcome, simulate, withChainWork } from '../src/ai/prompts';
 import { evaluate, handCount, keepValue } from '../src/ai/evaluate';
 import { inDecision, ownHandValue, withKnownCards } from '../src/ai/handValues';
@@ -83,7 +83,7 @@ describe('F117: a searched card priced by its owner', () => {
       // known to the Corp as the prompt scorer knows it)
       const board = inDecision(s, 'corp', () => withKnownCards('corp', [found], () => Object.fromEntries(options.map(o => [o, evaluate(simulate(s, resolve(s, { kind: 'effect_choice', optionId: o }))!, 'corp')]))));
       const best = options.reduce((a, b) => (board[b] > board[a] ? b : a));
-      const a = createAgent('corp', 'normal').chooseAction(s) as GameAction & { choice?: { optionId?: string } };
+      const a = new HeuristicCorpAI().chooseAction(s) as GameAction & { choice?: { optionId?: string } };
       rows.push(`${agenda.title}: ${a.choice?.optionId} (board prefers ${best})`);
       // The Corp's steal odds read the Runner's answer coming (effectValues.ts answerComing: a fracter for the Palisade on
       // remote-2), so remote-2 reads 3.7 to 5.6 lower than before. Offworld Office and Orbital Superiority then sit 2.32
@@ -218,7 +218,7 @@ describe('F117: a searched card priced by its owner', () => {
       s.corp.rd = reversed ? [...deck].reverse() : deck;
       installCorpForTest(s, MALAPERT, 'remote-score', true);
       s = scoreForTest(s, OFFWORLD);
-      const a = createAgent('corp', 'normal').chooseAction(s) as GameAction & { choice?: { cardInstanceIds?: string[] } };
+      const a = new HeuristicCorpAI().chooseAction(s) as GameAction & { choice?: { cardInstanceIds?: string[] } };
       picks.push((a.choice?.cardInstanceIds ?? []).map(id => findCardAnywhere(s, id)!.cardCode).join(','));
     }
     expect(picks[0]).not.toBe('');
@@ -259,7 +259,7 @@ describe('F117: a searched card priced by its owner', () => {
     const aside = chainStats.aside.get(`${OFF_THE_BOOKS}:one`) ?? 0;
     try {
       CHAIN_BUDGET.size = 0;
-      const a = createAgent('corp', 'normal').chooseAction(s);
+      const a = new HeuristicCorpAI().chooseAction(s);
       expect(a.type).toBe('RESOLVE_PROMPT');
     } finally {
       CHAIN_BUDGET.size = was;

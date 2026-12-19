@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // The AI's entry first, as lossLog.ts loads it
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { AlarmTracker } from '../scripts/alarms';
 import { GameState, executeAction } from '../src/core';
@@ -24,7 +24,7 @@ function runRemote(set: (s: GameState) => void): AlarmTracker {
   const start = executeAction(structuredClone(s), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
   tracker.step(s, start, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
   // R-C1 W2: the run is played to its end (the walk jacks out of a run for nothing, which the alarm is about)
-  const g = new GameRunner(start, { runner: continuing(createAgent('runner', 'normal')), corp: createAgent('corp', 'normal') });
+  const g = new GameRunner(start, { runner: continuing(createAgent('runner', 'normal')), corp: new HeuristicCorpAI() });
   for (let k = 0; k < 100 && g.state.activeRun; k++) {
     const before = g.state;
     if (!g.step()) break;

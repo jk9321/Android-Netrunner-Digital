@@ -9,7 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { activePrompt, type GameState } from '../src/core';
 import { installChainAudit } from '../src/ai/stepCounts';
 
@@ -22,7 +22,7 @@ describe('R-305: the run term settle stands an install chain once', () => {
       const p = activePrompt(s);
       expect(p && 'source' in p ? p.source.step : undefined).toBe('hq');
       const before = { ...installChainAudit, diffs: installChainAudit.diffs.length };
-      createAgent('corp', 'normal').chooseAction(s);
+      new HeuristicCorpAI().chooseAction(s);
       expect(installChainAudit.pruned - before.pruned).toBeGreaterThan(0);
       expect(installChainAudit.cut - before.cut).toBeGreaterThan(50);
       expect(installChainAudit.diffs.length - before.diffs).toBe(0);

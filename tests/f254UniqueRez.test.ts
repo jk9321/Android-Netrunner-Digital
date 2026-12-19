@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, getLegalActions, sameNameUniques } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { corpCandidates } from '../src/ai/corp/candidates';
 import { rezAllowed } from '../src/ai/corp/rez';
 import { rezMoney } from '../src/ai/corp/rezMoney';
@@ -91,7 +91,7 @@ describe('F254 (#105): the Corp never rezzes a second copy of an active unique c
   it("pins: today's Corp does not rez the second copy", () => {
     for (const [n, at] of rezzes) {
       const s = replayTo(n, at);
-      const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+      const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
       expect(pick).not.toEqual(games[n].moves[at]);
     }
   }, 120_000);

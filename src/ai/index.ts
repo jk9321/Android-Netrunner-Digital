@@ -3,6 +3,8 @@ import { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
 import { GameRunner } from './playout';
+import { SimpleCorpAI } from './simpleCorp';
+import { plan } from './pricing';
 
 export type { Agent } from './agent';
 export { HeuristicCorpAI } from './corpAI';
@@ -18,7 +20,8 @@ export type Difficulty = 'normal';
 
 export function createAgent(side: SideCode, difficulty: Difficulty = 'normal'): Agent {
   if (difficulty !== 'normal') throw new Error(`no AI level ${String(difficulty)}: Normal is the only one`);
-  return side === 'corp' ? new HeuristicCorpAI() : new HeuristicRunnerAI();
+  if (side === 'runner') return new HeuristicRunnerAI();
+  return plan().simpleCorp ? new SimpleCorpAI() : new HeuristicCorpAI();
 }
 
 export interface AIGameResult {

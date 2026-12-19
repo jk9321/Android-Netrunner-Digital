@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere, getCardDefinition } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { FreeActionGuard } from '../src/ai/agent';
 import { HeuristicRunnerAI, readWriteFullShuffle } from '../src/ai/runnerAI';
 import type { RunnerContext } from '../src/ai/runner/core';
@@ -177,7 +177,7 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
     }
   });
   it("the Normal Corp's reply Runners", () => {
-    const ai = createAgent('corp', 'normal');
+    const ai = new HeuristicCorpAI();
     check('reply', count(ai, () => ai.chooseAction(corpMain()), r => `reply.${planOf(r)}`));
   });
   it("the oracle playout's Runner (plan.oracle.safestRemote on)", { timeout: 15_000 }, () => {
@@ -192,7 +192,7 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
       // look-ahead's and not the gap step's (which would put HQ's ice in a new remote for the agenda and ask no oracle)
       s.corp.hq = s.corp.hq.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
       s.corp.rd = s.corp.rd.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
-      const ai = createAgent('corp', 'normal');
+      const ai = new HeuristicCorpAI();
       check('oracle', count(ai, () => ai.chooseAction(s), r => `nested.${planOf(r)}`));
     } finally {
       tuning.plan = was;
@@ -289,7 +289,7 @@ describe('the context each caller hands the order (table (a))', () => {
     isOwn(seen[0].ctx, ai);
   });
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
-    const seen = record(() => createAgent('corp', 'normal').chooseAction(corpMain()));
+    const seen = record(() => new HeuristicCorpAI().chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
@@ -304,7 +304,7 @@ describe('the context each caller hands the order (table (a))', () => {
       const s = newGame(2); // not the position the call-count test played out: oracle.ts keeps played-out positions
       putInHand(s, 'corp', 'agenda');
       s.corp.clicks = 1;
-      const seen = record(() => createAgent('corp', 'normal').chooseAction(s));
+      const seen = record(() => new HeuristicCorpAI().chooseAction(s));
       const oracle = seen.filter(x => x.ctx.view === 'dealt');
       expect(oracle.length).toBeGreaterThan(0);
       expect(oracle.every(x => !!x.ctx.lookahead)).toBe(true);

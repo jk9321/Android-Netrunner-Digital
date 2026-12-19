@@ -42,7 +42,7 @@ vi.mock('../src/ai/runs', async importOriginal => {
   const orig = await importOriginal<typeof import('../src/ai/runs')>();
   return { ...orig, runBypasses: (...args: Parameters<typeof orig.runBypasses>) => (probe.depth > 0 && probe.sets++, orig.runBypasses(...args)) };
 });
-const { createAgent } = await import('../src/ai');
+const { HeuristicCorpAI } = await import('../src/ai');
 const { rezBudget } = await import('../src/ai/iceValues');
 const { asSide } = await import('../src/ai/synergy');
 const { pricing, withPricing, P } = await import('../src/ai/pricing');
@@ -56,7 +56,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('the hold count never runs inside itself (deal 2138)', () => {
   it('the saved decision finishes with every hold count at depth 1, in a bounded number of counts and rez sets', () => {
     reset();
-    const action = createAgent('corp', 'normal').chooseAction(saved());
+    const action = new HeuristicCorpAI().chooseAction(saved());
     expect(action).not.toBeNull();
     expect(probe.maxDepth).toBe(1);
     // Measured on the branch (scripts/hold-reentry/saved-state.ts): 3,271 hold counts and 50,043 rez sets priced in the
