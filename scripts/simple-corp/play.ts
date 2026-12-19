@@ -16,6 +16,10 @@ import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, breakIn, lockCost, scoringRemote } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
+import { applyPlanOff } from '../../src/ai/synergy';
+
+// beta's Corp with pieces off, e.g. PLAN_OFF=turnPlanner.corp (rule order only) or corp:runnerReply (no imagined Runner)
+applyPlanOff(process.env.PLAN_OFF ?? '');
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];
