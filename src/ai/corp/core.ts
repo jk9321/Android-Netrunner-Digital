@@ -7,7 +7,7 @@ import { note, tally, unsunk } from '../diagnostics';
 import { HeldLine, heldLaterStep, sameAction } from './lines';
 import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
-import { goalStep, lineStep, planStep, scoreInTwoPick, stepMoves } from './placement';
+import { goalStep, lineStep, scoreInTwoPick } from './placement';
 import { keptActions } from './legal';
 
 /**
@@ -121,14 +121,9 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
   // look-ahead and never weighed by it.
   let by = 'order';
   const choose = (decided: boolean, lineFirst: GameAction | null): GameAction => {
-    // Jeff's gameplan (placement.ts planStep, 12-19): on a counted click the step says what kind of move it makes, and
-    // the look-ahead and the order pick only among that step's moves (stepMoves). The gap step (goalStep) is asked only
-    // where no step applies
-    const step = !decided && ctx.counted && !turnStart ? planStep(view) : null;
-    if (step) tally('goal', step.kind === 'centrals' ? 'stepCentrals' : step.kind === 'build' ? 'stepBuild' : 'stepScore');
-    const moves = step ? stepMoves(view, ranked, step) : ranked;
-    const goal = !decided && !step && ctx.counted && !turnStart ? goalStep(view, legal) : null;
-    const planned = ctx.lookahead && !turnStart && !decided && !goal ? ctx.lookahead(view, moves) : null;
+    // The gap step (placement.ts goalStep): the gameplan's goal decides the click, so the look-ahead is not run
+    const goal = !decided && ctx.counted && !turnStart ? goalStep(view, legal) : null;
+    const planned = ctx.lookahead && !turnStart && !decided && !goal ? ctx.lookahead(view, ranked) : null;
     // Q6. Money step M1 (incomeLine.ts): an econ operation that nets credits is the counted pick for its click, ahead of
     // the Corp's own; a score this turn, a held two-turn line's step, or the Corp's own pick moving an agenda keeps the click.
     // So does a look-ahead pick that is a support play (candidates.ts supportPlay: the order's `effect`):
@@ -136,7 +131,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     const ownSupport = !!planned && !!(ranked.find(r => planned && sameAction(r.action, planned as unknown as Record<string, unknown>)) as { effect?: boolean } | undefined)?.effect;
     if (ownSupport && !decided && ctx.counted && !turnStart && plan().corpDebts.moneyStep) tally('money', 'supportKept');
     const money = !decided && !goal && ctx.counted && !turnStart && plan().corpDebts.moneyStep && !ownSupport ? moneyPick(view, planned ?? ranked[0]?.action) : null;
-    let chosen = lineFirst ?? goal ?? money ?? planned ?? (moves[0]?.score > -Infinity ? moves[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
+    let chosen = lineFirst ?? goal ?? money ?? planned ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
     // plan.corpDebts.tagFirst: the planner's leaf counts a tag kept as a trash still to come, but the Runner clears it on its turn
     if (!lineFirst && plan().corpDebts.tagFirst && ranked[0]?.action.type === 'TRASH_RESOURCE' && ranked[0].tagFirst) chosen = ranked[0].action;
     by = chosen === lineFirst ? 'lineStep' : chosen === goal ? 'goalStep' : chosen === money ? 'money' : chosen === planned ? 'lookahead' : 'order';
