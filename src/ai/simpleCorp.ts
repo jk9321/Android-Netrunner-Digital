@@ -558,6 +558,12 @@ const STEPS: Record<string, Step> = {
     }
     return undefined;
   },
+  // Agendas wait, the scoring remote doesn't lock and no ice in HQ fits the rig: draw for one (supply, not choice)
+  fitDig: m => {
+    if (!m.agendasInHq.length || !m.remote || locked(m.s, m.remote) || m.iceInHq.some(c => fits(m.s, c))) return undefined;
+    if (m.credits < 3 || m.s.corp.rd.length <= SIMPLE.jamRdCards) return undefined;
+    return find(m.ctx, a => a.type === 'DRAW_CARD');
+  },
   // No ice in hand while agendas wait and the remote has none: dig for ice
   dig: m => {
     if (m.iceInHq.length || !m.agendasInHq.length || (m.remote && m.remote.ice.length) || m.credits < 3 || m.s.corp.rd.length <= SIMPLE.jamRdCards) return undefined;
