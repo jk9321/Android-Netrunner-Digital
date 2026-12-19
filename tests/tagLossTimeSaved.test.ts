@@ -70,7 +70,10 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // reply samples move, and the two agenda installs' first samples (-53.7, -53.8) fall below the third best first sample
     // (topBudget's cut), so the pick is among the advance of Pharos (inst-33, at 3 counters), the credit and Sprint: the
     // advance (recorded as found; the counts below are the pin)
-    expect(action).toEqual({ player: 'corp', type: 'ADVANCE_CARD', cardInstanceId: 'inst-33', serverId: 'rd' });
+    // Retribution (inst-25) reads the Runner's own loss of its best program or hardware (evaluate.ts rigCardLost, the rig
+    // owner's moving terms) on a rig of 11 cards: the click for a credit (recorded as found; 11,812 prices, 5,506 rig
+    // values, 0 inside, 5,501 rez budgets, 18,279 hold counts: all under the caps)
+    expect(action).toEqual({ player: 'corp', type: 'GAIN_CREDIT' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102

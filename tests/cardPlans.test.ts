@@ -61,12 +61,13 @@ describe('card plans (Jeff, 2026-10-30; plan.cardPlans)', () => {
   });
 
   it('Retribution is worth more once the Runner is tagged', () => {
-    const s = newGame();
-    s.runner.rig.hardware.push(createCardInstance(s, '36020')); // something to trash
-    const retribution = inHand(s, 'corp', '30065');
-    const untagged = heldWorth(s, retribution, 'corp');
-    s.runner.tags = 1;
-    expect(heldWorth(s, retribution, 'corp')).toBeGreaterThan(untagged);
+    const at = (tags: number) => {
+      const s = newGame();
+      s.runner.rig.programs.push(createCardInstance(s, '30006')); // something to trash (Cleaver: the rig's barrier breaker)
+      s.runner.tags = tags;
+      return heldWorth(s, inHand(s, 'corp', '30065'), 'corp');
+    };
+    expect(at(1)).toBeGreaterThan(at(0));
   });
 
   it('Sell Out and Scrounge are average cards until their setup is in play', () => {

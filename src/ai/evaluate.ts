@@ -142,17 +142,43 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
 export const isOneUse = (card: CardInstance): boolean => /when (?:the|this) run ends, trash this program/i.test(cardDef(card).stripped_text ?? '');
 
+/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount. */
+function coverageWorth(state: GameState, programs: CardInstance[]): number {
+  const { covered, anyBreakers } = rigCoverage(state, programs, state.runner.grip);
+  const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
+  const odds = iceTypeOdds(state);
+  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+}
+
 export function runnerRigValue(state: GameState): number {
   const rig = state.runner.rig;
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
-  const { covered, anyBreakers } = rigCoverage(state, rig.programs, state.runner.grip);
-  // Step 5b: each ice type by the stops it saves; an AI breaker covers the rest at a discount
-  const aiShare = anyBreakers === 0 ? 0 : Math.max(...rig.programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
-  const odds = iceTypeOdds(state);
-  let value = ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+  let value = coverageWorth(state, rig.programs);
   for (const card of cards) value = addRigCard(state, card, value);
   // Combos in play (Knickknack burning Principia, Baker on stealth credits)
   return value + boardPlansWorth(state, 'runner');
+}
+
+/**
+ * What trashing the best of `cards` (installed Runner cards) costs the Runner: runnerRigValue's terms that move when the
+ * card goes (the coverage without it, its own term and hosted cards, the board plans without it), the most of them; 0 with
+ * none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
+ * card plans read it for a rig card they trash (cardPlans.ts Retribution, Trust Operation), the owner the tag clock's
+ * resource trash reads too (addRigCard, inside runnerRigValue).
+ */
+export function rigCardLost(state: GameState, cards: readonly CardInstance[]): number {
+  if (cards.length === 0) return 0;
+  return memo(state, `rigCardLost:${cards.map(c => c.instanceId).join(',')}`, () => {
+    const rig = state.runner.rig;
+    const coverage = coverageWorth(state, rig.programs);
+    const plans = hasBoardPlan(state, 'runner') ? boardPlansWorth(state, 'runner') : undefined;
+    const lost = (c: CardInstance) => {
+      const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(x => x !== c), hardware: rig.hardware.filter(x => x !== c), resources: rig.resources.filter(x => x !== c) } } };
+      const covers = rig.programs.includes(c) ? coverage - coverageWorth(without, without.runner.rig.programs) : 0;
+      return covers + addRigCard(state, c, 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
+    };
+    return Math.max(0, ...cards.map(lost));
+  });
 }
 
 
