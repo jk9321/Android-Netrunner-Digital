@@ -112,7 +112,8 @@ describe('steal odds as measured (Jeff, 2026-10-28; plan.stealOdds)', () => {
     const fresh = agendaWorth(s, 0, 4, 2, undefined, 1, true);
     const existing = agendaWorth(s, 0, 4, 2, 'remote-2', undefined, true);
     expect(fresh).toBe(existing);
-    expect(fresh).toBeLessThan(0);
+    // Stolen before it is finished: the advances are the Corp's to make or not, so the owner's floor (0), not below
+    expect(fresh).toBe(0);
   });
 
   it('ice is judged against the credits the Runner can raise on its turn, not what it holds now', () => {

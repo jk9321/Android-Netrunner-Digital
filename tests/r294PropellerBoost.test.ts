@@ -29,7 +29,8 @@ describe('Breakers that boost by a hosted counter (R-294, issue #97)', () => {
 
   // R-388: the Doomscroll board held only through Orbital Superiority read as a tag punisher (without Orbital, beta
   // already took the tag and the 1 net damage). The boost pin stands on Karuna (strength 3, two "Do 2 net damage"), where
-  // breaking is plainly right; the Orbital Doomscroll board takes the tag until R-396 reads whether Orbital is scorable
+  // breaking is plainly right. On the Orbital deck, Orbital is scorable next Corp turn (R-396: a counter-placing operation
+  // in the pool reaches 4 on the facedown remote card), so Doomscroll's tag carries Orbital's damage (R-388 (b)): Hantu boosts
   const hantuBoard = (ice: string, noOrbital: boolean) => {
     let [s, hantu] = runnerInstall(noOrbital ? swapCorpCard(newGame(), '30068', '30067') : newGame(), '35008');
     installIceForTest(s, ice, 'remote-1'); // a sentry, strength 3
@@ -43,8 +44,8 @@ describe('Breakers that boost by a hosted counter (R-294, issue #97)', () => {
     const [s, hantu] = hantuBoard('30047', true); // Karuna
     expect(aiAction(s)).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: hantu });
   });
-  it('Hantu v Doomscroll on an Orbital deck: takes the tag (CONTINUE_RUN) until R-396 reads Orbital scorable', () => {
-    const [s] = hantuBoard('35063', false); // Doomscroll
-    expect(aiAction(s)).toMatchObject({ type: 'CONTINUE_RUN' });
+  it("Hantu v Doomscroll on an Orbital deck: the tag is priced with Orbital's damage, so Hantu boosts", () => {
+    const [s, hantu] = hantuBoard('35063', false); // Doomscroll
+    expect(aiAction(s)).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: hantu });
   });
 });
