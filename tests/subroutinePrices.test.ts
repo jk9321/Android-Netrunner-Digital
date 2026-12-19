@@ -43,6 +43,12 @@ const labels = labelSet();
 const FAULT_LABELS: Record<string, string> = {
   'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
   'Give the Runner 2 tags.': 'PF3 (R-277): the tags row prices the tags the label gives (2), not one tag',
+  // R-388: the grid's Corp holds Orbital Superiority, no longer a tag punisher (its damage is the damage clock's)
+  'Give the Runner 1 tag unless they pay 4 credits.': 'R-388: Orbital no longer a tag punisher',
+  'Give the Runner 1 tag.': 'R-388: Orbital no longer a tag punisher',
+  "Do X net damage and give the Runner X tags (X = the Runner's tags).": 'R-388: Orbital no longer a tag punisher',
+  'Give the Runner 1 tag. Trash this ice.': 'R-388: Orbital no longer a tag punisher',
+  'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).': 'R-388: Orbital no longer a tag punisher',
   // (Funhouse's 4 credits does not move on the grid: there the tag is never dearer than 4 credits)
   'Give the Runner 1 tag unless they pay 3 credits.': "R-389: paysOr's rule (the cheaper of 3 credits and the tag; the tag below 3 credits), not always the 3 credits",
 };

@@ -97,7 +97,9 @@ function tagLossToday(state: GameState, viewer: SideCode, skip: number): number 
       trash = Math.max(0, nets[skip] ?? 0) - cost;
     }
     const flagged = (c: CardInstance) => cardSynergy(cardDef(c)).when?.includes('ifTagged') ?? false;
-    const punishes = (c: CardInstance) => flagged(c) && (viewer === 'runner' || cardDef(c).type_code === 'operation');
+    // a damage tag use the damage clock carries (Orbital Superiority, Hypoxia, End of the Line) is not a punisher
+    const damageClock = (c: CardInstance) => ['30068', '33101', '33125'].includes(c.cardCode);
+    const punishes = (c: CardInstance) => flagged(c) && !damageClock(c) && (viewer === 'runner' || cardDef(c).type_code === 'operation');
     let held: number;
     if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
     else {

@@ -31,7 +31,7 @@
  },
  "Laser Pointer / observer ice": {
   "readers": {
-   "iceCost": 3.9871,
+   "iceCost": 3.1609,
    "corpRez": "pass"
   },
   "twin": {
@@ -238,12 +238,12 @@
      "score": -0.1686
     },
     {
-     "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": -0.6465
-    },
-    {
      "a": "GAIN_CREDIT",
      "score": -0.815
+    },
+    {
+     "a": "INSTALL_CARD:Botulus@inst-63",
+     "score": -0.926
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -609,6 +609,19 @@
  "Physarum Entangler / hosted on a barrier": {
   "readers": {
    "corpRez": "rez"
+  }
+ },
+ "Funhouse / rezzed, untagged": {
+  "readers": {
+   "iceCost": 5.3388
+  }
+ },
+ "Funhouse / rezzed, tagged": {
+  "readers": {
+   "iceCost": 0.2
+  },
+  "twin": {
+   "iceCost": 5.3388
   }
  },
  "Manegarm Skunkworks / rezzed, clicks cover it": {
