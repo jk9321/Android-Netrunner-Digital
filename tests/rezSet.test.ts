@@ -212,7 +212,8 @@ describe('R3 and R4 are unchanged for a free ice the count says stops the run (f
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
     expect(rezzes(s)).toBe(false);
   });
-  it.fails('R3 (HQ with an agenda), Corp 8: no counted opinion; the value model decides (passes, keeping the money for remote-1)', { timeout: T }, () => {
+  // Passes since the Corp's run gate reads the Runner's own breach worth: the value model keeps the money for remote-1
+  it('R3 (HQ with an agenda), Corp 8: no counted opinion; the value model decides (passes, keeping the money for remote-1)', { timeout: T }, () => {
     const s = central('hq', 2, 8);
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
     expect(rezzes(s)).toBe(false);
