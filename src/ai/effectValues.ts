@@ -241,9 +241,8 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   if (stopped) return view && !broke && noWay.length ? answerComing(state, pass, answered, noWay) : pass;
   const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
   const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
-  // The spend is priced on the board that holds the income it is paid from (as runs.ts gainWorth): priced on the bank
-  // alone, a spend past the bank fell to the slide's face-value branch, so a Runner short of the tax in its bank read cheaper
-  // than one holding it all (steal odds not monotone in its money)
+  // The spend is priced on the board holding the income it is paid from (as runs.ts gainWorth), so the steal odds never
+  // fall as the Runner's money rises
   const purse = income ? { ...state, runner: { ...state.runner, credits: state.runner.credits + income } } : state;
   if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(purse, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
   return pass;
