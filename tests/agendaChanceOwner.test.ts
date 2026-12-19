@@ -9,10 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
-import { dealRunnerUnknowns } from '../src/ai/runnerReply';
+import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
 import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051', SEAMLESS = '30040', PALISADE = '30072';
@@ -146,7 +146,7 @@ describe('one random R&D access reads the marks place by place, as rdWorth does 
   });
 });
 
-describe('the dealt view: a playout deals each root class at its check view (b3)', () => {
+describe('the deal without the owner\'s odds: each root class at its check view (b3)', () => {
   // An advanced slot draws its code uniformly among the fitting ones (runnerReply.ts dealSlots): a first-fit take left
   // every code ahead of it unfitting, so the iced card dealt next was an agenda at 0.339, not 0.476
   it('an iced card, an advanced card and a bare live threat are agendas at remoteAgendaOdds\' rate, over 2,000 deals', () => {
@@ -166,6 +166,37 @@ describe('the dealt view: a playout deals each root class at its check view (b3)
     }
     // Each rate within 3.5 standard errors of the check view (about 0.04 at these odds)
     hits.forEach((h, i) => expect(Math.abs(h / N - check[i])).toBeLessThan(3.5 * Math.sqrt((check[i] * (1 - check[i])) / N)));
+  });
+});
+
+describe('R-394: one owner, two views; the Runner\'s view deals at its belief', () => {
+  it('rootAgendaChance: the belief and check views are rootAgendaBelief and remoteAgendaOdds; a live threat keeps the check at the pool share', () => {
+    const s = board([...POOL, SEAMLESS], [{ adv: 0, iced: true }, { adv: 2 }, { adv: 0 }]);
+    s.corp.credits = 10;
+    const p = onePool(s, 'runner');
+    expect(bareLiveThreat(s, p)).toBe(true);
+    for (const k of [1, 2, 3]) {
+      expect(rootAgendaChance(s, p, root(s, k), 'belief')).toBe(rootAgendaBelief(s, p, root(s, k)));
+      expect(rootAgendaChance(s, p, root(s, k), 'check', k === 3)).toBe(remoteAgendaOdds(s, s.corp.servers[`remote-${k}`], root(s, k)));
+    }
+    expect(rootAgendaChance(s, p, root(s, 3), 'check', true)).toBe(rootAgendaOdds(s, p, root(s, 3)));
+    expect(rootAgendaChance(s, p, root(s, 3), 'belief')).toBeCloseTo(rootAgendaOdds(s, p, root(s, 3)) * BARE_REMOTE_AGENDA_SHARE, 12);
+  });
+
+  it('guessRunnerView deals an unadvanced bare card at the belief (the measured bare share), an iced one at its belief, over 600 deals', () => {
+    // remote-1 iced, remote-2 bare; before R-394 the bare card was dealt at the pool share (about 0.4 here)
+    const base = board(POOL, [{ adv: 0, iced: true }, { adv: 0 }]);
+    const view = structuredClone(base);
+    const p = onePool(view, 'runner');
+    const belief = [1, 2].map(k => rootAgendaBelief(view, p, root(view, k)));
+    expect(belief[1]).toBeLessThan(0.1);
+    const N = 600;
+    const hits = [0, 0];
+    for (let k = 0; k < N; k++) {
+      const v = guessRunnerView(base, k);
+      [1, 2].forEach((j, i) => void (hits[i] += Number(root(v, j).cardCode === OFFWORLD)));
+    }
+    hits.forEach((h, i) => expect(Math.abs(h / N - belief[i])).toBeLessThan(3.5 * Math.sqrt((belief[i] * (1 - belief[i])) / N) + 0.01));
   });
 });
 
