@@ -17,7 +17,7 @@ import { HeuristicCorpAI } from '../../src/ai/corpAI';
 import { inReply } from '../../src/ai/diagnostics';
 import { rezCandidates } from '../../src/ai/playout';
 import { deckGameSetup } from '../../src/data/decks';
-import { createAgent } from '../../src/ai';
+import { Agent, createAgent } from '../../src/ai';
 import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
 import { GameRunner } from '../../src/ai/playout';
 import { withDiagnostics } from '../../src/ai/diagnostics';
@@ -132,6 +132,42 @@ function runReplay(end: GameState, serverId: string, fresh: Set<string>) {
   return { ran, past, accessed, stolen: gr.state.runner.scoreArea.some(c => fresh.has(c.instanceId)) };
 }
 
+// Counterfactual Runner turns on a can't-break line's end board, played OUTSIDE the Corp's decision (after it returns):
+// B the reply's deal and agents (planner off) out of the Corp's frame; C the same with the new agenda masked as a root
+// card of another kind from the Corp's deck (does the reply's Runner run because it can tell?); D the real Runner and
+// Corp (createAgent, planner on) on the true end board. Each: ran the server, got past its ice, stole the agenda
+type Cf = { start: GameState; end: GameState; sid: string; fresh: Set<string>; a: ReturnType<typeof runReplay>; ice: number; cover: string; rezzed: number };
+function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { corp: Agent; runner: Agent }) {
+  let ran = false;
+  let past = false;
+  let gr: GameRunner;
+  try {
+    gr = new GameRunner(start, agents, true);
+    let runnerTurn = start.activePlayer === 'runner';
+    for (let i = 0; i < 4000 && !gr.state.winner; i++) {
+      if (!gr.step()) break;
+      const st = gr.state;
+      if (st.activeRun?.server === sid) {
+        ran = true;
+        if (st.activeRun.phase === 'approach_server' || st.activeRun.phase === 'access') past = true;
+      }
+      if (st.activePlayer === 'runner') runnerTurn = true;
+      else if (runnerTurn && !st.activeRun) break;
+    }
+  } catch {
+    return null;
+  }
+  const stolen = gr.state.runner.scoreArea.some(c => fresh.has(c.instanceId));
+  return { ran, past: past || stolen, stolen };
+}
+function masked(start: GameState, fresh: Set<string>): GameState | null {
+  const other = [...start.corp.hq, ...start.corp.rd].find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
+  if (!other) return null;
+  const s = structuredClone(start);
+  for (const sv of Object.values(s.corp.servers)) sv.root = sv.root.map(c => (fresh.has(c.instanceId) ? { ...c, cardCode: other.cardCode } : c));
+  return s;
+}
+
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
 const deckNamed = (name: string) => DECKS.find(x => x.name === name)!;
@@ -171,6 +207,7 @@ for (const [seed, corpName, runnerName] of deals) {
     const s0: Sample0[] = [];
     const replays: { same: boolean; approaches: NonNullable<ReturnType<typeof rezReplay>>['approaches']; cover: string }[] = [];
     let replaying = false;
+    const cfs: Cf[] = [];
     let last: { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null = null;
     const pick = withDiagnostics(d => {
       d.onReplySample = (k, end, after, value, leaf, naked) => {
@@ -201,6 +238,7 @@ for (const [seed, corpName, runnerName] of deals) {
             replaying = false;
           }
         }
+        if (runs && sv && coverOf(end, sv.id) !== 'all' && cfs.length < 3) cfs.push({ start: structuredClone(guessHidden(end, 0)), end: structuredClone(end), sid: sv.id, fresh, a: runs, ice: sv.ice.length, cover: coverOf(end, sv.id), rezzed: sv.ice.filter(c => c.isRezzed).length });
         s0.push({ runs, value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
       };
       d.onCandidates = (side, _values, actions, lines) => {
@@ -209,6 +247,14 @@ for (const [seed, corpName, runnerName] of deals) {
       };
       return choose(state);
     });
+    for (const cf of cfs) {
+      const reply = () => ({ corp: new HeuristicCorpAI({ planner: false }) as Agent, runner: new HeuristicRunnerAI({ planner: false }) as Agent });
+      const b = turnOn(cf.start, cf.sid, cf.fresh, reply());
+      const m = masked(cf.start, cf.fresh);
+      const c = m ? turnOn(m, cf.sid, new Set(), reply()) : null;
+      const d = turnOn(cf.end, cf.sid, cf.fresh, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      console.log(JSON.stringify({ kind: 'cf', seed, turn: state.turnNumber, ice: cf.ice, rezzed: cf.rezzed, cover: cf.cover, runnerCredits: state.runner.credits, a: cf.a, b, c, d }));
+    }
     // The real Corp's rez answer on each approach board (outside the decision, so no hook fires)
     for (const r of replays) for (const ap of r.approaches) {
       let realRez: boolean | null = null;
