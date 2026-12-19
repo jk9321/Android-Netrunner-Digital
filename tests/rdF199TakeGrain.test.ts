@@ -18,6 +18,8 @@
  * The damage clock on the Corp's hand chance: D1 -8.544 to -8.282; every other board, line, end and end-board count as before.
  * runSuccess on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices): D1 -8.282 to -8.310 (the rig's
  * run cards read the servers' new odds); every other board, line, end and end-board count as before.
+ * R-400 (the trap share is the access traps; the core deck's Clearinghouse is an asset to trash): D1 -8.310 to -8.199;
+ * every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
