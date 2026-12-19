@@ -14,7 +14,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, breakIn } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, breakIn, lockCost, scoringRemote } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -32,7 +32,7 @@ const typ = (c: { cardCode: string }) => cardDef(c as never).type_code;
 const pts = (cs: { cardCode: string }[]) => cs.reduce((m, c) => m + (cardDef(c as never).agenda_points ?? 0), 0);
 const ARGS = process.env.ARGS ?? '';
 const CORP = process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple';
-const TRACE = process.env.TRACE === '1';
+const TRACE = !!process.env.TRACE && process.env.TRACE !== '0';
 // An arm: steps=a,b,c (SIMPLE.steps) and opt=key:value;key:value (other SIMPLE settings), from ARGS or env
 const stepsArg = process.env.STEPS ?? ARGS.match(/steps=(\S+)/)?.[1];
 if (stepsArg) SIMPLE.steps = stepsArg.split(',');
@@ -127,6 +127,14 @@ for (const [seed, corpName, runnerName] of jobs) {
       const where = s.activeRun?.server ?? '?';
       const k = where.startsWith('remote') ? 'remote' : where;
       stolen[k] = (stolen[k] ?? 0) + (cardDef(a.runner.scoreArea[a.runner.scoreArea.length - 1]).agenda_points ?? 0);
+    }
+    if (process.env.TRACE === '2' && act.player === 'corp') {
+      const id = (act as { cardInstanceId?: string }).cardInstanceId;
+      const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
+      const to = (act as { targetServerId?: string; asNewRemote?: boolean }).asNewRemote ? 'new' : ((act as { targetServerId?: string }).targetServerId ?? '');
+      const sr = s.corp.hq.some(x => typ(x) === 'agenda') ? scoringRemote(s) : undefined;
+      const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${breakIn(s, sr)} lockCost ${lockCost(s, sr)}]` : '';
+      console.error(`     T${s.turnNumber} ${act.type} ${c ? cardDef(c).title : ''} ${to} (cr ${s.corp.credits}, clicks ${s.corp.clicks})${lk}`);
     }
     if (TRACE && a.runner.scoreArea.length > s.runner.scoreArea.length) {
       const got = a.runner.scoreArea[a.runner.scoreArea.length - 1];
