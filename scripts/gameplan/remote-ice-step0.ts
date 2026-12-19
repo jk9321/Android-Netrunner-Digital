@@ -38,7 +38,7 @@ import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 const mode = process.env.MODE ?? process.env.ARGS?.match(/mode=(\w+)/)?.[1] ?? 'ai';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const typeOf = (c: CardInstance) => cardDef(c).type_code;
-const isMain = (s: GameState) => s.activePlayer === 'corp' && s.phase === 'corp_turn' && !activePrompt(s) && !s.activeRun && s.corp.clicks > 0;
+const isMain = (s: GameState) => s.activePlayer === 'corp' && s.phase === 'corp_turn' && !activePrompt(s) && !s.turnStep && !s.activeRun && s.corp.clicks > 0;
 const corpView = <T>(s: GameState, f: (v: GameState) => T): T => asSide('corp', () => inDecision(s, 'corp', () => f(corpDecisionView(structuredClone(s)))));
 type Act = { type: string; cardInstanceId?: string; targetServerId?: string; asNewRemote?: boolean; player?: string };
 const CENTRAL = new Set(['hq', 'rd', 'archives']);
