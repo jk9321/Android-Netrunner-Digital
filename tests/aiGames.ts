@@ -25,8 +25,10 @@ const PART_OF: Record<number, number> = {
  * Games whose own time limit is above the shared one (ms, by Corp deck name). Discretion Advised vs Party Hard runs a long
  * game under the shipped tables: 337 s alone in a 4-core container, so 600 s keeps a busy CI runner clear of the limit.
  * Agency vs Prick Thyself takes 411 to 419 s under the full-Standard tables (beta CI and alone), against the shared 420 s.
+ * Pork Chops vs Stolen Goods (seed 100 + its index) runs to turn 21 with the run gate on the Runner's breach worth (348 s
+ * alone, 451 s under vitest; about 14 s a Corp turn, as before): the Corp's flatline on turn 8 no longer happens.
  */
-const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000, Agency: 600_000 };
+const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000, Agency: 600_000, 'Pork Chops': 600_000 };
 
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
