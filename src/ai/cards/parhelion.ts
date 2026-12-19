@@ -258,7 +258,8 @@ export const PARHELION: Record<string, CardAI> = {
     corp: (state, _code, { agenda }) => ({ keep: Math.max(0.3, 0.5 * Math.min(coreHit(state), 0.5 * agenda)) }),
   },
   // Bloop
-  '33098': { synergy: { gives: { ice: 1, damage: 1 } } },
+  // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: runs.ts rezzableAside)
+  '33098': { synergy: { gives: { ice: 1, damage: 1 } }, rezPayment: { additional: [{ derezHarmonic: 1 }] } },
   // Pulse
   '33099': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
   // Distributed Tracing

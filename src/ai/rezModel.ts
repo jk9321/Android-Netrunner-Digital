@@ -1,8 +1,8 @@
 import { CardInstance, GameState, activePrompt, cardDef } from '../core';
 import { evaluate } from './evaluate';
 import { answerPrompt, simulate } from './prompts';
-import { BLOCK, asRezzed, bypassesAhead, iceCost, iceCreditNeed, rezzableAside } from './runs';
-import { rezCost } from '../core/engine/cardEffects';
+import { BLOCK, asRezzed, bypassesAhead, iceCost, iceCreditNeed } from './runs';
+import { paidBoard, rezPayments, type RezPayment } from './rezPayment';
 import { runDestination } from '../core/engine/priority';
 import { iceStop } from './iceValues';
 import { certainWin, runLoss, stakeServer, stealPrice } from './corp/pools';
@@ -84,15 +84,18 @@ function restOfRun(state: GameState, position: number): number {
   const ice = server.ice[position];
   if (!ice) return gotIn(state, state.runner.credits, state.activeRun && stakeServer(state.activeRun));
   if (!ice.isRezzed) {
-    const pass = restOfRun(state, position - 1);
-    const cost = rezCost(state, ice);
-    if (cost > state.corp.credits || !rezzableAside(state, ice)) return pass;
+    let best = restOfRun(state, position - 1);
+    // Each way the Corp can pay for it (rezPayment.ts: credits, Biawak's forfeit, hosted credits; none where it cannot
+    // be rezzed money aside), its board after the payment (the forfeited agenda's points gone, Greenmail's credits back)
+    // read by evaluate as the rest of the run is
     const rezzed = asRezzed(state, ice);
-    const after: GameState = {
-      ...state,
-      corp: { ...state.corp, credits: state.corp.credits - cost, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map((c, i) => (i === position ? rezzed : c)) } } },
-    };
-    return Math.max(pass, atRezzed(after, rezzed, position));
+    for (const way of payWays(state, ice)) {
+      const paid = paidBoard(state, way);
+      const sv = paid.corp.servers[server.id];
+      const after: GameState = { ...paid, corp: { ...paid.corp, servers: { ...paid.corp.servers, [server.id]: { ...sv, ice: sv.ice.map((c, i) => (i === position ? rezzed : c)) } } } };
+      best = Math.max(best, atRezzed(after, rezzed, position));
+    }
+    return best;
   }
   return atRezzed(state, ice, position);
 }
@@ -113,6 +116,18 @@ function throughIce(state: GameState, ice: CardInstance, position: number): numb
 }
 
 const ended = (state: GameState): GameState => ({ ...state, activeRun: null });
+
+/**
+ * The ways restOfRun plays out for an inner rez: the cheapest in credits alone, and the first agenda to give up
+ * (rezPayment.ts forfeits' order) where a forfeit pays part of it; additional costs (liability's bad publicity or tag)
+ * at their first option, as the walk's rez is.
+ */
+function payWays(state: GameState, ice: CardInstance): RezPayment[] {
+  const ways = rezPayments(state, ice);
+  const plain = ways.find(w => !w.forfeit);
+  const forfeit = ways.find(w => w.forfeit);
+  return [...(plain ? [plain] : []), ...(forfeit ? [forfeit] : [])];
+}
 
 /**
  * The board after the Runner gets into the server `at` (the server the run breaches: stakeServer, or the walk's line's `breachAs`; every caller names it) with `spare` credits for trash costs, Corp view: agendas in
