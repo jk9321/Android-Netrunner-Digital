@@ -1358,9 +1358,11 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const subs = kept.map(p => p.cost);
   if (subs.length === 0) return { credits: 0, value: funhouse };
   const tank = tankOf(state, kept, funhouse);
-  const plan = bestBreakPlan(state, ice, subs.length);
-  const broken: IcePrice = plan ? { credits: plan.credits, value: plan.value + funhouse } : BLOCKED;
-  const noDamage = cheaper(broken, selfBreakPrice(state, ice, subs.length));
+  const ways = breakWays(state, ice, subs.length, funhouse);
+  const plan = ways.some(w => w.plan);
+  // The ice's click break needs the clicks: on the Runner's turn, the clicks left (less the run's own click outside a run)
+  const usable = ways.filter(w => w.clicks === undefined || state.activePlayer !== 'runner' || w.clicks <= (state.activeRun ? state.runner.clicks : state.runner.clicks - 1));
+  const noDamage = usable.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
   // R-261a: under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
@@ -1414,14 +1416,10 @@ export function iceCreditNeed(state: GameState, ice: CardInstance, broken: boole
 // Which subroutines end the run is read from the price rules' own condition (subroutineBlocks), not from the price: a
 // tag's worth would be asked here only to learn it. Same answers by construction (tests/subroutineFacts.test.ts)
 function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
-  const subs = plannedSubroutines(state, ice);
-  const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
+  const blocking = runEndingSubs(state, ice, broken);
   if (blocking === 0) return 0;
-  const plan = bestBreakPlan(state, ice, blocking);
-  const self = selfBreakCredits(state, ice);
-  if (self !== undefined) return Math.min(plan?.credits ?? BLOCK, blocking * self);
-  if (clickBreaks(state, ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
-  return plan ? plan.credits : BLOCK;
+  // The ice's click break needs the clicks the Runner has now
+  return breakWays(state, ice, blocking).reduce((n, w) => (w.clicks === undefined || state.runner.clicks >= w.clicks ? Math.min(n, w.credits) : n), BLOCK);
 }
 
 /**
@@ -1580,7 +1578,7 @@ export function bioroidClicks(state: GameState, ice: CardInstance[]): number {
   let clicks = 0;
   for (const card of ice) {
     if (!card.isRezzed || !clickBreaks(state, card)) continue;
-    const blocking = plannedSubroutines(state, card).filter(s => subroutineBlocks(state, s.label, card)).length - botulusBreaks(state, card);
+    const blocking = runEndingSubs(state, card);
     if (blocking > 0 && !bestBreakPlan(state, card, blocking)) clicks += bioroidBreakClicks(card, blocking);
   }
   return clicks;
@@ -1602,14 +1600,46 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * click gone there is no click-break. On the Corp's turn the Runner's
  * next turn is priced, so its clicks are not counted.
  */
-function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): IcePrice {
+/**
+ * One way to break `subCount` of an ice's subroutines (breakWays): its credits and value, and `clicks` where it is the
+ * ice's click break (a bioroid's; the asker tests the clicks it has).
+ */
+interface BreakWay extends IcePrice {
+  clicks?: number;
+  /** The breaker plan's way. */
+  plan?: true;
+}
+
+/**
+ * The one owner of "how can the Runner break this many of an ice's subroutines" (the ways past one ice; its two views are
+ * icePrice, the cheapest total of all its kept subroutines broken or let through, and iceCreditNeed, the fewest credits
+ * for its run-ending ones): the best breaker plan (bestBreakPlan), then the ice's own break, by credits (N-Pot,
+ * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks), a click at clickRate, the flat CLICK, in every frame
+ * (R-253 item 5, R-D ruling rev 3). Not runClick: its worth reads the grip's cards, whose run worths read this price (a
+ * value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the Corp's frame the grip is a dealt
+ * guess. `toll`, Funhouse's encounter toll (encounterSubs), is paid on every way that breaks.
+ */
+function breakWays(state: GameState, ice: CardInstance, subCount: number, toll = 0): BreakWay[] {
+  const ways: BreakWay[] = [];
+  const plan = bestBreakPlan(state, ice, subCount);
+  if (plan) ways.push({ credits: plan.credits, value: plan.value + toll, plan: true });
   const credits = selfBreakCredits(state, ice);
-  if (credits !== undefined) return { credits: subCount * credits, value: 0 };
-  if (!clickBreaks(state, ice)) return BLOCKED;
-  const clicks = bioroidBreakClicks(ice, subCount);
-  if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
-  // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
-  return { credits: 0, value: modelling('runner', () => clicks * clickRate()) };
+  if (credits !== undefined) ways.push({ credits: subCount * credits, value: toll });
+  else if (clickBreaks(state, ice)) {
+    const clicks = bioroidBreakClicks(ice, subCount);
+    // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
+    ways.push({ credits: 0, value: modelling('runner', () => clicks * clickRate()) + toll, clicks });
+  }
+  return ways;
+}
+
+/**
+ * The run-ending subroutines of an ice not yet broken (`broken`), less those Botulus breaks for free: the subroutines
+ * iceCreditNeed and bioroidClicks must break (the price rules' own condition, subroutineBlocks).
+ */
+function runEndingSubs(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
+  const subs = plannedSubroutines(state, ice);
+  return Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
 }
 
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */
