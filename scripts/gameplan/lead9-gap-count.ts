@@ -44,13 +44,13 @@ function held(end: GameState, ids: Set<string>): GameState {
   return { ...end, corp: { ...end.corp, servers, hq: [...end.corp.hq, ...back] } };
 }
 
-type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null };
+type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number };
 
 for (const [seed, corpName, runnerName] of deals) {
   const corp = createAgent('corp', 'normal');
   const choose = corp.chooseAction.bind(corp);
   let rows = 0;
-  const pending: { id: string; turn: number }[] = [];
+  const pending: { id: string; turn: number; server: string }[] = [];
   corp.chooseAction = (state: GameState) => {
     const rootRemote = remoteAgendas(state);
     const hqAgendas = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
@@ -63,7 +63,9 @@ for (const [seed, corpName, runnerName] of deals) {
         const leafEnd = leaf(end);
         const leafHeld = fresh.size ? leaf(held(end, fresh)) : leafEnd;
         const stolen = after.runner.scoreArea.filter(c => fresh.has(c.instanceId)).length;
-        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null });
+        // The new agenda's server on the line's end board: its ice, rezzed ice and root cards
+        const sv = Object.values(end.corp.servers).find(v => v.root.some(c => fresh.has(c.instanceId)));
+        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1 });
       };
       d.onCandidates = (side, _values, actions, lines) => {
         if (side === 'corp' && lines) last = { actions, lines };
@@ -83,14 +85,14 @@ for (const [seed, corpName, runnerName] of deals) {
       if (installs.length && others.length) {
         const best = others.reduce((a, l) => (l.v0! + l.b > a.v0! + a.b ? l : a));
         const pickIdx = got.actions.findIndex(a => JSON.stringify(a) === JSON.stringify(pick));
-        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p });
+        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p, ice: l.rec!.ice, rezzed: l.rec!.rezzed, root: l.rec!.root });
         console.log(JSON.stringify({ kind: 'd', seed, turn: state.turnNumber, clicks: state.corp.clicks, pickInstall: installs.some(l => l.i === pickIdx), installs: installs.map(part), other: part(best) }));
         rows++;
       }
     }
     // The real install: an agenda from HQ into a remote root
     const a = pick as { type?: string; cardInstanceId?: string; targetServerId?: string } | null;
-    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) pending.push({ id: a.cardInstanceId, turn: state.turnNumber });
+    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) pending.push({ id: a.cardInstanceId, turn: state.turnNumber, server: a.targetServerId });
     return pick;
   };
   const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: createAgent('runner', 'normal') });
@@ -102,7 +104,7 @@ for (const [seed, corpName, runnerName] of deals) {
     if (after.activePlayer === 'runner') sawRunner = true;
     // The Runner's next turn has ended: each pending install is stolen or not
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && sawRunner) {
-      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id) }));
+      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id) }));
       sawRunner = false;
     }
   }
