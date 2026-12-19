@@ -134,7 +134,9 @@ function oldKnownSubroutineCost(state: GameState, label: string): number | undef
   // ai-runner-unknowns: N core damage is N cards and N hand sizes (rule 10.4.2b)
   const core = label.match(/(?:(\d+) )?core damage/i);
   if (core) { const n = Number(core[1] ?? 1); return n > runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n); }
-  if (/unless they pay 3 credits/i.test(label)) return creditCost(state, 3);
+  // R-389: a tag unless the Runner pays N is paysOr's rule (the cheaper of paying and the tag; the tag when it can't pay)
+  const tagPays = label.match(/tag unless they pay (\d+) credits/i);
+  if (tagPays) return runner.credits >= Number(tagPays[1]) ? Math.min(creditCost(state, Number(tagPays[1])), tagCost(state)) : tagCost(state);
   const loses = label.match(/loses? (\d+) (?:\[credit\]|credits?)/i);
   if (loses) return creditCost(state, Math.min(Number(loses[1]), runner.credits));
   if (/or end the run/i.test(label)) return runner.rig.programs.length > 0 ? 5 : BLOCK;

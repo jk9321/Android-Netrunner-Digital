@@ -29,6 +29,15 @@
    "corpRez": "rez"
   }
  },
+ "Laser Pointer / observer ice": {
+  "readers": {
+   "iceCost": 3.9871,
+   "corpRez": "pass"
+  },
+  "twin": {
+   "iceCost": 1
+  }
+ },
  "Fransofia Ward / Corp 14 credits": {
   "readers": {
    "corpRez": "rez"
