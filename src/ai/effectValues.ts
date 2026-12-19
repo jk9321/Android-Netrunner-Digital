@@ -10,7 +10,7 @@ import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
-import { centralAccess } from './threatModel';
+import { centralAccess } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';

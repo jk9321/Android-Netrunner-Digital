@@ -1,6 +1,7 @@
-import { CardInstance, GameState, cardDef, getCardDefinition } from '../../core';
+import { CardInstance, GameState, cardDef } from '../../core';
 import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
+import { breachPool } from '../accessRisk';
 import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
 import { CARDS, stolenPointsOf } from '../cards';
@@ -158,28 +159,13 @@ export function runLoss(state: GameState): number {
 /** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
 export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(progress(state, 'runner'), points));
 
-/** The agendas every breach of `id` takes whatever is accessed: the root's, and on Archives every agenda there (7.3.2, 7.3.3). */
-function fixedAgendas(state: GameState, id: string): CardInstance[] {
-  const server = state.corp.servers[id];
-  const root = server ? server.root.filter(isAgenda) : [];
-  return id === 'archives' ? [...root, ...[...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda)] : root;
-}
+/** The agendas every breach of `id` takes whatever is accessed (accessRisk.ts breachPool's fixed part). */
+const fixedAgendas = (state: GameState, id: string): CardInstance[] => breachPool(state, id, 'real').fixed;
 
-/** The cards an access to HQ or R&D draws from, as agenda points (0 a non-agenda), and the agendas among them, by the Corp's own knowledge. */
+/** The cards an access to HQ or R&D draws from, as agenda points (0 a non-agenda), and the agendas among them, by the Corp's own knowledge (breachPool's 'real' view). */
 function accessPool(state: GameState, id: string): { each: number[]; size: number; agendas: CardInstance[] } | undefined {
-  if (id === 'hq') {
-    const agendas = state.corp.hq.filter(isAgenda);
-    return { each: agendas.map(pts), size: state.corp.hq.length, agendas };
-  }
-  if (id === 'rd') {
-    // R&D by the Corp's deck list less what it knows is elsewhere (corpRd), never the order (10.2.2a); the pool's size
-    // is its agendas over their share
-    const { odds, agendas: codes } = corpRd(state);
-    const agendas = codes.map(cardCode => ({ instanceId: '', cardCode }) as CardInstance);
-    const size = odds > 0 ? Math.max(codes.length, Math.round(codes.length / odds)) : codes.length;
-    return { each: codes.map(c => getCardDefinition(c).agenda_points ?? 0), size, agendas };
-  }
-  return undefined;
+  const drawn = breachPool(state, id, 'real').drawn;
+  return drawn && { each: drawn.agendas.map(pts), size: drawn.size, agendas: drawn.agendas };
 }
 
 /**

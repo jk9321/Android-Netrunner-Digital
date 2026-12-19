@@ -1,0 +1,87 @@
+import { CardInstance, GameState, cardDef } from '../core';
+import { unseenInHand, unseenKey } from './handValues';
+import { StealPrice, memo, stolenAgendaCost } from './valueModel';
+import { corpRd } from './hiddenPool';
+import { PACE, runSuccess, stealOdds } from './effectValues';
+
+/**
+ * Owner: the Corp's steal and access risk by server (registry row "steal and access risk by server", F265). Two parts,
+ * each server keeping its own rule:
+ *  - `breachChance`: how often the Runner gets into a server on one of its turns;
+ *  - `breachPool`: what one breach of it takes (rules 7.3.2-7.3.5, 7.4): the agendas every breach takes (`fixed`: the
+ *    root's, and on Archives every agenda there) and, for HQ and R&D, the pool its accesses draw from (`drawn`).
+ * Readers keep their own price for a stolen agenda (valueModel stolenAgendaCost's 'runner' or 'swing', corp/pools.ts
+ * stealPrice at a win): that split is tracker F263's, not this owner's.
+ */
+
+const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
+
+/**
+ * What one breach of a server takes, as the Corp knows it. `fixed`: the agendas every breach takes whatever is accessed
+ * (the root's; on Archives every agenda there, faceup or facedown: 7.3.2, 7.3.3). `drawn` (HQ and R&D): the pool each
+ * access draws a random card from (7.3.4a, 7.3.5a; R&D in an order the Corp doesn't know, 10.2.2a): its agendas, its
+ * size, and `unseen` cards in it the Corp can't place (a card drawn in a look-ahead), priced at R&D's density.
+ */
+export interface BreachPool {
+  fixed: CardInstance[];
+  drawn?: { agendas: CardInstance[]; size: number; unseen: number };
+}
+
+/**
+ * The pool one breach of `id` takes from (BreachPool). `view` 'real': HQ as it is, R&D by the Corp's deck list less every
+ * card it knows is elsewhere (hiddenPool.ts corpRd; its pool's size is its agendas over their share), for the run under
+ * way (corp/pools.ts). 'safe': a card the Corp drew in a look-ahead is one it can't place (handValues unseenInHand), so
+ * HQ is its known cards plus those unseen ones, and R&D the deck with them (centralAccess).
+ */
+export function breachPool(state: GameState, id: string, view: 'real' | 'safe'): BreachPool {
+  const server = state.corp.servers[id];
+  const root = server ? server.root.filter(isAgenda) : [];
+  const fixed = id === 'archives' ? [...root, ...[...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda)] : root;
+  if (id === 'hq') {
+    if (view === 'real') return { fixed, drawn: { agendas: state.corp.hq.filter(isAgenda), size: state.corp.hq.length, unseen: 0 } };
+    const unseen = unseenInHand(state, 'corp');
+    const ids = new Set(unseen.map(c => c.instanceId));
+    return { fixed, drawn: { agendas: state.corp.hq.filter(c => !ids.has(c.instanceId) && isAgenda(c)), size: state.corp.hq.length, unseen: unseen.length } };
+  }
+  if (id === 'rd') {
+    if (view === 'safe') {
+      const pool = [...state.corp.rd, ...unseenInHand(state, 'corp')];
+      return { fixed, drawn: { agendas: pool.filter(isAgenda), size: pool.length, unseen: 0 } };
+    }
+    const { odds, agendas: codes } = corpRd(state);
+    const agendas = codes.map(cardCode => ({ instanceId: '', cardCode }) as CardInstance);
+    const size = odds > 0 ? Math.max(codes.length, Math.round(codes.length / odds)) : codes.length;
+    return { fixed, drawn: { agendas, size, unseen: 0 } };
+  }
+  return { fixed };
+}
+
+/**
+ * One access to HQ as it is and to a card the Corp can't place (R&D, or a card drawn in a look-ahead), each stolen agenda
+ * priced by `price` (valueModel stolenAgendaCost: 'runner' the Runner's points on the clock, 'swing' both sides'): the
+ * agendas over the cards of breachPool's 'safe' view (the Corp knows what R&D holds but not its order, and nothing about
+ * a card it drew in a look-ahead, which is priced at R&D's density, never by the dealt guess the look-ahead holds).
+ */
+export function centralAccess(state: GameState, price: StealPrice): { hqNow: number; density: number } {
+  return memo(state, `centralAccess:${price}:${unseenKey(state)}`, () => {
+    const gain = (c: CardInstance) => stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, price);
+    const rd = breachPool(state, 'rd', 'safe').drawn!;
+    const density = rd.size ? rd.agendas.reduce((n, c) => n + gain(c), 0) / rd.size : 0;
+    const hq = breachPool(state, 'hq', 'safe').drawn!;
+    const hqNow = hq.size ? (hq.agendas.reduce((n, c) => n + gain(c), 0) + hq.unseen * density) / hq.size : 0;
+    return { hqNow, density };
+  });
+}
+
+/**
+ * How often the Runner gets into `id` on its next turn, each server by its own rule: Archives holding facedown cards at
+ * the measured breach rate a turn (PACE.facedownBreach); HQ and R&D at PACE's runs a turn there (hqShare, rdShare)
+ * times the chance a run gets in (runSuccess); a remote with an agenda at the chance it is stolen (effectValues
+ * stealOdds: the entry stealRun times the pass odds, an open remote 1).
+ */
+export function breachChance(state: GameState, id: string): number {
+  if (id === 'archives') return PACE.facedownBreach;
+  if (id === 'hq') return PACE.runs * PACE.hqShare * runSuccess(state, 'hq');
+  if (id === 'rd') return PACE.runs * PACE.rdShare * runSuccess(state, 'rd');
+  return stealOdds(state, id);
+}

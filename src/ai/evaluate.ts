@@ -7,16 +7,17 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCreditValue, creditsLessCost } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
+import { breachChance, centralAccess } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
@@ -318,7 +319,7 @@ export function agendaWorth(
   const openNew = !serverId && success === 1 ? 1 : undefined;
   const steal = stealChance ?? openNew ?? (
     success === undefined && serverId
-      ? oracleSteal(state, serverId) ?? stealOdds(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
+      ? oracleSteal(state, serverId) ?? breachChance(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
       : P(K.stealRun) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
   // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
@@ -377,7 +378,7 @@ export function archivedAgendaLoss(state: GameState, points: number): number {
   // The breach rate measured on turns that start with facedown cards in Archives, not the Runner's scorer: it prices a
   // facedown Archives card as one the Corp rarely chose to discard (hiddenPool.ts ARCHIVES_CHOSEN_SHARE), so read as safety the
   // Corp would discard agendas into the Runner AI's blind spot, the first thing a person checks
-  const perTurn = PACE.facedownBreach;
+  const perTurn = breachChance(state, 'archives');
   return gain * (1 - (1 - perTurn) ** turnsLeft(state));
 }
 
@@ -399,9 +400,9 @@ export function hqRunBreach(state: GameState): { success: number; accesses: numb
 /**
  * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
  * runnerFrame): each access to HQ is a
- * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's run stake (hqRunStake: PACE's runs
- * there, one access each, both sides' points, look-ahead draws at R&D's density) times the chance a run there gets in
- * (runSuccess) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
+ * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's breaches (accessRisk.ts breachChance:
+ * PACE's runs there times the chance a run gets in) times one HQ access (centralAccess, both sides' points, look-ahead
+ * draws at R&D's density) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
  * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
  * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
@@ -409,12 +410,12 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
-  const { success, accesses } = hqRunBreach(state);
+  const { accesses } = hqRunBreach(state);
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * success * accesses * held * turnLeft, viewer);
+  return logValue('agenda', 'hqAgendasExposure', state, breachChance(state, 'hq') * centralAccess(state, 'swing').hqNow * accesses * held * turnLeft, viewer);
 }
 
 /**

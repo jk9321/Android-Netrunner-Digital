@@ -7,7 +7,7 @@ import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } 
 import { PACE } from './effectValues';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
-import { centralAccess } from './threatModel';
+import { centralAccess } from './accessRisk';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
 import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
@@ -312,7 +312,7 @@ function plannedStake(state: GameState): number {
 /**
  * What HQ as it is stakes on one Runner turn's runs there, as the Corp sees it: PACE's runs a turn on HQ, one access each
  * (rule 7.3.5a), at centralAccess's one HQ access priced by `price` (the cards the Corp drew in a look-ahead at R&D's
- * density). One statement for serverStake's next turn on HQ ('runner') and the leaf's HQ exposure (evaluate.ts, 'swing').
+ * density). serverStake's next turn on HQ.
  */
 export function hqRunStake(state: GameState, price: StealPrice): number {
   return PACE.runs * PACE.hqShare * centralAccess(state, price).hqNow;
