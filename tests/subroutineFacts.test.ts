@@ -54,7 +54,9 @@ describe('subroutineBlocks: the price condition, without the price', () => {
       }
     }
     expect(misses).toEqual([]);
-  });
+    // R-390 S12: the draw rows read the Corp's deck average card (cardRate), priced afresh on each of the table's boards
+    // (each its own decision), so the sweep takes about 18 s alone where it took 5 s
+  }, 90_000);
 });
 
 describe('subroutineBlocks against the facts (review R2: two encodings of "ends the run", one tie)', () => {
