@@ -300,6 +300,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Esca
   '36038': {
+    accessHit: { credits: 1, damage: 1, damageIf: 'tagged' },
     runTimed: true,
     damageAtOnce: 1,
     takesFromRd: true,

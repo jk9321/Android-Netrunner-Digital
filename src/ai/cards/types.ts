@@ -514,6 +514,22 @@ export interface CardAI {
   /** Agenda that does damage when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval;
    * Sting!: X net damage, X from the score areas): the net or meat damage a steal does now (effectValues.ts stealDamage). */
   stealDamage?: (state: GameState) => number;
+  /** What accessing the card does to the Runner, from its "When the Runner accesses this" sentence and the "If" sentences
+   * after it (effectValues.ts accessHit). `where`: the sentence's own limit ('notArchives': "anywhere except in Archives",
+   * Byte!, Behold!; 'installed': "while it is installed", accessed in a remote; 'rezzed': "while it is rezzed", Angelique).
+   * `pay`: the credits the Corp must pay for it. `damage`: net or meat damage, `damageIf` only when the Runner is tagged
+   * (Esca) or the card is rezzed (Mavirus). `perCounter`: plus 1 damage (Urtica Cipher) or 1 tag (Chekist Scion) for each
+   * hosted advancement counter, or 'coreX' X core damage, X the hosted counters (Cerebral Overwriter, rule 10.4.4).
+   * `tags`: tags given; `credits`: credits the Runner loses (from the credit pool). */
+  accessHit?: {
+    where?: 'notArchives' | 'installed' | 'rezzed';
+    pay?: number;
+    damage?: number;
+    damageIf?: 'tagged' | 'rezzed';
+    perCounter?: 'damage' | 'tags' | 'coreX';
+    tags?: number;
+    credits?: number;
+  };
   /** Program trashed when the run it is used in ends (Mayfly: "When this run ends, trash this program"; evaluate.ts isOneUse). */
   oneUse?: true;
   /** Corp card that fires during a run ("Whenever the Runner approaches/passes/encounters/steals/accesses/breaches", "a run

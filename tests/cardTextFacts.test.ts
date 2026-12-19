@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, CardDefinition } from '../src/core';
+import { ALL_CARDS, CardDefinition, GameState } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import type { CardAI } from '../src/ai/cards/types';
+import { AccessHit, AccessZone, accessHit } from '../src/ai/effectValues';
 import { newGame } from './helpers';
 
 /**
@@ -63,5 +64,53 @@ describe('card-text facts (RULE-PER-CARD-DATA)', () => {
 
   it('a hand-priced steal damage is on its entry', () => {
     for (const code of HAND_STEAL_DAMAGE) expect(CARDS[code]?.stealDamage, code).toBeTypeOf('function');
+  });
+});
+
+/** The access sentence as the AI used to read it ("When the Runner accesses this ...", with the "If" sentences after it). */
+function accessFromText(state: GameState, c: CardDefinition, advancements: number, zone: AccessZone): AccessHit {
+  const none = { damage: 0, tags: 0, credits: 0 };
+  const at = text(c).search(/when the runner accesses this/i);
+  if (at < 0) return none;
+  const sentences = text(c).slice(at).split(/(?<=\.)\s+/);
+  let clause = sentences[0];
+  for (let i = 1; i < sentences.length && /^if\b/i.test(sentences[i]); i++) clause += ' ' + sentences[i];
+  const where = clause.slice(0, clause.indexOf(',') < 0 ? clause.length : clause.indexOf(','));
+  if (/except in archives/i.test(where) && zone === 'archives') return none;
+  if (/while it is installed/i.test(where) && zone !== 'remote' && zone !== 'rezzed') return none;
+  if (/while it is rezzed/i.test(where) && zone !== 'rezzed') return none;
+  const pay = clause.match(/you may pay (\d+) credits?/i);
+  if (pay && state.corp.credits < Number(pay[1])) return none;
+  const m = clause.match(/do (\d+) (?:net|meat) damage/i);
+  const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
+  const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
+  const x = /do x core damage/i.test(clause) && /x is equal to the number of hosted advancement counters/i.test(text(c)) ? advancements : 0;
+  const damage = (m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0) + x;
+  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
+  const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
+  return { damage, tags, credits };
+}
+
+describe('access facts (RULE-PER-CARD-DATA)', () => {
+  it("every card's accessHit fact prices an access as its access sentence reads, in every zone, purse and tag count", () => {
+    const wrong: string[] = [];
+    const base = newGame();
+    for (const credits of [0, 1, 2, 3, 4, 10]) {
+      for (const tags of [0, 1]) {
+        const state = structuredClone(base);
+        state.corp.credits = credits;
+        state.runner.tags = tags;
+        for (const card of ALL_CARDS) {
+          for (const zone of ['remote', 'rezzed', 'hq', 'rd', 'archives'] as const) {
+            for (const advancements of [0, 1, 3]) {
+              const want = accessFromText(state, card, advancements, zone);
+              const have = accessHit(state, card.code, advancements, zone);
+              if (JSON.stringify(have) !== JSON.stringify(want)) wrong.push(`${card.code} ${card.title} ${zone} adv ${advancements} cr ${credits} tags ${tags}: fact ${JSON.stringify(have)}, text ${JSON.stringify(want)}`);
+            }
+          }
+        }
+      }
+    }
+    expect(wrong.slice(0, 20)).toEqual([]);
   });
 });

@@ -321,6 +321,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33046': { usableFrom: ['HQ'], placesOn: 'any', synergy: { gives: { advance: 2, install: 1 } } },
   // Mavirus
   '33047': {
+    accessHit: { damage: 1, damageIf: 'rezzed' },
     runTimed: true,
     damageAtOnce: 1,
     takesFromRd: true,
@@ -341,6 +342,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33049': { synergy: { gives: { denial: 2 }, when: ['onScore'] } },
   // Chekist Scion: a tag, and one more for each advancement counter, when accessed installed (effectValues accessHit)
   '33050': {
+    accessHit: { where: 'installed', tags: 1, perCounter: 'tags' },
     runTimed: true,
     synergy: { gives: { tags: 1.5 } },
     value: { keep: 1.5 },

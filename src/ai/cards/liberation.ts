@@ -402,6 +402,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Behold!
   '34051': {
+    accessHit: { where: 'notArchives', pay: 4, tags: 2 },
     runTimed: true,
     takesFromRd: true,
     synergy: { gives: { tags: 1.5 } },
@@ -465,6 +466,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34062': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, operations: 0.5 }, when: ['threat'] } },
   // Angelique Garza Correa
   '34063': {
+    accessHit: { where: 'rezzed', pay: 2, damage: 2 },
     runTimed: true,
     damageAtOnce: 2,
     usableFrom: ['HQ'],

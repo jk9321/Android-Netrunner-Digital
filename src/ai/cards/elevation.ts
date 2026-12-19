@@ -482,6 +482,7 @@ export const ELEVATION: Record<string, CardAI> = {
   },
   // Byte!
   '35050': {
+    accessHit: { where: 'notArchives', pay: 4, tags: 1, damage: 3 },
     runTimed: true,
     damageAtOnce: 3,
     takesFromRd: true,

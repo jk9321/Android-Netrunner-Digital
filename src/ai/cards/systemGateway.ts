@@ -437,6 +437,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30044': { usableFrom: ['HQ', 'Archives'], takesFromRd: true, synergy: { gives: { discard: 1 }, when: ['onScore'] } },
   // Urtica Cipher
   '30045': {
+    accessHit: { where: 'installed', damage: 2, perCounter: 'damage' },
     runTimed: true,
     damageAtOnce: 4,
     // Its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)

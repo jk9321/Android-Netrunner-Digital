@@ -425,41 +425,28 @@ export type AccessHit = { damage: number; tags: number; credits: number };
 const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
 
 /**
- * What a card does to the Runner when accessed with `advancements` counters on it in `zone` (R-181), read from its access
- * sentence ("When the Runner accesses this ...", with the sentences after it that start "If"), not from the first "do N
- * damage" in the text (Angelique's Threat ability does 1 meat; her access does 2). Where it springs is the sentence's own
- * (Urtica "while it is installed", Angelique "while it is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays
- * 4; Behold!: 2 tags if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1
- * credit lost, and 1 net if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2; Chekist Scion: a tag plus 1 per advancement counter while installed;
- * Mavirus: 1 net while rezzed. Nothing where the
- * card's text keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from the credit pool (the
- * engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's tags).
+ * What a card does to the Runner when accessed with `advancements` counters on it in `zone` (R-181), from its entry's
+ * accessHit fact (cards/types.ts: its access sentence, not the first "do N damage" in the text: Angelique's Threat ability
+ * does 1 meat, her access 2). Where it springs is the sentence's own (Urtica "while it is installed", Angelique "while it
+ * is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays 4; Behold!: 2 tags
+ * if the Corp pays 4; Urtica Cipher: 2 net plus 1 per advancement counter while installed; Esca: 1 credit lost, and 1 net
+ * if the Runner is tagged; Angelique: 2 meat while rezzed if the Corp pays 2; Chekist Scion: a tag plus 1 per advancement
+ * counter while installed; Mavirus: 1 net while rezzed; Cerebral Overwriter: X core damage, X its counters, if the Corp
+ * pays 3. Nothing where the card keeps it from springing in `zone`, or when the Corp can't pay. Credits lost come from
+ * the credit pool (the engine's loseCredits). Read on the board the access happens on (the Corp's credits, the Runner's
+ * tags).
  */
 export function accessHit(state: GameState, code: string, advancements: number, zone: AccessZone = 'remote'): AccessHit {
-  const text = getCardDefinition(code).stripped_text ?? '';
-  const at = text.search(/when the runner accesses this/i);
-  if (at < 0) return NO_HIT;
-  const sentences = text.slice(at).split(/(?<=\.)\s+/);
-  let clause = sentences[0];
-  for (let i = 1; i < sentences.length && /^if\b/i.test(sentences[i]); i++) clause += ' ' + sentences[i];
-  const where = clause.slice(0, clause.indexOf(',') < 0 ? clause.length : clause.indexOf(','));
-  if (/except in archives/i.test(where) && zone === 'archives') return NO_HIT;
-  if (/while it is installed/i.test(where) && zone !== 'remote' && zone !== 'rezzed') return NO_HIT;
-  if (/while it is rezzed/i.test(where) && zone !== 'rezzed') return NO_HIT;
-  const pay = clause.match(/you may pay (\d+) credits?/i);
-  if (pay && state.corp.credits < Number(pay[1])) return NO_HIT;
-  const m = clause.match(/do (\d+) (?:net|meat) damage/i);
-  const untagged = /if they are tagged, do/i.test(clause) && state.runner.tags === 0;
-  // Mavirus: "If this upgrade is rezzed, do 1 net damage"
-  const unrezzed = /if this (?:upgrade|asset) is rezzed, do/i.test(clause) && zone !== 'rezzed';
-  // Cerebral Overwriter: "do X core damage. X is equal to the number of hosted advancement counters" (counted as damage:
-  // the card it takes and the flatline, rule 10.4.4; its hand-size loss is not read here)
-  const x = /do x core damage/i.test(clause) && /x is equal to the number of hosted advancement counters/i.test(text) ? advancements : 0;
-  const damage = (m && !untagged && !unrezzed ? Number(m[1]) + (/plus 1 net damage for each hosted advancement counter/i.test(clause) ? advancements : 0) : 0) + x;
-  // Chekist Scion: "give them 1 tag plus 1 tag for each hosted advancement counter"
-  const tags = Number(clause.match(/give (?:the runner|them) (\d+) tags?/i)?.[1] ?? 0) + (/plus 1 tag for each hosted advancement counter/i.test(clause) ? advancements : 0);
-  const credits = Number(clause.match(/(?:they|the runner) loses? (\d+) credits?/i)?.[1] ?? 0);
-  return { damage, tags, credits };
+  const fact = CARDS[code]?.accessHit;
+  if (!fact) return NO_HIT;
+  if (fact.where === 'notArchives' && zone === 'archives') return NO_HIT;
+  if (fact.where === 'installed' && zone !== 'remote' && zone !== 'rezzed') return NO_HIT;
+  if (fact.where === 'rezzed' && zone !== 'rezzed') return NO_HIT;
+  if (fact.pay !== undefined && state.corp.credits < fact.pay) return NO_HIT;
+  const off = (fact.damageIf === 'tagged' && state.runner.tags === 0) || (fact.damageIf === 'rezzed' && zone !== 'rezzed');
+  const damage = (fact.damage && !off ? fact.damage + (fact.perCounter === 'damage' ? advancements : 0) : 0) + (fact.perCounter === 'coreX' ? advancements : 0);
+  const tags = (fact.tags ?? 0) + (fact.perCounter === 'tags' ? advancements : 0);
+  return { damage, tags, credits: fact.credits ?? 0 };
 }
 
 /**

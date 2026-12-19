@@ -226,6 +226,7 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Cerebral Overwriter: advanceable; on access, 3 credits for X core damage (X: its advancement counters)
   '26099': {
+    accessHit: { where: 'installed', pay: 3, perCounter: 'coreX' },
     runTimed: true,
     synergy: { gives: { damage: 1.5, advance: 0.5 } },
     value: { keep: 1.5 },
