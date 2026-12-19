@@ -29,6 +29,8 @@ const board = (used: number): GameState => {
 describe('R-395: the memory a Runner card gives is read once, by runnerEffect', () => {
   it('finds the 22 memory cards, the engine count equal to the printed +N mu', () => {
     expect(memoryCards.length).toBe(22);
+    // Each has a runner entry, so runnerEffect's memory term never stands in for a missing entry (the flat value.rig fallback)
+    expect(memoryCards.filter(code => !CARDS[code]?.runner)).toEqual([]);
     for (const code of memoryCards) {
       const d = ALL_CARDS.find(c => c.code === code)!;
       expect([d.title, Number(/\+(\d+) ?mu\b/i.exec(d.stripped_text ?? '')?.[1])]).toEqual([d.title, getCardScript(code)!.modifiers!.memory]);
