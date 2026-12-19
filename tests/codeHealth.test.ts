@@ -556,7 +556,8 @@ describe('AI code health (audit guards)', () => {
         'runs.ts#trashNetNoPurse': 'the same, for a trash (R-157; V3: trashNet with no purse; the walk reads purseTrash)',
       },
       // R-10d's toll formula, for the two readers above
-      approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead') },
+      // R-393: runRestWorth reads it as a gate only (a toll the Runner can pay neither way, from what the ice leaves, is no way in)
+      approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead'), 'runs.ts#runRestWorth': 'R-393: the gate on a toll the bank cannot pay' },
       // R-149: the rest of a run once the breach has begun (past the run term's bound, the walk's own `past` value, counted
       // as inRunStats.deep; prompts.ts's sibling 0.8 has its own tracker line)
       runRestWorth: {

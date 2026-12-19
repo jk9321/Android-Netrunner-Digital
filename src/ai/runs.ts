@@ -1419,8 +1419,10 @@ export function creditsAhead(state: GameState): number {
   const ice = iceCreditsAhead(state);
   // Manegarm Skunkworks: 5 credits on approach unless the clicks cover it. R-211: the server the run will
   // approach (runDestination: HQ's tolls on a Maintenance Access run, not Archives', 6.9.4g)
-  const approach = approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), Infinity, true);
-  return ice + (approach?.credits ?? 0);
+  // A toll is paid from what is left once the ice is paid for (runBudget, 1.16.1: a cost that can't be paid in full is not
+  // paid); one the Runner can pay neither way ends the run there, so the ice ahead can't be got past
+  const approach = approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), runBudget(state) - ice, true);
+  return approach ? ice + approach.credits : BLOCK;
 }
 
 /** creditsAhead without the server's approach costs: just the rezzed ice further in. */
@@ -1537,9 +1539,9 @@ export function approachTolls(state: GameState, serverId: string, thisRun = fals
  * 1.16.11b) the Runner pays to keep the run going. `clicks` and `credits`
  * are what the Runner will have left by then. The cheaper way in, in
  * the run prices' units (a click 1, a credit 0.6), and the credits it takes;
- * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). Read only
- * by the access's purse when serverValue gets none (accessCredits, R-157), directly and, during a run on the server,
- * through creditsAhead; the walk prices the toll elsewhere.
+ * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). Read by the access's purse
+ * when serverValue gets none (accessCredits, R-157), directly and, during a run on the server, through creditsAhead; and
+ * by runRestWorth as a gate only (a way in the Runner can't pay is none); the walk prices the toll elsewhere.
  */
 export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {
   let cost = 0;
@@ -3177,6 +3179,16 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // Once the breach has begun, only what is still to come (the cards already accessed, and the one a prompt is about, are
   // priced by their own answers: counted here too they were a double count, the 0.8 in scoreOutcome partly hiding it)
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
+  // No way in past the bank (1.16.1: a cost that can't be paid in full can't be paid): the rezzed ice ahead, then the
+  // server's approach toll from what is left (approachCost, the clicks after the bioroids' click breaks), are paid from
+  // runBudget or the run ends short of the breach. The spend's price below is on the credit slide, which goes cheap past
+  // the bank, so an unpayable way in read dearer with more money
+  // (the ice the run bypasses, bypassesAhead as iceCreditsAhead reads it, takes nothing)
+  const skip = ahead.some(ice => ice.isRezzed) ? bypassesAhead({ ...state, activeRun: { ...run, encounter: null } }, ahead, !!run.encounter) : new Set<string>();
+  const rezzed = ahead.filter(ice => ice.isRezzed && !skip.has(ice.instanceId));
+  const sure = rezzed.reduce((n, ice) => n + prices.get(ice.instanceId)!.credits, 0);
+  const budget = runBudget(state);
+  if (sure > budget || !approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), budget - sure, true)) return 0;
   // R-211: the server the run breaches (breachedServer), not the attacked one
   return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
 }
