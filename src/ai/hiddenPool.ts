@@ -390,14 +390,13 @@ export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstan
   return share > 0 ? agendas / share : 0;
 }
 
-/** What a facedown installed root card could be: the agenda share of the pool's root kinds, those agendas' typical cost and points, and the rest's mean `keep`. */
-export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
+/** What a facedown installed root card could be: the typical advancement and points of the pool's agendas, and the mean `keep` of its assets and upgrades (the chance it is an agenda: rootAgendaChance). */
+export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { agendaCost: number; agendaPoints: number; other: number } {
   const defs = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'agenda' || d.type_code === 'asset' || d.type_code === 'upgrade');
   const agendas = defs.filter(d => d.type_code === 'agenda');
   const others = defs.filter(d => d.type_code !== 'agenda');
   const mean = (xs: number[], fallback: number) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : fallback);
   return {
-    agenda: defs.length > 0 ? agendas.length / defs.length : 0,
     agendaCost: Math.round(mean(agendas.map(d => d.advancement_cost ?? 3), 3)),
     agendaPoints: mean(agendas.map(d => d.agenda_points ?? 2), 2),
     other: mean(others.map(d => keep(d.code)), 1),
