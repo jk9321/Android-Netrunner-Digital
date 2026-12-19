@@ -1348,7 +1348,7 @@ function tankOf(state: GameState, kept: { cost: number; label: string; i: number
 
 /**
  * The way past one rezzed ice with `left` credits to pay from (rule 1.16.1: a cost that can't be paid in full is not
- * paid; R-393): its price (runPrices') while the credits cover it, else its tank (tankPrice) where that is a way past and
+ * paid): its price (runPrices') while the credits cover it, else its tank (tankPrice) where that is a way past and
  * the run's damage (`damage`, with this ice's priced damage in it) stays within the grip (10.4.4); null where neither.
  * The one owner of "pay or let it through", read by the Runner's rest of a run (runRestWorth) and, under the Runner's
  * model, the Corp's steal gate (effectValues.ts passOdds, seenWayIn).
@@ -1619,8 +1619,8 @@ interface BreakWay extends IcePrice {
  * The one owner of "how can the Runner break this many of an ice's subroutines" (the ways past one ice; its two views are
  * icePrice, the cheapest total of all its kept subroutines broken or let through, and iceCreditNeed, the fewest credits
  * for its run-ending ones): the best breaker plan (bestBreakPlan), then the ice's own break, by credits (N-Pot,
- * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks and within breakClicksLeft), a click at clickRate, the flat CLICK, in every frame
- * (R-253 item 5, R-D ruling rev 3). Not runClick: its worth reads the grip's cards, whose run worths read this price (a
+ * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks and within breakClicksLeft), a click at clickRate,
+ * the flat CLICK, in every frame. Not runClick: its worth reads the grip's cards, whose run worths read this price (a
  * value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the Corp's frame the grip is a dealt
  * guess. `toll`, Funhouse's encounter toll (encounterSubs), is paid on every way that breaks.
  */
