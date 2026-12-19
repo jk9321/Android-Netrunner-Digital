@@ -2,7 +2,7 @@ import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, coreDamageWorth, damageWorth, muWorth, perTurn } from '../effectValues';
+import { accessWorth, coreDamageWorth, damageWorth, perTurn } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -57,7 +57,7 @@ export const UPRISING: Record<string, CardAI> = {
   '26070': {
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => 2 * muWorth(state) + (otherCompanion(state) ? perTurn(state, COMPANION_SPEND, 'runner') : 0),
+    runner: state => (otherCompanion(state) ? perTurn(state, COMPANION_SPEND, 'runner') : 0),
   },
   // Odore (icebreaker): 2 credits break any number of sentry subroutines; 0 credits break 1 with 3 virtual resources
   // installed (the script's altBreak, read by the break plans)

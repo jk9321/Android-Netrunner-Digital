@@ -183,6 +183,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // draw ice at the owners
   // stealOdds' run gate on the Runner's view (passOdds `view`; the rig's agenda worths read it): 9 of 2,204 boards move
   // (report-112 only, all up, at most 1.0%)
+  // The memory a card gives read once (effectValues.ts runnerEffect: modifiers.memory × muWorth): 298 of 2,424 boards move
+  // (7 reports, all up, at most 33%): Aniccam (report-92, -94, -105, -118) and Marrow (report-112) gain the memory their
+  // entries left out, LilyPAD (report-47, -101) its full 2 MU (0.6 dropped)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

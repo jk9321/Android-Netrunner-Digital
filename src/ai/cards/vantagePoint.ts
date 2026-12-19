@@ -2,7 +2,7 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { cardTag, onBoard } from '../evaluate';
@@ -122,8 +122,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36013': {
     synergy: { wants: { tags: 0.5 } },
     value: { rig: 1 }, // +1 MU for a tag
-    // +1 MU for a tag when untagged: on the board that tag is already taken (0); in the hand or deck, the flat rate
-    runner: (state, code, card) => muWorth(state) - (state.runner.tags > 0 || onBoard(state, code, card) ? 0 : cardTag(state, code, false, card)),
+    // The tag it costs when untagged (its +1 MU is runnerEffect's): on the board that tag is already taken (0); in the hand or deck, the flat rate
+    runner: (state, code, card) => -(state.runner.tags > 0 || onBoard(state, code, card) ? 0 : cardTag(state, code, false, card)),
   },
   // Rotary
   '36014': {
@@ -142,7 +142,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // +1 MU; a tag for one more access on HQ and R&D breaches, now and then (most breaches for Vic, who clears a tag a turn cheaply)
     runner: state => {
       const takes = state.runner.identity.cardCode === VIC ? 0.8 : 0.3;
-      return muWorth(state) + perTurn(state, PACE.runs * centralSuccess(state) * takes * accessWorth(state, 'any'), 'runner');
+      return perTurn(state, PACE.runs * centralSuccess(state) * takes * accessWorth(state, 'any'), 'runner');
     },
   },
   // Baker
@@ -193,7 +193,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const hardware = [...state.runner.grip, ...state.runner.stack].filter(c => cardDef(c).type_code === 'hardware');
       const titles = new Set(hardware.map(c => cardDef(c).title));
       const spare = (hardware.length - titles.size) / Math.max(1, state.runner.grip.length + state.runner.stack.length);
-      return muWorth(state) + perTurn(state, Math.min(1, 3 * spare) * 2 * counterWorthOf(state, code, 'credit'), 'runner');
+      return perTurn(state, Math.min(1, 3 * spare) * 2 * counterWorthOf(state, code, 'credit'), 'runner');
     },
     counters: { credit: () => 0.9 }, // Run credits only (Baker's fuel: cardPlans.ts)
   },
