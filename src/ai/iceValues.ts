@@ -319,14 +319,12 @@ function trashedStake(state: GameState, card: CardInstance): number {
 }
 
 /**
- * The planned stake of the scoring remote with no agenda in it: ICE_PLANNED of the swing of the deck's average agenda (HQ
- * and R&D, as the Corp knows them).
+ * The planned stake of the scoring remote with no agenda in it: the swing of the agenda the Corp would install there next,
+ * the most points among HQ's agendas (the Corp knows its hand), none with no agenda in HQ (the next turn's horizon).
  */
 function plannedStake(state: GameState): number {
-  const agendas = [...state.corp.hq, ...state.corp.rd].filter(c => cardDef(c).type_code === 'agenda');
-  if (!agendas.length) return 0;
-  const points = agendas.reduce((n, c) => n + (cardDef(c).agenda_points ?? 1), 0) / agendas.length;
-  return P(K.icePlanned) * stolenAgendaCost(state, points, 'swing');
+  const points = Math.max(0, ...state.corp.hq.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 1));
+  return points > 0 ? stolenAgendaCost(state, points, 'swing') : 0;
 }
 
 /**
