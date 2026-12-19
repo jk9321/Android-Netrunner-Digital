@@ -1,10 +1,11 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { maxHandSize, rezCost } from '../core/engine/cardEffects';
-import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
+import { BLOCK, asRezzed, iceCost, iceCreditNeed, isTrap, rezzableAside } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
 import { PACE } from './effectValues';
+import { runnerBudget } from './corp/hold';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
 import { centralAccess } from './threatModel';
@@ -87,6 +88,8 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // R-216: the ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
+  const marginal = viewer === 'corp' ? marginalStop(original, ice) : undefined;
+  if (marginal !== undefined) return marginal;
   if (ice.isRezzed) {
     const now = Math.min(iceStop(state), iceCost(state, ice));
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
@@ -103,6 +106,41 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const stop = Math.min(iceStop(state), iceCost(state, rezzed));
   if (share <= 0) return P(K.ice);
   return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
+}
+
+/** Step 0 switches (measurement only): the stop read on, and the flat per-ice entry kept with it. */
+export const MARGINAL = { on: true, flat: true };
+
+/**
+ * Installed remote ice in the Corp's view (plan.iceProtects): what the remote's ice together stops, shared among them. An
+ * open remote is a sure steal (Jeff's rule, as stealOdds); behind ice the Runner runs at the measured run share (stealRun),
+ * and a run gets in unless the ice the Corp can rez asks more credits than the Runner brings on its next turn (the summed
+ * iceCreditNeed of the funded ice, as rezzed, against hold.ts runnerBudget), then it passes at blockedPass. The ice together
+ * are worth the server's stake (serverStake) times the share of it they stop; each ice gets the part of it its break price
+ * makes of the server's (unrezzed ice by its rez budget share). So a bare remote's first ice is worth most of the stake,
+ * the ice that puts the way in past the Runner's money the rest, and a further ice the rig breaks and the Runner pays for
+ * adds nothing to the server's sum (the leaf compares sums). A payable tax is not read as a stop (no spend gate). Undefined
+ * where the owner stays the break price: centrals, ice not installed, advanceable ice (counteredCost), the Runner's frames.
+ */
+function marginalStop(state: GameState, ice: CardInstance): number | undefined {
+  if (!MARGINAL.on || runnerFrame() || !plan().iceProtects || isAdvanceable(ice)) return undefined;
+  const server = Object.values(state.corp.servers).find(s => s.ice.some(c => c.instanceId === ice.instanceId));
+  if (!server || !server.isRemote) return undefined;
+  const flat = MARGINAL.flat ? P(K.ice) : 0;
+  const stake = serverStake(state, server);
+  if (stake <= 0) return flat;
+  const later = laterTurns(state);
+  const budget = rezBudget(state);
+  const funded = (c: CardInstance) => (c.isRezzed ? 1 : budget.get(c.instanceId) ?? 0);
+  const weight = (c: CardInstance) => funded(c) * Math.max(0, Math.min(iceStop(later), iceCost(later, asRezzed(later, c))));
+  return memo(state, `iceStop:${server.id}:${ice.instanceId}`, () => {
+    const total = server.ice.reduce((n, c) => n + weight(c), 0);
+    if (total <= 0) return flat;
+    const need = server.ice.filter(c => funded(c) >= P(K.rezNowShare)).reduce((n, c) => n + Math.min(BLOCK, iceCreditNeed(later, asRezzed(later, c))), 0);
+    const holds = need > runnerBudget(later);
+    const stops = stake * (1 - P(K.stealRun) * (holds ? P(K.blockedPass) : 1));
+    return flat + (stops * weight(ice)) / total;
+  });
 }
 
 /**
