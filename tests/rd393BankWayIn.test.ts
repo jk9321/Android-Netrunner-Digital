@@ -16,6 +16,8 @@ import { installCorpForTest, installForTest, installIceForTest, installProgramFo
 const PALISADE = '30072';
 const CLEAVER = '30006';
 const MANEGARM = '30042';
+const ANEMONE = '33043';
+const CARMEN = '30015';
 
 /** The gameplan builder's gate board (tests/gateOwner.test.ts on ai-corp-gate-owner): Cleaver v rezzed Palisades on remote-1, a facedown agenda. */
 function board(palisades: number, bank: number, manegarm = false): GameState {
@@ -46,6 +48,22 @@ describe('R-393: no way in priced past the bank', () => {
       // Before the fix one Palisade read 5.36 at bank 0 and 3.12 at bank 3; three Palisades are not worth running at any bank
       if (n < 3) expect(worths[20]).toBeGreaterThan(0);
     });
+
+  it('an ice the Runner can let through is a way in at bank 0, though its break is priced dearer than the bank (R-D review condition)', () => {
+    // Anemone ("Do 1 net damage", a sentry) against Carmen (1 credit a break): the price picks the break; with 0 credits
+    // the Runner lets the subroutine through instead, 1 card of a grip of 5
+    const anemone = (bank: number): GameState => {
+      const s = structuredClone(newGame(1));
+      installProgramForTest(s, CARMEN);
+      installIceForTest(s, ANEMONE, 'remote-1', true);
+      installForTest(s, 'agenda', 'remote-1');
+      s.runner.credits = bank;
+      return s;
+    };
+    const worths = Array.from({ length: 11 }, (_, bank) => restWorth(runOn(anemone(bank))));
+    expect(worths[0]).toBeGreaterThan(0);
+    for (let bank = 1; bank <= 10; bank++) expect(worths[bank], `bank ${bank}`).toBeGreaterThanOrEqual(worths[bank - 1] - 1e-9);
+  });
 
   it("Manegarm Skunkworks' toll: with no 2 clicks to spare, a bank short of the ice and the 5 closes the way in", () => {
     // After the run's own click the Runner has 1 click: the toll is 5 credits or nothing

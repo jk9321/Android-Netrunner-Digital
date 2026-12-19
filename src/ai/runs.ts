@@ -1323,23 +1323,41 @@ export function subroutinesDearestFirst(state: GameState, ice: CardInstance): { 
   return plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label, ice), label: s.label, i })).sort((a, b) => b.cost - a.cost);
 }
 
-function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
-  // Botulus breaks the worst subroutines for free; the rest are tanked or broken
+/** The subroutines an ice's encounter is priced on (Botulus breaks the worst for free) and Funhouse's encounter toll. */
+function encounterSubs(state: GameState, ice: CardInstance): { kept: { cost: number; label: string; i: number }[]; funhouse: number } {
   const priced = subroutinesDearestFirst(state, ice);
   const kept = priced.slice(botulusBreaks(state, ice));
-  const subs = kept.map(p => p.cost);
   // Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line
   const toll = iceFacts(state, ice)?.encounter;
   const funhouse = toll?.toll?.endRun && toll.unless?.tags && toll.threatAtLeast === undefined ? toll.unless.tags * tagCost(state) : 0;
-  if (subs.length === 0) return { credits: 0, value: funhouse };
-  // The damage the tank lets through, subroutine by subroutine in printed order (rule 9.8.7b: they resolve 1 at a time in order),
-  // with the tags given on the way. Each subroutine's own price tests its damage against the grip as it stands, so
-  // Empiricist's 1 net then 2 net on 2 cards passed both tests; together they are more damage than the grip, a flatline
-  // (10.4.4), and the tank is no way past
+  return { kept, funhouse };
+}
+
+/**
+ * Letting an ice's subroutines resolve (no credits; what they do is value lost): the damage the tank lets through,
+ * subroutine by subroutine in printed order (rule 9.8.7b: they resolve 1 at a time in order), with the tags given on the
+ * way. Each subroutine's own price tests its damage against the grip as it stands, so Empiricist's 1 net then 2 net on 2
+ * cards passed both tests; together they are more damage than the grip, a flatline (10.4.4), and the tank is no way past.
+ * BLOCKED where one ends the run or the damage flatlines.
+ */
+function tankOf(state: GameState, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
   const { damage, lethal } = tankDamage(state, kept);
-  // Letting them resolve costs no credits: what they do is value lost
-  const tankValue = subs.reduce((sum, cost) => sum + cost, 0) + funhouse;
-  const tank: IcePrice = tankValue === BLOCK || lethal !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+  const tankValue = kept.reduce((sum, p) => sum + p.cost, 0) + funhouse;
+  return tankValue === BLOCK || lethal !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+}
+
+/** An ice's tank (tankOf on its encounter's subroutines): runRestWorth's way past when a break is more than the bank. */
+export function tankPrice(state: GameState, ice: CardInstance): IcePrice {
+  const { kept, funhouse } = encounterSubs(state, ice);
+  return tankOf(state, kept, funhouse);
+}
+
+function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
+  // Botulus breaks the worst subroutines for free; the rest are tanked or broken
+  const { kept, funhouse } = encounterSubs(state, ice);
+  const subs = kept.map(p => p.cost);
+  if (subs.length === 0) return { credits: 0, value: funhouse };
+  const tank = tankOf(state, kept, funhouse);
   const plan = bestBreakPlan(state, ice, subs.length);
   const broken: IcePrice = plan ? { credits: plan.credits, value: plan.value + funhouse } : BLOCKED;
   const noDamage = cheaper(broken, selfBreakPrice(state, ice, subs.length));
@@ -3179,16 +3197,28 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // Once the breach has begun, only what is still to come (the cards already accessed, and the one a prompt is about, are
   // priced by their own answers: counted here too they were a double count, the 0.8 in scoreOutcome partly hiding it)
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
-  // No way in past the bank (1.16.1: a cost that can't be paid in full can't be paid): the rezzed ice ahead, then the
-  // server's approach toll from what is left (approachCost, the clicks after the bioroids' click breaks), are paid from
-  // runBudget or the run ends short of the breach. The spend's price below is on the credit slide, which goes cheap past
-  // the bank, so an unpayable way in read dearer with more money
-  // (the ice the run bypasses, bypassesAhead as iceCreditsAhead reads it, takes nothing)
+  // No way in past the bank (1.16.1: a cost that can't be paid in full can't be paid): the rezzed ice ahead, outermost
+  // first, is paid from runBudget; an ice whose priced break the money left can't pay is let through instead where its
+  // subroutines allow (tankPrice, its damage within the grip), else the run ends short of the breach; then the server's
+  // approach toll from what is left (approachCost, the clicks after the bioroids' click breaks). The ice the run bypasses
+  // (bypassesAhead, as iceCreditsAhead reads it) takes nothing. So the rest of a run is priced on money the Runner has, and
+  // never falls as the bank grows
   const skip = ahead.some(ice => ice.isRezzed) ? bypassesAhead({ ...state, activeRun: { ...run, encounter: null } }, ahead, !!run.encounter) : new Set<string>();
   const rezzed = ahead.filter(ice => ice.isRezzed && !skip.has(ice.instanceId));
-  const sure = rezzed.reduce((n, ice) => n + prices.get(ice.instanceId)!.credits, 0);
-  const budget = runBudget(state);
-  if (sure > budget || !approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), budget - sure, true)) return 0;
+  let left = runBudget(state);
+  for (const ice of [...rezzed].reverse()) {
+    const price = prices.get(ice.instanceId)!;
+    if (price.credits <= left) {
+      left -= price.credits;
+      continue;
+    }
+    const tank = tankPrice(state, ice);
+    if (total(tank) === BLOCK || damage + (tank.damage ?? 0) - (price.damage ?? 0) > state.runner.grip.length) return 0;
+    credits -= price.credits;
+    lost += tank.value - price.value;
+    damage += (tank.damage ?? 0) - (price.damage ?? 0);
+  }
+  if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
   // R-211: the server the run breaches (breachedServer), not the attacked one
   return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
 }
