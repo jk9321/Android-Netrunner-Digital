@@ -6,7 +6,7 @@
  *   CORP=simple|beta DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
  */
 import { readFileSync } from 'node:fs';
-import { GameAction, GameState, cardDef, createInitialGameState } from '../../src/core';
+import { GameAction, cardDef, createInitialGameState } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { GameRunner } from '../../src/ai/playout';
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
@@ -50,6 +50,7 @@ for (const [seed, corpName, runnerName] of jobs) {
   const installIce: number[] = [];
   let openWindowTurn = -1;
   let lastTurn = -1;
+  const stolen: Record<string, number> = {};
   let acted = false;
   let steps = 0;
   for (; steps < 20000; steps++) {
@@ -97,6 +98,11 @@ for (const [seed, corpName, runnerName] of jobs) {
         }
       }
     }
+    if (a.runner.scoreArea.length > s.runner.scoreArea.length) {
+      const where = s.activeRun?.server ?? '?';
+      const k = where.startsWith('remote') ? 'remote' : where;
+      stolen[k] = (stolen[k] ?? 0) + (cardDef(a.runner.scoreArea[a.runner.scoreArea.length - 1]).agenda_points ?? 0);
+    }
     if (TRACE && a.runner.scoreArea.length > s.runner.scoreArea.length) {
       const got = a.runner.scoreArea[a.runner.scoreArea.length - 1];
       console.error(`   STEAL T${s.turnNumber} ${cardDef(got).title} from ${s.activeRun?.server ?? '?'} (runner cr ${s.runner.credits})`);
@@ -126,6 +132,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       iceSeen,
       iceRezzed,
       brokeTurns,
+      stolen,
       steps,
       secs: (Date.now() - t0) / 1000,
     })
