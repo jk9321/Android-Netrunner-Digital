@@ -21,7 +21,7 @@ import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
 import { corpDecisionView, promptCardsInPlace } from './turnPlanner';
 import { keptActions } from './corp/legal';
-import { BLOCK, asRezzed, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
 import './corpAI';
@@ -94,6 +94,11 @@ export const SIMPLE = {
   reactAfterRemote: true,
   /** react: R&D's second ice only while this share of R&D is agendas. */
   rdDenseShare: 0.15,
+  /**
+   * react (Jeff 12-19, R1): when set, R&D's second ice instead waits for the odds that one R&D run finds an agenda,
+   * with the rig's extra R&D accesses (breachAccesses: Deva Drone-style diggers) counted, to reach this; null = rdDenseShare.
+   */
+  rdHitOdds: null as number | null,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
 };
@@ -437,6 +442,16 @@ const canRez = (m: Main, server: ServerState | 'new', card: CardInstance) => m.c
 
 /** Agendas left in R&D per card (the Corp knows its deck's contents, never their order). */
 const rdAgendaShare = (s: GameState) => (s.corp.rd.length ? s.corp.rd.filter(isAgenda).length / s.corp.rd.length : 0);
+/** Chance one R&D breach meets an agenda: the Corp knows R&D's contents (not its order), the Runner's rig is public. */
+function rdHitChance(s: GameState): number {
+  const n = s.corp.rd.length;
+  const a = s.corp.rd.filter(isAgenda).length;
+  const k = Math.min(n, 1 + breachAccesses(s, 'rd').accesses);
+  let miss = 1;
+  for (let i = 0; i < k; i++) miss *= Math.max(0, n - a - i) / (n - i);
+  return 1 - miss;
+}
+const rdWorthIcing = (s: GameState) => (SIMPLE.rdHitOdds == null ? rdAgendaShare(s) >= SIMPLE.rdDenseShare : rdHitChance(s) >= SIMPLE.rdHitOdds);
 
 /** Window: an agenda into the scoring remote when it is locked, or the anti-hoard valve. */
 function windowStep(m: Main): GameAction | undefined {
@@ -505,7 +520,7 @@ const STEPS: Record<string, Step> = {
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq);
       if (pick && canRez(m, m.hqServer, pick.card)) return pick.action;
     }
-    if (m.rd.ice.length < 2 && m.ctx.hits.rd >= 2 && rdAgendaShare(m.s) >= SIMPLE.rdDenseShare) {
+    if (m.rd.ice.length < 2 && m.ctx.hits.rd >= 2 && rdWorthIcing(m.s)) {
       const pick = bestIceFor(m.ctx, m.rd, m.iceInHq);
       if (pick && canRez(m, m.rd, pick.card)) return pick.action;
     }
