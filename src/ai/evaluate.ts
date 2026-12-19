@@ -155,6 +155,20 @@ export function runnerRigValue(state: GameState): number {
   return value + boardPlansWorth(state, 'runner');
 }
 
+/**
+ * What trashing the best of `cards` (installed Runner cards) costs the Runner: the rig's value with it less without
+ * (runnerRigValue: a breaker's coverage, a card's own term, its hosted cards), the most of them; 0 with none. The Corp's
+ * card plans read it for a rig card they trash (cardPlans.ts Retribution, Trust Operation), the owner the tag clock's
+ * resource trash reads too (addRigCard, inside runnerRigValue).
+ */
+export function rigCardLost(state: GameState, cards: readonly CardInstance[]): number {
+  if (cards.length === 0) return 0;
+  const rig = state.runner.rig;
+  const whole = runnerRigValue(state);
+  const without = (c: CardInstance): GameState => ({ ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(x => x !== c), hardware: rig.hardware.filter(x => x !== c), resources: rig.resources.filter(x => x !== c) } } });
+  return memo(state, `rigCardLost:${cards.map(c => c.instanceId).join(',')}`, () => Math.max(0, ...cards.map(c => whole - runnerRigValue(without(c)))));
+}
+
 
 /**
  * One rig card's term in runnerRigValue, added to `value` (the running total) and returned: the loop's own body, so the
