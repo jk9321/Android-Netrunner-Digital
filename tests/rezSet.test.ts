@@ -198,8 +198,7 @@ describe('R3 and R4 are unchanged for a free ice the count says stops the run (f
     s.activeRun = { ...s.activeRun!, server, icePosition: 0 };
     return s;
   }
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
-  it.fails('R4 (R&D, no agenda in HQ), Corp 6 with 6 kept for remote-1: no counted opinion; the value model passes and the Runner goes on', { timeout: T }, () => {
+  it('R4 (R&D, no agenda in HQ), Corp 6 with 6 kept for remote-1: no counted opinion; the value model passes and the Runner goes on', { timeout: T }, () => {
     const s = central('rd', 2, 6);
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
     expect(rezzes(s)).toBe(false);
