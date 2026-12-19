@@ -3,7 +3,7 @@ import { threatLevel } from '../core/engine/cardEffects';
 import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, tagsWorth } from './evaluate';
 import { damageWorth } from './effectValues';
-import { runStealthCredits, trashedCardCost } from './runs';
+import { paysOrPrice, runStealthCredits, trashedCardCost } from './runs';
 import { cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
@@ -122,13 +122,13 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   // Public Trail: play only if the Runner made a successful run last turn; a tag unless they pay 8
   '30057': {
     side: 'corp',
-    hand: { payoff: (state, card) => net(state, card, Math.min(8, tagsWorth(state, 'corp', state.runner.tags + 1) - tagsWorth(state, 'corp', state.runner.tags))), ready: state => (ranLastTurn(state) ? 1 : 0.7) },
+    hand: { payoff: (state, card) => net(state, card, paysOrPrice(state, 8, tagsWorth(state, 'corp', state.runner.tags + 1) - tagsWorth(state, 'corp', state.runner.tags))), ready: state => (ranLastTurn(state) ? 1 : 0.7) },
   },
   // Measured Response: play only at threat level 4 or more after a successful run; 4 meat damage unless the Runner pays 8
   '35078': {
     side: 'corp',
     hand: {
-      payoff: (state, card) => net(state, card, Math.min(8, damageWorth(state, 4))),
+      payoff: (state, card) => net(state, card, paysOrPrice(state, 8, damageWorth(state, 4))),
       ready: state => Math.min(1, threatLevel(state) / 4) * (ranLastTurn(state) ? 1 : 0.7),
     },
   },
