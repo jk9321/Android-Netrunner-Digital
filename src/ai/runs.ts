@@ -1360,9 +1360,7 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const tank = tankOf(state, kept, funhouse);
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
-  // The ice's click break needs the clicks: on the Runner's turn, the clicks left (less the run's own click outside a run)
-  const usable = ways.filter(w => w.clicks === undefined || state.activePlayer !== 'runner' || w.clicks <= (state.activeRun ? state.runner.clicks : state.runner.clicks - 1));
-  const noDamage = usable.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
+  const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
   // R-261a: under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
@@ -1418,8 +1416,7 @@ export function iceCreditNeed(state: GameState, ice: CardInstance, broken: boole
 function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
   const blocking = runEndingSubs(state, ice, broken);
   if (blocking === 0) return 0;
-  // The ice's click break needs the clicks the Runner has now
-  return breakWays(state, ice, blocking).reduce((n, w) => (w.clicks === undefined || state.runner.clicks >= w.clicks ? Math.min(n, w.credits) : n), BLOCK);
+  return breakWays(state, ice, blocking).reduce((n, w) => Math.min(n, w.credits), BLOCK);
 }
 
 /**
@@ -1600,13 +1597,8 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * click gone there is no click-break. On the Corp's turn the Runner's
  * next turn is priced, so its clicks are not counted.
  */
-/**
- * One way to break `subCount` of an ice's subroutines (breakWays): its credits and value, and `clicks` where it is the
- * ice's click break (a bioroid's; the asker tests the clicks it has).
- */
+/** One way to break `subCount` of an ice's subroutines (breakWays): its credits and value; `plan` on the breaker plan's. */
 interface BreakWay extends IcePrice {
-  clicks?: number;
-  /** The breaker plan's way. */
   plan?: true;
 }
 
@@ -1614,7 +1606,7 @@ interface BreakWay extends IcePrice {
  * The one owner of "how can the Runner break this many of an ice's subroutines" (the ways past one ice; its two views are
  * icePrice, the cheapest total of all its kept subroutines broken or let through, and iceCreditNeed, the fewest credits
  * for its run-ending ones): the best breaker plan (bestBreakPlan), then the ice's own break, by credits (N-Pot,
- * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks), a click at clickRate, the flat CLICK, in every frame
+ * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks and within breakClicksLeft), a click at clickRate, the flat CLICK, in every frame
  * (R-253 item 5, R-D ruling rev 3). Not runClick: its worth reads the grip's cards, whose run worths read this price (a
  * value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the Corp's frame the grip is a dealt
  * guess. `toll`, Funhouse's encounter toll (encounterSubs), is paid on every way that breaks.
@@ -1627,11 +1619,18 @@ function breakWays(state: GameState, ice: CardInstance, subCount: number, toll =
   if (credits !== undefined) ways.push({ credits: subCount * credits, value: toll });
   else if (clickBreaks(state, ice)) {
     const clicks = bioroidBreakClicks(ice, subCount);
+    if (clicks > breakClicksLeft(state)) return ways;
     // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
-    ways.push({ credits: 0, value: modelling('runner', () => clicks * clickRate()) + toll, clicks });
+    ways.push({ credits: 0, value: modelling('runner', () => clicks * clickRate()) + toll });
   }
   return ways;
 }
+
+/**
+ * The clicks the Runner has for an ice's click break (breakWays): on its turn the clicks left, less the run's own click
+ * when no run is under way yet; on the Corp's turn its next turn's, not tested.
+ */
+const breakClicksLeft = (state: GameState): number => (state.activePlayer !== 'runner' ? Infinity : state.activeRun ? state.runner.clicks : state.runner.clicks - 1);
 
 /**
  * The run-ending subroutines of an ice not yet broken (`broken`), less those Botulus breaks for free: the subroutines
