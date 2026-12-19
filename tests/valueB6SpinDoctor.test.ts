@@ -76,7 +76,8 @@ describe('V-B B6: a spent Spin Doctor prices Archives as the viewer knows it', (
     const agenda = archivesAgendaShare(s);
     const card = 0.3 * cardRate(s, 'corp', 'later');
     const up = s.corp.archives.faceUp.map(c => (cardDef(c).type_code === 'agenda' ? archivedAgendaLoss(s, cardDef(c).agenda_points ?? 1) : card));
-    const worth = [...up, ...s.corp.archives.faceDown.map(() => agenda * archivedAgendaLoss(s, agendaPoints) + (1 - agenda) * card)].sort((a, b) => b - a);
+    // the entry's own grouping, (1 - agenda) x 0.3 x the rate, so the sum is the same to the bit
+    const worth = [...up, ...s.corp.archives.faceDown.map(() => agenda * archivedAgendaLoss(s, agendaPoints) + (1 - agenda) * 0.3 * cardRate(s, 'corp', 'later'))].sort((a, b) => b - a);
     expect(Object.is(spent(s, 'runner', spin), 0.3 + worth[0] + worth[1])).toBe(true);
   });
 });

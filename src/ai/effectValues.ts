@@ -790,8 +790,9 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * draw back up: near 1 once the grip is below the Corp's biggest hit,
  * falling off over a card or two above it, and only as likely as the Corp
  * is to hold a damage card on its next turn (handThreatOdds) and land it (rule 10.4.4: flatlined on damage beyond the grip).
- * Two drawn hits count together as likely as the hand holds two threats (handThreatCounts' `two`: two Measured Responses
- * kill a grip of 5 that one does not), and a hit the Runner can pay off (unlessPays) lands only when its credits can't
+ * On the Corp's turn (`corpTurn`, the board clock) two drawn hits count together as likely as the hand holds two threats
+ * (handThreatCounts' `two`: two Measured Responses kill a grip of 5 that one does not); in both frames a hit the Runner
+ * can pay off (unlessPays) lands only when its credits can't
  * (payOff).
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
@@ -812,8 +813,10 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   const two = payOff(paidFirst(top), certain.left).hit;
   const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
   // The Corp has to hold the threats (handThreatOdds: one; handThreatCounts: two) and land them (the entry flatlineLands: the clicks, the
-  // credits, its choice)
-  return P(K.flatlineLands) * (handThreatOdds(state, corpTurn) * lands(one) + handThreatCounts(state, corpTurn).two * Math.max(0, lands(two) - lands(one)));
+  // credits, its choice). Two in one hand only in the Corp's-turn frame: off it the threats are every card's printed
+  // damage (threatDamage), traps and ice among them, which the Corp's next-turn hand does not play
+  const both = corpTurn ? handThreatCounts(state, corpTurn).two : 0;
+  return P(K.flatlineLands) * (handThreatOdds(state, corpTurn) * lands(one) + both * Math.max(0, lands(two) - lands(one)));
 }
 
 /**
