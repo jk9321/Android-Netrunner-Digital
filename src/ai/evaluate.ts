@@ -160,7 +160,7 @@ export function runnerRigValue(state: GameState): number {
  * One rig card's term in runnerRigValue, added to `value` (the running total) and returned: the loop's own body, so the
  * rig's sum keeps its order bit for bit. From 0 it is the card's own term, which the tag clock reads (tagLoss).
  */
-function addRigCard(state: GameState, card: CardInstance, value: number): number {
+export function addRigCard(state: GameState, card: CardInstance, value: number): number {
   // A breaker is worth its coverage above (no flat extra for having one). A card that pays out money
   // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout (L-02 item 35)
   const profiled = !!profileOf(card.cardCode);
