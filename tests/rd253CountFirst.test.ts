@@ -175,10 +175,14 @@ describe('R-253 item 3: Audrey v2\'s counters and discards at the walk\'s prices
   // the Corp's frame can choose differently between tanking and breaking. Recorded, not fixed (bar 1's Corp list)
   it('C1 follow-up 2: Tithe with Audrey on the Runner\'s turn: the Runner tanks; the Corp\'s frame breaks (the tank side\'s known split)', () => {
     const { s, ice } = board('runner', TITHE, [{ code: AUDREY, tokens: { virus: 2 } }], [CARMEN, OVERCLOCK, CARMEN, OVERCLOCK, CARMEN]);
+    // Its own game id: the tank's Corp credit is priced at creditsLessCost (R-390 S12), whose need reads buildTarget and
+    // corpIceMean, cached once per game id; this file's boards share one id, so the first board's decklist would serve here
+    s.id = `${s.id}:tithe-audrey`;
     const asRunner = inDecision(s, 'runner', () => icePrice(s, ice));
     const asCorp = inDecision(s, 'corp', () => icePrice(s, ice));
     const audrey = planOf(s, ice, AUDREY).plan;
-    // The Runner's frame: the tank (1 net damage, drawn back, and the Corp's credit) is cheaper than Audrey's counter and discard
+    // The Runner's frame: the tank (1 net damage, drawn back, and the Corp's credit at its owner) is cheaper than Audrey's
+    // counter and discard (2.73 against 2.75 on this board)
     expect(asRunner.credits).toBe(0);
     expect(asRunner.damage).toBe(1);
     // The Corp's frame: the tank's damage has no draw-back, so Audrey's break (the same plan, the Runner's price) is cheaper

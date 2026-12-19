@@ -157,12 +157,16 @@ describe('R: a click-only asset is rezzed when its use is legal after the rez', 
   // Since the corp gameplan fold every legal server of an install is offered (brief rev 6, B0/B4), so asset installs on a
   // new remote (the second Humanoid Resources' counted destination was remote-7) are offered too and their play values
   // rank them just above the rez; the rez is next, open, before every other play
-  it('HSR T15: Humanoid Resources\' rez is offered open with 3 clicks, behind only asset installs on a new remote', () => {
+  it('HSR T15: Humanoid Resources\' rez is offered open with 3 clicks, behind Top-Down Solutions and asset installs on a new remote', () => {
     const s = read('b2-hsr-303-t15-hr.json');
     const order = inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
     const at = order.findIndex(c => c.action.type === 'REZ_CARD' && c.card === HR);
     expect(order[at]).toMatchObject({ line: 4, behind: false, card: HR });
-    expect(order.slice(0, at).every(c => c.action.type === 'INSTALL_CARD' && c.action.asNewRemote && assetInHq(s, c.card))).toBe(true);
+    // R-390 S12: Top-Down Solutions now clears the credit test and leads (its credits raise the Corp's card rate, which
+    // Drafter's "add 1 card from Archives to HQ" is priced at in the Runner's run); the rest is as before (Corp co-read)
+    const [first, ...rest] = order.slice(0, at);
+    expect(first.action.type === 'PLAY_OPERATION_OR_EVENT' && cardDef(s.corp.hq.find(c => c.instanceId === first.card)!).title).toBe('Top-Down Solutions');
+    expect(rest.every(c => c.action.type === 'INSTALL_CARD' && c.action.asNewRemote && assetInHq(s, c.card))).toBe(true);
   });
 
   it('rezAllowed: with the 3 clicks its use takes, not with 2 (rule 5.6.2a: rezzed in the window before the action that uses it)', () => {
