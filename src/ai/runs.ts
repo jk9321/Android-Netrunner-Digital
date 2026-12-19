@@ -3162,6 +3162,18 @@ export function runPrices(state: GameState, ices: CardInstance[]): Map<string, I
 }
 
 /**
+ * The Runner's run gate, one shape for its own run (runRestWorth: the breach less the way in) and the Corp's guess of it
+ * (effectValues.ts passOdds): what the breach is worth, `worth`, less the way in, the credits `spent` (spendCost on the
+ * money they come from) and the harm let through, `lost`. `chance`: the share the breach takes of the breach and the way in
+ * together, worth / (worth + way in), so a run whose way in costs nothing is made, one that costs what it gains half the
+ * time, and the chance rises with the Runner's money and its agenda read and never steps.
+ */
+export function runGate(state: GameState, worth: number, spent: number, lost: number, grip?: number): { net: number; chance: number } {
+  const way = Math.max(0, spendCost(state, spent, grip) + lost);
+  return { net: worth - way, chance: way === 0 ? 1 : worth > 0 ? worth / (worth + way) : 0 };
+}
+
+/**
  * What the rest of a run in progress is still worth to the Runner: the breach, less what the ice still ahead will cost to get past
  * (none if some of it can't be). A choice made during a run (pay or end the run, gain credits, derez or skip
  * an ice further in) changes this; the board alone never saw it, only that the run was still going.
@@ -3217,7 +3229,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
   // R-211: the server the run breaches (breachedServer), not the attacked one
-  return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
+  return Math.max(0, runGate(state, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage), credits, lost).net);
 }
 
 /** Rezzed ice the Runner gets through for this much or less is worth trashing to make room. */

@@ -15,7 +15,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, serverValue, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, asRezzed, serverValue, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runGate, runPrices, serverDeny, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -195,8 +195,9 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
  * compares with credits), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
  * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
- * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
- * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
+ * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny), the agenda read at
+ * the frame's agendaOdds points: made at the run gate's chance (runs.ts runGate, the shape runRestWorth reads), else
+ * stopped at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
  * passes at the measured unknown-ice rates.
  * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
  * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unrezzed
@@ -244,8 +245,11 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   // The spend is priced on the board holding the income it is paid from (as runs.ts gainWorth), so the steal odds never
   // fall as the Runner's money rises
   const purse = income ? { ...state, runner: { ...state.runner, credits: state.runner.credits + income } } : state;
-  if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(purse, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
-  return pass;
+  // No way in stops the run at blockedPass; else the Runner makes it at the run gate's chance (runs.ts runGate, its own
+  // run's shape) and is stopped at blockedPass the rest of the time
+  if (!way) return pass * P(K.blockedPass);
+  const { chance } = runGate(purse, worth, way.spent, way.lost);
+  return pass * (P(K.blockedPass) + (1 - P(K.blockedPass)) * chance);
 }
 
 /**
