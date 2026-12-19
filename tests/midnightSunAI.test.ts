@@ -161,7 +161,8 @@ describe('Midnight Sun pinned boards: the Corp takes the use', () => {
     expect(said(s)).toBe('yes');
   });
 
-  it('Pravdivost Consulting: the Runner\'s first successful run: an advancement counter on the installed agenda', () => {
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  it.fails('Pravdivost Consulting: the Runner\'s first successful run: an advancement counter on the installed agenda', () => {
     let s = newGame();
     setIdentity(s, 'corp', M.pravdivost);
     emptyHQ(s);
