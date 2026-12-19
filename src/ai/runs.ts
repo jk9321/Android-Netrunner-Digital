@@ -1,3 +1,4 @@
+import { probe } from './r401probe';
 import { CardInstance, GameState, ServerState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getCardScript, locateCorpCard, type RdKnownCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import type { PromptChoice } from '../core/types/prompts';
@@ -1187,6 +1188,9 @@ const cheaper = (a: IcePrice, b: IcePrice): IcePrice => (total(b) < total(a) ? b
 export const corpRezzes = (state: GameState, cost: number = P(K.unknownIceRichAt), income = 0): boolean => state.corp.credits + income >= cost;
 
 export function icePrice(state: GameState, ice: CardInstance): IcePrice {
+  return probe('icePrice', () => icePriceInner(state, ice));
+}
+function icePriceInner(state: GameState, ice: CardInstance): IcePrice {
   // Unrezzed: a guess at the credits it will take (rezzed on approach, 6.9.2c); its damage risk is the run's (unrezzedDamageRisk)
   if (!ice.isRezzed) return { credits: corpRezzes(state) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
   const plain = plainIcePrice(state, ice);
@@ -1405,6 +1409,9 @@ export function rezzableAside(state: GameState, card: CardInstance): boolean {
  * broken in `broken` don't count. BLOCK when it can't be got past.
  */
 export function iceCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
+  return probe('iceCreditNeed', () => iceCreditNeedInner(state, ice, broken));
+}
+function iceCreditNeedInner(state: GameState, ice: CardInstance, broken: boolean[]): number {
   const need = plainCreditNeed(state, ice, broken);
   // Physarum Entangler: bypassing costs its credits, before any subroutine is broken
   const physarum = need > 0 && !broken.some(Boolean) ? physarumCost(state, ice) : undefined;

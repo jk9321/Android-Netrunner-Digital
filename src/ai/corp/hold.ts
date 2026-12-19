@@ -1,3 +1,4 @@
+import { probe } from '../r401probe';
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, isLegalAction, rezCostOf, availableCredits } from '../../core';
 import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
@@ -116,6 +117,9 @@ export const restOfTurn = (s: GameState, credits = s.runner.credits): TurnFrom =
 
 /** Does the server hold, and by how much (see the file comment)? */
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {
+  return probe(`serverHold.${opts.when}`, () => serverHoldInner(state, server, opts));
+}
+function serverHoldInner(state: GameState, server: string, opts: HoldOptions): Hold {
   // F178: a Corp below its line's floor has nothing more to rez, not less than nothing;
   // its callers' corpCredits (placement.ts scoringShort, reservedForAgenda) go below 0 there, which would read every holding
   // rez, even none, as unaffordable

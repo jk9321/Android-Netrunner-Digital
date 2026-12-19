@@ -1,3 +1,4 @@
+import { probe } from '../r401probe';
 /**
  * The Runner's reading of the one traversal and its question. Read in play through the readers only,
  * runner/read.ts and runner/inRun.ts (tests/codeHealth.test.ts).
@@ -298,6 +299,9 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
  * options (RunOptions, the run card's facts). The best line's worth, whether it breaches, the line and its end board.
  */
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
+  return probe('runLine', () => runLineInner(state, server, options, opts));
+}
+function runLineInner(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
   // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
   // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
   // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3); at a run-begin prompt
