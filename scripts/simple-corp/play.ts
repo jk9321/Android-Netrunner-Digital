@@ -1,0 +1,133 @@
+/**
+ * SimpleCorpAI (src/ai/simpleCorp.ts) or today's Corp against today's Runner on fixed deals, one JSON line a game with
+ * the result and Jeff's four behaviour bars (locked windows a game, ice on the remote at an agenda install, share of
+ * installed ice rezzed, agendas held in HQ at turn start). Measurement only.
+ *
+ *   CORP=simple|beta DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
+ */
+import { readFileSync } from 'node:fs';
+import { GameAction, GameState, cardDef, createInitialGameState } from '../../src/core';
+import { deckGameSetup } from '../../src/data/decks';
+import { GameRunner } from '../../src/ai/playout';
+import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
+import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
+import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { createAgent } from '../../src/ai';
+import { SimpleCorpAI, breakIn } from '../../src/ai/simpleCorp';
+import { BLOCK } from '../../src/ai/runs';
+
+const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];
+const from = Number(process.env.FROM ?? 0);
+const n = Number(process.env.N ?? deals.length);
+const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+const deckNamed = (name: string) => {
+  const d = DECKS.find(x => x.name === name);
+  if (!d) throw new Error('no deck ' + name);
+  return d;
+};
+const typ = (c: { cardCode: string }) => cardDef(c as never).type_code;
+const pts = (cs: { cardCode: string }[]) => cs.reduce((m, c) => m + (cardDef(c as never).agenda_points ?? 0), 0);
+const ARGS = process.env.ARGS ?? '';
+const CORP = process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple';
+const TRACE = process.env.TRACE === '1';
+
+for (const [seed, corpName, runnerName] of jobs) {
+  const t0 = Date.now();
+  const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
+  const corp = CORP === 'simple' ? new SimpleCorpAI() : createAgent('corp', 'normal');
+  const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: createAgent('runner', 'normal') });
+  let windows = 0,
+    windowsUsed = 0,
+    hqAgendaTurns = 0,
+    corpTurns = 0,
+    hqAgendaSum = 0,
+    iceSeen = 0,
+    iceRezzed = 0,
+    brokeTurns = 0;
+  const installIce: number[] = [];
+  let openWindowTurn = -1;
+  let lastTurn = -1;
+  let acted = false;
+  let steps = 0;
+  for (; steps < 20000; steps++) {
+    const s = gr.state;
+    if (s.winner) break;
+    if (!gr.step()) break;
+    const a = gr.state;
+    const act = gr.last as GameAction;
+    // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
+    if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
+      lastTurn = s.turnNumber;
+      corpTurns++;
+      const hqAg = s.corp.hq.filter(c => typ(c) === 'agenda').length;
+      hqAgendaSum += hqAg;
+      if (s.corp.credits < 3 && s.turnNumber > 3) brokeTurns++;
+      openWindowTurn = -1;
+      acted = false;
+      if (s.turnNumber >= 3 && hqAg) {
+        hqAgendaTurns++;
+        const open = Object.values(s.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && v.root.every(c => typ(c) === 'upgrade'));
+        if (open.some(v => { const b = breakIn(s, v); return b === BLOCK || b > s.runner.credits + 3; })) {
+          windows++;
+          openWindowTurn = s.turnNumber;
+        }
+      }
+    }
+    if (act.player === 'corp' && s.activePlayer === 'corp') {
+      if (act.type === 'INSTALL_CARD') {
+        const card = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
+        if (card && typ(card) === 'agenda') {
+          const sv = Object.values(a.corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
+          if (sv) installIce.push(sv.ice.length);
+          acted = true;
+        }
+      }
+      if (act.type === 'SCORE_AGENDA') acted = true;
+    }
+    // End of the Corp's turn: rez share, window used
+    if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
+      if (openWindowTurn === s.turnNumber && acted) windowsUsed++;
+      if (s.turnNumber >= 4) {
+        for (const v of Object.values(a.corp.servers)) {
+          iceSeen += v.ice.length;
+          iceRezzed += v.ice.filter(c => c.isRezzed).length;
+        }
+      }
+    }
+    if (TRACE && a.runner.scoreArea.length > s.runner.scoreArea.length) {
+      const got = a.runner.scoreArea[a.runner.scoreArea.length - 1];
+      console.error(`   STEAL T${s.turnNumber} ${cardDef(got).title} from ${s.activeRun?.server ?? '?'} (runner cr ${s.runner.credits})`);
+    }
+    if (TRACE && s.activePlayer === 'corp' && a.activePlayer === 'runner') {
+      const sv = Object.entries(a.corp.servers).map(([id, v]) => `${id}:${v.ice.length}i${v.ice.filter(c => c.isRezzed).length}r/${v.root.map(c => cardDef(c).title + (typ(c) === 'agenda' ? '*' : '')).join('+')}`).join(' ');
+      console.error(` T${s.turnNumber} cr${a.corp.credits} rc${a.runner.credits} pts${a.corp.score}-${pts(a.runner.scoreArea)} HQ[${a.corp.hq.map(c => cardDef(c).title + (typ(c) === 'agenda' ? '*' : '')).join(', ')}] | ${sv}`);
+    }
+  }
+  const s = gr.state;
+  console.log(
+    JSON.stringify({
+      seed,
+      corp: corpName,
+      runner: runnerName,
+      arm: CORP,
+      winner: s.winner ?? null,
+      turns: s.turnNumber,
+      corpPts: pts(s.corp.scoreArea),
+      runnerPts: pts(s.runner.scoreArea),
+      corpTurns,
+      windows,
+      windowsUsed,
+      hqAgendaTurns,
+      hqAgendaSum,
+      installIce,
+      iceSeen,
+      iceRezzed,
+      brokeTurns,
+      steps,
+      secs: (Date.now() - t0) / 1000,
+    })
+  );
+}
