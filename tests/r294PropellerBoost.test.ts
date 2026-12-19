@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction } from '../src/core';
 import { createAgent } from '../src/ai';
-import { cont, installCorpForTest, installIceForTest, newGame, run, runnerInstall } from './helpers';
+import { cont, installCorpForTest, installIceForTest, newGame, run, runnerInstall, swapCorpCard } from './helpers';
 
 /**
  * Issue #97 (R-294): the Runner encountered a rezzed Ping (barrier, strength 1, "End the run.") with Propeller (strength 0,
@@ -27,13 +27,24 @@ describe('Breakers that boost by a hosted counter (R-294, issue #97)', () => {
     expect(s.activeRun?.encounter?.broken[0]).toBe(true);
   });
 
-  it('Hantu: its boost is still its card ability (USE_ABILITY)', () => {
-    let [s, hantu] = runnerInstall(newGame(), '35008');
-    installIceForTest(s, '35063', 'remote-1'); // Doomscroll, a sentry, strength 3
+  // R-388: the Doomscroll board held only through Orbital Superiority read as a tag punisher (without Orbital, beta
+  // already took the tag and the 1 net damage). The boost pin stands on Karuna (strength 3, two "Do 2 net damage"), where
+  // breaking is plainly right; the Orbital Doomscroll board takes the tag until R-396 reads whether Orbital is scorable
+  const hantuBoard = (ice: string, noOrbital: boolean) => {
+    let [s, hantu] = runnerInstall(noOrbital ? swapCorpCard(newGame(), '30068', '30067') : newGame(), '35008');
+    installIceForTest(s, ice, 'remote-1'); // a sentry, strength 3
     installCorpForTest(s, '30067', 'remote-1'); // Offworld Office, an agenda behind it
     s.runner.credits = 10;
     s = cont(run(s, 'remote-1'));
     expect(s.activeRun?.phase).toBe('encounter_ice');
+    return [s, hantu] as const;
+  };
+  it('Hantu: its boost is still its card ability (USE_ABILITY)', () => {
+    const [s, hantu] = hantuBoard('30047', true); // Karuna
     expect(aiAction(s)).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: hantu });
+  });
+  it('Hantu v Doomscroll on an Orbital deck: takes the tag (CONTINUE_RUN) until R-396 reads Orbital scorable', () => {
+    const [s] = hantuBoard('35063', false); // Doomscroll
+    expect(aiAction(s)).toMatchObject({ type: 'CONTINUE_RUN' });
   });
 });

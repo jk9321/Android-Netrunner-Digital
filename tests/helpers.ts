@@ -68,6 +68,13 @@ export function installForTest(
 }
 
 /** Creates a new copy of a card (by code) directly in a player's hand (test setup only). */
+/** Swaps every copy of one Corp card for another in HQ, R&D and Archives (a deck without a card, same deck size). */
+export function swapCorpCard(state: GameState, from: string, to: string): GameState {
+  for (const zone of [state.corp.hq, state.corp.rd, state.corp.archives.faceDown, state.corp.archives.faceUp])
+    zone.forEach((c, i) => c.cardCode === from && (zone[i] = { ...c, cardCode: to }));
+  return state;
+}
+
 export function giveCard(state: GameState, side: 'corp' | 'runner', code: string): string {
   const card = createCardInstance(state, code);
   (side === 'corp' ? state.corp.hq : state.runner.grip).push(card);

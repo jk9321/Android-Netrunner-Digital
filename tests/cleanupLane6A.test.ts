@@ -60,7 +60,8 @@ describe('F181: the tag setup reads card entries', () => {
 
 describe('F177: the central share stays a share', () => {
   const JAGUARUNDI = '34035';
-  const punishes = (code: string) => tagPunisher({ instanceId: '', cardCode: code } as CardInstance, 'runner');
+  const board5 = newGame(5);
+  const punishes = (code: string) => tagPunisher({ instanceId: '', cardCode: code } as CardInstance, 'runner', board5);
 
   /** The brief's board: newGame(5), R&D cut to `rd` cards, HQ to `hqN`, Archives empty, `ice` facedown on HQ. */
   function board(rd: number, hqN: number, ice: string[], mod?: (s: GameState) => void): GameState {

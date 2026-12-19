@@ -19,6 +19,7 @@ import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny }
 import { corpDrawPool, oracleSteal } from './oracle';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
+import type { CardAI, TagUse } from './cards/types';
 import { K } from './params';
 
 
@@ -589,7 +590,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
     trash = Math.max(0, nets[skip] ?? 0) - cost;
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
-  const punishes = (c: CardInstance) => tagPunisher(c, viewer);
+  const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -607,15 +608,26 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
  * views differ. A punisher is a card whose entry states a tag use the clock counts
  * (CardAI tagUse, F119; never the ifTagged synergy flag). Today's set is in the entries (the flag's set:
  * tests/tagUse.test.ts pins it), so a new set's punisher is one by its entry. The Corp's view: one the Corp plays from HQ
- * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play (Orbital
- * Superiority's damage is the damage clock's, effectValues.ts ownTurnDamage). The Runner's view counts every entry the
- * clock counts, as its tagCost has no other reader of Orbital's kill; the split goes when the damage is carried in both
- * views (tracker, F119). Exported for tests/tagUse.test.ts.
+ * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play. The
+ * Runner's view counts every entry the clock counts. In both views a use whose whole effect is damage the damage clock
+ * already carries on the Corp's turn (its corpTurnDamage entry: Orbital Superiority, End of the Line, Hypoxia) is the
+ * damage clock's (effectValues.ts ownTurnDamage), not a punisher: one owner prices that damage, in both views.
+ * Exported for tests/tagUse.test.ts.
  */
-export function tagPunisher(card: CardInstance, viewer: SideCode): boolean {
-  const use = CARDS[card.cardCode]?.tagUse;
+export function tagPunisher(card: CardInstance, viewer: SideCode, state: GameState): boolean {
+  const entry = CARDS[card.cardCode];
+  const use = entry?.tagUse;
   if (use === undefined || use.clock === false) return false;
+  if (damageClockUse(state, entry!.corpTurnDamage, use)) return false;
   return viewer === 'runner' || use.from === 'hq';
+}
+
+/** A tag use whose whole effect is damage, on a card whose corpTurnDamage entry puts that damage on the damage clock. */
+function damageClockUse(state: GameState, corpTurnDamage: CardAI['corpTurnDamage'], use: TagUse): boolean {
+  if (corpTurnDamage === undefined || corpTurnDamage === 0) return false;
+  const effect = use.does(state, Math.max(1, use.needs, state.runner.tags));
+  const keys = Object.entries(effect).filter(([, v]) => v !== undefined && v !== 0).map(([k]) => k);
+  return keys.length > 0 && keys.every(k => k === 'damage' || k === 'coreDamage');
 }
 
 /** A side's clicks left and its hand, each on its own. */
