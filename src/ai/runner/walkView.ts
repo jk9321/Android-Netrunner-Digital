@@ -24,7 +24,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
-import { asRezzed, corpRezzes, runFire, runFirstIceUses, subroutineFacts } from '../runs';
+import { asRezzed, corpRezzes, runFire, runFirstIceUses, subroutineFacts, trashHits } from '../runs';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
@@ -67,21 +67,12 @@ export interface RunnerQuestion {
 /** A placeholder for an unrezzed ice: passed, its card never read (only its instance id, which the Runner sees). */
 const passed = (id: string): SearchIce => ({ id, rezzed: false, rezCost: 0, inS: false, subs: [], types: [], botulus: [], bypassers: [], bioroid: false, breakClicks: [], anyBreaker: false, granters: [], liability: false, rezPays: [] });
 
-/** The decoders, fracters and killers (SubFacts' nonBreakerProgram: "a program that is not a decoder, fracter, or killer"). */
-const BREAKER_TYPES = /\b(decoder|fracter|killer)\b/i;
-
 function trashableOf(rig: CardInstance[]): (what: TrashWhat) => number[] {
-  const types = rig.map(c => cardDef(c).type_code as string);
-  const breaker = rig.map(c => BREAKER_TYPES.test(cardDef(c).keywords ?? ''));
   const cache = new Map<TrashWhat, number[]>();
   return what => {
     let list = cache.get(what);
     if (!list) {
-      list = rig.flatMap((_, i) => {
-        const t = types[i];
-        const ok = what === 'card' || (what === 'resourceOrHardware' ? t === 'resource' || t === 'hardware' : what === 'nonBreakerProgram' ? t === 'program' && !breaker[i] : t === what);
-        return ok ? [i] : [];
-      });
+      list = rig.flatMap((c, i) => (trashHits(c, what) ? [i] : []));
       cache.set(what, list);
     }
     return list;

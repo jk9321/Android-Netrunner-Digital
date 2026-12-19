@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (the Corp view's credit need reads the keep)
-import { knownSubroutineCost } from '../src/ai/runs';
+import { knownSubroutineCost, trashedCardCost } from '../src/ai/runs';
 import { P, asSide, withPricing } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 import { inDecision } from '../src/ai/handValues';
 import { cardRate, creditsLessCost } from '../src/ai/valueModel';
-import { newGame } from './helpers';
+import { installProgramForTest, newGame } from './helpers';
+import { createCardInstance } from '../src/core/engine/gameState';
 
 /**
  * R-390 S12 (R-D ruling 2026-12-19): a subroutine's Corp gain is priced at the credit's owner (creditsLessCost, V1) and its
@@ -37,4 +38,35 @@ describe('R-390 S12: the Corp gain and draw subroutine rows read their owners ou
       }
     });
   }
+});
+
+/**
+ * R-390 S7a (R-D ruling 2026-12-19): trashType prices the card lost over the cards the effect can hit (trashHits), not the
+ * rig's dearest card; with none it can hit, install()'s price (K.subInstall), as with an empty zone before.
+ */
+describe('R-390 S7a: trashType reads the proxy over the cards the effect can hit', () => {
+  const CARMEN = '30015'; // a killer, install cost 5
+  const TELEWORK = '30027'; // a resource, install cost 1
+  const s = newGame();
+  installProgramForTest(s, CARMEN);
+  const telework = createCardInstance(s, TELEWORK);
+  s.runner.rig.resources.push(telework);
+
+  it('a resource trash prices the resource, not the breaker', () => {
+    inDecision(s, 'runner', () => {
+      const resource = trashedCardCost(s, 'resource');
+      expect(resource).toBeLessThan(trashedCardCost(s));
+      expect(knownSubroutineCost(s, 'Trash 1 installed resource.')).toBe(resource);
+      expect(knownSubroutineCost(s, 'Trash 1 installed program.')).toBe(trashedCardCost(s, 'program'));
+      expect(knownSubroutineCost(s, 'Trash 1 installed resource or piece of hardware.')).toBe(resource);
+    });
+  });
+
+  it('a program trash that spares breakers has no card to hit: the install price', () => {
+    inDecision(s, 'runner', () => {
+      expect(trashedCardCost(s, 'nonBreakerProgram')).toBe(0);
+      expect(knownSubroutineCost(s, 'Trash 1 installed program that is not a decoder, fracter, or killer.')).toBe(P(K.subInstall));
+      expect(knownSubroutineCost(s, 'Trash 1 installed piece of hardware.')).toBe(P(K.subInstall));
+    });
+  });
 });

@@ -234,6 +234,15 @@ const NEWER_LABELS = new Set([
   'Trace[3]. If successful, trash 1 installed piece of hardware.',
   // PF3 (R-277): the tags row prices the tags the label gives (Cloud Eater's 2), where the code replaced read 1
   'Give the Runner 2 tags.',
+  // R-390 S7a: trashType prices the card lost over the cards the effect can hit (trashHits), where the code replaced read
+  // the rig's dearest card
+  'If this ice is a sentry, trash 1 installed program.',
+  'Trash 1 installed piece of hardware.',
+  'Trash 1 installed program that is not a decoder, fracter, or killer.',
+  'Trash 1 installed program unless the Runner pays 3 [credit].',
+  'Trash 1 installed program.',
+  'Trash 1 installed resource or piece of hardware.',
+  'Trash 1 installed resource.',
 ]);
 
 // R-390 S12: the rows priced at creditsLessCost and cardRate outside the hold count and the tag clock

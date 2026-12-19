@@ -16,6 +16,8 @@
  *    as on its own turn) moved the same 19 again; re-written the same way.
  *    R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
  *    hold count) moved the 15 gain and draw labels; re-written the same way.
+ *    R-390 S7a (runs.ts trashType: the card lost over the cards the effect can hit, trashHits) moved Hammer's two labels
+ *    ("resource or piece of hardware", "program that is not a decoder, fracter, or killer"); re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
