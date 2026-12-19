@@ -7,7 +7,7 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../runs';
 import { CardAI } from './types';
@@ -167,7 +167,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { rig: 3.5 },
     playsHosted: true, // its hosted cards are played or installed from it
     // +1 MU; a free install now and then lets it host the top card to play
-    runner: state => muWorth(state) + perTurn(state, 0.3, 'runner'),
+    runner: state => perTurn(state, 0.3, 'runner'),
   },
   // Gourmand
   '35007': {
@@ -246,7 +246,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { wants: { hq: 1.5 }, when: ['successfulRun'] },
     value: { rig: 3.5 },
     // +1 MU; parks an HQ card each HQ run, and can trade 2 back for a random access
-    runner: state => muWorth(state) + perTurn(state, PACE.runs * PACE.hqShare * 0.5 * accessWorth(state, 'hq'), 'runner'),
+    runner: state => perTurn(state, PACE.runs * PACE.hqShare * 0.5 * accessWorth(state, 'hq'), 'runner'),
   },
   // Maglectric Rapid (748 Mod)
   '35019': {

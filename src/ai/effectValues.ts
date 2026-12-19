@@ -12,6 +12,7 @@ import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess } from './threatModel';
 import { actingSide } from './synergy';
+import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
@@ -98,7 +99,7 @@ export function conduitCounterWorth(state: GameState): number {
 const BASE_MU = 4;
 
 /**
- * Worth of the memory a card adds: the entry mu, and as much again while
+ * Worth of one memory unit a card adds (runnerEffect reads it per MU a card gives): the entry mu, and as much again while
  * the programs installed and in the grip need more than the base 4 MU, so a
  * console is worth installing when it lets the programs in. Counted against
  * the base, not the current total, so the worth doesn't drop once installed.
@@ -668,9 +669,27 @@ export function threatDamage(state: GameState, code: string, corpTurn: boolean):
   if (!corpTurn) return cardDamage(code);
   const type = getCardDefinition(code).type_code;
   if (type === 'ice') return 0;
-  // An agenda deals its damage as it is scored (Orbital Superiority, Sting!): a threat only on a Corp turn that can score it
-  if (type === 'agenda' && !agendaScorable(state, code)) return 0;
+  // An agenda deals its damage as it is scored (Orbital Superiority, Sting!): a threat only on a Corp turn that can score it.
+  // A card whose damage comes when an agenda is scored (Djupstad Grid, Phật Gioan Baotixita: CardAI synergy 'onScore')
+  // likewise, on a turn that can score any of the Corp's agendas. The gate reads the synergy tag: a tagged card whose damage
+  // fires at another time reads where its damage entry fires instead
+  if (type === 'agenda' ? !agendaScorable(state, code) : onScoreCard(code) && !anyAgendaScorable(state)) return 0;
   return ownTurnDamage(state, code);
+}
+
+const onScoreCard = (code: string): boolean => !!cardSynergy(getCardDefinition(code)).when?.includes('onScore');
+
+/**
+ * Whether the Corp's turn the clock reads can score any agenda still in its decklist (agendaScorable on each): the gate of
+ * a card that deals damage as an agenda is scored. Which server the agenda is scored from is not read (a Djupstad Grid's
+ * root may be hidden from the Runner), so it errs toward a threat.
+ */
+export function anyAgendaScorable(state: GameState): boolean {
+  return memo(state, 'anyAgendaScorable', () => {
+    const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+    const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => c.cardCode));
+    return [...codes].some(code => agendaScorable(state, code));
+  });
 }
 
 /**
@@ -1021,9 +1040,15 @@ function slotAccess(state: GameState, server: ServerState, self: string): number
   return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
 }
 
-/** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */
+/**
+ * Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/, plus the
+ * memory the card gives (the engine's own count, the script's modifiers.memory that memoryLimit adds) at muWorth each. The
+ * one owner of a card's "+N MU": the entries price only the rest (tests/r395MuOwner.test.ts).
+ */
 export function runnerEffect(state: GameState, code: string, card?: CardInstance): number | undefined {
-  return runnerFormula(state, code, card);
+  const fx = runnerFormula(state, code, card);
+  const memory = getCardScript(code)?.modifiers?.memory ?? 0;
+  return memory > 0 ? (fx ?? 0) + memory * muWorth(state) : fx;
 }
 
 /** Share of a side's decklist matching a keyword (null: any), and a card type. */

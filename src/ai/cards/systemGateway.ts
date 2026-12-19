@@ -8,7 +8,7 @@ import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } fro
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, muWorth, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
@@ -136,7 +136,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { trash: 2, discard: 1 }, wants: { draw: 1 } },
     value: { rig: 3 },
     // +1 MU; trash an accessed card for 2 cards from the grip (its trash cost and the Corp's loss, about 4)
-    runner: state => muWorth(state) + perTurn(state, 0.25 * Math.max(0, 4 + 2 - 2 * cardRate(state, 'runner', 'now')), 'runner'),
+    runner: state => perTurn(state, 0.25 * Math.max(0, 4 + 2 - 2 * cardRate(state, 'runner', 'now')), 'runner'),
   },
   // Botulus
   '30004': {
@@ -233,7 +233,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 3.5 },
     // +1 MU; a credit on it for each successful run
     runner: (state, code) => {
-      return muWorth(state) + perTurn(state, PACE.runs * anySuccess(state) * counterWorthOf(state, code, 'credit'), 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, PACE.runs * anySuccess(state) * counterWorthOf(state, code, 'credit'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { credit: () => paidOutRate() }, // All taken with a click, which adds 1 more
     counterFormulas: { credit: (_s, card) => pennyshaverCredit(card) },
@@ -289,7 +289,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // +1 MU; first program each turn 1 credit cheaper: a credit for each program still to install, over the turns left (Jeff's rule: early it saves a ton)
     runner: state => {
       const programs = [...state.runner.grip, ...state.runner.stack].filter(c => cardDef(c).type_code === 'program').length;
-      return muWorth(state) + 0.6 * perTurn(state, 1, 'runner', 0, programs);
+      return 0.6 * perTurn(state, 1, 'runner', 0, programs);
     },
   },
   // Pantograph
@@ -297,7 +297,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { install: 0.5, econ: 0.5 }, wants: { runs: 0.5 }, when: ['onScore'] },
     value: { rig: 2.5 },
     // +1 MU; 1 credit and a free install (when there is one to make, about half the time) each time an agenda is scored or stolen
-    runner: state => muWorth(state) + perTurn(state, PACE.agendaEvents * (1 + 0.5 * P(K.click)), 'runner'),
+    runner: state => perTurn(state, PACE.agendaEvents * (1 + 0.5 * P(K.click)), 'runner'),
   },
   // Conduit
   '30024': {
@@ -354,7 +354,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { wants: { draw: 1 } },
     value: { rig: 2 },
     // +1 MU and one more card in hand (and one more point of life against damage)
-    runner: state => muWorth(state) + cardRate(state, 'runner', 'now') * 0.6,
+    runner: state => cardRate(state, 'runner', 'now') * 0.6,
   },
   // Mayfly
   // "When this run ends, trash this program." (runs.ts breakPlans prices the trash)
