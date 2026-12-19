@@ -214,8 +214,16 @@ const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.
 /** "If this ice is a ..." is not read (kept: tracker R-126, Lycian Multi-Munition). */
 const iceWhen = (f: SubFacts) => (!f.when || f.when.kind === 'iceIs') && !f.unless && !f.orEndRun && !f.trace;
 const tagsWhen = (state: GameState, sel: SubSelection) => sel.facts.when?.kind === 'runnerTagsAtLeast' && state.runner.tags >= sel.facts.when.n;
-/** "Trash 1 installed <what>": the rig zone the old pattern's captured word named (kept: Hammer's "resource or piece of hardware" reads resources only, R-129; its "program that is not a ..." every program, R-130). */
-const TRASH_ZONE: Partial<Record<Effect<'trashInstalled'>['what'], 'programs' | 'resources' | 'hardware'>> = { program: 'programs', resource: 'resources', hardware: 'hardware', resourceOrHardware: 'resources', nonBreakerProgram: 'programs' };
+/** The decoders, fracters and killers (SubFacts' nonBreakerProgram: "a program that is not a decoder, fracter, or killer"). */
+const BREAKER_TYPES = /\b(decoder|fracter|killer)\b/i;
+/** Whether "Trash 1 installed <what>" can hit this installed Runner card (read by trashedCardCost and the walk's targets, walkView.ts). */
+export function trashHits(card: CardInstance, what: Effect<'trashInstalled'>['what']): boolean {
+  const type = cardDef(card).type_code;
+  if (what === 'card') return true;
+  if (what === 'resourceOrHardware') return type === 'resource' || type === 'hardware';
+  if (what === 'nonBreakerProgram') return type === 'program' && !BREAKER_TYPES.test(cardDef(card).keywords ?? '');
+  return type === what;
+}
 /** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
 const install = (): number => P(K.subInstall);
 // The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs.
@@ -410,10 +418,11 @@ const SUB_ROWS: Record<string, SubRow> = {
   // Sorocaban Blade, Hammer, Lycian: a rig card lost, when there is one of that type
   trashType: {
     for: ['Trash 1 installed program.', 'Trash 1 installed program', 'Trash 1 installed program (and 1 installed resource with 3 or more hosted advancement counters).', 'Trash 1 installed resource.', 'Trash 1 installed piece of hardware.', 'Trash 1 installed resource or piece of hardware.', 'Trash 1 installed program that is not a decoder, fracter, or killer.', 'If this ice is a sentry, trash 1 installed program.', 'Trash 1 installed program. Trash 1 installed resource.'],
-    // Every effect a trash of a known zone (Colossus at 3: a program and a resource), each priced as one: a card lost
-    // when the zone has one, else install()'s price
-    fits: f => iceWhen(f) && f.does.length > 0 && f.does.every(e => e.kind === 'trashInstalled' && !!TRASH_ZONE[e.what]),
-    price: (state, sel) => sel.facts.does.reduce((n, e) => n + (state.runner.rig[TRASH_ZONE[(e as Effect<'trashInstalled'>).what]!].length > 0 ? trashedCardCost(state) : install()), 0),
+    // Every effect a trash of a known kind (Colossus at 3: a program and a resource), each priced as one: a card lost
+    // when the rig has one it can hit, else install()'s price
+    fits: f => iceWhen(f) && f.does.length > 0 && f.does.every(e => e.kind === 'trashInstalled' && e.what !== 'card'),
+    // The proxy over the cards the effect can hit (trashHits), not the rig's dearest card; 0 there means none to hit
+    price: (state, sel) => sel.facts.does.reduce((n, e) => n + (trashedCardCost(state, (e as Effect<'trashInstalled'>).what) || install()), 0),
     blocks: never,
   },
   draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: state => corpDrawPrice(state, 2, 0.8), blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two cards drawn (the flat 0.8 inside the hold count and the tag clock)
@@ -759,9 +768,13 @@ export function paysOrPrice(state: GameState, n: number, rest: number): number {
   return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
 }
 
-/** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
-export function trashedCardCost(state: GameState): number {
-  const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
+/**
+ * An installed card the Corp gets to trash: about the Runner's best of the cards `what` can hit (trashHits; every card by
+ * default), a breaker at its install cost and the time to replace it; 0 with none to hit. The loop-safe owner of "a Runner
+ * card lost to a Corp trash" (registry C6): the rig's own term (runnerRigValue) loops through Botulus's formula (R-390).
+ */
+export function trashedCardCost(state: GameState, what: Effect<'trashInstalled'>['what'] = 'card'): number {
+  const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].filter(c => trashHits(c, what));
   if (rig.length === 0) return 0;
   return Math.max(...rig.map(rigCardTrashCost));
 }
