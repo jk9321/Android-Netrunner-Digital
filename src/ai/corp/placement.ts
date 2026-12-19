@@ -575,7 +575,8 @@ export function planRezMoney(state: GameState, except?: string): number {
  *    rez money of the ice already there plus 3 (stepMoves); an agenda goes nowhere but that remote.
  *  - score: the plan's remote is locked: an agenda goes into it, then it is advanced and scored.
  *  - cover (lessons A1): no other step, and an asset remote the Runner can afford to trash has no ice: an ice goes only
- *    on it, the cheapest in HQ (after the bare centrals in centrals; never ahead of the scoring remote in build).
+ *    on it, the cheapest in HQ (after the bare centrals; in build, ahead of the scoring remote only while no agenda waits
+ *    for it).
  * None: the remote is locked with no agenda to score and no bare central, or three or more agendas wait in HQ
  * (flooded: the agendas are played as a contest, candidates.ts agendaMove).
  */
@@ -627,6 +628,7 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
     const left = ranked.filter(({ action: a }) => a.type !== 'INSTALL_CARD' || where(a) !== aim);
     return left.length ? left : ranked;
   }
+  const waiting = state.corp.hq.some(isAgenda) || (!!aim && !!state.corp.servers[aim]?.root.some(isAgenda));
   const kept = ranked.filter(({ action: a }) => {
     if (a.type !== 'INSTALL_CARD') return step.kind !== 'score' || a.type === 'ADVANCE_CARD' || a.type === 'SCORE_AGENDA';
     const card = cardOf(a);
@@ -638,6 +640,9 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
       if (step.kind !== 'cover' && step.bare.length) return step.bare.includes(where(a) ?? '');
       if (step.kind === 'cover') return covers;
       if (step.kind === 'centrals') return !step.assets.length || covers;
+      // build: while no agenda waits for the scoring remote, an uncovered asset remote takes its cheap ice first
+      if (covers) return true;
+      if (step.assets.length && !waiting) return false;
       return where(a) === aim && solvent(aim);
     }
     if (step.kind !== 'build') return true;
