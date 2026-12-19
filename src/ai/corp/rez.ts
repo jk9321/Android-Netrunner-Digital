@@ -12,6 +12,7 @@ import { serverHold } from './hold';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
 import { rezMoney } from './rezMoney';
+import { planRezMoney } from './placement';
 import { digValue, evaluate } from '../evaluate';
 import { answerPrompt, simulate } from '../prompts';
 import { P, plan } from '../pricing';
@@ -79,6 +80,10 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
   if (at === 'hq' && hqAgendas > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
   // R4 (Jeff's rule): a run on R&D with no agenda in HQ and agendas left in R&D by the deck list, stop or toll (F1 as R3)
   if (at === 'rd' && hqAgendas === 0 && agendasUnseen(state) > 0) return stops || !spendsKept(state, ice) ? 'rez' : 'pass';
+  // R6 (Jeff's squeeze, 12-19: he rezzes most of his ice and keeps the Runner poor): a rez that stops the run, or whose
+  // toll is at least half its rez cost (the ice taxes every later run too), is made while the Corp keeps the rez money
+  // of the gameplan's remote (planRezMoney)
+  if ((stops || 2 * need >= rezCost(state, ice)) && state.corp.credits - rezCost(state, ice) >= planRezMoney(state, ice.instanceId)) return 'rez';
   return null;
 }
 

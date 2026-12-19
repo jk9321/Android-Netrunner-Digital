@@ -567,6 +567,16 @@ export function planRemote(state: GameState): string | null {
 }
 
 /**
+ * The rez money the gameplan keeps (Jeff 12-19, solvency): the rez of the unrezzed ice on the plan's remote (planRemote),
+ * which a squeeze rez elsewhere never spends (corp/rez.ts countedRez R6); `except` is left out (the ice being rezzed).
+ */
+export function planRezMoney(state: GameState, except?: string): number {
+  const target = planRemote(state);
+  const ice = target ? state.corp.servers[target].ice : [];
+  return ice.reduce((sum, c) => sum + (c.isRezzed || c.instanceId === except ? 0 : rezCostOf(state, c)), 0);
+}
+
+/**
  * The Corp's gameplan step (Jeff's way to play the Corp, 12-19): the plan says what kind of move the click makes and
  * the look-ahead picks only among the moves of that kind (stepMoves).
  *  - centrals: HQ or R&D has no ice that stops a Runner (coverOf) and an ice waits in HQ: ice goes on a bare central.
