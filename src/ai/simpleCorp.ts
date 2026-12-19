@@ -25,7 +25,7 @@ import { onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { runnerMoney } from './nextTurnMoney';
-import { iceFitsRig, runnerTurnBoard } from './iceFit';
+import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
 import './corpAI';
 
@@ -120,6 +120,10 @@ export const SIMPLE = {
   lookahead: 0,
   /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
   fitClicks: 0,
+  /** fits() by beta's Runner-turn hold walk (iceFit.ts iceFitsRig) instead of the credit-need test. */
+  fitWalk: false,
+  /** locked() by beta's Runner-turn hold walk (iceFit.ts remoteLocked) instead of lockCost. */
+  lockWalk: false,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
 };
@@ -244,6 +248,7 @@ function safeRunnerMoney(s: GameState): number {
 
 /** Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez. */
 export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.credits): boolean {
+  if (SIMPLE.lockWalk) return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
   return lockCost(s, server) <= creditsAfter;
 }
 
@@ -327,8 +332,13 @@ function didSomething(before: GameState, after: GameState): boolean {
 }
 
 /** Whether `ice` fits the rig (iceFit.ts): budget the Runner's credits + lockMargin, clicks SIMPLE.fitClicks. */
-export function fits(s: GameState, ice: CardInstance): boolean {
-  return iceFitsRig(s, ice, s.runner.credits + SIMPLE.lockMargin, SIMPLE.fitClicks);
+export function fits(s: GameState, ice: CardInstance, server?: ServerState | 'new'): boolean {
+  if (SIMPLE.fitWalk) return iceFitsRig(s, ice, server && server !== 'new' ? server.id : null);
+  // The cheap test: no installed breaker covers it, or its credit need is past the Runner's credits + lockMargin
+  const rig = rigTypes(s);
+  if (rig !== 'any' && !iceSubtypes(ice).some(t => rig.has(t))) return true;
+  const need = iceNeedNow(s, ice, SIMPLE.fitClicks);
+  return need === BLOCK || need > s.runner.credits + SIMPLE.lockMargin;
 }
 
 /**
@@ -351,7 +361,7 @@ function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], 
     if (v1) score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
     else {
       const dear = rez > s.corp.credits - installCost(server) ? 10 : 0;
-      score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 + fresh - dear : SIMPLE.fitWeight * (fits(s, card) ? 1 : 0) + (need === BLOCK ? 20 : Math.min(need, 19)) + 2 * fresh - dear;
+      score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 + fresh - dear : SIMPLE.fitWeight * (fits(s, card, server) ? 1 : 0) + (need === BLOCK ? 20 : Math.min(need, 19)) + 2 * fresh - dear;
     }
     if (!best || score > best.score) best = { card, action, score };
   }
@@ -555,7 +565,7 @@ const STEPS: Record<string, Step> = {
   tempo: m => {
     if (!m.iceInHq.length || !m.agendasInHq.length || (m.remote && m.remote.ice.length)) return undefined;
     const pick = bestIceFor(m.ctx, m.remote ?? 'new', m.iceInHq);
-    return pick && fits(m.s, pick.card) && m.credits - installCost(m.remote ?? 'new') >= safeRezCost(m.s, pick.card) ? pick.action : undefined;
+    return pick && fits(m.s, pick.card, m.remote ?? 'new') && m.credits - installCost(m.remote ?? 'new') >= safeRezCost(m.s, pick.card) ? pick.action : undefined;
   },
   window: windowStep,
   // v1: cover bare centrals, R&D first, HQ once it holds an agenda or from turn 3
@@ -589,7 +599,7 @@ const STEPS: Record<string, Step> = {
   },
   // Agendas wait, the scoring remote doesn't lock and no ice in HQ fits the rig: draw for one (supply, not choice)
   fitDig: m => {
-    if (!m.agendasInHq.length || !m.remote || locked(m.s, m.remote) || m.iceInHq.some(c => fits(m.s, c))) return undefined;
+    if (!m.agendasInHq.length || !m.remote || locked(m.s, m.remote) || m.iceInHq.some(c => fits(m.s, c, m.remote))) return undefined;
     if (m.credits < 3 || m.s.corp.rd.length <= SIMPLE.jamRdCards) return undefined;
     return find(m.ctx, a => a.type === 'DRAW_CARD');
   },
@@ -616,7 +626,7 @@ const STEPS: Record<string, Step> = {
     const have = where === 'new' ? 0 : where.ice.length;
     const pick = bestIceFor(m.ctx, where, m.iceInHq);
     if (!pick) return undefined;
-    const fitsIt = fits(m.s, pick.card);
+    const fitsIt = fits(m.s, pick.card, where);
     const room = have < SIMPLE.remoteIce || (fitsIt && have < SIMPLE.remoteIceMax && !(where !== 'new' && locked(m.s, where)));
     return room && (fitsIt || have === 0) && canRez(m, where, pick.card) ? pick.action : undefined;
   },
