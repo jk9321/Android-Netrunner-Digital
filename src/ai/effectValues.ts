@@ -15,9 +15,9 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, FRESH_ROOT, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
-import { plan, pricing, runnerFrame, withPricing } from './pricing';
+import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
@@ -341,19 +341,20 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
 }
 
 /**
- * A remote's steal as the Runner prices the cards it can't see (serverWorth's root loop: runs.ts remoteAgendaOdds, the
- * Runner's own chance a facedown card is an agenda, the deny share by its counters), summed over the root; a card the
- * Runner sees is priced as it is (an agenda at the remote share); an empty root as one fresh facedown card. The trap and
- * trash parts of an access are left out: the gate weighs the steal.
+ * The breach as the Runner prices it (runs.ts serverValue, the Runner's own owner, its table: pricing.ts modelling): the
+ * gate's worth, so the Corp's guess whether the Runner runs is the Runner's own read (runRestWorth's: the breach less the
+ * way in). An empty root reads as the Corp's next install there (installedBoard).
  */
-function runnerSeenSteal(state: GameState, server: ServerState, deny: number): number {
-  const points = agendaOdds(state).points;
-  // An empty root: the card the Corp would install there, fresh and facedown (the pool's share, as the Runner reads a new card)
-  const root = server.root.length ? server.root : [FRESH_ROOT];
-  return root.reduce((n, card) => {
-    if (openInstalled(card)) return n + (cardDef(card).type_code === 'agenda' ? unseenStealWorth(state, deny, points) : 0);
-    return n + remoteAgendaOdds(state, server, card) * unseenStealWorth(state, rootDeny(card), points);
-  }, 0);
+function runnerBreachWorth(state: GameState, server: ServerState): number {
+  return modelling('runner', () => serverValue(server.root.length ? state : installedBoard(state, server), server.id));
+}
+
+/** The board with the Corp's next install in an empty root: an HQ card (an agenda where HQ holds one), facedown and unadvanced. */
+function installedBoard(state: GameState, server: ServerState): GameState {
+  const card = state.corp.hq.find(c => cardDef(c).type_code === 'agenda') ?? state.corp.hq[0];
+  if (!card) return state;
+  const root = [{ ...card, isRezzed: false, faceUp: false, runnerKnows: false, advancementCounters: 0 }];
+  return { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c !== card), servers: { ...state.corp.servers, [server.id]: { ...server, root } } } };
 }
 
 /**
@@ -375,7 +376,7 @@ export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun
       // Jeff's rule: nothing stops the Runner checking an open remote, so an agenda there is as good as stolen
       if (server.isRemote && server.ice.length === 0) return 1;
       const deny = serverDeny(state, serverId);
-      const view = server.isRemote ? { ice: server.ice, worth: runnerSeenSteal(state, server, deny) } : undefined;
+      const view = server.isRemote ? { ice: server.ice, worth: runnerBreachWorth(state, server) } : undefined;
       return run * passOdds(state, ice, deny, coming, view);
     });
   });
