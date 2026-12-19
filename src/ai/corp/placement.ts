@@ -582,7 +582,7 @@ export function planRezMoney(state: GameState, except?: string): number {
  *  - centrals: HQ or R&D has no ice that stops a Runner (coverOf) and an ice waits in HQ: ice goes on a bare central.
  *  - build: the plan's remote (planRemote) is not locked (remoteLocked), with or without an agenda to score yet (Jeff
  *    builds it before the agendas come): ice goes on it (a new remote while there is none, after any bare central) while the Corp keeps the
- *    rez money of the ice already there plus 3 (stepMoves), no agenda is installed.
+ *    rez money of the ice already there plus 3 (stepMoves); an agenda goes nowhere but that remote.
  *  - score: the plan's remote is locked: an agenda goes into it, then it is advanced and scored.
  * None: the remote is locked with no agenda to score and no bare central, or three or more agendas wait in HQ
  * (flooded: the agendas are played as a contest, candidates.ts agendaMove).
@@ -603,7 +603,7 @@ export function planStep(state: GameState): PlanStep {
 /**
  * The moves of the plan's step (planStep) among `ranked`, in its order; all of `ranked` when no step applies or none of
  * its moves is offered. Ice: only on a bare central while there is one, else (build) only on the plan's remote. build
- * also cuts every agenda install and every other install into the plan's remote. score: an agenda install into the
+ * also cuts every agenda install but into the plan's remote, and every other install into it. score: an agenda install into the
  * plan's remote while one is offered (its advances and scores beside it), else every move.
  */
 export function stepMoves<T extends { action: GameAction }>(state: GameState, ranked: T[], step: PlanStep = planStep(state)): T[] {
@@ -632,7 +632,10 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
     if (step.kind === 'score') return isAgenda(card) && where(a) === aim;
     if (typeOf(card) === 'ice') return step.bare.length ? step.bare.includes(where(a) ?? '') : step.kind !== 'build' || (where(a) === aim && solvent(aim));
     if (step.kind !== 'build') return true;
-    return !isAgenda(card) && (aim === null || where(a) !== aim);
+    // An agenda may go into the plan's remote (or a new one while there is none) before it holds: whether it is safer
+    // there than in HQ is the look-ahead's to price (S3: requiring a full hold lost); other cards keep its root clear
+    if (isAgenda(card)) return where(a) === aim;
+    return aim === null || where(a) !== aim;
   });
   if (step.kind === 'score' && !kept.some(({ action: a }) => a.type === 'INSTALL_CARD')) return ranked;
   return kept.length ? kept : ranked;
