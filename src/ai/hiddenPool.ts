@@ -355,17 +355,26 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
 }
 
 /**
- * Where the Corp's agendas are, for a facedown remote root card (the BELIEF; zoneAgendas, boardNeed and rootCardAccess
- * read it): none where the root allows only an upgrade; an advanced card at its advanced share (rootCounts: the agendas
- * over the advanceable assets and upgrades, or over every root kind while an any-card placer is seen, rule 1.18.2); an
- * unadvanced one at rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The price of checking a card
- * (runs.ts remoteAgendaOdds) is the CHECK view of the same counts.
+ * The one owner of "is this facedown remote root card an agenda", as the Runner reads it, in two views over one count
+ * (rootCounts, rootAgendaOdds): none where the root allows only an upgrade (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); an
+ * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades; in the belief,
+ * over every root kind while an any-card placer is seen, rule 1.18.2); an unadvanced one at rootAgendaOdds, times
+ * BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The views:
+ * - 'belief' (where the agendas are: zoneAgendas, boardNeed, rootCardAccess; rootAgendaBelief);
+ * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; runs.ts
+ *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
+ *   runs.ts bareLiveThreat: the Corp could score from it on its next turn), so no agenda left bare is a free score (red
+ *   team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
-export function rootAgendaBelief(state: GameState, p: HiddenPool, card: CardInstance): number {
+export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInstance, view: 'belief' | 'check', live = false): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
-  if (card.advancementCounters > 0) return rootCounts(state, p).advanced.belief;
-  return rootAgendaOdds(state, p, card) * (inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);
+  if (card.advancementCounters > 0) return rootCounts(state, p).advanced[view];
+  const odds = rootAgendaOdds(state, p, card);
+  return inBareRemote(state, card) && (view === 'belief' || !live) ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
 }
+
+/** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */
+export const rootAgendaBelief = (state: GameState, p: HiddenPool, card: CardInstance): number => rootAgendaChance(state, p, card, 'belief');
 
 /**
  * An unadvanced facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool less the

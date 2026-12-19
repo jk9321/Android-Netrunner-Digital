@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaChance, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
@@ -1830,24 +1830,14 @@ export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): numbe
 export const FRESH_ROOT: CardInstance = { instanceId: '', cardCode: '', isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
 
 /**
- * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (the CHECK view; where the agendas
- * are is the belief, hiddenPool.ts rootAgendaBelief, over the same counts). Read by the Runner's own decisions: serverWorth
- * and corpBoardValue's Runner leaf. An advanced card is one of the
- * cards that can be advanced (advancedShares). An unadvanced card behind ice reads the pool's share (rootAgendaOdds): ice in front adds nothing
- * to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1). An unadvanced card in a
- * remote with no ice reads the belief (hiddenPool.ts rootAgendaBelief, the measured bare share) unless the Corp could
- * score from it on its next turn (bareLiveThreat): there the check keeps the pool's share, so no agenda left bare is a
- * free score (red team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
+ * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own
+ * decisions (serverWorth, corpBoardValue's Runner leaf) and the Corp's run gate. An unadvanced card behind ice reads the
+ * pool's share: ice in front adds nothing to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1).
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
-  // No agenda where the root allows none (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); k facedown cards of one remote
-  // root share its one agenda or asset (4.6.6e), so a card is an agenda at A / (U + k (A + S)) of the unseen pool
-  if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
-  if (card.advancementCounters > 0) return advancedShares(state).agenda;
   const p = onePool(state, 'runner');
-  if (server.ice.length === 0 && !bareLiveThreat(state, p)) return rootAgendaBelief(state, p, card);
-  // Over the Runner's one hidden-card pool (hiddenPool.ts rootAgendaOdds), the joint shape kept
-  return rootAgendaOdds(state, p, card);
+  return rootAgendaChance(state, p, card, 'check', server.ice.length === 0 && bareLiveThreat(state, p));
 }
 
 /**
