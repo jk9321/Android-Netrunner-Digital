@@ -308,11 +308,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   paysOr: {
     for: ['Do 2 net damage unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 1 [credit].', 'Trash 1 installed program unless the Runner pays 3 [credit].', 'Do 1 net damage unless the Runner pays 2 [credit].', 'End the run unless the Runner pays 2 [credit].'],
     fits: f => f.unless?.credits !== undefined && !f.when && f.does.length === 1 && (plain({ does: f.does }, 'endRun') || f.does[0].kind === 'damage' || f.does[0].kind === 'trashInstalled'),
-    price: (state, sel) => {
-      const n = sel.facts.unless!.credits!;
-      const rest = innerPrice(state, sel) ?? P(K.subUnknown);
-      return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
-    },
+    price: (state, sel) => paysOrPrice(state, sel.facts.unless!.credits!, innerPrice(state, sel) ?? P(K.subUnknown)),
     blocks: (state, sel) => state.runner.credits < sel.facts.unless!.credits! && innerBlocks(state, sel),
   },
   jacksOr: { for: ['Do 2 net damage unless the Runner jacks out.'], fits: f => !!f.unless?.jackOut && !f.when, price: innerPrice, blocks: innerBlocks },
@@ -741,6 +737,15 @@ const rigCardTrashCost = (card: CardInstance): number => Math.min(P(K.trashedCar
 export const bouncedCardPrice = (state: GameState): number => P(K.subToGrip) * trashedCardCost(state) + clickRate();
 
 /** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
+/**
+ * "... unless the Runner pays N": the Runner's choice, the cheaper of paying (creditCost) and letting `rest` resolve,
+ * `rest` where it can't pay (rule 1.16.10). Read by the paysOr subroutine row and the Corp's card plans for the same
+ * choice (cardPlans.ts Public Trail, Measured Response).
+ */
+export function paysOrPrice(state: GameState, n: number, rest: number): number {
+  return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
+}
+
 export function trashedCardCost(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   if (rig.length === 0) return 0;

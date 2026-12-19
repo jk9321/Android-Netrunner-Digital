@@ -1,9 +1,9 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { threatLevel } from '../core/engine/cardEffects';
 import { turnKey } from '../core/engine/helpers';
-import { corpCardValue, tagsWorth } from './evaluate';
+import { corpCardValue, rigCardLost, tagsWorth } from './evaluate';
 import { damageWorth } from './effectValues';
-import { runStealthCredits, trashedCardCost } from './runs';
+import { paysOrPrice, runStealthCredits, trashedCardCost } from './runs';
 import { cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';
 import { pricing, withPricing } from './pricing';
@@ -80,7 +80,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
     },
   },
   // Retribution: play only if the Runner is tagged; trash a program or hardware
-  '30065': { side: 'corp', hand: { payoff: (state, card) => net(state, card, (tagUseEffect(state, card).trashRig ?? 0) * trashedCardCost(state)), ready: tagReady } },
+  '30065': { side: 'corp', hand: { payoff: (state, card) => net(state, card, (tagUseEffect(state, card).trashRig ?? 0) * rigCardLost(state, [...state.runner.rig.programs, ...state.runner.rig.hardware])), ready: tagReady } },
   // Bigger Picture: play only if the Runner is tagged; each tag removed is 5 credits from the Runner to the Corp
   '35065': {
     side: 'corp',
@@ -105,7 +105,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
       ready: tagReady,
     },
   },
-  // Trust Operation: play only if the Runner is tagged; a resource trashed (at the rig's trash price, as Retribution's) and the
+  // Trust Operation: play only if the Runner is tagged; a resource trashed (what the rig loses, as Retribution's) and the
   // best card the Corp knows in its Archives installed and rezzed free (its worth as a rezzed card, no rez cost paid)
   '33065': {
     side: 'corp',
@@ -113,7 +113,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
       payoff: (state, card) => {
         const e = tagUseEffect(state, card);
         const archived = Math.max(0, ...archivedInstallables(state).map(c => corpCardValue({ ...c, isRezzed: true, faceUp: true }, state)));
-        const resource = state.runner.rig.resources.length > 0 ? trashedCardCost(state) : 0;
+        const resource = rigCardLost(state, state.runner.rig.resources);
         return net(state, card, (e.trashRig ?? 0) * resource + (e.install ?? 0) * archived);
       },
       ready: tagReady,
@@ -122,13 +122,13 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   // Public Trail: play only if the Runner made a successful run last turn; a tag unless they pay 8
   '30057': {
     side: 'corp',
-    hand: { payoff: (state, card) => net(state, card, Math.min(8, tagsWorth(state, 'corp', state.runner.tags + 1) - tagsWorth(state, 'corp', state.runner.tags))), ready: state => (ranLastTurn(state) ? 1 : 0.7) },
+    hand: { payoff: (state, card) => net(state, card, paysOrPrice(state, 8, tagsWorth(state, 'corp', state.runner.tags + 1) - tagsWorth(state, 'corp', state.runner.tags))), ready: state => (ranLastTurn(state) ? 1 : 0.7) },
   },
   // Measured Response: play only at threat level 4 or more after a successful run; 4 meat damage unless the Runner pays 8
   '35078': {
     side: 'corp',
     hand: {
-      payoff: (state, card) => net(state, card, Math.min(8, damageWorth(state, 4))),
+      payoff: (state, card) => net(state, card, paysOrPrice(state, 8, damageWorth(state, 4))),
       ready: state => Math.min(1, threatLevel(state) / 4) * (ranLastTurn(state) ? 1 : 0.7),
     },
   },
