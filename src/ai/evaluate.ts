@@ -267,11 +267,11 @@ function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left:
 /**
  * What `viewer` can expect of a facedown installed Corp card, worked out from the cards it can't place: its hidden-card
  * pool (hiddenPool.ts; the Runner's: the decklist less everything public and what the engine's marks hold
- * certain; the Corp's: its R&D). It never looks at the card itself. `agenda` is the root kinds' agenda share (read by
- * Spin Doctor's Corp branch; a Runner root card's chance is runs.ts remoteAgendaOdds or the belief), `agendaCost`
- * the typical advancement those agendas need, and `other` the average worth of the assets and upgrades it could be instead.
+ * certain; the Corp's: its R&D). It never looks at the card itself (the chance it is an agenda: hiddenPool.ts
+ * rootAgendaChance). `agendaCost` the typical advancement the pool's agendas need, `agendaPoints` their mean points, and
+ * `other` the average worth of the assets and upgrades it could be instead.
  */
-export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
+export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agendaCost: number; agendaPoints: number; other: number } {
   // Memoised per position, viewer and pricing context (review-2 R5: +18% time per decision unmemoised)
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
