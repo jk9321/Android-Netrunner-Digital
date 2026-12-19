@@ -11,9 +11,7 @@ import {
   rezCostOf,
   virusCountersInPlay,
   iceSubtypes,
-  installedIcebreakers,
 } from '../core';
-import { breakerTypesNow } from './evaluate';
 import { Agent } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
@@ -25,6 +23,7 @@ import { onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { runnerMoney } from './nextTurnMoney';
+import { iceFitsRig, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
 import './corpAI';
 
@@ -115,6 +114,8 @@ export const SIMPLE = {
   lockAfterAdvance: false,
   /** engine: the operation or ability that does the most (not the first that does anything), never below the floor. */
   engineBest: false,
+  /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
+  fitClicks: 0,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
 };
@@ -127,10 +128,6 @@ const isUpgrade = (c: CardInstance) => typeOf(c) === 'upgrade';
 const isCentral = (id: string) => id === 'hq' || id === 'rd' || id === 'archives';
 const remotes = (s: GameState): ServerState[] => Object.values(s.corp.servers).filter(v => v.isRemote);
 
-/** The board the Runner's next turn starts from, for break-in costs: no run, `clicks` clicks. */
-function runnerTurnBoard(s: GameState, clicks = 4): GameState {
-  return { ...s, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...s.runner, clicks } };
-}
 
 /** Credits the Runner needs to get through `ice` as rezzed (BLOCK: it can't). */
 function iceNeed(rb: GameState, ice: CardInstance): number {
@@ -325,24 +322,9 @@ function didSomething(before: GameState, after: GameState): boolean {
   return false;
 }
 
-/** The subtypes the Runner's installed icebreakers break now ('any' for an AI breaker). */
-function rigTypes(s: GameState): Set<string> | 'any' {
-  const out = new Set<string>();
-  for (const c of installedIcebreakers(s)) {
-    const t = breakerTypesNow(s, c);
-    if (t === 'any') return 'any';
-    for (const x of t ?? []) out.add(x);
-  }
-  return out;
-}
-
-/** Whether `ice` fits the rig: no installed breaker breaks it, or getting past it costs more than the Runner's budget. */
+/** Whether `ice` fits the rig (iceFit.ts): budget the Runner's credits + lockMargin, clicks SIMPLE.fitClicks. */
 export function fits(s: GameState, ice: CardInstance): boolean {
-  const rig = rigTypes(s);
-  const covered = rig === 'any' || iceSubtypes(ice).some(t => rig.has(t));
-  if (!covered) return true;
-  const need = iceNeed(runnerTurnBoard(s, 0), ice);
-  return need === BLOCK || need > s.runner.credits + SIMPLE.lockMargin;
+  return iceFitsRig(s, ice, s.runner.credits + SIMPLE.lockMargin, SIMPLE.fitClicks);
 }
 
 /**
