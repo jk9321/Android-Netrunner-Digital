@@ -64,7 +64,9 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // it (each the same game without it), 8100 the shorter (298 moves). Goal-driven Corp gameplan (placement.ts gameplanGoal,
   // the asset line deleted): 8100's game moves once the question is asked; 8100-8117 scanned: 8100, 8103 and 8108 ask it,
   // 8103 alone the same game without it (326 moves)
-  it('seed 8103, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 300_000 }, () => {
+  // R-388 (b) (a tag priced as if given reads the damage clock's step): the two games take 300 to 318 s alone in a
+  // container (282 s on beta before), over the 300 s limit; 420 s, the shared game limit (aiGames.ts)
+  it('seed 8103, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
     const before = play(8103, 'core-fashion-lab', 'core-dashing-mad', true);
     const after = play(8103, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
