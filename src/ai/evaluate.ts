@@ -502,8 +502,13 @@ export function tagDamage(state: GameState, tags: number): number {
   }
   // The tag clock prices `tags` as the tags held; the board clock already reads the ones the Runner has, so only a count
   // above those adds (tagTaken's difference of two counts is then the clock's own step)
-  const held: GameState = { ...state, runner: { ...state.runner, tags: Math.max(state.runner.tags, tags) } };
-  return withPricing({ pricingTagDamage: true }, () => damageClock(held) - damageClock(state));
+  const held = Math.max(state.runner.tags, tags);
+  if (held === state.runner.tags) return 0;
+  // Memoized by board and count held (memo keys carry the pricing frame): a tag's price reads it on every tag subroutine
+  return memo(state, `tagDamage:${held}`, () => {
+    const more: GameState = { ...state, runner: { ...state.runner, tags: held } };
+    return withPricing({ pricingTagDamage: true }, () => damageClock(more) - damageClock(state));
+  });
 }
 
 /** By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a damage-clock tag use. */

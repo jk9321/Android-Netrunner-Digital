@@ -26,7 +26,9 @@ const PART_OF: Record<number, number> = {
  * game under the shipped tables: 337 s alone in a 4-core container, so 600 s keeps a busy CI runner clear of the limit.
  * Agency vs Prick Thyself takes 411 to 419 s under the full-Standard tables (beta CI and alone), against the shared 420 s.
  */
-const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000, Agency: 600_000 };
+// Pork Chops vs Stolen Goods (seed 100 + its index): with a given tag priced with the Orbital damage step (R-388) the Runner
+// no longer steals on turn 7 and the game runs past turn 14 (415 s alone, a turn up to 51 s), where it ended turn 8 in 120 s.
+const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000, Agency: 600_000, 'Pork Chops': 600_000 };
 
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
