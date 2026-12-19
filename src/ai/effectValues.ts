@@ -10,7 +10,7 @@ import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
-import { centralAccess } from './accessRisk';
+import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
@@ -365,7 +365,7 @@ function runnerSeenSteal(state: GameState, server: ServerState, deny: number): n
  * turn's earning but the run's click, nextTurnMoney.ts runnerMoney; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income?: number): number {
+export function stealOdds(state: GameState, serverId: string, run = runRate(serverId), income?: number): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;

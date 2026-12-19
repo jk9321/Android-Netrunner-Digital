@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { breachChance, centralAccess } from './accessRisk';
+import { breachChance, centralAccess, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
@@ -320,7 +320,7 @@ export function agendaWorth(
   const steal = stealChance ?? openNew ?? (
     success === undefined && serverId
       ? oracleSteal(state, serverId) ?? breachChance(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
-      : P(K.stealRun) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
+      : runRate(serverId) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
   // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of

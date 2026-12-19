@@ -3,11 +3,13 @@ import { unseenInHand, unseenKey } from './handValues';
 import { StealPrice, memo, stolenAgendaCost } from './valueModel';
 import { corpRd } from './hiddenPool';
 import { PACE, runSuccess, stealOdds } from './effectValues';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * Owner: the Corp's steal and access risk by server (registry row "steal and access risk by server", F265). Two parts,
  * each server keeping its own rule:
- *  - `breachChance`: how often the Runner gets into a server on one of its turns;
+ *  - `runRate` and `breachChance`: how often the Runner runs a server on one of its turns, and gets in;
  *  - `breachPool`: what one breach of it takes (rules 7.3.2-7.3.5, 7.4): the agendas every breach takes (`fixed`: the
  *    root's, and on Archives every agenda there) and, for HQ and R&D, the pool its accesses draw from (`drawn`).
  * Readers keep their own price for a stolen agenda (valueModel stolenAgendaCost's 'runner' or 'swing', corp/pools.ts
@@ -74,14 +76,27 @@ export function centralAccess(state: GameState, price: StealPrice): { hqNow: num
 }
 
 /**
- * How often the Runner gets into `id` on its next turn, each server by its own rule: Archives holding facedown cards at
- * the measured breach rate a turn (PACE.facedownBreach); HQ and R&D at PACE's runs a turn there (hqShare, rdShare)
- * times the chance a run gets in (runSuccess); a remote with an agenda at the chance it is stolen (effectValues
- * stealOdds: the entry stealRun times the pass odds, an open remote 1).
+ * The Runner's runs on `id` a turn, each server by its own rule: HQ and R&D PACE's runs a turn at their shares
+ * (hqShare, rdShare); Archives holding facedown cards its measured breach rate (PACE.facedownBreach, breaches rather
+ * than runs); a remote holding an agenda the entry stealRun (measured on agenda turns behind ice the Runner can afford;
+ * `id` undefined: a remote not made yet). PACE.remoteShare stays the generic share of runs on any remote (effectValues
+ * runShare, anySuccess). Read alone by what the ice protects (iceValues serverStake, hqRunStake: the stake a run puts
+ * at risk, never times the ice's own success) and by breachChance.
+ */
+export function runRate(id?: string): number {
+  if (id === 'archives') return PACE.facedownBreach;
+  if (id === 'hq') return PACE.runs * PACE.hqShare;
+  if (id === 'rd') return PACE.runs * PACE.rdShare;
+  return P(K.stealRun);
+}
+
+/**
+ * How often the Runner gets into `id` on its next turn: its runs there (runRate) times the chance a run gets in. HQ and
+ * R&D: runSuccess; Archives: the breach rate already counts it; a remote with an agenda: effectValues stealOdds (the
+ * remote's run rate times the pass odds, an open remote 1).
  */
 export function breachChance(state: GameState, id: string): number {
-  if (id === 'archives') return PACE.facedownBreach;
-  if (id === 'hq') return PACE.runs * PACE.hqShare * runSuccess(state, 'hq');
-  if (id === 'rd') return PACE.runs * PACE.rdShare * runSuccess(state, 'rd');
+  if (id === 'archives') return runRate(id);
+  if (id === 'hq' || id === 'rd') return runRate(id) * runSuccess(state, id);
   return stealOdds(state, id);
 }

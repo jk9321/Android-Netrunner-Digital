@@ -8,7 +8,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
-import { breachChance, breachPool, centralAccess } from '../src/ai/accessRisk';
+import { breachChance, breachPool, centralAccess, runRate } from '../src/ai/accessRisk';
+import { P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import { PACE, runSuccess, stealOdds } from '../src/ai/effectValues';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 import '../src/ai';
@@ -63,6 +65,16 @@ describe('breachPool: what one breach takes', () => {
     expect(rd.size).toBe(s.corp.rd.length);
     expect(density).toBeGreaterThanOrEqual(0);
     expect(hqNow).toBeGreaterThan(0);
+  });
+});
+
+describe('runRate: the Runner\'s runs on a server a turn (what the ice protects reads it alone)', () => {
+  it("HQ and R&D at PACE's shares, Archives at its breach rate, a remote with an agenda at the measured stealRun", () => {
+    expect(runRate('hq')).toBe(PACE.runs * PACE.hqShare);
+    expect(runRate('rd')).toBe(PACE.runs * PACE.rdShare);
+    expect(runRate('archives')).toBe(PACE.facedownBreach);
+    expect(runRate('remote1')).toBe(P(K.stealRun));
+    expect(runRate()).toBe(P(K.stealRun));
   });
 });
 
