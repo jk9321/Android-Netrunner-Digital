@@ -11,7 +11,7 @@ import { hiddenFromRunner } from '../../src/core/engine/helpers';
 import { P, asSide } from '../../src/ai/pricing';
 import { K } from '../../src/ai/params';
 import { runSuccess, stealOdds } from '../../src/ai/effectValues';
-import { iceCost, remoteAgendaOdds, trapOdds, isTrap } from '../../src/ai/runs';
+import { corpRezzes, iceCost, remoteAgendaOdds, trapOdds, isTrap } from '../../src/ai/runs';
 import { centralOdds, onePool, rootAgendaOdds } from '../../src/ai/hiddenPool';
 import { CARD_PROFILES, turnsLeft } from '../../src/ai/cardProfiles';
 
@@ -248,9 +248,9 @@ export class Observer {
       const key = `${after.turnNumber}:${this.runIndex}:${run.icePosition}`;
       if (ice && this.approach?.key !== key) {
         this.closeApproach(after);
-        const rich = after.corp.credits >= 3;
+        const rich = asSide('runner', () => corpRezzes(after)); // R-387: the one predicate (runs.ts corpRezzes, its default threshold)
         let cat: string;
-        if (!ice.isRezzed) cat = rich ? 'unrezzed, Corp rich (>=3)' : 'unrezzed, Corp broke';
+        if (!ice.isRezzed) cat = rich ? 'unrezzed, corpRezzes' : 'unrezzed, Corp broke';
         else {
           const cost = this.predict ? asSide('runner', () => safe(() => iceCost(clone(after), ice))) : 0;
           cat = cost <= after.runner.credits ? 'rezzed, affordable' : 'rezzed, not affordable';
@@ -282,7 +282,7 @@ export class Observer {
     if (passed === undefined) passed = true; // a later approach in the same run: it got past this one
     const ice = Object.values(after.corp.servers).flatMap(v => v.ice).find(x => x.instanceId === a.iceId);
     add(this.c.ice, a.cat, passed);
-    if (a.unrezzed) add(this.c.rezOnApproach, a.rich ? 'Corp rich (>=3)' : 'Corp broke', !!ice?.isRezzed);
+    if (a.unrezzed) add(this.c.rezOnApproach, a.rich ? 'corpRezzes' : 'Corp broke', !!ice?.isRezzed);
     if (a.unrezzed && ice?.isRezzed) add(this.c.ice, `${a.rich ? 'rich' : 'broke'}: rezzed on approach, then passed`, passed);
     if (a.unrezzed && !ice?.isRezzed) add(this.c.ice, `${a.rich ? 'rich' : 'broke'}: left unrezzed, then passed`, passed);
   }
