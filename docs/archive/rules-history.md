@@ -324,3 +324,14 @@ Jeff 2026-12-14 21:04-21:05Z: we are at the level-ups, so "park for a later leve
 ## RULE-BAR-BEFORE-BATCH, ladder confirmation (live in `docs/ai/batches.md`)
 
 Jeff 2026-12-14 21:43Z, from Gemini's review of the stage 0 stock-take: a 10-arm ladder read at mean - 2 SE > 0 picks a lucky arm about 1 time in 5 (1 - 0.977^10, independent arms), so the stage 0 practice (DP16 screened on games 0-9, confirmed on games 10-19) becomes standing: the best arm of a ladder is confirmed on fresh deals before it counts.
+
+## Process review 2026-12-19 (live in `CLAUDE.md`, `docs/ai/*.md`)
+
+Jeff 2026-12-19 14:41Z go, after the two-week process review (`/mnt/project-files/netrunner-ai/process-review-1219.md`: wrong layer tuned for two days, suspects relayed unchecked, split valuations, flat one-owner fixes parked, overnight loops stopping at a finding, dropped ideas never re-tested, a teacher trained on flagged hoarding).
+- RULE-TUNING-LADDER: the trace is 5-8 real boards end to end and names the deciding layer (look-ahead leaf and reply before the order); suspects stay leads until a board shows them; a fix inside an existing owner needs no plan to Jeff and loops stop only at a tested fix. Lever (2) pointer moved off stage-c/order.md.
+- RULE-POINT-AT-FILES: nothing unchecked goes to Jeff as a finding.
+- RULE-ONE-OWNER: the other side's quantities are read from that side's owner; known duplicates on a changed path are folded in that branch; a flat fold merges (Jeff 14:24Z).
+- RULE-BAR-BEFORE-BATCH: the brief names its class; a logic or one-owner fix merges unless it loses (replaces the -0.5 cleanup bar). RULE-REPLACE-DONT-STACK: "win rate is reported only, with no gate or stop line" cut (conflicted).
+- RULE-CHANGE-COURSE: re-test conditions name the root fix; a flagged flaw in a teacher gates its run.
+- RULE-ADVERSARIAL: board replay sentence now points at the ladder trace. RULE-REVIEW-CUTOFF: "existing per-card duplicates wait for the code-health cleanup" cut; contained-fix tier kept after its trial (Jeff 14:41Z).
+- RULE-CITE-IDS: Jeff 14:40Z, corrections go to a "corrections to settle" list and become rules only once settled with him (replaces "the day it is made").
