@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { GameState, createCardInstance } from '../src/core';
+import '../src/ai';
+import { bioroidClicks, iceCreditNeed, icePrice } from '../src/ai/runs';
+import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
+
+/**
+ * R-401 commit 1 (structure, play-identical): icePrice and iceCreditNeed read one owner of the ways to break an ice's
+ * subroutines (runs.ts breakWays) and iceCreditNeed and bioroidClicks one count of its run-ending subroutines
+ * (runEndingSubs). The golden price table (tests/runsGolden.test.ts) pins every ice against every breaker on its boards;
+ * these pin the two board kinds it does not hold, recorded on beta before the fold: a bypass board (Physarum Entangler
+ * hosted on the ice, rules 6.5.8a) and a mid-run board (an encounter under way with a subroutine broken, a bioroid broken
+ * by the clicks left, rule 6.9.3).
+ */
+const C = { WHITESPACE: '30074', PHYSARUM: '34082', BRAN: '30039', ANSEL: '30038', NPOT: '35064', CLEAVER: '30006', UNITY: '30026' };
+const round = (n: number) => (Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 'BLOCK');
+const priced = (s: GameState, id: string) => {
+  const ice = Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id)!;
+  const p = icePrice(s, ice);
+  return [round(p.credits), round(p.value), round(iceCreditNeed(s, ice))];
+};
+
+function bypassBoard(physarum: number, credits: number) {
+  const s = newGame(5);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  const ice = installIceForTest(s, C.WHITESPACE, 'hq', true);
+  for (let i = 0; i < physarum; i++) {
+    const c = createCardInstance(s, C.PHYSARUM);
+    c.isRezzed = true;
+    c.hostedOnId = ice;
+    s.runner.rig.programs.push(c);
+  }
+  s.runner.credits = credits;
+  startRunnerTurn(s);
+  return { s, ice };
+}
+
+describe('R-401: one owner of the ways past one ice, its two views unchanged', () => {
+  it('a bypass board: Physarum on Whitespace, with and without the money', () => {
+    const rows = [[1, 5], [1, 1], [0, 5], [2, 5]].map(([n, c]) => {
+      const { s, ice } = bypassBoard(n, c);
+      return priced(s, ice);
+    });
+    expect(rows).toEqual(PINS.bypass);
+  });
+
+  it('a mid-run board: a bioroid in its encounter, broken by the clicks left, one subroutine already broken', () => {
+    const s0 = newGame(5);
+    s0.runner.rig = { ...s0.runner.rig, programs: [], hardware: [], resources: [] };
+    const bran = installIceForTest(s0, C.BRAN, 'hq', true);
+    const npot = installIceForTest(s0, C.NPOT, 'rd', true);
+    const ansel = installIceForTest(s0, C.ANSEL, 'archives', true);
+    installProgramForTest(s0, C.CLEAVER);
+    s0.runner.credits = 6;
+    const s = runIntoFirstIce(s0, 'hq');
+    const iceOf = (id: string) => Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id)!;
+    const out: unknown[] = [priced(s, bran), priced(s, npot), priced(s, ansel), bioroidClicks(s, [iceOf(bran), iceOf(ansel)])];
+    // one subroutine broken already, then the clicks spent
+    out.push(round(iceCreditNeed(s, iceOf(bran), [true, false])));
+    const poor: GameState = { ...s, runner: { ...s.runner, clicks: 1 } };
+    out.push(priced(poor, bran), priced(poor, ansel), bioroidClicks(poor, [iceOf(bran), iceOf(ansel)]));
+    expect(s.activeRun?.server).toBe('hq');
+    expect(out).toEqual(PINS.midRun);
+  });
+});
+
+// Recorded on beta 6b4a1d96 before the fold (each row: icePrice credits, value; iceCreditNeed)
+const PINS = {
+  // Physarum 1 and 5 credits; 1 Physarum and 1 credit; none; 2 Physarum
+  bypass: [[2, 0, 2], ['BLOCK', 'BLOCK', 'BLOCK'], ['BLOCK', 'BLOCK', 'BLOCK'], [2, 0, 2]],
+  // Brân (the encounter), N-Pot, Ansel; bioroidClicks; Brân with one broken; with 1 click left: Brân, Ansel, bioroidClicks
+  midRun: [[0, 3.75, 0], [9, 0, 3], [0, 3.75, 0], 1, 0, [8, 0, 7], ['BLOCK', 'BLOCK', 0], 1],
+};
