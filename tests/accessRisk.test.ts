@@ -1,7 +1,7 @@
 /**
  * The Corp's steal and access risk by server (src/ai/accessRisk.ts, docs/ai-priced-quantities.md AI-RISK-BY-SERVER,
  * tracker F265): how often the Runner gets in (breachChance) and what one breach takes (breachPool), one owner for the
- * readers that each priced it before (corp/pools.ts, threatModel centralAccess, evaluate's Archives rate and HQ exposure).
+ * readers that each priced it before (corp/pools.ts, centralAccess (then in threatModel.ts), evaluate's Archives rate and HQ exposure).
  *
  * Rules (Comprehensive Rules v26.03): 7.3.2 a breach of Archives turns its facedown cards faceup and the Runner accesses
  * every card there; 7.3.4a-7.3.5a an HQ access is a random card of HQ; 7.4.1 a remote's breach accesses its root.

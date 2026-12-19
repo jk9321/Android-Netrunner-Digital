@@ -512,7 +512,7 @@ function deckAgendas(state: GameState): { points: number } {
  * Worth to the Runner of one more random access in `zone`, as `viewer` sees it: the agenda odds
  * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
  * R&D through its marks place by place as rdWorth reads them (rdAgendaOddsKnown; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
- * not yet chosen) on the pool's odds alone. The Corp's view of HQ and of R&D is its own knowledge (threatModel.ts
+ * not yet chosen) on the pool's odds alone. The Corp's view of HQ and of R&D is its own knowledge (accessRisk.ts
  * centralAccess: HQ as it holds it, R&D's agendas over its cards); its 'any' reads its R&D pool's odds.
  */
 export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {
