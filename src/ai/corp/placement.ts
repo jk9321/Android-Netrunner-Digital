@@ -570,12 +570,12 @@ export function planRemote(state: GameState): string | null {
  * The Corp's gameplan step (Jeff's way to play the Corp, 12-19): the plan says what kind of move the click makes and
  * the look-ahead picks only among the moves of that kind (stepMoves).
  *  - centrals: HQ or R&D has no ice that stops a Runner (coverOf) and an ice waits in HQ: ice goes on a bare central.
- *  - build: an agenda waits in HQ or sits in the plan's remote (planRemote) and that remote is not locked
- *    (remoteLocked): ice goes on it (a new remote while there is none, after any bare central) while the Corp keeps the
+ *  - build: the plan's remote (planRemote) is not locked (remoteLocked), with or without an agenda to score yet (Jeff
+ *    builds it before the agendas come): ice goes on it (a new remote while there is none, after any bare central) while the Corp keeps the
  *    rez money of the ice already there plus 3 (stepMoves), no agenda is installed.
  *  - score: the plan's remote is locked: an agenda goes into it, then it is advanced and scored.
- * None: no agenda to score and no bare central, or three or more agendas wait in HQ (flooded: the agendas are played
- * as a contest, candidates.ts agendaMove).
+ * None: the remote is locked with no agenda to score and no bare central, or three or more agendas wait in HQ
+ * (flooded: the agendas are played as a contest, candidates.ts agendaMove).
  */
 export function planStep(state: GameState): PlanStep {
   if (!isCorpMain(state)) return null;
@@ -584,10 +584,9 @@ export function planStep(state: GameState): PlanStep {
   const held = state.corp.hq.filter(isAgenda).length;
   const target = planRemote(state);
   const placed = !!target && state.corp.servers[target].root.some(isAgenda);
-  if ((held || placed) && held < 3) {
-    if (target && remoteLocked(state, target)) return { kind: 'score', target };
-    return { kind: 'build', target, bare };
-  }
+  const locked = !!target && remoteLocked(state, target);
+  if ((held || placed) && held < 3 && locked) return { kind: 'score', target: target! };
+  if (held < 3 && !locked) return { kind: 'build', target, bare };
   return bare.length ? { kind: 'centrals', bare } : null;
 }
 
