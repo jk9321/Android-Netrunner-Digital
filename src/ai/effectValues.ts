@@ -412,12 +412,8 @@ export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odd
 }
 
 /** Net or meat damage an agenda does to the Runner when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval). */
-export function stealDamage(code: string, state?: GameState): number {
-  // An agenda whose damage the pattern below does not read states it in its entry (CardAI stealDamage: Sting!)
-  const own = CARDS[code]?.stealDamage;
-  if (own && state) return own(state);
-  const m = (getCardDefinition(code).stripped_text ?? '').match(/when this agenda is (?:scored or )?stolen, do (\d+) (?:net|meat) damage/i);
-  return m ? Number(m[1]) : 0;
+export function stealDamage(code: string, state: GameState): number {
+  return CARDS[code]?.stealDamage?.(state) ?? 0;
 }
 
 /** Where a card is accessed (rules 7.3.4, 7.4): `remote` an unrezzed root card, `rezzed` a rezzed one, or the zone. */
@@ -607,12 +603,9 @@ export function drawBackClicks(state: GameState, runClick = false): number {
   return Math.max(0, state.runner.clicks - (runClick && !state.activeRun ? 1 : 0));
 }
 
-/** Damage a Corp card can deal in one go, from its text ("plus 1 ... for each" counts 2 more). */
+/** Damage a Corp card can deal in one go (its entry's damageAtOnce fact). */
 function cardDamage(code: string): number {
-  const text = getCardDefinition(code).stripped_text ?? '';
-  let most = 0;
-  for (const m of text.matchAll(/[Dd]o (\d+) (?:net|meat|core) damage( plus 1 (?:net |meat )?damage for each)?/g)) most = Math.max(most, Number(m[1]) + (m[2] ? 2 : 0));
-  return most;
+  return CARDS[code]?.damageAtOnce ?? 0;
 }
 
 /**
@@ -1176,7 +1169,7 @@ export function turnStartPlacerWorth(state: GameState, card: CardInstance): numb
  */
 export function runTimed(card: CardInstance): boolean {
   if (firesOnIceApproach(card)) return false;
-  return /Whenever (?:the Runner (?:approaches|passes|encounters|steals|accesses|breaches)|a run on this server)|When the Runner (?:approaches|breaches|accesses)/i.test(cardDef(card).stripped_text ?? '');
+  return !!CARDS[card.cardCode]?.runTimed;
 }
 
 /**

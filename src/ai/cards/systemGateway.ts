@@ -128,9 +128,9 @@ const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: 
 
 export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Loup
-  '30001': { synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } } },
+  '30001': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } } },
   // Wildcat Strike
-  '30002': { synergy: { gives: { econ: 1, draw: 1 } } },
+  '30002': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1, draw: 1 } } },
   // Carnivore
   '30003': {
     synergy: { gives: { trash: 2, discard: 1 }, wants: { draw: 1 } },
@@ -140,6 +140,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Botulus
   '30004': {
+    installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
     // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
@@ -158,6 +159,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30006': { synergy: { gives: { breakers: 1 } } },
   // Fermenter
   '30007': {
+    installLoads: { n: 1, counter: 'virus' },
+    mulliganKeep: true,
     clickMoney: { clicks: 1, credits: 0, perVirus: { credits: 2, turnStart: 1 }, once: true }, // [click], trash: 2 per virus counter; +1 counter as the turn begins,
     synergy: { gives: { virus: 1, econ: 1 } },
     value: { rig: 1 },
@@ -204,6 +207,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Zahya
   '30010': {
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 }, wants: { hq: 1.5, rd: 1.5 } },
     // The gain is the prompt chain's (prompts.ts scoredAnswer)
   },
@@ -244,6 +249,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30016': { synergy: { gives: { breakers: 1 }, wants: { runs: 0.5 }, when: ['successfulRun'] } },
   // Tranquilizer
   '30017': {
+    installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1 } },
     // "When your turn begins, place 1 virus counter ... Then, if there are 3 or more hosted virus counters, derez host ice"
     // Corp-only (the walk): the Runner's price holds no copy of the derez (A-log L3, a B5 item)
@@ -258,6 +264,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Red Team
   '30018': {
+    installLoads: { n: 12, counter: 'credit' },
+    mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, hq: 0.5, rd: 0.5, archives: 0.5 } },
     value: { rig: 1 },
     // All its worth is the 12 credits on it (counterValues.ts)
@@ -279,9 +287,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     promptAnswer: ({ state, side, prompt, memory }) => (side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
   },
   // Creative Commission
-  '30020': { synergy: { gives: { econ: 1 } } },
+  '30020': { printedGain: 5, mulliganKeep: true, synergy: { gives: { econ: 1 } } },
   // VRcation
-  '30021': { synergy: { gives: { draw: 1.5 } } },
+  '30021': { takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
   // DZMZ Optimizer
   '30022': {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
@@ -294,6 +302,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Pantograph
   '30023': {
+    mulliganKeep: true,
     synergy: { gives: { install: 0.5, econ: 0.5 }, wants: { runs: 0.5 }, when: ['onScore'] },
     value: { rig: 2.5 },
     // +1 MU; 1 credit and a free install (when there is one to make, about half the time) each time an agenda is scored or stolen
@@ -301,6 +310,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Conduit
   '30024': {
+    takesFromRd: true,
     synergy: { gives: { rd: 2, runs: 1, virus: 1 }, wants: { rd: 1 }, when: ['successfulRun'] },
     value: { rig: 4 },
     runner: state => {
@@ -327,12 +337,15 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30026': { synergy: { gives: { breakers: 1 }, wants: { breakers: 1 } } },
   // Telework Contract
   '30027': {
+    installLoads: { n: 9, counter: 'credit' },
+    mulliganKeep: true,
     clickMoney: { clicks: 1, credits: 3, hosted: 'cap', once: true }, // once per turn, [click]: take 3 of the 9 loaded,
     synergy: { gives: { econ: 1.5 } },
     profile: { load: 9, pay: 3, every: 'click', perTurn: 1 }, // Once per turn; priced by its payouts (runnerCardValue)
   },
   // Jailbreak
   '30028': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, hq: 1, rd: 1, draw: 0.5 } },
     // Jailbreak: "If successful, draw 1 card and ... access 1 additional card" (the draw a success rider: walkWorth.ts successRiders)
     run: (): RunOptions => {
@@ -348,7 +361,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     },
   },
   // Sure Gamble
-  '30030': { synergy: { gives: { econ: 1.5 } } },
+  '30030': { printedGain: 9, mulliganKeep: true, synergy: { gives: { econ: 1.5 } } },
   // T400 Memory Diamond
   '30031': {
     synergy: { wants: { draw: 1 } },
@@ -358,7 +371,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Mayfly
   // "When this run ends, trash this program." (runs.ts breakPlans prices the trash)
-  '30032': { synergy: { gives: { breakers: 0.5 } }, runFacts: { breaker: { trashedWhenRunEnds: true } } },
+  '30032': { oneUse: true, synergy: { gives: { breakers: 0.5 } }, runFacts: { breaker: { trashedWhenRunEnds: true } } },
   // Smartware Distributor
   '30033': {
     turnIncome: { credits: 1, hosted: true }, // when your turn begins, take 1 from it,
@@ -371,17 +384,19 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Verbal Plasticity
   '30034': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { draw: 1 } },
     value: { rig: 3.5, draws: 1 },
     // One more card the first time each turn it clicks to draw
     runner: state => perTurn(state, PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // HB: Precision Design
-  '30035': { synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
+  '30035': { usableFrom: ['Archives'], synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
   // Luminal Transubstantiation
   '30036': { synergy: { gives: { advance: 0.5 }, when: ['onScore'] } },
   // Nico Campaign
   '30037': {
+    takesFromRd: true,
     turnIncome: { credits: 3, hosted: true }, // When your turn begins, take 3 credits from this asset
     synergy: { gives: { econ: 2 } },
     value: { keep: 5, econ: 3.5, draws: 1 },
@@ -390,16 +405,17 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Ansel 1.0
-  '30038': { synergy: { gives: { bioroid: 1, ice: 1 } } },
+  '30038': { usableFrom: ['HQ'], synergy: { gives: { bioroid: 1, ice: 1 } } },
   // Brân 1.0
-  '30039': { synergy: { gives: { bioroid: 1, ice: 1 } } },
+  '30039': { usableFrom: ['HQ'], synergy: { gives: { bioroid: 1, ice: 1 } } },
   // Seamless Launch
   // Seamless Launch: 2 on a card not installed this turn (the engine's target list keeps that limit)
   '30040': { placesOn: 'any', synergy: { gives: { advance: 2 }, when: ['notInstalledThisTurn'] }, placesCounters: () => 2 },
   // Sprint
-  '30041': { synergy: { gives: { draw: 1.5 } } },
+  '30041': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
   // Manegarm Skunkworks
   '30042': {
+    runTimed: true,
     synergy: { gives: { denial: 1, ice: 0.5 } },
     value: { keep: 4, upgrade: [2.5, 2] },
     // Each run here costs the Runner 2 clicks or 5 credits: on the runs its server draws (slot.share), else a remote's
@@ -418,9 +434,11 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Jinteki: Restoring Humanity
   '30043': { synergy: { gives: { econ: 0.5 }, wants: { discard: 1.5 } } },
   // Longevity Serum
-  '30044': { synergy: { gives: { discard: 1 }, when: ['onScore'] } },
+  '30044': { usableFrom: ['HQ', 'Archives'], takesFromRd: true, synergy: { gives: { discard: 1 }, when: ['onScore'] } },
   // Urtica Cipher
   '30045': {
+    runTimed: true,
+    damageAtOnce: 4,
     // Its damage lands on access, in the Runner's runs only (rules 7.1.3, 7.2.1)
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 }, wants: { advance: 1 } },
@@ -431,11 +449,11 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     placedCounter: (state, card, bluff) => bluff + 0.5 * (damageWorth(state, 3 + card.advancementCounters) - damageWorth(state, 2 + card.advancementCounters)),
   },
   // Diviner
-  '30046': { synergy: { gives: { ice: 1, damage: 0.5 } } },
+  '30046': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 0.5 } } },
   // Karunā
-  '30047': { synergy: { gives: { ice: 1, damage: 1 } } },
+  '30047': { damageAtOnce: 2, synergy: { gives: { ice: 1, damage: 1 } } },
   // Hansei Review
-  '30048': { synergy: { gives: { econ: 2, discard: 1 } } },
+  '30048': { printedGain: 10, synergy: { gives: { econ: 2, discard: 1 } } },
   // Neurospike
   '30049': {
     synergy: { gives: { damage: 1.5 }, wants: { advance: 0.5 }, when: ['scoredThisTurn'] },
@@ -445,6 +463,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Anoetic Void
   '30050': {
+    runTimed: true,
+    usableFrom: ['HQ'],
     synergy: { gives: { discard: 1, ice: 0.5 } },
     value: { keep: 3, upgrade: [1.5, 0.8] },
     // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda. R-268: its use is optional and it
@@ -466,6 +486,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // NBN: Reality Plus
   '30051': {
+    takesFromRd: true,
     synergy: { wants: { tags: 2 }, when: ['ifTagged'] },
     // F119: "The first time each turn the Runner takes a tag, gain 2 credits or draw 2 cards." (a tag being given, used by
     // none; the credits mode stated)
@@ -475,6 +496,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30052': { synergy: { gives: { tags: 1 }, when: ['onScore'] } },
   // Spin Doctor
   '30053': {
+    usableFrom: ['Archives'],
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { keep: 2, econ: 1.5, draws: 2 },
     // "Remove this asset from the game: Shuffle up to 2 cards from Archives into R&D": a paid ability, so usable in the
@@ -520,6 +543,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30055': { synergy: { gives: { ice: 1, tags: 1 } }, rezEffect: true, holdFacts: { rezDuringRun: { tags: 1 } } },
   // Predictive Planogram
   '30056': {
+    takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: {
       // F119: "Resolve 1 of the following. If the Runner is tagged, you may resolve both instead. Gain 3 credits. / Draw 3 cards."
@@ -534,6 +558,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30057': { synergy: { gives: { tags: 1, denial: 0.5 }, when: ['successfulRun'] } },
   // AMAZE Amusements
   '30058': {
+    runTimed: true,
     synergy: { gives: { tags: 1 } },
     value: { keep: 2, upgrade: [1.5, 0] },
     // 2 tags whenever the Runner steals from this server
@@ -548,6 +573,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30060': { synergy: { gives: { denial: 0.5 }, when: ['onScore'] } },
   // Clearinghouse
   '30061': {
+    damageAtOnce: 1,
     synergy: { gives: { damage: 1 }, wants: { advance: 1 } },
     advancePayload: true,
     // "When your turn begins, you may trash this asset to do 1 meat damage for each hosted advancement counter" (5.6.1d)
@@ -568,7 +594,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Pharos
   '30063': { synergy: { gives: { ice: 1, tags: 0.5 }, wants: { advance: 0.5 } } },
   // Government Subsidy
-  '30064': { synergy: { gives: { econ: 2 } } },
+  '30064': { printedGain: 15, synergy: { gives: { econ: 2 } } },
   // Retribution
   '30065': {
     synergy: { wants: { tags: 1.5 }, when: ['ifTagged'] },
@@ -577,6 +603,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Malapert Data Vault
   '30066': {
+    takesFromRd: true,
     synergy: { gives: { draw: 0.5 }, when: ['onScore'] },
     value: { keep: 2, upgrade: [1.5, 0] },
     // Fetch a card of choice from R&D on each score here
@@ -589,6 +616,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30067': { synergy: { gives: { econ: 1 }, when: ['onScore'] }, scoreCredits: 7 },
   // Orbital Superiority
   '30068': {
+    damageAtOnce: 4,
     // 4 meat only if the Runner is tagged (F119: read from its tag use)
     corpTurnDamage: state => (state.runner.tags >= ORBITAL_USE.needs ? (ORBITAL_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     synergy: { gives: { tags: 1, damage: 1 }, wants: { tags: 1 }, when: ['ifTagged', 'onScore'] },
@@ -597,7 +625,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Send a Message
   '30069': { synergy: { gives: { ice: 0.5 }, when: ['onScore'] } },
   // Superconducting Hub
-  '30070': { synergy: { gives: { draw: 1 }, when: ['onScore'] } },
+  '30070': { takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] } },
   // Regolith Mining License
   '30071': {
     synergy: { gives: { econ: 2 } },
@@ -608,11 +636,11 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Palisade
   '30072': { synergy: { gives: { ice: 1 } } },
   // Tithe
-  '30073': { synergy: { gives: { ice: 1, damage: 0.5, econ: 0.5 } } },
+  '30073': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 0.5, econ: 0.5 } } },
   // Whitespace
   '30074': { synergy: { gives: { ice: 1, denial: 1.5 } } },
   // Hedge Fund
-  '30075': { synergy: { gives: { econ: 1.5 } } },
+  '30075': { printedGain: 9, synergy: { gives: { econ: 1.5 } } },
   // The Catalyst
   '30076': { synergy: {} },
   // The Syndicate

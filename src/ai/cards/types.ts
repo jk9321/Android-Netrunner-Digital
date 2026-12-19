@@ -511,9 +511,29 @@ export interface CardAI {
    * boosts, a stealth part: both cards are Stealth). The engine owns the membership: tests/r284ProgramCredits.test.ts sweeps
    * every Runner script's paysFor on a live run against this flag. */
   programRunCredits?: true;
-  /** Agenda whose own "when stolen" damage the text pattern of effectValues.ts stealDamage does not read (Sting!: X net
-   * damage, X from the score areas): the net damage a steal does now. */
+  /** Agenda that does damage when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval;
+   * Sting!: X net damage, X from the score areas): the net or meat damage a steal does now (effectValues.ts stealDamage). */
   stealDamage?: (state: GameState) => number;
+  /** Program trashed when the run it is used in ends (Mayfly: "When this run ends, trash this program"; evaluate.ts isOneUse). */
+  oneUse?: true;
+  /** Corp card that fires during a run ("Whenever the Runner approaches/passes/encounters/steals/accesses/breaches", "a run
+   * on this server", "When the Runner approaches/breaches/accesses"): rezzed in the run's window (effectValues.ts runTimed). */
+  runTimed?: true;
+  /** Credits the card's text gains outright ("Gain N credits" at the start of a sentence: Hedge Fund 9, Sure Gamble 9): a
+   * money card's gross gain (valueModel.ts moneyGain, handValues.ts playedWorth). */
+  printedGain?: number;
+  /** Counters the card puts on itself when installed ("When you install this resource, load 12 credits onto it": Red Team;
+   * Devadatta's 2 power counters): handValues.ts loadedWorth. */
+  installLoads?: { n: number; counter: 'credit' | 'virus' | 'power' };
+  /** The most net, meat or core damage the card does in one go ("plus 1 damage for each" counts 2 more): effectValues.ts
+   * cardDamage. */
+  damageAtOnce?: number;
+  /** Zones the card has an ability usable from ("from HQ", "from Archives": Petty Cash): winNow.ts usableSources. */
+  usableFrom?: ('HQ' | 'Archives')[];
+  /** Card whose text draws or reaches into R&D: the no-self-deck guard simulates it (prompts.ts takesFromRd, corp/legal.ts). */
+  takesFromRd?: true;
+  /** Runner card a mulligan keeps as early econ ("gain N", "load N"): prompts.ts mulligan. */
+  mulliganKeep?: true;
   /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
    * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
   noScoreInstallTurn?: true;
