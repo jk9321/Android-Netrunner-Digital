@@ -141,6 +141,8 @@ type Cf = { start: GameState; end: GameState; sid: string; fresh: Set<string>; a
 function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { corp: Agent; runner: Agent }) {
   let ran = false;
   let past = false;
+  let firstRun = false;
+  let exposed = false;
   let gr: GameRunner;
   try {
     gr = new GameRunner(start, agents, true);
@@ -148,6 +150,8 @@ function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { cor
     for (let i = 0; i < 4000 && !gr.state.winner; i++) {
       if (!gr.step()) break;
       const st = gr.state;
+      if (!firstRun && st.activeRun) firstRun = true;
+      if (!firstRun && !exposed) exposed = Object.values(st.corp.servers).some(v => v.root.some(c => fresh.has(c.instanceId) && (c.isRezzed || c.faceUp)));
       if (st.activeRun?.server === sid) {
         ran = true;
         if (st.activeRun.phase === 'approach_server' || st.activeRun.phase === 'access') past = true;
@@ -159,7 +163,7 @@ function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { cor
     return null;
   }
   const stolen = gr.state.runner.scoreArea.some(c => fresh.has(c.instanceId));
-  return { ran, past: past || stolen, stolen };
+  return { ran, past: past || stolen, stolen, exposed };
 }
 function masked(start: GameState, fresh: Set<string>): GameState | null {
   const other = [...start.corp.hq, ...start.corp.rd].find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
@@ -263,7 +267,7 @@ for (const [seed, corpName, runnerName] of deals) {
       const reply = () => ({ corp: new HeuristicCorpAI({ planner: false }) as Agent, runner: new HeuristicRunnerAI({ planner: false }) as Agent });
       const b = turnOn(cf.start, cf.sid, cf.fresh, reply());
       const m = masked(cf.start, cf.fresh);
-      const c = m ? turnOn(m, cf.sid, new Set(), reply()) : null;
+      const c = m ? turnOn(m, cf.sid, cf.fresh, reply()) : null;
       const d = turnOn(cf.end, cf.sid, cf.fresh, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
       console.log(JSON.stringify({ kind: 'cf', seed, turn: state.turnNumber, ice: cf.ice, rezzed: cf.rezzed, cover: cf.cover, runnerCredits: state.runner.credits, a: cf.a, b, c, d }));
     }
