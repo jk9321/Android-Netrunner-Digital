@@ -1905,7 +1905,17 @@ export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
 function liveThreat(state: GameState, p: HiddenPool): boolean {
   const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
   if (!needs.length) return false;
-  const { clicks, credits } = corpNextTurn(state);
+  return advanceReach(state, p, corpNextTurn(state)) >= Math.min(...needs);
+}
+
+/**
+ * The most advancement counters a Corp turn of `clicks` and `credits` can put on one card already installed: its
+ * advances (advancesFrom, 5.2.6a, f), or one click spent on an operation in the Runner's unseen pool that places
+ * counters (Seamless Launch: 2, its printed cost paid first) and the rest on advances. The operation's own play
+ * conditions are not read, so it errs toward a threat. Read by liveThreat and the damage clock's scorable test
+ * (effectValues.ts agendaScorable).
+ */
+export function advanceReach(state: GameState, p: HiddenPool, { clicks, credits }: { clicks: number; credits: number }): number {
   let reach = advancesFrom(clicks, credits);
   for (const code of p.codes) {
     const def = getCardDefinition(code);
@@ -1913,7 +1923,7 @@ function liveThreat(state: GameState, p: HiddenPool): boolean {
     const rest = places > 1 && clicks > 0 ? advancesFrom(clicks - 1, credits - (def.cost ?? 0)) : -1;
     if (rest >= 0) reach = Math.max(reach, rest + places);
   }
-  return reach >= Math.min(...needs);
+  return reach;
 }
 
 /**
