@@ -13,6 +13,8 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { BOARDS, board, breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
 import { CARDS } from '../src/ai/cards';
+// The whole AI loads (corpPorts): the gain rows price the Corp's credits at creditsLessCost, whose Corp view reads the keep
+import '../src/ai';
 
 const labels = [...new Set(ALL_CARDS.flatMap(card => (getCardScript(card.code)?.ice?.subroutines ?? []).map(sub => sub.label)))];
 const inContext = <T>(s: Parameters<typeof inDecision>[0], f: () => T): T =>

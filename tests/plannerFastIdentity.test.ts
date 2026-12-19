@@ -5,6 +5,7 @@ import { activeCards } from '../src/core/engine/triggers';
 import { BLOCK, creditCost, knownSubroutineCost, tagCost, trashedCardCost } from '../src/ai/runs';
 import { coreDamageWorth, damageWorth } from '../src/ai/effectValues';
 import { clickRate } from '../src/ai/valueModel';
+import { withPricing } from '../src/ai/pricing';
 import { deckGameSetup } from '../src/data/decks';
 import { pairing, pickAction } from '../scripts/engine-fuzz-check';
 import { fingerprint } from '../src/ai/valueModel';
@@ -235,6 +236,17 @@ const NEWER_LABELS = new Set([
   'Give the Runner 2 tags.',
 ]);
 
+// R-390 S12: the rows priced at creditsLessCost and cardRate outside the hold count and the tag clock
+const OWNER_LABELS = new Set([
+  'Gain 1 credit.',
+  'Gain 2 [credit].',
+  'Gain 1 [credit] for each tag the Runner has.',
+  'Gain 1 [credit]. You may draw 1 card.',
+  'You may draw 1 card.',
+  'Draw 1 card. You may add 1 card from HQ to the top of R&D.',
+  'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.',
+]);
+
 describe('planner speed 3+4: same values as the code replaced', () => {
   const states = randomStates(12, 220);
   const labels = [...new Set(ALL_CARDS.flatMap(card => {
@@ -255,8 +267,11 @@ describe('planner speed 3+4: same values as the code replaced', () => {
     let checked = 0;
     for (const s of states.filter((_, i) => i % 40 === 0).flatMap(variants)) {
       for (const label of labels) {
-        const now = knownSubroutineCost(s, label);
-        const before = oldKnownSubroutineCost(s, label);
+        // R-390 S12: the gain and draw rows read their owners outside the hold count; inside it (and the tag clock) they
+        // are the flats the code replaced read, so they are compared there
+        const frame = <T>(f: () => T): T => (OWNER_LABELS.has(label) ? withPricing({ countingHold: true }, f) : f());
+        const now = frame(() => knownSubroutineCost(s, label));
+        const before = frame(() => oldKnownSubroutineCost(s, label));
         if (!same(now, before)) expect({ label, now }).toEqual({ label, now: before });
         checked++;
       }

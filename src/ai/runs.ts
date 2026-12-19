@@ -15,7 +15,7 @@ import { knownIncome, nextClicks } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
-import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
 import { actingSide } from './synergy';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, countersOneUsePlaces, runnerTurnStartCountersOf, stolenPointsOf } from './cards';
@@ -275,7 +275,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   gainGives: {
     for: ['Gain 2 [credit]. The Runner gains 1 [credit].'],
     fits: f => plain(f, 'corpGainsCredits', 'runnerGainsCredits') && numeric(nOf(f, 'corpGainsCredits')),
-    price: (state, sel) => Math.max(0, P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number) - gainWorth(state, first(sel.facts, 'runnerGainsCredits').n)),
+    price: (state, sel) => Math.max(0, corpGainPrice(state, nOf(sel.facts, 'corpGainsCredits') as number, P(K.subGainN)) - gainWorth(state, first(sel.facts, 'runnerGainsCredits').n)),
     blocks: never,
   },
   // Loot Box: a card from the Runner's stack to its grip, the Corp gaining its cost, the ice trashed: about even, priced 0
@@ -356,7 +356,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     blocks: never,
   },
   // Anvil: the Corp's credit (gain1's 0.3) and the Runner's
-  gainLoses: { for: ['Gain 1 [credit]. The Runner loses 1 [credit].'], fits: f => plain(f, 'corpGainsCredits', 'runnerLosesCredits') && numeric(nOf(f, 'corpGainsCredits')) && !first(f, 'runnerLosesCredits').per, price: (state, sel) => P(K.subGainLoses) * (nOf(sel.facts, 'corpGainsCredits') as number) + creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
+  gainLoses: { for: ['Gain 1 [credit]. The Runner loses 1 [credit].'], fits: f => plain(f, 'corpGainsCredits', 'runnerLosesCredits') && numeric(nOf(f, 'corpGainsCredits')) && !first(f, 'runnerLosesCredits').per, price: (state, sel) => corpGainPrice(state, nOf(sel.facts, 'corpGainsCredits') as number, P(K.subGainLoses)) + creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
   // Pulse: a click on the Runner's own turn while it has one (another turn's run is priced as if it has one), else the end
   endRunUnlessClick: { for: ['End the run unless the Runner spends [click].'], fits: f => f.unless?.clicks !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => (clickShort(state, sel) ? BLOCK : clickRate() * sel.facts.unless!.clicks!), blocks: (state, sel) => clickShort(state, sel) },
   // Anvil: the Runner's choice, its cheapest card (trashedCardCost's measure), nothing with an empty rig
@@ -381,7 +381,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     price: (state, sel) => damageOf(state, nOf(sel.facts, 'damage') as number),
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
-  gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => P(K.subGainPerTag) * state.runner.tags, blocks: never }, // Capacitor: Corp credits
+  gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => corpGainPrice(state, state.runner.tags, P(K.subGainPerTag)), blocks: never }, // Capacitor: Corp credits
   tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.', 'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: (state, sel) => tagCost(state, nOf(sel.facts, 'tags') as number), blocks: never },
   tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
   trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
@@ -389,7 +389,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   trashCardGain: {
     for: ['Trash 1 installed Runner card. Gain 3 [credit].'],
     fits: f => plain(f, 'trashInstalled', 'corpGainsCredits') && first(f, 'trashInstalled').what === 'card' && numeric(nOf(f, 'corpGainsCredits')) && !first(f, 'corpGainsCredits').per,
-    price: (state, sel) => trashedCardCost(state) + P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number),
+    price: (state, sel) => trashedCardCost(state) + corpGainPrice(state, nOf(sel.facts, 'corpGainsCredits') as number, P(K.subGainN)),
     blocks: never,
   },
   // Engram Flush: the grip revealed, and the Corp may trash 1 revealed card of the type it chose as the ice was encountered:
@@ -399,18 +399,18 @@ const SUB_ROWS: Record<string, SubRow> = {
   gainAdvance: {
     for: ['Gain 1 [credit]. Place 1 advancement counter on an installed card.'],
     fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && first(f, 'corpSide').text === 'place 1 advancement counter on an installed card',
-    price: () => P(K.subGain1) + install(),
+    price: state => corpGainPrice(state, 1, P(K.subGain1)) + install(),
     blocks: never,
   },
   // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone (tracker R-135)
-  gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1 && !first(f, 'corpGainsCredits').per, price: () => P(K.subGain1), blocks: never },
-  gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: () => P(K.subGain1Draw), blocks: never },
-  gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1 && !first(f, 'corpGainsCredits').per, price: (_state, sel) => P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number), blocks: never }, // Valentão: Corp credits
+  gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1 && !first(f, 'corpGainsCredits').per, price: state => corpGainPrice(state, 1, P(K.subGain1)), blocks: never },
+  gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: state => (subFlat() ? P(K.subGain1Draw) : corpGainPrice(state, 1, P(K.subGain1)) + corpDrawPrice(state, 1, P(K.subDraw))), blocks: never },
+  gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1 && !first(f, 'corpGainsCredits').per, price: (state, sel) => corpGainPrice(state, nOf(sel.facts, 'corpGainsCredits') as number, P(K.subGainN)), blocks: never }, // Valentão: Corp credits
   // Wave: n for each rezzed harmonic ice, its host at least (it is rezzed when the subroutine resolves), at gainN's rate
   gainPerHarmonic: {
     for: ['Gain 1 [credit] for each rezzed piece of harmonic ice.'],
     fits: f => plain(f, 'corpGainsCredits') && first(f, 'corpGainsCredits').per === 'rezzedHarmonic',
-    price: (state, sel) => P(K.subGainN) * (nOf(sel.facts, 'corpGainsCredits') as number) * Math.max(1, rezzedOfSubtype(state, 'harmonic')),
+    price: (state, sel) => corpGainPrice(state, (nOf(sel.facts, 'corpGainsCredits') as number) * Math.max(1, rezzedOfSubtype(state, 'harmonic')), P(K.subGainN)),
     blocks: never,
   },
   // Envelopment: the ice trashes itself; the Runner loses nothing
@@ -424,8 +424,8 @@ const SUB_ROWS: Record<string, SubRow> = {
     price: (state, sel) => sel.facts.does.reduce((n, e) => n + (state.runner.rig[TRASH_ZONE[(e as Effect<'trashInstalled'>).what]!].length > 0 ? trashedCardCost(state) : install()), 0),
     blocks: never,
   },
-  draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: () => 0.8, blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two of draw's cards, rough (new-set rule)
-  draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may add 1 card from Archives to HQ.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: () => P(K.subDraw), blocks: never }, // Empiricist: helps the Corp a little
+  draw2: { for: ['You may draw 1 or 2 cards.', 'You may draw 2 cards.'], fits: f => corpSide(f, DRAWS_2), price: state => corpDrawPrice(state, 2, 0.8), blocks: never }, // Vampyronassa, Unsmiling Tsarevna: two cards drawn (the flat 0.8 inside the hold count and the tag clock)
+  draw: { for: ['Draw 1 card. You may add 1 card from HQ to the top of R&D.', 'You may draw 1 card.', 'You may add 1 card from Archives to HQ.', 'You may draw 1 card. You may install 1 piece of ice from HQ protecting another server, ignoring all costs.'], fits: f => corpSide(f, DRAWS), price: state => corpDrawPrice(state, 1, P(K.subDraw)), blocks: never }, // Empiricist: a Corp card drawn
   install: { for: ['You may install 1 card from HQ or Archives.', 'You may install 1 card from Archives or HQ, ignoring all costs.', 'You may install 1 piece of ice from HQ or Archives directly inward from this ice, ignoring all costs.', 'You may install 1 card from HQ.', 'You may install 1 piece of ice from Archives, ignoring all costs.', 'You may rez 1 installed piece of ice, paying 2 credits less.', 'You may place 1 advancement counter on an installed card you can advance.'], fits: f => corpSide(f, INSTALLS), price: () => install(), blocks: never },
 };
 /** Rezzed Corp ice with this printed subtype on the board (a keyword, as hold.ts reads an anyIce grant's: not iceSubtypes' three). */
@@ -710,6 +710,24 @@ function creditClock(state: GameState, from: number, to: number, grip: number): 
 
 /** Worth to the Runner of gaining `credits`: creditCost on the board after the gain (the slide and the clock read upward). */
 const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
+
+/**
+ * Inside the Corp's hold count (its keep reads these rows through the walk's ice prices) and the tag clock, a subroutine's
+ * Corp gain or draw is its flat entry: the credit owner's need is the Corp's keep there, which would ask the count again
+ * (the shape of tagLoss's trash cost, evaluate.ts, F110 part C).
+ */
+const subFlat = (): boolean => pricing().countingHold || pricing().pricingTagLoss;
+/**
+ * What `n` credits a subroutine gives the Corp cost the Runner: the Corp's credit owner (V1, creditsLessCost read upward, as
+ * the walk's end board prices the Corp's money moved, walkWorth.ts) in the pricing frame's view; `rate` a credit inside
+ * the hold count and the tag clock (subFlat).
+ */
+function corpGainPrice(state: GameState, n: number, rate: number): number {
+  if (n <= 0) return 0;
+  return subFlat() ? rate * n : -creditsLessCost(state, 'corp', actingSide() ?? 'runner', -n);
+}
+/** `n` cards a subroutine lets the Corp draw: the card owner (V4, cardRate, drawn now); `flat` inside the hold count and the tag clock (subFlat). */
+const corpDrawPrice = (state: GameState, n: number, flat: number): number => (subFlat() ? flat : n * cardRate(state, 'corp', 'now'));
 
 /** traceMatch (walk/traversal.ts) on this board: the Corp's credits and the Runner's link now. */
 export const traceNeed = (state: GameState, base: number): number => traceMatch(base, availableCredits(state, 'corp'), linkValue(state));

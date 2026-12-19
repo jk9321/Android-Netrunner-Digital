@@ -26,6 +26,8 @@ import * as R from '../../../src/ai/runs';
 import { asSide, plan, withPricing } from '../../../src/ai/pricing';
 import { inDecision } from '../../../src/ai/handValues';
 import { newGame } from '../../../tests/helpers';
+// The whole AI loads (corpPorts): the gain rows price the Corp's credits at creditsLessCost, whose Corp view reads the keep
+import '../../../src/ai';
 import { labelSet } from './labels';
 
 const KARUNA = '30047'; // sentry

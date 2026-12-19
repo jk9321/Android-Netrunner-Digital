@@ -29,6 +29,11 @@
    "corpRez": "rez"
   }
  },
+ "Laser Pointer / none ice": {
+  "readers": {
+   "iceCost": 4.9825
+  }
+ },
  "Fransofia Ward / Corp 14 credits": {
   "readers": {
    "corpRez": "rez"
@@ -306,7 +311,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 19.0795
+     "score": 16.0468
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -341,7 +346,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 19.0795
+     "score": 16.0468
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",

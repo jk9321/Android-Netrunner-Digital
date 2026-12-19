@@ -14,6 +14,8 @@
  *    re-written the same way.
  *    F191 (iceValues.ts laterTurns: a Corp-turn board read on the Runner's next turn, damage drawn back and tags cleared
  *    as on its own turn) moved the same 19 again; re-written the same way.
+ *    R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+ *    hold count) moved the 15 gain and draw labels; re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

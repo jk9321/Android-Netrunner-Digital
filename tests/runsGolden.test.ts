@@ -30,6 +30,8 @@
  * servers' new odds, so the damage and trash prices that read the rig's worths move): 37 of 58 rows move; re-recorded on the
  * branch (the fault rows kept as they were). F191 (iceValues.ts laterTurns: a Corp-turn board is read on the Runner's next
  * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
+ * R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+ * hold count): 7 rows move (30073, 34060, 34111, 34116, 35052, 36030, 36059); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -54,5 +56,7 @@ describe('run prices: golden table', () => {
     expect(moved.filter(k => !FAULT_CODES[k])).toEqual([]);
     // A fault code that no longer moves is a fault that no longer fires on the table: say so here
     expect(Object.keys(FAULT_CODES).filter(k => !moved.includes(k))).toEqual([]);
-  });
+    // R-390 S12: the draw rows read the Corp's deck average card (cardRate), about 10 ms on each of the table's 1,136 fresh
+    // boards (no decision root to share it), so the table takes about 17 s where it took 3 s
+  }, 90_000);
 });
