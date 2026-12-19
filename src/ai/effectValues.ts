@@ -16,7 +16,7 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -194,7 +194,7 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * The odds the Runner gets through `ices` into the server on its next turn, by the Runner's own way past (runs.ts runPrices:
  * icePrice per rezzed ice, the cheaper of break and tank, with the tanks together kept within the grip; RULE-ONE-OWNER). A
  * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
- * compares with credits), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
+ * compares with credits) and whose tank is no way past either (runs.ts payOrTank, the Runner's own rule), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
  * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
  * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
  * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
@@ -211,6 +211,8 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   let stopped = !prices;
   let spent = 0;
   let lost = 0;
+  // The run's tank damage as priced (runPrices keeps it within the grip); a tank when the money is short adds its own
+  let damage = prices ? [...prices.values()].reduce((n, p) => n + (p.damage ?? 0), 0) : 0;
   // The stealOdds path (`view`): rezzed ice the rig has no way past, and whether any stop is the money's instead
   const noWay: CardInstance[] = [];
   let broke = !prices;
@@ -222,16 +224,19 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
       answered *= rate;
       continue;
     }
-    const price = prices?.get(ice.instanceId);
-    if (!price || price.credits >= BLOCK || price.value >= BLOCK || price.credits > credits) {
+    const priced = prices?.get(ice.instanceId);
+    const way = !priced || priced.credits >= BLOCK || priced.value >= BLOCK ? null : payOrTank(state, ice, priced, credits, damage);
+    if (!way) {
       pass *= P(K.blockedPass);
       stopped = true;
-      if (!price || price.credits >= BLOCK || price.value >= BLOCK) {
+      if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) {
         noWay.push(ice);
         answered *= ICE_PASS.passed;
       } else broke = true;
       continue;
     }
+    const price = way;
+    damage += (way.damage ?? 0) - (priced!.damage ?? 0);
     credits -= price.credits;
     spent += price.credits;
     lost += price.value;
@@ -322,23 +327,30 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
  * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
  * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
  * (runs.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
- * way past or can't pay the known part from `credits`.
+ * way past or can neither pay nor tank the known part from `credits` (runs.ts payOrTank).
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
   const seen = ice.map(i => (i.isRezzed || hiddenFromRunner(i) ? i : asRezzed(state, i)));
   const prices = runPrices(state, seen.filter(i => i.isRezzed));
   if (!prices) return null;
   let spent = 0;
-  let known = 0;
+  let left = credits;
   let lost = 0;
-  for (const i of seen) {
-    const price = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
-    if (!price || price.credits >= BLOCK || price.value >= BLOCK) return null;
+  let damage = [...prices.values()].reduce((n, p) => n + (p.damage ?? 0), 0);
+  // Outermost first: the known ice is paid from `credits`, or let through where the money is short (payOrTank)
+  for (const i of [...seen].reverse()) {
+    const priced = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
+    if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) return null;
+    const price = i.isRezzed ? payOrTank(state, i, priced, left, damage) : priced;
+    if (!price) return null;
+    if (i.isRezzed) {
+      left -= price.credits;
+      damage += (price.damage ?? 0) - (priced.damage ?? 0);
+    }
     spent += price.credits;
-    if (i.isRezzed) known += price.credits;
     lost += price.value;
   }
-  return known > credits ? null : { spent, lost };
+  return { spent, lost };
 }
 
 /**
