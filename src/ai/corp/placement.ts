@@ -12,7 +12,7 @@ import { entriesUpTo, serverHold } from './hold';
 import { corpCreditsOnRunnerTurn, lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { freeRezTargets } from '../freeRez';
-import { rezzableAside } from '../runs';
+import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from '../runs';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -524,4 +524,107 @@ export function centralIce(state: GameState, pick: GameAction): GameAction | nul
   const stake = centralStake(state, card.instanceId);
   const to = bare.sort((x, y) => stake[y] - stake[x])[0];
   return legalShape(state, { type: 'INSTALL_CARD', cardInstanceId: card.instanceId, targetServerId: to }) ?? null;
+}
+
+/** The Corp's gameplan step on a board (planStep): what kind of move the turn makes, and the remote it builds or scores in. */
+export type PlanStep =
+  | { kind: 'centrals'; bare: string[] }
+  | { kind: 'build'; target: string | null; bare: string[] }
+  | { kind: 'score'; target: string }
+  | null;
+
+/**
+ * Credits the Runner needs on its next turn (4 clicks, 1.6.2) to get past every ice on a server, all read as rezzed
+ * (asRezzed, iceCreditNeed); BLOCK when one can't be got past. Jeff's lock test reads it (remoteLocked).
+ */
+export function breakIn(state: GameState, serverId: string): number {
+  const sv = state.corp.servers[serverId];
+  if (!sv) return BLOCK;
+  const next: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } };
+  return sv.ice.reduce((sum, ice) => sum + iceCreditNeed(next, asRezzed(next, ice)), 0);
+}
+
+/**
+ * Jeff's locked remote (12-19, the window count's measure): the Runner can't afford to break in next turn, its credits
+ * now plus one turn of clicking for credits (3) short of breakIn, and the Corp can pay every rez on it now.
+ */
+export function remoteLocked(state: GameState, serverId: string): boolean {
+  const sv = state.corp.servers[serverId];
+  if (!sv?.ice.length) return false;
+  const rez = sv.ice.reduce((sum, ice) => sum + (ice.isRezzed ? 0 : rezCostOf(state, ice)), 0);
+  return rez <= state.corp.credits && breakIn(state, serverId) > state.runner.credits + 3;
+}
+
+/**
+ * The remote the gameplan builds and scores in: the remote holding an unscored agenda (the one with the most counters),
+ * else the iced remote with an empty root (upgrades kept) the Runner needs most credits to break into; null: none yet.
+ */
+export function planRemote(state: GameState): string | null {
+  const own = remotes(state).filter(v => v.root.some(isAgenda)).sort((x, y) => Math.max(...y.root.map(c => c.advancementCounters ?? 0)) - Math.max(...x.root.map(c => c.advancementCounters ?? 0)))[0];
+  if (own) return own.id;
+  const open = remotes(state).filter(v => v.ice.length && !v.root.some(c => typeOf(c) === 'agenda' || typeOf(c) === 'asset'));
+  return open.sort((x, y) => breakIn(state, y.id) - breakIn(state, x.id))[0]?.id ?? null;
+}
+
+/**
+ * The Corp's gameplan step (Jeff's way to play the Corp, 12-19): the plan says what kind of move the click makes and
+ * the look-ahead picks only among the moves of that kind (stepMoves).
+ *  - centrals: HQ or R&D has no ice that stops a Runner (coverOf) and an ice waits in HQ: ice goes on a bare central.
+ *  - build: an agenda waits in HQ or sits in the plan's remote (planRemote) and that remote is not locked
+ *    (remoteLocked): ice goes on it (a new remote while there is none, after any bare central) while the Corp keeps the
+ *    rez money of the ice already there plus 3 (stepMoves), no agenda is installed.
+ *  - score: the plan's remote is locked: an agenda goes into it, then it is advanced and scored.
+ * None: no agenda to score and no bare central, or three or more agendas wait in HQ (flooded: the agendas are played
+ * as a contest, candidates.ts agendaMove).
+ */
+export function planStep(state: GameState): PlanStep {
+  if (!isCorpMain(state)) return null;
+  const ice = state.corp.hq.some(c => typeOf(c) === 'ice');
+  const bare = ice ? ['hq', 'rd'].filter(id => coverOf(state, id) === 0) : [];
+  const held = state.corp.hq.filter(isAgenda).length;
+  const target = planRemote(state);
+  const placed = !!target && state.corp.servers[target].root.some(isAgenda);
+  if ((held || placed) && held < 3) {
+    if (target && remoteLocked(state, target)) return { kind: 'score', target };
+    return { kind: 'build', target, bare };
+  }
+  return bare.length ? { kind: 'centrals', bare } : null;
+}
+
+/**
+ * The moves of the plan's step (planStep) among `ranked`, in its order; all of `ranked` when no step applies or none of
+ * its moves is offered. Ice: only on a bare central while there is one, else (build) only on the plan's remote. build
+ * also cuts every agenda install and every other install into the plan's remote. score: an agenda install into the
+ * plan's remote while one is offered (its advances and scores beside it), else every move.
+ */
+export function stepMoves<T extends { action: GameAction }>(state: GameState, ranked: T[], step: PlanStep = planStep(state)): T[] {
+  if (!step) return ranked;
+  const cardOf = (a: GameAction) => {
+    const id = (a as { cardInstanceId?: string }).cardInstanceId;
+    return id ? state.corp.hq.find(c => c.instanceId === id) : undefined;
+  };
+  const where = (a: GameAction) => ((a as { asNewRemote?: boolean }).asNewRemote ? null : ((a as { targetServerId?: string }).targetServerId ?? null));
+  const aim = step.kind === 'centrals' ? undefined : step.target;
+  // Solvency (Jeff 12-19): an ice install on the plan's remote leaves the rez money of the ice already on it, plus 3
+  const solvent = (id: string | null) => {
+    const sv = id ? state.corp.servers[id] : undefined;
+    const rez = (sv?.ice ?? []).reduce((sum, ice) => sum + (ice.isRezzed ? 0 : rezCostOf(state, ice)), 0);
+    return state.corp.credits - (sv?.ice.length ?? 0) >= rez + 3;
+  };
+  // score with an agenda already in the plan's remote: every move but an install over it (8.5.6a would trash it)
+  if (step.kind === 'score' && state.corp.servers[step.target]?.root.some(isAgenda)) {
+    const left = ranked.filter(({ action: a }) => a.type !== 'INSTALL_CARD' || where(a) !== aim);
+    return left.length ? left : ranked;
+  }
+  const kept = ranked.filter(({ action: a }) => {
+    if (a.type !== 'INSTALL_CARD') return step.kind !== 'score' || a.type === 'ADVANCE_CARD' || a.type === 'SCORE_AGENDA';
+    const card = cardOf(a);
+    if (!card) return step.kind !== 'score';
+    if (step.kind === 'score') return isAgenda(card) && where(a) === aim;
+    if (typeOf(card) === 'ice') return step.bare.length ? step.bare.includes(where(a) ?? '') : step.kind !== 'build' || (where(a) === aim && solvent(aim));
+    if (step.kind !== 'build') return true;
+    return !isAgenda(card) && (aim === null || where(a) !== aim);
+  });
+  if (step.kind === 'score' && !kept.some(({ action: a }) => a.type === 'INSTALL_CARD')) return ranked;
+  return kept.length ? kept : ranked;
 }
