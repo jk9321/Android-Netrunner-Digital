@@ -259,7 +259,7 @@ for (const [seed, corpName, runnerName] of deals) {
       };
       return choose(state);
     });
-    for (const cf of process.env.NO_CF ? [] : cfs) {
+    for (const cf of process.env.NO_CF || /nocf/.test(process.env.ARGS ?? "") ? [] : cfs) {
       const reply = () => ({ corp: new HeuristicCorpAI({ planner: false }) as Agent, runner: new HeuristicRunnerAI({ planner: false }) as Agent });
       const b = turnOn(cf.start, cf.sid, cf.fresh, reply());
       const m = masked(cf.start, cf.fresh);
