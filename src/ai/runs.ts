@@ -723,7 +723,7 @@ const gainWorth = (state: GameState, credits: number): number => creditCost({ ..
 /**
  * Inside the Corp's hold count (its keep reads these rows through the walk's ice prices) and the tag clock, a subroutine's
  * Corp gain or draw is its flat entry: the credit owner's need is the Corp's keep there, which would ask the count again
- * (the shape of tagLoss's trash cost, evaluate.ts, F110 part C).
+ * (the shape of tagLoss's trash cost, evaluate.ts: read outside, the credits' need re-enters the keep's own hold count).
  */
 const subFlat = (): boolean => pricing().countingHold || pricing().pricingTagLoss;
 /**
@@ -779,7 +779,7 @@ export const bouncedCardPrice = (state: GameState): number => P(K.subToGrip) * t
 /**
  * An installed card the Corp gets to trash: about the Runner's best of the cards `what` can hit (trashHits; every card by
  * default), a breaker at its install cost and the time to replace it; 0 with none to hit. The loop-safe owner of "a Runner
- * card lost to a Corp trash" (registry C6): the rig's own term (runnerRigValue) loops through Botulus's formula (R-390).
+ * card lost to a Corp trash" (registry C6): the rig's own term (runnerRigValue) loops through Botulus's formula (its host ice's trash subroutine reads the rig, which reads Botulus).
  */
 export function trashedCardCost(state: GameState, what: Effect<'trashInstalled'>['what'] = 'card'): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].filter(c => trashHits(c, what));
