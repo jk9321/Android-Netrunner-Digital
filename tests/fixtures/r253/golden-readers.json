@@ -613,7 +613,7 @@
  },
  "Funhouse / rezzed, untagged": {
   "readers": {
-   "iceCost": 5.3388
+   "iceCost": 6.1015
   }
  },
  "Funhouse / rezzed, tagged": {
@@ -621,7 +621,7 @@
    "iceCost": 0.2
   },
   "twin": {
-   "iceCost": 5.3388
+   "iceCost": 6.1015
   }
  },
  "Manegarm Skunkworks / rezzed, clicks cover it": {
