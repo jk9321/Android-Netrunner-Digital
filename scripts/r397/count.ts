@@ -16,7 +16,7 @@ import { aiCacheClears } from '../cache-clears';
 import { valueLoops } from '../../src/ai/valueModel';
 import { ALL_DECKS } from '../nsg-sample-decks';
 import { inDecision } from '../../tests/helpers/pricing';
-import { certainHit, damageThreat, flatlineOdds, handThreatOdds, lifeGrip, threatDamage } from '../../src/ai/effectValues';
+import { certainHit, clockCount, damageThreat, flatlineOdds, handThreatOdds, handThreats, lifeGrip, threatDamage } from '../../src/ai/effectValues';
 import { P } from '../../src/ai/pricing';
 import { K } from '../../src/ai/params';
 
@@ -30,11 +30,16 @@ const deals: { seed: number; c: (typeof ALL_DECKS)[number]; r: (typeof ALL_DECKS
 function clock(s: GameState, side: 'runner' | 'corp') {
   return safe(() => { const t = structuredClone(s); return inDecision(t, side, () => {
     const g = lifeGrip(t);
-    return { life: g, odds: r4(flatlineOdds(t, g, true)), burst: damageThreat(t, true).burst, presence: r4(handThreatOdds(t, true) * P(K.flatlineLands)), certain: certainHit(t, t.runner.credits) };
+    clockCount.today = false;
+    const next = flatlineOdds(t, g, true);
+    const two = handThreats(t, true).two;
+    clockCount.today = true;
+    return { life: g, odds: r4(flatlineOdds(t, g, true)), next: r4(next), two: r4(two), burst: damageThreat(t, true).burst, presence: r4(handThreatOdds(t, true) * P(K.flatlineLands)), certain: certainHit(t, t.runner.credits) };
   }); });
 }
 
 function play(d: (typeof deals)[number], out: string) {
+  clockCount.today = true; // the AI plays beta's read (the same games as the first count); the observer reads both
   valueLoops.clear();
   for (const clear of Object.values(aiCacheClears)) clear();
   const gr = new GameRunner(createInitialGameState(deckGameSetup(d.seed, d.c, d.r)), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });

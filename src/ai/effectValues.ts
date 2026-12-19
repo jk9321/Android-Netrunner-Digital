@@ -796,10 +796,22 @@ export function ownTurnDamage(state: GameState, code: string): number {
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
+/** Count-only switch (never merges). */
+export const clockCount = { today: false };
+
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
+  if (clockCount.today) {
+    // Count-only (branch ai-rd-r397-count, never merges): beta's read before R-397, for the AI's own play in the step 0 count
+    const hit0 = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + drawBackClicks(state));
+    if (hit0 > 0 && hit0 > grip) return 1;
+    const { burst } = damageThreat(state, corpTurn);
+    if (burst === 0) return 0;
+    const presence = handThreatOdds(state, corpTurn) * P(K.flatlineLands);
+    return presence / (1 + Math.exp((grip - hit0 + 0.5 - burst) / P(K.flatlineSpread)));
+  }
   const credits = at.credits ?? state.runner.credits + drawBackClicks(state);
   const certain = at.certain === false ? { hit: 0, left: credits } : payOff(certainUsesOf(state), credits);
   const hit = certain.hit;
