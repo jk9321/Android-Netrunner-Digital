@@ -457,11 +457,32 @@ export function gameplanGoal(state: GameState): GameplanGoal | null {
  * (core.ts, Q5) and before the money step and the look-ahead; one of `legal` or null. Counted ('goal' tallies): the goal's
  * kind on each counted board asked, and each step played.
  */
+/** STEP 0 SCRATCH (ai-corp-bank-rez-step0, never merges): the bank-rez step on (play) or off (beta). */
+export const BANK = { on: true };
+
+/**
+ * Bank rez money while out of reach (Jeff 12-19 02:45Z): the goal is out of reach and the scoring remote's unrezzed ice
+ * costs more to rez (rezCostOf) than the Corp has on the Runner's next turn with this turn's clicks as credits
+ * (corpCreditsOnRunnerTurn) above what other servers keep (lineKeep). Not over the hand size, where a credit costs a card
+ * at the discard (4.3.6).
+ */
+export function bankShort(state: GameState, goal: GameplanGoal): boolean {
+  if (goal.kind !== 'out' || !goal.scoring || state.corp.hq.length > state.corp.handSizeLimit) return false;
+  const ice = state.corp.servers[goal.scoring.id]?.ice ?? [];
+  const due = ice.filter(c => !c.isRezzed).reduce((k, c) => k + rezCostOf(state, c), 0);
+  return due > 0 && due > corpCreditsOnRunnerTurn(state) - lineKeep(state, state.corp.hq.filter(isAgenda), goal.scoring.id);
+}
+
 export function goalStep(state: GameState, legal: GameAction[]): GameAction | null {
   if (!isCorpMain(state) || state.corp.clicks <= 0) return null;
   const goal = gameplanGoal(state);
   if (!goal) return null;
   tally('goal', goal.kind);
+  if (goal.kind === 'out' && BANK.on && bankShort(state, goal)) {
+    const credit = legal.find(a => a.type === 'GAIN_CREDIT');
+    if (credit) tally('goal', 'bankCredit');
+    return credit ?? null;
+  }
   if (goal.kind !== 'reach') return null;
   if (goal.ice) {
     const id = goal.ice.instanceId;
