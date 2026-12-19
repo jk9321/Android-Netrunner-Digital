@@ -1,0 +1,111 @@
+/**
+ * Lead 9 count (measurement only, never merges): why an agenda install line scores below the best other line on the
+ * shared first reply deal. At each root Corp look-ahead decision with an agenda install line, for each such line and the
+ * best line that installs no agenda (by sample 0 plus bonus), sample 0 split into the leaf at the Corp line's end
+ * (`leafEnd`), the same board with the new agenda back in HQ (`leafHeld`: leafEnd - leafHeld is the board's price of the
+ * installed agenda against holding it), and the imagined Runner turn (`reply` = value - leafEnd), with whether that
+ * sample's Runner stole the new agenda. Calibration: each agenda the Corp actually installs into a remote from HQ at a
+ * root decision, and whether the real Runner steals it on its next turn. One JSON line a decision ("d"), an install
+ * ("real"), a game ("game").
+ *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 npx vite-node scripts/gameplan/lead9-gap-count.ts
+ */
+import { readFileSync } from 'node:fs';
+import { CardInstance, GameAction, GameState, cardDef, createInitialGameState } from '../../src/core';
+import { deckGameSetup } from '../../src/data/decks';
+import { createAgent } from '../../src/ai';
+import { GameRunner } from '../../src/ai/playout';
+import { withDiagnostics } from '../../src/ai/diagnostics';
+import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
+import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
+import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
+import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+
+const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+const deckNamed = (name: string) => DECKS.find(x => x.name === name)!;
+const dealsPath = process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json';
+const deals = (JSON.parse(readFileSync(dealsPath, 'utf8')) as [number, string, string][]).filter((_, i) => i % shards === shard);
+
+const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
+const remoteAgendas = (s: GameState) => new Set(Object.values(s.corp.servers).filter(v => v.isRemote).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/** The end board with the agendas `ids` taken out of their roots and back in HQ, unadvanced. */
+function held(end: GameState, ids: Set<string>): GameState {
+  const back: CardInstance[] = [];
+  const servers = Object.fromEntries(Object.entries(end.corp.servers).map(([id, sv]) => {
+    const root = sv.root.filter(c => {
+      if (!ids.has(c.instanceId)) return true;
+      back.push({ ...c, isRezzed: false, faceUp: false, runnerKnows: false, advancementCounters: 0 });
+      return false;
+    });
+    return [id, { ...sv, root }];
+  }));
+  return { ...end, corp: { ...end.corp, servers, hq: [...end.corp.hq, ...back] } };
+}
+
+type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null };
+
+for (const [seed, corpName, runnerName] of deals) {
+  const corp = createAgent('corp', 'normal');
+  const choose = corp.chooseAction.bind(corp);
+  let rows = 0;
+  const pending: { id: string; turn: number }[] = [];
+  corp.chooseAction = (state: GameState) => {
+    const rootRemote = remoteAgendas(state);
+    const hqAgendas = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
+    const s0: Sample0[] = [];
+    let last: { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null = null;
+    const pick = withDiagnostics(d => {
+      d.onReplySample = (k, end, after, value, leaf, naked) => {
+        if (k !== 0) return;
+        const fresh = new Set([...remoteAgendas(end)].filter(id => !rootRemote.has(id) && hqAgendas.has(id)));
+        const leafEnd = leaf(end);
+        const leafHeld = fresh.size ? leaf(held(end, fresh)) : leafEnd;
+        const stolen = after.runner.scoreArea.filter(c => fresh.has(c.instanceId)).length;
+        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null });
+      };
+      d.onCandidates = (side, _values, actions, lines) => {
+        if (side === 'corp' && lines) last = { actions, lines };
+      };
+      return choose(state);
+    });
+    const got = last as { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null;
+    if (got) {
+      // Each line's sample 0, matched to the hook's records by value (sample 0 of every line is the same deal)
+      const lines = got.lines.map((l, i) => {
+        const v0 = l.values[0];
+        const rec = v0 === undefined ? undefined : s0.find(r => r.value === v0);
+        return { i, b: l.bonus, p: l.pickable, v0, rec };
+      }).filter(l => l.rec);
+      const installs = lines.filter(l => l.rec!.newAgendas > 0);
+      const others = lines.filter(l => l.rec!.newAgendas === 0);
+      if (installs.length && others.length) {
+        const best = others.reduce((a, l) => (l.v0! + l.b > a.v0! + a.b ? l : a));
+        const pickIdx = got.actions.findIndex(a => JSON.stringify(a) === JSON.stringify(pick));
+        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p });
+        console.log(JSON.stringify({ kind: 'd', seed, turn: state.turnNumber, clicks: state.corp.clicks, pickInstall: installs.some(l => l.i === pickIdx), installs: installs.map(part), other: part(best) }));
+        rows++;
+      }
+    }
+    // The real install: an agenda from HQ into a remote root
+    const a = pick as { type?: string; cardInstanceId?: string; targetServerId?: string } | null;
+    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) pending.push({ id: a.cardInstanceId, turn: state.turnNumber });
+    return pick;
+  };
+  const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: createAgent('runner', 'normal') });
+  let sawRunner = false;
+  for (let k = 0; k < 20000 && !gr.state.winner; k++) {
+    const before = gr.state;
+    if (!gr.step()) break;
+    const after = gr.state;
+    if (after.activePlayer === 'runner') sawRunner = true;
+    // The Runner's next turn has ended: each pending install is stolen or not
+    if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && sawRunner) {
+      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id) }));
+      sawRunner = false;
+    }
+  }
+  for (const p of pending) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, stolen: gr.state.runner.scoreArea.some(c => c.instanceId === p.id), scored: gr.state.corp.scoreArea.some(c => c.instanceId === p.id), end: true }));
+  console.log(JSON.stringify({ kind: 'game', seed, winner: gr.state.winner, rows }));
+}

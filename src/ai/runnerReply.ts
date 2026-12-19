@@ -557,9 +557,11 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       const last = gr.state;
       const winner = sampleWinner(last, end);
       if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
+      const nakedLoss = winner ? 0 : openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
       const value = winner
         ? sampledEndWorth(winner, rootBoard!)
-        : leaf(last) - openAgendaLoss(gr.state, nakedAgendas.filter(id => unrun.includes(id)));
+        : leaf(last) - nakedLoss;
+      note(d => d.onReplySample?.(k, end, last, value, leaf, nakedLoss));
       values.push(value);
       total += value;
     }

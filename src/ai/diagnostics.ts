@@ -45,6 +45,8 @@ export interface Diagnostics {
   replying: boolean;
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
+  /** Measurement (lead 9): one finished reply sample: its index, the Corp line's end board, the sample's last board, its value, the leaf it was scored by and the naked-agenda loss in it. */
+  onReplySample?: (k: number, end: GameState, last: GameState, value: number, leaf: (state: GameState) => number, nakedLoss: number) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[], lines?: { values: number[]; bonus: number; pickable: boolean }[]) => void;
   /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): which step took a counted Corp's main-phase decision (winNow, scoreNow, heldLater, lineStep, linePick, money, lookahead, order). */
   onDecided?: (step: string) => void;
