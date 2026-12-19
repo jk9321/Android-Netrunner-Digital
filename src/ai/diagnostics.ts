@@ -45,7 +45,7 @@ export interface Diagnostics {
   replying: boolean;
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
-  onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
+  onCandidates?: (side: SideCode, values: number[], actions: GameAction[], lines?: { values: number[]; bonus: number; pickable: boolean }[]) => void;
   /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): which step took a counted Corp's main-phase decision (winNow, scoreNow, heldLater, lineStep, linePick, money, lookahead, order). */
   onDecided?: (step: string) => void;
   /** turnPlanner.ts planTurn (measurement, scripts/support-gate/count.ts): a step played from plan memory, where it came from in the remembered line (the rule continuation's pick, or the held two-turn line's step) and whether the order marked a support play at it. */

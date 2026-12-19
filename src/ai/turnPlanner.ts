@@ -784,7 +784,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const supportAt = intake ? scored.findIndex(x => [...intake.slots].some(([c, slot]) => slot === 'support' && c.action === x.action)) : -1;
     if (supportAt >= 0 && outOfPick.has(supportAt) && best && scored[supportAt].value > best.value) tally('planner', 'supportOutOfPick');
     note(d => {
-      d.onCandidates?.(side, values, candidates.map(c => c.action));
+      d.onCandidates?.(side, values, candidates.map(c => c.action), scored.map((x, at) => ({ values: x.reply?.values ?? [], bonus: x.reply?.bonus ?? 0, pickable: !outOfPick.has(at) })));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
     });
     // The decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
