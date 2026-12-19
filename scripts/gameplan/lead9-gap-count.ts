@@ -10,7 +10,8 @@
  *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 npx vite-node scripts/gameplan/lead9-gap-count.ts
  */
 import { readFileSync } from 'node:fs';
-import { CardInstance, GameAction, GameState, cardDef, createInitialGameState } from '../../src/core';
+import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, iceSubtypes } from '../../src/core';
+import { rigCoverage } from '../../src/ai/evaluate';
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
 import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
@@ -20,6 +21,18 @@ import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+
+// The Runner's breakers v a server's ice, on the board the Runner's turn starts from: 'all' when every ice has a subtype the
+// installed rig breaks now (rigCoverage: breakerTypesNow; an AI breaker covers all), 'some', 'none'; grip adds the grip's
+// programs (a breaker it could install this turn)
+function coverOf(state: GameState, serverId: string, grip = false): string {
+  const sv = state.corp.servers[serverId];
+  if (!sv || !sv.ice.length) return 'bare';
+  const progs = grip ? [...state.runner.rig.programs, ...state.runner.grip.filter(c => cardDef(c).type_code === 'program')] : state.runner.rig.programs;
+  const { covered, anyBreakers } = rigCoverage(state, progs);
+  const n = sv.ice.filter(i => anyBreakers > 0 || iceSubtypes(i, state).some(t => covered.has(t))).length;
+  return n === sv.ice.length ? 'all' : n ? 'some' : 'none';
+}
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
@@ -47,13 +60,13 @@ function held(end: GameState, ids: Set<string>): GameState {
   return { ...end, corp: { ...end.corp, servers, hq: [...end.corp.hq, ...back] } };
 }
 
-type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number };
+type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number; cover: string; coverGrip: string };
 
 for (const [seed, corpName, runnerName] of deals) {
   const corp = createAgent('corp', 'normal');
   const choose = corp.chooseAction.bind(corp);
   let rows = 0;
-  const pending: { id: string; turn: number; server: string; credits: number }[] = [];
+  const pending: { id: string; turn: number; server: string; credits: number; cover?: string; coverGrip?: string }[] = [];
   corp.chooseAction = (state: GameState) => {
     const rootRemote = remoteAgendas(state);
     const hqAgendas = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
@@ -68,7 +81,7 @@ for (const [seed, corpName, runnerName] of deals) {
         const stolen = after.runner.scoreArea.filter(c => fresh.has(c.instanceId)).length;
         // The new agenda's server on the line's end board: its ice, rezzed ice and root cards
         const sv = Object.values(end.corp.servers).find(v => v.root.some(c => fresh.has(c.instanceId)));
-        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1 });
+        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-' });
       };
       d.onCandidates = (side, _values, actions, lines) => {
         if (side === 'corp' && lines) last = { actions, lines };
@@ -88,7 +101,7 @@ for (const [seed, corpName, runnerName] of deals) {
       if (installs.length && others.length) {
         const best = others.reduce((a, l) => (l.v0! + l.b > a.v0! + a.b ? l : a));
         const pickIdx = got.actions.findIndex(a => JSON.stringify(a) === JSON.stringify(pick));
-        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p, ice: l.rec!.ice, rezzed: l.rec!.rezzed, root: l.rec!.root });
+        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p, ice: l.rec!.ice, rezzed: l.rec!.rezzed, root: l.rec!.root, cover: l.rec!.cover, coverGrip: l.rec!.coverGrip });
         console.log(JSON.stringify({ kind: 'd', seed, turn: state.turnNumber, clicks: state.corp.clicks, runnerCredits: state.runner.credits, pickInstall: installs.some(l => l.i === pickIdx), installs: installs.map(part), other: part(best) }));
         rows++;
       }
@@ -104,10 +117,11 @@ for (const [seed, corpName, runnerName] of deals) {
     const before = gr.state;
     if (!gr.step()) break;
     const after = gr.state;
+    if (before.activePlayer === 'corp' && after.activePlayer === 'runner') for (const p of pending) if (p.cover === undefined) { p.cover = coverOf(after, p.server); p.coverGrip = coverOf(after, p.server, true); }
     if (after.activePlayer === 'runner') sawRunner = true;
     // The Runner's next turn has ended: each pending install is stolen or not
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && sawRunner) {
-      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id) }));
+      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id), cover: p.cover, coverGrip: p.coverGrip }));
       sawRunner = false;
     }
   }
