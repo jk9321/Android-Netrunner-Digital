@@ -14,6 +14,11 @@ import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
 import { stealWins } from '../valueModel';
 import { stake } from './pools';
+import { iceSubtypes, installedIcebreakers } from '../../core/engine/ice';
+import { breakerTypesNow } from '../evaluate';
+import { asRezzed, iceCreditNeed } from '../runs';
+import { runnerEarnings } from '../nextTurnMoney';
+import { serverHold } from './hold';
 
 
 /**
@@ -617,6 +622,25 @@ type Remote = () => { scoring: string | null; short: string | null; holds: boole
  * holdIce or paidIce. Its line stays today's for the intake's caps: 2 where it improves the count on a staked server,
  * 8 a new remote with an agenda or asset in HQ to go behind it, 6 otherwise.
  */
+/** STEP 0 SCRATCH (ai-corp-remote-ice-step0, never merges): breakable remote ice drops out of the scoringRemote section. */
+export const STEP0R = { on: false };
+
+/**
+ * Remote ice that does not fit (scratch): the rig breaks it (an installed icebreaker covers a subtype, breakerTypesNow,
+ * and getting past it rezzed, iceCreditNeed, is within the Runner's next-turn budget) and the remote still does not hold
+ * with all its ice rezzed (serverHold, the Runner's turn, rez money unlimited) on the board after the install.
+ */
+export function breakableStack(after: GameState, server: string, card: CardInstance): boolean {
+  const placed = after.corp.servers[server]?.ice.find(c => c.instanceId === card.instanceId);
+  if (!placed) return false;
+  const types = iceSubtypes(placed, after);
+  const covered = installedIcebreakers(after).some(b => { const t = breakerTypesNow(after, b); return t === 'any' || (!!t && types.some(x => t.includes(x))); });
+  if (!covered) return false;
+  const budget = after.runner.credits + (runnerEarnings(after)[0] ?? 0);
+  if (iceCreditNeed(after, asRezzed(after, placed)) > budget) return false;
+  return !serverHold(after, server, { when: 'runnerTurn', corpCredits: 999 }).holds;
+}
+
 function iceMove(state: GameState, a: Install, card: CardInstance, keep: number, add: (c: Filed) => void, afterOf: (a: GameAction) => GameState | null, remote: Remote) {
   const paid = icePaid(state, card, a, keep);
   const cost = (a.asNewRemote || !a.targetServerId ? 0 : state.corp.servers[a.targetServerId]?.ice.length ?? 0) + (cardDef(card).cost ?? 0);
@@ -649,7 +673,7 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   // point clock) is protected first, bare or not, by ice that changes its hold count (more ice that changes nothing is not)
   const lethal = (to === 'hq' || to === 'rd') && count.improves && stealWins(state, stake(state, to, { leaving: card.instanceId }).points);
   if (((to === 'hq' || to === 'rd' || archives) && coverOf(state, to) === 0) || lethal) file('bareCentral', [-loss, cost, -now.margin, id]);
-  else if (to === remote().short) file('scoringRemote', [-gain, cost, id]);
+  else if (to === remote().short && !(STEP0R.on && breakableStack(after, to, card))) file('scoringRemote', [-gain, cost, id]);
   else if (remote().holds && now.holds && !was.holds && rootAssetKeep(root, state) > 0) file('assetIce', [-rootAssetKeep(root, state), cost, id]);
   // The fall in what the Runner can take: stake times entries (a server that comes to hold falls by its entries + 1)
   else if (count.improves) file('holdIce', [-loss * (was.entries - now.entries + (now.holds && !was.holds ? 1 : 0)), cost, -now.margin, id]);

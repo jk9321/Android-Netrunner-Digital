@@ -684,6 +684,17 @@ function keepNamed(state: GameState, dealt: GameState, named: Set<string>): Game
   return { ...dealt, activeRun: run, corp: { ...dealt.corp, rd }, runner: { ...dealt.runner, grip, stack } };
 }
 
+/** Step 0 scratch (measurement branch only): each Corp candidate's line, its end-of-turn parts and each reply sample's parts. */
+export const STEP0R_TAP: { on: boolean; decompose?: (s: GameState) => Record<string, number>; lines: { action: GameAction; index: number; value: number; replyValues?: number[]; leaf?: Record<string, number>; samples: Record<string, number>[] }[] } = { on: false, lines: [] };
+const tapParts = (s: GameState, seen: readonly string[] | undefined): Record<string, number> => {
+  const n = evalCalls.n, q = walkWork.q, w = walkWork.w;
+  try {
+    return withKnownCards('corp', inHand(s, 'corp', seen ?? []), () => withPricing({ leaves: [...pricing().leaves, { side: 'corp', plan: plan() }] }, () => STEP0R_TAP.decompose!(s)));
+  } finally {
+    evalCalls.n = n; walkWork.q = q; walkWork.w = w;
+  }
+};
+
 export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[], ai: PlannerAI): GameAction | null {
   // Still on the last plan: its next step, if the rule-based AI still rates it
   const key = positionKey(state, side);
@@ -740,6 +751,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const budget = ai.reply ? decisionBudget(pinned) : null;
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
+    if (STEP0R_TAP.on && side === 'corp') STEP0R_TAP.lines = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
     for (const c of candidates) {
       // Once the cap has stopped the decision, the candidates left are not played out
@@ -747,14 +759,18 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       const line: Line = [];
       const ends: Ends = {};
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
+      const tapLine = STEP0R_TAP.on && side === 'corp' ? STEP0R_TAP.lines.push({ action: c.action, index: -1, value: NaN, samples: [], leaf: played ? tapParts(played.state, ends.seen) : undefined }) - 1 : -1;
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) {
         // F275: a line that reaches an earlier line's end board is that line (one budget line, the same samples)
-        const index = rounds.add(played.state, played.leaf, redeal, played.bonus, endBoardKey(played.state, ends.seen, redeal, played.bonus));
+        const leaf0 = played.leaf;
+        const tapLeaf = tapLine < 0 ? leaf0 : (s: GameState) => { const v = leaf0(s); STEP0R_TAP.lines[tapLine]?.samples.push({ ...tapParts(s, ends.seen), v }); return v; };
+        const index = rounds.add(played.state, tapLeaf, redeal, played.bonus, endBoardKey(played.state, ends.seen, redeal, played.bonus));
         toReply.push({ at: scored.length, index, ...played });
         if (intake?.slots.get(c) === 'support') pinned.add(index);
       }
+      if (tapLine >= 0 && toReply.length && toReply[toReply.length - 1].at === scored.length) STEP0R_TAP.lines[tapLine].index = toReply[toReply.length - 1].index;
       const value = !played ? -Infinity : rounds && !played.state.winner ? NaN : played.leaf(played.state) + played.bonus;
       scored.push({ action: c.action, value, line, ends, redeal });
     }
@@ -773,6 +789,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       else scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
       scored[r.at].reply = got;
     }
+    if (STEP0R_TAP.on && side === 'corp') scored.forEach((x, at) => { if (STEP0R_TAP.lines[at]) { STEP0R_TAP.lines[at].value = x.value; STEP0R_TAP.lines[at].replyValues = x.reply?.values.slice(); } });
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);
     for (let at = 0; at < scored.length; at++) {
