@@ -12,12 +12,14 @@ import {
   virusCountersInPlay,
   iceSubtypes,
 } from '../core';
-import { Agent } from './agent';
+import { Agent, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
-import { corpDecisionView, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, planTurn, promptCardsInPlace } from './turnPlanner';
+import { type ReplyCall, replySampled } from './runnerReply';
+import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
@@ -114,6 +116,8 @@ export const SIMPLE = {
   lockAfterAdvance: false,
   /** engine: the operation or ability that does the most (not the first that does anything), never below the floor. */
   engineBest: false,
+  /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. */
+  lookahead: 0,
   /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
   fitClicks: 0,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
@@ -358,6 +362,12 @@ function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], 
 
 export class SimpleCorpAI implements Agent {
   readonly side = 'corp' as const;
+  /** The steps' top SIMPLE.lookahead candidates ranked by beta's look-ahead (turnPlanner planTurn, Runner reply), off in playouts. */
+  private readonly search: boolean;
+  private planMemory: PlanMemory = { line: [] };
+  constructor(options: { search?: boolean } = {}) {
+    this.search = options.search ?? true;
+  }
   private freeKey = '';
   private freeCount = 0;
   /** Successful runs on HQ / R&D per Runner turn, newest last (rules 10.2: runs are public). */
@@ -406,7 +416,26 @@ export class SimpleCorpAI implements Agent {
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
     const ctx: Ctx = { state, view, legal, freeOk, hits: this.hits(state) };
     if (view.turnStep?.kind === 'corp_turn_start') return turnStart(ctx);
-    return mainStep(ctx);
+    if (!this.search || SIMPLE.lookahead < 2) return mainStep(ctx);
+    const c = mainCandidates(ctx, SIMPLE.lookahead);
+    if (c.reflex || c.actions.length < 2) return c.actions[0];
+    const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
+    const rollout = new SimpleCorpAI({ search: false });
+    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, leaf, call) : undefined;
+    const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
+    return picked ?? c.actions[0];
+  }
+
+  /** The rules' main-phase candidates on a playout board (the planner's `rank`): the steps' top few, best first. */
+  rankMain(state: GameState): ScoredAction[] {
+    return inDecision(state, 'corp', () => {
+      if (activePrompt(state) || state.corp.clicks <= 0 && !getLegalActions(state, 'corp').some(a => a.type === 'SCORE_AGENDA')) return [];
+      const legal = keptActions(state, getLegalActions(state, 'corp'));
+      if (!legal.length) return [];
+      const ctx: Ctx = { state, view: state, legal, freeOk: true, hits: this.hits(state) };
+      const c = mainCandidates(ctx, Math.max(1, SIMPLE.lookahead));
+      return c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
+    });
   }
 
   chooseRez(state: GameState, cards: CardInstance[]): GameAction | null {
@@ -637,16 +666,25 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
 SIMPLE.steps = [...V1_STEPS];
 
 function mainStep(ctx: Ctx): GameAction {
+  return mainCandidates(ctx, 1).actions[0];
+}
+
+/**
+ * The main phase's candidates, best first: a reflex (win now, score now) alone (`reflex`), else the first `k` distinct
+ * actions the steps offer in SIMPLE.steps order, then the money fallback. The first is the rules' own pick.
+ */
+function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: boolean } {
   const s = ctx.view;
   const endTurn = find(ctx, a => a.type === 'END_TURN') ?? fallback(ctx.state);
+  const one = (a: GameAction) => ({ actions: [a], reflex: true });
   // Reflexes
   const win = winNowAction(s);
-  if (win && isLegalAction(ctx.state, win)) return win;
+  if (win && isLegalAction(ctx.state, win)) return one(win);
   const score = scoreNowPlan(s);
-  if (score && isLegalAction(ctx.state, score.first)) return score.first;
+  if (score && isLegalAction(ctx.state, score.first)) return one(score.first);
   const scoreNow = find(ctx, a => a.type === 'SCORE_AGENDA');
-  if (scoreNow) return scoreNow;
-  if (s.corp.clicks <= 0) return endTurn;
+  if (scoreNow) return one(scoreNow);
+  if (s.corp.clicks <= 0) return one(endTurn);
   const hq = s.corp.hq;
   const m: Main = {
     ctx,
@@ -661,11 +699,16 @@ function mainStep(ctx: Ctx): GameAction {
     rd: s.corp.servers.rd,
     hqServer: s.corp.servers.hq,
   };
+  const out: GameAction[] = [];
+  const add = (a: GameAction | undefined) => {
+    if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
+  };
   for (const name of SIMPLE.steps) {
-    const a = STEPS[name]?.(m);
-    if (a) return a;
+    if (out.length >= k) break;
+    add(STEPS[name]?.(m));
   }
-  return find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn;
+  if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
+  return { actions: out, reflex: false };
 }
 
 function cost(s: GameState, id: string): number {
