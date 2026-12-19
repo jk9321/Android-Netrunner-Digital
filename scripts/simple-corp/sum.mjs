@@ -1,0 +1,40 @@
+// Summary of scripts/simple-corp/play.ts lines: node scripts/simple-corp/sum.mjs <arm files...> [--base <files...>]
+// Win rate +- SE, Jeff's four behaviour bars (+- SE over games), and the paired difference on shared deals.
+import { readFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const cut = args.indexOf('--base');
+const armFiles = cut < 0 ? args : args.slice(0, cut);
+const baseFiles = cut < 0 ? [] : args.slice(cut + 1);
+const load = fs => fs.flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)));
+const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
+const se = xs => { const m = mean(xs); return xs.length > 1 ? Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1) / xs.length) : NaN; };
+const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '-');
+function table(gs, name) {
+  const win = gs.map(g => (g.winner === 'corp' ? 1 : 0));
+  const per = k => gs.map(g => g[k]);
+  const inst = gs.flatMap(g => g.installIce);
+  const rez = gs.reduce((a, g) => a + g.iceRezzed, 0) / Math.max(1, gs.reduce((a, g) => a + g.iceSeen, 0));
+  const rezPer = gs.filter(g => g.iceSeen).map(g => g.iceRezzed / g.iceSeen);
+  const hqPer = gs.filter(g => g.corpTurns).map(g => g.hqAgendaSum / g.corpTurns);
+  const used = gs.reduce((a, g) => a + g.windowsUsed, 0) / Math.max(1, gs.reduce((a, g) => a + g.windows, 0));
+  console.log(`== ${name}: ${gs.length} games`);
+  console.log(`  Corp win        ${f(100 * mean(win), 1)}% +- ${f(100 * se(win), 1)}   (no winner: ${gs.filter(g => !g.winner).length})`);
+  console.log(`  windows/game    ${f(mean(per('windows')))} +- ${f(se(per('windows')))}   used ${f(100 * used, 0)}%      Jeff 2.0-2.1`);
+  console.log(`  remote ice at agenda install ${f(mean(inst))} +- ${f(se(inst))} (${inst.length} installs, ${f(inst.length / gs.length)}/game)   Jeff 1.6`);
+  console.log(`  ice rezzed      ${f(100 * rez, 0)}% (per game ${f(100 * mean(rezPer), 0)} +- ${f(100 * se(rezPer), 0)})   Jeff 62-71%`);
+  console.log(`  HQ agendas/turn ${f(mean(hqPer))} +- ${f(se(hqPer))}   Jeff 1.4`);
+  console.log(`  broke turns/game ${f(mean(per('brokeTurns')))}  pts ${f(mean(per('corpPts')))}-${f(mean(per('runnerPts')))}  turns ${f(mean(per('turns')), 1)}  secs/game ${f(mean(per('secs')), 1)}`);
+}
+const arm = load(armFiles);
+table(arm, 'arm');
+if (baseFiles.length) {
+  const base = load(baseFiles);
+  table(base, 'base');
+  const key = g => `${g.seed}|${g.corp}|${g.runner}`;
+  const bm = new Map(base.map(g => [key(g), g]));
+  const d = arm.filter(g => bm.has(key(g))).map(g => (g.winner === 'corp' ? 1 : 0) - (bm.get(key(g)).winner === 'corp' ? 1 : 0));
+  console.log(`== paired on ${d.length} shared deals: Corp win ${f(100 * mean(d), 1)} +- ${f(100 * se(d), 1)} points`);
+  const byCorp = {};
+  for (const g of arm) if (bm.has(key(g))) { const b = (byCorp[g.corp] ??= [0, 0, 0]); b[0]++; b[1] += g.winner === 'corp'; b[2] += bm.get(key(g)).winner === 'corp'; }
+  for (const [c, [n, a, b]] of Object.entries(byCorp).sort()) console.log(`  ${c.padEnd(48)} ${n} games  arm ${a}  base ${b}`);
+}
