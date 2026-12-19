@@ -12,7 +12,8 @@ import { entriesUpTo, serverHold } from './hold';
 import { corpCreditsOnRunnerTurn, lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { freeRezTargets } from '../freeRez';
-import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from '../runs';
+import { BLOCK, rezzableAside } from '../runs';
+import { iceFitsRig, iceNeedNow } from '../iceFit';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -541,8 +542,7 @@ export type PlanStep =
 export function breakIn(state: GameState, serverId: string): number {
   const sv = state.corp.servers[serverId];
   if (!sv) return BLOCK;
-  const next: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } };
-  return sv.ice.reduce((sum, ice) => sum + iceCreditNeed(next, asRezzed(next, ice)), 0);
+  return sv.ice.reduce((sum, ice) => sum + iceNeedNow(state, ice), 0);
 }
 
 /**
@@ -587,14 +587,25 @@ export function planStep(state: GameState): PlanStep {
   const target = (scoringRemote(state)?.id ?? null);
   const placed = !!target && state.corp.servers[target].root.some(isAgenda);
   const locked = !!target && remoteLocked(state, target);
+  // Built (lessons S4): locked, or two ice on it and no ice in HQ that fits the rig, so more ice would only stack what the
+  // Runner already breaks; the agendas go in rather than wait for ice that isn't there
+  const built = locked || (!!target && state.corp.servers[target].ice.length >= 2 && !fitIce(state));
   // Jeff's asset cover (lessons A1): an asset remote with no ice gets one cheap ice ("something in front to discourage a
   // free trashing"), once the centrals and the scoring remote have theirs; an asset the Runner can't afford to trash stays
   // bare. No cap on asset remotes (Jeff 12-19: some decks go wide)
   const trashable = (v: { root: CardInstance[] }) => v.root.some(c => typeOf(c) === 'asset' && (cardDef(c).trash_cost ?? 0) <= state.runner.credits);
   const assets = ice ? remotes(state).filter(v => !v.ice.length && trashable(v)).map(v => v.id) : [];
-  if ((held || placed) && held < 3 && locked) return { kind: 'score', target: target! };
-  if (held < 3 && !locked) return { kind: 'build', target, bare, assets };
+  if ((held || placed) && held < 3 && built) return { kind: 'score', target: target! };
+  if (held < 3 && !built) return { kind: 'build', target, bare, assets };
   return bare.length ? { kind: 'centrals', bare, assets } : assets.length ? { kind: 'cover', assets } : null;
+}
+
+/** The Runner's budget for the lock (Jeff's measure): its credits plus one turn of clicking for credits. */
+const lockBudget = (state: GameState) => state.runner.credits + 3;
+
+/** Whether an ice in HQ fits the Runner's rig (iceFitsRig at the lock budget). */
+function fitIce(state: GameState): boolean {
+  return state.corp.hq.some(c => typeOf(c) === 'ice' && iceFitsRig(state, c, lockBudget(state)));
 }
 
 /** The ice in HQ with the lowest rez cost (lessons A1: an asset is covered by a cheap ice, not the best one). */
@@ -638,7 +649,10 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
       if (step.kind !== 'cover' && step.bare.length) return step.bare.includes(where(a) ?? '');
       if (step.kind === 'cover') return covers;
       if (step.kind === 'centrals') return !step.assets.length || covers;
-      return where(a) === aim && solvent(aim);
+      // The plan's remote takes ice that fits the rig while HQ holds one (S4), and only such ice past its second
+      if (where(a) !== aim || !solvent(aim)) return false;
+      const fits = iceFitsRig(state, card, lockBudget(state));
+      return fits || (!fitIce(state) && (aim === null || state.corp.servers[aim].ice.length < 2));
     }
     if (step.kind !== 'build') return true;
     // An agenda may go into the plan's remote (or a new one while there is none) before it holds: whether it is safer
