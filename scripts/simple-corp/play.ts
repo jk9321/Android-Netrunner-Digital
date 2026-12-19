@@ -14,7 +14,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
-import { SimpleCorpAI, breakIn } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, breakIn } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -33,6 +33,15 @@ const pts = (cs: { cardCode: string }[]) => cs.reduce((m, c) => m + (cardDef(c a
 const ARGS = process.env.ARGS ?? '';
 const CORP = process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple';
 const TRACE = process.env.TRACE === '1';
+// An arm: steps=a,b,c (SIMPLE.steps) and opt=key:value;key:value (other SIMPLE settings), from ARGS or env
+const stepsArg = process.env.STEPS ?? ARGS.match(/steps=(\S+)/)?.[1];
+if (stepsArg) SIMPLE.steps = stepsArg.split(',');
+const optArg = process.env.OPT ?? ARGS.match(/opt=(\S+)/)?.[1];
+for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
+  const [k, v] = kv.split(':');
+  (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number(v);
+}
+const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? CORP;
 
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
@@ -118,7 +127,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       seed,
       corp: corpName,
       runner: runnerName,
-      arm: CORP,
+      arm: ARM,
       winner: s.winner ?? null,
       turns: s.turnNumber,
       corpPts: pts(s.corp.scoreArea),
