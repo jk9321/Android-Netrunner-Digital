@@ -1766,12 +1766,9 @@ export function stealSet(state: GameState, serverId: string, cards: CardInstance
 /**
  * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
  * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
- * serverValue's root loop and the Corp's run gate (effectValues.ts runnerSeenSteal).
+ * serverValue's root loop and the Corp's run gate (effectValues.ts runnerBreachWorth, through serverValue).
  */
 export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
-
-/** A fresh facedown root card, as the Runner reads a card the Corp would install in an empty root (no counters, unseen). */
-export const FRESH_ROOT: CardInstance = { instanceId: '', cardCode: '', isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] };
 
 /**
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it (the CHECK view; where the agendas
