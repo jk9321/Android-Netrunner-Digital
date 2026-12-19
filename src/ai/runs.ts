@@ -2344,7 +2344,7 @@ const knownWins = (state: GameState, serverId: string, code: string, purse?: Bre
  * with none left), each one's code and points. The Runner view's central reads (serverWorth's unseen central and
  * Archives card, unseenStealHit) price an unseen agenda by these, so a scored or known agenda is not in its average.
  */
-function unseenAgendas(state: GameState): { points: number; codes: string[]; each: number[] } {
+export function unseenAgendas(state: GameState): { points: number; codes: string[]; each: number[] } {
   return memo(state, 'unseenAgendas', () => {
     const codes = poolAgendas(onePool(state, 'runner'));
     const points = codes.length ? codes.reduce((n, c) => n + (getCardDefinition(c).agenda_points ?? 0), 0) / codes.length : agendaOdds(state).points;
