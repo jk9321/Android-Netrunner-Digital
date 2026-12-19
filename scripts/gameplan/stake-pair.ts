@@ -1,7 +1,7 @@
 /**
  * Ice-follows-stake pair (fixes/corp-gameplan-1217/ice-follows-stake-plan.md; Corp coord 12-18 22:39Z): whole games from
  * the deal list, Normal Corp v Normal Runner, play unchanged (measurement only). One JSON line a game (winner, points,
- * agendas scored and stolen) and one a Corp turn: credit clicks, credits from goalStep, draws, ice installed from HQ,
+ * agendas scored and stolen, and the stolen ones by where the run was: hq, rd, archives, remote, other) and one a Corp turn: credit clicks, credits from goalStep, draws, ice installed from HQ,
  * ice installed on a central, the goal at its first main decision (gameplanGoal: met/reach/out; null with no agenda in
  * HQ) and HQ's agendas then, credits at its start and end, and rezGap (the scoring remote's unrezzed ice cost less the Corp's credits at the end of
  * the turn: above 0 = rez-short).
@@ -46,6 +46,7 @@ for (const [seed, corpName, runnerName] of deals) {
     console.log(JSON.stringify({ kind: 'turn', seed, ...turn, endCredits: b.corp.credits, rezGap: rezDue - b.corp.credits, hqAgendas: b.corp.hq.filter(c => typeOf(c) === 'agenda').length }));
     turn = null;
   };
+  const stolenAt: Record<string, number> = { hq: 0, rd: 0, archives: 0, remote: 0, other: 0 };
   withDiagnostics(d => {
     let last = '';
     d.onDecided = step => void (last = step);
@@ -66,9 +67,14 @@ for (const [seed, corpName, runnerName] of deals) {
         if (act.type === 'DRAW_CARD') turn.draw++;
         if (act.type === 'INSTALL_CARD' && before.corp.hq.some(c => c.instanceId === act.cardInstanceId && typeOf(c) === 'ice')) { turn.ice++; if (['hq', 'rd', 'archives'].includes(String((act as { targetServerId?: string }).targetServerId))) turn.iceCentral++; }
       }
+      const took = gr.state.runner.scoreArea.filter(c => typeOf(c) === 'agenda' && !before.runner.scoreArea.some(o => o.instanceId === c.instanceId)).length;
+      if (took) {
+        const at = before.activeRun?.server ?? 'other';
+        stolenAt[['hq', 'rd', 'archives'].includes(at) ? at : before.corp.servers[at] ? 'remote' : 'other'] += took;
+      }
       if (turn && gr.state.activePlayer === 'runner') closeTurn(gr.state);
     }
   });
   const s = gr.state;
-  console.log(JSON.stringify({ kind: 'game', seed, corp: corpName, runner: runnerName, winner: s.winner, turns: s.turnNumber, corpPts: pts(s.corp.scoreArea), runnerPts: pts(s.runner.scoreArea), scored: s.corp.scoreArea.filter(c => typeOf(c) === 'agenda').length, stolen: s.runner.scoreArea.filter(c => typeOf(c) === 'agenda').length, secs: Math.round((Date.now() - t0) / 1000) }));
+  console.log(JSON.stringify({ kind: 'game', seed, corp: corpName, runner: runnerName, winner: s.winner, turns: s.turnNumber, corpPts: pts(s.corp.scoreArea), runnerPts: pts(s.runner.scoreArea), scored: s.corp.scoreArea.filter(c => typeOf(c) === 'agenda').length, stolen: s.runner.scoreArea.filter(c => typeOf(c) === 'agenda').length, stolenAt, secs: Math.round((Date.now() - t0) / 1000) }));
 }
