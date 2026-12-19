@@ -61,6 +61,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     iceRezzed = 0,
     brokeTurns = 0;
   const installIce: number[] = [];
+  const installGap: number[] = [];
   let openWindowTurn = -1;
   let lastTurn = -1;
   const stolen: Record<string, number> = {};
@@ -101,7 +102,12 @@ for (const [seed, corpName, runnerName] of jobs) {
         const card = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
         if (card && typ(card) === 'agenda') {
           const sv = Object.values(a.corp.servers).find(v => v.root.some(c => c.instanceId === card.instanceId));
-          if (sv) installIce.push(sv.ice.length);
+          if (sv) {
+            installIce.push(sv.ice.length);
+            // The Runner's break-in to the agenda's remote (ice read as rezzed) less its credits: <= 0 = open; 99 = a wall
+            const b = sv.ice.length ? breakIn(a, sv) : 0;
+            installGap.push(b === BLOCK ? 99 : Math.round(b - a.runner.credits));
+          }
           acted = true;
         }
       }
@@ -166,6 +172,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       hqAgendaTurns,
       hqAgendaSum,
       installIce,
+      installGap,
       iceSeen,
       iceRezzed,
       brokeTurns,

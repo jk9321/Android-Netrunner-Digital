@@ -21,6 +21,8 @@ function table(gs, name) {
   console.log(`  Corp win        ${f(100 * mean(win), 1)}% +- ${f(100 * se(win), 1)}   (no winner: ${gs.filter(g => !g.winner).length})`);
   console.log(`  windows/game    ${f(mean(per('windows')))} +- ${f(se(per('windows')))}   used ${f(100 * used, 0)}%      Jeff 2.0-2.1`);
   console.log(`  remote ice at agenda install ${f(mean(inst))} +- ${f(se(inst))} (${inst.length} installs, ${f(inst.length / gs.length)}/game)   Jeff 1.6`);
+  const gap = gs.flatMap(g => g.installGap ?? []);
+  if (gap.length) console.log(`  agenda installs into a remote the Runner can pay through now ${f(100 * gap.filter(x => x <= 0).length / gap.length, 0)}%, over budget+3 ${f(100 * gap.filter(x => x > 3).length / gap.length, 0)}%`);
   console.log(`  ice rezzed      ${f(100 * rez, 0)}% (per game ${f(100 * mean(rezPer), 0)} +- ${f(100 * se(rezPer), 0)})   Jeff 62-71%`);
   console.log(`  HQ agendas/turn ${f(mean(hqPer))} +- ${f(se(hqPer))}   Jeff 1.4`);
   const st = {};
