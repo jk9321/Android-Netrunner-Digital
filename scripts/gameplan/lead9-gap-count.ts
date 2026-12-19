@@ -13,6 +13,9 @@ import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, iceSubtypes } from '../../src/core';
 import { breakerTypesNow, rigCoverage } from '../../src/ai/evaluate';
 import { guessHidden } from '../../src/ai/runnerReply';
+import { HeuristicCorpAI } from '../../src/ai/corpAI';
+import { inReply } from '../../src/ai/diagnostics';
+import { rezCandidates } from '../../src/ai/playout';
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
 import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
@@ -63,6 +66,41 @@ function guessedRead(end: GameState, last: GameState, serverId: string, credits:
   return { gb: gripBreakers.length > 0, gbAff: affordable, ge: gripEvent, how };
 }
 
+// Sample 0 played again (the reply's deal, agents and frame: runnerReply.ts replySampled), keeping each approach to an
+// unrezzed ice of `serverId` while the Corp holds the rez window: whether it could pay (playout.ts rezCandidates: a legal
+// rez), whether it rezzed, and the board (the real Corp is asked on it after the decision). `stolen`: the replay ends with
+// an agenda of `fresh` stolen (the same deal as the reply's sample 0)
+function rezReplay(end: GameState, serverId: string, fresh: Set<string>) {
+  const start = guessHidden(end, 0);
+  const approaches: { afford: boolean; rez: boolean; cost: number; credits: number; board: GameState; ice: string; title: string }[] = [];
+  const undo = inReply();
+  let gr: GameRunner;
+  try {
+    gr = new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
+    let runnerTurn = false;
+    for (let i = 0; i < 4000 && !gr.state.winner; i++) {
+      const st = gr.state;
+      const run = st.activeRun;
+      const w = st.priority;
+      const ice = run?.server === serverId && run.icePosition !== null ? st.corp.servers[serverId]?.ice[run.icePosition] : undefined;
+      const at = !!(w && w.holder === 'corp' && st.activePlayer === 'runner' && w.step === 'approach_ice' && ice && !ice.isRezzed && !st.pendingPrompts.length && !approaches.some(x => x.ice === ice.instanceId));
+      if (!gr.step()) break;
+      if (at) {
+        const act = (gr as unknown as { last?: { type: string; cardInstanceId?: string } }).last;
+        approaches.push({ afford: rezCandidates(st, 'approach_ice').length > 0, rez: act?.type === 'REZ_CARD' && act.cardInstanceId === ice!.instanceId, cost: Number(cardDef(ice!).cost ?? 0), credits: st.corp.credits, board: structuredClone(st), ice: ice!.instanceId, title: cardDef(ice!).title });
+      }
+      const now = gr.state;
+      if (now.activePlayer === 'runner') runnerTurn = true;
+      else if (runnerTurn && !now.activeRun) break;
+    }
+  } catch {
+    return null;
+  } finally {
+    undo();
+  }
+  return { approaches, stolen: gr.state.runner.scoreArea.some(c => fresh.has(c.instanceId)) };
+}
+
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
 const deckNamed = (name: string) => DECKS.find(x => x.name === name)!;
@@ -95,11 +133,13 @@ for (const [seed, corpName, runnerName] of deals) {
   const corp = createAgent('corp', 'normal');
   const choose = corp.chooseAction.bind(corp);
   let rows = 0;
-  const pending: { id: string; turn: number; server: string; credits: number; cover?: string; coverGrip?: string }[] = [];
+  const pending: { id: string; turn: number; server: string; credits: number; cover?: string; coverGrip?: string; unrezAtSteal?: number }[] = [];
   corp.chooseAction = (state: GameState) => {
     const rootRemote = remoteAgendas(state);
     const hqAgendas = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
     const s0: Sample0[] = [];
+    const replays: { same: boolean; approaches: NonNullable<ReturnType<typeof rezReplay>>['approaches']; cover: string }[] = [];
+    let replaying = false;
     let last: { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null = null;
     const pick = withDiagnostics(d => {
       d.onReplySample = (k, end, after, value, leaf, naked) => {
@@ -110,13 +150,37 @@ for (const [seed, corpName, runnerName] of deals) {
         const stolen = after.runner.scoreArea.filter(c => fresh.has(c.instanceId)).length;
         // The new agenda's server on the line's end board: its ice, rezzed ice and root cards
         const sv = Object.values(end.corp.servers).find(v => v.root.some(c => fresh.has(c.instanceId)));
+        if (replaying) return;
+        if (stolen && sv && sv.ice.length && coverOf(end, sv.id) !== 'all') {
+          replaying = true;
+          try {
+            const r = rezReplay(end, sv.id, fresh);
+            if (r) replays.push({ same: r.stolen, approaches: r.approaches, cover: coverOf(end, sv.id) });
+          } finally {
+            replaying = false;
+          }
+        }
         s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
       };
       d.onCandidates = (side, _values, actions, lines) => {
+        if (replaying) return;
         if (side === 'corp' && lines) last = { actions, lines };
       };
       return choose(state);
     });
+    // The real Corp's rez answer on each approach board (outside the decision, so no hook fires)
+    for (const r of replays) for (const ap of r.approaches) {
+      let realRez: boolean | null = null;
+      if (ap.afford) {
+        try {
+          const ra = new HeuristicCorpAI().chooseRez(structuredClone(ap.board), rezCandidates(ap.board, 'approach_ice')) as { type: string; cardInstanceId?: string } | null;
+          realRez = ra?.type === 'REZ_CARD' && ra.cardInstanceId === ap.ice;
+        } catch {
+          realRez = null;
+        }
+      }
+      console.log(JSON.stringify({ kind: 'rez', seed, turn: state.turnNumber, same: r.same, cover: r.cover, afford: ap.afford, rez: ap.rez, realRez, cost: ap.cost, credits: ap.credits, title: ap.title }));
+    }
     const got = last as { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null;
     if (got) {
       // Each line's sample 0, matched to the hook's records by value (sample 0 of every line is the same deal)
@@ -147,10 +211,11 @@ for (const [seed, corpName, runnerName] of deals) {
     if (!gr.step()) break;
     const after = gr.state;
     if (before.activePlayer === 'corp' && after.activePlayer === 'runner') for (const p of pending) if (p.cover === undefined) { p.cover = coverOf(after, p.server); p.coverGrip = coverOf(after, p.server, true); }
+    for (const p of pending) if (p.unrezAtSteal === undefined && after.runner.scoreArea.some(c => c.instanceId === p.id) && !before.runner.scoreArea.some(c => c.instanceId === p.id)) p.unrezAtSteal = before.corp.servers[p.server]?.ice.filter(c => !c.isRezzed).length ?? -1;
     if (after.activePlayer === 'runner') sawRunner = true;
     // The Runner's next turn has ended: each pending install is stolen or not
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && sawRunner) {
-      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id), cover: p.cover, coverGrip: p.coverGrip }));
+      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id), cover: p.cover, coverGrip: p.coverGrip, unrezAtSteal: p.unrezAtSteal }));
       sawRunner = false;
     }
   }
