@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
@@ -149,13 +149,15 @@ describe('one random R&D access reads the marks place by place, as rdWorth does 
 describe('the deal without the owner\'s odds: each root class at its check view (b3)', () => {
   // An advanced slot draws its code uniformly among the fitting ones (runnerReply.ts dealSlots): a first-fit take left
   // every code ahead of it unfitting, so the iced card dealt next was an agenda at 0.339, not 0.476
-  it('an iced card, an advanced card and a bare live threat are agendas at remoteAgendaOdds\' rate, over 2,000 deals', () => {
+  it('an iced card at the pool share, an advanced card and a bare live threat at remoteAgendaOdds\' rate, over 2,000 deals', () => {
     // remote-1 iced, remote-2 advanced 2, remote-3 bare with a live threat (Seamless Launch in the pool, 10 credits)
     const base = board([...POOL, SEAMLESS], [{ adv: 0, iced: true }, { adv: 2 }, { adv: 0 }]);
     base.corp.credits = 10;
     const view = structuredClone(base); // asked boards are frozen: price a copy, deal from the base
     expect(bareLiveThreat(view, onePool(view, 'runner'))).toBe(true);
-    const check = [1, 2, 3].map(k => remoteAgendaOdds(view, view.corp.servers[`remote-${k}`], root(view, k)));
+    // The plain deal (no owner odds) draws an unadvanced card from the shuffle, so the iced card reads the pool's share,
+    // rootAgendaOdds; the check view adds the iced-remote factor on top (R-399), which only the owner's deal carries
+    const check = [1, 2, 3].map(k => (k === 1 ? rootAgendaOdds(view, onePool(view, 'runner'), root(view, 1)) : remoteAgendaOdds(view, view.corp.servers[`remote-${k}`], root(view, k))));
     const N = 2000;
     const hits = [0, 0, 0];
     const rng = createRng(333);
@@ -229,5 +231,36 @@ describe('the played cards weigh in the HQ count (R-333; r-d/r333/fit-report.md)
     // 15 public cards out of 12 drawn: C(k - x, 14) = 0 for every x
     const shown = { cards: 15, agendas: 1 };
     expect(drawnAgendas(40, 10, 12, 1, 6, x => x, shown)).toBe(drawnAgendas(40, 10, 12, 1, 6, x => x));
+  });
+});
+
+describe('R-399: an unadvanced card behind ice reads the measured iced-remote factor (both views)', () => {
+  it('iced: belief and check are the pool share times ICED_REMOTE_AGENDA_FACTOR; bare and advanced cards unchanged', () => {
+    const s = board(POOL, [{ adv: 0, iced: true }, { adv: 0 }, { adv: 2 }]);
+    const p = onePool(s, 'runner');
+    const odds = rootAgendaOdds(s, p, root(s, 1));
+    expect(odds * ICED_REMOTE_AGENDA_FACTOR).toBeLessThan(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'belief')).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(rootAgendaChance(s, p, root(s, 1), 'check')).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1))).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(rootAgendaChance(s, p, root(s, 2), 'belief')).toBeCloseTo(rootAgendaOdds(s, p, root(s, 2)) * BARE_REMOTE_AGENDA_SHARE, 12);
+    expect(rootAgendaChance(s, p, root(s, 3), 'check')).toBe(rootAgendaChance(s, p, root(s, 3), 'check', true));
+    expect(rootAgendaChance(s, p, root(s, 3), 'belief')).toBeLessThan(1);
+  });
+
+  it('capped at 1: a pool of agendas and nothing else to be', () => {
+    const s = board(Array(40).fill(OFFWORLD), [{ adv: 0, iced: true }]);
+    const p = onePool(s, 'runner');
+    expect(rootAgendaOdds(s, p, root(s, 1)) * ICED_REMOTE_AGENDA_FACTOR).toBeGreaterThan(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'belief')).toBe(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'check')).toBe(1);
+  });
+
+  it('the zones still sum to the pool\'s agendas: the iced root takes its agendas from HQ and R&D', () => {
+    const s = board(POOL, [{ adv: 0, iced: true }]);
+    const z = zoneAgendas(s);
+    const p = onePool(s, 'runner');
+    expect(z.roots).toBeCloseTo(rootAgendaBelief(s, p, root(s, 1)), 12);
+    expect(z.hq + z.rd + z.roots + z.archives).toBeCloseTo(poolAgendas(p).length, 9);
   });
 });

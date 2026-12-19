@@ -274,6 +274,16 @@ export const archivesAgendaShare = (state: GameState): number => centralOdds(one
  */
 export const BARE_REMOTE_AGENDA_SHARE = 0.09;
 
+/**
+ * How often a facedown unadvanced card in a remote with ice is an agenda, against the pool's share (rootAgendaOdds): the
+ * Corp puts its agendas behind its ice. Measured on the g3 deals' Runner turn starts (R-399: 3,089 such card-turns in
+ * 663 self-play games, truth 0.566 against a pool share of 0.353; least squares 1.65, 1.60 fitted on half the games and
+ * scored on the other half, Brier 0.227 -> 0.168; /mnt/project-files/netrunner-ai/runner-rework/r-d/r399/report.md). The
+ * read keeps its shape (fewer per card with more hidden iced cards, lower as a card ages) and the factor sets its level,
+ * capped at 1. Read by both views (rootAgendaChance): the check under-read as much as the belief.
+ */
+export const ICED_REMOTE_AGENDA_FACTOR = 1.6;
+
 /** A card in the root of a remote with no ice in front of it. */
 export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
   Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
@@ -359,7 +369,7 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
  * (rootCounts, rootAgendaOdds): none where the root allows only an upgrade (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); an
  * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades; in the belief,
  * over every root kind while an any-card placer is seen, rule 1.18.2); an unadvanced one at rootAgendaOdds, times
- * BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The views:
+ * BARE_REMOTE_AGENDA_SHARE in a remote with no ice and ICED_REMOTE_AGENDA_FACTOR in one with ice (capped at 1). The views:
  * - 'belief' (where the agendas are: zoneAgendas, boardNeed, rootCardAccess; rootAgendaBelief);
  * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; runs.ts
  *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
@@ -370,7 +380,9 @@ export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInst
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return rootCounts(state, p).advanced[view];
   const odds = rootAgendaOdds(state, p, card);
-  return inBareRemote(state, card) && (view === 'belief' || !live) ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
+  if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
+  // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)
+  return Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR);
 }
 
 /** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */

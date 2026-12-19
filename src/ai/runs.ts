@@ -1830,7 +1830,7 @@ export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): numbe
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
  * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own
  * decisions (serverWorth, corpBoardValue's Runner leaf) and the Corp's run gate. An unadvanced card behind ice reads the
- * pool's share: ice in front adds nothing to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1).
+ * pool's share times the measured iced-remote factor (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   const p = onePool(state, 'runner');
