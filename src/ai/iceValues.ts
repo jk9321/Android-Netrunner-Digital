@@ -1,9 +1,9 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
-import { maxHandSize, rezCost } from '../core/engine/cardEffects';
+import { maxHandSize, rezCost, trashCost } from '../core/engine/cardEffects';
 import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
-import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
+import { StealPrice, creditsLessCost, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
 import { PACE } from './effectValues';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
@@ -245,15 +245,23 @@ function guardShare(state: GameState, server: ServerState, breaks: number): numb
 /** Whether `ice` is installed (ice in HQ, which iceWorth also prices, takes no counters there). */
 const installedIn = (state: GameState, ice: CardInstance): boolean => Object.values(state.corp.servers).some(s => s.ice.some(c => c.instanceId === ice.instanceId));
 
-/** What a breach of `server` would cost the Corp over the turns its ice stands, as the Corp sees it (plan.iceProtects). */
+/**
+ * What an open `server` would cost the Corp on the Runner's next turn, as the Corp sees it (plan.iceProtects): one horizon
+ * and one price for every server, the swing of both sides' points (stolenAgendaCost 'swing'), so it weighs against the
+ * per-run break prices guardShare divides it by. HQ and R&D: the runs PACE puts there a turn, one access each (7.4.1b-c,
+ * 7.3.5a) at centralAccess's one access. A remote: its root once, an agenda at its swing, an asset or upgrade at the
+ * Corp's keep less the trash cost the Runner pays for it (trashedStake). In the Runner's frames (pricing.ts runnerFrame)
+ * the centrals as the frozen Runner reads them: the Runner's points over the turns left.
+ */
 export function serverStake(state: GameState, server: ServerState): number {
-  const turns = turnsLeft(state);
   if (server.id === 'hq' || server.id === 'rd') {
-    // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at (the Runner's points), on the
-    // runs the Runner makes there over the turns left (PACE); HQ as it is on the next turn's runs (hqRunStake), the deck's average after
-    const { density } = centralAccess(state, 'runner');
-    const runs = PACE.runs * (server.id === 'hq' ? PACE.hqShare : PACE.rdShare);
-    return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
+    if (runnerFrame()) {
+      const turns = turnsLeft(state);
+      const { density } = centralAccess(state, 'runner');
+      const runs = PACE.runs * (server.id === 'hq' ? PACE.hqShare : PACE.rdShare);
+      return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
+    }
+    return server.id === 'hq' ? hqRunStake(state, 'swing') : PACE.runs * PACE.rdShare * centralAccess(state, 'swing').density;
   }
   if (server.id === 'archives') {
     // An agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake; in the Runner's frames
@@ -266,10 +274,8 @@ export function serverStake(state: GameState, server: ServerState): number {
   for (const card of server.root) {
     const def = cardDef(card);
     if (def.type_code === 'agenda') stake += stolenAgendaCost(state, def.agenda_points ?? 1, 'swing');
-    // An asset or upgrade at its listed keep worth, not its priced worth: that reads the server's ice (Manegarm
-    // Skunkworks' tax, an asset's trash risk behind ice), which reads this stake, a value loop
-    else if (def.type_code === 'asset') asset += isTrap(card.cardCode) ? 0 : Math.max(0, corpKeepValue(card.cardCode));
-    else if (!isTrap(card.cardCode)) stake += Math.max(0, corpKeepValue(card.cardCode));
+    else if (def.type_code === 'asset') asset += trashedStake(state, card);
+    else stake += trashedStake(state, card);
   }
   // The scoring remote (board.ts scoringRemote: most ice) holding no agenda, its root empty or upgrades only, is where the
   // next agenda goes (a remote root holds one agenda or asset and any number of upgrades, rules 4.6.6e, 3.6.2): the deck's
@@ -296,6 +302,20 @@ function plannedRemote(state: GameState): ServerState | null {
  */
 function assetRootOpen(state: GameState): boolean {
   return !runnerFrame() && state.corp.hq.some(c => cardDef(c).type_code === 'agenda');
+}
+
+/**
+ * A trashable root card's stake: the Corp's listed keep worth (corpKeepValue: its priced worth reads the server's ice,
+ * which reads this stake, a value loop) less the trash cost the Runner pays (rule 7.3.3; the engine's trashCost), at
+ * what those credits cost the Runner (valueModel creditsLessCost), at least 0; a trap or a card the Runner can't
+ * trash stakes nothing. In the Runner's frames the listed keep, as the frozen Runner reads it.
+ */
+function trashedStake(state: GameState, card: CardInstance): number {
+  if (isTrap(card.cardCode)) return 0;
+  if (runnerFrame()) return Math.max(0, corpKeepValue(card.cardCode));
+  const cost = trashCost(state, card);
+  if (cost === null) return 0;
+  return Math.max(0, corpKeepValue(card.cardCode) - creditsLessCost(state, 'runner', 'corp', cost));
 }
 
 /**
