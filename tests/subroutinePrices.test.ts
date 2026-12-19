@@ -51,6 +51,11 @@ const FAULT_LABELS: Record<string, string> = {
   'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).': 'R-388: Orbital no longer a tag punisher',
   // (Funhouse's 4 credits does not move on the grid: there the tag is never dearer than 4 credits)
   'Give the Runner 1 tag unless they pay 3 credits.': "R-389: paysOr's rule (the cheaper of 3 credits and the tag; the tag below 3 credits), not always the 3 credits",
+  // R-396: an agenda's damage as it is scored counts on the damage clock only when the Corp can score it (the grid's
+  // boards advance nothing), so core damage, priced off the clock, is cheaper
+  'Do 1 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
+  'If the Runner is tagged, do 1 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
+  'Do 2 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
 };
 
 describe('the subroutine price is a table keyed by the facts (S item 1)', () => {

@@ -90,8 +90,11 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // (runs.ts unknownIcePrice: 1.5 credits and 11.8 damage risk at the 3-card grip) the gate closes (0.038), and with the
   // Runner's next-turn money read (nextTurnMoney.ts runnerMoney) the Corp installs it: the Normal Runner did not run it in
   // the played-out turns, Attini unrezzed or rezzed (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
-  it('T2 #12: the Normal Corp puts Send a Message behind the unrezzed Attini', () => {
+  // R-396 (an agenda's damage as it is scored counts on the damage clock only when the Corp can score it): the pick moves
+  // to a draw (recorded as found, not traced). Installed, the played-out turns (attini-turn.ts) still see the Runner run
+  // Archives and HQ, not remote-1
+  it('T2 #12: the Normal Corp draws (R-396; it put Send a Message behind the unrezzed Attini before)', () => {
     const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12)));
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
+    expect(pick).toMatchObject({ type: 'DRAW_CARD' });
   }, 240_000);
 });

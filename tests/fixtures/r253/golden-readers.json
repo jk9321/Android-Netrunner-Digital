@@ -197,9 +197,6 @@
   }
  },
  "Audrey v2 / an ice it does not break": {
-  "readers": {
-   "corpRez": "rez"
-  },
   "twin": {
    "breakPlans": [
     {

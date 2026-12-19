@@ -48,7 +48,9 @@ describe('the clock reads a per-hand chance of a threat (R-336)', () => {
     expect(marked).toBeGreaterThan(0);
     const hand = handThreatOdds(s, true);
     expect(hand).toBeCloseTo(1 - noneByHand(unseen, marked, 3 + 1), 6);
-    expect(hand).toBeCloseTo(0.495, 2);
+    // R-396: Salvo Testing (1 core damage as it is scored) can't be scored on the Corp's next turn here (no remote card
+    // close enough), so it is no threat: 0.495 -> 0.279
+    expect(hand).toBeCloseTo(0.279, 2);
     // The deck share times a fixed 3.73 cards (the learned term it replaces) read 0.55 here
     expect(hand).toBeLessThan(Math.min(1, 3.7335573987851896 * damageThreat(s, true).share));
   });
@@ -101,7 +103,9 @@ describe('the clock reads a per-hand chance of a threat (R-336)', () => {
   it('no threat in the decklist: the clock reads 0, as before', () => {
     const s = newGame(5);
     const corp = [...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap(sv => [...sv.ice, ...sv.root])];
-    for (const c of corp) if (threatDamage(s, c.cardCode, true) > 0) c.cardCode = HEDGE_FUND;
+    // Decided on a copy: the clock's card test reads cached board facts (an agenda's scorable test), which freeze s
+    const asked = structuredClone(s);
+    for (const c of corp) if (threatDamage(asked, c.cardCode, true) > 0) c.cardCode = HEDGE_FUND;
     expect(damageThreat(s, true).burst).toBe(0);
     expect(handThreatOdds(s, true)).toBe(0);
     expect(flatlineOdds(s, lifeGrip(s), true)).toBe(0);

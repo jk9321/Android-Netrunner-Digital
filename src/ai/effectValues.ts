@@ -2,7 +2,7 @@ import { CardInstance, GameState, ServerState, SideCode, advancementRequirement,
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { knownIncome, nextClicks, nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
+import { advancesFrom, corpNextTurn, knownIncome, nextClicks, nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
 import { iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
 import { runnerInstallCost } from '../core/engine/actions/install';
 import type { IceSubtype } from '../core/scripts/types';
@@ -15,7 +15,7 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, FRESH_ROOT, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, FRESH_ROOT, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -665,7 +665,37 @@ export function damageThreat(state: GameState, corpTurn = false): { burst: numbe
  */
 export function threatDamage(state: GameState, code: string, corpTurn: boolean): number {
   if (!corpTurn) return cardDamage(code);
-  return getCardDefinition(code).type_code === 'ice' ? 0 : ownTurnDamage(state, code);
+  const type = getCardDefinition(code).type_code;
+  if (type === 'ice') return 0;
+  // An agenda deals its damage as it is scored (Orbital Superiority, Sting!): a threat only on a Corp turn that can score it
+  if (type === 'agenda' && !agendaScorable(state, code)) return 0;
+  return ownTurnDamage(state, code);
+}
+
+/**
+ * Whether an agenda of `code` could be scored on the Corp's turn the clock reads (rule 7.1: advanced to its requirement,
+ * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
+ * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
+ * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
+ * be it) count, and a counter-placing operation in the unseen pool may finish it (runs.ts advanceReach). By printed
+ * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
+ * advanced facedown card counts as a possible copy, which errs toward a threat.
+ */
+export function agendaScorable(state: GameState, code: string): boolean {
+  return memo(state, `agendaScorable:${code}`, () => {
+    const need = getCardDefinition(code).advancement_cost ?? Infinity;
+    const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
+    if (turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
+    const counters = Object.values(state.corp.servers)
+      .filter(sv => sv.isRemote)
+      .flatMap(sv => sv.root)
+      .filter(c => hiddenFromRunner(c) || c.cardCode === code)
+      .map(c => c.advancementCounters ?? 0);
+    if (!counters.length) return false;
+    const most = Math.max(...counters);
+    const pool = onePool(state, 'runner');
+    return turns.some(t => most + advanceReach(state, pool, t) >= need);
+  });
 }
 
 /** handThreatOdds' values by position (as damageThreat's map: the inner key is corpTurn). */
