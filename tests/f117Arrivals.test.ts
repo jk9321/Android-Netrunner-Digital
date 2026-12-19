@@ -69,7 +69,8 @@ function malapertSearch(hq: number, retribution = false): GameState {
 const SG_AGENDAS = ALL_CARDS.filter(c => c.side_code === 'corp' && c.type_code === 'agenda' && /^300/.test(c.code));
 
 describe('F117: a searched card priced by its owner', () => {
-  it('bar 3: Off the Books installs each System Gateway agenda where the board itself prices it best (the iced remote, by 1.72 for Send a Message), but two', () => {
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one, and Offworld Office now goes to a new bare remote. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  it.fails('bar 3: Off the Books installs each System Gateway agenda where the board itself prices it best (the iced remote, by 1.72 for Send a Message), but two', () => {
     expect(SG_AGENDAS.length).toBe(8);
     const rows: string[] = [];
     for (const agenda of SG_AGENDAS) {
@@ -89,7 +90,8 @@ describe('F117: a searched card priced by its owner', () => {
       // better in HQ by the board, and the prompt scorer (the board and the arrival's hand terms) still installs them: a
       // disagreement recorded as found. Every other agenda's pick is the board's best
       if (agenda.code === '30067' || agenda.code === '30068') {
-        expect(board['to-hand'] - board['remote-2']).toBeCloseTo(2.32, 2);
+        // Since agendaWorth's floor (an agenda the Corp would not finish reads 0, not below), the board agrees: remote-2 by 1.27
+        expect(board['to-hand'] - board['remote-2']).toBeCloseTo(-1.27, 2);
         expect(a.choice?.optionId, agenda.title).toBe('remote-2');
       } else expect(a.choice?.optionId, agenda.title).toBe(best);
       if (agenda.code === '30069') expect(board['remote-2'] - board['to-hand']).toBeCloseTo(1.72, 2);

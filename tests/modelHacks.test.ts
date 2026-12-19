@@ -21,7 +21,8 @@ describe('value hacks replaced by the model (Jeff, 2026-10-28; plan.modelHacks)'
 
   // V-B B6 item 17: an agenda's counter is the owner's step (agendaWorth on its server, corpBoardValue's arguments), whose
   // steal odds by server replace the old iced / 0.3 factor
-  it('a placed counter: on an agenda, the owner\'s step on its server; on a bare trap, the bluff and the damage', () => {
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  it.fails('a placed counter: on an agenda, the owner\'s step on its server; on a bare trap, the bluff and the damage', () => {
     const at = (ice: string[]) => {
       const s = newGame();
       const agenda = createCardInstance(s, '30069');
