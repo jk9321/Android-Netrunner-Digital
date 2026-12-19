@@ -127,11 +127,16 @@ merged ones, cleanup-*) go with the nightly merged-only rule.
 | ai-corp-wide-root | c4d01b5feb83954662bfaed6565dbeb94e00aca7 | 2026-12-12 | Level-up 4a root widening (Corp K=8): no gain (-0.1 ± 1.2 at equal work, -0.8 ± 1.2 at +18%); per-side candidates structure and lockstep TIP_K kept for a re-test once the reply is cheaper. Results: netrunner-ai/levelup-step1/wide-root/results.md. Can go with the next one-time delete list (tag archive/ first). |
 | ai-rd-runner-alloc | 040ef95d67b027eb5f4499e9c9aa7cec9845d851 | 2026-12-12 | Level-up 4b (the Runner's sampled Corp reply with 4a's top-k rule), paused by Jeff before any CI run: the tree search plan comes next. Commit 664ec9f (one reply sampler for both sides, play identical; HeuristicCorpAI ownView) is what the tree's Runner reply would reuse; 040ef95 adds leafTop behind a batch-only switch, tests pass, never measured. Notes: netrunner-ai/levelup-step1/runner-alloc/ (step0.md, ruling-step0.md, parked.md). |
 | ai-corp-gameplan-plain-steps | 462b80b4872be5f98a2e6d653d8092559a598c26 | 2026-12-18 | Jeff's plain step-order arm (12-18 05:35Z: ice each central, one remote to 2 ice, then score there): lost v the lot (wins -0.094 ± 0.023, scored -0.53 ± 0.06; agendas behind unrezzed ice stolen). Kept for Jeff's call; results netrunner-ai/fixes/corp-gameplan-1217/overnight-1218-leads.md (lead 3). |
+| ai-corp-stake-ice | 55b82756b762a05514c19044c657149c70eda62b | 2026-12-19 | Stake-ice arm (A v5): parked, re-test on top of a reply-side fix |
+| ai-corp-stake-b | e7d74aa20c6387cd251d4614431f384bb1bf4aec | 2026-12-19 | One stake owner (B): failed the keep bar (wins -0.020, more HQ hoarding); reprices every ice |
+| ai-corp-gate-owner-2 | 0b614c1c5b720e7050505630684470c7e513507f | 2026-12-19 | Step A (gate reads the Runner's own breach worth): more accurate guess but leans down on every line and flips Jeff's #107 install pin on reply noise; waits for a reply-side change (leave-one-out arm then) |
+| ai-corp-ice-marginal | 868951792bbcf9d7c5435af3c88e7cdcadc9f279 | 2026-12-19 | Ice-marginal it1/it2 (stake x (1 - stealOdds)): lost (-0.053/-0.054 wins); re-test list |
+| ai-corp-advance-paid | 53f8a3a0818ea924d8aff29deaa2bc2992c9a629 | 2026-12-19 | Lead 6 (agenda advances paid only while it stands): keep bar not met; re-test list |
 
-## Pending for the next one-time delete list (Corp gameplan, 12-17/18)
+## Pending for the next one-time delete list (Corp gameplan, 12-17 to 12-19)
 
 Measurement arms and bases from the Corp gameplan work (merged to beta 9821b3df); never meant to merge. Results:
-netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
+netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/). 12-19 overnight: measurement arms, counts and first cuts; the content-on-beta branches are listed in case the nightly cleanup keeps them. Results: netrunner-ai/fixes/corp-gameplan-1217/overnight-1219-leads.md.
 
 | Branch | Tip SHA | Last commit | Why it could go |
 |---|---|---|---|
@@ -147,6 +152,47 @@ netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
 | ai-corp-gameplan-rf-scoring-nohq | f58140209bb5685ce6a71f7515f2b4b7ac7ba81b | 2026-12-18 | Lead 2b arm without the HQ wait: lost |
 | ai-corp-tempo-count | 91db19e9798fb3e0ea52ff7afa68d596dedfa0a3 | 2026-12-18 | Read-only counts (Jeff's Corp tempo; goal-plan step 0): scripts only, results in fixes/corp-gameplan-1217/jeff-tempo/ |
 | ai-corp-goal-base | 7cc1e5bdde212ae96f90040a58b0af2541682f67 | 2026-12-18 | Measurement base for the goal build pairs (beta + why-hold counts + g3b deals), never merges; results in fixes/corp-gameplan-1217/goal-pair/ |
+| ai-rd-split-r390 | f700008dfb9b2e20c725136fb9c9725505bd7181 | 2026-12-19 | content on beta a069e0e1 (rebased) |
+| ai-corp-goal-loo | dba6e9ab13394bcb6e5a7a528554d8ffd699abcf | 2026-12-18 | Goal build leave-one-out arm (measurement only) |
+| ai-corp-goal-loo-gate | 57dcc2728b10cfb7ce1b2d94f679dad2902fb643 | 2026-12-18 | Goal build leave-one-out arm, gate off (measurement only) |
+| ai-corp-goal-loo-exposure | 3923ea309253c4f0aa58be24b9405f3a66934dd9 | 2026-12-18 | Goal build leave-one-out arm, exposure off (measurement only) |
+| ai-corp-goal-loo-all | 7781f93bed20b84b0d56ee8271e218e77d74cc5a | 2026-12-18 | Goal build leave-one-out arm, all off (measurement only) |
+| ai-corp-goal-leak | cc48d8f14bd6fb97cd3e396711d66fdc68a85cc5 | 2026-12-18 | Goal build leak count (measurement only) |
+| ai-corp-tempo-count2 | fb6f374047361bb7422ffd5db19d15821f100ce2 | 2026-12-18 | Corp tempo count v2 (scripts only) |
+| ai-corp-stake-pair-base | bb5386435dc6625e337acc3112dccd576ecf2cdf | 2026-12-19 | Stake pair measurement base |
+| ai-corp-stake-pair-a | 51fdf54a191a077e345a5c0f06ed335f4d7443d4 | 2026-12-19 | Stake pair arm A (measurement only) |
+| ai-corp-stake-pair-ab | 0dd00234f3ee18ba9b321fb3daebc86b4535010f | 2026-12-19 | Stake pair arm A+B (measurement only) |
+| ai-corp-stake-step0 | 3e4972441ccc14db71c567d01b87292c34dccfbb | 2026-12-18 | Stake step 0 count (scripts only) |
+| ai-corp-stake-step0b | d8e3810df557f8c90be490dda120b76d4d5e087a | 2026-12-18 | Stake step 0b count (scripts only) |
+| ai-corp-bank-rez-step0 | 0733e80b5277d96e356fb3a2717ece625a515447 | 2026-12-19 | Bank-rez step 0 count (scripts only) |
+| ai-corp-pair-v2 | 43f1b438dd8da8bd2c0f577da5e74e9e07375434 | 2026-12-19 | Pair base 2 (beta f68557d9 + pair scripts + stolenAt), never merges |
+| ai-corp-advance-paid-m | 582d2be9564cb2b0a973dc3759569018d79a1ef2 | 2026-12-19 | Lead 6 measurement arm |
+| ai-corp-f296a-m | 6caafcc928655d681083741260d8d7fe71e8a76d | 2026-12-19 | F296a measurement arm (F296a on beta 90c14b40) |
+| ai-corp-f296b-m | a88a2e718586d0b8686db81f6daa1da5c98f7045 | 2026-12-19 | F296b measurement arm |
+| ai-corp-gate-owner | 02c3181f66138fc3abdf304e28c8ef5ca46a4b6b | 2026-12-19 | Step A first cut; superseded by ai-corp-gate-owner-2 (parked) |
+| ai-corp-gate-owner-m | 7ef438ea9b1a73ebd5bd0705a28cca0b8cbc3ce1 | 2026-12-19 | Step A measurement arm |
+| ai-corp-ice-marginal-it1f | a730b61254ee82287f5168e159c6d40bafa073cd | 2026-12-19 | Lead 4 arm (it1 on F299): lost |
+| ai-corp-ice-marginal-m-f299 | 0a2b30c7b07d63b953fe79c9b6ad98a4dec014cd | 2026-12-19 | F299 measurement arm (F299 on beta) |
+| ai-corp-ice-marginal-m-f299it2 | 9a9d4860ce39f05ed064d0aa441d041a4f65fcae | 2026-12-19 | Lead 3 measurement arm (it2): lost |
+| ai-corp-ice-marginal-m-it1f | 5cd7104689cd032cf38db11398c402bbe598527d | 2026-12-19 | Lead 4 measurement arm: lost |
+| ai-corp-ice-marginal-m1 | 8ff5dcffb25eda9c1dd05753d64f699d3e2a1cd6 | 2026-12-19 | Lead 1 measurement arm: lost |
+| ai-corp-ice-marginal-m2 | c1d39780822b58047f9918e30b06d37b6889c8f3 | 2026-12-19 | Ice-marginal measurement arm |
+| ai-corp-remote-ice-fit | 9a73ad2e8ea992eae5ba26ef232a5f6858b3faba | 2026-12-19 | Remote ice fit count (scripts only) |
+| ai-corp-remote-ice-step0 | 629aae25dd76aee5011f796fef0f60f9d166767b | 2026-12-19 | Remote ice step 0 count (scripts only) |
+| ai-corp-reply-noise | 7e1c64ae9236b032583d6dad3d3603dc7e1b6236 | 2026-12-19 | Leads 8 and 9-9f counts (reply sampling, imagined v real steal), never merges; results in overnight-1219-leads.md |
+| ai-corp-split-rows-m | 0cc9d276c96196fc16efde25823c048bdf859cf7 | 2026-12-19 | F295+F296 measurement arm |
+| ai-corp-stake-b-m | 9b4e823ef09e6d66e91762e3ad3beb614e55d6c2 | 2026-12-19 | Stake B measurement arm |
+| ai-corp-stake-bnp | 4a05e720c52dbc528bca91b1274eb5179d3d055a | 2026-12-19 | Stake B without icePlanned: dropped (wins -0.032) |
+| ai-corp-stake-bnp-m | 6e6e01e4093ff5a903fc82e79987d23f6cbabab3 | 2026-12-19 | Stake B-np measurement arm |
+| ai-corp-stake-b0 | 61060e71f6b59eaa6488b2f8292ea723cd0ad70d | 2026-12-19 | B0 first cut; content on beta as ai-corp-b0-hqmix e6ee9d57 |
+| ai-corp-steal-guess-count | ce4f4a05309c33808f1eefcc602992473f2c9733 | 2026-12-19 | S13 steal-guess count (scripts only) |
+| ai-corp-steal-guess-count-a | a59bae19b075565fd1389d8220178f12d77ba355 | 2026-12-19 | S13 re-count on step A (scripts only) |
+| ai-corp-f296 | dd12d16e88875296087e6a8124fd879cd6779f83 | 2026-12-19 | F296 before the split; content on beta as F296a + F296b |
+| ai-corp-split-rows | 479f0b59e6242f57c8ce0ab1f8923481fc3feddd | 2026-12-19 | F295+F296 combined; content on beta (F295 f68557d9, F296a, F296b) |
+| ai-corp-f299 | 00f5a6f5f3565515c0ed2a44ef619efdd5517235 | 2026-12-19 | Content on beta 00f5a6f5 |
+| ai-corp-f295 | f68557d93029f237912d46c0ab04e4b34a09d82c | 2026-12-19 | Content on beta f68557d9 |
+| ai-corp-f296a | 90c14b40dbdff4a26ee8c51e0900568e6c19c0db | 2026-12-19 | Content on beta 90c14b40 |
+| ai-corp-b0-hqmix | e6ee9d57a7298bb5fadbb4dc6bcefb38c384b35a | 2026-12-19 | Content on beta e6ee9d57 |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
