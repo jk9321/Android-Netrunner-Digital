@@ -19,16 +19,23 @@ import { newGame } from './helpers';
 import { dealState } from '../scripts/stage-a/harness';
 import { makeTable } from '../src/ai/params';
 
-function midGame() {
+function midGameRunner() {
   const game = new GameRunner(dealState(1001), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   for (let i = 0; i < 60 && game.step(); i++);
-  return game.state;
+  return game;
+}
+
+function midGame() {
+  return midGameRunner().state;
 }
 
 // clickWorth's map is by position since F3 (valueModel stateEntries): a board with another stack is priced on its own
 describe("clickWorth's key holds the stack", () => {
   it('a Runner board with a stack card swapped for a heap card is priced on its own', () => {
-    const s = midGame();
+    // A board where the Runner has clicks to spend: with none, clickWorth reads no draw and no stack swap moves it
+    const game = midGameRunner();
+    for (let i = 0; i < 60 && !(game.state.activePlayer === 'runner' && game.state.runner.clicks > 0) && game.step(); i++);
+    const s = game.state;
     expect(s.runner.heap.length).toBeGreaterThan(0);
     // The first stack card whose swap for the heap's first card moves clickWorth, each board priced alone (a swap of a
     // card with a twin in the stack, or one no draw reads, moves nothing; which card that is depends on the game reached)

@@ -36,16 +36,17 @@ describe('Synapse Global free install (bug report #13; untangle U-M commit 5, D7
   // Doomscroll goes on a central the Runner can reach for agendas, HQ or R&D, not Archives or the asset remote. Which of
   // HQ and R&D is the look-ahead's call (the old pin's "bare R&D" alone was not a rule the model holds). Under round 0
   // the hand copy went to a remote (remote-2, protects' clamp ties the servers); under the shipped Corp table it goes on a
-  // central. The score still ties new, HQ and R&D exactly; the tie rule for an ice install prompt's servers (prompts.ts
-  // iceServerTie: a central over a new remote, HQ and R&D in the ice fallback's order) picks R&D, the bare central
-  it('installs Doomscroll on HQ or R&D, not Archives or the asset remote', () => {
+  // central. Since the Corp's run gate reads the Runner's own breach worth, a new remote's ice is a safer home for
+  // Offworld Office (the hand price's safest remote): new 2.76, the asset remote 2.60, HQ and R&D 2.47, Archives 1.58, so
+  // the hand copy starts a scoring remote. Never Archives or the asset remote
+  it('installs Doomscroll on HQ, R&D or a new scoring remote, not Archives or the asset remote', () => {
     for (const agent of [createAgent('corp', 'normal')]) {
       const s0 = outOfClicks();
       // The hand copy (HQ's ice already holds a rezzed Doomscroll, so the installed card is found by its instance)
       const id = s0.corp.hq.find(c => cardDef(c).title === 'Doomscroll')!.instanceId;
       const s = answerAll(s0, agent);
       const at = Object.values(s.corp.servers).find(v => v.ice.some(c => c.instanceId === id))?.id;
-      expect(['hq', 'rd']).toContain(at);
+      expect(['hq', 'rd', 'remote-2']).toContain(at);
     }
   });
 
