@@ -77,6 +77,16 @@ export function hqKnown(state: GameState): { size: number; agendas: number; know
   return { size, agendas, known, unseen: size - known };
 }
 
+/**
+ * One random HQ access as the Runner prices it: the cards it surely knows are in HQ at what `sure` sums for them (given
+ * hqKnown's counts), the other cards at what `rest` gives for their count, over HQ's size (10.2.2b, 1.12.3); `empty` for an empty HQ. The one
+ * statement of the HQ mix for runs.ts hqAgendaOdds, hqAgendaWorth, serverWorth's HQ win chance and centralTraps' HQ traps.
+ */
+export function hqMix(state: GameState, sure: (k: ReturnType<typeof hqKnown>) => number, rest: (unseen: number) => number, empty = 0): number {
+  const k = hqKnown(state);
+  return k.size === 0 ? empty : (sure(k) + rest(k.unseen)) / k.size;
+}
+
 function build(state: GameState, viewer: SideCode): HiddenPool {
   const corp = state.corp;
   if (viewer === 'corp') return { codes: corp.rd.map(c => c.cardCode), hiddenIce: 0, removed: [], viewer };

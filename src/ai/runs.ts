@@ -10,7 +10,7 @@ import { linkValue } from '../core/scripts/effects';
 import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceable, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
-import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
@@ -1648,11 +1648,7 @@ function centralTraps(state: GameState, zone: 'hq' | 'rd', grip: number, purse?:
   };
   const { unseen: count } = agendaOdds(state);
   const unseen = count > 0 ? unseenTraps(state).traps.reduce((n, c) => n + known(c), 0) / count : 0;
-  const hq = (): number => {
-    const { size, unseen: rest } = hqKnown(state);
-    if (size === 0) return 0;
-    return (sureHqTraps(state).reduce((n, c) => n + known(c), 0) + rest * unseen) / size;
-  };
+  const hq = (): number => hqMix(state, () => sureHqTraps(state).reduce((n, c) => n + known(c), 0), rest => rest * unseen);
   return { unseen, known, hq };
 }
 
@@ -2072,9 +2068,7 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
  */
 export function hqAgendaOdds(state: GameState, odds: number): number {
   // The seen cards surely still there, agendas and the rest (hiddenPool.ts hqKnown; 10.2.2b, 1.12.3)
-  const { size, agendas, known, unseen } = hqKnown(state);
-  if (size === 0) return odds;
-  return (Math.min(agendas, known) + unseen * odds) / size;
+  return hqMix(state, k => Math.min(k.agendas, k.known), unseen => unseen * odds, odds);
 }
 const isAgendaCode = (code: string) => getCardDefinition(code).type_code === 'agenda';
 
@@ -2314,15 +2308,13 @@ export function unseenStealWorth(state: GameState, deny: number, points = unseen
  * unseen odds times `central` (hqKnown's counts, 10.2.2b, 1.12.3).
  */
 function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number, purse?: BreachPurse, at: StealAt = {}): number {
-  const { size, agendas, unseen } = hqKnown(state);
-  if (size === 0) return 0;
-  const sure = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas);
   // R-205: each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
-  const worth = sure.reduce((n, c) => {
-    const agenda = { instanceId: '', cardCode: c } as CardInstance;
-    return n + accessSteal(state, 'hq', agenda, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(c, 'hq')), stealHit(state, 'hq', agenda, grip, purse, at), purse, stealWins(state, stolenPointsOf(c, 'hq'))).net;
-  }, 0);
-  return (worth + unseen * odds * central) / size;
+  const sure = (k: { agendas: number }) =>
+    sureHqCodes(state).filter(isAgendaCode).slice(0, k.agendas).reduce((n, c) => {
+      const agenda = { instanceId: '', cardCode: c } as CardInstance;
+      return n + accessSteal(state, 'hq', agenda, stealWorth(state, getCardDefinition(c).agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(c, 'hq')), stealHit(state, 'hq', agenda, grip, purse, at), purse, stealWins(state, stolenPointsOf(c, 'hq'))).net;
+    }, 0);
+  return hqMix(state, sure, unseen => unseen * odds * central);
 }
 
 /**
@@ -2614,9 +2606,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       value = unchosen === 0 ? 0 : Math.min(accesses, unchosen) * (steals * repeatFactor - traps);
     }
     if (unchosen > 0 && !noSteal) {
-      const { size, agendas, unseen: rest } = hqKnown(state);
-      const sureWins = sureHqCodes(state).filter(isAgendaCode).slice(0, agendas).filter(c => knownWins(state, 'hq', c, purse)).length;
-      miss = (1 - Math.min(1, (sureWins + rest * odds * fw) / size)) ** Math.min(accesses, unchosen);
+      const win = hqMix(state, k => sureHqCodes(state).filter(isAgendaCode).slice(0, k.agendas).filter(c => knownWins(state, 'hq', c, purse)).length, rest => rest * odds * fw);
+      miss = (1 - Math.min(1, win)) ** Math.min(accesses, unchosen);
     }
   }
   else if (serverId === 'archives') {
