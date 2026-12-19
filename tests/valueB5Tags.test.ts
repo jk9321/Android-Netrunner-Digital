@@ -3,7 +3,7 @@ import { CardInstance, createCardInstance, GameState } from '../src/core';
 import '../src/ai'; // corpPorts filled (the Vic board's boardNeed reads keep)
 import { CARDS } from '../src/ai/cards';
 import { cardTag, tagRemoved, tagsWorth, tagTaken } from '../src/ai/evaluate';
-import { muWorth, optionalTerm, perTurn } from '../src/ai/effectValues';
+import { muWorth, optionalTerm, perTurn, runnerEffect } from '../src/ai/effectValues';
 import { tagCost } from '../src/ai/runs';
 import { asSide, withPricing, P } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
@@ -58,7 +58,7 @@ describe('V-B B5: a tag read from its owner', () => {
     };
     const bg = on(0, '36013');
     // Borrowed Goods on the board: its install tag is already taken (red team minor 4), so no tag term
-    expect(CARDS['36013'].runner!(bg.s, '36013', bg.card)).toBe(muWorth(bg.s));
+    expect(runnerEffect(bg.s, '36013', bg.card)).toBe(muWorth(bg.s)); // its +1 MU, runnerEffect's
     const foaf = CARDS['34074'].runner!;
     const ft = on(1, '34074');
     const fu = on(0, '34074');
@@ -75,7 +75,7 @@ describe('V-B B5: a tag read from its owner', () => {
     const flat = P(K.tagAgainstRunner);
     const hand = (s: GameState, code: string) => createCardInstance(s, code);
     expect(cardTag(untagged, '36013')).toBe(flat);
-    expect(CARDS['36013'].runner!(untagged, '36013', hand(untagged, '36013'))).toBe(muWorth(untagged) - flat);
+    expect(runnerEffect(untagged, '36013', hand(untagged, '36013'))).toBe(muWorth(untagged) - flat);
     expect(CARDS['34074'].runner!(tagged, '34074', hand(tagged, '34074'))).toBe(5 + flat - P(K.click));
     expect(CARDS['34074'].runner!(untagged, '34074', hand(untagged, '34074'))).toBe(optionalTerm(9 - flat * 0.7 - P(K.click)));
     const badge = CARDS['34003'].counters!.power!;

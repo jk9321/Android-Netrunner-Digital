@@ -132,7 +132,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { denial: 1 }, when: ['onScore'] },
     value: { rig: 2 },
     // +1 MU; an unrezzed card bounced to HQ on each agenda scored or stolen
-    runner: state => muWorth(state) + perTurn(state, PACE.agendaEvents * 2, 'runner'),
+    runner: state => perTurn(state, PACE.agendaEvents * 2, 'runner'),
   },
   // Curupira (icebreaker)
   '34015': {
@@ -196,7 +196,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { install: 1 } },
     value: { rig: 2.5, draws: 1 },
     // +2 MU; a card the first time each turn it installs a program
-    runner: state => 2 * muWorth(state) * 0.6 + perTurn(state, PACE.programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, PACE.programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Living Mural
   '34024': { synergy: { gives: { breakers: 1 }, when: ['threat'] } },
@@ -498,7 +498,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { tags: 1.5 } },
     value: { rig: 1.5, draws: 1 },
     // +1 MU; 2 cards when it removes a tag, after a turn ended tagged
-    runner: (state, code) => muWorth(state) + perTurn(state, 0.4 * tagged(state) * counterWorthOf(state, code, 'power'), 'runner'),
+    runner: (state, code) => perTurn(state, 0.4 * tagged(state) * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: state => 2 * cardRate(state, 'runner', 'later') }, // 2 cards when a tag is removed
   },
   // The Wizard's Chest

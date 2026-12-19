@@ -98,7 +98,7 @@ export function conduitCounterWorth(state: GameState): number {
 const BASE_MU = 4;
 
 /**
- * Worth of the memory a card adds: the entry mu, and as much again while
+ * Worth of one memory unit a card adds (runnerEffect reads it per MU a card gives): the entry mu, and as much again while
  * the programs installed and in the grip need more than the base 4 MU, so a
  * console is worth installing when it lets the programs in. Counted against
  * the base, not the current total, so the worth doesn't drop once installed.
@@ -990,9 +990,15 @@ function slotAccess(state: GameState, server: ServerState, self: string): number
   return cards.reduce((n, c) => n + (cardDef(c).type_code === 'agenda' ? stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner') : 0), 0);
 }
 
-/** Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/. */
+/**
+ * Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/, plus the
+ * memory the card gives (the engine's own count, the script's modifiers.memory that memoryLimit adds) at muWorth each. The
+ * one owner of a card's "+N MU": the entries price only the rest (tests/r395MuOwner.test.ts).
+ */
 export function runnerEffect(state: GameState, code: string, card?: CardInstance): number | undefined {
-  return runnerFormula(state, code, card);
+  const fx = runnerFormula(state, code, card);
+  const memory = getCardScript(code)?.modifiers?.memory ?? 0;
+  return memory > 0 ? (fx ?? 0) + memory * muWorth(state) : fx;
 }
 
 /** Share of a side's decklist matching a keyword (null: any), and a card type. */

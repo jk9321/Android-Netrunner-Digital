@@ -2,7 +2,7 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageWorth, muWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
+import { accessWorth, coreSlotWorth, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -40,7 +40,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26002': {
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
-    runner: state => muWorth(state) + perTurn(state, PACE.paidTrashes * 2, 'runner'),
+    runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
   },
   // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
   '26003': {
@@ -113,7 +113,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26015': {
     synergy: { gives: { draw: 0.5, install: 1 } },
     value: { rig: 2 },
-    runner: state => muWorth(state) + perTurn(state, SOME_TURNS * PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, SOME_TURNS * PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Bukhgalter (icebreaker): 2 credits the first time each turn it fully breaks an ice
   '26016': { synergy: { gives: { breakers: 1, econ: 0.5 } } },
@@ -153,7 +153,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26023': {
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => 2 * muWorth(state) + coreSlotWorth(state) + perTurn(state, 0.1 * 2, 'runner'),
+    runner: state => coreSlotWorth(state) + perTurn(state, 0.1 * 2, 'runner'),
   },
   // Gauss (icebreaker): +3 strength the turn it is installed (the engine's turnStrengthKey)
   '26024': { synergy: { gives: { breakers: 1 } } },
