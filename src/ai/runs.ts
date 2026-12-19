@@ -11,7 +11,7 @@ import { certainInArchives, findInstalledCorpCard, forgetInHand, hiddenFromRunne
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, onePool, poolAgendas, poolIce, poolTraps, hqKnown, rootAgendaBelief, rootAgendaOdds, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
-import { knownIncome, nextClicks } from './nextTurnMoney';
+import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
@@ -1836,9 +1836,8 @@ export function rootTrapShare(state: GameState, card: CardInstance, agenda: numb
 }
 
 /**
- * Whether the Corp could score an agenda from an unadvanced card on its next turn: its next turn's clicks (nextClicks,
- * bonus clicks included), as many advances as its credits pay (today's credits plus its known turn-start income), a click
- * for a credit where credits run short (5.2.6a, f: floor((clicks + credits) / 2) advances), or one click spent on the
+ * Whether the Corp could score an agenda from an unadvanced card on its next turn: the advances its next turn pays for
+ * (nextTurnMoney.ts corpNextTurn, bonus clicks and known turn-start income included; advancesFrom, 5.2.6a, f), or one click spent on the
  * operation in the Runner's unseen pool that places counters (Seamless Launch: 2, its printed cost paid first), reach the
  * lowest printed advancement requirement among the pool's agendas. The requirement is the printed one and the
  * operation's own play conditions are not read, so it errs toward a threat. A function of the board alone.
@@ -1849,15 +1848,12 @@ export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
 function liveThreat(state: GameState, p: HiddenPool): boolean {
   const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
   if (!needs.length) return false;
-  const clicks = nextClicks(state);
-  const credits = state.corp.credits + knownIncome(state);
-  // Advances from c clicks and cr credits, a click for a credit where credits run short; -1 where cr cannot be paid at all
-  const advances = (c: number, cr: number) => (c + cr < 0 ? -1 : Math.max(0, Math.min(c, Math.floor((c + cr) / 2))));
-  let reach = advances(clicks, credits);
+  const { clicks, credits } = corpNextTurn(state);
+  let reach = advancesFrom(clicks, credits);
   for (const code of p.codes) {
     const def = getCardDefinition(code);
     const places = def.type_code === 'operation' ? countersOneUsePlaces(code, state) : 0;
-    const rest = places > 1 && clicks > 0 ? advances(clicks - 1, credits - (def.cost ?? 0)) : -1;
+    const rest = places > 1 && clicks > 0 ? advancesFrom(clicks - 1, credits - (def.cost ?? 0)) : -1;
     if (rest >= 0) reach = Math.max(reach, rest + places);
   }
   return reach >= Math.min(...needs);

@@ -138,6 +138,18 @@ export function knownIncome(state: GameState, take: 'sure' | 'most' = 'sure'): n
 export const nextClicks = (state: GameState) => nextTurnClicks(state, 'corp');
 
 /**
+ * The Corp's advances (rule 5.2.6: a click and a credit each; 5.2.6a, f: a click for a credit where credits run short):
+ * the one count of them. `advancesFrom`: how many `clicks` and `credits` pay for, min(c, floor((c + cr) / 2)), -1 where
+ * `credits` can't be paid at all; `advanceClicks`: the clicks `need` advances take on `credits`, its inverse. Read by
+ * runs.ts liveThreat (on corpNextTurn) and evaluate.ts agendaRunnerTurns.
+ */
+export const advancesFrom = (clicks: number, credits: number): number => (clicks + credits < 0 ? -1 : Math.max(0, Math.min(clicks, Math.floor((clicks + credits) / 2))));
+export const advanceClicks = (need: number, credits: number): number => need + Math.max(0, need - credits);
+
+/** The Corp's next turn to advance with: its clicks (nextClicks) and its credits plus its known turn-start income. */
+export const corpNextTurn = (state: GameState): { clicks: number; credits: number } => ({ clicks: nextClicks(state), credits: state.corp.credits + knownIncome(state) });
+
+/**
  * A two-turn line's money on its next turn: what the Corp ends this turn on, less the rez spend that holds the server
  * through the Runner's turn, plus its known income and the next turn's clicks the line does not spend (r) as credits
  * (5.2.6a). scoreInTwo, lineHolds and reservedForAgenda read it, so their horizons cannot drift.
