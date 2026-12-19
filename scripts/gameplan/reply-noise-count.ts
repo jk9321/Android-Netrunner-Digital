@@ -3,7 +3,8 @@
  * root Corp look-ahead decision (the last corp onCandidates of a chooseAction call), the pickable lines' reply sample
  * values: the top two lines' margin against the standard error of their means, and whether dropping one sample of either
  * line flips their order. Rows marked `agenda` when the pickable lines hold both an agenda install and a line that is not
- * one. One JSON line a decision ("d"), a game ("game").
+ * one. Each row also lists every replied line (`all`: agenda install, pickable, bonus, sample values), so a cut line (one
+ * sample, not pickable) can be set against the kept ones. One JSON line a decision ("d"), a game ("game").
  *   DEALS=scripts/gameplan/g3-deals.json SHARD=0/64 npx vite-node scripts/gameplan/reply-noise-count.ts
  */
 import { readFileSync } from 'node:fs';
@@ -47,7 +48,10 @@ function row(state: GameState, actions: GameAction[], lines: Line[]) {
   if (q.values.length > 1) for (let k = 0; k < q.values.length; k++) if (p.value < drop(q, k)) flips++;
   const kinds = live.map(l => agendaInstall(state, actions[l.i]));
   const agenda = kinds.some(k => k) && kinds.some(k => !k);
+  // Every replied line: agenda install or not, pickable (topBudget kept it), its samples (rounded), its bonus
+  const all = lines.map((l, i) => ({ a: agendaInstall(state, actions[i]) ? 1 : 0, p: l.pickable ? 1 : 0, b: Math.round(l.bonus * 100) / 100, v: l.values.map(x => Math.round(x * 100) / 100) })).filter(l => l.v.length);
   return {
+    all,
     turn: state.turnNumber, clicks: state.corp.clicks, lines: live.length, n: [p.values.length, q.values.length],
     margin: Math.round(margin * 1000) / 1000, se: Math.round(se * 1000) / 1000, flips,
     pickAgenda: kinds[0], secondAgenda: kinds[1], agenda,
