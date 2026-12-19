@@ -16,7 +16,7 @@ import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, si
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
 import { BLOCK, FRESH_ROOT, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, remoteAgendaOdds, rootDeny, runPrices, serverDeny, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
-import { centralBase, centralOdds, centralShare, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
+import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -619,29 +619,44 @@ function cardDamage(code: string): number {
  * the GameState object, the inner key is what is not in the state (skipIce, own). Before, a string key of counts left
  * which cards were out of the pool to chance, and 10.4% of checked hits were another board's value (the count's A).
  */
-const threats = new WeakMap<GameState, Map<string, { burst: number; share: number }>>();
+const threats = new WeakMap<GameState, Map<string, DamageThreat>>();
 /** damageThreat's on-hit audit (test-only): with `on`, every value served from the map is worked out again and compared. */
 export const threatsAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[], burstErrors: 0 };
 /** Empties damageThreat's map (test-only: scripts/cache-bisect.ts): a WeakMap can't be cleared, so a new generation (valueModel clearStateEntries). */
 export const clearDamageThreats = (): void => {
   clearStateEntries(threats);
-  clearStateEntries(handThreats);
+  clearStateEntries(handThreatsByBoard);
 };
+
+/** One hit of the damage clock: its damage, and what the Runner can pay to stop it (CardAI unlessPays), if anything. */
+export interface Hit {
+  damage: number;
+  pays?: number;
+}
+
+/** damageThreat's result: the biggest hit, the share of damage cards, and the two biggest live hits (a second copy or the next card). */
+export interface DamageThreat {
+  burst: number;
+  share: number;
+  top: Hit[];
+}
 
 /**
  * The Corp's damage threat (the damage clock, Jeff's rule): the biggest
  * hit one of its cards can still deal, and the share of its cards that deal
- * damage, from the decklist less what is scored or trashed faceup. Owner of the Corp's damage threat (registry V20).
+ * damage, from the decklist less what is scored or trashed faceup; and the two biggest live hits with their pay-offs
+ * (the clock's two-card term, flatlineOdds). Owner of the Corp's damage threat (registry V20).
  */
-export function damageThreat(state: GameState, corpTurn = false): { burst: number; share: number } {
+export function damageThreat(state: GameState, corpTurn = false): DamageThreat {
   const key = `${corpTurn}:${corpTurn}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
   if (cached && !threatsAudit.on) return cached;
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const live = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
-  const hits = live.map(c => threatDamage(state, c.cardCode, corpTurn)).filter(n => n > 0);
-  const threat = { burst: hits.length ? Math.max(...hits) : 0, share: live.length ? hits.length / live.length : 0 };
+  const hits = live.map(c => ({ damage: threatDamage(state, c.cardCode, corpTurn), pays: CARDS[c.cardCode]?.unlessPays })).filter(h => h.damage > 0);
+  const top = [...hits].sort((a, b) => b.damage - a.damage).slice(0, 2);
+  const threat = { burst: top[0]?.damage ?? 0, share: live.length ? hits.length / live.length : 0, top };
   if (cached) {
     // The audit (test-only, tests/handCacheAudit.test.ts): a value served from the map, worked out again on the asking board
     threatsAudit.checked++;
@@ -698,8 +713,8 @@ export function agendaScorable(state: GameState, code: string): boolean {
   });
 }
 
-/** handThreatOdds' values by position (as damageThreat's map: the inner key is corpTurn). */
-const handThreats = new WeakMap<GameState, Map<string, number>>();
+/** handThreats' values by position (as damageThreat's map: the inner key is corpTurn). */
+const handThreatsByBoard = new WeakMap<GameState, Map<string, { one: number; two: number }>>();
 
 /**
  * The chance the Corp's hand on its next turn holds at least one of the clock's threats (threatDamage), as the Runner
@@ -713,7 +728,16 @@ const handThreats = new WeakMap<GameState, Map<string, number>>();
  * (centralBase's convention).
  */
 export function handThreatOdds(state: GameState, corpTurn = false): number {
-  const entries = stateEntries(handThreats, state);
+  return handThreats(state, corpTurn).one;
+}
+
+/**
+ * handThreatOdds' counts: the chance the Corp's next-turn hand holds at least one (`one`) and at least two (`two`) of the
+ * clock's threats, on the same pool, draws and R&D top as handThreatOdds says (foundAtMost over the unseen cards; a known
+ * threat on top is one sure threat, so the hand holds two when the unseen cards hold one more).
+ */
+export function handThreats(state: GameState, corpTurn = false): { one: number; two: number } {
+  const entries = stateEntries(handThreatsByBoard, state);
   const key = String(corpTurn);
   const cached = entries.get(key);
   if (cached !== undefined) return cached;
@@ -721,18 +745,23 @@ export function handThreatOdds(state: GameState, corpTurn = false): number {
   const pool = onePool(state, 'runner');
   const { unseen } = centralBase(pool);
   const threats = centralShare(pool, isThreat) * unseen;
-  const none = (cards: number) => (unseen > 0 ? noneFound(unseen, threats, Math.min(cards, unseen)) : 1);
+  // The chance `cards` drawn from the unseen cards hold at most `j` threats
+  const most = (cards: number, j: number) => (unseen > 0 ? foundAtMost(unseen, threats, Math.min(cards, unseen), j) : 1);
   const n = hqKnown(state).unseen;
-  let noHit = none(n);
+  let none = most(n, 0);
+  let atMostOne = most(n, 1);
   if (state.activePlayer === 'runner' && state.corp.rd.length > 0) {
     let marked = 0;
     let seen = 0;
     eachRdPlace(state, 0, 1, (e, share) => (marked += isThreat(e.code) ? share : 0), (_, s) => (seen = Math.min(1, s)));
-    noHit = Math.max(0, seen - marked) * none(n) + (1 - seen) * none(n + 1);
+    const other = Math.max(0, seen - marked);
+    none = other * most(n, 0) + (1 - seen) * most(n + 1, 0);
+    atMostOne = marked * most(n, 0) + other * most(n, 1) + (1 - seen) * most(n + 1, 1);
   }
-  const odds = Math.min(1, Math.max(0, 1 - noHit));
-  entries.set(key, odds);
-  return odds;
+  const clamp = (x: number) => Math.min(1, Math.max(0, x));
+  const counts = { one: clamp(1 - none), two: clamp(1 - atMostOne) };
+  entries.set(key, counts);
+  return counts;
 }
 
 /**
@@ -761,6 +790,9 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * draw back up: near 1 once the grip is below the Corp's biggest hit,
  * falling off over a card or two above it, and only as likely as the Corp
  * is to hold a damage card on its next turn (handThreatOdds) and land it (rule 10.4.4: flatlined on damage beyond the grip).
+ * Two drawn hits count together as likely as the hand holds two threats (handThreats' `two`: two Measured Responses
+ * kill a grip of 5 that one does not), and a hit the Runner can pay off (unlessPays) lands only when its credits can't
+ * (payOff).
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
@@ -768,14 +800,40 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
-  const hit = at.certain === false ? 0 : certainHit(state, at.credits ?? state.runner.credits + drawBackClicks(state));
+  const credits = at.credits ?? state.runner.credits + drawBackClicks(state);
+  const certain = at.certain === false ? { hit: 0, left: credits } : payOff(certainUsesOf(state), credits);
+  const hit = certain.hit;
   if (hit > 0 && hit > grip) return 1;
-  const { burst } = damageThreat(state, corpTurn);
-  if (burst === 0) return 0;
-  // The Corp has to hold a threat (handThreatOdds) and land it (the entry flatlineLands: the clicks, the credits, its choice)
-  const presence = handThreatOdds(state, corpTurn) * P(K.flatlineLands);
-  return presence / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread)));
+  const { top } = damageThreat(state, corpTurn);
+  if (top.length === 0) return 0;
+  // The drawn hits: the biggest alone, and the two biggest together (a second copy or the next card), each after the
+  // Runner pays off what it can from the credits the certain hits left (payOff, the same rule as theirs)
+  const one = payOff(top.slice(0, 1), certain.left).hit;
+  const two = payOff(paidFirst(top), certain.left).hit;
+  const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
+  // The Corp has to hold the threats (handThreats: one, two) and land them (the entry flatlineLands: the clicks, the
+  // credits, its choice)
+  const held = handThreats(state, corpTurn);
+  return P(K.flatlineLands) * (held.one * lands(one) + held.two * Math.max(0, lands(two) - lands(one)));
 }
+
+/**
+ * The Runner pays off the hits it can (unlessPays, a nested cost: 1.16.11b) in the order given, each from what the earlier
+ * pay-offs left; the rest is the hit. The one pay-off rule of the damage clock: the certain hits (certainHit) and the
+ * drawn ones (flatlineOdds) read it.
+ */
+export function payOff(hits: readonly Hit[], credits: number): { hit: number; left: number } {
+  let left = credits;
+  let hit = 0;
+  for (const u of hits) {
+    if (u.pays !== undefined && left >= u.pays) left -= u.pays;
+    else hit += u.damage;
+  }
+  return { hit, left };
+}
+
+/** Hits in pay-off order: the biggest payable first (the Runner stops the most it can), the rest after. */
+const paidFirst = <T extends Hit>(hits: readonly T[]): T[] => [...hits].sort((a, b) => (b.pays !== undefined ? b.damage : -1) - (a.pays !== undefined ? a.damage : -1));
 
 /**
  * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
@@ -788,11 +846,9 @@ export interface ClockAt {
 }
 
 /** One use of a certain hit on the Corp's next turn: its damage, the clicks and credits it takes, the Runner's pay-off. */
-interface CertainUse {
-  damage: number;
+interface CertainUse extends Hit {
   clicks: number;
   credits: number;
-  pays?: number;
 }
 
 /**
@@ -817,14 +873,7 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  * in damageThreat's share; an operation's printed cost is its credits.
  */
 export function certainHit(state: GameState, credits: number): number {
-  let left = credits;
-  let hit = 0;
-  const uses = certainUsesOf(state);
-  for (const u of uses) {
-    if (u.pays !== undefined && left >= u.pays) left -= u.pays;
-    else hit += u.damage;
-  }
-  return hit;
+  return payOff(certainUsesOf(state), credits).hit;
 }
 
 /** Whether a certain use on the board can be paid off (unlessPays): only then do the Runner's credits move the clock. */
@@ -871,9 +920,9 @@ function certainUsesOf(state: GameState): CertainUse[] {
     picked.push(u);
   }
   // The Runner pays off the biggest payable hits first
-  picked.sort((a, b) => (b.pays !== undefined ? b.damage : -1) - (a.pays !== undefined ? a.damage : -1));
-  entries.set('', picked);
-  return picked;
+  const ordered = paidFirst(picked);
+  entries.set('', ordered);
+  return ordered;
 }
 
 /**

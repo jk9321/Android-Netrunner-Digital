@@ -430,3 +430,25 @@ export function noneFound(n: number, marked: number, k: number): number {
   for (let i = 0; i < k && p > 0; i++) p *= Math.max(0, n - marked - i) / (n - i);
   return p;
 }
+
+/**
+ * The chance the first `k` cards of a random order of `n` hold at most `j` of `marked` given ones (hypergeometric, as
+ * noneFound, whose j = 0 it is exactly; `marked` may be an expected count). Read by the damage clock's two-card term
+ * (effectValues handThreats).
+ */
+export function foundAtMost(n: number, marked: number, k: number, j: number): number {
+  let p = noneFound(n, marked, k);
+  for (let i = 1; i <= Math.min(j, k); i++) {
+    // Exactly i: which i of the k draws, the i marked ones first, then none of the rest
+    let first = 1;
+    for (let t = 0; t < i; t++) first *= Math.max(0, marked - t) / (n - t);
+    p += binomial(k, i) * first * noneFound(n - i, marked - i, k - i);
+  }
+  return Math.min(1, p);
+}
+
+const binomial = (k: number, i: number): number => {
+  let c = 1;
+  for (let t = 0; t < i; t++) c = (c * (k - t)) / (t + 1);
+  return c;
+};
