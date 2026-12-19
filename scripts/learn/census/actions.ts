@@ -115,7 +115,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runnerReply:REPLY': 'NONE: structural settings (reply samples, steps), never written in play',
   'runnerReply:dealFallbacks': STATS,
   'runs:keywordRes': 'NONE: compiled patterns',
-  'runs:TRASH_ZONE': STATIC,
   'runs:INSTALLS': STATIC,
   'runs:DRAWS': STATIC,
   'walk/hq:DRAWS_2': STATIC,

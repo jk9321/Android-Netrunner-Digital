@@ -26,6 +26,13 @@ describe('R-390 S12: the Corp gain and draw subroutine rows read their owners ou
         expect(knownSubroutineCost(s, 'You may draw 2 cards.')).toBeCloseTo(2 * cardRate(s, 'corp', 'now'), 9);
       }));
     });
+    it(`${side}'s frame: the draw rows read the deck average once per decision, on the decision's own board`, () => {
+      asSide(side, () => inDecision(s, side, () => {
+        const walked = { ...s, corp: { ...s.corp, credits: s.corp.credits + 7 } };
+        expect(cardRate(walked, 'corp', 'now')).not.toBe(cardRate(s, 'corp', 'now'));
+        expect(knownSubroutineCost(walked, 'You may draw 1 card.')).toBe(cardRate(s, 'corp', 'now'));
+      }));
+    });
     it(`${side}'s frame: inside the hold count and the tag clock the rows are the flats`, () => {
       for (const frame of [{ countingHold: true }, { pricingTagLoss: true }]) {
         asSide(side, () => inDecision(s, side, () => withPricing(frame, () => {
