@@ -45,9 +45,12 @@ describe('money step M1: a netting econ operation is the counted pick', () => {
   // model of the Runner reads more agendas in HQ and R&D, and the spare click is Hedge Fund (M1). Hub's scoring turn does
   // not slip (played out with both Normal AIs, Corp co-read 12-15): Hub is advanced three times and scored on turn 2;
   // advanced on turn 1 (before b1), it was stolen on the Runner's turn 1
-  it('the Normal Corp installs the held line, then plays Hedge Fund on the spare click', { timeout: 120_000 }, () => {
+  // Since the run gate reads the Runner's own breach worth (effectValues.ts runnerBreachWorth), the Palisade remote reads
+  // safe enough to advance Hub on the spare click (M1 keeps out of a pick that moves an agenda). Played out with both
+  // Normal AIs: Hub is scored on turn 2 and nothing is stolen (beta before it: Offworld Office stolen on the Runner's turn 1)
+  it('the Normal Corp installs the held line, then advances Superconducting Hub on the spare click', { timeout: 120_000 }, () => {
     const t = turn(new HeuristicCorpAI({ }));
-    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'PLAY_OPERATION_OR_EVENT:Hedge Fund']);
+    expect(t.picks.slice(0, 3)).toEqual(['INSTALL_CARD:Palisade', 'INSTALL_CARD:Superconducting Hub', 'ADVANCE_CARD:Superconducting Hub']);
   });
 });
 
