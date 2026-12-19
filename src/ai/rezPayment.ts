@@ -1,5 +1,7 @@
-import { CardInstance, GameState } from '../core';
+import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere } from '../core';
 import { agendaPoints, counters, creditSources, forfeitable, rezCost } from '../core/engine/cardEffects';
+import { WINNING_SCORE } from '../core/engine/helpers';
+import { corpPointScale, pointGain, progress } from './valueModel';
 import { CARDS, forfeitCreditsOf, rezPaymentOf } from './cards';
 import type { RezExtra } from './cards/types';
 import { rezzableAside } from './runs';
@@ -14,8 +16,9 @@ import { rezzableAside } from './runs';
  *  - an additional cost, one of the card's options (Plutus: forfeit 1 agenda or trash 3 cards from HQ; Valentão,
  *    Piranhas: take 1 bad publicity or remove 1 tag; Bloop: derez another harmonic ice);
  *  - what a payment gives back (a forfeited Greenmail gains 4).
- * Pure reads of the board: no prices. Which way is worth it is the reader's question (the rez prompt's answer prices
- * each way's board; a count asks only whether the Corp can pay, `rezSetCost`).
+ * One price decides whether an agenda is worth forfeiting where the Corp could also pay in credits (`forfeitTaken`):
+ * the rez-cost prompt's answer (prompts.ts, through corpPorts.rezCostAnswer) and every count (`rezSetCost`) read it, so
+ * the Corp plans the way it pays.
  */
 
 /** An agenda the Corp can forfeit to pay (`forfeitable`: its own agendas in its score area), its points and what the forfeit pays back. */
@@ -47,6 +50,52 @@ export function forfeits(state: GameState): Forfeit[] {
   return forfeitable(state)
     .map(c => ({ id: c.instanceId, points: agendaPoints(c), back: forfeitCreditsOf(c.cardCode) }))
     .sort((a, b) => a.points - b.points || b.back - a.back || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The forfeit takes the point the Corp needs to win soon (rules 1.7.2a: the Corp wins at its winning score, progress):
+ * an agenda installed now wins when scored with the Corp's points, and would not with `f` forfeited.
+ */
+export function forfeitCostsWin(state: GameState, f: Forfeit): boolean {
+  const left = WINNING_SCORE - progress(state, 'corp');
+  return Object.values(state.corp.servers).some(sv =>
+    sv.root.some(c => cardDef(c).type_code === 'agenda' && agendaPoints(c) >= left && agendaPoints(c) < left + f.points),
+  );
+}
+
+/**
+ * The one price of an alternative forfeit (Biawak: forfeit 1 agenda to pay `saved` credits of the rez cost) where the
+ * Corp can pay in credits too: the forfeit is taken when the credits it keeps (`saved`, plus what the forfeit pays back:
+ * Greenmail's 4) are worth at least the agenda's points, each credit at the credit slide's anchor (1 at the need:
+ * valueModel creditSlide) and the points at the value model's step for the Corp's score (pointGain, corpPointScale),
+ * never when it takes the point the Corp needs to win soon (forfeitCostsWin). A Greenmail for Biawak's 10 is taken; a
+ * 3-point agenda is not. Read by the rez-cost prompt's answer (rezCostAnswer) and the counts (rezSetPricer).
+ */
+export function forfeitTaken(state: GameState, f: Forfeit, saved: number): boolean {
+  if (forfeitCostsWin(state, f)) return false;
+  const corp = progress(state, 'corp');
+  return saved + f.back >= pointGain(corp - f.points, f.points) * corpPointScale('corp');
+}
+
+/**
+ * The answer to an ice's own rez-cost prompt where one agenda forfeited pays part of the cost (Biawak; 1.16.2e): the
+ * first agenda to give up (`forfeits` order) when forfeitTaken takes it, else paying in full, else (short of the full
+ * cost) the first agenda to give up. Undefined for any other prompt. corpPorts.rezCostAnswer (prompts.ts reads it).
+ */
+export function rezCostAnswer(state: GameState): string | undefined {
+  const p = activePrompt(state);
+  if (!p || p.side !== 'corp' || p.kind !== 'effect_choice' || !('source' in p)) return undefined;
+  const pays = rezPaymentOf(p.source.cardCode)?.forfeitPays ?? 0;
+  const card = pays > 0 ? findCardAnywhere(state, p.source.instanceId) : undefined;
+  if (!card) return undefined;
+  const offered = new Set(p.options.map(o => o.id));
+  const ways = forfeits(state);
+  // The rez-cost question alone: every option pays (credits or an agenda), never a subroutine's choice
+  if (![...offered].every(id => id === 'pay' || ways.some(f => f.id === id))) return undefined;
+  const first = ways.find(f => offered.has(f.id));
+  if (first && forfeitTaken(state, first, Math.min(pays, rezCost(state, card)))) return first.id;
+  if (offered.has('pay')) return 'pay';
+  return first?.id;
 }
 
 /** The credits cards host for rezzing `card` (creditSources with the rez purpose), by card. */
@@ -135,12 +184,12 @@ export interface RezSetCost {
 }
 
 /**
- * Rezzing `cards` one after another (a hold count's rez set): the least credits from the pool, each card's hosted credits
- * spent once between the cards they pay for, and each agenda forfeited at most once. Credits first: an agenda is
- * forfeited (to the card it saves the most on, the first to give up first: `forfeits`) only while the set's pool cost is
- * above `credits`, so a Corp that can pay in credits plans no forfeit and a short one plans the fewest. A forfeit's
- * points are not priced here (the rez prompt's answer prices the ways); the credits it gives back come after the rez
- * (Greenmail's trigger) and are not counted toward the set's own payment.
+ * Rezzing `cards` one after another (a hold count's rez set): what it takes from the pool, each card's hosted credits
+ * spent once between the cards they pay for, and each agenda forfeited at most once (to the card it saves the most on,
+ * the first to give up first: `forfeits`). An agenda is forfeited where the rez-cost prompt would take it (forfeitTaken:
+ * the Corp pays the way it plans), and further agendas only while the set's pool cost is above `credits` (the only way
+ * a short Corp can pay). The credits a forfeit gives back come after the rez (Greenmail's trigger) and are not counted
+ * toward the set's own payment.
  */
 export function rezSetCost(state: GameState, cards: CardInstance[], credits = state.corp.credits): RezSetCost {
   return rezSetPricer(state, cards)(cards.map((_, i) => i), credits);
@@ -170,9 +219,10 @@ export function rezSetPricer(state: GameState, cards: CardInstance[]): (idx: num
     // The cards a forfeit can pay for, the one it saves the most on first
     const order = set.map((f, i) => ({ i, save: Math.min(f.pays, f.cost) })).filter(x => x.save > 0).sort((a, b) => b.save - a.save || a.i - b.i);
     for (const { i, save } of order) {
-      if (best.pool <= credits || given.length >= pool.length) break;
+      const next = pool[given.length];
+      if (!next || (best.pool <= credits && !forfeitTaken(state, next, save))) break;
       saved[i] = save;
-      given.push(pool[given.length]);
+      given.push(next);
       best = price(saved);
     }
     return { pool: best.pool, each: best.each, back: given.reduce((n, f) => n + f.back, 0), forfeits: given.map(f => f.id) };

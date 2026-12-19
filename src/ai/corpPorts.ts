@@ -11,6 +11,7 @@ import type { CardInstance, GameState } from '../core';
  * price of an ice in R&D (handValues.ts placedIce).
  * centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie between
  * an ice install prompt's servers.
+ * rezCostAnswer: the way an ice's rez cost is paid (rezPayment.ts, the counts' way too), for prompts.ts.
  */
 export interface CorpPorts {
   keep(state: GameState): number;
@@ -21,9 +22,11 @@ export interface CorpPorts {
   letIn(state: GameState): number | undefined;
   iceServers(state: GameState, card: CardInstance): string[];
   centralOrder(state: GameState, card: CardInstance): string[];
+  /** The answer to an ice's own rez-cost prompt with a forfeit for part of the cost (rezPayment.ts rezCostAnswer), or undefined. */
+  rezCostAnswer(state: GameState): string | undefined;
 }
 const unset = (name: string) => (): never => {
   throw new Error(`corpPorts.${name} is not registered: src/ai/corpAI.ts (which fills it from corp/) has not loaded; import src/ai, not one module alone`);
 };
-export const corpPorts: CorpPorts = { keep: unset('keep'), holdingRezIds: unset('holdingRezIds'), runStands: unset('runStands'), runLoss: unset('runLoss'), letIn: unset('letIn'), iceServers: unset('iceServers'), centralOrder: unset('centralOrder') };
+export const corpPorts: CorpPorts = { keep: unset('keep'), holdingRezIds: unset('holdingRezIds'), runStands: unset('runStands'), runLoss: unset('runLoss'), letIn: unset('letIn'), iceServers: unset('iceServers'), centralOrder: unset('centralOrder'), rezCostAnswer: unset('rezCostAnswer') };
 export const registerCorpPorts = (ports: CorpPorts): void => void Object.assign(corpPorts, ports);

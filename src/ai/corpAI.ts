@@ -10,6 +10,7 @@ import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
 import { thinnestCentrals } from './corp/placement';
+import { rezCostAnswer } from './rezPayment';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
 import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgePass } from './corp/candidates';
@@ -107,4 +108,6 @@ registerCorpPorts({
   iceServers: offeredIceServers,
   // The tie between an ice install prompt's servers in prompts.ts: HQ and R&D in the ice fallback's order
   centralOrder: (state, card) => thinnestCentrals(state, card),
+  // The way an ice's rez cost is paid (a forfeit or credits): the counts' price, for the rez-cost prompt in prompts.ts
+  rezCostAnswer: state => rezCostAnswer(state),
 });

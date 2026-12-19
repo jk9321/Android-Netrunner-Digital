@@ -12,7 +12,8 @@
  *    and ice protecting this server."
  */
 import { describe, expect, it } from 'vitest';
-import { GameState, findCardAnywhere } from '../src/core';
+import { GameState, activePrompt, executeAction, findCardAnywhere } from '../src/core';
+import { answerPrompt, freeRezSaving } from '../src/ai/prompts';
 import { forfeits, paidBoard, rezPayments, rezSetCost } from '../src/ai/rezPayment';
 import { serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
@@ -87,16 +88,29 @@ describe('rezPayments: every way to pay (1.16.2e)', () => {
   });
 });
 
-describe('rezSetCost: credits first (a count plans a forfeit only while the Corp is short)', () => {
-  it('pays in credits when it can, forfeits only to cover a shortfall, never one agenda twice', () => {
+describe('rezSetCost: one forfeit price with the rez-cost prompt (forfeitTaken)', () => {
+  it('forfeits Greenmail for Biawak even when the credits are there (10 kept plus 4 back beat 1 point), never one agenda twice', () => {
     const { s, ice } = board({ credits: 20, scored: [C.greenmail] });
     const biawak = card(s, ice[0]);
-    expect(rezSetCost(s, [biawak])).toMatchObject({ pool: 14, forfeits: [], back: 0 });
+    expect(rezSetCost(s, [biawak])).toMatchObject({ pool: 4, back: 4 });
+    expect(rezSetCost(s, [biawak]).forfeits).toHaveLength(1);
     expect(rezSetCost(s, [biawak], 5)).toMatchObject({ pool: 4, back: 4 });
-    expect(rezSetCost(s, [biawak], 5).forfeits).toHaveLength(1);
     // Two Biawaks, one agenda: one forfeit only
     const two = board({ credits: 8, scored: [C.greenmail], ice: [C.biawak, C.biawak] });
     expect(rezSetCost(two.s, two.ice.map(id => card(two.s, id)), 8).pool).toBe(4 + 14);
+  });
+
+  it('keeps a 3-point agenda when it can pay in credits, and forfeits it only when short', () => {
+    const { s, ice } = board({ credits: 20, scored: [C.sendAMessage] });
+    const biawak = card(s, ice[0]);
+    expect(rezSetCost(s, [biawak])).toMatchObject({ pool: 14, forfeits: [] });
+    expect(rezSetCost(s, [biawak], 5).forfeits).toHaveLength(1);
+  });
+
+  it("Jeff's exception: the point is needed to win soon (an installed agenda wins with it, not without): credits", () => {
+    // 4 points (Greenmail + Send a Message); Send a Message installed in remote1 scores the 7th point only with Greenmail kept
+    const { s, ice } = board({ credits: 20, scored: [C.greenmail, C.sendAMessage] });
+    expect(rezSetCost(s, [card(s, ice[0])])).toMatchObject({ pool: 14, forfeits: [] });
   });
 });
 
@@ -110,9 +124,12 @@ describe('the Corp counts read the ways to pay', () => {
     // No agenda to forfeit: it does not hold on 5
     const none = board({ credits: 5 });
     expect(corp(none.s, () => serverHold(none.s, 'remote1', { when: 'runnerTurn' })).holds).toBe(false);
-    // Rich enough: credits first, the full cost kept
+    // Rich enough to pay 14: the Corp still plans to forfeit Greenmail, so 4 is kept
     const rich = board({ credits: 14, scored: [C.greenmail] });
-    expect(corp(rich.s, () => rezMoney(rich.s)).keep).toBe(14);
+    expect(corp(rich.s, () => rezMoney(rich.s)).keep).toBe(4);
+    // Unless the point wins the game soon: the full 14 kept
+    const win = board({ credits: 14, scored: [C.greenmail, C.sendAMessage] });
+    expect(corp(win.s, () => rezMoney(win.s)).keep).toBe(14);
   });
 
   it('a run: Biawak further in, behind an approached Palisade, is a rez the Corp can still pay by forfeit', () => {
@@ -128,5 +145,53 @@ describe('the Corp counts read the ways to pay', () => {
     const without = at([]);
     const h2 = corp(without, () => serverHold(without, 'remote1', { when: 'thisRun', mustRez: [], further: true }));
     expect(h2.rez?.map(id => card(without, id).cardCode) ?? []).not.toContain(C.biawak);
+  });
+});
+
+describe("Biawak's own rez-cost prompt (1.16.2e): a forfeit is a payment, not a free rez (1.16.5c)", () => {
+  /** The Runner approaching Biawak on remote1, the Corp rezzing it with `credits` and Greenmail scored: the payment prompt open. */
+  const paying = (credits: number) => {
+    const { s, ice } = board({ credits, scored: [C.greenmail] });
+    s.runner.credits = 2;
+    const at = toCorp(run(s, 'remote1'));
+    at.corp.credits = credits;
+    return { s: executeAction(at, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice[0] }), biawak: ice[0] };
+  };
+  const pick = (s: GameState) => {
+    const p = activePrompt(s);
+    return p ? (answerPrompt(s, 'corp') as { choice: { optionId: string } }).choice.optionId : undefined;
+  };
+  const answered = (s: GameState, optionId: string) => {
+    const p = activePrompt(s)!;
+    return executeAction(s, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_choice', optionId } });
+  };
+
+  it('freeRezSaving counts nothing for the forfeit answer (its credits paid back by Greenmail are not a free rez)', () => {
+    const { s } = paying(14);
+    const forfeit = (activePrompt(s) as { options: { id: string }[] }).options.find(o => o.id !== 'pay')!.id;
+    expect(corp(s, () => freeRezSaving(s, answered(s, forfeit)))).toBe(0);
+  });
+
+  it('with 30 credits the Corp still forfeits Greenmail (the counts read the same price: rezSetCost)', () => {
+    const { s } = paying(30);
+    const way = corp(s, () => pick(s));
+    expect(way).not.toBe('pay');
+    expect(card(s, way!).cardCode).toBe(C.greenmail);
+  });
+
+  it("pays the 14 when Greenmail's point wins the game soon (an installed agenda scores the 7th point with it)", () => {
+    const { s, ice } = board({ credits: 30, scored: [C.greenmail, C.sendAMessage] });
+    s.runner.credits = 2;
+    const at = toCorp(run(s, 'remote1'));
+    const open = executeAction(at, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice[0] });
+    expect(corp(open, () => pick(open))).toBe('pay');
+  });
+
+  it('pays in credits rather than forfeit a 3-point agenda', () => {
+    const { s, ice } = board({ credits: 30, scored: [C.sendAMessage] });
+    s.runner.credits = 2;
+    const at = toCorp(run(s, 'remote1'));
+    const open = executeAction(at, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice[0] });
+    expect(corp(open, () => pick(open))).toBe('pay');
   });
 });
