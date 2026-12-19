@@ -61,7 +61,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
       const { asSide } = await import('../src/ai/pricing');
       const s = await position();
       asSide('corp', () => {
-        expect(boardNeed(s, 'corp')).toBeGreaterThanOrEqual(0);
+        expect(boardNeed(s, 'corp', 'corp')).toBeGreaterThanOrEqual(0);
         expect(corpPorts.keep(s)).toBeGreaterThanOrEqual(0);
         expect(typeof corpPorts.holdingRezIds(s)).toBe('object');
       });
