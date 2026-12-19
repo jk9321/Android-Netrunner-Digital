@@ -736,7 +736,6 @@ const rigCardTrashCost = (card: CardInstance): number => Math.min(P(K.trashedCar
  */
 export const bouncedCardPrice = (state: GameState): number => P(K.subToGrip) * trashedCardCost(state) + clickRate();
 
-/** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 /**
  * "... unless the Runner pays N": the Runner's choice, the cheaper of paying (creditCost) and letting `rest` resolve,
  * `rest` where it can't pay (rule 1.16.10). Read by the paysOr subroutine row and the Corp's card plans for the same
@@ -746,6 +745,7 @@ export function paysOrPrice(state: GameState, n: number, rest: number): number {
   return state.runner.credits >= n ? Math.min(creditCost(state, n), rest) : rest;
 }
 
+/** An installed card the Corp gets to trash: about the Runner's best, a breaker at its install cost and the time to replace it. */
 export function trashedCardCost(state: GameState): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   if (rig.length === 0) return 0;
