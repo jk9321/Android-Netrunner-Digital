@@ -18,6 +18,8 @@
  * The damage clock on the Corp's hand chance: D1 -8.544 to -8.282; every other board, line, end and end-board count as before.
  * runSuccess on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices): D1 -8.282 to -8.310 (the rig's
  * run cards read the servers' new odds); every other board, line, end and end-board count as before.
+ * The trashed breaker at the coverage the rig loses with it (runs.ts trashedCardCost, the walk's breaker): ballista1/2
+ * -8.25 to -16.81 (Cleaver, the sole fracter, taken); every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

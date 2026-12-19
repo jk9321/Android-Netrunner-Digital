@@ -186,9 +186,9 @@ describe('the Runner’s view (pass 1 finding 12; finding 7)', () => {
     const ices = t.corp.rd.filter(c => cardDef(c).type_code === 'ice');
     const ice = ices.find(c => c.cardCode !== ices[0].cardCode && i === 1) ?? ices[0];
     t.corp.rd = t.corp.rd.filter(c => c !== ice);
+    // The ice moves from R&D to HQ's server: the decklist (every Corp zone, iceValues.ts deckIceShare) stays the same on
+    // both boards, as in a game, and R&D is one card short on both
     installIceForTest(t, ice.cardCode, 'hq', false);
-    t.corp.rd.push(createCardInstance(t, ice.cardCode)); // installIceForTest makes a new instance: the deck keeps its count
-    t.corp.rd = t.corp.rd.filter((c, k, all) => all.findIndex(d => d.instanceId === c.instanceId) === k);
     return t;
   }
 
