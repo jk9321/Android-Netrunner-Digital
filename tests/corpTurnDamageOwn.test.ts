@@ -43,12 +43,21 @@ describe('game 12 (bug report #44): the damage clock counts only damage the Corp
     expect(flatlineOdds(tagged(s, 0), 1, true)).toBeLessThan(0.1);
   });
 
-  it('a tagged Runner on 1-2 cards still faces Orbital Superiority’s 4 meat damage', () => {
-    const s = tagged(corpTurn(2), 1);
-    expect(damageThreat(s, true).burst).toBe(4);
-    // A real kill line: the odds stay several times the untagged Runner's (0.21 vs under 0.1 here)
-    const untagged = flatlineOdds(tagged(corpTurn(2), 0), 1, true);
-    expect(flatlineOdds(s, 1, true)).toBeGreaterThan(Math.max(0.15, 3 * untagged));
+  it('a tagged Runner on 1-2 cards faces Orbital Superiority’s 4 meat damage once the Corp can score it', () => {
+    // R-396: on turn 2 nothing is advanced, and Orbital (4 advances) can't be installed and scored in one turn, so its
+    // damage is no threat yet (burst 1, as untagged)
+    expect(damageThreat(tagged(corpTurn(2), 1), true).burst).toBeLessThan(4);
+    // A facedown remote card with 2 counters could be it, 2 advances from a score: a real kill line, the odds several
+    // times the untagged Runner's
+    const advanced = (tags: number) => {
+      const s = tagged(corpTurn(2), tags);
+      const remote = Object.values(s.corp.servers).find(sv => sv.isRemote && sv.root.some(c => !c.isRezzed));
+      if (remote) remote.root.find(c => !c.isRezzed)!.advancementCounters = 2;
+      else s.corp.servers['remote-9'] = { id: 'remote-9', name: 'remote-9', isRemote: true, ice: [], root: [{ ...s.corp.hq[0], advancementCounters: 2 }] };
+      return s;
+    };
+    expect(damageThreat(advanced(1), true).burst).toBe(4);
+    expect(flatlineOdds(advanced(1), 1, true)).toBeGreaterThan(Math.max(0.15, 3 * flatlineOdds(advanced(0), 1, true)));
   });
 
   it('the Runner’s read (runs, on access) still counts Urtica Cipher', () => {
