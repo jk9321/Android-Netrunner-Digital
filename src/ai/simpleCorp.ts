@@ -118,6 +118,8 @@ export const SIMPLE = {
   engineBest: false,
   /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. */
   lookahead: 0,
+  /** With lookahead: candidates are distinct forks (agenda, remote ice, central ice, money, support), and a non-winning score line is searched, not forced. */
+  forks: false,
   /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
   fitClicks: 0,
   /** fits() by beta's Runner-turn hold walk (iceFit.ts iceFitsRig) instead of the credit-need test. */
@@ -443,7 +445,8 @@ export class SimpleCorpAI implements Agent {
       const legal = keptActions(state, getLegalActions(state, 'corp'));
       if (!legal.length) return [];
       const ctx: Ctx = { state, view: state, legal, freeOk: true, hits: this.hits(state) };
-      const c = mainCandidates(ctx, Math.max(1, SIMPLE.lookahead));
+      // The playout plays the rules' own pick (the first): one candidate is enough
+      const c = mainCandidates(ctx, 1);
       return c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
     });
   }
@@ -690,10 +693,12 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   // Reflexes
   const win = winNowAction(s);
   if (win && isLegalAction(ctx.state, win)) return one(win);
-  const score = scoreNowPlan(s);
-  if (score && isLegalAction(ctx.state, score.first)) return one(score.first);
   const scoreNow = find(ctx, a => a.type === 'SCORE_AGENDA');
   if (scoreNow) return one(scoreNow);
+  const score = scoreNowPlan(s);
+  const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
+  // A score-this-turn line that doesn't win: forced for the rules alone; with forks, the search's first candidate
+  if (scoreFirst && !(SIMPLE.forks && k > 1)) return one(scoreFirst);
   if (s.corp.clicks <= 0) return one(endTurn);
   const hq = s.corp.hq;
   const m: Main = {
@@ -709,6 +714,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
     rd: s.corp.servers.rd,
     hqServer: s.corp.servers.hq,
   };
+  if (SIMPLE.forks && k > 1) return { actions: forkCandidates(m, k, scoreFirst), reflex: false };
   const out: GameAction[] = [];
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
@@ -719,6 +725,60 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
   return { actions: out, reflex: false };
+}
+
+type Fork = 'agenda' | 'remoteIce' | 'centralIce' | 'money' | 'support';
+
+/** Which strategic fork an action is: an agenda line, remote ice, central ice, money (credits, draw), or a support play. */
+function forkOf(s: GameState, a: GameAction): Fork {
+  if (a.type === 'ADVANCE_CARD' || a.type === 'SCORE_AGENDA') return 'agenda';
+  if (a.type === 'GAIN_CREDIT' || a.type === 'DRAW_CARD') return 'money';
+  if (a.type === 'INSTALL_CARD') {
+    const card = s.corp.hq.find(c => c.instanceId === a.cardInstanceId);
+    if (card && isAgenda(card)) return 'agenda';
+    if (card && isIce(card)) return a.asNewRemote || (a.targetServerId && !isCentral(a.targetServerId)) ? 'remoteIce' : 'centralIce';
+    if (card && CARD_PROFILES[card.cardCode]) return 'money';
+    return 'support';
+  }
+  if (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') {
+    const r = netCredits(s, a);
+    return r && r.net >= 2 ? 'money' : 'support';
+  }
+  return 'support';
+}
+
+/**
+ * Path B candidates (forks): the first action each step offers per fork, in step order (the rules' own pick first),
+ * a fork the steps didn't offer filled in where it can be (the agenda into the scoring remote, the remote's best ice, the
+ * thinnest central's ice, the best money click, the best support play), at most `k`. The look-ahead chooses among them.
+ */
+function forkCandidates(m: Main, k: number, scoreFirst?: GameAction): GameAction[] {
+  const s = m.s;
+  const byFork = new Map<Fork, GameAction>();
+  const order: GameAction[] = [];
+  const add = (a: GameAction | undefined) => {
+    if (!a || order.some(b => sameAction(a, b))) return;
+    const f = forkOf(s, a);
+    if (byFork.has(f)) return;
+    byFork.set(f, a);
+    order.push(a);
+  };
+  add(scoreFirst);
+  for (const name of SIMPLE.steps) add(STEPS[name]?.(m));
+  // Fill the forks the steps left out
+  if (!byFork.has('agenda') && m.agendasInHq.length && m.remote && openRemote(m.remote) && m.remote.ice.length) {
+    const ag = [...m.agendasInHq].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b))[0];
+    add(installTo(m.ctx, ag, m.remote));
+  }
+  if (!byFork.has('remoteIce') && m.iceInHq.length) add(bestIceFor(m.ctx, m.remote ?? 'new', m.iceInHq)?.action);
+  if (!byFork.has('centralIce') && m.iceInHq.length) {
+    const central = [m.hqServer, m.rd].sort((a, b) => a.ice.length - b.ice.length)[0];
+    add(bestIceFor(m.ctx, central, m.iceInHq, true)?.action);
+  }
+  if (!byFork.has('money')) add(moneyAction(m.ctx) ?? find(m.ctx, a => a.type === 'GAIN_CREDIT'));
+  if (!byFork.has('support')) add(engineAction(m.ctx, m.floor));
+  if (!order.length) order.push(find(m.ctx, a => a.type === 'GAIN_CREDIT') ?? find(m.ctx, a => a.type === 'END_TURN') ?? fallback(m.ctx.state));
+  return order.slice(0, k);
 }
 
 function cost(s: GameState, id: string): number {
