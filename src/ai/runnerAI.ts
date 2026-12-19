@@ -69,7 +69,6 @@ function gainedOn(board: GameState, n: number, gain: number, from?: string): Gam
  * subtypes it can't break yet, and runs the server with the best expected
  * value for its cost. It only looks at public information when planning runs.
  */
-const WINDOW_OF_OPPORTUNITY = '34077';
 
 export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
@@ -299,8 +298,9 @@ export class HeuristicRunnerAI implements Agent {
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders)
       return freeRunCut(best, paidView);
     }
-    // Window of Opportunity: its install first (worth what the board gains, with no click), then its run
-    if (cardCode === WINDOW_OF_OPPORTUNITY && prompt?.side === 'runner' && !state.activeRun) {
+    // A run event that asks its own questions first (CardAI runAfterOwnPrompts, Window of Opportunity's install: worth what
+    // the board gains, with no click), then its run
+    if (cardCode && CARDS[cardCode]?.runAfterOwnPrompts && prompt?.side === 'runner' && !state.activeRun) {
       let ready = after;
       for (let i = 0; i < 3; i++) {
         const next = activePrompt(ready);
@@ -311,7 +311,7 @@ export class HeuristicRunnerAI implements Agent {
       }
       const ask = activePrompt(ready);
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
-        const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory };
+        const options = { ...runEventOptions(cardCode, ready), memory: this.memory };
         // The install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
         const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
         return freeRunCut(bestLine(board, ask.options.map(o => o.id), () => options), board);
@@ -378,14 +378,15 @@ export function makeRoomInstalls(state: GameState): GameAction[] {
   return installs;
 }
 
-const READ_WRITE_SHARE = '36022';
-
 /**
- * plan.runnerDebts.fullShareShuffle: a Read-Write Share holding its limit of 4 cards can host
- * no more, so it only takes up memory. Trash it to shuffle the 4 back (free). An L-48 debt; the trash ranks at 0.
+ * plan.runnerDebts.fullShareShuffle: a program holding its limit of hosted cards (CardAI shuffleWhenFull, Read-Write Share's 4)
+ * can host no more, so it only takes up memory. Trash it to shuffle them back (free). An L-48 debt; the trash ranks at 0.
  */
 export function readWriteFullShuffle(state: GameState, legal: GameAction[]): GameAction | undefined {
-  const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);
+  const full = state.runner.rig.programs.find(p => {
+    const hosts = CARDS[p.cardCode]?.shuffleWhenFull?.hosts;
+    return hosts !== undefined && (p.hostedCards?.length ?? 0) >= hosts;
+  });
   if (!full || !plan().runnerDebts.fullShareShuffle) return undefined;
   return legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === full.instanceId);
 }
