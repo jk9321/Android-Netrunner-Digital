@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
+import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
 import { GameRunner } from '../../src/ai/playout';
 import { withDiagnostics } from '../../src/ai/diagnostics';
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
@@ -23,6 +24,8 @@ import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
 const deckNamed = (name: string) => DECKS.find(x => x.name === name)!;
+// runner=off: the real Runner plays planner off, the Runner the Corp's imagined reply plays (runnerReply.ts replySampled)
+const runnerOff = /runner=off/.test(process.env.ARGS ?? '');
 const dealsPath = process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json';
 const deals = (JSON.parse(readFileSync(dealsPath, 'utf8')) as [number, string, string][]).filter((_, i) => i % shards === shard);
 
@@ -95,7 +98,7 @@ for (const [seed, corpName, runnerName] of deals) {
     if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) pending.push({ id: a.cardInstanceId, turn: state.turnNumber, server: a.targetServerId, credits: state.runner.credits });
     return pick;
   };
-  const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: createAgent('runner', 'normal') });
+  const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: runnerOff ? new HeuristicRunnerAI({ planner: false }) : createAgent('runner', 'normal') });
   let sawRunner = false;
   for (let k = 0; k < 20000 && !gr.state.winner; k++) {
     const before = gr.state;
