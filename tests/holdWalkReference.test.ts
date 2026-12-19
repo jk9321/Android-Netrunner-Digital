@@ -21,6 +21,7 @@ import { installCorpForTest, installIceForTest, installProgramForTest, newGame, 
 import { Walk, WalkIce, corpStart, firstState, nextTurnBoard, orders, reachOrder, reachQuestion, reachSets, runTarget, holdCacheStats, questionKey, restOfTurn, runStands, searchTarget, serverHold, turnReach, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { TurnFrom, nextTurn, runnerEarnings } from '../src/ai/nextTurnMoney';
 import { rezMoney } from '../src/ai/corp/rezMoney';
+import { rezSetCost } from '../src/ai/rezPayment';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
@@ -38,10 +39,13 @@ const Brute = bruteWith((s, start, targets) => new Walk(walkBoard(s, start, targ
  * the turn's start (hold.ts TurnFrom): the next turn (default), or the rest of the turn under way (Stage D item 3: its
  * clicks left, its credits, no turn-start money or counters again).
  */
-function bruteReach(state: GameState, servers: string[], rezSets: string[][], from: TurnFrom = nextTurn(state), picked?: string[]): boolean | null {
+function bruteReach(state: GameState, servers: string[], rezSets: string[][], from: TurnFrom = nextTurn(state), picked?: string[], costs?: Map<string, number>): boolean | null {
   const start = walkStart(state, true, !from.rest, picked);
   const bases = new Map<string, WalkIce[]>();
-  const runs = servers.map((id, i) => runTarget(state, bases.get(id) ?? bases.set(id, walkIce(state, start, state.corp.servers[id]?.ice ?? [])).get(id)!, id, new Set(rezSets[i])));
+  const runs = servers
+    .map((id, i) => runTarget(state, bases.get(id) ?? bases.set(id, walkIce(state, start, state.corp.servers[id]?.ice ?? [])).get(id)!, id, new Set(rezSets[i])))
+    // A set paid in part another way (rezPayment.ts: Biawak's forfeit, hosted credits): each ice's pool part
+    .map(t => (costs ? { ...t, ice: t.ice.map(c => (costs.has(c.card.instanceId) ? { ...c, rezCost: costs.get(c.card.instanceId)! } : c)) } : t));
   const corp = corpStart(state, [...bases.values()].flat(), state.corp.credits);
   const earn = runnerEarnings(state, from);
   const c = from.clicks;
@@ -128,8 +132,9 @@ const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecisi
 
 /**
  * The brute force's answer for serverHold's `holds` ('runnerTurn'): some rez set the Corp can afford (each subset of the
- * server's unrezzed ice, at the walk's rez costs) that no line of the Runner's turn gets through. Null where a set's
- * bypass has a price (as bruteReach).
+ * server's unrezzed ice, at what the set takes from the pool: rezSetCost, the one owner of the ways to pay, an input of
+ * the model like the rez costs) that no line of the Runner's turn gets through. Null where a set's bypass has a price
+ * (as bruteReach).
  */
 function bruteHolds(state: GameState, server: string, from: TurnFrom = nextTurn(state), picked?: string[]): boolean | null {
   const start = walkStart(state, true, !from.rest, picked);
@@ -139,8 +144,10 @@ function bruteHolds(state: GameState, server: string, from: TurnFrom = nextTurn(
   let holds = false;
   for (let mask = 0; mask < 1 << open.length; mask++) {
     const set = open.filter((_, k) => mask & (1 << k));
-    if (set.reduce((n, i) => n + base[i].rezCost, 0) > state.corp.credits) continue;
-    const got = bruteReach(state, [server], [set.map(i => all[i].instanceId)], from, picked);
+    const paid = rezSetCost(state, set.map(i => all[i]), state.corp.credits);
+    if (paid.pool > state.corp.credits) continue;
+    const costs = new Map(set.map((i, k) => [all[i].instanceId, paid.each[k]]));
+    const got = bruteReach(state, [server], [set.map(i => all[i].instanceId)], from, picked, costs);
     if (got === null) return null;
     if (!got) holds = true;
   }

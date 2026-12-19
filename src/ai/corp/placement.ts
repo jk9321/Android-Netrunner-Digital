@@ -1,5 +1,6 @@
-import { CardInstance, GameAction, GameState, cardDef, isLegalAction, rezCostOf } from '../../core';
+import { CardInstance, GameAction, GameState, cardDef, isLegalAction } from '../../core';
 import { builtBoard } from '../boards';
+import { rezSetCost } from '../rezPayment';
 import { HeldLine, finishTurnStep, installedAgendas, isCorpMain, legalShape, lineHolds, sameAction, scoreInTwo, scoringRemote, uniqueByCode } from './lines';
 import { nextTurnCredits, runnerTurnIncome } from '../nextTurnMoney';
 import { noneFound, onePool } from '../hiddenPool';
@@ -162,8 +163,10 @@ export function iceCount(state: GameState, a: Install, card: CardInstance, after
  * 1.16.5c) costs 0 to rez.
  */
 export function icePaidAt(state: GameState, card: CardInstance, install: number, keep: number): boolean {
-  const rez = freeRezTargets(state, card).has(card.instanceId) ? 0 : rezCostOf(state, card);
-  return corpCreditsOnRunnerTurn(state, install) - rez >= keep;
+  const credits = corpCreditsOnRunnerTurn(state, install);
+  // What the rez takes from the pool (rezPayment.ts: Biawak's forfeit where the money past keep falls short of its cost)
+  const rez = freeRezTargets(state, card).has(card.instanceId) ? 0 : rezSetCost(state, [card], credits - keep).pool;
+  return credits - rez >= keep;
 }
 
 /**

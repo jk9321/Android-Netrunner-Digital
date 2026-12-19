@@ -319,6 +319,9 @@ export interface RedirectFacts {
  * Everything the AI knows about one card's worth, in one place. What a card does stays in its engine
  * script; this is only how the AI prices it. Every part is optional.
  */
+/** One additional rez cost (CardAI.rezPayment): forfeit 1 agenda, trash N cards from HQ, derez another rezzed harmonic ice. */
+export type RezExtra = { forfeit: 1 } | { hqTrash: number } | { derezHarmonic: 1 };
+
 export interface CardAI {
   /** Deck-aware synergy tags: what it gives and wants, and when its effect applies (synergyTags.ts). Every card has one. */
   synergy?: CardSynergy;
@@ -412,6 +415,16 @@ export interface CardAI {
   /** Agenda that gains the Corp credits when it is scored (Offworld Office 7): counted scoring's money left after a
    * two-turn line (countedScore.ts afterLineFloor). */
   scoreCredits?: number;
+  /** Agenda that gains the Corp credits when it is forfeited (Greenmail 4): what a forfeit pays back (rezPayment.ts). */
+  forfeitCredits?: number;
+  /**
+   * Corp card with a rez cost paid some way other than credits alone (rules 1.16; its text), read by rezPayment.ts, the
+   * one owner of the ways to pay a rez. `forfeitPays`: an alternative way, forfeit 1 agenda to pay that many credits of
+   * the rez cost (Biawak 10). `additional`: an additional cost, one of these at the Corp's choice (Plutus: forfeit 1
+   * agenda or trash 3 cards from HQ; Bloop: derez another rezzed harmonic ice). The liability ice's additional cost is
+   * `holdFacts.rezBadPublicityOrTag`, read there too.
+   */
+  rezPayment?: { forfeitPays?: number; additional?: RezExtra[] };
   /** Installed Runner card with a click ability that pays credits, one use on the Runner's next turn (countedScore.ts
    * runnerBudget): the clicks it costs and the credits it pays. hosted 'cap': no more than the credits hosted on it
    * (Telework Contract); 'add': plus every credit hosted on it (Pennyshaver). perVirus: credits per hosted virus counter,

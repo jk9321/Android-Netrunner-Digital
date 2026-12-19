@@ -9,6 +9,7 @@ import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel
 import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
 import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
+import { rezSetCost } from '../rezPayment';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
 import { rezMoney } from './rezMoney';
@@ -94,7 +95,9 @@ export function countedRez(state: GameState, ice: CardInstance): 'rez' | 'pass' 
  */
 export function spendsKept(state: GameState, ice: CardInstance): boolean {
   const run = state.activeRun;
-  const cost = rezCost(state, ice);
+  // What the rez takes from the pool and gives back (rezPayment.ts: a forfeit only while the Corp is short)
+  const paid = rezSetCost(state, [ice]);
+  const cost = paid.pool - paid.back;
   // No run left this turn keeps nothing; a free rez spends nothing
   if (!run || cost <= 0 || state.runner.clicks <= 0) return false;
   const credits = state.corp.credits;
@@ -136,7 +139,8 @@ export function matchPointRez(state: GameState, ice: CardInstance): 'rez' | 'pas
   const withIt = serverHold(state, run.server, { when: 'thisRun', mustRez: [ice.instanceId], further: true }).rezCost;
   const without = serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: true }).rezCost;
   if (withIt !== Infinity) return without < withIt ? null : 'rez';
-  if (without !== Infinity && state.corp.credits - rezCost(state, ice) < without) return 'pass';
+  const paid = rezSetCost(state, [ice]);
+  if (without !== Infinity && state.corp.credits - paid.pool + paid.back < without) return 'pass';
   return null;
 }
 

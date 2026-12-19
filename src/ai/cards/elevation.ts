@@ -608,7 +608,8 @@ export const ELEVATION: Record<string, CardAI> = {
   // The Zwicky Group
   '35069': { synergy: { wants: { operations: 1.5 } } },
   // Greenmail
-  '35070': { synergy: { gives: { econ: 1 }, when: ['onScore'] }, scoreCredits: 2 },
+  // "When you forfeit this agenda, gain 4": a forfeit to pay for a rez (Biawak, Plutus) pays 4 back (rezPayment.ts)
+  '35070': { synergy: { gives: { econ: 1 }, when: ['onScore'] }, scoreCredits: 2, forfeitCredits: 4 },
   // Off the Books
   '35071': {
     dividends: 1,
@@ -628,6 +629,8 @@ export const ELEVATION: Record<string, CardAI> = {
   // Plutus
   '35073': {
     synergy: { wants: { operations: 1.5, discard: 0.5 } },
+    // "As an additional cost to rez this asset, forfeit 1 agenda or reveal and trash 3 cards from HQ"
+    rezPayment: { additional: [{ forfeit: 1 }, { hqTrash: 3 }] },
     value: { keep: 1.5 }, // Replays transactions, but costly to rez
     // A transaction replayed each turn from Archives; to rez, trash 3 cards from HQ
     corp: (state, _code, { card, risk }) => {
@@ -636,7 +639,8 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Biawak
-  '35074': { synergy: { gives: { ice: 1 } } },
+  // "You can forfeit 1 agenda as you rez this ice to pay for 10 of its rez cost"
+  '35074': { synergy: { gives: { ice: 1 } }, rezPayment: { forfeitPays: 10 } },
   // Kessleroid
   '35075': { synergy: { gives: { ice: 1 } } },
   // Syailendra
