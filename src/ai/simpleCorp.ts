@@ -127,6 +127,12 @@ export const SIMPLE = {
   /** R1: R&D's second and later ice only while rdHitChance >= rdByOddsAt. */
   rdByOdds: false,
   rdByOddsAt: 0.3,
+  /**
+   * Use it or lose it: the engine step's pick among the plays legal now but not after one more action (a first-action-only
+   * operation, a double or a 3-click ability with too few clicks after it; the engine's own legality, Synchrocyclotron's
+   * discount included) goes first, ahead of the steps. Off: the steps' order alone. Removed or folded at its pair's read.
+   */
+  useItOrLoseIt: false,
   /** With lookahead: an agenda install/advance into a remote that passes the hold walk is not searched. */
   protectAgenda: false,
   /** Engine steps the B3 Corp turn may take. */
@@ -804,12 +810,35 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  if (SIMPLE.useItOrLoseIt) add(lastChance(m));
   for (const name of SIMPLE.steps) {
     if (out.length >= k) break;
     add(STEPS[name]?.(m));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
   return { actions: out, reflex: false };
+}
+
+/**
+ * SIMPLE.useItOrLoseIt: the engine step's pick among the operations and abilities that are legal now and not on the board
+ * after one more action (a credit click), so a click-limited play the turn would make anyway is not lost to the steps
+ * before it. With one click left there is no later, so nothing is timed.
+ */
+function lastChance(m: Main): GameAction | undefined {
+  const { ctx, s } = m;
+  const timed = timedPlays(s, ctx.legal);
+  if (!timed.length) return undefined;
+  const pick = engineAction({ ...ctx, legal: timed }, m.floor);
+  return pick && pick.type !== 'GAIN_CREDIT' ? pick : undefined;
+}
+
+/** The operations and abilities in `legal` that are legal on `s` and not after one more action (a credit click); none with one click left. */
+export function timedPlays(s: GameState, legal: GameAction[]): GameAction[] {
+  if (s.corp.clicks < 2) return [];
+  const credit = legal.find(a => a.type === 'GAIN_CREDIT');
+  const later = credit ? settled(s, credit, 'simpleCorp') : undefined;
+  if (!later) return [];
+  return legal.filter(a => (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') && !isLegalAction(later, a));
 }
 
 type Fork = 'agenda' | 'remoteIce' | 'centralIce' | 'money' | 'support';
