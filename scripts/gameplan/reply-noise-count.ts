@@ -29,7 +29,7 @@ const mean = (v: number[]) => v.reduce((a, x) => a + x, 0) / v.length;
 const variance = (v: number[]) => (v.length < 2 ? NaN : v.reduce((a, x) => a + (x - mean(v)) ** 2, 0) / (v.length - 1));
 
 function agendaInstall(state: GameState, a: GameAction): boolean {
-  if (a.type !== 'install' || !('cardInstanceId' in a)) return false;
+  if (a.type !== 'INSTALL_CARD' || !('cardInstanceId' in a)) return false;
   const card = findCardAnywhere(state, (a as { cardInstanceId: string }).cardInstanceId);
   return !!card && cardDef(card).type_code === 'agenda';
 }
