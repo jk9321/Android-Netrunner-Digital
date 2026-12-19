@@ -563,7 +563,7 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
   // destination is no longer the sole offer; every legal server is offered and the order ranks them.
   it("placed installs: every legal server is offered, ranked by the order (the report's two boards)", { timeout: T }, () => {
     // (1) Palisades on HQ, R&D and remote-1 (rezzed); Offworld Office and Whitespace in HQ; the Runner with Cleaver and 6:
-    // remote-1 is the scoring remote and short, so Whitespace on it is first (scoringRemote), HQ and R&D after
+    // remote-1 is the scoring remote and short; Whitespace's offers rank in one section (scoringRemote)
     const a = board(st => {
       for (const sv of ['hq', 'rd', 'remote-1']) installIceForTest(st, C.PALISADE, sv, true);
       installProgramForTest(st, C.CLEAVER);
@@ -576,7 +576,9 @@ describe('bundle P: placement wiring (counted before any fix; the pins say what 
     expect(inCorp(a, () => scoringShort(a)?.id)).toBe('remote-1');
     const offered = ofCard(a, ws.instanceId);
     expect(offered.map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1']);
-    expect(offered[0]).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'remote-1' } });
+    // Since ice follows the stake (candidates.ts centralFall, gapClosed): Whitespace on HQ cuts the Runner's entries more
+    // than it closes remote-1's hold gap, so HQ is first in the one rank (moved pin)
+    expect(offered[0]).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'hq' } });
     // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
     // Skunkworks in HQ, Corp 0 credits: the counted rule's destination (the empty iced remote-2) is offered beside every
     // other server

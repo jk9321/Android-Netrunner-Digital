@@ -635,8 +635,8 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
     // A new remote is the scoring remote's section only while there is none
     const build = root && !remote().scoring;
     // With an agenda waiting, the new scoring remote's ice ranks by what it protects: the agenda it will carry (carried)
-    // where the ice makes it hold, nothing where the Runner still gets in (a remote gives up its agenda once)
-    const protects = build && hold && waiting(state) ? (hold.holds ? carried(state) : 0) : null;
+    // times the share of the hold gap the ice closes (gapClosed; a bare server's margin is the Runner's whole budget)
+    const protects = build && hold && waiting(state) ? carried(state) * gapClosed({ holds: false, margin: -hold.budget }, hold) : null;
     add({ action: a, line: root ? 8 : 6, section: build ? 'scoringRemote' : 'paidIce', behind: !paid, keys: build ? (protects !== null ? [-protects, 0, cost, id] : [-margin, cost, id]) : [hold?.holds ? 1 : 0, 0, -margin, cost, id], card: card.instanceId });
     return;
   }
@@ -659,13 +659,13 @@ function iceMove(state: GameState, a: Install, card: CardInstance, keep: number,
   const bareCentral = central && coverOf(state, to) === 0;
   const agendaWaits = waiting(state);
   // Ice follows the stake (Jeff 12-18 17:54Z): while an agenda waits in HQ, ice on a central (bare, or covered where the
-  // ice improves its hold count), on the short scoring remote and on a bare asset remote competes in one rank by what it protects (centralFall: what the breaches take,
-  // capped as a server gives up a card once; carried: the agenda a remote the ice makes hold will carry); the lethal guard
-  // and, with no agenda waiting, the bare centrals stay first. Where what they protect ties (none takes an entry away),
-  // the bare centrals rank by their stake first, as with no agenda waiting
+  // ice improves its hold count), on the short scoring remote and on a bare asset remote competes in one rank by what it
+  // protects (centralFall: what the breaches take, capped as a server gives up a card once; on a remote, the agenda it
+  // will carry times the hold gap closed, gapClosed); the lethal guard and, with no agenda waiting, the bare centrals
+  // stay first. Where what they protect ties (none takes an entry away), the bare centrals rank by their stake first
   if (lethal || (bareCentral && !agendaWaits)) file('bareCentral', [-loss, cost, -now.margin, id]);
   else if (bareCentral || (central && agendaWaits && count.improves)) file('scoringRemote', [-centralFall(state, to, was, now, loss), -loss, cost, id]);
-  else if (to === remote().short) file('scoringRemote', agendaWaits ? [now.holds && !was.holds ? -carried(state) : 0, 0, cost, id] : [-gain, cost, id]);
+  else if (to === remote().short) file('scoringRemote', agendaWaits ? [-carried(state) * gapClosed(was, now), 0, cost, id] : [-gain, cost, id]);
   // A bare asset remote (support remote, Jeff 20:46Z, 20:53Z): its first ice protects the root's assets (rootAssetKeep) when
   // it takes away the Runner's paid trash (trashOpen: getting in leaves the trash cost); other ice there falls to the hold sections
   else if (agendaWaits && !state.corp.servers[to]?.ice.length && rootAssetKeep(root, state) > 0 && trashOpen(state, to, was) && !trashOpen(state, to, now)) file('scoringRemote', [-rootAssetKeep(root, state), 0, cost, id]);
@@ -682,14 +682,24 @@ const waiting = (state: GameState) => state.corp.hq.some(c => typeOf(c) === 'age
  * What ice on a bare central protects (ice follows the stake): what the Runner's breaches there take on its next turn
  * (the hold count, runnerTurnHold: `was` before the ice, `now` after; one breach takes `loss`, pools.ts stake) less what
  * they take after, each capped as a server gives up a card once: HQ by the steals of its agendas (each breach accesses a
- * random card), R&D and Archives by one breach (the top card stays until taken). The scoring remote's ice protects the
- * agenda it will carry where it makes the remote hold (carried). The hold count prices the Corp's rez money
- * (corpCreditsOnRunnerTurn), so ice it cannot rez protects little. Known gap: the turns the agendas wait are not counted.
+ * random card), R&D and Archives by one breach (the top card stays until taken). The scoring remote's ice protects
+ * the agenda it will carry times the share of its hold gap the ice closes (carried, gapClosed). The hold count prices the
+ * Corp's rez money (corpCreditsOnRunnerTurn), so ice it cannot rez protects little. Known gap: the turns the agendas wait are not counted.
  */
 function centralFall(state: GameState, server: string, was: { holds: boolean; entries: number }, now: { holds: boolean; entries: number }, loss: number): number {
   const cap = server === 'hq' ? state.corp.hq.filter(c => typeOf(c) === 'agenda').reduce((k, c) => k + stealPrice(state, cardDef(c).agenda_points ?? 0), 0) : loss;
   const take = (h: { holds: boolean; entries: number }) => (h.holds ? 0 : Math.min(cap, h.entries * loss));
   return Math.max(0, take(was) - take(now));
+}
+
+/**
+ * The share of a remote's hold gap (the hold count's margin below 0: what the Runner's budget clears beyond the need) an
+ * ice closes, 1 where the remote comes to hold, 0 where it held already: the remote's ice protects its agenda by the share.
+ */
+function gapClosed(was: { holds: boolean; margin: number }, now: { holds: boolean; margin: number }): number {
+  if (was.holds) return 0;
+  if (now.holds) return 1;
+  return was.margin < 0 && Number.isFinite(now.margin) ? Math.max(0, Math.min(1, (now.margin - was.margin) / -was.margin)) : 0;
 }
 
 /** What one breach of the scoring remote takes once an HQ agenda is in it: the costliest HQ agenda's steal (pools.ts stealPrice). */

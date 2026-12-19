@@ -52,10 +52,12 @@ const iceOffers = (s: GameState) =>
     .map(c => ({ to: (c.action as { asNewRemote?: boolean }).asNewRemote ? 'new' : (c.action as { targetServerId?: string }).targetServerId, section: c.section, keys: c.keys }));
 
 describe('ice follows the stake: one rank while an agenda waits', () => {
-  it("one agenda and a remote the Runner still gets into: HQ's ice protects, the remote's (giving up its agenda once) not", () => {
+  it('one agenda and a remote the Runner still gets into: its ice counts the share of the hold gap it closes', () => {
     const offers = iceOffers(board(1, { remoteIce: [PALISADE], runnerCredits: 6 }));
-    expect(offers[0].to).toBe('hq');
-    expect(offers.find(o => o.to === 'remote-1')?.keys[0]).toBe(0);
+    const remote = offers.find(o => o.to === 'remote-1' && o.keys[0] < 0);
+    const hold = iceOffers(board(1, { remoteIce: [PALISADE], runnerCredits: 3 })).find(o => o.to === 'remote-1')!;
+    expect(remote).toBeDefined();
+    expect(remote!.keys[0]).toBeGreaterThan(hold.keys[0]); // less than the whole agenda the holding ice protects
   });
 
   it('one agenda in HQ and a scoring remote one ice from holding: the remote gets the ice before the bare centrals', () => {
