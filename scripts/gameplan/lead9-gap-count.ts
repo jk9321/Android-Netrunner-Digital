@@ -163,8 +163,12 @@ function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { cor
 function masked(start: GameState, fresh: Set<string>): GameState | null {
   const other = [...start.corp.hq, ...start.corp.rd].find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
   if (!other) return null;
+  // A swap, not an overwrite: the agenda's code goes to the other card's place in HQ or R&D, so the Corp's hidden cards
+  // (the Runner's pool, hiddenPool.ts build) hold the same codes and only WHICH card sits in the root differs
   const s = structuredClone(start);
-  for (const sv of Object.values(s.corp.servers)) sv.root = sv.root.map(c => (fresh.has(c.instanceId) ? { ...c, cardCode: other.cardCode } : c));
+  let code = '';
+  for (const sv of Object.values(s.corp.servers)) sv.root = sv.root.map(c => (fresh.has(c.instanceId) && !code ? ((code = c.cardCode), { ...c, cardCode: other.cardCode }) : c));
+  for (const c of [...s.corp.hq, ...s.corp.rd]) if (c.instanceId === other.instanceId) c.cardCode = code;
   return s;
 }
 
