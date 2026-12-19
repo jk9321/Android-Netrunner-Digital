@@ -299,7 +299,24 @@ export function agendaWorth(
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
   const tempo = advanceTempo(state, need, inHand, budget);
   const standing = (1 - steal) ** tempo.turns;
-  return logValue('agenda', 'agendaWorth', state, gain * standing * tempo.waited - tempo.price, counters, cost, points, serverId, success, inHand, budget, stealChance);
+  // The advances are paid as the clicks come (rule 5.2.6): an advance a later turn pays is paid only if the agenda stood
+  // through the Runner turns before it (paidShare), so one stolen first costs the advances it was given, not all of them
+  const paid = paidShare(state, need + (inHand ? 1 : 0) + Math.max(0, need - budget.credits), budget.clicks, 1 - steal);
+  return logValue('agenda', 'agendaWorth', state, gain * standing * tempo.waited - tempo.price * paid, counters, cost, points, serverId, success, inHand, budget, stealChance);
+}
+
+/**
+ * The share of `clicks` clicks' spend the Corp makes, each click at the chance (`stands` a Runner turn) that the agenda
+ * stands through the Runner turns before the turn that spends it: this turn's `budget` clicks now (on the Corp's turn),
+ * then its allotted clicks a turn (runnerTurnsUntil's count, click by click).
+ */
+function paidShare(state: GameState, clicks: number, budget: number, stands: number): number {
+  if (clicks <= 0 || stands >= 1) return 1;
+  const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
+  const now = state.activePlayer === 'corp' ? budget : 0;
+  let paid = 0;
+  for (let i = 0; i < clicks; i++) paid += stands ** (i < now ? 0 : 1 + Math.floor((i - now) / perTurn));
+  return paid / clicks;
 }
 
 /**
