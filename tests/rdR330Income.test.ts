@@ -50,7 +50,7 @@ describe('R-330: the clock counts the turn-begin money the Corp may take', () =>
     const s = game28();
     expect(knownIncome(s)).toBe(0);
     expect(knownIncome(s, 'most')).toBe(3);
-    expect(certainHit(s, s.runner.credits + drawBackClicks(s))).toBe(4);
+    expect(certainHit(s, s.runner.credits + drawBackClicks(s)).hit).toBe(4);
     // 4 clicks can draw 4 cards, enough to live through 4 meat (1.7.2b): a read, not a certain flatline
     expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(1);
     // With a click spent the grip it can reach is 3: certain (beta 0.17)
@@ -65,7 +65,7 @@ describe('R-330: the clock counts the turn-begin money the Corp may take', () =>
     s.corp.servers['remote-3'].root = [];
     s.runner.clicks = 3;
     expect(knownIncome(s, 'most')).toBe(0);
-    expect(certainHit(s, s.runner.credits + drawBackClicks(s))).toBe(0);
+    expect(certainHit(s, s.runner.credits + drawBackClicks(s)).hit).toBe(0);
     expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(1);
   });
 });
@@ -176,8 +176,8 @@ describe('R-330: Bladderwort reads its own credit, not the others (the Corp orde
     expect(knownIncome(s)).toBe(2);
     const rich = structuredClone(s); // a read freezes the state
     rich.corp.credits = 4;
-    expect(certainHit(s, 0)).toBe(1);
-    expect(certainHit(rich, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(1);
+    expect(certainHit(rich, 0).hit).toBe(0);
   });
 });
 

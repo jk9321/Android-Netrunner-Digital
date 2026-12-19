@@ -72,12 +72,12 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     const s = board(3, 7);
     knownInHq(s, MR);
     s.runner.clicks = 0;
-    expect(certainHit(s, 7)).toBe(4);
+    expect(certainHit(s, 7).hit).toBe(4);
     expect(flatlineOdds(s, lifeGrip(s), true)).toBe(1);
     // A state is frozen once read (its caches hang on it): the next board is a copy
     const t = structuredClone(s);
     t.runner.credits = 8;
-    expect(certainHit(t, 8)).toBe(0);
+    expect(certainHit(t, 8).hit).toBe(0);
     expect(flatlineOdds(t, lifeGrip(t), true)).toBeLessThan(0.5);
   });
 
@@ -85,7 +85,7 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     const s = board(3, 0);
     giveCard(s, 'corp', MR);
     s.runner.clicks = 0;
-    expect(certainHit(s, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(0);
     expect(flatlineOdds(s, 3, true)).toBeLessThan(0.5);
   });
 
@@ -94,7 +94,7 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     knownInHq(s, MR);
     s.runner.clicks = 0;
     s.corp.credits = 0;
-    expect(certainHit(s, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(0);
   });
 
   it('no bind: the threat cannot reach 4 (both sides on 0, no remote, the deck\'s biggest agenda under 4)', () => {
@@ -104,7 +104,7 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     s.corp.score = 0;
     expect(threatReach(s)).toBeLessThan(4);
     expect(ownTurnDamage(s, MR)).toBe(0);
-    expect(certainHit(s, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(0);
   });
 
   it('red team 1: threat 3, the Runner\'s own steal can take it to 4: Measured Response is live on the Runner\'s turn', () => {
@@ -112,21 +112,21 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     knownInHq(s, MR);
     s.runner.score = 3;
     expect(threatReach(s)).toBeGreaterThanOrEqual(4);
-    expect(certainHit(s, 0)).toBe(4);
+    expect(certainHit(s, 0).hit).toBe(4);
   });
 
   it('only an operation with an own-turn damage entry counts from HQ: a known Tithe (a net damage subroutine) or Clearinghouse in hand is no hit', () => {
     const s = board(1, 0);
     knownInHq(s, '30073'); // Tithe
     knownInHq(s, CLEARINGHOUSE);
-    expect(certainHit(s, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(0);
   });
 
   it('red team 4: on the Corp\'s own turn an HQ card is not a certain hit (the Runner gets its turn first)', () => {
     const s = board(3, 0);
     knownInHq(s, MR);
     s.activePlayer = 'corp';
-    expect(certainHit(s, 0)).toBe(0);
+    expect(certainHit(s, 0).hit).toBe(0);
   });
 
   it('red team 3: two sure Measured Responses: 9 credits and grip 4 survive (pay one, 4 meat on 4 cards); grip 3 does not; 7 credits do not', () => {
@@ -134,11 +134,11 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     knownInHq(s, MR);
     knownInHq(s, MR);
     s.runner.clicks = 0;
-    expect(certainHit(s, 9)).toBe(4);
+    expect(certainHit(s, 9).hit).toBe(4);
     expect(flatlineOdds(s, 4, true, { credits: 9 })).toBeLessThan(1);
     expect(flatlineOdds(s, 3, true, { credits: 9 })).toBe(1);
-    expect(certainHit(s, 7)).toBe(8);
-    expect(certainHit(s, 16)).toBe(0);
+    expect(certainHit(s, 7).hit).toBe(8);
+    expect(certainHit(s, 16).hit).toBe(0);
   });
 
   it('End of the Line sure in HQ: 4 meat while the Runner is tagged; clearing the tag drops it', () => {
@@ -146,9 +146,9 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     knownInHq(s, END_OF_THE_LINE);
     const t = structuredClone(s);
     s.runner.tags = 1;
-    expect(certainHit(s, 0)).toBe(4);
+    expect(certainHit(s, 0).hit).toBe(4);
     t.runner.tags = 0;
-    expect(certainHit(t, 0)).toBe(0);
+    expect(certainHit(t, 0).hit).toBe(0);
   });
 
   it('the walk\'s credit step: spending under the floor costs the clock\'s step; with no known card it costs the slide only', () => {
@@ -216,7 +216,7 @@ describe('R-278: a public board kill is a certain hit', () => {
     const id = installCorpForTest(s, STORGOTIC, 'remote1', true);
     const card = s.corp.servers.remote1.root.find(c => c.instanceId === id)!;
     card.tokens = { ...card.tokens, power: 2 };
-    expect(certainHit(s, 0)).toBe(2);
+    expect(certainHit(s, 0).hit).toBe(2);
     expect(flatlineOdds(s, 1, true)).toBe(1);
   });
 
@@ -226,9 +226,9 @@ describe('R-278: a public board kill is a certain hit', () => {
     s.corp.servers.remote1.root.find(c => c.instanceId === id)!.runnerKnows = true;
     const t = structuredClone(s);
     s.corp.credits = 3;
-    expect(certainHit(s, 0)).toBe(2);
+    expect(certainHit(s, 0).hit).toBe(2);
     t.corp.credits = 2;
-    expect(certainHit(t, 0)).toBe(0);
+    expect(certainHit(t, 0).hit).toBe(0);
   });
 
   it('a turn-begin hit and a known Measured Response add up (red team 3)', () => {
@@ -236,7 +236,7 @@ describe('R-278: a public board kill is a certain hit', () => {
     installCorpForTest(s, REAPER, 'remote1', true);
     knownInHq(s, MR);
     s.runner.clicks = 0;
-    expect(certainHit(s, 0)).toBe(6);
+    expect(certainHit(s, 0).hit).toBe(6);
     expect(flatlineOdds(s, 5, true)).toBe(1);
   });
 });
@@ -272,12 +272,12 @@ describe('R-322: "a successful run during their last turn" is read from this tur
     };
     const s = at(false, true);
     expect(ownTurnDamage(s, MR)).toBe(0);
-    expect(certainHit(s, 1)).toBe(0);
+    expect(certainHit(s, 1).hit).toBe(0);
     const bare = at(false, false);
     expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(2 * flatlineOdds(bare, lifeGrip(bare), true));
     expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(0.05);
     const t = at(true, true);
-    expect(certainHit(t, 1)).toBe(4);
+    expect(certainHit(t, 1).hit).toBe(4);
     expect(flatlineOdds(t, lifeGrip(t), true)).toBe(1);
   });
 
@@ -285,7 +285,7 @@ describe('R-322: "a successful run during their last turn" is read from this tur
     const s = board(3, 1, false);
     knownInHq(s, MR);
     s.runsThisTurn = [{ server: 'rd', successful: false }];
-    expect(certainHit(s, 1)).toBe(0);
+    expect(certainHit(s, 1).hit).toBe(0);
   });
 
   it('the walk\'s line price: a line that lands carries the step (damageMark on the landed board), one that does not, none', () => {

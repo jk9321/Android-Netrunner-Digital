@@ -434,7 +434,7 @@ export function noneFound(n: number, marked: number, k: number): number {
 /**
  * The chance the first `k` cards of a random order of `n` hold at most `j` of `marked` given ones (hypergeometric, as
  * noneFound, whose j = 0 it is exactly; `marked` may be an expected count). Read by the damage clock's two-card term
- * (effectValues handThreats).
+ * (effectValues handThreatCounts).
  */
 export function foundAtMost(n: number, marked: number, k: number, j: number): number {
   let p = noneFound(n, marked, k);
