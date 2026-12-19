@@ -71,3 +71,26 @@ const PINS = {
   // Brân (the encounter), N-Pot, Ansel; bioroidClicks; Brân with one broken; with 1 click left: Brân, Ansel, bioroidClicks
   midRun: [[0, 3.75, 0], [9, 0, 3], [0, 3.75, 0], 1, 0, [8, 0, 7], ['BLOCK', 'BLOCK', 0], 1],
 };
+
+describe('R-401 commit 2: one click-break test for both views (runs.ts breakClicksLeft)', () => {
+  // Brân 1.0 (barrier, bioroid, 3 subroutines, 2 of them end the run), no breaker: the click break or nothing
+  const bran = (clicks: number, runnerTurn: boolean) => {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    const id = installIceForTest(s, C.BRAN, 'hq', true);
+    if (runnerTurn) startRunnerTurn(s);
+    s.runner.clicks = clicks;
+    return { s, id };
+  };
+  it("the Corp's turn: the Runner's next turn has its clicks, so both views give the click break", () => {
+    const { s, id } = bran(0, false);
+    expect(s.activePlayer).toBe('corp');
+    expect(priced(s, id)).toEqual([0, 3.75, 0]);
+  });
+  it("the Runner's turn before a run: the run's own click is not a break click (2 run-ending subroutines, 2 clicks: barred)", () => {
+    const { s, id } = bran(2, true);
+    expect(priced(s, id)).toEqual(['BLOCK', 'BLOCK', 'BLOCK']);
+    expect(priced(bran(3, true).s, bran(3, true).id)).toEqual(['BLOCK', 'BLOCK', 0]);
+    expect(priced(bran(4, true).s, bran(4, true).id)).toEqual([0, 3.75, 0]);
+  });
+});
