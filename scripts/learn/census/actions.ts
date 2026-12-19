@@ -123,7 +123,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runs:SUB_ROWS': 'NONE: the subroutine rows (functions; their prices read the entries when called)',
   'runs:labelRows': 'NONE: which row fits a label (facts; the row\'s price is worked out when called, labelPrice reads the entries then)',
   'runs:TRASH_WHAT': STATIC,
-  'runs:FRESH_ROOT': 'NONE: a fresh facedown root card (no counters), the stand-in for an empty root; no number',
   'runs:LOOT_BOX': STATIC,
   'runs:GRIP_TYPES': STATIC,
   'runs:factsCache': 'NONE: a subroutine text\'s parsed facts',
