@@ -272,6 +272,7 @@ describe("the golden boards (leg 1c)", () => {
   // R-385 (a breaker covers every subtype it breaks now, evaluate.ts breakerTypesNow): Lobisomem covers barriers, so the Corp
   // passes Capacitor on both Lobisomem barrier twins (rez -> the earlier layers' pass). The no-counter board is built
   // without the engine's install (installedTurn unset), which reads as a Lobisomem about to place its install counter
+  // R-389 (Lamplighter's "tag unless they pay 3" on paysOr): Laser Pointer's observer-ice board, iceCost 3.9871, the Corp's rez a pass
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
@@ -339,8 +340,10 @@ describe("the golden boards (leg 1c)", () => {
       // U7b: on a board whose corpRez moved, corpRez is live by the same rule
       // Re-counted run pace: where the overlay moves corpRez, it is live by the same rule
       const rezMoved = U7B_READERS[name] !== undefined || R253_READERS[name]?.readers?.corpRez !== undefined || R253_READERS[name]?.twin?.corpRez !== undefined;
+      // R-389: iceCost moved by the overlay is live by the same rule
+      const costMoved = R253_READERS[name]?.readers?.iceCost !== undefined || R253_READERS[name]?.twin?.iceCost !== undefined;
       const moved = (k: string) =>
-        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && rezMoved);
+        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && rezMoved) || (k === "iceCost" && costMoved);
       const w0bLive = Object.keys(readers).filter((k) =>
         moved(k)
           ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])

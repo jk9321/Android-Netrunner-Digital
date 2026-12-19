@@ -191,7 +191,7 @@ const always = () => true;
  * The rows are keyed by the facts, not ordered: every pool label fits exactly one row, the one whose `for` names it
  * (tests/subroutinePrices.test.ts), so a new card's label fails there instead of landing on a row written for another;
  * a label no row fits is priced 2 and never blocks. A "kept" row keeps a price known to be wrong, with its tracker row.
- * Three keys read the number itself (tagUnlessPay3/4, gain1/gainN, iceStrength1/2).
+ * Two keys read the number itself (gain1/gainN, iceStrength1/2).
  */
 interface SubRow { for: string[]; fits: (f: SubFacts) => boolean; price: (state: GameState, sel: SubSelection, host?: CardInstance) => number | undefined; blocks: (state: GameState, sel: SubSelection, host?: CardInstance) => boolean }
 /** A label's row and facts; `inner`, a nested cost's ("X unless the Runner pays N"): the row of X's facts. */
@@ -214,8 +214,6 @@ const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.
 /** "If this ice is a ..." is not read (kept: tracker R-126, Lycian Multi-Munition). */
 const iceWhen = (f: SubFacts) => (!f.when || f.when.kind === 'iceIs') && !f.unless && !f.orEndRun && !f.trace;
 const tagsWhen = (state: GameState, sel: SubSelection) => sel.facts.when?.kind === 'runnerTagsAtLeast' && state.runner.tags >= sel.facts.when.n;
-/** "Give the Runner 1 tag unless they pay `n` credits" (Lamplighter 3, Funhouse 4: the number picks the row). */
-const tagUnless = (f: SubFacts, n: number) => f.unless?.credits === n && !f.when && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'tags' && f.does[0].n === 1;
 /** "Trash 1 installed <what>": the rig zone the old pattern's captured word named (kept: Hammer's "resource or piece of hardware" reads resources only, R-129; its "program that is not a ..." every program, R-130). */
 const TRASH_ZONE: Partial<Record<Effect<'trashInstalled'>['what'], 'programs' | 'resources' | 'hardware'>> = { program: 'programs', resource: 'resources', hardware: 'hardware', resourceOrHardware: 'resources', nonBreakerProgram: 'programs' };
 /** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
@@ -304,10 +302,10 @@ const SUB_ROWS: Record<string, SubRow> = {
   endRunIfTagged: { for: ['End the run if the Runner is tagged.'], fits: f => endRunIf(f, 'runnerTagsAtLeast'), price: (state, sel) => (state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n ? BLOCK : 1), blocks: (state, sel) => state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n },
   // Doomscroll: its condition read (Jaguarundi's is not: coreDamage)
   damageIfTags: { for: ['Do 2 net damage if the Runner has at least 2 tags.'], fits: f => f.when?.kind === 'runnerTagsAtLeast' && !f.unless && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'net' && numeric(f.does[0].n), price: (state, sel) => (tagsWhen(state, sel) ? damageOf(state, nOf(sel.facts, 'damage') as number) : 0), blocks: (state, sel) => tagsWhen(state, sel) && lethal(state, nOf(sel.facts, 'damage') as number) },
-  // Vantage Point: "... unless the Runner pays N credits": the cheaper of paying and letting the rest resolve (a nested "End the run": BLOCK, row endRun)
+  // "... unless the Runner pays N credits" (Vantage Point; Lamplighter's and Funhouse's tag): the cheaper of paying and letting the rest resolve, the rest when it can't pay (a nested "End the run": BLOCK, row endRun)
   paysOr: {
-    for: ['Do 2 net damage unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 1 [credit].', 'Trash 1 installed program unless the Runner pays 3 [credit].', 'Do 1 net damage unless the Runner pays 2 [credit].', 'End the run unless the Runner pays 2 [credit].'],
-    fits: f => f.unless?.credits !== undefined && !f.when && f.does.length === 1 && (plain({ does: f.does }, 'endRun') || f.does[0].kind === 'damage' || f.does[0].kind === 'trashInstalled'),
+    for: ['Do 2 net damage unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 3 [credit].', 'End the run unless the Runner pays 1 [credit].', 'Trash 1 installed program unless the Runner pays 3 [credit].', 'Do 1 net damage unless the Runner pays 2 [credit].', 'End the run unless the Runner pays 2 [credit].', 'Give the Runner 1 tag unless they pay 3 credits.', 'Give the Runner 1 tag unless they pay 4 credits.'],
+    fits: f => f.unless?.credits !== undefined && !f.when && f.does.length === 1 && (plain({ does: f.does }, 'endRun') || f.does[0].kind === 'damage' || f.does[0].kind === 'trashInstalled' || f.does[0].kind === 'tags'),
     price: (state, sel) => paysOrPrice(state, sel.facts.unless!.credits!, innerPrice(state, sel) ?? P(K.subUnknown)),
     blocks: (state, sel) => state.runner.credits < sel.facts.unless!.credits! && innerBlocks(state, sel),
   },
@@ -342,7 +340,6 @@ const SUB_ROWS: Record<string, SubRow> = {
     },
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
-  tagUnlessPay3: { for: ['Give the Runner 1 tag unless they pay 3 credits.'], fits: f => tagUnless(f, 3), price: state => creditCost(state, 3), blocks: never }, // Lamplighter: the payment even below 3 credits, never the tag (kept: tracker I71)
   losesCredits: { for: ['The Runner loses 3 credits.', 'The Runner loses 2 credits.', 'The Runner loses 2 [credit].', 'The Runner loses 1 [credit].', 'The Runner loses 3 [credit].'], fits: f => plain(f, 'runnerLosesCredits') && !first(f, 'runnerLosesCredits').per, price: (state, sel) => creditCost(state, Math.min(nOf(sel.facts, 'runnerLosesCredits') as number, state.runner.credits)), blocks: never },
   // Pulse: n for each rezzed harmonic ice, its host at least (it is rezzed when the subroutine resolves)
   losesPerHarmonic: {
@@ -379,7 +376,6 @@ const SUB_ROWS: Record<string, SubRow> = {
   },
   gainPerTag: { for: ['Gain 1 [credit] for each tag the Runner has.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 'perRunnerTag', price: state => P(K.subGainPerTag) * state.runner.tags, blocks: never }, // Capacitor: Corp credits
   tags: { for: ['Give the Runner 1 tag.', 'Give the Runner 2 tags.', 'Give the Runner 1 tag. Trash this ice.', 'Give the Runner 1 tag (2 tags with 3 or more hosted advancement counters).'], fits: f => (plain(f, 'tags') || plain(f, 'tags', 'trashThisIce')) && numeric(nOf(f, 'tags')), price: (state, sel) => tagCost(state, nOf(sel.facts, 'tags') as number), blocks: never },
-  tagUnlessPay4: { for: ['Give the Runner 1 tag unless they pay 4 credits.'], fits: f => tagUnless(f, 4), price: state => tagCost(state), blocks: never }, // Funhouse: the tag, the payment not read (kept: tracker R-131)
   trashCard: { for: ['Trash 1 installed Runner card.'], fits: f => plain(f, 'trashInstalled') && first(f, 'trashInstalled').what === 'card', price: state => trashedCardCost(state), blocks: never },
   // Týr: the trashed card and the Corp's credits (gainN's price a credit)
   trashCardGain: {
