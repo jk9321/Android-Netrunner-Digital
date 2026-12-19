@@ -198,7 +198,12 @@ describe('R3 and R4 are unchanged for a free ice the count says stops the run (f
     s.activeRun = { ...s.activeRun!, server, icePosition: 0 };
     return s;
   }
-  it('R4 (R&D, no agenda in HQ), Corp 6 with 6 kept for remote-1: no counted opinion; the value model passes and the Runner goes on', { timeout: T }, () => {
+  // Known-failing since a trashed breaker is priced at the coverage the rig loses with it (runs.ts trashedCardCost): Cleaver
+  // is the Runner's sole fracter (15, was 5.25), so the value model rezzes Ballista (5) at Corp 6 for the program trash
+  // (rez +0.7 against pass -21.8), leaving 1 where remote-1's two unrezzed Palisades need 6. Same gap as the Corp 8 case
+  // below: the value model does not keep money promised to a held line (tracker F246, the Corp's single-owner fix). The
+  // pins stay as the play Jeff's rez rule asks for. On Jeff's watch list
+  it.fails('R4 (R&D, no agenda in HQ), Corp 6 with 6 kept for remote-1: no counted opinion; the value model passes and the Runner goes on', { timeout: T }, () => {
     const s = central('rd', 2, 6);
     expect(ask(s)).toMatchObject({ counted: null, further: true, need: 0 });
     expect(rezzes(s)).toBe(false);

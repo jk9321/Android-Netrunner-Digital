@@ -788,8 +788,11 @@ export function paysOrPrice(state: GameState, n: number, rest: number): number {
 export function trashedCardCost(state: GameState, what: Effect<'trashInstalled'>['what'] = 'card'): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].filter(c => trashHits(c, what));
   if (rig.length === 0) return 0;
-  const coverage = rig.some(c => state.runner.rig.programs.includes(c)) ? coverageWorth(state, state.runner.rig.programs) : 0;
-  return Math.max(...rig.map(c => Math.max(rigCardTrashCost(c), coverageLost(state, c, coverage))));
+  // Once per board and `what`: every trash row, the tag clock's punisher and the walk's breaker ask it on the same board
+  return memo(state, `trashedCardCost:${what}`, () => {
+    const coverage = rig.some(c => state.runner.rig.programs.includes(c)) ? coverageWorth(state, state.runner.rig.programs) : 0;
+    return Math.max(...rig.map(c => Math.max(rigCardTrashCost(c), coverageLost(state, c, coverage))));
+  });
 }
 
 export interface BreakPlan {
