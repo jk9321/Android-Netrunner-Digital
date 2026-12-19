@@ -11,6 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, iceSubtypes } from '../../src/core';
+import { rezCost } from '../../src/core/engine/cardEffects';
 import { breakerTypesNow, rigCoverage } from '../../src/ai/evaluate';
 import { guessHidden } from '../../src/ai/runnerReply';
 import { HeuristicCorpAI } from '../../src/ai/corpAI';
@@ -183,6 +184,13 @@ const deals = (JSON.parse(readFileSync(dealsPath, 'utf8')) as [number, string, s
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
 const remoteAgendas = (s: GameState) => new Set(Object.values(s.corp.servers).filter(v => v.isRemote).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
 const r2 = (x: number) => Math.round(x * 100) / 100;
+/** The Corp's money against the unrezzed ice of `sid`: credits, unrezzed count, whether it can rez the cheapest / all of them. */
+function money(s: GameState, sid: string) {
+  const sv = s.corp.servers[sid];
+  const costs = (sv?.ice ?? []).filter(c => !c.isRezzed).map(c => rezCost(s, c) ?? 99);
+  const all = costs.reduce((a, b) => a + b, 0);
+  return { credits: s.corp.credits, ice: sv?.ice.length ?? -1, unrez: costs.length, one: costs.length > 0 && s.corp.credits >= Math.min(...costs), all: costs.length > 0 && s.corp.credits >= all };
+}
 
 /** The end board with the agendas `ids` taken out of their roots and back in HQ, unadvanced. */
 function held(end: GameState, ids: Set<string>): GameState {
@@ -198,13 +206,13 @@ function held(end: GameState, ids: Set<string>): GameState {
   return { ...end, corp: { ...end.corp, servers, hq: [...end.corp.hq, ...back] } };
 }
 
-type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number; cover: string; coverGrip: string; guess?: ReturnType<typeof guessedRead>; runs?: ReturnType<typeof runReplay> };
+type Sample0 = { end?: GameState; sid?: string; fresh?: Set<string>; value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number; cover: string; coverGrip: string; guess?: ReturnType<typeof guessedRead>; runs?: ReturnType<typeof runReplay> };
 
 for (const [seed, corpName, runnerName] of deals) {
   const corp = createAgent('corp', 'normal');
   const choose = corp.chooseAction.bind(corp);
   let rows = 0;
-  const pending: { id: string; turn: number; server: string; credits: number; cover?: string; coverGrip?: string; unrezAtSteal?: number; ran?: boolean; past?: boolean; accessed?: boolean }[] = [];
+  const pending: { money?: ReturnType<typeof money>; id: string; turn: number; server: string; credits: number; cover?: string; coverGrip?: string; unrezAtSteal?: number; ran?: boolean; past?: boolean; accessed?: boolean }[] = [];
   corp.chooseAction = (state: GameState) => {
     const rootRemote = remoteAgendas(state);
     const hqAgendas = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
@@ -243,7 +251,7 @@ for (const [seed, corpName, runnerName] of deals) {
           }
         }
         if (runs && sv && coverOf(end, sv.id) !== 'all' && cfs.length < 3) cfs.push({ start: structuredClone(guessHidden(end, 0)), end: structuredClone(end), sid: sv.id, fresh, a: runs, ice: sv.ice.length, cover: coverOf(end, sv.id), rezzed: sv.ice.filter(c => c.isRezzed).length });
-        s0.push({ runs, value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
+        s0.push({ end: sv && fresh.size ? structuredClone(end) : undefined, sid: sv?.id, fresh, runs, value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
       };
       d.onCandidates = (side, _values, actions, lines) => {
         if (replaying) return;
@@ -251,7 +259,7 @@ for (const [seed, corpName, runnerName] of deals) {
       };
       return choose(state);
     });
-    for (const cf of cfs) {
+    for (const cf of process.env.NO_CF ? [] : cfs) {
       const reply = () => ({ corp: new HeuristicCorpAI({ planner: false }) as Agent, runner: new HeuristicRunnerAI({ planner: false }) as Agent });
       const b = turnOn(cf.start, cf.sid, cf.fresh, reply());
       const m = masked(cf.start, cf.fresh);
@@ -292,7 +300,17 @@ for (const [seed, corpName, runnerName] of deals) {
     }
     // The real install: an agenda from HQ into a remote root
     const a = pick as { type?: string; cardInstanceId?: string; targetServerId?: string } | null;
-    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) pending.push({ id: a.cardInstanceId, turn: state.turnNumber, server: a.targetServerId, credits: state.runner.credits });
+    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId && hqAgendas.has(a.cardInstanceId) && a.targetServerId && !['hq', 'rd', 'archives'].includes(a.targetServerId)) {
+      pending.push({ id: a.cardInstanceId, turn: state.turnNumber, server: a.targetServerId, credits: state.runner.credits });
+      // The picked line's sample 0: its end board's money on the new agenda's server, and the real agents' Runner turn there
+      const at = got ? got.actions.findIndex(x => JSON.stringify(x) === JSON.stringify(pick)) : -1;
+      const v0 = at >= 0 ? got!.lines[at]?.values[0] : undefined;
+      const rec = v0 === undefined ? undefined : s0.find(r => r.value === v0 && r.end && r.fresh?.has(a.cardInstanceId!));
+      if (rec?.end && rec.sid) {
+        const d = turnOn(rec.end, rec.sid, rec.fresh!, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+        console.log(JSON.stringify({ kind: 'pl', seed, turn: state.turnNumber, cover: coverOf(rec.end, rec.sid), imagined: { ran: !!rec.runs?.ran, past: !!(rec.runs?.past || rec.runs?.stolen), stolen: !!rec.runs?.stolen }, line: money(rec.end, rec.sid), d }));
+      }
+    }
     return pick;
   };
   const gr = new GameRunner({ ...createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never)), stops: { corp: 'ai', runner: 'ai' } }, { corp, runner: runnerOff ? new HeuristicRunnerAI({ planner: false }) : createAgent('runner', 'normal') });
@@ -301,7 +319,7 @@ for (const [seed, corpName, runnerName] of deals) {
     const before = gr.state;
     if (!gr.step()) break;
     const after = gr.state;
-    if (before.activePlayer === 'corp' && after.activePlayer === 'runner') for (const p of pending) if (p.cover === undefined) { p.cover = coverOf(after, p.server); p.coverGrip = coverOf(after, p.server, true); }
+    if (before.activePlayer === 'corp' && after.activePlayer === 'runner') for (const p of pending) if (p.cover === undefined) { p.cover = coverOf(after, p.server); p.coverGrip = coverOf(after, p.server, true); p.money = money(after, p.server); }
     for (const p of pending) if (p.unrezAtSteal === undefined && after.runner.scoreArea.some(c => c.instanceId === p.id) && !before.runner.scoreArea.some(c => c.instanceId === p.id)) p.unrezAtSteal = before.corp.servers[p.server]?.ice.filter(c => !c.isRezzed).length ?? -1;
     if (after.activePlayer === 'runner' && after.activeRun) for (const p of pending) if (after.activeRun.server === p.server) {
       p.ran = true;
@@ -311,7 +329,7 @@ for (const [seed, corpName, runnerName] of deals) {
     if (after.activePlayer === 'runner') sawRunner = true;
     // The Runner's next turn has ended: each pending install is stolen or not
     if (before.activePlayer === 'runner' && after.activePlayer === 'corp' && sawRunner) {
-      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id), cover: p.cover, coverGrip: p.coverGrip, unrezAtSteal: p.unrezAtSteal, ran: !!p.ran, past: !!p.past, accessed: !!p.accessed }));
+      for (const p of pending.splice(0)) console.log(JSON.stringify({ kind: 'real', seed, turn: p.turn, runnerCredits: p.credits, ice: before.corp.servers[p.server]?.ice.length ?? -1, rezzed: before.corp.servers[p.server]?.ice.filter(c => c.isRezzed).length ?? -1, stolen: after.runner.scoreArea.some(c => c.instanceId === p.id), scored: after.corp.scoreArea.some(c => c.instanceId === p.id), cover: p.cover, coverGrip: p.coverGrip, unrezAtSteal: p.unrezAtSteal, ran: !!p.ran, past: !!p.past, accessed: !!p.accessed, money: p.money }));
       sawRunner = false;
     }
   }
