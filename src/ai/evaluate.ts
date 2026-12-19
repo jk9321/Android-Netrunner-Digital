@@ -495,7 +495,7 @@ export function damageClock(state: GameState): number {
  * re-entry is counted as a value loop (valueModel valueLoops). Exported for tests/rd388OrbitalTagClock.test.ts.
  */
 export function tagDamage(state: GameState, tags: number): number {
-  if (tags <= 0 || !tagDamagePossible(state)) return 0;
+  if (tags <= 0 || !tagDamagePossible(state) || tags > -1) return 0; // R-388 leave-one-out arm: part (a) alone, no damage step
   if (pricing().pricingTagDamage) {
     valueLoops.set('tagDamage > tagDamage', (valueLoops.get('tagDamage > tagDamage') ?? 0) + 1);
     return 0;
