@@ -99,6 +99,10 @@ export const SIMPLE = {
    * with the rig's extra R&D accesses (breachAccesses: Deva Drone-style diggers) counted, to reach this; null = rdDenseShare.
    */
   rdHitOdds: null as number | null,
+  /** engine: never a second copy of an upgrade in the same server (A3: no install that does nothing new). */
+  upgradeOnce: false,
+  /** window (S3, odds not veto): with no lock, an agenda still goes into a remote that costs the Runner more than HQ. */
+  saferThanHq: false,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
 };
@@ -466,6 +470,12 @@ function windowStep(m: Main): GameAction | undefined {
   const pressure = agendasInHq.length >= SIMPLE.jamHqAgendas || runnerPts >= SIMPLE.jamRunnerPoints || s.corp.rd.length <= SIMPLE.jamRdCards;
   const full = hq.length >= s.corp.handSizeLimit;
   if ((pressure || full) && remote.ice.length >= SIMPLE.jamIce && credits >= Math.min(remoteMoney(s, remote), 4)) return install;
+  if (SIMPLE.saferThanHq) {
+    // S3: no lock, but the remote (its ice all rezzed) costs the Runner more than HQ does, and the Corp can rez it
+    const b = breakIn(s, remote);
+    const h = hqServer.ice.length ? breakIn(s, hqServer) : 0;
+    if (h !== BLOCK && (b === BLOCK || b > h) && credits >= rezMoney(s, remote)) return install;
+  }
   if (SIMPLE.exposedJam) {
     const hqOpen = !hqServer.ice.length || breakIn(s, hqServer) <= s.runner.credits;
     const b = breakIn(s, remote);
@@ -670,7 +680,8 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const a = (remote && installTo(ctx, c, remote)) || installTo(ctx, c, s.corp.servers.hq);
+    const twice = (v: ServerState | undefined) => SIMPLE.upgradeOnce && !!v && v.root.some(x => x.cardCode === c.cardCode);
+    const a = (remote && !twice(remote) && installTo(ctx, c, remote)) || (!twice(s.corp.servers.hq) ? installTo(ctx, c, s.corp.servers.hq) : undefined);
     if (a) return a;
   }
   // Other assets into their own remote (not traps: those wait as bluffs below)
