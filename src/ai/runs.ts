@@ -736,7 +736,16 @@ function corpGainPrice(state: GameState, n: number, rate: number): number {
   return subFlat() ? rate * n : -creditsLessCost(state, 'corp', actingSide() ?? 'runner', -n);
 }
 /** `n` cards a subroutine lets the Corp draw: the card owner (V4, cardRate, drawn now); `flat` inside the hold count and the tag clock (subFlat). */
-const corpDrawPrice = (state: GameState, n: number, flat: number): number => (subFlat() ? flat : n * cardRate(state, 'corp', 'now'));
+const corpDrawPrice = (state: GameState, n: number, flat: number): number => (subFlat() ? flat : n * corpDrawRate(state));
+/**
+ * The Corp's deck average card the draw rows read (cardRate, 'now'): once per decision, on the decision's own board (the
+ * anchor's root) when this board is from its game, so the boards of a walk or a look-ahead don't each price the deck.
+ */
+function corpDrawRate(state: GameState): number {
+  const root = pricing().anchor?.root;
+  const at = root && root.id === state.id ? root : state;
+  return memo(at, 'subDrawRate', () => cardRate(at, 'corp', 'now'));
+}
 
 /** traceMatch (walk/traversal.ts) on this board: the Corp's credits and the Runner's link now. */
 export const traceNeed = (state: GameState, base: number): number => traceMatch(base, availableCredits(state, 'corp'), linkValue(state));
