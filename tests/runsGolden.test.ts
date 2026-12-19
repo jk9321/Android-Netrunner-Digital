@@ -54,6 +54,12 @@ const FAULT_CODES: Record<string, string> = {
   '34118': 'R-388: Seraph, its tag no longer prices Orbital as a punisher',
   '35063': 'R-388: Doomscroll, its tag no longer prices Orbital as a punisher',
   '36042': 'R-388: Vicsek, its tag no longer prices Orbital as a punisher',
+  // R-388 with R-390's draw rows (runs.ts corpDrawRate reads the Corp's deck average card, cardRate): Orbital Superiority's
+  // held worth in that average loses its punisher part, so every "draw 1 card" subroutine moves
+  '34111': 'R-388: Tributary, its draw reads the deck average without Orbital as a punisher',
+  '35052': 'R-388: Empiricist, its draw reads the deck average without Orbital as a punisher',
+  '36030': 'R-388: Sleipnir, its draw reads the deck average without Orbital as a punisher',
+  '36059': 'R-388: Flywheel, its draw reads the deck average without Orbital as a punisher',
   '35080': 'R-389: Lamplighter, "Give the Runner 1 tag unless they pay 3 credits" on paysOr (the cheaper of 3 credits and the tag)',
 };
 
