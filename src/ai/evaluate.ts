@@ -326,8 +326,12 @@ export function agendaWorth(
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
   const tempo = advanceTempo(state, need, inHand, budget);
   const standing = (1 - steal) ** tempo.turns;
-  // The advances are the Corp's to make or not: an agenda it would not finish is worth no less than leaving it unadvanced (0)
-  return logValue('agenda', 'agendaWorth', state, Math.max(0, gain * standing * tempo.waited - tempo.price), counters, cost, points, serverId, success, inHand, budget, stealChance);
+  // The advances are the Corp's to make or not: an agenda it would not finish is worth no less than leaving it unadvanced (0).
+  // What a steal before the score costs the Corp beside its own points (the Runner's points: stolenAgendaCost, as an
+  // archived agenda's loss) is charged apart, by the chance it is stolen first; the Corp's view only, as HQ's
+  // (hqAgendasExposure): in the Runner's frames the Runner's own points are its side of the board
+  const exposed = runnerFrame() ? 0 : (1 - standing) * stolenAgendaCost(state, points, 'runner');
+  return logValue('agenda', 'agendaWorth', state, Math.max(0, gain * standing * tempo.waited - tempo.price) - exposed, counters, cost, points, serverId, success, inHand, budget, stealChance);
 }
 
 /**
