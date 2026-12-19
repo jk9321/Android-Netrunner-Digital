@@ -19,6 +19,8 @@ import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
 import { PlanMemory, corpDecisionView, planTurn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
+import { GameRunner } from './playout';
+import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { onRezOnly, stopReadings } from './corp/rez';
@@ -120,6 +122,10 @@ export const SIMPLE = {
   lookahead: 0,
   /** With lookahead: candidates are distinct forks (agenda, remote ice, central ice, money, support), and a non-winning score line is searched, not forced. */
   forks: false,
+  /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
+  depth2: false,
+  /** Engine steps the B3 Corp turn may take. */
+  depth2Steps: 200,
   /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
   fitClicks: 0,
   /** fits() by beta's Runner-turn hold walk (iceFit.ts iceFitsRig) instead of the credit-need test. */
@@ -433,7 +439,10 @@ export class SimpleCorpAI implements Agent {
     if (c.reflex || c.actions.length < 2) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
     const rollout = new SimpleCorpAI({ search: false });
-    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, leaf, call) : undefined;
+    // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
+    // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
+    const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
+    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
     return picked ?? c.actions[0];
   }
@@ -454,6 +463,27 @@ export class SimpleCorpAI implements Agent {
   chooseRez(state: GameState, cards: CardInstance[]): GameAction | null {
     return agentDecision('corp', () => inDecision(state, 'corp', () => runRez(state, cards)));
   }
+}
+
+/**
+ * B3's leaf: from the end of the Runner's reply, the Corp's next turn played by the rules (SimpleCorpAI, no search; the
+ * Runner's answers by the rule Runner), then one sampled Runner reply, scored by `leaf`. A game over, or a board not back
+ * at the Corp, is scored as it stands.
+ */
+function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number {
+  if (end.winner || end.activePlayer !== 'corp') return leaf(end);
+  const gr = new GameRunner(end, { corp: new SimpleCorpAI({ search: false }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
+  try {
+    for (let i = 0; i < SIMPLE.depth2Steps && !gr.state.winner; i++) {
+      if (!gr.step()) break;
+      if (gr.state.activePlayer === 'runner' && !gr.state.activeRun && !activePrompt(gr.state)) break;
+    }
+  } catch {
+    return leaf(end);
+  }
+  const t2 = gr.state;
+  if (t2.winner || t2.activePlayer !== 'runner') return leaf(t2);
+  return replySampled(t2, leaf, { range: { from: 0, count: 1 } }).mean;
 }
 
 function fallback(state: GameState): GameAction {
