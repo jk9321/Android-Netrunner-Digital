@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { allottedClicks, corpTurnIncome } from './nextTurnMoney';
+import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import { K } from './params';
 
@@ -319,8 +319,7 @@ export function advanceTempo(state: GameState, need: number, inHand = false, bud
  * to finish it: on the Runner's turn it is exposed now, then each Corp turn has its allotted clicks.
  */
 function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budget: { clicks: number; credits: number }): number {
-  const short = Math.max(0, need - budget.credits);
-  return runnerTurnsUntil(state, need + (inHand ? 1 : 0) + short, budget.clicks);
+  return runnerTurnsUntil(state, advanceClicks(need, budget.credits) + (inHand ? 1 : 0), budget.clicks);
 }
 
 /**
