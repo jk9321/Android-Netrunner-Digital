@@ -11,7 +11,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, iceSubtypes } from '../../src/core';
-import { rigCoverage } from '../../src/ai/evaluate';
+import { breakerTypesNow, rigCoverage } from '../../src/ai/evaluate';
+import { guessHidden } from '../../src/ai/runnerReply';
 import { deckGameSetup } from '../../src/data/decks';
 import { createAgent } from '../../src/ai';
 import { HeuristicRunnerAI } from '../../src/ai/runnerAI';
@@ -32,6 +33,34 @@ function coverOf(state: GameState, serverId: string, grip = false): string {
   const { covered, anyBreakers } = rigCoverage(state, progs);
   const n = sv.ice.filter(i => anyBreakers > 0 || iceSubtypes(i, state).some(t => covered.has(t))).length;
   return n === sv.ice.length ? 'all' : n ? 'some' : 'none';
+}
+
+// Sample 0's guessed Runner (guessHidden, the reply's deal) v a server the rig can't fully break: did the guessed grip hold
+// a breaker for one of its ice (and could the Runner afford it now: the "it would have installed it" tell) or a run event,
+// and how the reply's run got in (a breaker installed in the reply, an event played, ice left unrezzed, ice with no
+// end-the-run, other: tanked or bypassed)
+function guessedRead(end: GameState, last: GameState, serverId: string, credits: number) {
+  const sv = end.corp.servers[serverId];
+  const start = guessHidden(end, 0);
+  const subs = new Set(sv.ice.flatMap(i => iceSubtypes(i, end)));
+  const breaks = (st: GameState, c: CardInstance) => {
+    const t = breakerTypesNow(st, c);
+    return t === 'any' || (Array.isArray(t) && t.some(x => subs.has(x)));
+  };
+  const gripBreakers = start.runner.grip.filter(c => cardDef(c).type_code === 'program' && breaks(start, c));
+  const runEvent = (c: CardInstance) => cardDef(c).type_code === 'event' && /make a run|\brun (on )?(hq|r&d|archives|a remote|any server)/i.test(cardDef(c).stripped_text ?? '');
+  const gripEvent = start.runner.grip.some(runEvent);
+  const cost = (c: CardInstance) => Number(cardDef(c).cost ?? 0);
+  const affordable = gripBreakers.some(c => cost(c) <= credits);
+  const startRig = new Set(start.runner.rig.programs.map(c => c.instanceId));
+  const startHeap = new Set(start.runner.heap.map(c => c.instanceId));
+  const newBreaker = last.runner.rig.programs.some(c => !startRig.has(c.instanceId) && breaks(last, c));
+  const played = last.runner.heap.some(c => !startHeap.has(c.instanceId) && runEvent(c));
+  const lastSv = last.corp.servers[serverId];
+  const unrezzed = !!lastSv?.ice.some(i => !i.isRezzed);
+  const noEtr = sv.ice.every(i => !/end the run/i.test(cardDef(i).stripped_text ?? ''));
+  const how = newBreaker ? 'breaker' : played ? 'event' : unrezzed ? 'unrezzed' : noEtr ? 'noETR' : 'other';
+  return { gb: gripBreakers.length > 0, gbAff: affordable, ge: gripEvent, how };
 }
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -60,7 +89,7 @@ function held(end: GameState, ids: Set<string>): GameState {
   return { ...end, corp: { ...end.corp, servers, hq: [...end.corp.hq, ...back] } };
 }
 
-type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number; cover: string; coverGrip: string };
+type Sample0 = { value: number; leafEnd: number; leafHeld: number; reply: number; naked: number; newAgendas: number; stolen: number; won: string | null; ice: number; rezzed: number; root: number; cover: string; coverGrip: string; guess?: ReturnType<typeof guessedRead> };
 
 for (const [seed, corpName, runnerName] of deals) {
   const corp = createAgent('corp', 'normal');
@@ -81,7 +110,7 @@ for (const [seed, corpName, runnerName] of deals) {
         const stolen = after.runner.scoreArea.filter(c => fresh.has(c.instanceId)).length;
         // The new agenda's server on the line's end board: its ice, rezzed ice and root cards
         const sv = Object.values(end.corp.servers).find(v => v.root.some(c => fresh.has(c.instanceId)));
-        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-' });
+        s0.push({ value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
       };
       d.onCandidates = (side, _values, actions, lines) => {
         if (side === 'corp' && lines) last = { actions, lines };
@@ -101,7 +130,7 @@ for (const [seed, corpName, runnerName] of deals) {
       if (installs.length && others.length) {
         const best = others.reduce((a, l) => (l.v0! + l.b > a.v0! + a.b ? l : a));
         const pickIdx = got.actions.findIndex(a => JSON.stringify(a) === JSON.stringify(pick));
-        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p, ice: l.rec!.ice, rezzed: l.rec!.rezzed, root: l.rec!.root, cover: l.rec!.cover, coverGrip: l.rec!.coverGrip });
+        const part = (l: (typeof lines)[number]) => ({ v0: r2(l.v0! + l.b), b: r2(l.b), leafEnd: r2(l.rec!.leafEnd), leafHeld: r2(l.rec!.leafHeld), reply: r2(l.rec!.reply), naked: r2(l.rec!.naked), stolen: l.rec!.stolen, won: l.rec!.won, kept: l.p, ice: l.rec!.ice, rezzed: l.rec!.rezzed, root: l.rec!.root, cover: l.rec!.cover, coverGrip: l.rec!.coverGrip, guess: l.rec!.guess });
         console.log(JSON.stringify({ kind: 'd', seed, turn: state.turnNumber, clicks: state.corp.clicks, runnerCredits: state.runner.credits, pickInstall: installs.some(l => l.i === pickIdx), installs: installs.map(part), other: part(best) }));
         rows++;
       }
