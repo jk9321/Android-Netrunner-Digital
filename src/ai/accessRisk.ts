@@ -29,6 +29,13 @@ export interface BreachPool {
   drawn?: { agendas: CardInstance[]; size: number; unseen: number };
 }
 
+/** BreachPool's `fixed` part alone (no pool drawn): the root's agendas, and on Archives every agenda there (7.3.2, 7.3.3). */
+export function fixedAgendas(state: GameState, id: string): CardInstance[] {
+  const server = state.corp.servers[id];
+  const root = server ? server.root.filter(isAgenda) : [];
+  return id === 'archives' ? [...root, ...[...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda)] : root;
+}
+
 /**
  * The pool one breach of `id` takes from (BreachPool). `view` 'real': HQ as it is, R&D by the Corp's deck list less every
  * card it knows is elsewhere (hiddenPool.ts corpRd; its pool's size is its agendas over their share), for the run under
@@ -36,9 +43,7 @@ export interface BreachPool {
  * HQ is its known cards plus those unseen ones, and R&D the deck with them (centralAccess).
  */
 export function breachPool(state: GameState, id: string, view: 'real' | 'safe'): BreachPool {
-  const server = state.corp.servers[id];
-  const root = server ? server.root.filter(isAgenda) : [];
-  const fixed = id === 'archives' ? [...root, ...[...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda)] : root;
+  const fixed = fixedAgendas(state, id);
   if (id === 'hq') {
     if (view === 'real') return { fixed, drawn: { agendas: state.corp.hq.filter(isAgenda), size: state.corp.hq.length, unseen: 0 } };
     const unseen = unseenInHand(state, 'corp');

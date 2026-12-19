@@ -410,12 +410,14 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   if (viewer !== 'corp' || runnerFrame() || state.corp.hq.length === 0) return 0;
   const held = heldShare(state);
   if (held <= 0) return 0;
-  const { accesses } = hqRunBreach(state);
+  const { success, accesses } = hqRunBreach(state);
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  return logValue('agenda', 'hqAgendasExposure', state, breachChance(state, 'hq') * centralAccess(state, 'swing').hqNow * accesses * held * turnLeft, viewer);
+  // breachChance('hq')'s two parts (runRate, the run's success) taken apart around the access: a product in another
+  // order differs in the last bits, which reorders the planner's ties (same moves, about 15% more search on one game)
+  return logValue('agenda', 'hqAgendasExposure', state, runRate('hq') * centralAccess(state, 'swing').hqNow * success * accesses * held * turnLeft, viewer);
 }
 
 /**

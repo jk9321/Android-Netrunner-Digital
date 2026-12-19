@@ -1,7 +1,7 @@
 import { CardInstance, GameState, cardDef } from '../../core';
 import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
-import { breachPool } from '../accessRisk';
+import { breachPool, fixedAgendas } from '../accessRisk';
 import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../runs';
 import { CARDS, stolenPointsOf } from '../cards';
@@ -158,9 +158,6 @@ export function runLoss(state: GameState): number {
 
 /** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
 export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(progress(state, 'runner'), points));
-
-/** The agendas every breach of `id` takes whatever is accessed (accessRisk.ts breachPool's fixed part). */
-const fixedAgendas = (state: GameState, id: string): CardInstance[] => breachPool(state, id, 'real').fixed;
 
 /** The cards an access to HQ or R&D draws from, as agenda points (0 a non-agenda), and the agendas among them, by the Corp's own knowledge (breachPool's 'real' view). */
 function accessPool(state: GameState, id: string): { each: number[]; size: number; agendas: CardInstance[] } | undefined {
