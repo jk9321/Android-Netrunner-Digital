@@ -3,9 +3,8 @@ import { ALL_CARDS, CardInstance, GameState, cardDef, createCardInstance } from 
 import { CARDS } from '../src/ai/cards';
 import { CARD_PLANS } from '../src/ai/cardPlans';
 import { ownTurnDamage } from '../src/ai/effectValues';
-import { tagPunisher } from '../src/ai/evaluate';
+import { rigCardLost, tagPunisher } from '../src/ai/evaluate';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
-import { trashedCardCost } from '../src/ai/runs';
 import { cardSynergy } from '../src/ai/synergyTags';
 
 import { giveCard, installCorpForTest, installProgramForTest, newGame } from './helpers';
@@ -106,13 +105,13 @@ describe('F119-S: the readers give today\'s numbers (identities)', () => {
         }
   });
 
-  it("Retribution's and Bigger Picture's hand-plan payoffs equal today's on every probe board", () => {
+  it("Retribution's hand-plan payoff is the Runner's own loss of its best program or hardware (rigCardLost); Bigger Picture's equals today's, on every probe board", () => {
     for (const t of [0, 1, 2, 3, 4])
       for (const credits of [0, 1, 4, 5, 6, 10, 15, 26]) {
         const s = board(t, credits);
         const ret = createCardInstance(s, RETRIBUTION);
         const bp = createCardInstance(s, BIGGER_PICTURE);
-        const retToday = trashedCardCost(s) - (cardDef(ret).cost ?? 0) - P(K.click);
+        const retToday = rigCardLost(s, [...s.runner.rig.programs, ...s.runner.rig.hardware]) - (cardDef(ret).cost ?? 0) - P(K.click);
         const bpToday = 2 * Math.min(s.runner.credits, 5 * Math.max(1, s.runner.tags)) - (cardDef(bp).cost ?? 0) - P(K.click);
         expect([t, credits, CARD_PLANS[RETRIBUTION].hand!.payoff(s, ret)]).toEqual([t, credits, retToday]);
         expect([t, credits, CARD_PLANS[BIGGER_PICTURE].hand!.payoff(s, bp)]).toEqual([t, credits, bpToday]);
