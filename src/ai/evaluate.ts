@@ -143,11 +143,21 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 export const isOneUse = (card: CardInstance): boolean => /when (?:the|this) run ends, trash this program/i.test(cardDef(card).stripped_text ?? '');
 
 /** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount. */
-function coverageWorth(state: GameState, programs: CardInstance[]): number {
+export function coverageWorth(state: GameState, programs: CardInstance[]): number {
   const { covered, anyBreakers } = rigCoverage(state, programs, state.runner.grip);
   const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
   return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+}
+
+/**
+ * The coverage the rig loses with `card` (coverageWorth with and without it, `coverage` = with): 0 for hardware, a
+ * resource and a program whose ice types another breaker still covers. Read by rigCardLost and the subroutines'
+ * trashed-card price (runs.ts trashedCardCost).
+ */
+export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
+  const programs = state.runner.rig.programs;
+  return programs.includes(card) ? coverage - coverageWorth(state, programs.filter(x => x !== card)) : 0;
 }
 
 export function runnerRigValue(state: GameState): number {
@@ -174,8 +184,7 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
     const plans = hasBoardPlan(state, 'runner') ? boardPlansWorth(state, 'runner') : undefined;
     const lost = (c: CardInstance) => {
       const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(x => x !== c), hardware: rig.hardware.filter(x => x !== c), resources: rig.resources.filter(x => x !== c) } } };
-      const covers = rig.programs.includes(c) ? coverage - coverageWorth(without, without.runner.rig.programs) : 0;
-      return covers + addRigCard(state, c, 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
+      return coverageLost(state, c, coverage) + addRigCard(state, c, 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
     };
     return Math.max(0, ...cards.map(lost));
   });

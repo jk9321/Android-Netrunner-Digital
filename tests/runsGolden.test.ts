@@ -31,7 +31,9 @@
  * branch (the fault rows kept as they were). F191 (iceValues.ts laterTurns: a Corp-turn board is read on the Runner's next
  * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
  * R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
- * hold count): 7 rows move (30073, 34060, 34111, 34116, 35052, 36030, 36059); re-recorded the same way.
+ * hold count): 7 rows move (30073, 34060, 34111, 34116, 35052, 36030, 36059); re-recorded the same way. R-390 S7(b)
+ * (runs.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it): 18 rows
+ * move, the trash and tag ice; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

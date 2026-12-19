@@ -611,6 +611,11 @@
    "corpRez": "rez"
   }
  },
+ "Funhouse / rezzed, tagged": {
+  "readers": {
+   "iceCost": 2.1341
+  }
+ },
  "Manegarm Skunkworks / rezzed, clicks cover it": {
   "readers": {
    "approachCost": {

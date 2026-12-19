@@ -181,6 +181,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // draw ice at the owners
   // stealOdds' run gate on the Runner's view (passOdds `view`; the rig's agenda worths read it): 9 of 2,204 boards move
   // (report-112 only, all up, at most 1.0%)
+  // R-390 S7(b) (runs.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses; the rig's run cards
+  // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

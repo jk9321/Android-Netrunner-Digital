@@ -18,6 +18,8 @@
  *    hold count) moved the 15 gain and draw labels; re-written the same way.
  *    R-390 S7a (runs.ts trashType: the card lost over the cards the effect can hit, trashHits) moved Hammer's two labels
  *    ("resource or piece of hardware", "program that is not a decoder, fracter, or killer"); re-written the same way.
+ *    R-390 S7(b) (runs.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with
+ *    it, evaluate.ts coverageLost) moved the 14 trash and tag labels (the tag clock's punisher reads it); re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

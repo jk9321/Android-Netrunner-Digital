@@ -276,6 +276,8 @@ describe("the golden boards (leg 1c)", () => {
   // R-390 S12 (runs.ts corpGainPrice: the Corp's gains at creditsLessCost outside the hold count): Laser Pointer's no-ice
   // board's iceCost moves (to 4.98), and Botulus's install score on its two grip boards (19.08 -> 16.25 with the draw rows read once per decision,
   // the order unchanged)
+  // R-390 S7(b) (runs.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses): Funhouse's rezzed,
+  // tagged board's iceCost moves (to 2.13; the tag clock's punisher reads the trash price)
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
