@@ -84,13 +84,16 @@ describe('F275: one end board, one reply line', () => {
   // instead (Vampyronassa on a new remote, then Fujii Asset Retrieval behind it), beta's credit click then La Costa Grid
   // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices), Vampyronassa
   // (no end-the-run subroutine: lose 2 credits, 2 net damage) is no wall to a 10-credit Runner, so Fujii Asset Retrieval
-  // behind it reads stolen (that line 0.67 -> -11.29): the Corp advances Charlotte Caçador instead (recorded as found)
-  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick advances Charlotte Caçador', () => {
+  // behind it reads stolen (that line 0.67 -> -11.29): the Corp advanced Charlotte Caçador instead. Since the run gate
+  // reads the Runner's own breach worth (effectValues.ts runnerBreachWorth), the Corp builds the scoring remote again:
+  // Vampyronassa on a new remote, then Fujii Asset Retrieval behind it (played out with both Normal AIs: Fujii is not
+  // stolen on the Runner's next turn; recorded as found)
+  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick installs Vampyronassa for a scoring remote', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
     const { pick, actions } = decide(s);
     const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
     expect(actions.some(a => title(a) === '30050')).toBe(false);
-    expect(pick).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: s.corp.servers['remote-1'].root[0].instanceId });
+    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq.find(c => getCardDefinition(c.cardCode).title === 'Vampyronassa')!.instanceId });
   }, 120000);
 
   // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge
