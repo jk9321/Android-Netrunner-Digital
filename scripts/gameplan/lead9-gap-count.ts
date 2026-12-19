@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, iceSubtypes } from '../../src/core';
 import { rezCost } from '../../src/core/engine/cardEffects';
+import { stealOdds } from '../../src/ai/effectValues';
 import { breakerTypesNow, rigCoverage } from '../../src/ai/evaluate';
 import { guessHidden } from '../../src/ai/runnerReply';
 import { HeuristicCorpAI } from '../../src/ai/corpAI';
@@ -163,7 +164,7 @@ function turnOn(start: GameState, sid: string, fresh: Set<string>, agents: { cor
     return null;
   }
   const stolen = gr.state.runner.scoreArea.some(c => fresh.has(c.instanceId));
-  return { ran, past: past || stolen, stolen, exposed };
+  return { ran, past: past || stolen, stolen, exposed, scored: gr.state.corp.scoreArea.some(c => fresh.has(c.instanceId)) };
 }
 function masked(start: GameState, fresh: Set<string>): GameState | null {
   const other = [...start.corp.hq, ...start.corp.rd].find(c => ['asset', 'upgrade'].includes(cardDef(c).type_code));
@@ -224,6 +225,7 @@ for (const [seed, corpName, runnerName] of deals) {
     const replays: { same: boolean; approaches: NonNullable<ReturnType<typeof rezReplay>>['approaches']; cover: string }[] = [];
     let replaying = false;
     const cfs: Cf[] = [];
+    const afters: { board: GameState; sid: string; fresh: Set<string>; readAfter: number; readEnd: number; ice: number; rezzed: number; cover: string }[] = [];
     let last: { actions: GameAction[]; lines: { values: number[]; bonus: number; pickable: boolean }[] } | null = null;
     const pick = withDiagnostics(d => {
       d.onReplySample = (k, end, after, value, leaf, naked) => {
@@ -254,6 +256,12 @@ for (const [seed, corpName, runnerName] of deals) {
             replaying = false;
           }
         }
+        // The after board: a new agenda that survived the imagined turn, the steal read the leaf charges it (in frame), and
+        // the end board's read, for the real agents' next Runner turn on it (played after the decision returns)
+        if (/afterread/.test(process.env.ARGS ?? '') && sv && fresh.size && !stolen && afters.length < 3) {
+          const still = Object.values(after.corp.servers).find(v => v.root.some(c => fresh.has(c.instanceId)));
+          if (still && !after.winner) afters.push({ board: structuredClone(after), sid: still.id, fresh, readAfter: stealOdds(after, still.id), readEnd: stealOdds(end, sv.id), ice: still.ice.length, rezzed: still.ice.filter(c => c.isRezzed).length, cover: coverOf(after, still.id) });
+        }
         if (runs && sv && coverOf(end, sv.id) !== 'all' && cfs.length < 3) cfs.push({ start: structuredClone(guessHidden(end, 0)), end: structuredClone(end), sid: sv.id, fresh, a: runs, ice: sv.ice.length, cover: coverOf(end, sv.id), rezzed: sv.ice.filter(c => c.isRezzed).length });
         s0.push({ end: sv && fresh.size ? structuredClone(end) : undefined, sid: sv?.id, fresh, runs, value, leafEnd, leafHeld, reply: value - leafEnd, naked, newAgendas: fresh.size, stolen, won: after.winner ?? null, ice: sv?.ice.length ?? -1, rezzed: sv?.ice.filter(c => c.isRezzed).length ?? -1, root: sv?.root.length ?? -1, cover: sv ? coverOf(end, sv.id) : '-', coverGrip: sv ? coverOf(end, sv.id, true) : '-', guess: sv && sv.ice.length && coverOf(end, sv.id) !== 'all' ? guessedRead(end, after, sv.id, state.runner.credits) : undefined });
       };
@@ -263,6 +271,11 @@ for (const [seed, corpName, runnerName] of deals) {
       };
       return choose(state);
     });
+    for (const x of afters) {
+      // The Corp's turn then the Runner's (turnOn stops at the end of the Runner's turn)
+      const d = turnOn(x.board, x.sid, x.fresh, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      console.log(JSON.stringify({ kind: 'after', seed, turn: state.turnNumber, readEnd: r2(x.readEnd * 100) / 100, readAfter: r2(x.readAfter * 100) / 100, ice: x.ice, rezzed: x.rezzed, cover: x.cover, d }));
+    }
     for (const cf of process.env.NO_CF || /nocf/.test(process.env.ARGS ?? "") ? [] : cfs) {
       const reply = () => ({ corp: new HeuristicCorpAI({ planner: false }) as Agent, runner: new HeuristicRunnerAI({ planner: false }) as Agent });
       const b = turnOn(cf.start, cf.sid, cf.fresh, reply());
