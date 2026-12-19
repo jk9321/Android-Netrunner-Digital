@@ -87,6 +87,8 @@ export interface Pricing {
   readonly pricingRootDeck: boolean;
   /** The tag clock is pricing the rig: tags at the flat rate inside (evaluate.ts tagLossPerTurn). */
   readonly pricingTagLoss: boolean;
+  /** A tag's damage part is being read (evaluate.ts tagDamage): no damage part inside. */
+  readonly pricingTagDamage: boolean;
   /** Ice is being priced against the rig: run odds are the flat guesses inside (effectValues.ts). */
   readonly pricingIce: boolean;
   /** A hold count is open (corp/hold.ts holdRunnerTurn): the rez budget inside keeps its stop order (iceValues.ts). */
@@ -196,6 +198,7 @@ let current: Pricing = {
   averaging: false,
   pricingRootDeck: false,
   pricingTagLoss: false,
+  pricingTagDamage: false,
   pricingIce: false,
   countingHold: false,
   planning: false,
@@ -441,6 +444,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.averaging ? 'a' : '',
     c.pricingRootDeck ? 'd' : '',
     c.pricingTagLoss ? 't' : '',
+    c.pricingTagDamage ? 'g' : '',
     c.pricingIce ? 'i' : '',
     c.countingHold ? 'k' : '',
     c.planning ? 'c' : '',

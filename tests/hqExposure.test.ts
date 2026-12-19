@@ -152,7 +152,9 @@ describe('the waits read the Corp’s allotted clicks (rules 1.11.2, 5.6.1a)', (
     s.activePlayer = 'runner';
     s.corp.credits = 20;
     s.corp.maxClicks = maxClicks;
-    return agendaWorth(s, 0, need, 2, undefined, 0.5);
+    // A run chance low enough that the plan to finish it is worth its advances (under agendaWorth's floor of 0 a doomed
+    // agenda reads 0 at any wait)
+    return agendaWorth(s, 0, need, 2, undefined, 0.05);
   };
   it('a 4-advancement agenda waits one Runner turn less for a Corp with 4 clicks a turn', () => {
     expect(wait(4, 4)).toBeGreaterThan(wait(4, 3));

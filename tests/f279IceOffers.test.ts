@@ -92,7 +92,9 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // the played-out turns, Attini unrezzed or rezzed (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
   // R-396 (an agenda's damage as it is scored counts on the damage clock only when the Corp can score it): the pick moves
   // to a draw (recorded as found, not traced). Installed, the played-out turns (attini-turn.ts) still see the Runner run
-  // Archives and HQ, not remote-1
+  // Archives and HQ, not remote-1. With the run gate on the Runner's own breach worth (effectValues.ts runnerBreachWorth)
+  // the Corp draws too: remote-1 reads 0.038 stolen either way, and the install and the draw are a near tie (one reply
+  // sample of four flips it, -9.09)
   it('T2 #12: the Normal Corp draws (R-396; it put Send a Message behind the unrezzed Attini before)', () => {
     const pick = createAgent('corp', 'normal').chooseAction(structuredClone(replayTo(12)));
     expect(pick).toMatchObject({ type: 'DRAW_CARD' });
