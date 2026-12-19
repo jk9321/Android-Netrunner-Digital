@@ -62,6 +62,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     brokeTurns = 0;
   const installIce: number[] = [];
   const installGap: number[] = [];
+  let firstRemoteIce = 0;
   let openWindowTurn = -1;
   let lastTurn = -1;
   const stolen: Record<string, number> = {};
@@ -126,6 +127,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     // End of the Corp's turn: rez share, window used
     if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
       if (openWindowTurn === s.turnNumber && acted) windowsUsed++;
+      if (!firstRemoteIce && Object.values(a.corp.servers).some(v => v.isRemote && v.ice.length > 0)) firstRemoteIce = s.turnNumber;
       if (s.turnNumber >= 4) {
         for (const v of Object.values(a.corp.servers)) {
           iceSeen += v.ice.length;
@@ -173,6 +175,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       hqAgendaSum,
       installIce,
       installGap,
+      firstRemoteIce,
       iceSeen,
       iceRezzed,
       brokeTurns,

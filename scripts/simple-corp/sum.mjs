@@ -24,7 +24,9 @@ function table(gs, name) {
   const gap = gs.flatMap(g => g.installGap ?? []);
   if (gap.length) console.log(`  agenda installs into a remote the Runner can pay through now ${f(100 * gap.filter(x => x <= 0).length / gap.length, 0)}%, over budget+3 ${f(100 * gap.filter(x => x > 3).length / gap.length, 0)}%`);
   console.log(`  ice rezzed      ${f(100 * rez, 0)}% (per game ${f(100 * mean(rezPer), 0)} +- ${f(100 * se(rezPer), 0)})   Jeff 62-71%`);
-  console.log(`  HQ agendas/turn ${f(mean(hqPer))} +- ${f(se(hqPer))}   Jeff 1.4`);
+  console.log(`  HQ agendas/turn ${f(mean(hqPer))} +- ${f(se(hqPer))}   Jeff 1.4;  HQ agenda-turns/game (agendas summed over Corp turn starts) ${f(mean(per('hqAgendaSum')))}, turns with one (T3+) ${f(mean(per('hqAgendaTurns')))}`);
+  const fr = gs.filter(g => g.firstRemoteIce !== undefined).map(g => g.firstRemoteIce || g.turns + 1);
+  if (fr.length) console.log(`  first iced remote, turn ${f(mean(fr))} +- ${f(se(fr))} (none: next turn after the end)`);
   const st = {};
   for (const g of gs) for (const [k, v] of Object.entries(g.stolen ?? {})) st[k] = (st[k] ?? 0) + v / gs.length;
   console.log(`  Runner points/game by server: ${Object.entries(st).map(([k, v]) => k + ' ' + f(v)).join('  ')}`);
