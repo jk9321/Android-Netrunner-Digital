@@ -70,7 +70,10 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // reply samples move, and the two agenda installs' first samples (-53.7, -53.8) fall below the third best first sample
     // (topBudget's cut), so the pick is among the advance of Pharos (inst-33, at 3 counters), the credit and Sprint: the
     // advance (recorded as found; the counts below are the pin)
-    expect(action).toEqual({ player: 'corp', type: 'ADVANCE_CARD', cardInstanceId: 'inst-33', serverId: 'rd' });
+    // The Corp's subroutine gains and draws priced by their owners (runs.ts corpGainPrice, corpDrawPrice) on top of the
+    // pay-or rows: the pick is Above the Law (inst-3) into the iced remote-2 again (recorded as found; 11,887 prices,
+    // 5,661 rig values, 0 inside, 4,855 rez budgets, 15,960 hold counts: all under the caps)
+    expect(action).toEqual({ player: 'corp', type: 'INSTALL_CARD', cardInstanceId: 'inst-3', targetServerId: 'remote-2' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
