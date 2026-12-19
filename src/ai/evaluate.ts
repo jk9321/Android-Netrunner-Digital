@@ -12,7 +12,7 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, turnStartPlacerWorth } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, stealOdds, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -535,6 +535,8 @@ export function tagDamage(state: GameState, tags: number): number {
   // The clock's own read with the tags held (ClockAt.tags): only the threats' damage reads them, the rest of the board's
   // reads (the pool, HQ, the money) are this board's, already worked out for its own clock
   return memo(state, `tagDamage:${held}`, () => withPricing({ pricingTagDamage: true }, () => {
+    // No tag-use card's hit and no certain use moves with the tags held: the clock reads the same, a step of 0
+    if (!tagsMoveClock(state, held)) return 0;
     const grip = lifeGrip(state);
     return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held }) - flatlineOdds(state, grip, true));
   }));
