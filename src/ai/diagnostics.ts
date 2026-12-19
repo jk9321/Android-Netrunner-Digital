@@ -19,7 +19,7 @@ export interface Diagnostics {
    */
   playoutLine: { q4Asks: number; q4Takes: number; q5Asks: number; q5Steps: number; scoreFirst: number };
   /** The gameplan's goal (corp/placement.ts gameplanGoal): agenda installs that do not hold (contest, refused, waiting) and the gap step's picks (core.ts goalStep). */
-  goal: { contest: number; contestRefused: number; waits: number; met: number; reach: number; out: number; gapIce: number; gapDraw: number; stepCentrals: number; stepBuild: number; stepScore: number };
+  goal: { contest: number; contestRefused: number; waits: number; met: number; reach: number; out: number; gapIce: number; gapDraw: number; stepCentrals: number; stepBuild: number; stepScore: number; stepCover: number };
   /** The two-turn agenda lines begun, in order. */
   scoreInTwoLines: { turn: number; agendaId: string; form: TwoTurnLine['form'] }[];
   /** incomeLine.ts: money operations priced. */
@@ -75,7 +75,7 @@ type CounterGroups = { [K in keyof Diagnostics as Diagnostics[K] extends Record<
 export const newDiagnostics = (): Diagnostics => ({
   scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0, placerBegun: 0, placerPlayed: 0 },
   playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, scoreFirst: 0 },
-  goal: { contest: 0, contestRefused: 0, waits: 0, met: 0, reach: 0, out: 0, gapIce: 0, gapDraw: 0, stepCentrals: 0, stepBuild: 0, stepScore: 0 },
+  goal: { contest: 0, contestRefused: 0, waits: 0, met: 0, reach: 0, out: 0, gapIce: 0, gapDraw: 0, stepCentrals: 0, stepBuild: 0, stepScore: 0, stepCover: 0 },
   scoreInTwoLines: [],
   money: { ops: 0, supportKept: 0 },
   selfDeck: { actions: 0, answers: 0, realActions: 0, realAnswers: 0 },

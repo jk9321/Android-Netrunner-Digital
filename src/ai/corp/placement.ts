@@ -528,9 +528,10 @@ export function centralIce(state: GameState, pick: GameAction): GameAction | nul
 
 /** The Corp's gameplan step on a board (planStep): what kind of move the turn makes, and the remote it builds or scores in. */
 export type PlanStep =
-  | { kind: 'centrals'; bare: string[] }
-  | { kind: 'build'; target: string | null; bare: string[] }
+  | { kind: 'centrals'; bare: string[]; assets: string[] }
+  | { kind: 'build'; target: string | null; bare: string[]; assets: string[] }
   | { kind: 'score'; target: string }
+  | { kind: 'cover'; assets: string[] }
   | null;
 
 /**
@@ -584,6 +585,8 @@ export function planRezMoney(state: GameState, except?: string): number {
  *    builds it before the agendas come): ice goes on it (a new remote while there is none, after any bare central) while the Corp keeps the
  *    rez money of the ice already there plus 3 (stepMoves); an agenda goes nowhere but that remote.
  *  - score: the plan's remote is locked: an agenda goes into it, then it is advanced and scored.
+ *  - cover (lessons A1): no other step, and an asset remote has no ice: an ice goes only on it, the cheapest in HQ. In
+ *    build and centrals the same cover comes after the bare centrals, before ice on the plan's remote while no agenda waits.
  * None: the remote is locked with no agenda to score and no bare central, or three or more agendas wait in HQ
  * (flooded: the agendas are played as a contest, candidates.ts agendaMove).
  */
@@ -595,9 +598,17 @@ export function planStep(state: GameState): PlanStep {
   const target = planRemote(state);
   const placed = !!target && state.corp.servers[target].root.some(isAgenda);
   const locked = !!target && remoteLocked(state, target);
+  // Jeff's asset cover (lessons A1): an asset remote with no ice gets one cheap ice ("something in front to discourage a
+  // free trashing")
+  const assets = ice ? remotes(state).filter(v => !v.ice.length && v.root.some(c => typeOf(c) === 'asset')).map(v => v.id) : [];
   if ((held || placed) && held < 3 && locked) return { kind: 'score', target: target! };
-  if (held < 3 && !locked) return { kind: 'build', target, bare };
-  return bare.length ? { kind: 'centrals', bare } : null;
+  if (held < 3 && !locked) return { kind: 'build', target, bare, assets };
+  return bare.length ? { kind: 'centrals', bare, assets } : assets.length ? { kind: 'cover', assets } : null;
+}
+
+/** The ice in HQ with the lowest rez cost (lessons A1: an asset is covered by a cheap ice, not the best one). */
+function cheapestIce(state: GameState): number {
+  return Math.min(...state.corp.hq.filter(c => typeOf(c) === 'ice').map(c => rezCostOf(state, c)));
 }
 
 /**
@@ -613,7 +624,7 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
     return id ? state.corp.hq.find(c => c.instanceId === id) : undefined;
   };
   const where = (a: GameAction) => ((a as { asNewRemote?: boolean }).asNewRemote ? null : ((a as { targetServerId?: string }).targetServerId ?? null));
-  const aim = step.kind === 'centrals' ? undefined : step.target;
+  const aim = step.kind === 'centrals' || step.kind === 'cover' ? undefined : step.target;
   // Solvency (Jeff 12-19): an ice install on the plan's remote leaves the rez money of the ice already on it, plus 3
   const solvent = (id: string | null) => {
     const sv = id ? state.corp.servers[id] : undefined;
@@ -625,12 +636,24 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
     const left = ranked.filter(({ action: a }) => a.type !== 'INSTALL_CARD' || where(a) !== aim);
     return left.length ? left : ranked;
   }
+  const waiting = state.corp.hq.some(isAgenda) || (!!aim && !!state.corp.servers[aim]?.root.some(isAgenda));
   const kept = ranked.filter(({ action: a }) => {
     if (a.type !== 'INSTALL_CARD') return step.kind !== 'score' || a.type === 'ADVANCE_CARD' || a.type === 'SCORE_AGENDA';
     const card = cardOf(a);
     if (!card) return step.kind !== 'score';
     if (step.kind === 'score') return isAgenda(card) && where(a) === aim;
-    if (typeOf(card) === 'ice') return step.bare.length ? step.bare.includes(where(a) ?? '') : step.kind !== 'build' || (where(a) === aim && solvent(aim));
+    if (typeOf(card) === 'ice') {
+      // A bare central first; then an uncovered asset remote takes a cheap ice (before ice on an empty remote while no
+      // agenda waits, beside the plan's remote while one does)
+      const cover = step.assets;
+      const covers = cover.includes(where(a) ?? '') && rezCostOf(state, card) <= cheapestIce(state);
+      if (step.kind !== 'cover' && step.bare.length) return step.bare.includes(where(a) ?? '');
+      if (step.kind === 'cover') return covers;
+      if (step.kind === 'centrals') return !cover.length || covers;
+      if (covers) return true;
+      if (cover.length && !waiting) return false;
+      return where(a) === aim && solvent(aim);
+    }
     if (step.kind !== 'build') return true;
     // An agenda may go into the plan's remote (or a new one while there is none) before it holds: whether it is safer
     // there than in HQ is the look-ahead's to price (S3: requiring a full hold lost); other cards keep its root clear

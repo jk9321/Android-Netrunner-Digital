@@ -125,7 +125,7 @@ function decideIn(state: GameState, view: GameState, ctx: CorpContext): { action
     // the look-ahead and the order pick only among that step's moves (stepMoves). The gap step (goalStep) is asked only
     // where no step applies
     const step = !decided && ctx.counted && !turnStart ? planStep(view) : null;
-    if (step) tally('goal', step.kind === 'centrals' ? 'stepCentrals' : step.kind === 'build' ? 'stepBuild' : 'stepScore');
+    if (step) tally('goal', step.kind === 'centrals' ? 'stepCentrals' : step.kind === 'build' ? 'stepBuild' : step.kind === 'cover' ? 'stepCover' : 'stepScore');
     const moves = step ? stepMoves(view, ranked, step) : ranked;
     const goal = !decided && !step && ctx.counted && !turnStart ? goalStep(view, legal) : null;
     const planned = ctx.lookahead && !turnStart && !decided && !goal ? ctx.lookahead(view, moves) : null;
