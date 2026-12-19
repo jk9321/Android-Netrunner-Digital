@@ -1,21 +1,62 @@
+/**
+ * Remote ice against the Runner's installed rig: the one owner of "does this server lock" and "does this ice fit the
+ * rig", shared by the Corp planners (SimpleCorpAI, the step plan). Both read beta's hold walk (corp/hold.ts serverHold
+ * through corp/placement.ts runnerTurnHold): the Runner's next turn with its clicks split between earning and the run,
+ * real click breaks, bypass, tanks, its installed income (runnerBudget) and the Corp's money that turn. Public
+ * information only: the installed rig, never the grip (rules 1.13).
+ *
+ * serverBreakIn / iceNeedNow are the window-count bar metric only (iceCreditNeed summed, 4 clicks per ice, credits + 3),
+ * kept so bar numbers compare with the 12-16 count; plans decide with remoteLocked / iceFitsRig.
+ */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
 import { BLOCK, asRezzed, iceCreditNeed } from './runs';
+import { withIceInstalled } from './board';
+import { runnerTurnHold } from './corp/placement';
 
-/**
- * Credits the Runner needs on its next turn (4 clicks, 1.6.2) to get past `ice` read as rezzed (asRezzed,
- * iceCreditNeed); BLOCK when it can't be got past.
- */
-export function iceNeedNow(state: GameState, ice: CardInstance): number {
-  const next: GameState = { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...state.runner, clicks: 4 } };
-  return iceCreditNeed(next, asRezzed(next, ice));
+/** The board the Runner's next turn starts from, for break-in costs: no run, `clicks` clicks. */
+export function runnerTurnBoard(s: GameState, clicks = 4): GameState {
+  return { ...s, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...s.runner, clicks } };
 }
 
-/** The subtypes the Runner's installed icebreakers break now ('any' for an AI breaker). Public info only: the rig, never the grip. */
-function rigTypes(state: GameState): Set<string> | 'any' {
+/** Bar metric: credits the Runner needs to get past `ice` read as rezzed (BLOCK: it can't); unpriceable reads 0. */
+export function iceNeedNow(s: GameState, ice: CardInstance, clicks = 4): number {
+  const rb = runnerTurnBoard(s, clicks);
+  try {
+    return iceCreditNeed(rb, asRezzed(rb, ice));
+  } catch {
+    return 0;
+  }
+}
+
+/** Bar metric: the Runner's break-in to a server, iceNeedNow summed over its ice as rezzed (BLOCK if any is a wall). */
+export function serverBreakIn(s: GameState, serverId: string, clicks = 4): number {
+  const server = s.corp.servers[serverId];
+  if (!server) return 0;
+  let sum = 0;
+  for (const ice of server.ice) {
+    const n = iceNeedNow(s, ice, clicks);
+    if (n === BLOCK) return BLOCK;
+    sum += n;
+  }
+  return sum;
+}
+
+/** The server keeps the Runner out over its next turn with a rez set the Corp can pay for (`cost`: credits spent first). */
+export function remoteLocked(s: GameState, serverId: string, cost = 0): boolean {
+  if (!s.corp.servers[serverId]?.ice.length) return false;
+  try {
+    return runnerTurnHold(s, serverId, cost).holds;
+  } catch {
+    return false;
+  }
+}
+
+/** The subtypes the Runner's installed icebreakers break now ('any' for an AI breaker). A fast pre-check only. */
+export function rigTypes(s: GameState): Set<string> | 'any' {
   const out = new Set<string>();
-  for (const c of installedIcebreakers(state)) {
-    const t = breakerTypesNow(state, c);
+  for (const c of installedIcebreakers(s)) {
+    const t = breakerTypesNow(s, c);
     if (t === 'any') return 'any';
     for (const x of t ?? []) out.add(x);
   }
@@ -23,12 +64,18 @@ function rigTypes(state: GameState): Set<string> | 'any' {
 }
 
 /**
- * Whether `ice` fits the Runner's rig (lessons S4, Jeff's remote ice): no installed breaker breaks one of its subtypes,
- * or getting past it costs the Runner more than `budget` (BLOCK: it can't).
+ * `ice` fits the rig on `serverId` (null: a new remote): no installed breaker breaks any of its subtypes, or the server
+ * holds over the Runner's next turn once the ice is installed there (its install cost paid first).
  */
-export function iceFitsRig(state: GameState, ice: CardInstance, budget: number): boolean {
-  const rig = rigTypes(state);
+export function iceFitsRig(s: GameState, ice: CardInstance, serverId: string | null): boolean {
+  const rig = rigTypes(s);
   if (rig !== 'any' && !iceSubtypes(ice).some(t => rig.has(t))) return true;
-  const need = iceNeedNow(state, ice);
-  return need >= BLOCK || need > budget;
+  const server = serverId ? s.corp.servers[serverId] : null;
+  const board = withIceInstalled(s, ice, server ?? null);
+  const id = server ? server.id : 'remote-placed';
+  try {
+    return runnerTurnHold(s, id, server ? server.ice.length : 0, board).holds;
+  } catch {
+    return false;
+  }
 }

@@ -12,8 +12,8 @@ import { entriesUpTo, serverHold } from './hold';
 import { corpCreditsOnRunnerTurn, lineKeep, rezMoney } from './rezMoney';
 import { centralStake, stake } from './pools';
 import { freeRezTargets } from '../freeRez';
-import { BLOCK, rezzableAside } from '../runs';
-import { iceFitsRig, iceNeedNow } from '../iceFit';
+import { rezzableAside } from '../runs';
+import { iceFitsRig, remoteLocked } from '../iceFit';
 
 /**
  * Owner: where a card goes (registry row "placement").
@@ -536,27 +536,6 @@ export type PlanStep =
   | null;
 
 /**
- * Credits the Runner needs on its next turn (4 clicks, 1.6.2) to get past every ice on a server, all read as rezzed
- * (asRezzed, iceCreditNeed); BLOCK when one can't be got past. Jeff's lock test reads it (remoteLocked).
- */
-export function breakIn(state: GameState, serverId: string): number {
-  const sv = state.corp.servers[serverId];
-  if (!sv) return BLOCK;
-  return sv.ice.reduce((sum, ice) => sum + iceNeedNow(state, ice), 0);
-}
-
-/**
- * Jeff's locked remote (12-19, the window count's measure): the Runner can't afford to break in next turn, its credits
- * now plus one turn of clicking for credits (3) short of breakIn, and the Corp can pay every rez on it now.
- */
-export function remoteLocked(state: GameState, serverId: string): boolean {
-  const sv = state.corp.servers[serverId];
-  if (!sv?.ice.length) return false;
-  const rez = sv.ice.reduce((sum, ice) => sum + (ice.isRezzed ? 0 : rezCostOf(state, ice)), 0);
-  return rez <= state.corp.credits && breakIn(state, serverId) > state.runner.credits + 3;
-}
-
-/**
  * The rez money the gameplan keeps (Jeff 12-19, solvency): the rez of the unrezzed ice on the plan's remote (the one owner, scoringRemote),
  * which a squeeze rez elsewhere never spends (corp/rez.ts countedRez R6); `except` is left out (the ice being rezzed).
  */
@@ -600,12 +579,10 @@ export function planStep(state: GameState): PlanStep {
   return bare.length ? { kind: 'centrals', bare, assets } : assets.length ? { kind: 'cover', assets } : null;
 }
 
-/** The Runner's budget for the lock (Jeff's measure): its credits plus one turn of clicking for credits. */
-const lockBudget = (state: GameState) => state.runner.credits + 3;
-
-/** Whether an ice in HQ fits the Runner's rig (iceFitsRig at the lock budget). */
+/** Whether an ice in HQ fits the Runner's rig on the plan's remote (iceFitsRig; a new remote while there is none). */
 function fitIce(state: GameState): boolean {
-  return state.corp.hq.some(c => typeOf(c) === 'ice' && iceFitsRig(state, c, lockBudget(state)));
+  const target = scoringRemote(state)?.id ?? null;
+  return state.corp.hq.some(c => typeOf(c) === 'ice' && iceFitsRig(state, c, target));
 }
 
 /** The ice in HQ with the lowest rez cost (lessons A1: an asset is covered by a cheap ice, not the best one). */
@@ -651,7 +628,7 @@ export function stepMoves<T extends { action: GameAction }>(state: GameState, ra
       if (step.kind === 'centrals') return !step.assets.length || covers;
       // The plan's remote takes ice that fits the rig while HQ holds one (S4), and only such ice past its second
       if (where(a) !== aim || !solvent(aim)) return false;
-      const fits = iceFitsRig(state, card, lockBudget(state));
+      const fits = iceFitsRig(state, card, aim);
       return fits || (!fitIce(state) && (aim === null || state.corp.servers[aim].ice.length < 2));
     }
     if (step.kind !== 'build') return true;
