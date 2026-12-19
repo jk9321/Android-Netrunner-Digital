@@ -60,6 +60,12 @@ for (const [seed, corpName, runnerName] of jobs) {
   let openWindowTurn = -1;
   let lastTurn = -1;
   const stolen: Record<string, number> = {};
+  // Ice installs and credits spent on ice (install + rez) by server kind: HQ v R&D v Archives v remote
+  const iceSpend: Record<string, { n: number; cr: number; rez: number }> = {};
+  const iceAt = (st: typeof gr.state, id: string) => {
+    const e = Object.entries(st.corp.servers).find(([, v]) => v.ice.some(c => c.instanceId === id));
+    return e ? (e[1].isRemote ? 'remote' : e[0]) : null;
+  };
   let acted = false;
   let steps = 0;
   for (; steps < 20000; steps++) {
@@ -96,6 +102,16 @@ for (const [seed, corpName, runnerName] of jobs) {
         }
       }
       if (act.type === 'SCORE_AGENDA') acted = true;
+    }
+    if (act.player === 'corp' && (act.type === 'INSTALL_CARD' || act.type === 'REZ_CARD')) {
+      const where = iceAt(a, act.cardInstanceId);
+      const wasRezzed = act.type === 'REZ_CARD' && !!s.corp.servers && Object.values(s.corp.servers).some(v => v.ice.some(c => c.instanceId === act.cardInstanceId && c.isRezzed));
+      if (where && !wasRezzed) {
+        const b = (iceSpend[where] ??= { n: 0, cr: 0, rez: 0 });
+        if (act.type === 'INSTALL_CARD') b.n++;
+        else b.rez++;
+        b.cr += Math.max(0, s.corp.credits - a.corp.credits);
+      }
     }
     // End of the Corp's turn: rez share, window used
     if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
@@ -142,6 +158,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       iceRezzed,
       brokeTurns,
       stolen,
+      iceSpend,
       steps,
       secs: (Date.now() - t0) / 1000,
     })
