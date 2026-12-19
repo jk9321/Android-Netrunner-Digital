@@ -1641,11 +1641,11 @@ export function trapOdds(state: GameState): number {
 }
 
 /**
- * The traps (codes) and agendas (count) still unaccounted for, as trapOdds counts them: the Runner's hidden-card pool
+ * The traps that spring on access (accessTrap; codes) and agendas (count) still unaccounted for, as trapOdds counts them: the Runner's hidden-card pool
  * (hiddenPool.ts: the decklist less what is public or surely known by the engine's marks; an installed card
  * the Runner accessed is known by its runnerKnows mark, run.ts, so the Runner AI's own map adds nothing).
  */
-const unseenTraps = (state: GameState): { traps: string[]; agendas: number } => poolTraps(onePool(state, 'runner'), isTrap);
+const unseenTraps = (state: GameState): { traps: string[]; agendas: number } => poolTraps(onePool(state, 'runner'), accessTrap);
 
 /**
  * What accessing an unknown installed card costs the Runner if it is a trap: the cost of each trap still unseen in the
@@ -1862,7 +1862,9 @@ export function advancedShares(state: GameState): { agenda: number; trap: number
 }
 
 /**
- * The share of a facedown root card's non-agenda chance that is a trap (runs.ts isTrap, a trap is an asset), one
+ * The share of a facedown root card's non-agenda chance that is a trap that springs on access (accessTrap, an asset; a
+ * hostile asset whose effect comes at another time, Clearinghouse's or Reaper Function's turn start, is in the rest, an
+ * asset to trash, as trapHit prices only the access), one
  * denominator with its agenda share (rootCounts): an unadvanced card is any asset or upgrade of the pool, so traps over
  * the pool's assets and upgrades; an advanced one in the check view (and in the belief while no any-card placer is
  * seen) only an advanceable one, so the advanceable traps over the advanceable assets and upgrades. Memoised per position.
@@ -1871,7 +1873,7 @@ function trapSplit(state: GameState): { all: number; advanced: number } {
   return memo(state, 'trapSplit', () => {
     const p = onePool(state, 'runner');
     const { assets, upgrades, advAssets, advUpgrades } = rootCounts(state, p).pool;
-    const traps = p.codes.filter(isTrap);
+    const traps = p.codes.filter(accessTrap);
     const advTraps = traps.filter(isAdvanceableCode).length;
     return { all: assets + upgrades > 0 ? traps.length / (assets + upgrades) : 0, advanced: advAssets + advUpgrades > 0 ? advTraps / (advAssets + advUpgrades) : 0 };
   });
