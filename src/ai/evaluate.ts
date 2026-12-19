@@ -326,7 +326,8 @@ export function agendaWorth(
   // credits needs a click to gain each missing one first ([click]: gain 1[credit]); at 0 credits an agenda can't be finished "this turn" on clicks alone
   const tempo = advanceTempo(state, need, inHand, budget);
   const standing = (1 - steal) ** tempo.turns;
-  return logValue('agenda', 'agendaWorth', state, gain * standing * tempo.waited - tempo.price, counters, cost, points, serverId, success, inHand, budget, stealChance);
+  // The advances are the Corp's to make or not: an agenda it would not finish is worth no less than leaving it unadvanced (0)
+  return logValue('agenda', 'agendaWorth', state, Math.max(0, gain * standing * tempo.waited - tempo.price), counters, cost, points, serverId, success, inHand, budget, stealChance);
 }
 
 /**
