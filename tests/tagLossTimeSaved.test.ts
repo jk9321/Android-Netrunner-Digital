@@ -75,7 +75,9 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // 5,661 rig values, 0 inside, 4,855 rez budgets, 15,960 hold counts: all under the caps)
     // Retribution and Trust Operation read the Runner's own rig loss (evaluate.ts rigCardLost): the pick stays (12,403
     // prices, 5,661 rig values, 0 inside, 5,371 rez budgets, 17,508 hold counts: all under the caps)
-    expect(action).toEqual({ player: 'corp', type: 'INSTALL_CARD', cardInstanceId: 'inst-3', targetServerId: 'remote-2' });
+    // Orbital Superiority's damage left the tag clock to the damage clock (evaluate.ts tagPunisher): the click for a credit
+    // (recorded as found; 12,141 prices, 5,502 rig values, 0 inside, 5,428 rez budgets, 17,675 hold counts: all under the caps)
+    expect(action).toEqual({ type: 'GAIN_CREDIT', player: 'corp' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
