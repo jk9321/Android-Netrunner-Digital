@@ -1346,6 +1346,19 @@ function tankOf(state: GameState, kept: { cost: number; label: string; i: number
   return tankValue === BLOCK || lethal !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
 }
 
+/**
+ * The way past one rezzed ice with `left` credits to pay from (rule 1.16.1: a cost that can't be paid in full is not
+ * paid; R-393): its price (runPrices') while the credits cover it, else its tank (tankPrice) where that is a way past and
+ * the run's damage (`damage`, with this ice's priced damage in it) stays within the grip (10.4.4); null where neither.
+ * The one owner of "pay or let it through", read by the Runner's rest of a run (runRestWorth) and, under the Runner's
+ * model, the Corp's steal gate (effectValues.ts passOdds, seenWayIn).
+ */
+export function payOrTank(state: GameState, ice: CardInstance, price: IcePrice, left: number, damage: number): IcePrice | null {
+  if (price.credits <= left) return price;
+  const tank = tankPrice(state, ice);
+  return total(tank) === BLOCK || damage + (tank.damage ?? 0) - (price.damage ?? 0) > state.runner.grip.length ? null : tank;
+}
+
 /** An ice's tank (tankOf on its encounter's subroutines): runRestWorth's way past when a break is more than the bank. */
 export function tankPrice(state: GameState, ice: CardInstance): IcePrice {
   const { kept, funhouse } = encounterSubs(state, ice);
@@ -3227,7 +3240,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
   // No way in past the bank (1.16.1: a cost that can't be paid in full can't be paid): the rezzed ice ahead, outermost
   // first, is paid from runBudget; an ice whose priced break the money left can't pay is let through instead where its
-  // subroutines allow (tankPrice, its damage within the grip), else the run ends short of the breach; then the server's
+  // subroutines allow (payOrTank: tankPrice, its damage within the grip), else the run ends short of the breach; then the server's
   // approach toll from what is left (approachCost, the clicks after the bioroids' click breaks). The ice the run bypasses
   // (bypassesAhead, as iceCreditsAhead reads it) takes nothing. So the rest of a run is priced on money the Runner has, and
   // never falls as the bank grows
@@ -3236,15 +3249,12 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   let left = runBudget(state);
   for (const ice of [...rezzed].reverse()) {
     const price = prices.get(ice.instanceId)!;
-    if (price.credits <= left) {
-      left -= price.credits;
-      continue;
-    }
-    const tank = tankPrice(state, ice);
-    if (total(tank) === BLOCK || damage + (tank.damage ?? 0) - (price.damage ?? 0) > state.runner.grip.length) return 0;
-    credits -= price.credits;
-    lost += tank.value - price.value;
-    damage += (tank.damage ?? 0) - (price.damage ?? 0);
+    const way = payOrTank(state, ice, price, left, damage);
+    if (!way) return 0;
+    left -= way.credits;
+    credits += way.credits - price.credits;
+    lost += way.value - price.value;
+    damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
   // R-211: the server the run breaches (breachedServer), not the attacked one

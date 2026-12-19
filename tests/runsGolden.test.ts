@@ -35,6 +35,9 @@
  * R-401 (runs.ts breakClicksLeft: one click-break test for icePrice and iceCreditNeed): 2 rows move (30039 Brân 1.0, 36028
  * Ansel 2.0): on the table's Corp-turn boards iceCreditNeed gives the bioroid its click break on the Runner's next turn, as
  * icePrice did, where it read the Runner's clicks now; re-recorded the same way.
+ * R-401 commit 3 (runs.ts payOrTank: the Corp's steal gate, effectValues.ts passOdds and seenWayIn, lets an ice through
+ * when the money is short, as runRestWorth does): the Runner's run cards read the servers' new odds, so 5 rows move
+ * (30047, 30073, 34043, 35054, 35076); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
