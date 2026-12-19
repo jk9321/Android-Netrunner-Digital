@@ -91,6 +91,9 @@ for (const [seed, corpName, runnerName] of jobs) {
     return e ? (e[1].isRemote ? 'remote' : e[0]) : null;
   };
   let acted = false;
+  // Per Corp card title: [turns held in HQ at turn start, plays, installs, rezzes, abilities, advances]
+  const cards: Record<string, number[]> = {};
+  const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
@@ -101,6 +104,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
     if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
       lastTurn = s.turnNumber;
+      for (const c of new Set(s.corp.hq.map(c => cardDef(c).title))) use(c)[0]++;
       corpTurns++;
       const hqAg = s.corp.hq.filter(c => typ(c) === 'agenda').length;
       hqAgendaSum += hqAg;
@@ -114,6 +118,14 @@ for (const [seed, corpName, runnerName] of jobs) {
           windows++;
           openWindowTurn = s.turnNumber;
         }
+      }
+    }
+    if (act.player === 'corp') {
+      const id = (act as { cardInstanceId?: string }).cardInstanceId;
+      const card = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.root, ...v.ice])].find(c => c.instanceId === id) : undefined;
+      if (card) {
+        const k = act.type === 'PLAY_OPERATION_OR_EVENT' ? 1 : act.type === 'INSTALL_CARD' ? 2 : act.type === 'REZ_CARD' ? 3 : act.type === 'USE_ABILITY' ? 4 : act.type === 'ADVANCE_CARD' ? 5 : -1;
+        if (k > 0) use(cardDef(card).title)[k]++;
       }
     }
     if (act.player === 'corp' && s.activePlayer === 'corp') {
@@ -203,6 +215,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       secs: (Date.now() - t0) / 1000,
       corpSecs: clock.ms / 1000,
       corpCalls: clock.calls,
+      cards,
     })
   );
 }
