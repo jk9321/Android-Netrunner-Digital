@@ -313,7 +313,7 @@ function plannedStake(state: GameState): number {
  * (rule 7.3.5a), at centralAccess's one HQ access priced by `price` (the cards the Corp drew in a look-ahead at R&D's
  * density). serverStake's next turn on HQ.
  */
-export function hqRunStake(state: GameState, price: StealPrice): number {
+export function hqRunStake(state: GameState, price: StealPrice | 'held'): number {
   return runRate('hq') * centralAccess(state, price).hqNow;
 }
 
