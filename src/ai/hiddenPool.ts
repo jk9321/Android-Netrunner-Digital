@@ -277,7 +277,7 @@ export const BARE_REMOTE_AGENDA_SHARE = 0.09;
 /**
  * How often a facedown unadvanced card in a remote behind ICED_REMOTE_MIN_ICE or more pieces of ice is an agenda, against
  * the pool's share (rootAgendaOdds): a Corp that spends two ice on a remote puts its agendas there. Measured at Runner
- * turn starts (R-399, /mnt/project-files/netrunner-ai/runner-rework/r-d/r399/report.md and human-check.md): least squares
+ * turn starts (/mnt/project-files/netrunner-ai/runner-rework/r-d/r399/report.md and human-check.md): least squares
  * 1.68 in 663 g3 self-play games (1,451 card-turns), 1.58 in Jeff's Corp games and 1.58 in AI Corp games against human
  * Runners. Behind one ice the Corps differ (today's self-play Corp 1.38, Jeff 0.85, older AI Corps 0.57), so one ice
  * keeps the pool's share. Capped at 1. Read by both views (rootAgendaChance): the check under-read as much as the belief.
