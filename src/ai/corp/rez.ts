@@ -381,8 +381,9 @@ function otherStopLeft(after: GameState, server: string): boolean {
 }
 
 /** Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda). */
-// The Runner out of clicks: the board handed to the Corp's turn about to begin (the engine's corp_turn_start marker; its
-// allotted clicks still to come, evaluate.ts runnerTurnsUntil), not a Corp turn already spent
+// The Runner out of clicks: the board handed to the Corp's turn about to begin (the engine's corp_turn_start marker: its
+// allotted clicks still to come, evaluate.ts runnerTurnsUntil, and that turn before the next run, remoteAgendasExposure),
+// not a Corp turn already spent
 const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp', turnStep: { kind: 'corp_turn_start' } });
 
 /**
