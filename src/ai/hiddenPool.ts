@@ -6,7 +6,7 @@ import { corpSeenGrip } from './oracle';
 import { pricing } from './pricing';
 
 /** COUNT BRANCH ONLY (never merges): which decisions read the iced-remote factor. play = the Runner's own decisions; model = the Corp's. */
-const R399_SPLIT: 'play' | 'model' = 'play';
+const R399_SPLIT: 'play' | 'model' = 'model';
 const splitOn = (): boolean => pricing().rootSide === (R399_SPLIT === 'play' ? 'runner' : 'corp');
 
 /**
