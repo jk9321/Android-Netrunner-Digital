@@ -5,7 +5,7 @@ import { SideCode } from '../../types/card';
 import { cardDef } from '../../cards';
 import { shuffleRD } from '../rdKnowledge';
 import { addLog } from '../log';
-import { findCardAnywhere, illegal, locateCorpCard, namesRepeat, noteTrashedFromHand, offeredCandidates, removeCard, noteArchived } from '../helpers';
+import { findCardAnywhere, illegal, locateCorpCard, namesRepeat, offeredCandidates, removeCard, noteArchived } from '../helpers';
 import { getCardScript } from '../../scripts';
 import { NOTHING_QUALIFIES_STEP } from '../../scripts/types';
 import { activePrompt, sideName } from '../prompts';
@@ -84,9 +84,9 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
           : `Runner discarded ${chosen.map(c => cardDef(c).title).join(', ')}.`
       );
       finishDiscard(state);
+      // A discarded card is not trashed (rules 1.19.3): "when trashed" abilities (Strike Fund, Steelskin Scarring,
+      // Hiram "0mission" Svensson) don't trigger on the discard step; only "when you discard" ones do
       fireTrigger(state, { type: 'discarded_to_hand_size', side: prompt.side, cards: chosen });
-      if (prompt.side === 'runner') noteTrashedFromHand(state, chosen);
-      for (const card of chosen) if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
       return;
     }
 

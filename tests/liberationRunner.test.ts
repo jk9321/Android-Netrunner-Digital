@@ -116,6 +116,30 @@ describe('The Automata Initiative: Anarch', () => {
     expect(choose(t, 'no').runner.credits).toBe(c2);
   });
 
+  it('discarding to hand size is not trashing: no Strike Fund, Steelskin, Hiram, Aniccam or Buffer Drive (rules 1.19.3)', () => {
+    // NSG ruling on Strike Fund and Buffer Drive: "discarded cards are not considered trashed"
+    let s = newGame();
+    setIdentity(s, 'runner', '36017'); // Hiram "0mission" Svensson
+    startRunnerTurn(s);
+    for (const code of ['26084', '26093']) {
+      const c = createCardInstance(s, code); // Aniccam, Buffer Drive
+      c.isRezzed = true;
+      s.runner.rig.hardware.push(c);
+    }
+    const discards = [L.strikeFund, '33004', SG.t400].map(code => createCardInstance(s, code)); // Steelskin Scarring
+    s.runner.grip = [...discards, ...Array.from({ length: 5 }, () => createCardInstance(s, SG.sureGamble))];
+    const credits = s.runner.credits;
+    const grip = s.runner.grip.length;
+    s.runner.clicks = 0;
+    s = executeAction(s, { type: 'END_TURN', player: 'runner' });
+    s = answer(s, { kind: 'discard', cardInstanceIds: discards.map(c => c.instanceId) });
+    expect(s.runner.heap.map(c => c.instanceId)).toEqual(expect.arrayContaining(discards.map(c => c.instanceId)));
+    expect(s.pendingPrompts.filter(p => p.side === 'runner' && p.kind !== 'discard')).toEqual([]);
+    expect(s.runner.credits).toBe(credits);
+    expect(s.runner.grip.length).toBe(grip - discards.length);
+    expect(s.log.filter(l => !l.message.startsWith('Runner discarded')).some(l => /Hiram|Aniccam|Buffer Drive|Strike Fund|Steelskin/.test(l.message))).toBe(false);
+  });
+
   it('The Price trashes the top 4 of the stack and installs one of them 3 cheaper', () => {
     let s = newGame();
     const t400 = createCardInstance(s, SG.t400);
