@@ -26,6 +26,8 @@ import { keptActions } from './corp/legal';
 import { onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
+import { placedCounterWorth } from './effectValues';
+import { bareBonusOf, countsIcedRootsOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
@@ -141,6 +143,35 @@ export const SIMPLE = {
   freeLimit: 6,
   /** money: an advance that pays (credits now plus the turn-start payment its counter unlocks) is a money click. */
   advancePays: true,
+  /**
+   * Assets go behind ice (lesson A1, Jeff 2.5 a game): into an iced remote with an empty root (the lightest), not the
+   * scoring remote while agendas wait in HQ; a new remote only when there is none.
+   */
+  assetIced: false,
+  /**
+   * Wide (Jeff 12-20): a deck holding a card whose payoff counts iced remotes with a root card (countsIcedRoots: Flood the
+   * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
+   */
+  assetWide: false,
+  /**
+   * Ice choice reads the server's break-in on the board after the install (the engine's real strengths: Scatter Field
+   * alone, harmonics, Rime), minus the break-in before, instead of the new ice's own need read from HQ.
+   */
+  placeAfter: false,
+  /**
+   * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
+   * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
+   */
+  twoTurn: false,
+  /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
+  rezOwn: false,
+  /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
+  advanceExtra: false,
+  /**
+   * advance: an installed agenda not scoring this turn is advanced only in a remote with ice ('bare') or one that locks
+   * ('held', locked()); 'off' = v1, advanced anyway.
+   */
+  advanceGuard: 'off' as 'off' | 'bare' | 'held',
 };
 
 const typeOf = (c: CardInstance): string => cardDef(c).type_code;
@@ -281,6 +312,19 @@ export function creditFloor(s: GameState): number {
 
 const sameAction = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
 
+/**
+ * placeAfter: what installing `card` adds to its server's break-in, read on the board after the install (BLOCK when the
+ * server becomes a wall it was not). The ice already there is read with the new one beside it.
+ */
+function placedNeed(s: GameState, action: GameAction, card: CardInstance, before: number): number {
+  const after = settled(s, action, 'simpleCorp');
+  const server = after && Object.values(after.corp.servers).find(v => v.ice.some(c => c.instanceId === card.instanceId));
+  if (!after || !server) return 0;
+  const b = breakIn(after, server);
+  if (b === BLOCK) return before === BLOCK ? 0 : BLOCK;
+  return before === BLOCK ? -1 : Math.max(-1, b - before);
+}
+
 /** Ice install cost on a server (one per ice already there). */
 const installCost = (server: ServerState | 'new') => (server === 'new' ? 0 : server.ice.length);
 
@@ -305,6 +349,26 @@ function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): G
   const into = (a: GameAction): a is Extract<GameAction, { type: 'INSTALL_CARD' }> =>
     a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.trashFirst?.length && (server === 'new' ? a.asNewRemote === true : a.targetServerId === server.id);
   return find(ctx, a => into(a) && !a.faceUp) ?? find(ctx, a => into(a) && !!a.faceUp);
+}
+
+/** The Corp's own deck (every zone: it knows its deck list, never R&D's order) holds a card that counts iced remotes with a root card. */
+const deckCountsIcedRoots = (s: GameState): boolean =>
+  [...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceUp, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap(v => v.root)].some(c => countsIcedRootsOf(c.cardCode));
+
+/** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
+function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
+  if (SIMPLE.assetIced) {
+    const s = ctx.view;
+    const keep = s.corp.hq.some(isAgenda) ? scoringRemote(s) : undefined;
+    const homes = remotes(s)
+      .filter(v => !bareBonusOf(card.cardCode) && v.ice.length > 0 && v.root.length === 0 && v !== keep)
+      .sort((a, b) => a.ice.length - b.ice.length);
+    for (const v of homes) {
+      const a = installTo(ctx, card, v);
+      if (a) return a;
+    }
+  }
+  return installTo(ctx, card, 'new');
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
@@ -372,11 +436,12 @@ function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], 
   const rb = runnerTurnBoard(s, v1 ? 4 : 0);
   const have = new Set((server === 'new' ? [] : server.ice).flatMap(c => iceSubtypes(c)));
   let best: { card: CardInstance; action: GameAction; score: number } | undefined;
+  const before = server === 'new' || !server.ice.length ? 0 : breakIn(s, server);
   for (const card of ice) {
     const action = installTo(ctx, card, server);
     if (!action) continue;
     const rez = safeRezCost(s, card);
-    const need = iceNeed(rb, card);
+    const need = SIMPLE.placeAfter ? placedNeed(s, action, card, before) : iceNeed(rb, card);
     const fresh = iceSubtypes(card).some(k => !have.has(k)) ? 1 : 0;
     let score: number;
     if (v1) score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
@@ -657,6 +722,7 @@ const STEPS: Record<string, Step> = {
     const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
     const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
     if (!adv || left <= 0 || m.credits - 1 < remoteMoney(m.s, m.held)) return undefined;
+    if (left > m.s.corp.clicks && SIMPLE.advanceGuard !== 'off' && (SIMPLE.advanceGuard === 'bare' ? !m.held.ice.length : !locked(m.s, m.held, m.credits - 1))) return undefined;
     if (SIMPLE.advanceAll || left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
     return undefined;
   },
@@ -734,6 +800,14 @@ const STEPS: Record<string, Step> = {
     const room = have < SIMPLE.remoteIce || (fitsIt && have < SIMPLE.remoteIceMax && !(where !== 'new' && locked(m.s, where)));
     return room && (fitsIt || have === 0) && canRez(m, where, pick.card) ? pick.action : undefined;
   },
+  // Wide (assetWide): one cheap ice in front of each bare remote holding a non-agenda card, in a deck that counts them
+  wide: m => {
+    if (!SIMPLE.assetWide || !m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
+    const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
+    if (!bare) return undefined;
+    const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
+    return pick && m.credits - installCost(bare) >= m.floor ? pick.action : undefined;
+  },
   purge: m => (virusCountersInPlay(m.s) >= SIMPLE.purgeAt && m.s.corp.clicks >= 3 ? find(m.ctx, a => a.type === 'PURGE_VIRUS') : undefined),
   // v1: a second HQ ice while 2+ agendas wait
   hq2: m => {
@@ -781,7 +855,7 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
  * so behind any other step it was never offered).
  */
-export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
+export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
 function mainStep(ctx: Ctx): GameAction {
@@ -834,7 +908,42 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
+  // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
+  if (k > 1) for (const a of extraCandidates(m)) if (!out.some(b => sameAction(a, b))) out.push(a);
   return { actions: out, reflex: false };
+}
+
+/** The look-ahead's extra candidates (rezOwn, advanceExtra): at most one of each, keeping the money floor. */
+function extraCandidates(m: Main): GameAction[] {
+  const { ctx, s, floor } = m;
+  const out: GameAction[] = [];
+  const payable = (spend: number) => m.credits - spend >= floor;
+  if (SIMPLE.rezOwn) {
+    const rez = ctx.legal
+      .filter((a): a is Extract<GameAction, { type: 'REZ_CARD' }> => a.type === 'REZ_CARD')
+      .map(a => ({ a, card: findInstalled(s, a.cardInstanceId) }))
+      .filter(x => x.card && !isIce(x.card) && (isUpgrade(x.card) || (isAsset(x.card) && !isTrap(x.card.cardCode))))
+      .map(x => ({ a: x.a, cost: safeRezCost(s, x.card!) }))
+      .filter(x => payable(x.cost))
+      .sort((p, q) => p.cost - q.cost)[0];
+    if (rez) out.push(rez.a);
+  }
+  if (SIMPLE.twoTurn && m.remote && m.remote.ice.length && openRemote(m.remote) && !locked(s, m.remote)) {
+    const next = s.corp.maxClicks + Math.max(0, s.corp.clicks - 1);
+    const ag = m.agendasInHq.filter(c => advancementRequirement(s, c) <= next).sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b))[0];
+    const a = ag && installTo(ctx, ag, m.remote);
+    if (a) out.push(a);
+  }
+  if (SIMPLE.advanceExtra) {
+    const adv = ctx.legal
+      .filter((a): a is Extract<GameAction, { type: 'ADVANCE_CARD' }> => a.type === 'ADVANCE_CARD')
+      .map(a => ({ a, card: findInstalled(s, a.cardInstanceId) }))
+      .filter(x => x.card && !isAgenda(x.card) && payable(1))
+      .map(x => ({ a: x.a, worth: placedCounterWorth(s, x.card!) }))
+      .sort((p, q) => q.worth - p.worth)[0];
+    if (adv) out.push(adv.a);
+  }
+  return out;
 }
 
 type Fork = 'agenda' | 'remoteIce' | 'centralIce' | 'money' | 'support';
@@ -921,7 +1030,7 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
   // An econ asset into its own remote
   const econ = s.corp.hq.filter(c => isAsset(c) && CARD_PROFILES[c.cardCode]);
   for (const c of econ) {
-    const a = installTo(ctx, c, 'new');
+    const a = assetInstall(ctx, c);
     if (a && s.corp.credits >= safeRezCost(s, c)) return a;
   }
   return find(ctx, a => a.type === 'GAIN_CREDIT');
@@ -945,7 +1054,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   // Other assets into their own remote (not traps: those wait as bluffs below)
   for (const c of hq.filter(c => isAsset(c) && !isTrap(c.cardCode))) {
     if (s.corp.credits - safeRezCost(s, c) < floor - SIMPLE.floorAbove) continue;
-    const a = installTo(ctx, c, 'new');
+    const a = assetInstall(ctx, c);
     if (a) return a;
   }
   // Other operations and abilities that do something, keeping the floor
@@ -965,7 +1074,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   // Traps as bluffs into their own remote while the money is spare
   for (const c of hq.filter(c => isAsset(c) && isTrap(c.cardCode))) {
     if (s.corp.credits < floor) break;
-    const a = installTo(ctx, c, 'new');
+    const a = assetInstall(ctx, c);
     if (a) return a;
   }
   void sameAction;

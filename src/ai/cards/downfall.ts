@@ -213,7 +213,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Hagen (-1 strength for each installed icebreaker: the engine's strength)
   '26035': { synergy: { gives: { ice: 1 } } },
   // Fully Operational: 2 credits or 2 cards, again for each iced remote with a root card
-  '26036': { synergy: { gives: { econ: 1.5, draw: 1 } } },
+  '26036': { synergy: { gives: { econ: 1.5, draw: 1 } }, countsIcedRoots: true },
   // Red Level Clearance: 2 of draw 2, gain 2, an install, gain a click
   // Red Level Clearance: a click in one of its modes (an upper bound)
   '26037': { synergy: { gives: { econ: 1, draw: 1, install: 0.5 } }, clicksGiven: 1 },

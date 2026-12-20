@@ -465,6 +465,10 @@ export interface CardAI {
    * conditional (Wage Workers), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
    * action phase can spend (Otto Campaign's come as the turn begins; Luminal Transubstantiation's can't score). */
   clicksGiven?: number;
+  /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
+  countsIcedRoots?: boolean;
+  /** Its text pays more while its own server has no ice ("if this server is not protected by ice": Federal Fundraising, Warm Reception, Hearts and Minds). */
+  bareBonus?: boolean;
   /** The most advancement counters one use can place on a card that can be scored this turn, on this board (Flood the
    * Market: one per remote with a card in its root and ice), read by winNow.ts's count of what this turn can still score
    * and corp/lines.ts's two-turn line (countersOneUsePlaces). Absent: 0 (counters only on ice, as a turn begins, or on a

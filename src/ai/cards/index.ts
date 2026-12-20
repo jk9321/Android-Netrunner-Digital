@@ -64,6 +64,10 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
 };
 /** Clicks one use of the card gives beyond its own click (CardAI clicksGiven, an upper bound where conditional), 0 when none. */
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
+/** A card whose payoff counts iced remotes with a root card (CardAI countsIcedRoots). */
+export const countsIcedRootsOf = (code: string): boolean => !!CARDS[code]?.countsIcedRoots;
+/** A card that pays more on a server with no ice (CardAI bareBonus). */
+export const bareBonusOf = (code: string): boolean => !!CARDS[code]?.bareBonus;
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */
 export const placesCountersOf = (code: string): CardAI['placesCounters'] => CARDS[code]?.placesCounters;
 /** A rezzed card that places 1 advancement counter on a card in its own root as the Corp's turn begins (placesAdvancement turnStart: La Costa Grid). */

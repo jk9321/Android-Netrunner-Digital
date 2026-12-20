@@ -14,7 +14,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { HeuristicCorpAI, createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, breakIn, lockCost, scoringRemote } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, breakIn, lockCost, locked, scoringRemote } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
 
@@ -43,7 +43,7 @@ if (stepsArg) SIMPLE.steps = stepsArg.split(',');
 const optArg = process.env.OPT ?? ARGS.match(/opt=(\S+)/)?.[1];
 for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   const [k, v] = kv.split(':');
-  (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number(v);
+  (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? CORP;
 
@@ -94,6 +94,14 @@ for (const [seed, corpName, runnerName] of jobs) {
   // Per Corp card title: [turns held in HQ at turn start, plays, installs, rezzes, abilities, advances]
   const cards: Record<string, number[]> = {};
   const kinds: Record<string, number> = {};
+  const leaks: Record<string, number> = {};
+  const advancedUnheld = new Set<string>();
+  const fate = new Map<string, { id: string; server: string; bare: boolean; turn: number; state: string; rc?: number; ran?: boolean }>();
+  const fateEx: string[] = [];
+  const agendaIn = new Map<string, { turn: number; lockedAt: boolean; ice: number }>();
+  const remoteSteals: string[] = [];
+  const engineTurns: { t: number; pieces: string; wide: number; bareRoots: number; cr: number; score0: number; scored?: number }[] = [];
+  const scatter: string[] = [];
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
   let steps = 0;
   for (; steps < 20000; steps++) {
@@ -112,6 +120,14 @@ for (const [seed, corpName, runnerName] of jobs) {
       if (s.corp.credits < 3 && s.turnNumber > 3) brokeTurns++;
       openWindowTurn = -1;
       acted = false;
+      // Engine-deck read (go-wide HB): turns starting with Flood the Market and an agenda in HQ, what Flood counts
+      // (remotes with a root card and ice), and whether an agenda is scored this turn
+      const flood = s.corp.hq.filter(c => cardDef(c).title === 'Flood the Market' || cardDef(c).title === 'Nanomanagement').map(c => cardDef(c).title);
+      if (flood.length && hqAg) {
+        const wide = Object.values(s.corp.servers).filter(v => v.isRemote && v.root.length > 0 && v.ice.length > 0).length;
+        const bareRoots = Object.values(s.corp.servers).filter(v => v.isRemote && v.root.length > 0 && !v.ice.length).length;
+        engineTurns.push({ t: s.turnNumber, pieces: flood.join('+'), wide, bareRoots, cr: s.corp.credits, score0: s.corp.score });
+      }
       if (s.turnNumber >= 3 && hqAg) {
         hqAgendaTurns++;
         const open = Object.values(s.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && v.root.every(c => typ(c) === 'upgrade'));
@@ -186,6 +202,68 @@ for (const [seed, corpName, runnerName] of jobs) {
       }
       if (act.type === 'PURGE_VIRUS') k('purge');
     }
+    // Leaks (butts in seats trace, 12-20): agendas a prompt installs into a remote with no ice; agendas advanced in a
+    // remote that fails the lock read, and stolen later; steals past unrezzed ice the Corp could have paid to rez
+    if (act.player === 'corp' && act.type === 'RESOLVE_PROMPT') {
+      for (const v of Object.values(a.corp.servers)) {
+        if (!v.isRemote || v.ice.length) continue;
+        for (const c of v.root) if (typ(c) === 'agenda' && !Object.values(s.corp.servers).some(w => w.root.some(x => x.instanceId === c.instanceId))) leaks.promptBareAgenda = (leaks.promptBareAgenda ?? 0) + 1;
+      }
+    }
+    // Fate of an agenda advanced in an unlocked remote (bare / iced): scored that turn, or the Runner's next turn
+    if (act.player === 'corp' && act.type === 'ADVANCE_CARD') {
+      const e = Object.values(s.corp.servers).find(v => v.root.some(c => c.instanceId === act.cardInstanceId && typ(c) === 'agenda'));
+      if (e && e.isRemote && !locked(s, e) && !fate.has(act.cardInstanceId + ':' + s.turnNumber)) fate.set(act.cardInstanceId + ':' + s.turnNumber, { id: act.cardInstanceId, server: e.id, bare: !e.ice.length, turn: s.turnNumber, state: 'corp' });
+    }
+    for (const f of fate.values()) {
+      if (f.state === 'corp' && a.corp.scoreArea.some(c => c.instanceId === f.id)) f.state = 'scoredSameTurn';
+      else if (f.state === 'corp' && s.activePlayer === 'corp' && a.activePlayer === 'runner') {
+        f.state = 'runner';
+        f.rc = a.runner.credits;
+      } else if (f.state === 'runner') {
+        if (act.type === 'INITIATE_RUN' && (act as { targetServerId?: string }).targetServerId === f.server) f.ran = true;
+        if (a.runner.scoreArea.some(c => c.instanceId === f.id)) f.state = 'stolen';
+        else if (s.activePlayer === 'runner' && a.activePlayer === 'corp') {
+          f.state = f.ran ? 'ranFailed' : 'notRun';
+          if (!f.ran && fateEx.length < 3) fateEx.push(`seed ${seed} T${f.turn} ${f.server}${f.bare ? ' bare' : ''} rc ${f.rc}`);
+        }
+      }
+    }
+    if (act.player === 'corp' && act.type === 'ADVANCE_CARD') {
+      const e = Object.values(s.corp.servers).find(v => v.root.some(c => c.instanceId === act.cardInstanceId && typ(c) === 'agenda'));
+      if (e && e.isRemote && !locked(s, e)) {
+        leaks.advanceUnheld = (leaks.advanceUnheld ?? 0) + 1;
+        if (!e.ice.length) leaks.advanceBare = (leaks.advanceBare ?? 0) + 1;
+        advancedUnheld.add(act.cardInstanceId);
+      }
+    }
+    if (act.player === 'corp' && act.type === 'INSTALL_CARD' && s.corp.hq.some(c => c.instanceId === act.cardInstanceId && typ(c) === 'agenda')) {
+      const sv = Object.values(a.corp.servers).find(v => v.root.some(c => c.instanceId === act.cardInstanceId));
+      if (sv?.isRemote) agendaIn.set(act.cardInstanceId, { turn: s.turnNumber, lockedAt: locked(a, sv), ice: sv.ice.length });
+    }
+    if (a.runner.scoreArea.length > s.runner.scoreArea.length && s.activeRun?.server.startsWith('remote')) {
+      const got = a.runner.scoreArea[a.runner.scoreArea.length - 1];
+      const inf = agendaIn.get(got.instanceId);
+      const sv = s.corp.servers[s.activeRun.server];
+      remoteSteals.push(`${cardDef(got).title.slice(0, 14)} T${s.turnNumber}${inf ? ` in T${inf.turn} ${inf.lockedAt ? 'LOCKED' : 'open'} ${inf.ice}ice` : ' (prompt/other)'} now ${sv?.ice.length ?? 0}ice/${sv?.ice.filter(c => c.isRezzed).length ?? 0}r rc${s.runner.credits} cc${s.corp.credits}`);
+    }
+    if (a.runner.scoreArea.length > s.runner.scoreArea.length) {
+      const got = a.runner.scoreArea[a.runner.scoreArea.length - 1];
+      if (advancedUnheld.has(got.instanceId)) leaks.advanceUnheldStolen = (leaks.advanceUnheldStolen ?? 0) + 1;
+      const sv = s.activeRun ? s.corp.servers[s.activeRun.server] : undefined;
+      const unrezzed = sv ? sv.ice.filter(c => !c.isRezzed) : [];
+      if (unrezzed.length) {
+        leaks.stealPastUnrezzed = (leaks.stealPastUnrezzed ?? 0) + 1;
+        const cheapest = Math.min(...unrezzed.map(c => cardDef(c).cost ?? 0));
+        if (s.corp.credits >= cheapest) leaks.stealPastAffordable = (leaks.stealPastAffordable ?? 0) + 1;
+        if (unrezzed.some(c => /bioroid/i.test(cardDef(c).keywords ?? ''))) leaks.stealPastUnrezzedBioroid = (leaks.stealPastUnrezzedBioroid ?? 0) + 1;
+      }
+    }
+    if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
+      const last = engineTurns[engineTurns.length - 1];
+      if (last && last.t === s.turnNumber) last.scored = a.corp.score - last.score0;
+      for (const v of Object.values(a.corp.servers)) for (const c of v.ice) if (cardDef(c).title === 'Scatter Field') scatter.push(`${v.isRemote ? 'remote' : v.id}:${v.ice.length}`);
+    }
     // End of the Corp's turn: rez share, window used
     if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
       if (openWindowTurn === s.turnNumber && acted) windowsUsed++;
@@ -249,6 +327,12 @@ for (const [seed, corpName, runnerName] of jobs) {
       corpCalls: clock.calls,
       cards,
       kinds,
+      leaks,
+      fate: [...fate.values()].map(f => `${f.bare ? 'bare' : 'iced'}:${f.state}${f.state === 'notRun' ? ':' + f.rc : ''}`),
+      fateEx,
+      remoteSteals,
+      engineTurns,
+      scatter,
     })
   );
 }
