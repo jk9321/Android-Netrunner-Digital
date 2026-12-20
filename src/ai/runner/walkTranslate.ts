@@ -12,10 +12,11 @@
  * A prompt (a toll's answer, an "unless" answer, a trace's spend, a bypass offer, Botulus's pick, Knickknack's card) is answered by what
  * each legal answer does to the board (`simulate`, the engine's own resolution): the answer whose board fits the step,
  * or, with no step for it on the line, the answer that pays, loses and skips nothing (the walk let the effect happen).
- * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed, the rest are the Runner's own cards.
+ * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed (and an ice it resolves a subroutine on,
+ * the open prompt's card), the rest are the Runner's own cards.
  */
-import { GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
-import { availableCredits, counters, EncounterFlag, encounterFlag } from '../../core/engine/cardEffects';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
+import { availableCredits, counters, EncounterFlag, encounterFlag, installedIce } from '../../core/engine/cardEffects';
 import { breakUseCost, encounteredIce, iceSubroutines } from '../../core/engine/ice';
 import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
@@ -113,15 +114,34 @@ function answers(state: GameState, legal: GameAction[]): { a: GameAction; d: Did
 }
 
 /**
+ * The subroutine resolving, keyed as the walk keys it (its ice and index on that ice): the encountered ice's at the engine's
+ * index (moved on before it resolves one, continueSubroutines), or, when the open prompt is another installed ice's, the
+ * subroutine the encountered ice resolves on that ice (Mycoweb resolving a rezzed sentry's: the walk keys a lent
+ * subroutine by its own ice, traversal.ts borrow) at the index the line's borrow step chose; `sub` null where the line no
+ * longer holds that step (the Corp's answer took it off: the first step on that ice is the lent one, the line's order
+ * being the walk's). Null between subroutines.
+ */
+function resolvingSub(state: GameState, line: LineStep[]): { ice: CardInstance; sub: number | null } | null {
+  const enc = state.activeRun?.encounter;
+  const ice = encounteredIce(state);
+  if (!enc || !ice || enc.resolvingIndex === null) return null;
+  const prompt = activePrompt(state);
+  const src = prompt && 'source' in prompt ? prompt.source.instanceId : undefined;
+  const lender = src !== undefined && src !== ice.instanceId ? installedIce(state).find(c => c.instanceId === src) : undefined;
+  if (!lender) return { ice, sub: enc.resolvingIndex - 1 };
+  const chose = line.find(x => x.kind === 'corp' && x.what === 'borrow' && x.ice === ice.instanceId && String(x.choice).startsWith(`${lender.instanceId}#`));
+  return { ice: lender, sub: chose?.kind === 'corp' ? Number(String(chose.choice).split('#')[1]) : null };
+}
+
+/**
  * With no step on the line, the walk let the effect happen: an answer that pays nothing the prompt offers instead. Inside
  * a subroutine's resolution its facts name what the Runner may pay instead (`unless`: credits, net damage, a card, a
  * jack-out); elsewhere, nothing paid, lost or skipped (a bypass: the encounter over before its subroutines resolve).
  */
-function lets(state: GameState, d: Did): boolean {
-  const enc = state.activeRun?.encounter;
-  const ice = encounteredIce(state);
-  if (enc && ice && enc.resolvingIndex !== null) {
-    const label = iceSubroutines(state, ice)[enc.resolvingIndex - 1]?.label;
+function lets(state: GameState, d: Did, line: LineStep[]): boolean {
+  const r = resolvingSub(state, line);
+  if (r) {
+    const label = r.sub === null ? undefined : iceSubroutines(state, r.ice)[r.sub]?.label;
     const u = label ? subroutineFacts(label).unless : undefined;
     if (u?.credits !== undefined && d.paid) return false;
     if (u?.netDamage !== undefined && d.grip) return false;
@@ -254,16 +274,14 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
   const prompt = activePrompt(state);
   const ice = encounteredIce(state)?.instanceId;
   const source = prompt && 'source' in prompt ? prompt.source.instanceId : undefined;
-  // The subroutine resolving: the engine moves its index on before it resolves one (continueSubroutines)
-  const index = run?.encounter?.resolvingIndex ?? null;
-  const resolving = index === null ? null : index - 1;
+  const r = resolvingSub(state, at.line);
   const here = (s: LineStep): boolean => {
     switch (s.kind) {
       case 'unless':
       case 'trace':
-        return s.ice === ice && s.sub === resolving;
+        return !!r && s.ice === r.ice.instanceId && (r.sub === null || s.sub === r.sub);
       case 'jack':
-        return s.after === `${ice}#${resolving}`;
+        return !!r && (r.sub === null ? s.after.startsWith(`${r.ice.instanceId}#`) : s.after === `${r.ice.instanceId}#${r.sub}`);
       case 'toll':
         return s.ice === ice || s.ice === source || (!!run && s.ice.startsWith(`${run.server}^`) && !ice);
       case 'bypass':
@@ -412,11 +430,11 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
     // card's bypass, a break) the line's answer is no; its step stays for the way it names
     const ice = encounteredIce(state)?.instanceId;
     const way = ice && isOffer(state, list) ? at.line.find(x => (x.kind === 'bypass' || x.kind === 'break') && x.ice === ice) : undefined;
-    const no = way && list.find(x => !x.d.flatline && lets(state, x.d));
+    const no = way && list.find(x => !x.d.flatline && lets(state, x.d, at.line));
     if (way && no) return { action: no.a, step: way, keep: true };
     // No step for it: the walk let the effect happen
     // (an encounter cost may follow a declined bypass, so a decline can look paid: skip nothing before paying)
-    const none = list.find(x => !x.d.flatline && lets(state, x.d))
+    const none = list.find(x => !x.d.flatline && lets(state, x.d, at.line))
       ?? list.find(x => !x.d.flatline && !x.d.passed && !x.d.gone.length)
       ?? list.find(x => !x.d.flatline) ?? list[0];
     return none ? { action: none.a, step: null } : undefined;
