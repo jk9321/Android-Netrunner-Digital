@@ -5,11 +5,11 @@ import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageEachTurn, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth, tagCost } from '../runs';
+import { extraAccessWorth, resolvedSubDamage, tagCost } from '../runs';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
-import { CardAI } from './types';
+import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -22,6 +22,9 @@ const READ_WRITE_HOSTS = 4;
  * What the AI knows about each Vantage Point card's worth, one entry per card
  * (see ./types.ts). Adding a set: a file like this one, joined in ./index.ts.
  */
+
+/** Unleash's tag use: the free rez, and the subroutine it may resolve at the tags left once its cost removed one. */
+const UNLEASH_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: (state, n) => ({ freeRez: 1, damage: resolvedSubDamage(state, Math.max(0, n - 1)) }) };
 
 export const VANTAGE_POINT: Record<string, CardAI> = {
   // Chain Reaction
@@ -336,9 +339,12 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Unleash
   '36044': {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
-    // F119: "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs."
-    // (freeRez.ts pendingFreeRezzes reads it; the subroutine it may resolve is not read)
-    tagUse: { from: 'hq', needs: 1, spends: () => 1, does: () => ({ freeRez: 1 }) },
+    // F119: "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
+    // You may resolve 1 subroutine on that ice." (freeRez.ts pendingFreeRezzes reads the rez.) The subroutine resolves
+    // with the tag already removed: the best installed ice's damage at n - 1 tags (runs.ts resolvedSubDamage, Vicsek's X),
+    // on the damage clock as its own-turn damage (corpTurnDamage), so a lethal X is priced as the game there
+    corpTurnDamage: state => (state.runner.tags >= UNLEASH_USE.needs ? (UNLEASH_USE.does(state, state.runner.tags).damage ?? 0) : 0),
+    tagUse: UNLEASH_USE,
   },
   // The Red Room
   '36045': {

@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createCardInstance, GameState } from '../src/core';
+import '../src/ai';
+import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
+import { certainHit, flatlineOdds, lifeGrip, ownTurnDamage } from '../src/ai/effectValues';
+import { resolvedSubDamage } from '../src/ai/runs';
+import { damageClock, tagScaleWorth, tagUseWorth } from '../src/ai/evaluate';
+import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
+
+/**
+ * R-414 commit 1: extra tags against Corp-turn punishers that scale with tags or need more than one. Unleash ("As an
+ * additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs. You may
+ * resolve 1 subroutine on that ice.") resolves the best installed ice's subroutine at the tags its cost leaves: with a
+ * rezzed Vicsek ("Do X net damage and give the Runner X tags. X is equal to the number of tags the Runner has."), X net
+ * damage, on the damage clock as Unleash's own-turn damage. Flatline: more damage than cards in the grip (rules 1.7.2b,
+ * 10.4.4). Shipment from Vladisibirsk needs 2 tags: the tag clock adds what the second tag buys (tagScaleWorth).
+ * Step 0 and ruling: netrunner-ai/runner-rework/r-d/r414/.
+ */
+
+const UNLEASH = '36044';
+const VICSEK = '36042';
+const SHIPMENT = '33119';
+const SURE_GAMBLE = '30030';
+const PALISADE = '30072';
+const GREENMAIL = '35070';
+
+beforeEach(() => clearBuildTargets());
+
+/** The Runner's turn with no click left: an empty rig, `grip` Sure Gambles, `tags` tags, iced centrals, no Corp hand. */
+function board(grip: number, tags: number, vicsekRezzed = true): GameState {
+  const s = newGame(5);
+  s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+  s.runner.memoryUnitsUsed = 0;
+  s.runner.grip = [];
+  s.runner.stack = [0, 1, 2, 3, 4, 5].map(() => createCardInstance(s, SURE_GAMBLE));
+  for (let i = 0; i < grip; i++) giveCard(s, 'runner', SURE_GAMBLE);
+  for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, PALISADE, z, true);
+  installIceForTest(s, VICSEK, 'remote1', vicsekRezzed);
+  s.corp.rd.push(...s.corp.hq.splice(0));
+  startRunnerTurn(s);
+  s.runner.clicks = 0;
+  s.runner.credits = 0;
+  s.runner.tags = tags;
+  s.corp.credits = 10;
+  return s;
+}
+
+/** A card in HQ the Runner surely knows is there (its mark, as an access leaves it: rules 10.2.2b). */
+function knownInHq(s: GameState, code: string): void {
+  const id = giveCard(s, 'corp', code);
+  s.corp.knownToRunner = [...(s.corp.knownToRunner ?? []), { id, code }];
+}
+
+describe('R-414: Unleash resolves a rezzed Vicsek at the tags its cost leaves', () => {
+  it('6 tags, grip 3, Unleash sure in HQ: 5 net damage, a certain flatline; the clock prices the game', () => {
+    const s = board(3, 6);
+    knownInHq(s, UNLEASH);
+    expect(resolvedSubDamage(s, 5)).toBe(5);
+    expect(ownTurnDamage(s, UNLEASH)).toBe(5);
+    expect(certainHit(s, 0).hit).toBe(5);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBe(1);
+    expect(damageClock(s)).toBeCloseTo(flatlineWorth(s), 6);
+  });
+
+  it('3 tags, grip 3: 2 net damage does not flatline', () => {
+    const s = board(3, 3);
+    knownInHq(s, UNLEASH);
+    expect(ownTurnDamage(s, UNLEASH)).toBe(2);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(1);
+  });
+
+  it("Unleash's damage is the damage clock's only: its tag use prices no damage (no second price)", () => {
+    const s = board(3, 6);
+    expect(tagUseWorth(s, UNLEASH, 6, 'runner')).toBe(tagUseWorth(s, UNLEASH, 2, 'runner'));
+    expect(tagUseWorth(s, UNLEASH, 6, 'corp')).toBe(tagUseWorth(s, UNLEASH, 2, 'corp'));
+  });
+
+  it('an unrezzed Vicsek is read by the unseen ice it may be: less than the rezzed copy, more than none (no peeking)', () => {
+    const hidden = resolvedSubDamage(board(3, 6, false), 5);
+    expect(hidden).toBeGreaterThan(0);
+    expect(hidden).toBeLessThan(5);
+  });
+});
+
+describe('R-414: what a second tag buys a needs-2 punisher (tagScaleWorth)', () => {
+  it('Shipment from Vladisibirsk in HQ with an agenda installed behind ice: the Corp prices the second tag, not the first', () => {
+    const s = board(5, 2);
+    giveCard(s, 'corp', SHIPMENT);
+    installIceForTest(s, PALISADE, 'remote2', true);
+    installCorpForTest(s, GREENMAIL, 'remote2');
+    expect(tagUseWorth(s, SHIPMENT, 1, 'corp')).toBe(0);
+    expect(tagUseWorth(s, SHIPMENT, 2, 'corp')).toBeGreaterThan(0);
+    expect(tagScaleWorth(s, 'corp', 2)).toBeGreaterThan(0);
+  });
+
+  it('a Corp with no such card adds nothing', () => {
+    const s = board(5, 4);
+    expect(tagScaleWorth(s, 'corp', 4)).toBe(0);
+    expect(tagScaleWorth(s, 'runner', 4)).toBe(0);
+  });
+});

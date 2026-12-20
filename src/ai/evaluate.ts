@@ -11,8 +11,9 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
+import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, pointGain } from './valueModel';
+import { PACE, coreSlotWorth, damageWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
+import { countersPlacedWorth } from './placedCounters';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -20,7 +21,7 @@ import { corpDrawPool, oracleSteal } from './oracle';
 import { breachChance, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
-import type { CardAI, TagUse } from './cards/types';
+import type { CardAI, TagUse, TagUseEffect } from './cards/types';
 import { K } from './params';
 
 
@@ -597,7 +598,11 @@ export function tagDamage(state: GameState, tags: number): number {
   }));
 }
 
-/** By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a damage-clock tag use. */
+/**
+ * By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a
+ * tag use on a card that states its own-turn damage (corpTurnDamage): a use that is all damage (Orbital Superiority) or
+ * one with damage among other effects (Unleash's resolved subroutine, beside its free rez).
+ */
 const tagDamageDecks = new WeakMap<GameState['corp'], boolean>();
 function tagDamagePossible(state: GameState): boolean {
   const known = tagDamageDecks.get(state.corp);
@@ -605,7 +610,7 @@ function tagDamagePossible(state: GameState): boolean {
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const possible = sideCards(state, 'corp').some(c => {
     const entry = CARDS[c.cardCode];
-    return !gone.has(c.instanceId) && entry?.tagUse !== undefined && damageClockUse(state, entry.corpTurnDamage, entry.tagUse);
+    return !gone.has(c.instanceId) && entry?.tagUse !== undefined && entry.corpTurnDamage !== undefined && entry.corpTurnDamage !== 0;
   });
   tagDamageDecks.set(state.corp, possible);
   return possible;
@@ -634,9 +639,12 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const perTurn = memoHome
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
+  // A punisher whose use grows with the tags held, or needs more than one, adds what `tags` buy over one tag (tagScaleWorth),
+  // on top of the flat per-punisher price in the per-turn loss
+  const scale = tags > 1 ? (memoHome ? memo(memoHome, `tagScale:${viewer}:${tags}:c${state.runner.clicks}`, () => tagScaleWorth(state, viewer, tags)) : memo(state, `tagScale:${viewer}:${tags}`, () => tagScaleWorth(state, viewer, tags))) : 0;
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const loss = perTurn + (actual ? 0 : tagDamage(state, tags));
+  const loss = perTurn + scale + (actual ? 0 : tagDamage(state, tags));
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
@@ -728,6 +736,83 @@ function damageClockUse(state: GameState, corpTurnDamage: CardAI['corpTurnDamage
   const effect = use.does(state, Math.max(1, use.needs, state.runner.tags));
   const keys = Object.entries(effect).filter(([, v]) => v !== undefined && v !== 0).map(([k]) => k);
   return keys.length > 0 && keys.every(k => k === 'damage' || k === 'coreDamage');
+}
+
+/**
+ * What `tags` held add over one tag to a Corp-turn punisher's use on the Corp's next turn, as `viewer` sees it: the uses
+ * played from HQ whose effect grows with the tags or that need more than one (scalingUses: Shipment from Vladisibirsk at
+ * 2), each at tagUseWorth(tags) less tagUseWorth(1). The Corp's view: the best such card in HQ. The Runner's: the chance
+ * HQ holds one (its one hidden-card pool, as tagLoss's punisher) times the pool's mean step. Inside the tag clock's frame
+ * (a use's price reads the rig and the credits). A use met in a run is the run model's, not this term's.
+ */
+export function tagScaleWorth(state: GameState, viewer: SideCode, tags: number): number {
+  const codes = scalingUses(state, tags);
+  if (codes.length === 0) return 0;
+  return withPricing({ pricingTagLoss: true }, () => {
+    const step = (code: string) => Math.max(0, tagUseWorth(state, code, tags, viewer) - tagUseWorth(state, code, 1, viewer));
+    const corp = state.corp;
+    if (viewer === 'corp') return Math.max(0, ...corp.hq.filter(c => codes.includes(c.cardCode)).map(c => step(c.cardCode)));
+    if (corp.hq.length === 0) return 0;
+    const pool = onePool(state, 'runner');
+    let share = 0;
+    let worth = 0;
+    for (const code of codes) {
+      const sh = centralShare(pool, c => c === code);
+      share += sh;
+      worth += sh * step(code);
+    }
+    return share > 0 ? (1 - (1 - Math.min(1, share)) ** corp.hq.length) * (worth / share) : 0;
+  });
+}
+
+/** The live Corp cards' codes (decklist less what is gone, as tagDamagePossible) with a clock-counted use from HQ that grows with `tags` or needs more than one. */
+function scalingUses(state: GameState, tags: number): string[] {
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId)).map(c => c.cardCode));
+  return [...codes].filter(code => {
+    const use = CARDS[code]?.tagUse;
+    if (use === undefined || use.clock === false || use.from !== 'hq') return false;
+    return use.needs > 1 || JSON.stringify(use.does(state, tags)) !== JSON.stringify(use.does(state, 1));
+  });
+}
+
+/**
+ * One use of `code`'s tag use with the Runner on `tags` tags, as `viewer` prices it: its effects (TagUse.does) each by
+ * its owner (tagEffectWorth), less its best use with no tag (TagUse.without); 0 below the tags it needs. Read by the tag
+ * clock's scaling step (tagScaleWorth). Kept per board, code, count and view.
+ */
+export function tagUseWorth(state: GameState, code: string, tags: number, viewer: SideCode): number {
+  const use = CARDS[code]?.tagUse;
+  if (use === undefined || tags < use.needs) return 0;
+  return memo(state, `tagUseWorth:${code}:${tags}:${viewer}`, () => {
+    const worth = (e: TagUseEffect) => tagEffectWorth(state, code, e, viewer);
+    const without = use.without ? [use.without(state)].flat().map(worth) : [];
+    return logValue('tag', 'tagUseWorth', state, worth(use.does(state, tags)) - Math.max(0, ...without), code, tags, viewer);
+  });
+}
+
+/**
+ * A tag use's effects (TagUseEffect), each by its owner, as `viewer` prices them (tagUseWorth). Damage by damageWorth,
+ * except on a card whose own-turn damage the damage clock carries (corpTurnDamage: one owner, priced there). Priced 0 here,
+ * as their owners carry them: a free rez (freeRez.ts), an install from HQ (a stated gap), a run's end (the run model).
+ */
+function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer: SideCode): number {
+  const own = CARDS[code]?.corpTurnDamage;
+  const onClock = own !== undefined && own !== 0;
+  let worth = 0;
+  if (e.trashRig) worth += e.trashRig * trashedCardCost(state);
+  if (!onClock && e.damage) worth += damageWorth(state, e.damage);
+  if (!onClock && e.coreDamage) worth += damageWorth(state, e.coreDamage) + e.coreDamage * coreSlotWorth(state);
+  // Credits on their owners' slides; the Corp's deck card now; points on the point clock
+  if (e.corpCredits) worth -= creditsLessCost(state, 'corp', viewer, -e.corpCredits);
+  if (e.runnerCredits) worth += creditsLessCost(state, 'runner', viewer, e.runnerCredits);
+  if (e.corpCards) worth += e.corpCards * cardRate(state, 'corp', 'now');
+  if (e.corpPoints) worth += pointGain(progress(state, 'corp'), e.corpPoints);
+  if (e.runnerPoints) worth += pointGain(Math.max(0, progress(state, 'runner') - e.runnerPoints), e.runnerPoints);
+  // IP Enforcement's agenda by an installed agenda's owner; counters placed at their best place
+  if (e.corpAgenda) worth += agendaWorth(state, e.corpAgenda.counters, e.corpAgenda.cost, e.corpAgenda.points);
+  if (e.advance) worth += countersPlacedWorth(state, e.advance, viewer);
+  return worth;
 }
 
 /** A side's clicks left and its hand, each on its own. */
