@@ -117,10 +117,14 @@ export function muWorth(state: GameState): number {
 
 /** An optional ability's worth to its controller: never below not using it (paid abilities are always optional, rule 9.5.3; a "may" conditional ability, 9.6.9). */
 export const optionalTerm = (x: number): number => Math.max(0, x);
+/** The risk each turn of losing a card that pays each turn (perTurn's `owner`: a number is a Corp card's ctx.risk). */
+const payoutRisk = (owner: 'corp' | 'runner' | number): number =>
+  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
+  typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
+
 /** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
 export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
-  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
-  const risk = typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
+  const risk = payoutRisk(owner);
   const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
   let value = 0;
   for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
@@ -543,6 +547,22 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
     },
   );
   return sum / size;
+}
+
+/**
+ * `n` damage a card does each turn for the turns left, landing with `share` a turn (a chance or a share of the turns), on a
+ * card at perTurn's risk (`owner`). A damage that would flatline the Runner (damageWorth at flatlineWorth) ends the game
+ * once: the chance it lands on one of those turns, at perTurn's weights, times flatlineWorth, never summed turn by turn.
+ * Any other damage is perTurn of its damageWorth.
+ */
+export function damageEachTurn(state: GameState, n: number, share: number, owner: 'corp' | 'runner' | number): number {
+  const hit = damageWorth(state, n);
+  const end = flatlineWorth(state);
+  if (hit < end) return perTurn(state, share * hit, owner);
+  const risk = payoutRisk(owner);
+  let miss = 1;
+  for (let t = 1; t <= turnsLeft(state); t++) miss *= 1 - Math.min(1, Math.max(0, share * (1 - risk) ** t));
+  return logValue('effectOverTurns', 'damageEachTurn', state, end * (1 - miss), n, share, owner, risk);
 }
 
 /**
