@@ -184,8 +184,9 @@ export const SIMPLE = {
   terminalLast: true,
   /**
    * A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: an
-   * installed agenda to take the counters and an agenda in HQ or facedown in Archives to trade. The rules offer that use
-   * beside the steps' picks for the look-ahead to judge, and answer its prompts for the line (agendaCountersAnswer: trash
+   * installed agenda short of its requirement to take the counters and an agenda in HQ or facedown in Archives to trade.
+   * The rules then pick the line first (the card's rez, then its use; also with no click left), the look-ahead judging it
+   * against the steps' picks, and answer its prompts for the line (agendaCountersAnswer: trash
    * HQ agendas, reveal agendas, counters onto the installed agenda nearest its requirement). Off: v1 (the generic ability
    * step, prompts by the chain).
    */
@@ -986,7 +987,10 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced for the rules alone; with forks, the search's first candidate
   if (scoreFirst && !(SIMPLE.forks && k > 1)) return one(scoreFirst);
-  if (s.corp.clicks <= 0) return one(endTurn);
+  // agendaCounters: the line (the card rezzed first when it is not, then its use), the rules' first pick; a free action, so
+  // also with no click left, beside the turn's end
+  const line = SIMPLE.agendaCounters && ctx.freeOk ? agendaCountersLine(ctx) : undefined;
+  if (s.corp.clicks <= 0) return line ? (k > 1 ? { actions: [line, endTurn], reflex: false } : one(line)) : one(endTurn);
   const hq = s.corp.hq;
   // terminalLast: a play that ends the action phase waits for the last click
   const terminal = SIMPLE.terminalLast ? ctx.legal.filter(a => isTerminalPlay(s, a)) : [];
@@ -1012,6 +1016,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
   for (const name of SIMPLE.steps) {
     if (out.length >= k) break;
@@ -1022,10 +1027,6 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
-  // agendaCounters: the line's use, behind the steps' picks for the look-ahead to judge
-  const lineUse = lineUses[0] as Extract<GameAction, { type: 'USE_ABILITY' }> | undefined;
-  const lineFact = lineUse && agendaCountersOf(findInstalled(s, lineUse.cardInstanceId)?.cardCode ?? '');
-  if (k > 1 && ctx.freeOk && lineUse && lineFact && agendaCountersTarget(s) && tradableAgendas(s, lineFact) > 0 && !out.some(b => sameAction(lineUse, b))) out.push(lineUse);
   // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
   if (k > 1) for (const a of extraCandidates(m)) if (!out.some(b => sameAction(a, b))) out.push(a);
   return { actions: out, reflex: false };
@@ -1036,6 +1037,24 @@ function agendaCountersUse(s: GameState, a: GameAction): boolean {
   if (a.type !== 'USE_ABILITY') return false;
   const card = findInstalled(s, a.cardInstanceId);
   return !!card && !!agendaCountersOf(card.cardCode);
+}
+
+/**
+ * agendaCounters: the line's next action, when an installed agenda still short of its requirement can take counters and
+ * an agenda in HQ or facedown in Archives can be traded: the card's rez when it is unrezzed (rezTiming.ts rezAllowed never
+ * rezzes it on its own: the rez serves this use alone), else its use.
+ */
+function agendaCountersLine(ctx: Ctx): GameAction | undefined {
+  const s = ctx.view;
+  const target = agendaCountersTarget(s);
+  if (!target || advancementRequirement(s, target) - target.advancementCounters <= 0) return undefined;
+  for (const a of ctx.legal) {
+    if (a.type !== 'USE_ABILITY' && a.type !== 'REZ_CARD') continue;
+    const card = findInstalled(s, a.cardInstanceId);
+    const fact = card && agendaCountersOf(card.cardCode);
+    if (fact && tradableAgendas(s, fact) > 0) return a;
+  }
+  return undefined;
 }
 
 /** The installed agenda an agendaCounters line advances: the one with the fewest counters left to its requirement (one still short first). */

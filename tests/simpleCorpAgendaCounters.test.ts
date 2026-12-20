@@ -11,9 +11,9 @@ const MOON_POOL = '33042';
 const OFFWORLD = '30067'; // Offworld Office: 4 to advance
 const HUB = '30070'; // Superconducting Hub: 3 to advance
 
-function board(withAgenda: boolean): { s: GameState; pool: string; target?: string; hq: string[] } {
+function board(withAgenda: boolean, rezzed = true): { s: GameState; pool: string; target?: string; hq: string[] } {
   const s = newGame();
-  const pool = installCorpForTest(s, MOON_POOL, 'remote-1', true);
+  const pool = installCorpForTest(s, MOON_POOL, 'remote-1', rezzed);
   const target = withAgenda ? installCorpForTest(s, OFFWORLD, 'remote-2') : undefined;
   if (target) s.corp.servers['remote-2'].root[0].advancementCounters = 1;
   s.corp.rd.push(...s.corp.hq);
@@ -61,6 +61,27 @@ describe('SimpleCorpAI plays Moon Pool for its line (agendaCounters)', () => {
       expect(b.corp.servers['remote-2'].root[0].advancementCounters).toBe(3);
       expect(b.corp.hq.some(c => c.cardCode === HUB)).toBe(false);
     });
+  });
+
+  // F309 (R-406 step 0 deals 700105, 700060: rezzed, never used; traced: the line was open 7 times, offered behind the
+  // steps and never picked, and the card was rezzed by the root-rez step with nothing to use it on)
+  it('unrezzed with the line open: the rules rez it, then use it; with no installed agenda it is never rezzed', () => {
+    const open = board(true, false);
+    open.s.corp.clicks = 2; // no score-this-turn line by clicks alone (that reflex comes first)
+    const ai = new SimpleCorpAI({ search: false });
+    const rez = withSwitch(true, () => ai.chooseAction(structuredClone(open.s)));
+    expect(rez).toMatchObject({ type: 'REZ_CARD', cardInstanceId: open.pool });
+    const b = executeAction(open.s, rez);
+    expect(withSwitch(true, () => ai.chooseAction(structuredClone(b)))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: open.pool });
+    const none = board(false, false);
+    none.s.turnStep = { kind: 'corp_turn_start' } as GameState['turnStep'];
+    expect(withSwitch(true, () => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(none.s)))).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: none.pool });
+  });
+
+  it('with no click left the line still runs before the turn ends', () => {
+    const { s, pool } = board(true);
+    s.corp.clicks = 0;
+    expect(withSwitch(true, () => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s)))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: pool });
   });
 
   it('with no installed agenda the rules never use it (the generic ability step skips it)', () => {

@@ -355,7 +355,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - `econValue` was deleted in V-B B2 (ruling 3): its readers (`rez.ts` server importance and `rezAllowed`, `placement.ts` `assetLine`) only tested whether it existed, so they now read the type test `isEconAsset` (`src/ai/cardValues.ts:56`), which gives the same answer on every Corp card.
   - `upgradeValue` (`src/ai/cardValues.ts:61`): `K.econScale` x the formula's `[remote, central]`, or the flat pair; read once (`upgradeValue` (`src/ai/corp/rez.ts:184`), capped at 2). Asks counted. Comparable with the unit stated: each of the pair against `corpKeepValue(code, state)`.
-  - `rezzedWorth` (`src/ai/effectValues.ts:1194`): the worth once rezzed less the rez cost (an entry's own `rezzed`, else the formula rezzed less `rezCost`), read by the own-turn rez test (`rezzedWorth` (`src/ai/rezTiming.ts:140`)). Asks counted. Comparable: against `corpKeepValue(code, state, true) - rezCost`.
+  - `rezzedWorth` (`src/ai/effectValues.ts:1194`): the worth once rezzed less the rez cost (an entry's own `rezzed`, else the formula rezzed less `rezCost`), read by the own-turn rez test (`rezzedWorth` (`src/ai/rezTiming.ts:142`)). Asks counted. Comparable: against `corpKeepValue(code, state, true) - rezCost`.
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
   - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:271`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today (`f(cost)`) against the worth with the cost subtracted once (`f(0) - cost`), and whether `f(c) - f(0)` is linear in the cost; and the worth with `corpBare` at 0.06 against the measured risks (V10). Profiled cards are outside the cost column (`unrezzedWorth` subtracts the printed cost itself).
@@ -509,7 +509,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 4 |
-| lines of src/ai | 32046 |
+| lines of src/ai | 32067 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

@@ -98,6 +98,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'cardValues.ts': [['later', "runnerCardValue: a profiled Runner card's payout draws, installed or in the grip (#15, #16)"]],
   'evaluate.ts': [
     ['later', "corpCardWorth: a rezzed Corp payout card's draws (#32)"],
+    // plan.tagUseWorth (Jeff 12-20, Behold!): a tag punisher's cards for the Corp, drawn on its next turn's use
+    ['now', "tagUseWorth: the cards a tag punisher's use gives the Corp (Bigger Picture-style corpCards)"],
   ],
   'handValues.ts': [
     ['now', "playedWorth: an event's or operation's floor, a held card (#17)"],

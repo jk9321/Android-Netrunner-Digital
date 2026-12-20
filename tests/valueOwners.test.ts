@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { getCardDefinition } from '../src/core';
 import '../src/ai/corpAI';
-import { asSide } from '../src/ai/synergy';
+import { asSide, tuning } from '../src/ai/synergy';
 import { corpEffect } from '../src/ai/effectValues';
 import { EFFECT_CODES } from '../src/ai/cards';
 import { corpKeepValue, isEconAsset } from '../src/ai/cardValues';
@@ -77,6 +77,18 @@ describe('valuation V-A known answers', () => {
     for (const t of Object.keys(P3_GAPS)) expect(titles, t).toContain(t);
   });
 
+  // The audit measured these gaps under the flat tag read: plan.tagUseWorth (Jeff 12-20, Behold!) prices a tag by the
+  // deck's own punishers, and newGame(3)'s Corp holds none, so Nihilo Agent's tag (both keeps on the 0.3 floor) and Moon
+  // Pool's gap move with it. Read here with the switch off; tests/tagUseWorth.test.ts pins the priced read.
+  const flatTags = <T,>(f: () => T): T => {
+    const was = tuning.plan.tagUseWorth;
+    tuning.plan.tagUseWorth = false;
+    try {
+      return f();
+    } finally {
+      tuning.plan.tagUseWorth = was;
+    }
+  };
   for (const score of [0, 4]) {
     it(`reproduces the P3 cost gaps at score ${score} (5 cards, 0.00 for the other 43)`, () => {
       const s = structuredClone(newGame(3));
@@ -84,8 +96,8 @@ describe('valuation V-A known answers', () => {
       const got: Record<string, number> = {};
       for (const code of corpCodes) {
         const def = getCardDefinition(code);
-        const unrezzed = asSide('corp', () => corpKeepValue(code, s));
-        const rezzed = asSide('corp', () => corpEffect(s, code, true)?.keep ?? NaN);
+        const unrezzed = flatTags(() => asSide('corp', () => corpKeepValue(code, s)));
+        const rezzed = flatTags(() => asSide('corp', () => corpEffect(s, code, true)?.keep ?? NaN));
         got[def.title] = Math.round((unrezzed - rezzed + (def.cost ?? 0)) * 100) / 100;
       }
       const want = Object.fromEntries(Object.keys(got).map(t => [t, P3_GAPS[t] ?? 0]));
