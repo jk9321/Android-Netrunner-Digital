@@ -14,10 +14,10 @@ import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
-import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
-import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
+import { clickPrice, hqAgendaInstallWorth } from './handValues';
+import { agendaWorth, breakerTypesNow, hiddenCardOdds, tagsWorth } from './evaluate';
+import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, remoteAgendaOdds, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, poolAgendas, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
@@ -1295,6 +1295,63 @@ export function placedCounterWorth(state: GameState, card: CardInstance, count =
   let total = 0;
   for (let k = 0; k < count; k++) total += placedOneWorth(state, k ? { ...card, advancementCounters: card.advancementCounters + k } : card);
   return total;
+}
+
+/**
+ * `n` advancement counters placed by an effect, at their best place as `viewer` sees it: on an installed root card (the
+ * placed-counter owner, placedCounterWorth; a card hidden from the Runner by its odds of being an agenda, corpBoardValue's
+ * facedown step), or on an agenda from HQ installed this turn (handValues.ts hqAgendaInstallWorth with the counters less
+ * without them: the install is the hand's either way): the Corp's view by the agendas in HQ, the Runner's by the chance HQ holds one
+ * (hiddenPool.ts hqKnown, zoneAgendaOdds). The Runner prices an unseen agenda's step over its pool's agendas, each at its own
+ * advancement cost and points (runnerAgendaMix), not at their mean: the step is not linear in the cost. Installed ice is not read (a stated approximation: no tag use's
+ * counters go there today). Each counter is not capped at the advance it saves (turnStartPlacerWorth's cap): those arrive
+ * one a turn on a card the Corp would advance anyway, while counters placed at once are tempo, the agenda scored turns
+ * sooner (agendaWorth's turns and steal exposure). The one price of counters an effect places (a card's placesCounters fact).
+ */
+export function countersPlacedWorth(state: GameState, n: number, viewer: SideCode): number {
+  let best = 0;
+  const overMix = (step: (cost: number, points: number) => number) => runnerAgendaMix(state).reduce((sum, a) => sum + a.share * step(a.cost, a.points), 0);
+  for (const server of Object.values(state.corp.servers))
+    for (const card of server.root) {
+      if (viewer === 'runner' && hiddenFromRunner(card)) {
+        const c = card.advancementCounters;
+        const step = overMix((cost, points) => agendaWorth(state, c + n, cost, points, server.id) - agendaWorth(state, c, cost, points, server.id));
+        best = Math.max(best, remoteAgendaOdds(state, server, card) * step);
+      } else best = Math.max(best, placedCounterWorth(state, card, n));
+    }
+  const fromHq = (requirement: number, points: number) => hqAgendaInstallWorth(state, requirement, points, n) - hqAgendaInstallWorth(state, requirement, points);
+  if (viewer === 'corp') {
+    for (const card of state.corp.hq) if (cardDef(card).type_code === 'agenda') best = Math.max(best, fromHq(advancementRequirement(state, card), cardDef(card).agenda_points ?? 1));
+  } else if (state.corp.hq.length > 0) {
+    const k = hqKnown(state);
+    const holds = k.agendas > 0 ? 1 : 1 - (1 - zoneAgendaOdds(state).hq) ** k.unseen;
+    if (holds > 0) best = Math.max(best, holds * overMix(fromHq));
+  }
+  return best;
+}
+
+/**
+ * The agendas of the Runner's hidden-card pool (hiddenPool.ts poolAgendas), by distinct advancement cost and points, each
+ * with its share of them; with none left, the pool's mean agenda (evaluate.ts hiddenCardOdds) at share 1. Kept per board.
+ */
+function runnerAgendaMix(state: GameState): { cost: number; points: number; share: number }[] {
+  return memo(state, 'runnerAgendaMix', () => {
+    const codes = poolAgendas(onePool(state, 'runner'));
+    if (codes.length === 0) {
+      const odds = hiddenCardOdds(state);
+      return [{ cost: odds.agendaCost, points: odds.agendaPoints, share: 1 }];
+    }
+    const groups = new Map<string, { cost: number; points: number; share: number }>();
+    for (const code of codes) {
+      const def = getCardDefinition(code);
+      const cost = def.advancement_cost ?? 3;
+      const points = def.agenda_points ?? 2;
+      const g = groups.get(`${cost}:${points}`) ?? { cost, points, share: 0 };
+      g.share += 1 / codes.length;
+      groups.set(`${cost}:${points}`, g);
+    }
+    return [...groups.values()];
+  });
 }
 
 /** placedCounterWorth's one counter on a card that is not an agenda. */
