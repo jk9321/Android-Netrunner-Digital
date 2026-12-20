@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, getCardDefinition } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { advancedShares, bareLiveThreat, remoteAgendaOdds } from '../src/ai/runs';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { knownIncome } from '../src/ai/nextTurnMoney';
@@ -84,9 +84,10 @@ describe('the bare-remote share is the belief (R1)', () => {
   });
 });
 
-// R-325 fix A: ice in front adds nothing to an unadvanced root card's agenda share (measured: ideas/odds-recount/report.md
-// section 1), so a card behind 1 or 2 ice prices at the pool's share, whatever the Corp's credits
-describe('an unadvanced card behind ice prices at the pool share (no ice bump)', () => {
+// No per-ice bump: behind 1 ice an unadvanced root card prices at the pool's share, behind 2 or more at the pool's share
+// times one measured factor (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE; capped at 1), whatever the
+// Corp's credits
+describe('an unadvanced card behind ice prices at the pool share, times the iced-remote factor behind 2 or more', () => {
   for (const ice of [1, 2])
     for (const credits of [0, 5])
       it(`${ice} ice, Corp at ${credits}`, () => {
@@ -95,6 +96,7 @@ describe('an unadvanced card behind ice prices at the pool share (no ice bump)',
         s.corp.credits = credits;
         expect(s.corp.servers['remote-1'].ice).toHaveLength(ice);
         const p = onePool(s, 'runner');
-        expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBe(rootAgendaOdds(s, p, firstRoot(s)));
+        const pool = rootAgendaOdds(s, p, firstRoot(s));
+        expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], firstRoot(s))).toBe(ice >= ICED_REMOTE_MIN_ICE ? Math.min(1, pool * ICED_REMOTE_AGENDA_FACTOR) : pool);
       });
 });
