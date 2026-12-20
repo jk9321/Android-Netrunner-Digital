@@ -73,7 +73,7 @@ function icedInstalls(state: GameState): number {
 function usableSources(state: GameState): CardInstance[] {
   const corp = state.corp;
   const usable = (zone: 'HQ' | 'Archives') => (card: CardInstance) =>
-    (zone === 'HQ' && cardDef(card).type_code === 'operation') || new RegExp(`from ${zone}`, 'i').test(cardDef(card).stripped_text ?? '');
+    (zone === 'HQ' && cardDef(card).type_code === 'operation') || !!CARDS[card.cardCode]?.usableFrom?.includes(zone);
   const installed = Object.values(corp.servers).flatMap(s => s.root);
   return [...corp.hq.filter(usable('HQ')), ...installed.filter(c => cardDef(c).type_code !== 'ice'), ...[...corp.archives.faceUp, ...corp.archives.faceDown].filter(usable('Archives'))];
 }
