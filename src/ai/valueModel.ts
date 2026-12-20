@@ -736,12 +736,6 @@ function freezeDeep(root: object): void {
   }
 }
 
-/** A loop met outside guardLoop's stack (a pricer's own re-entry mark): counted in valueLoops, a test failure, else `flat`. */
-export function valueLoop<T>(chain: string, flat: () => T): T {
-  valueLoops.set(chain, (valueLoops.get(chain) ?? 0) + 1);
-  if (loopsFail()) throw new Error(`Value loop: ${chain}`);
-  return flat();
-}
 /** `key` names the lookup; the same lookup on another position (a rig with a card taken out) is not a loop. */
 export function guardLoop<T>(state: GameState | undefined, key: string, flat: () => T, work: () => T): T {
   if (!state) return work();

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { coreSlotWorth, coreStep, withCoreDamage } from '../src/ai/effectValues';
+import { coreSlotWorth, coreStep } from '../src/ai/effectValues';
 import { sideStrength } from '../src/ai/evaluate';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { runOutcome } from '../src/ai/runner/read';
@@ -32,6 +32,8 @@ const endAt = (s: GameState, grip: number): GameState => {
   e.runner.grip = e.runner.grip.slice(0, grip);
   return e;
 };
+/** `s` with `k` more core damage: the hand size the AI reads moves with it, as the engine syncs it (cardEffects.ts syncDerivedStats). */
+const withCoreDamage = (s: GameState, k: number): GameState => ({ ...s, runner: { ...s.runner, coreDamage: s.runner.coreDamage + k, handSizeLimit: s.runner.handSizeLimit - k } });
 const runnerSide = (s: GameState, k: number) => sideStrength(s, 'runner', 'runner') - sideStrength(withCoreDamage(s, k), 'runner', 'runner');
 
 describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 move 203)', () => {
@@ -57,12 +59,11 @@ describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 
     }));
   }, 60_000);
 
-  it('the boards the AI builds keep the hand size it reads in step with the engine\'s', () => {
+  it('the hand size the AI reads is the engine\'s on every board it reads: engine boards, and the run leaf it builds', () => {
+    // The engine syncs runner.handSizeLimit from maxHandSize after every action (cardEffects.ts syncDerivedStats)
     const s = boardAt(203);
-    for (const k of [1, 2]) {
-      const b = withCoreDamage(s, k);
-      expect(b.runner.handSizeLimit).toBe(maxHandSize(b, 'runner'));
-    }
+    expect(s.runner.handSizeLimit).toBe(maxHandSize(s, 'runner'));
+    // runner/read.ts runOutcome raises the core damage and lowers the hand size together
     const out = runOutcome(structuredClone(s), 'remote-6');
     expect(out!.after.runner.handSizeLimit).toBe(maxHandSize(out!.after, 'runner'));
   }, 60_000);
