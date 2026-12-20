@@ -145,7 +145,7 @@ export function memo<T>(state: GameState, key: string, work: () => T): T {
     memos.set(freezeAsked(state), entry);
   }
   const name = key;
-  key = frameKeys().pricing + ':' + key; // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)
+  key = frameKeys().pricing + ':' + (pricingFrame().rootSide ?? '') + ':' + key; // COUNT BRANCH: rootSide in the key (R-399 split) // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)
   if (entry.values.has(key)) {
     const cached = entry.values.get(key) as T;
     if (memoAudit.on) auditHit(entry, key, name, cached, work);

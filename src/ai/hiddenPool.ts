@@ -3,6 +3,11 @@ import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceab
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
+import { pricing } from './pricing';
+
+/** COUNT BRANCH ONLY (never merges): which decisions read the iced-remote factor. play = the Runner's own decisions; model = the Corp's. */
+const R399_SPLIT: 'play' | 'model' = 'play';
+const splitOn = (): boolean => pricing().rootSide === (R399_SPLIT === 'play' ? 'runner' : 'corp');
 
 /**
  * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
@@ -386,7 +391,7 @@ export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInst
   if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
   // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)
   const ice = findInstalledCorpCard(state, card.instanceId)?.server.ice.length ?? 0;
-  return ice >= ICED_REMOTE_MIN_ICE ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
+  return ice >= ICED_REMOTE_MIN_ICE && splitOn() ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
 }
 
 /** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */
