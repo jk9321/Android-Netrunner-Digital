@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, actingSide, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { answerPrompt, shufflesArchivesIntoRD } from '../src/ai/prompts';
 import { giveCard, installCorpForTest, newGame, rezForTest, scoreForTest, useAbility, answer } from './helpers';
 
@@ -128,7 +128,7 @@ describe('shuffling Archives cards into R&D', () => {
     s.phase = 'runner_turn';
     s.runner.clicks = 4;
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server });
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     for (let i = 0; i < 40 && (s.activeRun || s.pendingPrompts.length > 0); i++) {
       const side = actingSide(s)!;
       const legal = getLegalActions(s, side);

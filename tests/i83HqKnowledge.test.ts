@@ -6,7 +6,7 @@ import { updateRdKnowledge } from '../src/core/engine/rdKnowledge';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { hqAgendaOdds, serverValue } from '../src/ai/runs';
 import { planWith, tuning } from '../src/ai/synergy';
 import { withDiagnostics } from '../src/ai/diagnostics';
@@ -209,7 +209,7 @@ describe('I83 the per-code readers (Corp coordinator pin 1: certainHandCards on 
 describe('I83 Peer Review hides what the Runner is not sure of (Corp review C1, R-C1 review R1)', () => {
   const peerReview = '35055';
   const offworld = '30067';
-  const hidePick = (s: GameState) => (createAgent('corp', 'normal').chooseAction(s) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice;
+  const hidePick = (s: GameState) => (new HeuristicCorpAI().chooseAction(s) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice;
 
   it('batch 2661 T12: Offworld Office seen before two remote installs is not known, so it stays hidden', () => {
     // tests/fixtures/i83/batch-2661-t12-peer-review.json: beta 9be4230's game to the Peer Review prompt (178 moves,

@@ -149,7 +149,7 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
         seen.runner.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
         return runnerRank.apply(this, a);
       };
-      const game = new GameRunner(dealState(1001), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      const game = new GameRunner(dealState(1001), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
       for (let i = 0; i < 40 && game.step(); i++) expect(pricing().depth, `after step ${i}`).toBe(0);
       // The Corp's ranking (and the Corp's planner rollouts) on the Corp's plan; the Runner's, and the Corp's model of
       // the Runner in its reply, on the Runner's

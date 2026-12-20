@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, type GameState, type Prompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { actingSide } from '../src/core/engine/priority';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { damageWorth } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/pricing';
@@ -185,7 +185,7 @@ describe("R-183: Angelique Garza Correa's worth is her later threat, at the Runn
         let s = angelique(1, 6, false);
         s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
         s = until(s, x => !!x.activeRun && x.activeRun.phase === 'approach_server' && actingSide(x) === 'corp');
-        return createAgent('corp', 'normal').chooseAction(structuredClone(s));
+        return new HeuristicCorpAI().chooseAction(structuredClone(s));
       } finally {
         CARDS[ANGELIQUE].corp = orig;
       }

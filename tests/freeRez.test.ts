@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { answerPrompt, freeRezSaving, simulate } from '../src/ai/prompts';
 import { iceWorth } from '../src/ai/iceValues';
@@ -118,7 +117,7 @@ describe('F148: the free rez is taken whatever the Corp can pay (issue #81)', ()
     const { state, pharos } = issue81(credits);
     const prompt = activePrompt(state);
     expect(prompt?.kind === 'effect_cards' ? prompt.source.cardCode : undefined).toBe(SEND_A_MESSAGE);
-    const action = createAgent('corp', 'normal').chooseAction(state);
+    const action = new HeuristicCorpAI().chooseAction(state);
     expect(named(action)).toEqual([pharos]);
     const after = executeAction(state, action);
     expect(after.corp.servers.hq.ice.find(c => c.instanceId === pharos)?.isRezzed).toBe(true);

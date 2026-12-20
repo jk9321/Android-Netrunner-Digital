@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { countedRez, matchPoint, matchPointRez } from '../src/ai/corp/rez';
 import { agendasUnseen, rdAgendaOdds, reachablePoints } from '../src/ai/corp/pools';
 import { asSide } from '../src/ai/pricing';
@@ -37,7 +37,7 @@ describe('rez at match point (game #51)', () => {
     expect(reachablePoints(s)).toBeGreaterThanOrEqual(2);
     expect(matchPoint(s, ice)).toBe(true);
     expect(countedRez(s, ice)).toBe('rez');
-    const rez = createAgent('corp', 'normal').chooseRez!(s, [ice]);
+    const rez = new HeuristicCorpAI().chooseRez!(s, [ice]);
     expect(rez).toMatchObject({ type: 'REZ_CARD', cardInstanceId: ice.instanceId });
     const after = executeAction(s, rez!);
     expect(after.corp.servers.rd.ice[1].isRezzed).toBe(true);
@@ -53,7 +53,7 @@ describe('rez at match point (game #51)', () => {
     expect(s.corp.credits).toBe(4);
     expect(matchPoint(s, ice)).toBe(false);
     expect(countedRez(s, ice)).toBe('pass');
-    expect(createAgent('corp', 'normal').chooseRez!(s, [ice])).toBeNull();
+    expect(new HeuristicCorpAI().chooseRez!(s, [ice])).toBeNull();
     // With 5 credits Paywall leaves the 4 for N-Pot: no match-point opinion, the other rules decide
     const rich = { ...s, corp: { ...s.corp, credits: 5 } };
     expect(matchPointRez(rich, ice)).toBeNull();

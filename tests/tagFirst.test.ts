@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 
 /**
@@ -19,7 +19,7 @@ import { createAgent } from '../src/ai';
  */
 function play(): GameState {
   let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/tag-first-side-hustle.json', import.meta.url), 'utf8'));
-  const corp = createAgent('corp', 'normal');
+  const corp = new HeuristicCorpAI();
   for (let i = 0; i < 15 && s.activePlayer === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }

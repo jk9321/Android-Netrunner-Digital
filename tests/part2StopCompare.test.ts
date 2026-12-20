@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai'; // corpAI.ts fills the Corp ports decideRez's simulations read
+import { HeuristicCorpAI } from '../src/ai'; // corpAI.ts fills the Corp ports decideRez's simulations read
 import { rezCandidates } from '../src/ai/playout';
 import { letInValue, stopReadings } from '../src/ai/corp/rez';
 import { runLine } from '../src/ai/runner/runLine';
@@ -103,7 +103,7 @@ function hqBoard(hq: string[], o: { clicks?: number; rr?: number; leo?: boolean;
 }
 const codeOf = (s: GameState, a: GameAction | null) => (a?.type === 'USE_ABILITY' ? findCardAnywhere(s, a.cardInstanceId)?.cardCode ?? null : a?.type ?? null);
 /** The Corp's answer at the window (chooseRez with the window's rez candidates). */
-const stop = (s: GameState) => codeOf(s, createAgent('corp', 'normal').chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')));
+const stop = (s: GameState) => codeOf(s, new HeuristicCorpAI().chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')));
 const readings = (s: GameState) => Object.fromEntries(corpFrame(s, () => stopReadings(s)).map(r => [codeOf(s, r.action), r]));
 const REPORT_HQ = [C.OFFWORLD, C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];
 

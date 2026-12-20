@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { allInstalledCards } from '../src/core/engine/cardEffects';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { purgeLive } from '../src/ai/corp/candidates';
@@ -42,14 +42,14 @@ function decide(s: GameState) {
     d.onOrder = (_s, ranked) => {
       if (!order.length) order = [...ranked];
     };
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
     return { pick, cands, order, passIn: d.planner.passIn, passPicked: d.planner.passPicked };
   });
 }
 
 /** The Corp's whole turn from `s` (both sides the Normal AI): each click it spent, whether it purged, and whether it installed an agenda. */
 function corpTurn(s: GameState): { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] {
-  const g = new GameRunner(structuredClone(s), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
   const played: { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] = [];
   for (let i = 0; i < 80 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && !g.state.winner; i++) {
     const before = g.state;

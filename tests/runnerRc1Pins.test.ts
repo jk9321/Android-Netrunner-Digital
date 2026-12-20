@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
@@ -43,7 +43,7 @@ interface TurnLog {
  */
 function playTurn(state: GameState, runner: Observer = createAgent('runner', 'normal') as Observer, see?: (a: GameAction, before: GameState) => void): TurnLog {
   const turn = state.turnNumber;
-  const g = new GameRunner(structuredClone(state), { runner, corp: createAgent('corp', 'normal') });
+  const g = new GameRunner(structuredClone(state), { runner, corp: new HeuristicCorpAI() });
   let runs = g.state.runsThisTurn;
   for (let k = 0; k < 3000 && g.state.turnNumber === turn && !g.state.winner; k++) {
     runner.observe?.(g.state);
@@ -302,7 +302,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
     const { state, runner } = replayTo('runner-issues/issue-64.json', (s, m) => s.turnNumber === 4 && s.activePlayer === 'runner' && m.type === 'INITIATE_RUN');
     edit(state);
     runner.observe?.(state);
-    const g = new GameRunner(executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' }), { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+    const g = new GameRunner(executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' }), { runner: createAgent('runner', 'normal'), corp: new HeuristicCorpAI() });
     for (let k = 0; k < 60 && g.state.activeRun; k++) {
       const p = activePrompt(g.state);
       if (p && 'source' in p && p.source.cardCode === '35054') return { at: g.state, runner };
@@ -629,7 +629,7 @@ describe('R-73, Ballista\'s "Trash 1 installed program or end the run" is the Co
   it('deal 1601 T6 guard: at Ballista\'s prompt with Offworld Office in the root, the Corp ends the run', () => {
     const s = fixture('run-answers/deal-1601-t6-30062');
     expect(s.corp.servers['remote-1'].root.map(c => cardDef(c).title)).toContain('Offworld Office');
-    const a = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    const a = new HeuristicCorpAI().chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('end');
   });
 });

@@ -15,7 +15,7 @@ import { createCardInstance } from '../src/core/engine/gameState';
 import { bestBreakPlan, icePrice } from '../src/ai/runs';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { compositeTable, ENTRIES, K, makeTable, PLAY_TABLES, ROUND_0_TABLE, tableValues, vectorOf, type ParamId, type Table } from '../src/ai/params';
 import ROUND_0 from '../src/ai/params/round-0.json';
@@ -270,7 +270,7 @@ describe('a training game makes no root frame of its own and reads no table outs
   it('120 steps of a self-play game in training mode, four tables', () => {
     setTables({ active: { corp: scaled(1.3), runner: scaled(0.8) }, published: { corp: scaled(1.2), runner: scaled(0.9) } });
     const [c, r] = [ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!];
-    const game = new GameRunner(createInitialGameState(deckGameSetup(1001, c, r)), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const game = new GameRunner(createInitialGameState(deckGameSetup(1001, c, r)), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const before = { ...rootFrames };
     for (let i = 0; i < 120 && game.step(); i++);
     expect(rootFrames.other - before.other, 'harness root frames in training').toBe(0);

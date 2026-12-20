@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, getLegalActions } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { corpBoardValue } from '../src/ai/evaluate';
 import { iceWorth } from '../src/ai/iceValues';
@@ -35,7 +35,7 @@ const fixture = (name: string): GameState => JSON.parse(readFileSync(`tests/fixt
 /** The Normal Corp's move on a copy of the board. */
 const corpMove = (s: GameState): GameAction => {
   clearCaches();
-  return createAgent('corp', 'normal').chooseAction(structuredClone(s));
+  return new HeuristicCorpAI().chooseAction(structuredClone(s));
 };
 const pick = (a: GameAction): string | string[] => (a.type !== 'RESOLVE_PROMPT' ? a.type : a.choice.kind === 'effect_choice' ? a.choice.optionId : a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : '?');
 const title = (s: GameState, id: string) => [...s.runner.rig.programs, ...s.corp.hq].find(c => c.instanceId === id)?.cardCode;
@@ -830,7 +830,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
   /** Plays the run (both Normal agents, as the batches) to the Corp's Ballista prompt. */
   const toBallista = (s0: GameState): GameState => {
     clearCaches();
-    const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 200 && g.state.activeRun && !isBallista(g.state); i++) if (!g.step()) break;
     expect(isBallista(g.state)).toBe(true);
     return g.state;
@@ -838,7 +838,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
   /** Plays on from `s` with both Normal agents until the run ends: the points the Runner gained. */
   const stolenInRun = (s: GameState): number => {
     clearCaches();
-    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 300 && g.state.activeRun && !g.state.winner; i++) if (!g.step()) break;
     return g.state.runner.score - s.runner.score;
   };
@@ -928,7 +928,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
       s.activeRun = { ...s.activeRun!, server: 'remote-1', icePosition: 1 };
     });
     clearCaches();
-    const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const atGrip = (x: GameState) => {
       const p = activePrompt(x);
       return !!p && p.side === 'corp' && 'source' in p && p.source.cardCode === '36051' && p.source.step === 'grip';

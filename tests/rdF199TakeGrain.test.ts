@@ -24,7 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, type GameState } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asSide, withParams } from '../src/ai/pricing';
 import { ROUND_0_TABLE } from '../src/ai/params';
@@ -137,7 +137,7 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     });
     const turn = () => {
       const d0 = walkTakes.dropped;
-      const g = new GameRunner(structuredClone(s), { runner: createAgent('runner', 'normal'), corp: createAgent('corp', 'normal') });
+      const g = new GameRunner(structuredClone(s), { runner: createAgent('runner', 'normal'), corp: new HeuristicCorpAI() });
       const log: string[] = [];
       for (let k = 0; k < 3000 && g.state.turnNumber === s.turnNumber && !g.state.winner; k++) {
         const before = g.state;

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createInitialGameState, executeAction, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { corpCandidates, purgeLive, purgeTriggered } from '../src/ai/corp/candidates';
 import { inDecision } from '../src/ai/handValues';
@@ -58,7 +58,7 @@ function decide(s: GameState) {
     d.onCandidates = (side, _v, actions) => {
       if (side === 'corp' && !cands.length) cands = [...actions];
     };
-    return { pick: createAgent('corp', 'normal').chooseAction(structuredClone(s)), cands };
+    return { pick: new HeuristicCorpAI().chooseAction(structuredClone(s)), cands };
   });
 }
 
