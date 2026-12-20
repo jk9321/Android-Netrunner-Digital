@@ -1278,9 +1278,13 @@ function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
   const d = f.does.find(e => e.kind === 'damage');
   return !d ? 0 : d.n === 'runnerTags' ? tags : d.n;
 }
-/** The tags a subroutine gives, printed numbers only (kept: Vicsek's X gives 0 here, tracker R-134); its "unless" not read. */
-const subroutineTags = (f: SubFacts): number => {
+/**
+ * The tags a subroutine gives, printed numbers only (kept: Vicsek's X gives 0 here); "unless the Runner pays M" read as
+ * subroutineDamage reads it (none where the Runner's `credits` cover M), any other "unless" not read.
+ */
+const subroutineTags = (f: SubFacts, credits: number): number => {
   const t = f.does.find(e => e.kind === 'tags');
+  if (f.unless?.credits !== undefined && credits >= f.unless.credits) return 0;
   return t && t.n !== 'runnerTags' ? t.n : 0;
 };
 
@@ -1293,29 +1297,34 @@ const subroutineTags = (f: SubFacts): number => {
  * `flatline`: the first subroutine at which the damage the Runner cannot refuse is more than
  * the grip, the Runner flatlined (rules 1.7.2b, 10.4.4). Not `lethal` where the damage is the Runner's choice: "end the
  * run unless the Runner suffers N net damage" (Semak-samun) or "N net damage unless the Runner jacks out" (Lionsmane)
- * more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline. Known gap (none in the pool
+ * more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline.
+ * `tagEnd`: the first "end the run if the Runner is tagged" whose condition the tags given earlier in the encounter meet
+ * (Lamplighter: the tag the Runner can't pay off, then the end), so the tank is no way past. Known gap (none in the pool
  * today): a damage subroutine printed after an end-the-run one that will fire still counts, as the walk here does not
  * stop at an end-the-run subroutine.
  */
-export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; lethal?: number; flatline?: number } {
+export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; lethal?: number; flatline?: number; tagEnd?: number } {
   const grip = state.runner.grip.length;
   let tags = state.runner.tags;
   let damage = 0;
   let lethal: number | undefined;
   let forced = 0;
   let flatline: number | undefined;
+  let tagEnd: number | undefined;
   let ended = false;
   for (const p of [...subs].sort((a, b) => a.i - b.i)) {
     const f = subroutineFacts(p.label);
     const d = subroutineDamage(f, tags, state.runner.credits);
     damage += d;
-    tags += subroutineTags(f);
+    // An "end the run if tagged" on the tags given earlier in this encounter (its price row reads only the tags now)
+    if (tagEnd === undefined && endRunIf(f, 'runnerTagsAtLeast') && tags >= (first(f, 'endRun').if as { n: number }).n) tagEnd = p.i;
+    tags += subroutineTags(f, state.runner.credits);
     if (lethal === undefined && damage > grip) lethal = p.i;
     if (ended || flatline !== undefined) continue;
     if ((f.unless?.netDamage !== undefined || f.unless?.jackOut) && forced + d > grip) ended = true;
     else if ((forced += d) > grip) flatline = p.i;
   }
-  return { damage, lethal, flatline };
+  return { damage, lethal, flatline, tagEnd };
 }
 
 /** The ice's subroutines with what letting each resolve costs (subroutineCost), dearest first: the order hosted counters break them in. */
@@ -1341,9 +1350,9 @@ function encounterSubs(state: GameState, ice: CardInstance): { kept: { cost: num
  * BLOCKED where one ends the run or the damage flatlines.
  */
 function tankOf(state: GameState, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const { damage, lethal } = tankDamage(state, kept);
+  const { damage, lethal, tagEnd } = tankDamage(state, kept);
   const tankValue = kept.reduce((sum, p) => sum + p.cost, 0) + funhouse;
-  return tankValue === BLOCK || lethal !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+  return tankValue === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
 }
 
 /**
@@ -1393,8 +1402,8 @@ function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number;
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);
   const value = rest.reduce((n, p) => n + p.cost, 0);
-  const { damage, lethal } = tankDamage(state, rest);
-  return value === BLOCK || lethal !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
+  const { damage, lethal, tagEnd } = tankDamage(state, rest);
+  return value === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
 }
 
 /**
