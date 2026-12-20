@@ -10,7 +10,7 @@ import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
-import { centralAccess } from './threatModel';
+import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
@@ -366,7 +366,7 @@ function installedBoard(state: GameState, server: ServerState): GameState {
  * turn's earning but the run's click, nextTurnMoney.ts runnerMoney; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export function stealOdds(state: GameState, serverId: string, run = P(K.stealRun), income?: number): number {
+export function stealOdds(state: GameState, serverId: string, run = runRate(serverId), income?: number): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
@@ -496,7 +496,7 @@ function deckAgendas(state: GameState): { points: number } {
  * Worth to the Runner of one more random access in `zone`, as `viewer` sees it: the agenda odds
  * with the cards the Runner surely knows there added back, as serverWorth prices them: HQ through hqAgendaOdds' sure cards,
  * R&D through its marks place by place as rdWorth reads them (rdAgendaOddsKnown; rules 10.2.2b, 1.12.3), 'any' (a card of HQ or R&D, or a central
- * not yet chosen) on the pool's odds alone. The Corp's view of HQ and of R&D is its own knowledge (threatModel.ts
+ * not yet chosen) on the pool's odds alone. The Corp's view of HQ and of R&D is its own knowledge (accessRisk.ts
  * centralAccess: HQ as it holds it, R&D's agendas over its cards); its 'any' reads its R&D pool's odds.
  */
 export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer: SideCode = 'runner'): number {

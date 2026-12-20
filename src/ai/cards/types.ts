@@ -340,6 +340,18 @@ export interface CardAI {
    * `serverId`: the server run, where the caller knows it (Pinhole Threading reads the other servers' roots).
    */
   run?: (state?: GameState, serverId?: string) => RunOptions;
+  /**
+   * A run event whose play asks its own questions before the server (Window of Opportunity: its free install, then "choose
+   * a server"): the ranking answers those first, a few steps, and prices the run on the board after them, with the play's
+   * clicks (runnerAI.ts scoreMain).
+   */
+  runAfterOwnPrompts?: true;
+  /**
+   * A Runner card that hosts cards up to `hosts` (Read-Write Share: 4) and whose ability trashes it to shuffle them back.
+   * Full, it can host no more and only takes up memory, so the Runner uses that ability (runnerAI.ts readWriteFullShuffle,
+   * plan.runnerDebts.fullShareShuffle).
+   */
+  shuffleWhenFull?: { hosts: number };
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
   /** One counter on it worked out from what it turns into. */

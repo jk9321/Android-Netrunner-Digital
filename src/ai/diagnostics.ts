@@ -40,7 +40,7 @@ export interface Diagnostics {
    * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
-  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; supportSlot: number; supportSlotWins: number; moneySlot: number; moneySlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
+  planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; supportSlot: number; supportSlotWins: number; moneySlot: number; moneySlotWins: number; purgeSlot: number; purgeSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */
   replying: boolean;
   /** Hooks, called with what the site saw. */
@@ -82,7 +82,7 @@ export const newDiagnostics = (): Diagnostics => ({
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0, hqAgendaTurns: 0, hqAgendaRuns: 0 },
   oracle: { turns: 0, hits: 0, ms: 0 },
-  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, supportSlot: 0, supportSlotWins: 0, moneySlot: 0, moneySlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
+  planner: { decisions: 0, agendaSlot: 0, agendaSlotWins: 0, supportSlot: 0, supportSlotWins: 0, moneySlot: 0, moneySlotWins: 0, purgeSlot: 0, purgeSlotWins: 0, supportEnabled: 0, supportEnabledTaken: 0, supportOutOfPick: 0, passIn: 0, passPicked: 0, capped: 0, runnerCapped: 0 },
   replying: false,
 });
 

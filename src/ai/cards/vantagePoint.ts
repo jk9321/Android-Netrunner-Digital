@@ -14,6 +14,8 @@ import { K } from '../params';
 
 /** Virtual Intelligence, P.I.: "Once per turn → [click], 1[credit]: Draw 1 card and remove 1 tag." */
 const VIC = '36009';
+/** Read-Write Share's limit of hosted cards. */
+const READ_WRITE_HOSTS = 4;
 
 /**
  * What the AI knows about each Vantage Point card's worth, one entry per card
@@ -222,8 +224,10 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
-    // A card parked for a fresh draw each turn, one a host left of its limit of 4 (hosted: addRigCard)
-    runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, 4 - (card?.hostedCards?.length ?? 0)),
+    // A card parked for a fresh draw each turn, one a host left of its limit (hosted: addRigCard)
+    runner: (state, _code, card) => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner', 0, READ_WRITE_HOSTS - (card?.hostedCards?.length ?? 0)),
+    // "Limit 4 hosted cards"; its ability trashes it to shuffle the hosted cards into the stack
+    shuffleWhenFull: { hosts: READ_WRITE_HOSTS },
   },
   // Sipa
   '36023': {
