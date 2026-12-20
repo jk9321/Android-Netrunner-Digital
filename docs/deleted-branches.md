@@ -155,7 +155,8 @@ the same run deleted 5 merged branches. List emptied afterwards. Finished measur
 pair and probe branches from 12-13 to 12-19, plus branches fully inside another branch.
 Kept: everything touched 12-20, the Path B branches (`ai-corp-simple*`), 12-19 builder
 branches, and the parked work now on `KEEP_UNMERGED` (`ai-runner-cardpass`,
-`ai-runner-cardpass-r348`, `ai-teacher-net-gate`, `ai-teacher-net-gate-r0`, `ai-dp16-behaviour`).
+`ai-runner-cardpass-r348`, `ai-teacher-net-gate`, `ai-teacher-net-gate-r0`, `ai-dp16-behaviour`;
+added the same day: `ai-corp-stake-b`, `ai-corp-gate-grade`, parked for Jeff per the Corp coordinator).
 
 **From now on the nightly does this itself:** an unmerged branch whose last commit is 7+ days
 old is tagged `archive/<branch>` (or `archive/<branch>-<sha8>` if that tag is taken) and
