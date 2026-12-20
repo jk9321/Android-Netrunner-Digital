@@ -620,6 +620,44 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
  */
 const alwaysEnds = (f: SubFacts, orEnd: boolean) => !f.when && !f.unless && ((orEnd && f.orEndRun) || f.does.some(e => e.kind === 'endRun' && !e.if));
 
+/**
+ * The break sets an encounter walks, ascending (bit k: open subroutine k broken), of `n` open subroutines whose
+ * always-ending ones (alwaysEnds) are the bits of `ends`. `cut` is the row 3/3b cut the walk applies to each set:
+ * 'none' keeps every set; 'after' leaves out each set that breaks a subroutine after its first unbroken ending one
+ * (row 3b); 'all' leaves out each set that leaves an ending one unbroken (row 3, no retries). Only sets the cut
+ * skips are left out, so the walk meets the same sets in the same order, and an ice that gains many "End the run."
+ * subroutines (Starlit Knight at X tags) has a few sets where all subsets are 2^n. Past 30 subroutines a bitmask
+ * holds none of them: no set.
+ */
+export function breakSets(n: number, ends: number, cut: 'none' | 'after' | 'all'): readonly number[] {
+  if (n > 30) return [];
+  // Most ice has a few subroutines: its lists are kept (read only), not built at each encounter
+  const key = n <= 12 ? `${n}|${ends}|${cut}` : undefined;
+  const kept = key === undefined ? undefined : setLists.get(key);
+  if (kept) return kept;
+  const out = setsOf(n, ends, cut);
+  if (key !== undefined) setLists.set(key, out);
+  return out;
+}
+const setLists = new Map<string, readonly number[]>();
+function setsOf(n: number, ends: number, cut: 'none' | 'after' | 'all'): number[] {
+  const all = (1 << n) - 1;
+  if (cut === 'none') return Array.from({ length: all + 1 }, (_, set) => set);
+  // Every subset of `free` with the bits of `fixed` added
+  const out: number[] = [];
+  const subsets = (free: number, fixed: number) => {
+    for (let sub = free; ; sub = (sub - 1) & free) {
+      out.push(fixed | sub);
+      if (sub === 0) break;
+    }
+  };
+  // No ending subroutine left unbroken: every ending one broken, the others free
+  subsets(all & ~ends, ends);
+  // The first unbroken ending one at f: the ending ones before it broken, the others before it free, none after it
+  if (cut === 'after') for (let f = 0; f < n; f++) if (ends & (1 << f)) subsets(((1 << f) - 1) & ~ends, ((1 << f) - 1) & ends);
+  return out.sort((a, b) => a - b);
+}
+
 // One traversal over a reading (cut table: netrunner-ai/runner-rework/r-c1/w0/cut-table.md in project files). The
 // traversal owns the order of the steps and what each does to the state it carries; the reading owns the value algebra
 // (what a way is worth, how two ways fold) and the cuts safe for it only. Rows whose other branch is not built yet have
@@ -1570,8 +1608,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const draw = (i: number) => this.hqKeyed && this.draws !== 'none' && subs[i].does.some(e => corpDraws(e));
     const open = subs.map((_, i) => i).filter(i => !ice.broken?.[i] && !(this.r.leavesOut && inert(subs[i]) && !draw(i)));
     const kept = this.draws === 'grow' ? open.reduce((m, i, k) => (draw(i) ? m | (1 << k) : m), 0) : 0;
-    // Resolving: the break window is over (6.9.3c), every open subroutine resolves
-    for (let set = 0; set < (ice.resolving ? 1 : 1 << open.length); set++) {
+    // Resolving: the break window is over (6.9.3c), every open subroutine resolves. Otherwise the sets the row 3/3b cut
+    // below can keep (breakSets), the cut still applied to each
+    const firstCut = !(this.board.firstEnd && !ws.endUsed);
+    const ends = firstCut ? open.reduce((m, i, k) => (alwaysEnds(subs[i], this.r.orEndTakesEnd) ? m | (1 << k) : m), 0) : 0;
+    const sets = ice.resolving ? [0] : breakSets(open.length, ends, !firstCut ? 'none' : this.r.cutsEnding && !this.retries ? 'all' : 'after');
+    for (const set of sets) {
       if (set & kept) continue;
       const unbroken = open.filter((_, k) => !(set & (1 << k)));
       // A subroutine left unbroken that always ends the run ends it there: without retries the way fails; with them it is
