@@ -38,6 +38,8 @@
  * R-401 commit 3 (runs.ts payOrTank: the Corp's steal gate, effectValues.ts passOdds and seenWayIn, lets an ice through
  * when the money is short, as runRestWorth does): the Runner's run cards read the servers' new odds, so 5 rows move
  * (30047, 30073, 34043, 35054, 35076); re-recorded the same way.
+ * R-390 S7(b) (runs.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it):
+ * 6 rows move (30038, 34100, 34101, 36028, 36051, 36058); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

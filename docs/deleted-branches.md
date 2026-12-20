@@ -193,6 +193,26 @@ netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
 | ai-corp-f295 | f68557d93029f237912d46c0ab04e4b34a09d82c | 2026-12-19 | Content on beta f68557d9 |
 | ai-corp-f296a | 90c14b40dbdff4a26ee8c51e0900568e6c19c0db | 2026-12-19 | Content on beta 90c14b40 |
 | ai-corp-b0-hqmix | e6ee9d57a7298bb5fadbb4dc6bcefb38c384b35a | 2026-12-19 | Content on beta e6ee9d57 |
+| ai-rd-r399-split-play | ff9b730a15945773d156c925728769d6e81aa5a1 | 2026-12-20 | R-399 play/model split, play arm (count only; result r-d/r399/pressure-result.md) |
+| ai-rd-r399-split-model | e204e8c5ffb65b515451d51fbaf9a157916d6845 | 2026-12-20 | R-399 play/model split, model arm (count only) |
+| ai-rd-loop-cut-ls | 249f96d96aada48d62bb9af0f4a3a5f2b925bbeb | 2026-12-20 | Loop-cut lockstep with loops per deal (scripts only; r-d/r399/loopcut-lockstep.md) |
+| ai-rd-r399-std | 392cd1681e11da147554033cd571aa12cdd4ef86 | 2026-12-20 | R-399 Standard-pool pair base (beta + scripts/r399/std-pair.ts, std-deals.json) |
+| ai-rd-r399-std-arm | 83d2ce8595fe8f512c671afba650e7a06f7ca933 | 2026-12-20 | R-399 Standard-pool pair arm |
+| ai-rd-r399-pc | 2b941da3b124305b5be25ac5de05ce5f3dbe3a52 | 2026-12-20 | R-399 pressure count base (scripts/r399/pressure.ts) |
+| ai-rd-r399-pc-arm | eebb5f6c8e607a8ee0c0fee1fb0f8a4a84917f17 | 2026-12-20 | R-399 pressure count arm |
+| ai-rd-r391-count | 1bf8c67614fb7123cf581e0365d5df9f8c658f22 | 2026-12-19 | R-391 count (leaf steal delta v walk steal price; count only, result in r-d/r391/) |
+| ai-rd-r394-rate-base | 0f342e15a37642783c5950582e210a6874276bf5 | 2026-12-19 | R-394 run-rate count base (count only; R-394 on beta 9b663c13) |
+| ai-rd-r394-rate-arm | 3c410616ffd9c943c459837e4001e1f781c13ef2 | 2026-12-19 | R-394 run-rate count arm |
+| ai-rd-r401-count | ce59cbe91ff32c7cfb3868721aa19323711c182d | 2026-12-19 | R-401 owner probe (count only; R-401 on beta c32cb38a) |
+| ai-rd-r401-std-base | 6ec794adcedc3cfe1603ef38383e9846f51957c6 | 2026-12-20 | R-401 Standard-pool pair base (beta 9b663c13 + std-pair script) |
+| ai-rd-r401-std-arm | a53012d724e3be0ca3884d15b37e0e6fc27904f0 | 2026-12-20 | R-401 Standard-pool pair arm |
+| ai-rd-r390-count | 0beccaedee1f0205d11fb78cc7a17b8af1f21089 | 2026-12-19 | R-390 count (trashed card proxy v rig owner; count only, S7(b) on beta a3669071) |
+| ai-rd-r392-count | 0a78c7abe3ff8b5d534fcea39fc7e88ac9a4e0ba | 2026-12-18 | R-392 count (count only) |
+| ai-rd-hq-pressure-a | 153b0d90baa76a8bf138e5a91fed7bdf28e305c5 | 2026-12-17 | R-376 candidate A, failed its bars (R-376 closed; r-d/hq-pressure/morning-1217.md) |
+| ai-rd-hq-pressure-d | c581c5c9e5deded9b32a32d8d7e2002c7dd03a05 | 2026-12-17 | R-376 candidate D, failed its bars (R-376 closed) |
+| ai-rd-hq-pressure-r0 | fd13905f3937261e2b1bb0a799a29f98e0799869 | 2026-12-17 | R-376 round-0 table arm (count only, failed bars 1+2) |
+| ai-rd-r0-play | db0731a417d71f747dc32ba25b31a204580b2cb3 | 2026-12-17 | R0 split, play arm (count only; teacher-run/gate-bar3/report.md) |
+| ai-rd-r0-model | 1bdb3c1a835b0f312863911a92572f6c5a5672f2 | 2026-12-17 | R0 split, model arm (count only) |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
@@ -221,3 +241,126 @@ count branches from the last two days.
 | ai-value-net-feas | cb246292b6d62f35c0aa295602b49c7f1eea5b1d | 2026-12-12 | Value-net feasibility arm; step 2 closed |
 | ai-rd-runner-alloc | 040ef95d67b027eb5f4499e9c9aa7cec9845d851 | 2026-12-12 | 4b Runner reply allocation, paused |
 | measure-ceiling-1212 | bf5397f6d7fbb87bb0e437af626ec9de7318d63a | 2026-12-12 | Ceiling lockstep measurement |
+
+## 2026-12-20: sixth one-time list (Jeff: "delete and automate")
+
+Ran 2026-12-20 (run 50670122838, from main a8020574): all 105 archived as `archive/<branch>` and deleted;
+the same run deleted 5 merged branches. List emptied afterwards. Finished measurement, count,
+pair and probe branches from 12-13 to 12-19, plus branches fully inside another branch.
+Kept: everything touched 12-20, the Path B branches (`ai-corp-simple*`), 12-19 builder
+branches, and the parked work now on `KEEP_UNMERGED` (`ai-runner-cardpass`,
+`ai-runner-cardpass-r348`, `ai-teacher-net-gate`, `ai-teacher-net-gate-r0`, `ai-dp16-behaviour`;
+added the same day: `ai-corp-stake-b`, `ai-corp-gate-grade`, parked for Jeff per the Corp coordinator).
+
+**From now on the nightly does this itself:** an unmerged branch whose last commit is 7+ days
+old is tagged `archive/<branch>` (or `archive/<branch>-<sha8>` if that tag is taken) and
+deleted, unless it is on `KEEP_UNMERGED` in `.github/workflows/cleanup-branches.yml`. Those
+deletes are in the nightly run's log, not in this file. To keep a parked branch, add it there.
+
+| Branch | Tip SHA | Last commit | Why it could go |
+|---|---|---|---|
+| ai-tree-stage0 | 3c5b89fc3794719ae40847915ca7966f498e2d3a | 2026-12-13 | fully inside ai-tree-teacher / ai-dp16-behaviour (L-53 stage 0 arms) |
+| ai-odds-recount | e1ad18b507de69c0edd45af6f88a923d40d8e277 | 2026-12-13 | Odds re-count: shard summer |
+| ai-rd-pf2b | b533c8d6af5882d7a865f13b3149921ab76c1c30 | 2026-12-14 | Merge remote-tracking branch 'origin/beta' into ai-rd-pf2b |
+| ai-freeze-count | 52a2eded9e7a68edfe5189a80f7f5cb52a79570d | 2026-12-15 | Count ref: pressure count on the frozen Runner (beta dfb531a4 + count scripts; never merge |
+| ai-rd-r337 | 586c76dd8fee127bbc740923ddb6654f34527ca6 | 2026-12-15 | R-337 closed on numbers 12-17, "parked, never merges" |
+| ai-agenda-chance-count | e4f32359141352f0d6b529f471c3577803af3637 | 2026-12-15 | Count ref: R-333 arm (doc from base; never merges) |
+| ai-r341-count | 4e142fa45c93aace350b0474b1814686618fd015 | 2026-12-15 | R-341 count AFTER v2 (never merges) |
+| ai-r325a-count | f6a81b75a18197d43cbb3b18531202c12c58d7fc | 2026-12-15 | Merge remote-tracking branch 'origin/ai-rd-r325a' into ai-r325a-count |
+| ai-corp-reply-dupes | f2ab9330836ddde40d891408e19c097a7bacba8b | 2026-12-15 | Merge remote-tracking branch 'origin/beta' into ai-corp-reply-dupes |
+| ai-r337-count | 30cf17f6d19f3399f43d2a7f1de2cb6a55d69748 | 2026-12-15 | R-337 (2, WIP): the root belief reads the roots' share of this Corp's unplaced agendas |
+| ai-r333-count | fa2dff471961fe064f01a3e828a1123a0dc7eac3 | 2026-12-15 | Merge commit 'eeb48cfeee5dcafb809042044454e673516904ce' into ai-r333-count |
+| ai-pressure-count | 63f50dcb678733a43b6e8f3af5c30c35d3261306 | 2026-12-15 | Merge remote-tracking branch 'origin/beta' into ai-pressure-count |
+| ai-rd-r338 | 32c58fd8f3cd9ad040b44fa72a15d8a9fed5812d | 2026-12-15 | fully inside ai-rd-r337 |
+| ai-rd-r341 | edbd1ba0de619564c256452eb1df616087126afd | 2026-12-15 | fully inside ai-rd-r337 |
+| ai-runner-cardpass-r2 | 255ef012dfeb6eadebbe5c00f1c4fa4443e294a1 | 2026-12-16 | fully inside ai-runner-cardpass-r348 |
+| ai-runner-cardpass-r365 | dbd73b88ae571ac2aa4adafb2cf7db39796214e3 | 2026-12-16 | fully inside ai-runner-cardpass |
+| ai-runner-cardpass-r361 | ef8d9022aab97a74751cd382c38a51ec7e5da685 | 2026-12-16 | fully inside ai-runner-cardpass |
+| ai-corp-card-gaps-base | 66405dce3a592d781e2bb818a5edb61770dab9e5 | 2026-12-17 | Measurement base for ai-corp-card-gaps: beta f377b99 + points script (deleted after the ru |
+| ai-rd-hq-pressure-a | 153b0d90baa76a8bf138e5a91fed7bdf28e305c5 | 2026-12-17 | R-376 A (R-373 shape): unknown ice prices the damage the Runner takes, not elective damage |
+| ai-rd-r0-model | 1bdb3c1a835b0f312863911a92572f6c5a5672f2 | 2026-12-17 | R0 split, R0-model: the Runner plays shipped, the Corp model of the Runner is round-0 (cou |
+| ai-rd-r0-play | db0731a417d71f747dc32ba25b31a204580b2cb3 | 2026-12-17 | R0 split, R0-play: the Runner plays round-0, the Corp model of the Runner stays shipped (c |
+| ai-rd-r382-count | c8baecc82ddc5ae8d72a1c88ed0bbed31d8269d9 | 2026-12-17 | R-382 count branch (count-only, never merges): look-ahead lines hook + leaf split of early |
+| ai-rd-tempo-a | 31c766250439a5cded48ed0ffc4a647babb78ed6 | 2026-12-17 | R-379 fix A (step 0 arm): the Runner prices its own grip card by card in every decision |
+| ai-rd-r384-count | 6b848e40c467f6fbf944f1b16240e928780b535a | 2026-12-17 | R-384 count script: facedown Archives cards v the Runner's read (count branch, never merge |
+| fix-multi-subtype-breakers | 0cfc7a4efe41282818a30b71498c9d78b64a6008 | 2026-12-17 | same patch already on beta (git cherry) |
+| ai-corp-gameplan-base-cells | d4f522572c1441e769571d00cd7b3e6ba2c969b8 | 2026-12-17 | Measurement base: A0 (beta play) with the Corp gameplan fork/why-hold scripts and the big- |
+| ai-corp-gameplan-probe-k | 6f9b2fdce3df86cf8f81ec14bb57e5dfaeb2ccb3 | 2026-12-17 | PROBE (not for merge): new-remote paidIce key as before the fix, fork measurement |
+| ai-corp-gameplan-probe-l | 79141b8740feedefa717380120263d2cab238082 | 2026-12-17 | PROBE (not for merge): lethal central guard off, fork measurement |
+| ai-corp-gameplan-no-d2 | 730f92fb6557f89a4b767c5262d869592266031f | 2026-12-17 | Revert "Corp gameplan (d) part 2: an iced asset root counts as the scoring remote in Corp  |
+| ai-corp-gameplan-steal-wip | 7086a1a6130a4493003ba21b957f81333dc9b840 | 2026-12-17 | WIP measurement: Corp steal odds read the Runner's own way past (passOdds on runPrices; ca |
+| ai-rd-hq-pressure-count-a | c934cfeecac912068d12d7a75c38f50a8579c4ba | 2026-12-17 | R-376 A (R-373 shape): unknown ice prices the damage the Runner takes, not elective damage |
+| ai-rd-hq-pressure-r0 | fd13905f3937261e2b1bb0a799a29f98e0799869 | 2026-12-17 | R-376 R0 table arm: the Runner plays the round-0 table (count-only branch, never merges) |
+| ai-rd-tempo-a-count | ddf1ace561be96f222cca7be3302d96bd43f5699 | 2026-12-17 | R-379 step 0 count branch (count-only, never merges): tempo/edge/count scripts on fix A |
+| ai-tree-teacher | 1d9dfb0945f8fb1eef29cf5b9506f5091187905d | 2026-12-17 | fully inside ai-dp16-behaviour |
+| ai-teacher-net | b8bd52b1972c931070dc279cce582b9d893a0e02 | 2026-12-17 | fully inside ai-teacher-net-gate |
+| ai-rd-hq-pressure-d | c581c5c9e5deded9b32a32d8d7e2002c7dd03a05 | 2026-12-17 | R-376 D: a central is credited once whenever the rig breaks all its needs, an AI breaker i |
+| ai-rd-r383-count | bf700b69453b62f45fc6ebba75c6038717d4746d | 2026-12-17 | R-383 count: clicks spent on each tracked card's abilities |
+| ai-reactive-count | 678af7e1f78e937cade034b8be8e9c65176c26ba | 2026-12-17 | Reactive-Corp count (count-only, never merges): corp-losses m2 adds locked scoring windows |
+| ai-corp-gameplan-base-beta | 3d31ebc88f25564a074a4ea96ea6173b810a74f1 | 2026-12-17 | Measurement base: cells.ts as on ai-corp-gameplan (never merges) |
+| ai-runner-cardpass-r364 | c57bda90654d419234600897f04fe7a41157bd63 | 2026-12-17 | fully inside ai-runner-cardpass |
+| ai-rd-hq-pressure-count-d | 0887063c2d805b75413fd1d6b90475f7be16fd2e | 2026-12-17 | R-376 D: a central is credited once whenever the rig breaks all its needs, an AI breaker i |
+| ai-rd-hq-pressure-count | 6c4103ac04854d4d5b386cbe56f799cd86215d93 | 2026-12-17 | R-379 step 0: tempo count records the Runner's main-action mix and end-of-turn discards |
+| ai-corp-card-gaps | 75c8a3f7e575bf7bb52de50c1fe64e8180af3ce7 | 2026-12-17 | Agency vs Prick Thyself test game: limit 900 s (C1 changes its course) |
+| ai-corp-gameplan-nof191 | efc97b853d3980a2b8a4f1d09133e0c696832079 | 2026-12-18 | Measurement arm: the Corp gameplan lot without F191 (laterTurns on Corp-turn boards revert |
+| ai-corp-gameplan-nohqwait | f6243914fff4947f180663dfb1bf3bf8db43451c | 2026-12-18 | Measurement arm: the remote-first fix without the HQ wait src (reverses 14c31ee5's src; ne |
+| ai-corp-gameplan-rf-scoring | 5255c18bcd66d0694a65905c6d008aabafb282f0 | 2026-12-18 | Measurement arm: the empty-root rez waiver only for ice building the scoring remote (never |
+| ai-corp-goal-loo | dba6e9ab13394bcb6e5a7a528554d8ffd699abcf | 2026-12-18 | why-hold: apply PLAN_OFF (leave-one-out arms on the goal tip; measurement only, never merg |
+| ai-corp-gameplan-rf-scoring-nohq | f58140209bb5685ce6a71f7515f2b4b7ac7ba81b | 2026-12-18 | Measurement arm: narrow waiver without the HQ wait src (never merges) |
+| ai-corp-gameplan-plain-steps | 462b80b4872be5f98a2e6d653d8092559a598c26 | 2026-12-18 | gate-calib script (copied from ai-corp-gameplan, measurement) |
+| ai-rd-r392-count | 0a78c7abe3ff8b5d534fcea39fc7e88ac9a4e0ba | 2026-12-18 | R-392 count: the Runner's next turn is the next turn number |
+| ai-corp-goal-loo-exposure | 3923ea309253c4f0aa58be24b9405f3a66934dd9 | 2026-12-18 | LOO arm (measurement only, never merges): F262 hqAgendasExposure leaf term off |
+| ai-corp-goal-loo-gate | 57dcc2728b10cfb7ce1b2d94f679dad2902fb643 | 2026-12-18 | LOO arm (measurement only, never merges): old agenda gate's steal < hqRisk off; contest =  |
+| ai-corp-goal-leak | cc48d8f14bd6fb97cd3e396711d66fdc68a85cc5 | 2026-12-18 | who-ices count (measurement only, never merges): who puts central ice down while an agenda |
+| ai-corp-tempo-count2 | fb6f374047361bb7422ffd5db19d15821f100ce2 | 2026-12-18 | tempo count: Corp spend by what for, goal case, ice install order section (measurement onl |
+| ai-corp-goal-loo-all | 7781f93bed20b84b0d56ee8271e218e77d74cc5a | 2026-12-18 | LOO arm (measurement only, never merges): F262 hqAgendasExposure leaf term off |
+| ai-corp-stake-step0 | 3e4972441ccc14db71c567d01b87292c34dccfbb | 2026-12-18 | step 0 scratch: asset remote ice by trash affordability (Jeff 20:53Z) as a variant |
+| ai-corp-tempo-count | 91db19e9798fb3e0ea52ff7afa68d596dedfa0a3 | 2026-12-18 | goal-step0: read-only step 0 of the goal-driven Corp gameplan (goal met / reachable / out  |
+| ai-corp-stake-step0b | d8e3810df557f8c90be490dda120b76d4d5e087a | 2026-12-18 | step 0b v5 scratch (never merges): the remote's ice is worth carried x the share of its ho |
+| ai-corp-bank-rez-step0 | 0733e80b5277d96e356fb3a2717ece625a515447 | 2026-12-19 | bank-rez step 0 (measurement only, never merges): bankShort + BANK switch in goalStep, cou |
+| ai-corp-stake-b0 | 61060e71f6b59eaa6488b2f8292ea723cd0ad70d | 2026-12-19 | B0: one HQ access mix (hqMix) for the four HQ readers (play-identical) |
+| ai-corp-stake-pair-base | bb5386435dc6625e337acc3112dccd576ecf2cdf | 2026-12-19 | stake pair measurement (base arm; never merges): scripts/gameplan/stake-pair.ts |
+| ai-rd-r390-count | 0beccaedee1f0205d11fb78cc7a17b8af1f21089 | 2026-12-19 | R-390 count branch (count-only, never merges): trashed card proxy v rig owner, flat subrou |
+| ai-corp-gate-owner | 02c3181f66138fc3abdf304e28c8ef5ca46a4b6b | 2026-12-19 | work merged as ai-corp-gate-owner-3 |
+| ai-corp-ice-marginal-it1f | a730b61254ee82287f5168e159c6d40bafa073cd | 2026-12-19 | Ice priced by what the server's ice stops (Jeff 12-19 04:14Z idea, iteration 1) |
+| ai-corp-ice-marginal-m-f299 | 0a2b30c7b07d63b953fe79c9b6ad98a4dec014cd | 2026-12-19 | Measurement (never merges): fit + pair scripts on f299 |
+| ai-corp-steal-guess-count | ce4f4a05309c33808f1eefcc602992473f2c9733 | 2026-12-19 | S13 count (measurement only, never merges): Corp steal guess v the Runner's own run read v |
+| ai-rd-split-r389 | f8e350a05f03adee6b54a536addff6018da8e45a | 2026-12-19 | R-389 approved 12-19; superseded by later split merges |
+| ai-rd-split-r396 | 1bd0e5a58605b4cc0ecae066f7aeab14da9eada9 | 2026-12-19 | R-396 approved; same patch already on beta |
+| ai-corp-steps-base | 485e8ad2efc8c2f7e2026b7930848e0e318dd8f0 | 2026-12-19 | Measurement base (never merges): beta 2a69ae89 + scripts/win1216 |
+| ai-rd-r394-count | 92e6b2de939679c600b45efd9c0c4638ce3e4c07 | 2026-12-19 | R-394 count branch (count-only, never merges): facedown remote agenda chance, every Runner |
+| ai-rd-r394-rate-base | 0f342e15a37642783c5950582e210a6874276bf5 | 2026-12-19 | R-394 run-rate count branch (base, count-only, never merges): Runner runs on unadvanced fa |
+| ai-rd-r401-count | ce59cbe91ff32c7cfb3868721aa19323711c182d | 2026-12-19 | R-401 count only (never merges): probe the three cost-to-get-through owners and compare th |
+| ai-corp-ice-marginal-m1 | 8ff5dcffb25eda9c1dd05753d64f699d3e2a1cd6 | 2026-12-19 | Measurement (never merges): remote-ice-fit + stake-pair scripts on ice-marginal iteration  |
+| ai-corp-gate-owner-m | 7ef438ea9b1a73ebd5bd0705a28cca0b8cbc3ce1 | 2026-12-19 | measurement for gate-owner (merged as -3) |
+| ai-corp-ice-marginal-m-f299it2 | 9a9d4860ce39f05ed064d0aa441d041a4f65fcae | 2026-12-19 | Measurement (never merges): fit + pair scripts on f299it2 |
+| ai-corp-ice-marginal-m-it1f | 5cd7104689cd032cf38db11398c402bbe598527d | 2026-12-19 | Measurement (never merges): fit + pair scripts on it1 over F299 |
+| ai-corp-pair-v2 | 43f1b438dd8da8bd2c0f577da5e74e9e07375434 | 2026-12-19 | stake-pair: stolen agendas by where the run was (measurement only, never merges) |
+| ai-corp-split-rows-m | 0cc9d276c96196fc16efde25823c048bdf859cf7 | 2026-12-19 | Measurement (never merges): pair scripts on split rows (F295 + F296) |
+| ai-rd-split-r388 | a4580abc219c779461f9d9cf6183ca5b3dc6b689 | 2026-12-19 | R-388 superseded by r388b (merged) |
+| ai-corp-f296a-m | 6caafcc928655d681083741260d8d7fe71e8a76d | 2026-12-19 | stake-pair: stolen agendas by where the run was (measurement only, never merges) |
+| ai-corp-agenda-floor-meas | 0f817e7525f639dbf31e06137752f0ae448a43ef | 2026-12-19 | Measurement (never merges): agendaWorth floor F (never below 0 to its owner) |
+| ai-corp-icem-meas | f44fc3e4a09e3f18d500e14cb8436d3dbab241cb | 2026-12-19 | Ice marginal iteration 2: remote ice priced by what it stops, by money (Jeff 12-19 04:14Z  |
+| ai-rd-r391-count | 1bf8c67614fb7123cf581e0365d5df9f8c658f22 | 2026-12-19 | R-391 count branch: leaf steal delta v walk steal price (beta, label, Jeff's games) |
+| ai-corp-agenda-floor-x | ff8d407d9990cda0dc71571fcd656dd084b15aae | 2026-12-19 | agendaWorth floor + steal exposure (F2 arm): the floor, and a steal before the score charg |
+| ai-rd-r399-count | 62c2737fe2439f67ead31a7e5b404f417fa4b77e | 2026-12-19 | R-399 step 0 (count-only): zone reads with the iced-remote factor off and on, v truth |
+| ai-rd-split-r400 | b26e733eaae9fa980e0544069f1b53526ad5ba76 | 2026-12-19 | R-400 DONE, merged to beta |
+| ai-corp-ice-marginal-m2 | c1d39780822b58047f9918e30b06d37b6889c8f3 | 2026-12-19 | Measurement (never merges): fit + pair scripts on ice-marginal iteration 2 |
+| ai-corp-stake-b-m | 9b4e823ef09e6d66e91762e3ad3beb614e55d6c2 | 2026-12-19 | Measurement (never merges): fit + pair scripts on ai-corp-stake-b |
+| ai-corp-advance-paid-m | 582d2be9564cb2b0a973dc3759569018d79a1ef2 | 2026-12-19 | Measurement (never merges): fit + pair scripts on lead 6 |
+| ai-corp-steal-guess-count-a | a59bae19b075565fd1389d8220178f12d77ba355 | 2026-12-19 | S13 count (measurement only, never merges): Corp steal guess v the Runner's own run read v |
+| ai-rd-split-r388-loo | 0f886b3fc475ab8442e4ee75d291aa9d4d093d56 | 2026-12-19 | R-388 leave-one-out arm (measurement only, never merges): part (a) alone, tagDamage 0 |
+| ai-corp-f296b-m | a88a2e718586d0b8686db81f6daa1da5c98f7045 | 2026-12-19 | stake-pair: stolen agendas by where the run was (measurement only, never merges) |
+| ai-corp-gate-owner-2 | 0b614c1c5b720e7050505630684470c7e513507f | 2026-12-19 | work merged as ai-corp-gate-owner-3 |
+| ai-rd-r387-count | 73fbc39f15076304ba1ceb933f46c2e8d5694295 | 2026-12-19 | R-387 count: the unrezzed-ice pass split reads runs.ts corpRezzes (count branch, never mer |
+| ai-corp-stake-bnp-m | 6e6e01e4093ff5a903fc82e79987d23f6cbabab3 | 2026-12-19 | Measurement (never merges): fit + pair scripts on ai-corp-stake-bnp |
+| ai-rd-r397-count | 0b7042b0d54f7c85783527704ad6b54520f4073d | 2026-12-19 | R-397 step 0 count: the new read beside beta's (count-only switch; never merges) |
+| ai-corp-squeeze-meas | ac2e7f20fb271ceea7c6f04023417ac3d00b523c | 2026-12-19 | Measurement (never merges): squeeze rez alone, no step filter in core.ts |
+| ai-rd-r394-rate-arm | 3c410616ffd9c943c459837e4001e1f781c13ef2 | 2026-12-19 | R-394 run-rate count branch (arm, count-only, never merges): Runner runs on unadvanced fac |
+| ai-rd-split-r390 | f700008dfb9b2e20c725136fb9c9725505bd7181 | 2026-12-19 | R-390 DONE, merged to beta |
+| ai-corp-stake-pair-a | 51fdf54a191a077e345a5c0f06ed335f4d7443d4 | 2026-12-19 | stake pair measurement (a arm; never merges): scripts/gameplan/stake-pair.ts, goalStep cre |
+| ai-corp-stake-pair-ab | 0dd00234f3ee18ba9b321fb3daebc86b4535010f | 2026-12-19 | stake pair measurement (ab arm; never merges): scripts/gameplan/stake-pair.ts |
+| ai-corp-steps-f-meas | 21c66be99d4c3f2a6f2061625e01879bf96b1ad0 | 2026-12-19 | Measurement (never merges): agendaWorth floor F (never below 0 to its owner) |
+| ai-corp-steps-fit-meas | 20bbb0ccbfec9410ce105fdbb3598bb94197213a | 2026-12-19 | Corp gameplan steps: remote ice that fits the rig (lessons S4; one owner iceFit.ts, shared |
+| ai-corp-steps-meas | e7881d90c439fe79c91319f5afdf05a93e149f86 | 2026-12-19 | Corp gameplan steps: asset cover ahead of the scoring remote's ice while no agenda waits f |
+| ai-corp-steps-walk-meas | 32f8e4c063b8d6fe72b4c2ce3abedddd9a3eae62 | 2026-12-19 | Corp gameplan steps: the lock and fit tests read the hold walk (iceFit.ts, the clean-sheet |

@@ -18,7 +18,7 @@ import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
-import { PlanMemory, corpDecisionView, planTurn, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
@@ -26,15 +26,14 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
-import { countHonest } from './corp/core';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
 import { bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
-// The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
-import { REPLY_AGENTS } from './corpAI';
+// The Corp ports prompts.ts reads (rez money, run stands): their one registration
+import './corpPortOwners';
 
 /**
  * Clean-sheet Corp (Jeff 12-19, Gemini's proposal): one readable gameplan, no valuation layer of its own.
@@ -552,7 +551,7 @@ export class SimpleCorpAI implements Agent {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.played(state, action);
-      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (corp/core.ts)
+      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
       return this.played(state, isLegalAction(state, again) ? again : fallback(state));
@@ -597,7 +596,7 @@ export class SimpleCorpAI implements Agent {
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
     // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
-    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, REPLY_AGENTS, call) : undefined;
+    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
     if (typeof process !== 'undefined' && process.env?.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
     return picked ?? c.actions[0];
@@ -646,7 +645,7 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
   }
   const t2 = gr.state;
   if (t2.winner || t2.activePlayer !== 'runner') return leaf(t2);
-  return replySampled(t2, leaf, REPLY_AGENTS, { range: { from: 0, count: 1 } }).mean;
+  return replySampled(t2, leaf, { range: { from: 0, count: 1 } }).mean;
 }
 
 /** Measurement only (SC_OVERRIDES): one stderr line where the look-ahead picked other than the rules' first choice. */
@@ -950,6 +949,44 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  */
 export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
+
+/** The steps that install ice from HQ (rulesIceServers runs only these). */
+const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'hq2', 'centrals', 'archives', 'rich']);
+
+/**
+ * Where these rules would install the ice `card` now: the first ice step in SIMPLE.steps order that installs it, on a
+ * board with `card` the only ice in HQ (taken from R&D if it is there) and a Corp main phase with a click; the server id
+ * ('new' for a new remote), or none when no ice step would install it. The Runner's hits are its last turn's.
+ */
+export function rulesIceServers(state: GameState, card: CardInstance): string[] {
+  const corp = state.corp;
+  let view: GameState = corp.hq.some(c => c.instanceId === card.instanceId) ? state : { ...state, corp: { ...corp, hq: [...corp.hq, card], rd: corp.rd.filter(c => c.instanceId !== card.instanceId) } };
+  if (view.activePlayer !== 'corp' || view.phase !== 'corp_turn' || view.activeRun || view.pendingPrompts.length || view.turnStep || view.corp.clicks <= 0)
+    view = { ...view, activePlayer: 'corp', phase: 'corp_turn', activeRun: null, pendingPrompts: [], turnStep: null, priority: null, corp: { ...view.corp, clicks: Math.max(1, view.corp.clicks) } } as GameState;
+  const runs = view.runnerLastTurnRuns ?? [];
+  const hits = { hq: runs.filter(r => r.successful && r.server === 'hq').length, rd: runs.filter(r => r.successful && r.server === 'rd').length };
+  const ctx: Ctx = { state: view, view, legal: getLegalActions(view, 'corp'), freeOk: true, hits };
+  const hq = view.corp.hq;
+  const m: Main = {
+    ctx,
+    s: view,
+    floor: creditFloor(view),
+    credits: view.corp.credits,
+    hq,
+    iceInHq: [card],
+    agendasInHq: hq.filter(isAgenda),
+    remote: scoringRemote(view),
+    held: agendaRemote(view),
+    rd: view.corp.servers.rd,
+    hqServer: view.corp.servers.hq,
+  };
+  for (const name of SIMPLE.steps) {
+    if (!ICE_STEPS.has(name)) continue;
+    const a = STEPS[name]?.(m);
+    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId) return [a.asNewRemote ? 'new' : (a.targetServerId ?? 'new')];
+  }
+  return [];
+}
 
 function mainStep(ctx: Ctx): GameAction {
   return mainCandidates(ctx, 1).actions[0];

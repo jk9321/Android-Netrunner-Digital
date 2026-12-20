@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (the Corp view's credit need reads the keep)
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (the Corp view's credit need reads the keep)
 import { knownSubroutineCost, trashedCardCost } from '../src/ai/runs';
 import { P, asSide, withPricing } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 import { inDecision } from '../src/ai/handValues';
-import { cardRate, creditsLessCost } from '../src/ai/valueModel';
-import { installProgramForTest, newGame } from './helpers';
+import { cardRate, creditsLessCost, valueLoops } from '../src/ai/valueModel';
+import { coverageLost, rigCardLost, runnerRigValue } from '../src/ai/evaluate';
+import type { GameState } from '../src/core';
+import { installIceForTest, installProgramForTest, newGame, runnerInstall } from './helpers';
 import { createCardInstance } from '../src/core/engine/gameState';
 
 /**
@@ -75,5 +77,59 @@ describe('R-390 S7a: trashType reads the proxy over the cards the effect can hit
       expect(knownSubroutineCost(s, 'Trash 1 installed program that is not a decoder, fracter, or killer.')).toBe(P(K.subInstall));
       expect(knownSubroutineCost(s, 'Trash 1 installed piece of hardware.')).toBe(P(K.subInstall));
     });
+  });
+});
+
+/**
+ * R-390 S7(b) (Jeff's go 2026-12-19): a trashed program is priced at the more of its install proxy and the breaker
+ * coverage the rig loses with it (evaluate.ts coverageLost, the coverage part of the rig owner's loss rigCardLost); the
+ * owner's other parts (the card's own term, the board plans) stay on the proxy, the loop cut through Botulus.
+ */
+describe('R-390 S7(b): a trashed breaker is priced at least at the coverage the rig loses', () => {
+  const CARMEN = '30015'; // a killer, install cost 5
+  const BUKHGALTER = '26016'; // a second killer
+  const TELEWORK = '30027'; // a resource
+  const sole = newGame();
+  const carmen = installProgramForTest(sole, CARMEN);
+  sole.runner.rig.resources.push(createCardInstance(sole, TELEWORK));
+  const twin = structuredClone(sole);
+  installProgramForTest(twin, BUKHGALTER);
+  const card = (s: GameState, id: string) => s.runner.rig.programs.find(c => c.instanceId === id)!;
+
+  it('the sole killer: its coverage lost, above the proxy the shared cover leaves', () => {
+    inDecision(sole, 'runner', () => inDecision(twin, 'runner', () => {
+      const lost = coverageLost(sole, card(sole, carmen));
+      expect(lost).toBeGreaterThan(0);
+      expect(coverageLost(twin, card(twin, carmen))).toBe(0);
+      expect(trashedCardCost(sole, 'program')).toBeCloseTo(lost, 9);
+      // With a second killer the trash takes no cover: the proxy alone, below the sole killer's price
+      expect(trashedCardCost(twin, 'program')).toBeLessThan(lost);
+      // The rig owner's loss for a breaker is its coverage (an icebreaker's own term is 0, no board plan here): the copy matches it
+      expect(rigCardLost(sole, sole.runner.rig.programs)).toBeCloseTo(trashedCardCost(sole, 'program'), 9);
+    }));
+  });
+
+  it('hardware and resources keep the proxy', () => {
+    inDecision(sole, 'runner', () => {
+      const telework = sole.runner.rig.resources[0];
+      expect(coverageLost(sole, telework)).toBe(0);
+      expect(trashedCardCost(sole, 'resource')).toBe(trashedCardCost(twin, 'resource'));
+    });
+  });
+
+  it('Botulus on a trash-subroutine ice: the rig value and the trash price meet no value loop', () => {
+    let s = newGame();
+    installProgramForTest(s, CARMEN);
+    const ansel = installIceForTest(s, '30038', 'hq'); // Ansel 1.0: "Trash 1 installed Runner card."
+    [s] = runnerInstall(s, '30004', ansel); // Botulus hosted on it
+    expect(s.runner.rig.programs.some(c => c.cardCode === '30004' && c.hostedOnId === ansel)).toBe(true);
+    const loops = () => [...valueLoops.values()].reduce((a, b) => a + b, 0);
+    const before = loops();
+    for (const side of ['runner', 'corp'] as const)
+      asSide(side, () => inDecision(s, side, () => {
+        expect(runnerRigValue(s)).toBeGreaterThan(0);
+        expect(knownSubroutineCost(s, 'Trash 1 installed Runner card.')).toBeGreaterThan(0);
+      }));
+    expect(loops()).toBe(before);
   });
 });

@@ -28,6 +28,12 @@ export interface ScoredAction {
   tagFirst?: boolean;
 }
 
+/** The rule-based agents' options (corpAI.ts, runnerAI.ts). */
+export interface HeuristicOptions {
+  /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
+  planner?: boolean;
+}
+
 /** Actions in a row that spend no click, before an AI stops taking them (guards against loops). */
 const FREE_ACTION_LIMIT = 6;
 

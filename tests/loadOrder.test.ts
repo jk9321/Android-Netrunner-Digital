@@ -24,18 +24,11 @@ describe('module load order', () => {
   });
 
   // R-B B1, tracker R-28 (the Corp side's conditions for parking the cycle {corpAI, runnerAI, runnerReply, turnPlanner}):
-  // no new load-time read inside it. Today's: runnerReply registers the oracle's play-out (a closure, read later) and
-  // corpAI registers the Corp ports; each reads a module outside the cycle. May only shrink.
+  // no new load-time read inside it. The Corp ports are registered by corpPortOwners.ts, outside the cycle. May only shrink.
   it('no new load-time read in the files of the cycle that holds runnerAI.ts', () => {
     const CYCLE = ['corpAI', 'runnerAI', 'runnerReply', 'turnPlanner'].map(f => `src/ai/${f}.ts`);
     const reads = (loadReads() as Read[]).filter(r => CYCLE.some(f => r.at.startsWith(`${f}:`))).map(r => `${r.at.replace(/:\d+$/, '')} ${r.name} from ${r.provider}`);
-    expect(reads.sort()).toEqual([
-      'src/ai/corpAI.ts holdingRezIds from src/ai/corp/rezMoney.ts',
-      'src/ai/corpAI.ts offeredIceServers from src/ai/corp/candidates.ts',
-      'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
-      'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
-      'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',
-    ]);
+    expect(reads.sort()).toEqual([]);
   });
 
   // R-357: the oracle's play-out is registered by index.ts as the AI loads (no agent module builds one at load), and the
@@ -103,14 +96,49 @@ describe('module load order', () => {
       tuning.plan.oracle.safestRemote = was;
     }
   });
+
+  // The reply samples' agents are registered by index.ts: the Corp is the one createAgent gives, in its rules mode (the
+  // clean-sheet Corp under plan.simpleCorp, the old one with it off), read per sample; unset, a reply throws
+  it('registers the reply agents from index.ts: the Corp createAgent gives, look-ahead off', async () => {
+    vi.resetModules();
+    const reply = await import('../src/ai/runnerReply');
+    expect(reply.replyAgents()).toBeUndefined();
+    const ai = await import('../src/ai');
+    const { SimpleCorpAI } = await import('../src/ai/simpleCorp');
+    const { tuning } = await import('../src/ai/synergy');
+    const agents = reply.replyAgents()!;
+    const was = tuning.plan.simpleCorp;
+    try {
+      tuning.plan.simpleCorp = true;
+      expect(agents.corp()).toBeInstanceOf(SimpleCorpAI);
+      expect(ai.createAgent('corp')).toBeInstanceOf(SimpleCorpAI);
+      tuning.plan.simpleCorp = false;
+      expect(agents.corp()).toBeInstanceOf(ai.HeuristicCorpAI);
+      expect(ai.createAgent('corp')).toBeInstanceOf(ai.HeuristicCorpAI);
+    } finally {
+      tuning.plan.simpleCorp = was;
+    }
+    expect(agents.runner()).toBeInstanceOf(ai.HeuristicRunnerAI);
+  });
+
+  it('throws on a reply when no entry registered the agents', async () => {
+    vi.resetModules();
+    const reply = await import('../src/ai/runnerReply');
+    const { createInitialGameState } = await import('../src/core');
+    const { deckGameSetup } = await import('../src/data/decks');
+    const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
+    const s = createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
+    expect(() => reply.replySampled(s, () => 0, { range: { from: 0, count: 1 } })).toThrow(/no reply agents registered/);
+  });
 });
 
 /**
  * Stage B review R1 and R8: the valuation layer and prompts.ts read the Corp owners through src/ai/corpPorts.ts, which
- * corpAI.ts fills as it loads (corp/ is in no import cycle). Under each AI entry all four ports are set before the first
+ * corpPortOwners.ts fills as it loads (corp/ is in no import cycle). Under each AI entry all four ports are set before the first
  * decision, so the Corp's prices never depend on load order; unset, a port throws rather than falling back.
- * turnPlanner.ts and runnerAI.ts are no AI entry: no import cycle reaches corpAI.ts from them, so a caller that loads
- * them alone gets the throw (the last test) and must import src/ai.
+ * Each Corp agent imports corpPortOwners.ts, so neither needs the other for its ports. turnPlanner.ts and runnerAI.ts
+ * are no AI entry: no import reaches corpPortOwners.ts from them, so a caller that loads them alone gets the throw (the
+ * last test) and must import src/ai.
  */
 describe('Corp ports (src/ai/corpPorts.ts)', () => {
   const position = async () => {
@@ -119,7 +147,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
     return createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
   };
-  for (const entry of ['../src/ai/index', '../src/ai/corpAI']) {
+  for (const entry of ['../src/ai/index', '../src/ai/corpAI', '../src/ai/simpleCorp']) {
     it(`are all set when ${entry.replace('../', '')} is the entry`, async () => {
       vi.resetModules();
       await import(/* @vite-ignore */ entry);
@@ -135,7 +163,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     });
   }
 
-  it('throw, naming the port, when no entry has loaded corpAI.ts', async () => {
+  it('throw, naming the port, when no entry has loaded corpPortOwners.ts', async () => {
     vi.resetModules();
     const { corpPorts } = await import('../src/ai/corpPorts');
     const s = await position();
