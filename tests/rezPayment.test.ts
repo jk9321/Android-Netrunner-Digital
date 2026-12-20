@@ -17,6 +17,9 @@ import { answerPrompt, freeRezSaving } from '../src/ai/prompts';
 import { forfeits, paidBoard, rezPayments, rezSetCost } from '../src/ai/rezPayment';
 import { serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
+import { rezBudget } from '../src/ai/iceValues';
+import { asSide, P } from '../src/ai/pricing';
+import { K } from '../src/ai/params';
 import { inDecision } from './helpers/pricing';
 import { installCorpForTest, installIceForTest, newGame, run, scoreForTest, toCorp } from './helpers';
 import '../src/ai';
@@ -193,5 +196,25 @@ describe("Biawak's own rez-cost prompt (1.16.2e): a forfeit is a payment, not a 
     const at = toCorp(run(s, 'remote1'));
     const open = executeAction(at, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice[0] });
     expect(corp(open, () => pick(open))).toBe('pay');
+  });
+});
+
+describe('the rez budget reads the ways to pay (F300, iceValues.ts countRezBudget through corpPorts.rezPaid)', () => {
+  it("Biawak on 5 credits with Greenmail scored is covered now in the Corp's view; the Runner's frozen view keeps the printed 14", () => {
+    // Send a Message out of the root: scored, it would rez Biawak free (a free-rez target, not the budget's)
+    const bare = (b: ReturnType<typeof board>) => ((b.s.corp.servers.remote1.root = []), b);
+    const { s, ice } = bare(board({ credits: 5, scored: [C.greenmail] }));
+    expect(asSide('corp', () => rezBudget(s).get(ice[0]))).toBe(P(K.rezNowShare));
+    expect(asSide('runner', () => rezBudget(s).get(ice[0]))).not.toBe(P(K.rezNowShare));
+    // No agenda to forfeit: 5 credits don't cover it now
+    const none = bare(board({ credits: 5 }));
+    expect(asSide('corp', () => rezBudget(none.s).get(none.ice[0]))).not.toBe(P(K.rezNowShare));
+  });
+
+  it('one Greenmail pays for one Biawak only', () => {
+    const two = board({ credits: 5, scored: [C.greenmail], ice: [C.biawak, C.biawak] });
+    two.s.corp.servers.remote1.root = [];
+    const shares = asSide('corp', () => two.ice.map(id => rezBudget(two.s).get(id)));
+    expect(shares.filter(x => x === P(K.rezNowShare))).toHaveLength(1);
   });
 });

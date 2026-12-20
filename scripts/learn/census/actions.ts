@@ -56,6 +56,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'corpAI:HeuristicCorpAI.freeActions': 'NONE: counts free actions in a row (a loop guard), per instance',
   'corpAI:HeuristicCorpAI.planMemory': 'NONE across tables: the planned line of one instance, which decides only in its own root frames (one table for its side the whole game)',
   'corpAI:HeuristicCorpAI.memory': 'NONE across tables: the held two-turn line of one instance, held and read only in its own root decisions (its active table)',
+  'corpAI:REPLY_AGENTS': 'NONE: factories of the agents a Runner-reply sample plays (fresh agents each call), set at load, never written',
   'corpPorts:corpPorts': PORT,
   'effectValues:PACE': 'NONE: measured rates (derived in part 0), never written',
   'effectValues:ICE_PASS': 'NONE: measured pass rates (odds re-count), never written',

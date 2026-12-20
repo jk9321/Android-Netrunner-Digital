@@ -7,6 +7,7 @@
  *   ARGS="FILE=report-43 T=14 SERVER=hq" npx vite-node scripts/runner-rework/rd-2d/probe.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import '../../../src/ai'; // the AI entry: loads the Corp side and the oracle's play-out
 import { readFileSync } from 'node:fs';
 import { activePrompt, cardDef, createInitialGameState, executeAction, type GameAction, type GameState } from '../../../src/core';
 import { serverHold } from '../../../src/ai/corp/hold';
