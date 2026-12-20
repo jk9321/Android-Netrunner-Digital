@@ -12,7 +12,7 @@ import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaChance, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
-import { corpCardValue, tagTaken } from './evaluate';
+import { averagedCardValue, corpCardValue, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
@@ -2519,7 +2519,8 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
   const { left: purse, pool } = accessCredits(state, serverId, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return 0;
   fire('trash');
-  const net = corpCardValue(card, state, 'runner', true) - creditCost(state, cost);
+  // Inside a draw's average the trashed card at its listed keep (averagedCardValue: the board price would loop there)
+  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost);
   // The pool pays what the other credits that can pay a trash do not (spendCredits pays those first); the ice took its part first
   const left = pool - Math.max(0, cost - Math.max(0, purse - pool));
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
