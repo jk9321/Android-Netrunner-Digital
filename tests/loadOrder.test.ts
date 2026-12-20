@@ -35,8 +35,73 @@ describe('module load order', () => {
       'src/ai/corpAI.ts registerCorpPorts from src/ai/corpPorts.ts',
       'src/ai/corpAI.ts runLoss from src/ai/corp/pools.ts',
       'src/ai/corpAI.ts runStands from src/ai/corp/hold.ts',
-      'src/ai/runnerReply.ts setOraclePlayout from src/ai/oracle.ts',
     ]);
+  });
+
+  // R-357: the oracle's play-out is registered by index.ts as the AI loads (no agent module builds one at load), and the
+  // registered one is the one the oracle plays: unset, an oracle read throws rather than answering nothing
+  it("registers the oracle's play-out from index.ts, and the oracle plays that one", async () => {
+    vi.resetModules();
+    const oracle = await import('../src/ai/oracle');
+    expect(oracle.oraclePlayout()).toBeUndefined();
+    await import('../src/ai/index');
+    const registered = oracle.oraclePlayout();
+    expect(registered).toBeTypeOf('function');
+    const seen: unknown[] = [];
+    oracle.setOraclePlayout(start => {
+      seen.push(start);
+      return registered!(start);
+    });
+    try {
+      const { createInitialGameState } = await import('../src/core');
+      const { deckGameSetup } = await import('../src/data/decks');
+      const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
+      const { tuning } = await import('../src/ai/synergy');
+      const { asSide, withPricing } = await import('../src/ai/pricing');
+      const s = createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
+      // The end of a Corp turn with a fresh agenda in a remote: the oracle's question
+      const board = structuredClone(s);
+      board.corp.clicks = 0;
+      const { cardDef } = await import('../src/core');
+      const agenda = [...board.corp.hq, ...board.corp.rd].find(c => cardDef(c).type_code === 'agenda')!;
+      board.corp.hq = board.corp.hq.filter(c => c !== agenda);
+      board.corp.rd = board.corp.rd.filter(c => c !== agenda);
+      board.corp.servers['remote-1'] = { id: 'remote-1', name: 'remote-1', isRemote: true, ice: [], root: [agenda] };
+      const was = tuning.plan.oracle.safestRemote;
+      tuning.plan.oracle.safestRemote = true;
+      try {
+        asSide('corp', () => withPricing({ known: { corp: new Set([agenda.instanceId]), runner: null } }, () => oracle.oracleSteal(board, 'remote-1')));
+      } finally {
+        tuning.plan.oracle.safestRemote = was;
+      }
+      expect(seen.length).toBeGreaterThan(0);
+    } finally {
+      oracle.setOraclePlayout(registered!);
+    }
+  });
+
+  it('throws on an oracle read when no entry registered the play-out', async () => {
+    vi.resetModules();
+    const oracle = await import('../src/ai/oracle');
+    const { tuning } = await import('../src/ai/synergy');
+    const { asSide, withPricing } = await import('../src/ai/pricing');
+    const { createInitialGameState } = await import('../src/core');
+    const { deckGameSetup } = await import('../src/data/decks');
+    const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
+    const s = createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
+    s.corp.clicks = 0;
+    const { cardDef } = await import('../src/core');
+    const agenda = [...s.corp.hq, ...s.corp.rd].find(c => cardDef(c).type_code === 'agenda')!;
+    s.corp.hq = s.corp.hq.filter(c => c !== agenda);
+    s.corp.rd = s.corp.rd.filter(c => c !== agenda);
+    s.corp.servers['remote-1'] = { id: 'remote-1', name: 'remote-1', isRemote: true, ice: [], root: [agenda] };
+    const was = tuning.plan.oracle.safestRemote;
+    tuning.plan.oracle.safestRemote = true;
+    try {
+      expect(() => asSide('corp', () => withPricing({ known: { corp: new Set([agenda.instanceId]), runner: null } }, () => oracle.oracleSteal(s, 'remote-1')))).toThrow(/no play-out registered/);
+    } finally {
+      tuning.plan.oracle.safestRemote = was;
+    }
   });
 });
 
@@ -44,6 +109,8 @@ describe('module load order', () => {
  * Stage B review R1 and R8: the valuation layer and prompts.ts read the Corp owners through src/ai/corpPorts.ts, which
  * corpAI.ts fills as it loads (corp/ is in no import cycle). Under each AI entry all four ports are set before the first
  * decision, so the Corp's prices never depend on load order; unset, a port throws rather than falling back.
+ * turnPlanner.ts and runnerAI.ts are no AI entry: no import cycle reaches corpAI.ts from them, so a caller that loads
+ * them alone gets the throw (the last test) and must import src/ai.
  */
 describe('Corp ports (src/ai/corpPorts.ts)', () => {
   const position = async () => {
@@ -52,7 +119,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
     return createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
   };
-  for (const entry of ['../src/ai/index', '../src/ai/turnPlanner', '../src/ai/corpAI']) {
+  for (const entry of ['../src/ai/index', '../src/ai/corpAI']) {
     it(`are all set when ${entry.replace('../', '')} is the entry`, async () => {
       vi.resetModules();
       await import(/* @vite-ignore */ entry);

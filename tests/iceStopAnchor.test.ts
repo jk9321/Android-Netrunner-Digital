@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports and index.ts registers the oracle's play-out
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { iceWorth } from '../src/ai/iceValues';
 import { inDecision } from '../src/ai/handValues';
