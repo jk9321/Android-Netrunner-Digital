@@ -12,7 +12,7 @@
  * outside the tag-pricing frame (step 9 stop; step9-nrdb1281-stack.jsonl).
  */
 import { inflateSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createCardInstance, createInitialGameState, executeAction, isLegalAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
@@ -28,6 +28,16 @@ import { trashedCardCost } from '../src/ai/runs';
 import { inDecision } from './helpers/pricing';
 import { installIceForTest, newGame } from './helpers';
 import { K } from '../src/ai/params';
+import { tuning } from '../src/ai/synergy';
+
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
 
 const ARRUACEIRAS = '34073'; // Arruaceiras Crew
 const LAGO = '34009'; // Lago Paranoá Shelter

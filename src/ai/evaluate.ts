@@ -11,8 +11,8 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
+import { RATES, cardRate, corpDecksOut, pointGain, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
+import { PACE, coreDamageWorth, coreSlotWorth, damageWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -20,7 +20,7 @@ import { corpDrawPool, oracleSteal } from './oracle';
 import { breachChance, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
-import type { CardAI, TagUse } from './cards/types';
+import type { CardAI, TagUse, TagUseEffect } from './cards/types';
 import { K } from './params';
 
 
@@ -688,6 +688,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
   const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
+  if (plan().tagUseWorth) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -698,6 +699,61 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   const punish = held * trashedCardCost(state);
   return Math.max(trash, 0) + punish + (punishes(corp.identity) ? 1 : 0);
+}
+
+/**
+ * plan.tagUseWorth: what the Corp's tag punishers take from a tagged Runner on the Corp's next turn, as `viewer` sees it.
+ * Each is priced by its own tag use with the Runner's tags (tagUseWorth). The Corp's view: the best one in HQ, else the
+ * chance its next draw (the mandatory draw, rule 5.6.1) is one, by R&D's contents (corpDrawPool, never the order), times
+ * that card's worth. The Runner's view: the chance HQ holds one (its one hidden pool, as the flat rule read it) times the
+ * pool's average punisher worth.
+ */
+function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardInstance) => boolean): number {
+  // One price per card title on this board (a deck holds copies)
+  const memo = new Map<string, number>();
+  const worthOf = (code: string) => {
+    let v = memo.get(code);
+    if (v === undefined) {
+      const use = CARDS[code]?.tagUse;
+      v = use ? Math.max(0, tagUseWorth(state, use.does(state, Math.max(1, use.needs, state.runner.tags)))) : 0;
+      memo.set(code, v);
+    }
+    return v;
+  };
+  const asCard = (code: string) => ({ instanceId: '', cardCode: code }) as CardInstance;
+  if (viewer === 'corp') {
+    const inHq = state.corp.hq.filter(punishes);
+    if (inHq.length) return Math.max(...inHq.map(c => worthOf(c.cardCode)));
+    const deck = corpDrawPool(state);
+    return deck.length ? deck.filter(punishes).reduce((n, c) => n + worthOf(c.cardCode), 0) / deck.length : 0;
+  }
+  const pool = onePool(state, 'runner');
+  const codes = [...new Set(pool.codes)].filter(code => punishes(asCard(code)));
+  if (!codes.length) return 0;
+  const share = centralShare(pool, code => punishes(asCard(code)));
+  const held = 1 - (1 - share) ** state.corp.hq.length;
+  const hits = pool.codes.filter(code => codes.includes(code));
+  return (held * hits.reduce((n, code) => n + worthOf(code), 0)) / hits.length;
+}
+
+/**
+ * What a tag use does (CardAI tagUse.does: facts only), priced by each part's owner: a rig card trashed (trashedCardCost),
+ * damage (damageWorth, coreDamageWorth), credits moved (one each, as the Bigger Picture plan prices them), cards drawn
+ * (cardRate), agenda points (pointGain at the side's progress), advancement counters (the basic advance each saves:
+ * a click and a credit, rule 5.2.6). Run-only parts (endRun, freeRez, install) are not a Corp-turn loss: 0 here.
+ */
+export function tagUseWorth(state: GameState, e: TagUseEffect): number {
+  return (
+    (e.trashRig ? e.trashRig * trashedCardCost(state) : 0) +
+    (e.damage ? damageWorth(state, e.damage) : 0) +
+    (e.coreDamage ? e.coreDamage * coreDamageWorth(state) : 0) +
+    (e.runnerCredits ?? 0) +
+    (e.corpCredits ?? 0) +
+    (e.corpCards ?? 0) * cardRate(state, 'corp', 'now') +
+    (e.runnerPoints ? pointGain(progress(state, 'runner'), -e.runnerPoints) * -1 : 0) +
+    (e.corpPoints ? pointGain(progress(state, 'corp'), e.corpPoints) : 0) +
+    (e.advance ?? 0) * (P(K.click) + 1)
+  );
 }
 
 /**

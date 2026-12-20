@@ -10,9 +10,19 @@
  * as the reference. Rig values are counted through a module mock of boardPlansWorth, which runnerRigValue calls once
  * with side 'runner' and nothing else does.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CardInstance, GameState, SideCode, cardDef, createCardInstance } from '../src/core';
 import { newGame } from './helpers';
+import { tuning } from '../src/ai/synergy';
+
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
 
 const probe = { rig: 0 };
 vi.mock('../src/ai/cardPlans', async importOriginal => {

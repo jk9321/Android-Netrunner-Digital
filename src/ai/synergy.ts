@@ -21,6 +21,12 @@ export const tuning = {
     tagTrashNow: true,
     /** The cards from HQ that trashing a resource also costs (Sebastião, Manuel at threat 3) are priced as the Corp's least useful ones, not the flat worth of a card in hand. */
     hqTrashCost: true,
+    /**
+     * The tag clock prices a tag punisher by what its tag use does (CardAI tagUse.does, evaluate.ts tagUseWorth), and the
+     * Corp's view also counts a punisher its next draw may bring (R&D's contents, never the order). Off: a punisher is
+     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ. Jeff 12-20 (Behold!).
+     */
+    tagUseWorth: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
     /**

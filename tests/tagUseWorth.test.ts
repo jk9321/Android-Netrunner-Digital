@@ -1,0 +1,79 @@
+/**
+ * plan.tagUseWorth (Jeff 12-20, Behold! in The Man Who Seeks Pleasure): the tag clock prices a tag punisher by what its own
+ * tag use does (evaluate.ts tagUseWorth over CardAI tagUse.does), and the Corp's view counts the punishers its next draw
+ * may bring (R&D's contents, corpDrawPool; never the order, rule 10.2.2a). The flat read priced a tag at 0 punish with no
+ * punisher in HQ, so the Corp declined Behold!'s tag for 10+ credits with Shipment from Hokusai Grid in R&D.
+ * - Corp view, no punisher in HQ, Shipment in R&D: the clock now counts it; off, 0.
+ * - Corp view, Retribution in HQ (trash 1 rig card): the same number both ways (its use is the flat read's trashedCardCost).
+ * - Runner view: a finite, non-negative loss both ways (its one hidden pool, as before).
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { GameState, createCardInstance } from '../src/core';
+import { tagLossPerTurn } from '../src/ai/evaluate';
+import { tuning } from '../src/ai/synergy';
+import { trashedCardCost } from '../src/ai/runs';
+import { newGame } from './helpers';
+
+const SHIPMENT = '33119'; // Shipment from Hokusai Grid: needs 2 tags, places 4 advancement counters
+const RETRIBUTION = '30065'; // Retribution: needs 1 tag, trashes 1 installed program or piece of hardware
+const HEDGE_FUND = '30075'; // no tag use
+
+/** A Runner with `tags` tags and no resources (no basic-action trash), Corp HQ and R&D as given. */
+function board(tags: number, hq: string[], rd: string[]): GameState {
+  const s = newGame();
+  s.runner.tags = tags;
+  s.runner.credits = 6;
+  s.corp.credits = 8;
+  s.activePlayer = 'runner';
+  s.runner.clicks = 4;
+  s.runner.rig.hardware = [createCardInstance(s, '30003')];
+  s.runner.rig.programs = [createCardInstance(s, '30006')];
+  s.runner.rig.resources = [];
+  s.corp.hq = hq.map(code => createCardInstance(s, code));
+  s.corp.rd = rd.map(code => createCardInstance(s, code));
+  return s;
+}
+
+const saved = tuning.plan.tagUseWorth;
+const withFlag = <T>(on: boolean, f: () => T): T => {
+  tuning.plan.tagUseWorth = on;
+  try {
+    return f();
+  } finally {
+    tuning.plan.tagUseWorth = saved;
+  }
+};
+afterEach(() => {
+  tuning.plan.tagUseWorth = saved;
+});
+
+describe('plan.tagUseWorth: tag punishers priced by their tag use', () => {
+  it('Corp view counts a punisher its next draw may bring (Shipment in R&D, none in HQ)', () => {
+    const s = board(2, [HEDGE_FUND, HEDGE_FUND], [SHIPMENT, SHIPMENT, HEDGE_FUND, HEDGE_FUND, HEDGE_FUND, HEDGE_FUND]);
+    const off = withFlag(false, () => tagLossPerTurn(s, 'corp'));
+    const on = withFlag(true, () => tagLossPerTurn(s, 'corp'));
+    expect(off).toBe(0);
+    expect(on).toBeGreaterThan(0.5);
+    // R&D's contents only: the same cards in another order price the same
+    const t = board(2, [HEDGE_FUND, HEDGE_FUND], [HEDGE_FUND, HEDGE_FUND, HEDGE_FUND, HEDGE_FUND, SHIPMENT, SHIPMENT]);
+    expect(withFlag(true, () => tagLossPerTurn(t, 'corp'))).toBeCloseTo(on, 9);
+  });
+
+  it('Corp view: Retribution in HQ prices as the flat read did (one rig card trashed)', () => {
+    const s = board(1, [RETRIBUTION, HEDGE_FUND], [HEDGE_FUND, HEDGE_FUND, HEDGE_FUND]);
+    const off = withFlag(false, () => tagLossPerTurn(s, 'corp'));
+    const on = withFlag(true, () => tagLossPerTurn(s, 'corp'));
+    expect(off).toBeGreaterThan(0);
+    expect(on).toBeCloseTo(off, 6);
+    expect(on).toBeCloseTo(trashedCardCost(s), 6);
+  });
+
+  it('Runner view stays finite and non-negative', () => {
+    const s = board(2, [HEDGE_FUND, HEDGE_FUND, HEDGE_FUND], [SHIPMENT, RETRIBUTION, HEDGE_FUND, HEDGE_FUND]);
+    for (const on of [false, true]) {
+      const v = withFlag(on, () => tagLossPerTurn(s, 'runner'));
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
