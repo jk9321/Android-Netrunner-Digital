@@ -232,7 +232,8 @@ export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): 
  * A Corp root card's worth as `viewer` judges it (corpCardValue), but inside a draw's average (pricing `averaging`) its
  * listed keep (corpKeepValue): a card whose own worth reads a draw prices the cards drawn into its server, and their
  * prices read this card again (an agenda's steal odds price the Runner's breach trashing it), so the board price would
- * loop there. Read by rootAssetKeep and runs.ts trashNetNoPurse.
+ * loop there. A valuation rule, not a loop guard: it holds inside every draw's average, where a loop would fire or not.
+ * Read by rootAssetKeep and runs.ts trashNetNoPurse.
  */
 export function averagedCardValue(card: CardInstance, state: GameState, viewer: SideCode, left = false): number {
   return pricing().averaging ? corpKeepValue(card.cardCode) : corpCardValue(card, state, viewer, left);
