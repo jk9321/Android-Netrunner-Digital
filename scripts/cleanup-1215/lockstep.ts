@@ -90,7 +90,7 @@ async function load(dir: string, planOff: string) {
   if (planOff) synergy.applyPlanOff(planOff);
   const work = () => ({ e: evaluate.evalCalls.n as number, q: traversal.walkWork.q as number, w: traversal.walkWork.w as number });
   return {
-    ai, po, core, decks, work, kept: engine.keptCounts as { on: boolean; audit: boolean; kept: number; taken: number; dropped: number } | undefined,
+    ai, po, core, decks, work, loops: () => [...(vm.valueLoops?.values() ?? [])].reduce((a: number, b: number) => a + b, 0) as number, kept: engine.keptCounts as { on: boolean; audit: boolean; kept: number; taken: number; dropped: number } | undefined,
     clear: () => {
       hv.clearHandCaches();
       ev.clearDamageThreats();
@@ -175,7 +175,8 @@ function playDeal(t: Loaded, d: Deal) {
   const hash = createHash('sha1').update(JSON.stringify(g.state)).digest('hex').slice(0, 16);
   const kept = t.kept ? { kept: t.kept.kept, taken: t.kept.taken, dropped: t.kept.dropped } : null;
   if (t.kept) t.kept.on = false;
-  const rec = { pool: d.pool, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: actions.length, T: g.state.turnNumber, winner: g.state.winner ?? null, score: [g.state.corp.score, g.state.runner.score], error, wall: r1(wall), ms: { corp: r1(ms.corp), runner: r1(ms.runner) }, n, hash, kept, work };
+  const loops = t.loops();
+  const rec = { loops, pool: d.pool, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: actions.length, T: g.state.turnNumber, winner: g.state.winner ?? null, score: [g.state.corp.score, g.state.runner.score], error, wall: r1(wall), ms: { corp: r1(ms.corp), runner: r1(ms.runner) }, n, hash, kept, work };
   return { rec, actions, steps };
 }
 
