@@ -109,10 +109,22 @@ describe('the deciding Runner reads only what it can know of the Corp (rule 10.2
     const base = t6();
     const need = (s: GameState) => {
       reset();
-      return asSide('runner', () => boardNeed(s, 'corp'));
+      return asSide('runner', () => boardNeed(s, 'corp', 'runner'));
     };
     expect(need(swapped(base, 'inst-24', 'inst-17'))).toBe(need(base));
     expect(need(swapped(base, 'inst-14', 'inst-5'))).toBe(need(base));
+  });
+
+  // F297 (split valuations S5 cause 1): the Runner's view of the Corp's need is the same worked out in a Corp frame (the
+  // Corp's imagined Runner, the tag clock's trash cost): never the Corp's real keep
+  it("a Runner-view price of the Corp's need in a Corp frame reads the Runner's estimate, not the Corp's keep", () => {
+    const base = t6();
+    const inFrame = (side: 'corp' | 'runner', s: GameState) => {
+      reset();
+      return asSide(side, () => boardNeed(s, 'corp', 'runner'));
+    };
+    expect(inFrame('corp', base)).toBe(inFrame('runner', base));
+    expect(inFrame('corp', swapped(base, 'inst-24', 'inst-17'))).toBe(inFrame('corp', base));
   });
 });
 

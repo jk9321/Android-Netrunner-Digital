@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
 import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
-import { centralAccess } from '../src/ai/threatModel';
+import { centralAccess } from '../src/ai/accessRisk';
 import { PACE, runSuccess } from '../src/ai/effectValues';
 import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost } from '../src/ai/valueModel';
 import { asSide, valueSet, withPricing } from '../src/ai/pricing';

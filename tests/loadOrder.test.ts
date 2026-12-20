@@ -14,7 +14,7 @@ const ALLOWED: Record<string, string> = {
   // The card tables joined at load (cards/index.ts join). Under every entry the set files load first; under an order
   // that reached a set file before the index, join's Object.entries(undefined) throws at load: loud, never a silent
   // change in play. Listed rather than restructured (src/ai/cards is the Step 4 owner's to change).
-  'src/ai/cards/index.ts:24': 'card table join', // :19 until Parhelion's import line (2026-12-02), :20 until Midnight Sun's, :21 until Downfall's, :22 until Uprising's and getCardDefinition's (2026-12-07)
+  'src/ai/cards/index.ts:25': 'card table join', // :19 until Parhelion's import line (2026-12-02), :20 until Midnight Sun's, :21 until Downfall's, :22 until Uprising's and getCardDefinition's (2026-12-07), :24 until printedGains' (2026-12-19)
 };
 
 describe('module load order', () => {
@@ -128,7 +128,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
       const { asSide } = await import('../src/ai/pricing');
       const s = await position();
       asSide('corp', () => {
-        expect(boardNeed(s, 'corp')).toBeGreaterThanOrEqual(0);
+        expect(boardNeed(s, 'corp', 'corp')).toBeGreaterThanOrEqual(0);
         expect(corpPorts.keep(s)).toBeGreaterThanOrEqual(0);
         expect(typeof corpPorts.holdingRezIds(s)).toBe('object');
       });
