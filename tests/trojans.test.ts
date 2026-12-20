@@ -50,6 +50,7 @@ describe('Runner AI trojans', () => {
     [s, botulus] = runnerInstall(s, BOTULUS, ansel);
     const one = iceCost(s, s.corp.servers['remote-9'].ice[0]);
     expect(one).toBeLessThan(bare);
+    s = structuredClone(s); // an asked board is read only (freezeAsked): the counters go on a copy
     addCounters(find(s, botulus), 'virus', 2);
     expect(iceCost(s, s.corp.servers['remote-9'].ice[0])).toBe(0);
   });
