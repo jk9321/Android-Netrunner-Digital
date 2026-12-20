@@ -41,10 +41,11 @@ export function endTurn(state: GameState, action: EndTurnAction): void {
 
 /**
  * The engine fuzzer's record of the last discard step as it finished (rules 5.5.4): the hand and the limit the moment
- * the step's discards were made, before the abilities they trigger resolve (Steelskin Scarring "when trashed from your
- * grip... draw 2"), the paid ability window and the turn's formal end (5.6.3b-d, 5.7.2b-d), where abilities may still
- * draw ("When a discard phase ends": The Class Act). Off in play; play never reads it. Trial runs write it too; a
- * legality check's board taken as the real move writes it again when taken (holdProbeWrite).
+ * the step's discards were made, before the abilities they trigger resolve ("whenever you discard": Magdalene
+ * Keino-Chemutai; a discard is not a trash, rules 1.19.3), the paid ability window and the turn's formal end (5.6.3b-d,
+ * 5.7.2b-d), where abilities may still draw ("When a discard phase ends": The Class Act). Off in play; play never reads
+ * it. Trial runs write it too; a legality check's board taken as the real move writes it again when taken
+ * (holdProbeWrite).
  */
 export const discardStepCheck: { on: boolean; last: { side: SideCode; hand: number; limit: number; skipped: boolean } | null } = { on: false, last: null };
 
