@@ -13,7 +13,7 @@ Android: Netrunner digital game (React + TypeScript + Vite, Cloudflare Worker ho
 - `RULE-BETA-HOLDS-NEW` `beta` holds ALL new AI work and all new card sets. Jeff bug-tests it on the beta Cloudflare preview. Beta merges to `main` only when Jeff says so.
 - `RULE-FEATURE-PREVIEW` Larger work Jeff will test first goes on a named feature branch; its preview is deployed by hand (Actions -> Deploy -> Run workflow with the branch name; URL `<branch>-android-netrunner-digital.jk9321.workers.dev`).
 - `RULE-NO-CLAUDE-BRANCHES` Never push throwaway `claude/*` branches.
-- `RULE-BRANCH-CLEANUP` Merged branches are deleted nightly by `.github/workflows/cleanup-branches.yml` (keeps main, beta, ai-batch-results, branches with an open PR or unmerged commits). Never ask Jeff to delete a merged branch; mention a branch only if it is abandoned or parked with unmerged work and needs his decision.
+- `RULE-BRANCH-CLEANUP` `.github/workflows/cleanup-branches.yml` runs nightly: it deletes merged branches (by ancestry or content) and archives as tag `archive/<name>` then deletes unmerged branches with no commit for 7 days (keeps main, beta, ai-batch-results, open PRs and `KEEP_UNMERGED`). Never ask Jeff to delete a branch; to park one longer, add it to `KEEP_UNMERGED` and tell him.
 - `RULE-RESET-OLD-CLONES` Threads with clones from before 2026-10-23 must reset to current history, never push old history.
 
 ## Rules correctness
