@@ -14,7 +14,7 @@
  * real state (Q1 win now, Q3 score now, Q6 money with the base's pick), else 'order/look/line' (the order is on the
  * view in both; Q4/Q5, the look-ahead's memory or the context line).
  *
- * Also per decision: the real-state fallbacks (corp/core.ts honestCorpCounts) and, with CLICK_AUDIT=1, the click-cache
+ * Also per decision: the real-state fallbacks (turnPlanner.ts honestCorpCounts) and, with CLICK_AUDIT=1, the click-cache
  * audit (handValues clickAudit: a value served from the cache worked out again on the asking board; ruling 9).
  * One JSON line per decision. Sum with fire-count-sum.mjs.
  *   SHARD=0/64 npx vite-node scripts/honest-corp-decision/fire-count.ts > fc-0.txt
@@ -24,7 +24,8 @@ import { CardInstance, GameAction, GameState, activePrompt, getLegalActions } fr
 import { HeuristicCorpAI } from '../../src/ai';
 import { asSide, withPricing } from '../../src/ai/pricing';
 import { clickAudit, decisionContext, drawAudit } from '../../src/ai/handValues';
-import { corpDecide, honestCorpCounts } from '../../src/ai/corp/core';
+import { corpDecide } from '../../src/ai/corp/core';
+import { honestCorpCounts } from '../../src/ai/turnPlanner';
 import { decideRez } from '../../src/ai/corp/rez';
 import { corpDecisionView, plannerOn, promptNamedIds } from '../../src/ai/turnPlanner';
 import { winNowAction, scoreNowPlan } from '../../src/ai/winNow';

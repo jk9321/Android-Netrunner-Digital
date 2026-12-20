@@ -1,5 +1,5 @@
 /**
- * An ice still in R&D is priced as installed where the Corp's order would install it, with its share of the Corp's money
+ * An ice still in R&D is priced as installed where the Corp's ice rules would install it, with its share of the Corp's money
  * for the rez (src/ai/handValues.ts deckPlayedWorth, placedIce; docs/ai-priced-quantities.md V3, V4). An ice already in
  * HQ keeps the board's price of it installed unrezzed, so installing it now keeps its gain.
  * Rules (Comprehensive Rules v26.03): 5.2.6c (draw), 8.5.11a (installing ice costs 1 credit per ice already protecting
@@ -41,9 +41,10 @@ describe('an ice in R&D is priced with the money that installs and rezzes it; an
     const poor = broke(s);
     for (const c of poor.corp.rd.filter(c => cardDef(c).type_code === 'ice')) expect(drawn(poor, c)).toBe(floor(poor));
     expect(asCorp(s, () => cardRate(s, 'corp', 'now'))).toBeGreaterThan(asCorp(poor, () => cardRate(poor, 'corp', 'now')));
-    // The order installs Kessleroid as R&D's third ice (2 credits to install): worth its install and click there, no more,
-    // so it stays at the floor with the money too
-    expect(drawn(s, rdIce(s, 'Kessleroid'))).toBe(floor(s));
+    // The clean-sheet Corp's ice rules (corpPorts.iceServers, simpleCorp.ts rulesIceServers) start the scoring remote
+    // with Kessleroid (HQ and R&D hold 2 ice each, two agendas wait in HQ): above the floor with the money. The old
+    // order put it on R&D as the third ice (2 credits to install), at the floor
+    expect(drawn(s, rdIce(s, 'Kessleroid'))).toBeGreaterThan(floor(s));
   });
 
   it('3001 T5 (9 credits, centrals bare): Pulse (rez 3) is above the floor with the money and at the floor with none; so is the card drawn', () => {

@@ -235,7 +235,6 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   // names the host ice and its subroutine, the translator matches an unless step on the encountered ice and its resolving
   // index (runner/walkTranslate.ts promptStep), so the borrowed prompt gets no step and its fallback answer (R-399 build:
   // board 199, Lamplighter's tag taken, then its "End the run if the Runner is tagged")
-  { name: 'borrowed subroutine', on: (s, server) => iceTitles(s, server).includes('Mycoweb') },
   { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
 

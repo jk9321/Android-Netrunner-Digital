@@ -103,8 +103,8 @@ export function playedWorth(state: GameState, card: CardInstance): number {
 }
 
 /**
- * An ice still in R&D, priced as installed unrezzed where the Corp's order would install it
- * (corpPorts.iceServers: the servers it offers, the best of them if several), by the ice's owner (iceValues.ts
+ * An ice still in R&D, priced as installed unrezzed where the Corp's ice rules would install it
+ * (corpPorts.iceServers: the clean-sheet Corp's ice steps; the best of them if several), by the ice's owner (iceValues.ts
  * placedIceWorth): its share of the Corp's money for the rez once the install is paid (1 credit per ice already
  * protecting the server, rule 8.5.11a) and what it would protect there, less the install. `install` is the credits that
  * install costs, which the soon test adds to the rez (heldFromPlayed). With no install offered or payable, the ice as
@@ -131,9 +131,9 @@ function placedIce(state: GameState, card: CardInstance): { worth: number; insta
 }
 
 /**
- * Where the order would install the ice `card` (corpPorts.iceServers), asked once per decision on its root board (the
- * anchor inDecision made) and read on every board the decision prices, as the deck's average card prices its cards
- * (rootDeckAverage): the placement rules run hold counts and line searches, too slow to ask on every look-ahead board.
+ * Where the Corp's ice rules would install the ice `card` (corpPorts.iceServers), asked once per decision on its root
+ * board (the anchor inDecision made) and read on every board the decision prices, as the deck's average card prices its
+ * cards (rootDeckAverage): the rules read the hold walk (iceFit.ts), too slow to ask on every look-ahead board.
  * A server the asking board no longer has is skipped. Outside a decision, the asking board's own.
  */
 function iceServers(state: GameState, card: CardInstance): string[] {

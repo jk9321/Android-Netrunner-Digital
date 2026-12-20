@@ -4,6 +4,7 @@ import { GameAction, GameState, executeAction, getLegalActions } from '../src/co
 import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { asSide, withPricing } from '../src/ai/pricing';
+import { tuning } from '../src/ai/synergy';
 import { corpKnownRdSlots, guessHidden } from '../src/ai/runnerReply';
 import { corpDecisionView, decisionSeedFor } from '../src/ai/turnPlanner';
 
@@ -72,14 +73,23 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
   });
 
   it('seed 7 T6: the draw line is no longer scored on the one drawn agenda (phase A: -9.28 at 2 samples, 2.41 over every draw)', () => {
-    const values = withDiagnostics(d => {
-      let got: { a: GameAction; v: number }[] = [];
-      d.onCandidates = (side, v, actions) => {
-        if (side === 'corp' && !got.length) got = actions.map((a, i) => ({ a, v: v[i] }));
-      };
-      new HeuristicCorpAI().chooseAction(structuredClone(s));
-      return got;
-    });
+    // The old Corp as it plays when it is the Corp createAgent gives (plan.simpleCorp off): its reply samples' Corp is
+    // itself. With the clean-sheet Corp in its samples the two lines tie (draw 5.84, credit 5.77)
+    const was = tuning.plan.simpleCorp;
+    tuning.plan.simpleCorp = false;
+    let values: { a: GameAction; v: number }[];
+    try {
+      values = withDiagnostics(d => {
+        let got: { a: GameAction; v: number }[] = [];
+        d.onCandidates = (side, v, actions) => {
+          if (side === 'corp' && !got.length) got = actions.map((a, i) => ({ a, v: v[i] }));
+        };
+        new HeuristicCorpAI().chooseAction(structuredClone(s));
+        return got;
+      });
+    } finally {
+      tuning.plan.simpleCorp = was;
+    }
     // On beta 29fbe00 (U1c, before this commit) the draw line read -9.73 and the Kessleroid on HQ (which also draws) -6.78;
     // with the draws dealt again, 3.00 and 4.97 (the pick stays the Kessleroid on HQ, f136DeadPurge.test.ts)
     // Untangle U5 V1-4 (rev 1 S3): the reply's Runner knows an agenda in HQ (35044) and now prices it at its own points, so

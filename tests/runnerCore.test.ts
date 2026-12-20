@@ -474,7 +474,8 @@ const RECORDED: Record<string, unknown> = {
   // Corp gameplan order (sections; every legal server offered): the same answer; one more reply Runner (instances 14 -> 15, frozen 298 -> 291, remember 173 -> 155)
   // The Corp's next-turn money reads (nextTurnMoney.ts runnerMoney in stealOdds, corpTurnIncome, runnerTurnHold): the same answer, the same instances; 2 fewer remembers (frozen 291 -> 289, remember 155 -> 153)
   // The click order (bestClick.ts: a play worth more on a later click steps back): a reply Runner's turn plays in another order; the same answer, the same instances (frozen 289 -> 292, remember 153 -> 157)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":292,"byRole":{"reply.plannerOff":{"instances":15,"remember":157,"rank":75,"start":75,"played":75}}},
+  // The reply samples' Corp is the Corp createAgent gives, in its rules mode (the clean-sheet Corp under plan.simpleCorp): the same answer; the samples' Corp plays its own rules (instances 15 -> 18, frozen 292 -> 360, remember 157 -> 203)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":360,"byRole":{"reply.plannerOff":{"instances":18,"remember":203,"rank":90,"start":90,"played":90}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
@@ -506,7 +507,8 @@ const RECORDED: Record<string, unknown> = {
   // The gameplan's goal (gap step): on this board it installs HQ's ice in a new remote for the agenda and asks no oracle, so
   // the board drops HQ's and R&D's ice (goal out of reach); recorded with the whole file on beta and the branch alike (the
   // same counts): the answer is a draw, the oracle still asked (plannerOff instances 20, plannerOn 2)
-  oracle: {"answer":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","live":42,"frozen":358,"byRole":{"nested.plannerOff":{"instances":20,"remember":209,"rank":111,"start":111,"played":75},"nested.plannerOn":{"instances":2,"remember":26,"rank":10,"start":10,"played":10}}},
+  // The reply samples' Corp is the Corp createAgent gives (the clean-sheet Corp under plan.simpleCorp), here inside the old Corp's look-ahead: the same answer, fewer nested Runners (plannerOff 20 -> 18, plannerOn 2 -> 1; frozen 358 -> 319)
+  oracle: {"answer":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","live":22,"frozen":319,"byRole":{"nested.plannerOff":{"instances":18,"remember":199,"rank":91,"start":91,"played":75},"nested.plannerOn":{"instances":1,"remember":13,"rank":5,"start":5,"played":5}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads
