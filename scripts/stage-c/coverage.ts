@@ -6,6 +6,7 @@
  * listed by kind with examples: the same card at place's server, or not offered at all.
  *   SHARD=0/4 npx vite-node scripts/stage-c/coverage.ts > cov-0.json
  */
+import '../../src/ai'; // the AI entry: loads the Corp side and the oracle's play-out
 import { GameAction, GameState, cardDef, findCardAnywhere, getLegalActions } from '../../src/core';
 import { asSide, plan, withPricing } from '../../src/ai/pricing';
 import { decisionContext } from '../../src/ai/handValues';

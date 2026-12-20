@@ -516,19 +516,18 @@ describe('AI code health (audit guards)', () => {
     expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(22);
   });
 
-  // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a
-  // registrar every entry loads
-  it('keeps the cycle holding runnerAI.ts to exactly {corpAI, runnerAI, runnerReply, turnPlanner}', () => {
-    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts'));
-    expect(found.map(c => [...c].sort())).toEqual([['corpAI.ts', 'runnerAI.ts', 'runnerReply.ts', 'turnPlanner.ts']]);
+  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents are
+  // handed in, corpAI.ts REPLY_AGENTS; the oracle's play-out is registered by index.ts), so no import cycle holds an agent
+  it('keeps every import cycle free of the agents (runnerAI.ts, corpAI.ts)', () => {
+    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('corpAI.ts'));
+    expect(found).toEqual([]);
   });
 
   // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'index.ts': 'createAgent: the Normal Runner',
-      'runnerReply.ts': "the reply's Runner and the oracle playout's Runner",
-      'corpAI.ts': "the Corp agent's own rankMainActions (not the Runner's)",
+      'corpAI.ts': "REPLY_AGENTS: the reply samples' Runner (and the Corp agent's own rankMainActions, not the Runner's)",
+      'index.ts': 'createAgent: the Normal Runner; the oracle play-out it registers',
     };
     const found = aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runnerAI.ts' && /\brankMainActions\(|new HeuristicRunnerAI\b/.test(aiText(f)));
     expect(found.filter(f => !(f in ALLOWED))).toEqual([]);
