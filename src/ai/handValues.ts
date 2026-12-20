@@ -250,9 +250,30 @@ const deckAverage = new WeakMap<GameState, Map<string, number>>();
 /**
  * On-hit audits of handValues' maps (test-only: tests/handCacheAudit.test.ts, scripts/cache-bisect.ts): with `on`, every
  * value served from the map is worked out again on the asking board and compared; a mismatch is a hit the key let
- * through for another board.
+ * through for another board. `copies` / `copyMismatches`: deckSum's copies of a card served the first copy's worth,
+ * each worked out again for itself.
  */
-export const drawAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[] };
+export const drawAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[], copies: 0, copyMismatches: 0 };
+
+/**
+ * The per-board average's sum: each deck card's drawnWorth, in deck order, a copy of a card already priced on this board
+ * served that copy's worth (a card in a deck is priced by what it is: its code, the board and the money), so a deck of
+ * three copies a card prices each card once. Summed in the same order as one by one, so the total is the same number.
+ */
+function deckSum(state: GameState, deck: CardInstance[], money: number): number {
+  const byCode = new Map<string, number>();
+  let sum = 0;
+  for (const c of deck) {
+    let worth = byCode.get(c.cardCode);
+    if (worth === undefined) byCode.set(c.cardCode, (worth = drawnWorth(state, c, money)));
+    else if (drawAudit.on) {
+      drawAudit.copies++;
+      if (drawnWorth(state, c, money) !== worth) drawAudit.copyMismatches++;
+    }
+    sum += worth;
+  }
+  return sum;
+}
 export const clickAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[] };
 /** Empties handValues' maps (test-only: scripts/cache-bisect.ts). */
 export function clearHandCaches(): void {
@@ -311,7 +332,7 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   if (cached !== undefined && !drawAudit.on) return cached;
   // While the average is worked out, a card's worth that needs the average card (cardRate) gets the flat rate:
   // the deck's average card can't depend on itself (a value loop otherwise, valueModel.ts guardLoop)
-  const value = withPricing({ averaging: true }, () => (deck.length ? deck.reduce((n, c) => n + drawnWorth(state, c, money), 0) / deck.length : P(K.drawnCard)));
+  const value = withPricing({ averaging: true }, () => (deck.length ? deckSum(state, deck, money) / deck.length : P(K.drawnCard)));
   if (cached !== undefined) {
     // The audit (test-only): a value served from the map, worked out again on the asking board
     drawAudit.checked++;

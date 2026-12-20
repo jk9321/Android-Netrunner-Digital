@@ -14,7 +14,8 @@ import {
   iceStrength,
 } from '../core';
 import { Agent, ScoredAction } from './agent';
-import { agentDecision } from './pricing';
+import { agentDecision, frameKeys } from './pricing';
+import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
@@ -407,9 +408,25 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
   return installTo(ctx, card, 'new');
 }
 
+/**
+ * The board after `a` with its prompts answered (prompts.ts settled), once per board, action and pricing frame: one
+ * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
+ * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
+ */
+const settledPlays = new WeakMap<GameState, Map<string, GameState | null>>();
+function settledOnce(state: GameState, a: GameAction): GameState | null {
+  const keys = frameKeys();
+  const key = `${JSON.stringify(a)}|${keys.pricing}|${keys.context}`;
+  const plays = stateEntries(settledPlays, state);
+  if (plays.has(key)) return plays.get(key)!;
+  const after = settled(state, a, 'simpleCorp');
+  plays.set(key, after);
+  return after;
+}
+
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
 function netCredits(view: GameState, a: GameAction): { after: GameState; net: number } | null {
-  const after = settled(view, a, 'simpleCorp');
+  const after = settledOnce(view, a);
   if (!after) return null;
   return { after, net: after.corp.credits - view.corp.credits };
 }

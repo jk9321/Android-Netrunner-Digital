@@ -119,6 +119,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
   'corp/lines:placerMemo': 'stateEntries',
+  'simpleCorp:settledPlays': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
