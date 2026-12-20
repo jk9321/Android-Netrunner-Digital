@@ -118,11 +118,10 @@ describe('F136: no dead purge', () => {
     expect(pick.type).not.toBe('PURGE_VIRUS');
   }, 120000);
 
-  // g1-2021-t15: since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no
-  // remote steal penalty (the negative worth stood in for one) and an agenda goes in on click 2. F265 2b
-  // (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; that board is its test
+  // g1-2021-t15: the Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts
+  // remoteAgendasExposure), so no agenda goes in on click 2
   for (const name of ['g1-2021-t15', 'g1-1911-t10'])
-    (name === 'g1-2021-t15' ? it.fails : it)(`${name}, the whole Corp turn: no purge, and no agenda install on clicks 2-3`, () => {
+    it(`${name}, the whole Corp turn: no purge, and no agenda install on clicks 2-3`, () => {
       const played = corpTurn(board(name));
       expect(played.length).toBeGreaterThan(0);
       expect(played.some(p => p.purge)).toBe(false);

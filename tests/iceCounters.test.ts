@@ -174,8 +174,8 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
 
   // The counters' realized jump is on iceWorth's board already, so beta plays this too; the pin keeps
   // the play with the owner, whose forward term at Pharos 0 or 1 is part of the jump the ability no longer adds
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
-  it.fails('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
+  // The Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts remoteAgendasExposure)
+  it('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
     for (const n of [0, 1]) {
       const s = stillNoTargets();
       s.corp.clicks = 1;

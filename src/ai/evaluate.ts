@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { breachChance, centralAccess, runRate } from './accessRisk';
+import { breachChance, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
@@ -359,7 +359,10 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
  */
 function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
   const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
-  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
+  // A Corp turn about to begin with no clicks yet (the engine gains them before its corp_turn_start window, so only a
+  // board handed on before that, corp/rez.ts next): its allotted clicks are still to come
+  const left = state.turnStep?.kind === 'corp_turn_start' && state.corp.clicks === 0 ? budget + perTurn : budget;
+  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - left) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
 }
 
 /**
@@ -416,9 +419,35 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  // breachChance('hq')'s two parts (runRate, the run's success) taken apart around the access: a product in another
-  // order differs in the last bits, which reorders the planner's ties (same moves, about 15% more search on one game)
-  return logValue('agenda', 'hqAgendasExposure', state, runRate('hq') * centralAccess(state, 'swing').hqNow * success * accesses * held * turnLeft, viewer);
+  // HQ's stake (iceValues hqRunStake: runRate times one access) times the run's success: breachChance('hq')'s parts in
+  // this order (another order differs in the last bits and reorders the planner's ties)
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * success * accesses * held * turnLeft, viewer);
+}
+
+/**
+ * Agendas installed in remotes (Corp view only, as the HQ exposure; never in the Runner's frames): the Runner's next turn
+ * gets into a remote at accessRisk.ts breachChance (the remote's run rate times its ice's pass odds, an open remote 1) and
+ * a breach takes every agenda in its root (breachPool's fixed part, rules 7.3.2, 7.4). Each is priced at the Runner's
+ * points (stolenAgendaCost 'runner'): the Corp's own loss stays in agendaWorth's standing odds, and the Runner's gain is
+ * what the floor took off it, so a steal next turn never costs more than one now. Charged only for the agendas still there
+ * on that turn (one the Corp finishes this turn on the turn's shared budget is scored first: agendaRunnerTurns), on the
+ * Runner's own turn by the runs its clicks left can make, and not on a board whose Corp turn has not begun (the
+ * corp_turn_start step: that turn's installs and scores come first). The turns after are agendaWorth's (its standing
+ * odds); this is the next turn's loss, which the floor on agendaWorth no longer carries. Owner of an agenda lost from a
+ * remote (registry).
+ */
+export function remoteAgendasExposure(state: GameState, viewer: SideCode, budgets?: Map<string, { clicks: number; credits: number }>): number {
+  if (viewer !== 'corp' || runnerFrame() || state.turnStep?.kind === 'corp_turn_start') return 0;
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
+  if (turnLeft <= 0) return 0;
+  let loss = 0;
+  for (const server of Object.values(state.corp.servers)) {
+    if (!server.isRemote) continue;
+    const held = fixedAgendas(state, server.id).filter(c => agendaRunnerTurns(state, Math.max(0, advancementRequirement(state, c) - c.advancementCounters), false, budgets?.get(c.instanceId) ?? state.corp) >= 1);
+    if (held.length === 0) continue;
+    loss += breachChance(state, server.id) * held.reduce((n, c) => n + stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'runner'), 0);
+  }
+  return logValue('agenda', 'remoteAgendasExposure', state, loss * turnLeft, viewer);
 }
 
 /**
@@ -486,7 +515,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer);
+  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
 }
 
 /**

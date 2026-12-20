@@ -69,7 +69,7 @@ function malapertSearch(hq: number, retribution = false): GameState {
 const SG_AGENDAS = ALL_CARDS.filter(c => c.side_code === 'corp' && c.type_code === 'agenda' && /^300/.test(c.code));
 
 describe('F117: a searched card priced by its owner', () => {
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one, and Offworld Office now goes to a new bare remote. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), Offworld Office goes to a new bare remote. With the remote steal penalty back (evaluate.ts remoteAgendasExposure) the board and the prompt scorer still part on Luminal Transubstantiation (the Corp installs it in remote-2, the board prefers HQ); not traced
   it.fails('bar 3: Off the Books installs each System Gateway agenda where the board itself prices it best (the iced remote, by 1.72 for Send a Message), but two', () => {
     expect(SG_AGENDAS.length).toBe(8);
     const rows: string[] = [];
