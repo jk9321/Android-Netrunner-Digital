@@ -824,7 +824,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   };
   for (const name of SIMPLE.steps) {
     if (out.length >= k) break;
-    add(STEPS[name]?.(m));
+    const a = STEPS[name]?.(m);
+    add(a);
+    // A card the engine also lets the Corp install faceup (BANGUN's agendas): that form beside it, for the look-ahead to price
+    if (k > 1 && a?.type === 'INSTALL_CARD' && !a.faceUp)
+      add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
   return { actions: out, reflex: false };
