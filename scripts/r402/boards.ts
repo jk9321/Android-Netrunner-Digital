@@ -76,6 +76,25 @@ function playTurn(start: GameState, planner: boolean): string[] {
 }
 
 const seed = Number(process.argv[2] ?? 3);
+// RANK=<card title substring>: the planner-off ranking (leaf scores) of each decision on that board from 4 clicks, as played
+if (process.env.RANK) {
+  const b = BOARDS.find(x => title(x.card).includes(process.env.RANK!))!;
+  const gr = new GameRunner(board(seed, b, Number(process.env.CLICKS ?? 4)), { corp: createAgent('corp', 'normal'), runner: process.env.PLANNER === '1' ? createAgent('runner', 'normal') : new HeuristicRunnerAI({ planner: false }) });
+  const turn = gr.state.turnNumber;
+  for (let i = 0; i < 80; i++) {
+    const s = gr.state;
+    if (s.winner || s.turnNumber !== turn || s.activePlayer !== 'runner') break;
+    if (!s.pendingPrompts.length && !s.activeRun && s.runner.clicks > 0) {
+      const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(structuredClone(s));
+      console.log(`clicks ${s.runner.clicks}, grip ${s.runner.grip.map(c => title(c.cardCode)).join(', ')}`);
+      for (const r of ranked.slice(0, 7)) console.log(`   ${r.score.toFixed(2).padStart(7)}  ${describeAction(s, r.action)}`);
+    }
+    gr.step();
+    const a = gr.last!;
+    if (a.player === 'runner' && a.type !== 'PASS' && a.type !== 'CONTINUE_RUN' && a.type !== 'RESOLVE_PROMPT') console.log(` -> ${describeAction(s, a)}`);
+  }
+  process.exit(0);
+}
 for (const b of BOARDS) {
   for (const planner of [true, false]) {
     for (const clicks of [4, 3, 2, 1]) {
