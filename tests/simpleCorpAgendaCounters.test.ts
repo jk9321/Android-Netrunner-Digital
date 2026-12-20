@@ -78,6 +78,15 @@ describe('SimpleCorpAI plays Moon Pool for its line (agendaCounters)', () => {
     expect(withSwitch(true, () => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(none.s)))).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: none.pool });
   });
 
+  // F309 review: the score-this-turn reflex comes before the line. Offworld Office at 1 of 4 with 3 clicks and $8 scores by
+  // advances alone this turn, so the rules advance it rather than spend the agendas in HQ on counters
+  it('an agenda scorable this turn by advances is advanced first, with the line open', () => {
+    const { s, pool, target } = board(true);
+    const first = withSwitch(true, () => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s)));
+    expect(first).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: target });
+    expect(first).not.toMatchObject({ type: 'USE_ABILITY', cardInstanceId: pool });
+  });
+
   it('with no click left the line still runs before the turn ends', () => {
     const { s, pool } = board(true);
     s.corp.clicks = 0;
