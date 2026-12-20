@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { allInstalledCards } from '../src/core/engine/cardEffects';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { purgeLive } from '../src/ai/corp/candidates';
@@ -42,14 +42,14 @@ function decide(s: GameState) {
     d.onOrder = (_s, ranked) => {
       if (!order.length) order = [...ranked];
     };
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
     return { pick, cands, order, passIn: d.planner.passIn, passPicked: d.planner.passPicked };
   });
 }
 
 /** The Corp's whole turn from `s` (both sides the Normal AI): each click it spent, whether it purged, and whether it installed an agenda. */
 function corpTurn(s: GameState): { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] {
-  const g = new GameRunner(structuredClone(s), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
   const played: { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] = [];
   for (let i = 0; i < 80 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && !g.state.winner; i++) {
     const before = g.state;
@@ -118,11 +118,10 @@ describe('F136: no dead purge', () => {
     expect(pick.type).not.toBe('PURGE_VIRUS');
   }, 120000);
 
-  // g1-2021-t15: since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no
-  // remote steal penalty (the negative worth stood in for one) and an agenda goes in on click 2. F265 2b
-  // (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; that board is its test
+  // g1-2021-t15: the Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts
+  // remoteAgendasExposure), so no agenda goes in on click 2
   for (const name of ['g1-2021-t15', 'g1-1911-t10'])
-    (name === 'g1-2021-t15' ? it.fails : it)(`${name}, the whole Corp turn: no purge, and no agenda install on clicks 2-3`, () => {
+    it(`${name}, the whole Corp turn: no purge, and no agenda install on clicks 2-3`, () => {
       const played = corpTurn(board(name));
       expect(played.length).toBeGreaterThan(0);
       expect(played.some(p => p.purge)).toBe(false);

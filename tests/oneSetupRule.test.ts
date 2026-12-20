@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, actingSide, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { giveCard, installForTest, installIceForTest, newGame } from './helpers';
 
 /**
@@ -25,7 +25,7 @@ describe('one rule for plays that let an agenda be finished', () => {
   /** The Normal Corp plays the rest of its turn. */
   const turn = (state: GameState) => {
     let s = state;
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner', 'normal');
     for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner; i++) s = executeAction(s, (actingSide(s) === 'corp' ? corp : runner).chooseAction(s));
     return s;

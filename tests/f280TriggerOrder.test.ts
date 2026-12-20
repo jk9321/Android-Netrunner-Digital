@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 /**
  * Jeff's playtest #107 T8 (netrunner-ai/playtests/report-107-review.md finding 2; tracker F280): Anoetic Void and
@@ -27,7 +27,7 @@ function replayTo(at: number): GameState {
 }
 
 const picked = (s: GameState): string | undefined => {
-  const a = createAgent('corp', 'normal').chooseAction(s);
+  const a = new HeuristicCorpAI().chooseAction(s);
   const p = activePrompt(s) as { options: { id: string; label: string }[] };
   return a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? p.options.find(o => o.id === (a.choice as { optionId: string }).optionId)?.label : undefined;
 };

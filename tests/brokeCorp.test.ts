@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, executeAction } from '../src/core';
 import { agendaWorth } from '../src/ai/evaluate';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { sideCreditValue } from '../src/ai/valueModel';
 
 /**
@@ -23,7 +23,7 @@ const turn17 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/bug-
 const bareAgendas = (s: GameState) =>
   Object.values(s.corp.servers).filter(sv => sv.isRemote && sv.ice.length === 0 && sv.root.some(c => cardDef(c).type_code === 'agenda')).length;
 
-function playTurn(s: GameState, corp = createAgent('corp', 'normal')): GameState {
+function playTurn(s: GameState, corp = new HeuristicCorpAI()): GameState {
   for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
     const action = corp.chooseAction(s);
     s = executeAction(s, action);
@@ -88,7 +88,7 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
   // 1-credit rez is not going broke, so 6 is the floor.)
   it('finishes Send a Message this turn and keeps credits to rez with (Normal)', () => {
     let s = threeCredits();
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     s = playTurn(s, corp);
     expect(s.corp.score).toBe(4);
     expect(s.corp.credits + s.corp.hq.filter(c => cardDef(c).title === 'Petty Cash').length * 2).toBeGreaterThanOrEqual(6);

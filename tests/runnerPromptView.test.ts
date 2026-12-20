@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { GameAction, GameState, actingSide, createInitialGameState, isLegalAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { answerPrompt } from '../src/ai/prompts';
 import { guessRunnerView, runnerUnknownSlots } from '../src/ai/runnerReply';
@@ -159,7 +159,7 @@ describe('the Runner answers its prompts on the honest view (B3 commit 2)', () =
     const decks = [...ALL_DECKS, ...NRDB_TEST_DECKS];
     const corp = decks.find(x => x.side === 'corp' && x.name === d.corpDeck)!;
     const runner = decks.find(x => x.side === 'runner' && x.name === d.runnerDeck)!;
-    const g = new GameRunner(createInitialGameState(deckGameSetup(d.seed, corp, runner)), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(createInitialGameState(deckGameSetup(d.seed, corp, runner)), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     let corpDecisions = 0;
     let runnerAnswers = 0;
     for (let i = 0; i < 2000 && !g.state.winner && g.state.turnNumber <= fx.state.turnNumber; i++) {

@@ -18,7 +18,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, executeAction, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { tuning } from '../src/ai/synergy';
 import { place, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
@@ -52,7 +52,7 @@ function corpMain(credits: number, clicks = 3): GameState {
 
 /** Normal against Normal from the Corp's decision to the end of its next turn. */
 function throughNextCorpTurn(s: GameState): { state: GameState; corpMoves: GameAction[][] } {
-  const corp = createAgent('corp', 'normal');
+  const corp = new HeuristicCorpAI();
   const runner = createAgent('runner', 'normal');
   const corpMoves: GameAction[][] = [[]];
   let corpTurns = 1;

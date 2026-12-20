@@ -44,7 +44,7 @@ export const NEW_FUNCTION = `
  */
 export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCode, n: number): number {
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
-  const need = creditNeed(state, side);
+  const need = creditNeed(state, side, side);
   const broke = side === 'corp' && viewer === 'corp' ? BROKE_SLOPE : 0;
   const worth = (c: number, reach: number) => (reach ? creditSlide(c + reach, need, broke) + Math.min(c, 0) : creditSlide(c, need, broke));
   const own = side === 'corp' && viewer === 'corp';

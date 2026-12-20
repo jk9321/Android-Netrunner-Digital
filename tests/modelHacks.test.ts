@@ -3,7 +3,7 @@ import { pettyCashReplay, placedCounterWorth, rezzedWorth } from '../src/ai/effe
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agendaWorth } from '../src/ai/evaluate';
 import { newGame } from './helpers';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { GameState, actingSide, cardDef, executeAction } from '../src/core';
 
 const actingSideIsRunner = (s: GameState) => actingSide(s) === 'runner';
@@ -21,7 +21,7 @@ describe('value hacks replaced by the model (Jeff, 2026-10-28; plan.modelHacks)'
 
   // V-B B6 item 17: an agenda's counter is the owner's step (agendaWorth on its server, corpBoardValue's arguments), whose
   // steal odds by server replace the old iced / 0.3 factor
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner) the step at 0 of 4 counters reads 0. The remote steal penalty is now corpBoardValue's own term (remoteAgendasExposure), which this pin, reading agendaWorth alone, does not see
   it.fails('a placed counter: on an agenda, the owner\'s step on its server; on a bare trap, the bluff and the damage', () => {
     const at = (ice: string[]) => {
       const s = newGame();
@@ -68,7 +68,7 @@ describe('the last two hacks on the model (Jeff, 2026-10-28; plan.modelHacks.fin
     const nano = game.nano;
     let s = game.s;
     const agenda = s.corp.servers['remote-9'].root[0].instanceId;
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner && !actingSideIsRunner(s); i++) s = executeAction(s, corp.chooseAction(s));
     expect(s.corp.scoreArea.map(c => c.instanceId)).toContain(agenda);
     expect(s.corp.hq.map(c => c.instanceId)).not.toContain(nano.instanceId);

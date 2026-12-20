@@ -330,6 +330,7 @@ describe('AI code health (audit guards)', () => {
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
       'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],
+      'simpleCorp.ts': [5, "the clean-sheet Corp's rules: did a line score (the printed score went up, a fact), and the SC_OVERRIDES measurement log"],
     };
     const dir = new URL('../src/ai/', import.meta.url);
     const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.ts'));
@@ -516,19 +517,19 @@ describe('AI code health (audit guards)', () => {
     expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(22);
   });
 
-  // Tracker R-28 (parked): the cycle that holds the Runner agent is these four and does not grow; ending it needs a
-  // registrar every entry loads
-  it('keeps the cycle holding runnerAI.ts to exactly {corpAI, runnerAI, runnerReply, turnPlanner}', () => {
-    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts'));
-    expect(found.map(c => [...c].sort())).toEqual([['corpAI.ts', 'runnerAI.ts', 'runnerReply.ts', 'turnPlanner.ts']]);
+  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents are
+  // handed in, corpAI.ts REPLY_AGENTS; the oracle's play-out is registered by index.ts), so no import cycle holds an agent
+  it('keeps every import cycle free of the agents (runnerAI.ts, corpAI.ts)', () => {
+    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('corpAI.ts'));
+    expect(found).toEqual([]);
   });
 
   // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'index.ts': 'createAgent: the Normal Runner',
-      'runnerReply.ts': "the reply's Runner and the oracle playout's Runner",
-      'corpAI.ts': "the Corp agent's own rankMainActions (not the Runner's)",
+      'corpAI.ts': "REPLY_AGENTS: the reply samples' Runner (and the Corp agent's own rankMainActions, not the Runner's)",
+      'index.ts': 'createAgent: the Normal Runner; the oracle play-out it registers',
+      'simpleCorp.ts': "B3's second Runner turn (secondTurnLeaf, SIMPLE.depth2, off by default)",
     };
     const found = aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runnerAI.ts' && /\brankMainActions\(|new HeuristicRunnerAI\b/.test(aiText(f)));
     expect(found.filter(f => !(f in ALLOWED))).toEqual([]);
@@ -606,6 +607,8 @@ describe('AI code health (audit guards)', () => {
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
+        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp): its own lock rule while SIMPLE.lockWalk is off; the hold walk (iceFit.ts remoteLocked) is the owner it moves to",
+        'iceFit.ts#iceNeedNow': "the window count's bar metric (12-16 definition), never a decision",
       },
     };
     for (const [name, allowed] of Object.entries(D2)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
@@ -764,6 +767,8 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
+      'simpleCorp.ts': 'the clean-sheet Corp agent (plan.simpleCorp): corp/legal.ts keptActions and corp/rez.ts stopReadings, as corpAI.ts',
+      'iceFit.ts': "remoteLocked / iceFitsRig read the hold owner's Runner turn (corp/placement.ts runnerTurnHold)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };
@@ -779,9 +784,10 @@ describe('AI code health (audit guards)', () => {
   // centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
   // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
-  it('keeps the Corp ports to exactly these eight (corpPorts.ts)', async () => {
+  // rezPaid: what a rez takes from the pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts)
+  it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 

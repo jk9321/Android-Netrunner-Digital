@@ -7,7 +7,7 @@
  * walk and the no-purse access money count them as the engine pays them.
  */
 import { describe, expect, it } from 'vitest';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { accessPurse } from '../src/ai/runner/walkWorth';
 import { physarumCost, rootCardAccess, runBudget } from '../src/ai/runs';
 import { runLine } from '../src/ai/runner/runLine';
@@ -51,7 +51,7 @@ const ask = (s: GameState) => inDecision(s, 'runner', () => runLine(runnerDecisi
 /** The rest of the Runner's turn through both agents: the actions the Runner took and the board at its end. */
 function playTurn(s0: GameState): { acts: GameAction[]; end: GameState } {
   let s = structuredClone(s0);
-  const runner = createAgent('runner'), corp = createAgent('corp');
+  const runner = createAgent('runner'), corp = new HeuristicCorpAI();
   const acts: GameAction[] = [];
   const turn = s.turnNumber;
   for (let i = 0; i < 80 && !s.winner && s.turnNumber === turn && s.activePlayer === 'runner'; i++) {
@@ -87,7 +87,7 @@ describe('R-288: Fencer Fueno\'s after-success credits pay the access, never the
   it('B in the run: met at Palisade with 3 credits and Fueno 3, the Runner breaks it and trashes Clearinghouse', () => {
     let s = board({ pool: 3, fueno: 3, ice: PALISADE, breaker: CLEAVER });
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' });
-    const runner = createAgent('runner'), corp = createAgent('corp');
+    const runner = createAgent('runner'), corp = new HeuristicCorpAI();
     for (let i = 0; i < 60 && s.activeRun; i++) {
       const p = activePrompt(s);
       const side = p ? p.side : (s.priority?.holder ?? s.activePlayer);

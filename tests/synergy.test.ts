@@ -3,13 +3,23 @@ import { ALL_CARDS, CardInstance, GameState, createCardInstance, actingSide, exe
 import { digValue, handValue, keepValue } from '../src/ai/evaluate';
 import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
 import { deckProfile } from '../src/ai/synergy';
-import { CONDITIONS, CONDITION_PATTERNS, SYNERGY, THEMES, inferSynergy } from '../src/ai/synergyTags';
+import { CONDITIONS, Condition, SYNERGY, THEMES } from '../src/ai/synergyTags';
 import { newGame } from './helpers';
 import { revealInHand } from '../src/core/engine/helpers';
 import { isTrap, serverValue, trapOdds } from '../src/ai/runs';
 import { answerPrompt, untaianPick } from '../src/ai/prompts';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 import { REPLY } from '../src/ai/runnerReply';
+
+/** Card wording that means a card needs a condition tag (test-side only: AI code never reads card text). */
+const CONDITION_PATTERNS: Record<Condition, RegExp> = {
+  ifTagged: /runner is tagged|if the runner has at least \d+ tags?|tags? is removed|runner takes a tag/i,
+  onScore: /when (you score this agenda|this agenda is scored)|whenever you score an agenda|scored or stolen/i,
+  scoredThisTurn: /agendas you scored this turn/i,
+  successfulRun: /successful run/i,
+  notInstalledThisTurn: /did not install this turn/i,
+  threat: /threat level|threat \d/i,
+};
 
 describe('synergy tags', () => {
   it("cover every card (a `synergy` on each card in its set's file in src/ai/cards/)", () => {
@@ -35,13 +45,6 @@ describe('synergy tags', () => {
         expect(THEMES, `${code}: ${t}`).toContain(t);
       }
     }
-  });
-
-  it('guess from the card text for cards not tagged yet', () => {
-    expect(inferSynergy(getCardDefinition('30075')).gives?.econ).toBeGreaterThan(0); // Hedge Fund: gain 9
-    expect(inferSynergy(getCardDefinition('30065')).wants?.tags).toBeGreaterThan(0); // Retribution: only if tagged
-    expect(inferSynergy(getCardDefinition('35059')).wants?.advance).toBeGreaterThan(0); // Embedded Reporting: Dividends
-    expect(inferSynergy(getCardDefinition('30005')).gives?.breakers).toBeGreaterThan(0); // Buzzsaw
   });
 });
 
@@ -208,7 +211,7 @@ describe('planning (setup scoring)', () => {
     // The old score tier (plan.scoreSetup's 41) went in step 2 (+0.5 ± 0.5 at games=3): counted scoring (plan.scoreNow)
     // finds the line. 1 click: Seamless Launch places the 2 counters Offworld Office still needs (rule 1.17.3a)
     let t: GameState = s;
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner', 'normal');
     for (let i = 0; i < 12 && t.activePlayer === 'corp' && !t.winner; i++) t = executeAction(t, (actingSide(t) === 'corp' ? corp : runner).chooseAction(t));
     expect(t.corp.scoreArea.map(c => c.instanceId)).toContain(agenda.instanceId);

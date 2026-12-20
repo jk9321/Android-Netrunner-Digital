@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';
 import { winNowAction } from '../src/ai/winNow';
 import { inDecision } from './helpers/pricing';
@@ -33,7 +33,7 @@ function corpTurn(n: number, turn: number): GameState {
 
 /** The Corp AI plays out the rest of its turn. */
 function playTurn(s: GameState): GameState {
-  const corp = createAgent('corp');
+  const corp = new HeuristicCorpAI();
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner && actingSide(s) === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }

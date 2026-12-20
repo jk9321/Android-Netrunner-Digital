@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { knownTrap, placedCounterWorth } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -29,7 +29,7 @@ describe('Part D: a trap the Runner has accessed', () => {
       const { s, played } = at(file, move);
       expect(played.type).toBe('ADVANCE_CARD');
       expect(knownTrap(trapOf(s, played))).toBe(true);
-      const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s)) as GameAction & { cardInstanceId?: string };
+      const pick = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { cardInstanceId?: string };
       expect(pick.type === 'ADVANCE_CARD' && pick.cardInstanceId === (played as { cardInstanceId?: string }).cardInstanceId).toBe(false);
     }, 60_000);
   }

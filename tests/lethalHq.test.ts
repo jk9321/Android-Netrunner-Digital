@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 
 /**
@@ -16,7 +16,7 @@ import { createAgent } from '../src/ai';
  */
 const turn13 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/bug-report-4-turn13.json', import.meta.url), 'utf8'));
 
-function playTurn(s: GameState, corp = createAgent('corp', 'normal')): GameState {
+function playTurn(s: GameState, corp = new HeuristicCorpAI()): GameState {
   for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
     const action = corp.chooseAction(s);
     s = executeAction(s, action);
@@ -48,7 +48,7 @@ describe('an agenda in HQ that would win the Runner the game (plan.lethalHq, bug
   // the reply Runner's walk does not reach remote-1 (jacks out, line -3.13) with its match-point win term present (0.125).
   // Either way no HQ ice is trashed
   it('gets HQ another layer of ice or moves the agenda behind remote-1, and no HQ ice is trashed', () => {
-    for (const agent of [createAgent('corp', 'normal')]) {
+    for (const agent of [new HeuristicCorpAI()]) {
       const s = playTurn(turn13(), agent);
       // plan.plannerSearch (item 4): Normal may lay a fourth layer (plannerBuild tries the ice on a central the threat runs); at least one more is the point
       const sam = s.corp.servers['remote-1'].root.some(c => c.cardCode === '30069'); // Send a Message moved to remote-1

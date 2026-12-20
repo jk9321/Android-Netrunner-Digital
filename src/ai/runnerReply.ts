@@ -2,9 +2,8 @@ import { CardInstance, GameState, RdKnownCard, activePrompt, cardDef, createRng,
 import { certainInArchives, certainInHand, dealTripwire, hiddenFromRunner, isAdvanceable, runnerRootKinds } from '../core/engine/helpers';
 import { certainRdMarks, knownToCorpInRd, runnerRdMarksForCorp } from '../core/engine/rdKnowledge';
 import type { RunnerMemory } from './runs';
-import { HeuristicCorpAI } from './corpAI';
+import type { Agent } from './agent';
 import { GameRunner } from './playout';
-import { HeuristicRunnerAI } from './runnerAI';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth, progress } from './valueModel';
 import { centralOdds, onePool, rootAgendaBelief, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { turnSeed } from './threatModel';
@@ -13,10 +12,7 @@ import { noteSwallowed } from './stepCounts';
 import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
 import { frameChecks, plan } from './pricing';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
-import { corpKnowsRd, replySamples, setOraclePlayout, thinking } from './oracle';
-
-// plan.oracle.safestRemote's play-out: the batch Runner (HeuristicRunnerAI, its planner on) against the rule-based Corp
-setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
+import { corpKnowsRd, replySamples, thinking } from './oracle';
 
 /**
  * The Runner's reply (Jeff's rule; plan.runnerReply): the Corp's
@@ -66,6 +62,16 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
 export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
+
+/**
+ * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, built by the
+ * caller (corpAI.ts REPLY_AGENTS), so this module imports no agent and the agents, the planner and the reply import in one
+ * direction (tests/codeHealth.test.ts: no import cycle holds runnerAI.ts).
+ */
+export interface ReplyAgents {
+  corp: () => Agent;
+  runner: () => Agent;
+}
 
 /**
  * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
@@ -506,15 +512,16 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 }
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
-export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
-  return replySampled(end, leaf, { range, redeal }).mean;
+export function runnerReply(end: GameState, leaf: (state: GameState) => number, agents: ReplyAgents, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
+  return replySampled(end, leaf, agents, { range, redeal }).mean;
 }
 
 /**
  * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
- * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values.
+ * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values. Each sample
+ * is played by `agents`' fresh Corp and Runner.
  */
-export function replySampled(end: GameState, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+export function replySampled(end: GameState, leaf: (state: GameState) => number, agents: ReplyAgents, call: ReplyCall = {}): ReplyResult {
   const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
   let work = 0;
@@ -531,7 +538,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       }
       const gr = new GameRunner(
         guessHidden(end, k, call.redeal),
-        { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: false }) },
+        { corp: agents.corp(), runner: agents.runner() },
         true,
       );
       let runnerTurn = false;

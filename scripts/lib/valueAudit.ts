@@ -3,7 +3,7 @@ import { isIcebreaker } from '../../src/core/engine/ice';
 import { CARD_PROFILES } from '../../src/ai/cardProfiles';
 import { CARD_VALUES } from '../../src/ai/cards';
 import { COUNTER_WORTH } from '../../src/ai/counterValues';
-import { printedGain } from '../../src/ai/valueModel';
+import { printedGain } from '../../src/ai/printedGains';
 import { EFFECT_CODES } from '../../src/ai/cards';
 
 /**
@@ -14,7 +14,7 @@ import { EFFECT_CODES } from '../../src/ai/cards';
 export function moneyOpGain(code: string): number | undefined {
   const def = getCardDefinition(code);
   if (def.type_code !== 'operation') return undefined;
-  return printedGain(def.stripped_text);
+  return printedGain(code);
 }
 
 /**

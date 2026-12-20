@@ -3,6 +3,14 @@ import { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
 import { GameRunner } from './playout';
+import { SimpleCorpAI } from './simpleCorp';
+import { plan } from './pricing';
+import { setOraclePlayout } from './oracle';
+
+// plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
+// rule-based Corp. Registered here, the AI's entry, so no module in the agents' imports builds an agent at
+// load; oracle.ts throws if an oracle switch is on and nothing registered it (tests/loadOrder.test.ts).
+setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
 
 export type { Agent } from './agent';
 export { HeuristicCorpAI } from './corpAI';
@@ -18,7 +26,8 @@ export type Difficulty = 'normal';
 
 export function createAgent(side: SideCode, difficulty: Difficulty = 'normal'): Agent {
   if (difficulty !== 'normal') throw new Error(`no AI level ${String(difficulty)}: Normal is the only one`);
-  return side === 'corp' ? new HeuristicCorpAI() : new HeuristicRunnerAI();
+  if (side === 'runner') return new HeuristicRunnerAI();
+  return plan().simpleCorp ? new SimpleCorpAI() : new HeuristicCorpAI();
 }
 
 export interface AIGameResult {

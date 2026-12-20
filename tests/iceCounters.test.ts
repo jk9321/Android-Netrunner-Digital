@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { iceCounterStep, iceWorth } from '../src/ai/iceValues';
 import { placedCounterWorth } from '../src/ai/effectValues';
 import { untaianPick } from '../src/ai/prompts';
@@ -119,7 +119,7 @@ describe('ice counter readers: placements read the owner', () => {
     for (const n of [0, 1]) {
       const { s, pharosId } = syailendraEncounter(n);
       expect(s.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', side: 'corp' });
-      expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
+      expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
     }
   }, 120_000);
 
@@ -143,7 +143,7 @@ describe('ice counter readers: placements read the owner', () => {
     // The answer is scoreOutcome's evaluate(after) (prompts.ts): the margin of Pharos over the trap
     const after = (id: string) => inDecision(used, 'corp', () => evaluate(executeAction(used, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: place.id, choice: { kind: 'effect_cards', cardInstanceIds: [id] } }), 'corp'));
     expect(after(pharos) - after(trap)).toBeGreaterThan(1);
-    expect(createAgent('corp', 'normal').chooseAction(structuredClone(used))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
+    expect(new HeuristicCorpAI().chooseAction(structuredClone(used))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
   }, 120_000);
 
   it('pin 4 (fails on beta): PT Untaian picks by the owner\'s step, not by card code (beta: ice never reached 1)', () => {
@@ -174,8 +174,8 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
 
   // The counters' realized jump is on iceWorth's board already, so beta plays this too; the pin keeps
   // the play with the owner, whose forward term at Pharos 0 or 1 is part of the jump the ability no longer adds
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
-  it.fails('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
+  // The Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts remoteAgendasExposure)
+  it('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
     for (const n of [0, 1]) {
       const s = stillNoTargets();
       s.corp.clicks = 1;
@@ -184,7 +184,7 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
       card(s, installIceForTest(s, PHAROS, 'remote-1', true)).advancementCounters = n;
       const tree = giveCard(s, 'corp', TREE_LINE);
       giveCard(s, 'corp', SEND);
-      expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: tree });
+      expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: tree });
     }
   }, 240_000);
 
@@ -207,7 +207,7 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
     installCorpForTest(s, SEND, 'remote-6');
     card(s, installCorpForTest(s, SEND, 'remote-7')).advancementCounters = 2;
     expect(getLegalActions(s, 'corp').some(a => a.type === 'USE_ABILITY')).toBe(true);
-    expect(createAgent('corp', 'normal').chooseAction(structuredClone(s))).not.toMatchObject({ type: 'USE_ABILITY' });
+    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).not.toMatchObject({ type: 'USE_ABILITY' });
   }, 240_000);
 });
 

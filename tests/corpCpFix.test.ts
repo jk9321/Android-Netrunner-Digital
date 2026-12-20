@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../src/core';
 import { CARDS } from '../src/ai/cards';
@@ -39,7 +39,7 @@ const ALARM_YES = (runner: Agent): void => {
   };
 };
 const agents = (f: Hunt, alarmYes = false) => {
-  const corp = createAgent('corp', 'normal') as unknown as Agent;
+  const corp = new HeuristicCorpAI() as unknown as Agent;
   const runner = createAgent('runner', 'normal') as unknown as Agent;
   for (const [k, v] of f.memory ?? []) runner.memory?.set(k, v);
   for (const [k, v] of f.cmemory ?? []) corp.memory?.set(k, v);

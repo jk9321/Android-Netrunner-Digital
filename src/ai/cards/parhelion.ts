@@ -62,6 +62,7 @@ function tsakhiaPick(state: GameState, instanceId: string, options: string[]): s
 export const PARHELION: Record<string, CardAI> = {
   // Finality
   '33066': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 2 } },
     // 3 more R&D cards, for a core damage paid as it is played (priced against the success, a rough fit)
     run: (state?: GameState): RunOptions => ({ extraAccesses: 3, successBonus: state ? -coreHit(state) : -3 }),
@@ -74,6 +75,8 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Raindrops Cut Stone
   '33068': {
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, draw: 0.5 } },
     counters: { power: state => cardRate(state, 'runner', 'now') }, // A card drawn when the run ends
     // R-261a: 3 credits when the run ends, successful or not (and a card for each subroutine that resolved: its counters)
@@ -81,6 +84,9 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Time Bomb
   '33069': {
+    installLoads: { n: 1, counter: 'power' },
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { denial: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
     // R-261a: sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
@@ -89,7 +95,7 @@ export const PARHELION: Record<string, CardAI> = {
     counters: { power: () => 0.5 }, // A turn closer to the sabotage
   },
   // Abaasy (icebreaker)
-  '33070': { synergy: { gives: { breakers: 1, draw: 0.5 } } },
+  '33070': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } } },
   // Hush
   '33071': {
     synergy: { gives: { breakers: 0.5, denial: 0.5 } },
@@ -99,6 +105,10 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Nga
   '33072': {
+    installLoads: { n: 3, counter: 'power' },
+    usableFrom: ['HQ'],
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { denial: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
@@ -109,6 +119,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33073': { synergy: { gives: { breakers: 1 } } },
   // Tsakhia "Bankhar" Gantulga
   '33074': {
+    damageAtOnce: 1,
     synergy: { gives: { runs: 1, damage: 0.5 } },
     value: { rig: 2 },
     // The first encounter each turn on the chosen server resolves "Do 1 net damage" for each subroutine: a breaker's cost
@@ -137,6 +148,8 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Poison Vial
   '33077': {
+    installLoads: { n: 3, counter: 'power' },
+    mulliganKeep: true,
     synergy: { gives: { breakers: 0.5 } },
     // "Hosted power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine
     // during this encounter." (the walk's break source)
@@ -148,6 +161,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // WAKE Implant v2A-JRJ
   '33078': {
+    takesFromRd: true,
     // R-261a: up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
     breachAccess: { server: 'rd', counter: 'power', most: 3 },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
@@ -158,6 +172,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Zenit Chip JZ-2MJ
   '33079': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { hq: 0.5, rd: 0.5 }, when: ['successfulRun'] },
     value: { rig: 1.5, draws: 0.5 },
     // A card the first time each turn a central run succeeds
@@ -176,6 +191,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Info Bounty
   '33083': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 1 }, wants: { runs: 1 } },
     value: { rig: 1.5 },
     // 2 credits on turns a run on the mark breaches
@@ -185,6 +201,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33084': { synergy: { gives: { install: 2, breakers: 0.5 } } },
   // Hippocampic Mechanocytes
   '33085': {
+    installLoads: { n: 2, counter: 'power' },
     synergy: { gives: { draw: 0.5 } },
     value: { rig: 1 },
     // Its counters are the hand size (+1 each), priced on the board; the meat damage is paid as it installs
@@ -225,6 +242,9 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Dr. Nuka Vrolyck
   '33092': {
+    installLoads: { n: 2, counter: 'power' },
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { draw: 2 } },
     value: { rig: 1.5, draws: 3 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
@@ -245,11 +265,14 @@ export const PARHELION: Record<string, CardAI> = {
 
   // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
   // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)
-  '33095': { synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
+  '33095': { runTimed: true, damageAtOnce: 1, synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
   // Nightmare Archive
   '33097': {
+    runTimed: true,
+    damageAtOnce: 1,
+    takesFromRd: true,
     // On access only: no damage on the Corp's turn
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1 } },
@@ -259,19 +282,21 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Bloop
   // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: runs.ts rezzableAside)
-  '33098': { synergy: { gives: { ice: 1, damage: 1 } }, rezPayment: { additional: [{ derezHarmonic: 1 }] } },
+  '33098': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1 } }, rezPayment: { additional: [{ derezHarmonic: 1 }] } },
   // Pulse
   '33099': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
   // Distributed Tracing
   '33100': { synergy: { gives: { tags: 1.5 } } },
   // Hypoxia
   '33101': {
+    damageAtOnce: 1,
     synergy: { gives: { damage: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
     corpTurnDamage: state => (state.runner.tags >= HYPOXIA_USE.needs ? 1 : 0),
     tagUse: HYPOXIA_USE,
   },
   // Djupstad Grid
   '33102': {
+    damageAtOnce: 1,
     // On the Corp's turn as it scores here: once a turn (a second score from one root in a turn is not counted)
     corpTurnDamage: 1,
     synergy: { gives: { damage: 1 }, when: ['onScore'] },
@@ -284,6 +309,8 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Mr. Hendrik
   '33103': {
+    runTimed: true,
+    damageAtOnce: 1,
     // On access only: no damage on the Corp's turn
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1 } },
@@ -306,7 +333,7 @@ export const PARHELION: Record<string, CardAI> = {
     scoreProgress: (state, agenda) => (agenda.installedTurn === turnKey(state) || state.turnFlags[`issuaq-advanced:${agenda.instanceId}`] ? 0 : 1),
   },
   // Hybrid Release
-  '33105': { synergy: { gives: { install: 1 }, wants: { discard: 1 }, when: ['onScore'] } },
+  '33105': { usableFrom: ['Archives'], synergy: { gives: { install: 1 }, wants: { discard: 1 }, when: ['onScore'] } },
   // Dr. Vientiane Keeling
   '33106': {
     synergy: { gives: { damage: 1 } },
@@ -321,6 +348,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Reaper Function
   '33107': {
+    damageAtOnce: 2,
     synergy: { gives: { damage: 1.5 } },
     // "When your turn begins, you may trash this asset to do 2 net damage" (5.6.1d)
     boardDamage: () => [{ damage: 2, clicks: 0 }],
@@ -329,13 +357,14 @@ export const PARHELION: Record<string, CardAI> = {
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.8 * damageWorth(state, 2) - cost) }),
   },
   // Hafrún
-  '33108': { synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },
+  '33108': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },
   // Vampyronassa
-  '33109': { synergy: { gives: { ice: 1, damage: 1, econ: 0.5, draw: 0.5, denial: 0.5 } } },
+  '33109': { damageAtOnce: 2, takesFromRd: true, synergy: { gives: { ice: 1, damage: 1, econ: 0.5, draw: 0.5, denial: 0.5 } } },
   // Simulation Reset
-  '33110': { synergy: { gives: { draw: 1 }, wants: { discard: 1 } } },
+  '33110': { usableFrom: ['HQ', 'Archives'], takesFromRd: true, synergy: { gives: { draw: 1 }, wants: { discard: 1 } } },
   // Nanisivik Grid
   '33111': {
+    runTimed: true,
     synergy: { wants: { ice: 1, discard: 0.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // R-261b: the approach's subroutine from a facedown ice in Archives, each walk reader's own view (WalkBoard.archivesSub)
@@ -356,9 +385,10 @@ export const PARHELION: Record<string, CardAI> = {
     tagUse: { from: 'onScore', needs: 0, spends: () => 0, does: (_state, n) => ({ advance: Math.min(n, 4) }), clock: false },
   },
   // Post-Truth Dividend
-  '33113': { synergy: { gives: { draw: 0.5 }, when: ['onScore'] } },
+  '33113': { takesFromRd: true, synergy: { gives: { draw: 0.5 }, when: ['onScore'] } },
   // Gaslight
   '33114': {
+    takesFromRd: true,
     synergy: { gives: { draw: 0.5 }, wants: { operations: 1 } },
     value: { keep: 1.5, draws: 1 },
     chainUse: true, // "Trash this asset?" opens the search: judged after it (prompts.ts followChain)
@@ -375,9 +405,9 @@ export const PARHELION: Record<string, CardAI> = {
   // Klevetnik
   '33116': { synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },
   // Unsmiling Tsarevna
-  '33117': { synergy: { gives: { ice: 1, tags: 1, damage: 1, draw: 0.5 } }, rezEffect: true },
+  '33117': { damageAtOnce: 2, takesFromRd: true, synergy: { gives: { ice: 1, tags: 1, damage: 1, draw: 0.5 } }, rezEffect: true },
   // Nonequivalent Exchange
-  '33118': { synergy: { gives: { econ: 2 } } },
+  '33118': { printedGain: 5, synergy: { gives: { econ: 2 } } },
   // Shipment from Vladisibirsk
   '33119': {
     placesOn: 'advanceable',
@@ -392,6 +422,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33121': { synergy: { gives: { denial: 1 }, when: ['onScore'] } },
   // Hostile Architecture
   '33122': {
+    damageAtOnce: 2,
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
     // R-247: the Runner's trash price (runs.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
@@ -420,6 +451,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // End of the Line
   '33125': {
+    damageAtOnce: 4,
     synergy: { gives: { damage: 2 }, wants: { tags: 1 }, when: ['ifTagged'] },
     corpTurnDamage: state => (state.runner.tags >= END_OF_THE_LINE_USE.needs ? 4 : 0),
     tagUse: END_OF_THE_LINE_USE,

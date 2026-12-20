@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 /**
  * Tracker F157 (U-CP1 hunt, batch 510: deck-out holding four agendas; B9 then in the placementRules debt, a plain rule since the gameplan order). Untangle
@@ -16,7 +16,7 @@ const shown = (s: GameState, a: GameAction) => {
   const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
   return `${a.type}:${c ? cardDef(c).title : ''}:${a.type === 'INSTALL_CARD' ? (a.targetServerId ?? 'new') : ''}`;
 };
-const corpPick = (s: GameState) => shown(s, createAgent('corp', 'normal').chooseAction(structuredClone(s)));
+const corpPick = (s: GameState) => shown(s, new HeuristicCorpAI().chooseAction(structuredClone(s)));
 
 describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // Learned round 1 part 7 (Corp triage D, recorded as found): with the Corp's model of the Runner reading the Runner's

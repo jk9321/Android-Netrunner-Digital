@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createCardInstance, createInitialGameState, executeAction, isLegalAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { tagLossPerTurn, tagPunisher, tagsWorth } from '../src/ai/evaluate';
 import { centralShare, onePool } from '../src/ai/hiddenPool';
 import { creditsLessCost, sideCreditValue } from '../src/ai/valueModel';
@@ -346,7 +346,7 @@ describe('the step 9 stop’s board: NRDB deal 1281, T17', () => {
     for (const a of acts) s = executeAction(s, a);
     // The board's condition: the capture's board (T17, the Corp's main decision at 3 clicks)
     expect([s.turnNumber, s.activePlayer, s.corp.clicks, s.pendingPrompts.length]).toEqual([17, 'corp', 3, 0]);
-    const action = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    const action = new HeuristicCorpAI().chooseAction(structuredClone(s));
     expect(isLegalAction(s, action)).toBe(true);
   }, 120_000);
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { GameRunner, createAgent } from '../src/ai';
+import { GameRunner, HeuristicCorpAI, createAgent } from '../src/ai';
 
 /**
  * The positions plan.searchLines (spec-search S2) was pinned on, after step 2 deleted it (spec-step2-delete-redundant.md:
@@ -17,7 +17,7 @@ function turnOne(): GameState {
   const corp = ALL_DECKS.filter(d => d.side === 'corp');
   const runner = ALL_DECKS.filter(d => d.side === 'runner');
   const pairing = (SEED - 1001) / 10;
-  const gr = new GameRunner(createInitialGameState(deckGameSetup(SEED, corp[Math.floor(pairing / runner.length)], runner[pairing % runner.length])), { corp: createAgent('corp'), runner: createAgent('runner') });
+  const gr = new GameRunner(createInitialGameState(deckGameSetup(SEED, corp[Math.floor(pairing / runner.length)], runner[pairing % runner.length])), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
   for (let i = 0; i < 50; i++) {
     const s = gr.state;
     if (s.activePlayer === 'corp' && s.turnNumber === 1 && s.corp.clicks === 3 && !s.activeRun && s.pendingPrompts.length === 0 && !(s.priority && s.priority.holder !== 'corp') && s.turnStep?.kind !== 'corp_turn_start') return structuredClone(s);
@@ -36,6 +36,6 @@ describe('the held-line positions after plan.searchLines (step 2)', () => {
   it('deal 1491 turn 1: the Corp ices a new remote for the agenda in HQ (counted scoring begins its two-turn line)', () => {
     const s = turnOne();
     expect(s.corp.hq.some(c => cardDef(c).type_code === 'agenda')).toBe(true);
-    expect(describeAction(s, createAgent('corp').chooseAction(structuredClone(s)))).toBe('INSTALL_CARD ice @new remote');
+    expect(describeAction(s, new HeuristicCorpAI().chooseAction(structuredClone(s)))).toBe('INSTALL_CARD ice @new remote');
   }, 60000);
 });

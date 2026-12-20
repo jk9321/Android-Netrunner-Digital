@@ -35,9 +35,9 @@ function otherCompanion(state: GameState): boolean {
 export const UPRISING: Record<string, CardAI> = {
   // ---- Runner ----
   // Hoshiko Shiro: Untold Protagonist (2 credits and a flip on a turn with an access; flipped, a card and a credit less a turn)
-  '26066': { synergy: { gives: { econ: 0.5, draw: 0.5 }, wants: { runs: 1 } } },
+  '26066': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 0.5, draw: 0.5 }, wants: { runs: 1 } } },
   // Moshing: 3 grip cards trashed for 3 credits and 3 cards
-  '26067': { synergy: { gives: { econ: 1, draw: 1, discard: 1 } } },
+  '26067': { printedGain: 3, takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1, draw: 1, discard: 1 } } },
   // Devil Charm: removed from the game as an ice is encountered: -6 strength for the run (not a break plan's lowering: the
   // hand-off's follow-up)
   '26068': {
@@ -55,6 +55,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Keiko: +2 MU; a credit the first time each turn another companion is installed or spends its credits (a companion's
   // turn, COMPANION_SPEND, while one is installed or held)
   '26070': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
     runner: state => (otherCompanion(state) ? perTurn(state, COMPANION_SPEND, 'runner') : 0),
@@ -78,6 +79,7 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Bravado: run a server protected by ice; when that run ends, 6 credits plus 1 for each ice passed
   '26074': {
+    mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 2 } },
     // Successful or not (RunOptions.endCredits); the ice passed taken as one
     run: (): RunOptions => ({ endCredits: 7 }),
@@ -90,6 +92,7 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Mu Safecracker: an HQ access for 1, an R&D access for 2, paid only with stealth credits
   '26076': {
+    takesFromRd: true,
     synergy: { gives: { hq: 0.5, rd: 0.5 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     runner: state => perTurn(state, 0.3 * accessWorth(state, 'any'), 'runner'),
@@ -110,9 +113,11 @@ export const UPRISING: Record<string, CardAI> = {
   // break plans); its sentry bypass for 2 stealth credits is not planned (the hand-off's follow-up)
   '26079': { synergy: { gives: { breakers: 1 } } },
   // Makler (icebreaker): a credit the first time each turn it fully breaks an ice
-  '26080': { synergy: { gives: { breakers: 1, econ: 0.3 } } },
+  '26080': { mulliganKeep: true, synergy: { gives: { breakers: 1, econ: 0.3 } } },
   // Penumbral Toolkit: 4 stealth credits spent during runs (2 less to install after an HQ run)
   '26081': {
+    installLoads: { n: 4, counter: 'credit' },
+    mulliganKeep: true,
     synergy: { gives: { econ: 1, runs: 0.5 }, when: ['successfulRun'] },
     value: { rig: 2 },
     // Its credits are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
@@ -130,6 +135,7 @@ export const UPRISING: Record<string, CardAI> = {
   '26083': { synergy: { gives: { draw: 1 }, wants: { discard: 1 } } },
   // Aniccam: +1 MU; a card the first time each turn an event is trashed
   '26084': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { discard: 0.5 } },
     value: { rig: 2 },
     runner: state => perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
@@ -142,6 +148,7 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Cordyceps: 2 virus counters; once a turn after a successful central run, one swaps 2 ice
   '26086': {
+    installLoads: { n: 2, counter: 'virus' },
     synergy: { gives: { virus: 1, denial: 0.5 }, when: ['successfulRun'] },
     value: { rig: 1 },
     runner: () => 0,
@@ -186,12 +193,16 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Daily Casts: 8 credits loaded, 2 taken as each turn begins
   '26094': {
+    installLoads: { n: 8, counter: 'credit' },
+    mulliganKeep: true,
     turnIncome: { credits: 2, hosted: true }, // When your turn begins, take 2 credits from this resource
     synergy: { gives: { econ: 1.5 } },
     profile: { load: 8, pay: 2, every: 'turn', perTurn: 1 }, // Daily Casts; priced by its payouts (runnerCardValue)
   },
   // DreamNet: a card on the first successful run each turn, and a credit with 2 link or a digital identity
   '26095': {
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { draw: 1, econ: 0.3 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
     runner: state => perTurn(state, 0.6 * cardRate(state, 'runner', 'later'), 'runner'),
@@ -215,6 +226,8 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Cerebral Overwriter: advanceable; on access, 3 credits for X core damage (X: its advancement counters)
   '26099': {
+    accessHit: { where: 'installed', pay: 3, perCounter: 'coreX' },
+    runTimed: true,
     synergy: { gives: { damage: 1.5, advance: 0.5 } },
     value: { keep: 1.5 },
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.5 * (damageWorth(state, 1) + coreDamageWorth(state)) - cost) }),
@@ -222,20 +235,22 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Vaporframe Fabricator: once a turn, a click installs a card from HQ for free; one more as the Runner trashes it
   '26100': {
+    usableFrom: ['HQ'],
     synergy: { gives: { install: 1.5 } },
     value: { keep: 2 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) - cost) }),
   },
   // Drafter
-  '26101': { synergy: { gives: { ice: 1, install: 0.5 } } },
+  '26101': { usableFrom: ['Archives'], synergy: { gives: { ice: 1, install: 0.5 } } },
   // Týr (bioroid: the Runner's click break, rules 9.3.6; each one gives the Corp a click next turn)
-  '26102': { synergy: { gives: { ice: 1, damage: 1.5, bioroid: 1 } } },
+  '26102': { printedGain: 3, damageAtOnce: 2, synergy: { gives: { ice: 1, damage: 1.5, bioroid: 1 } } },
   // NEXT Activation Command: lockdown; each ice +2 strength (the engine's strength), only icebreakers break (breakRoom)
   '26103': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Scapenet: after a successful run last turn, Trace[7] to remove a chip or virtual card from the game
   '26104': { synergy: { gives: { denial: 1 }, when: ['successfulRun'] } },
   // Tranquility Home Grid: 2 credits or a card the first time each turn a card is installed in its root
   '26105': {
+    takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 0.5 } },
     value: { keep: 2, upgrade: [2, 0] },
     corp: (state, _code, { cost, risk }) => {
@@ -245,12 +260,15 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Flower Sermon: 5 agenda counters as it is scored; one a turn: R&D's top revealed, 2 drawn, 1 back on top
   '26106': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { draw: 1.5 }, when: ['onScore'] },
     counters: { agenda: state => cardRate(state, 'corp', 'later') }, // A card sculpted
   },
   // Prāna Condenser: prevents 1 of the Corp's own net damage for a power counter and 3 credits; [click][click] and trashed
   // for 1 net damage a counter
   '26107': {
+    damageAtOnce: 1,
     synergy: { gives: { econ: 1, damage: 0.5 }, wants: { damage: 1 } },
     value: { keep: 1.5 },
     corp: (_state, _code, { cost }) => ({ keep: Math.max(0.3, 2 - cost) }),
@@ -268,7 +286,7 @@ export const UPRISING: Record<string, CardAI> = {
   '26110': { synergy: { gives: { denial: 1 }, when: ['successfulRun'] } },
   // Kakurenbo: HQ trashed into Archives, one card installed from there with 2 advancement counters
   // Kakurenbo: 2 on the card it installs from Archives
-  '26111': { placesOn: 'any', synergy: { gives: { advance: 2, discard: 1 } }, placesCounters: () => 2 },
+  '26111': { usableFrom: ['HQ', 'Archives'], placesOn: 'any', synergy: { gives: { advance: 2, discard: 1 } }, placesCounters: () => 2 },
   // La Costa Grid: an advancement counter on a card in its root as each Corp turn begins
   '26112': {
     placesOn: 'any',
@@ -294,11 +312,13 @@ export const UPRISING: Record<string, CardAI> = {
     holdFacts: { breakLoses: 1 },
   },
   // Digital Rights Management: an agenda from R&D to HQ, a card installed; no score this turn
-  '26117': { synergy: { gives: { install: 1, advance: 0.5 }, when: ['successfulRun'] } },
+  '26117': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { install: 1, advance: 0.5 }, when: ['successfulRun'] } },
   // SYNC Rerouting: lockdown; a tag on each run begun unless the Runner pays 4
   '26118': { synergy: { gives: { tags: 1, denial: 1 } } },
   // Ganked!: on access, trashed to make the Runner encounter a rezzed ice protecting its server
   '26119': {
+    runTimed: true,
+    takesFromRd: true,
     synergy: { gives: { denial: 1 } },
     value: { keep: 1, upgrade: [1, 1.5] },
     // An ice's subroutines met once more, on the access it springs on
@@ -316,6 +336,7 @@ export const UPRISING: Record<string, CardAI> = {
   },
   // Wall to Wall: as the Corp's turn begins, a card, a credit or an advancement counter on ice (all 3 with no other rezzed asset)
   '26122': {
+    takesFromRd: true,
     placesOn: 'ice',
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 } },
     turnIncome: { credits: 1, may: true }, // one of its modes, the Corp's pick
@@ -334,6 +355,7 @@ export const UPRISING: Record<string, CardAI> = {
   '26125': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Argus Crackdown: lockdown; 2 meat damage on each successful run on a server protected by ice
   '26126': {
+    damageAtOnce: 2,
     synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] },
     // On the Runner's successful runs only: none on the Corp's turn
     corpTurnDamage: 0,
@@ -342,6 +364,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Cayambe Grid: an advancement counter on its server's ice as each Corp turn begins; the approach ends the run unless the
   // Runner pays 2 for each advanced ice there
   '26127': {
+    runTimed: true,
     placesOn: 'ice',
     synergy: { gives: { advance: 1, denial: 1 } },
     value: { keep: 2, upgrade: [2.5, 2] },

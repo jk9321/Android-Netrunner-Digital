@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { damageThreat, flatlineOdds } from '../src/ai/effectValues';
 
 /** Game 12 replayed to the Corp's first main-phase decision of turn `turn`. */
@@ -69,7 +69,7 @@ describe('game 12 (bug report #44): the damage clock counts only damage the Corp
     const s = corpTurn(2);
     expect(s.corp.servers.hq.ice).toHaveLength(0);
     expect(s.corp.hq.filter(c => cardDef(c).type_code === 'agenda').length).toBeGreaterThanOrEqual(2);
-    const pick = createAgent('corp', 'normal').chooseAction(s);
+    const pick = new HeuristicCorpAI().chooseAction(s);
     expect(pick.type).toBe('INSTALL_CARD');
     expect(pick.type === 'INSTALL_CARD' && cardDef(findCardAnywhere(s, pick.cardInstanceId)!).title).toBe('Tithe');
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId).toBe('hq');

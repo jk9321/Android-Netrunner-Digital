@@ -43,6 +43,8 @@ const MINDSCAPING_USE: TagUse = {
 export const LIBERATION: Record<string, CardAI> = {
   // Strike Fund
   '34001': {
+    printedGain: 4,
+    mulliganKeep: true,
     synergy: { gives: { econ: 1.5, discard: 0.5 } },
     // Its "may gain 2 as it is trashed" is the prompt chain's (count 2: 2 fires, the chain agreed both)
   },
@@ -50,6 +52,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34002': { synergy: { gives: { discard: 1.5, install: 1 } } },
   // Solidarity Badge
   '34003': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { trash: 1.5, tags: 0.5 } },
     value: { rig: 1.5, draws: 0.5 },
     // A counter on turns it trashes a Corp card, each a card or a tag gone
@@ -76,6 +79,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Eru Ayase-Pessoa
   '34007': {
+    takesFromRd: true,
     archivesPayoff: true, // Eru Ayase-Pessoa: run Archives, breach R&D instead
     synergy: { gives: { runs: 1, rd: 1.5, archives: 0.5 }, wants: { tags: 0.5 }, when: ['threat'] },
     value: { rig: 2 },
@@ -104,15 +108,16 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Lago Paranoá Shelter
   '34009': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1, discard: 0.5 } },
     value: { rig: 1, draws: 1 },
     // A card off the top of the stack for a fresh draw when the Corp installs in a root
     runner: state => perTurn(state, 0.6 * 0.5 * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Mercury: Chrome Libertador
-  '34010': { synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
+  '34010': { takesFromRd: true, synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
   // Chrysopoeian Skimming
-  '34011': { synergy: { gives: { draw: 0.5, rd: 0.5 } } },
+  '34011': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, rd: 0.5 } } },
   // S-Dobrado
   '34012': {
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1 }, when: ['threat'] },
@@ -152,6 +157,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Saci
   '34017': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
     // 3 credits each time its host is rezzed or derezzed (the Corp avoids it: about once)
@@ -162,6 +168,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34018': { synergy: { gives: { breakers: 1 }, when: ['threat'] } },
   // Debbie "Downtown" Moreira
   '34019': {
+    installLoads: { n: 2, counter: 'credit' },
     synergy: { gives: { econ: 1, runs: 1 }, wants: { runs: 1 }, when: ['threat'] },
     value: { rig: 1.5 },
     // A credit on each run event (2 at threat 4), spent on click-runs
@@ -177,6 +184,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } } },
   // Joy Ride
   '34021': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 1, draw: 2 } },
     // 5 cards
     run: (state?: GameState): RunOptions => {
@@ -185,6 +193,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // AirbladeX (JSRF Ed.)
   '34022': {
+    installLoads: { n: 3, counter: 'power' },
+    mulliganKeep: true,
     synergy: {},
     value: { rig: 1 },
     // Its counters prevent net damage or an end-the-run during runs. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
@@ -193,6 +203,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // LilyPAD
   '34023': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { install: 1 } },
     value: { rig: 2.5, draws: 1 },
     // +2 MU; a card the first time each turn it installs a program
@@ -211,9 +222,10 @@ export const LIBERATION: Record<string, CardAI> = {
   // "Break 1 subroutine on host ice. Use this ability only once per encounter."
   '34026': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { breaksPerEncounter: 1 } } },
   // Umbrella
-  '34027': { synergy: { gives: { breakers: 1, draw: 0.5 } } },
+  '34027': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } } },
   // Beatriz Friere Gonzalez
   '34028': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 1.5 } },
     value: { rig: 1.5 },
     runFacts: { attacks: 'hq' },
@@ -234,6 +246,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Bahia Bands (event)
   '34030': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, draw: 1, econ: 1, install: 0.5 } },
     counters: { credit: () => 0.9 }, // Trash-cost credits
     // Two of 2 cards, a cheaper install, a tag gone, 4 credits
@@ -242,7 +255,7 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Salvo Testing
-  '34031': { synergy: { gives: { damage: 1 }, when: ['onScore'] } },
+  '34031': { damageAtOnce: 1, synergy: { gives: { damage: 1 }, when: ['onScore'] } },
   // Stegodon MK IV
   '34032': { synergy: { gives: { denial: 0.5, econ: 0.5 } } },
   // Wage Workers
@@ -258,9 +271,10 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Ablative Barrier
-  '34034': { synergy: { gives: { ice: 1, install: 0.5 }, when: ['threat'] }, rezEffect: true },
+  '34034': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, install: 0.5 }, when: ['threat'] }, rezEffect: true },
   // Jaguarundi
   '34035': {
+    damageAtOnce: 1,
     synergy: { gives: { ice: 1, tags: 1, damage: 1 }, wants: { tags: 0.5 }, when: ['ifTagged', 'threat'] },
     // F119: "If the Runner is tagged, do 1 core damage." (a subroutine, during a run)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) },
@@ -272,6 +286,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34036': { synergy: { gives: { ice: 1, denial: 1 } } },
   // Greasing the Palm
   '34037': {
+    printedGain: 5,
+    usableFrom: ['HQ'],
     placesOn: 'any',
     // Greasing the Palm: 1 on the card it installs, for a tag
     placesCounters: () => 1,
@@ -299,11 +315,12 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // A Teia: IP Recovery
-  '34039': { synergy: { gives: { install: 2 } } },
+  '34039': { usableFrom: ['HQ'], synergy: { gives: { install: 2 } } },
   // Fujii Asset Retrieval
-  '34040': { synergy: { gives: { damage: 1.5 }, when: ['onScore'] } },
+  '34040': { stealDamage: () => 2, damageAtOnce: 2, synergy: { gives: { damage: 1.5 }, when: ['onScore'] } },
   // Front Company
   '34041': {
+    damageAtOnce: 2,
     // When a run on Archives begins only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1 } },
@@ -315,13 +332,15 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Attini
-  '34042': { synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] }, holdFacts: { resolvingNoSpend: { threatAtLeast: 3 } } },
+  '34042': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] }, holdFacts: { resolvingNoSpend: { threatAtLeast: 3 } } },
   // Phoneutria
-  '34043': { synergy: { gives: { ice: 1, damage: 1, tags: 0.5 } } },
+  '34043': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1, tags: 0.5 } } },
   // Tatu-Bola
-  '34044': { synergy: { gives: { ice: 1, econ: 0.5 } } },
+  '34044': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, econ: 0.5 } } },
   // Mindscaping
   '34045': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 1, damage: 0.5 }, wants: { tags: 0.5 } },
     // "Do X net damage. X is equal to the number of tags the Runner has, up to 3." The text's X read as 0 (ai-winnow-reach);
     // F119: read from its tag use
@@ -352,11 +371,13 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Epiphany Analytica: Nations Undivided (identity)
   '34048': {
+    takesFromRd: true,
     synergy: { gives: { install: 1, draw: 0.5 } },
     counters: { power: state => 0.5 * cardRate(state, 'corp', 'later') + 0.5 }, // A click for a look at 3 and a free install
   },
   // Oracle Thinktank
   '34049': {
+    takesFromRd: true,
     synergy: { gives: { tags: 1 }, wants: { tags: 0.5 } },
     tagUse: {
       // F119: "[click], remove 1 tag: Shuffle this agenda into R&D. The Corp can use this ability only if this agenda is in the
@@ -370,6 +391,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Balanced Coverage
   '34050': {
+    takesFromRd: true,
     synergy: { gives: { econ: 1 } },
     value: { keep: 2, econ: 1.5 },
     // 2 credits on turns it names the top card's type (about half)
@@ -380,6 +402,9 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Behold!
   '34051': {
+    accessHit: { where: 'notArchives', pay: 4, tags: 2 },
+    runTimed: true,
+    takesFromRd: true,
     synergy: { gives: { tags: 1.5 } },
     value: { keep: 2 },
     // A trap: 4 credits for 2 tags on access (R&D accesses reveal it)
@@ -387,6 +412,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Federal Fundraising
   '34052': {
+    bareBonus: true,
+    takesFromRd: true,
     synergy: { gives: { draw: 0.5 } },
     value: { keep: 1.5, draws: 0.5 },
     // The top 3 of R&D arranged each turn, and a card if unprotected
@@ -410,14 +437,14 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Virtual Service Agent
-  '34054': { synergy: { gives: { ice: 1, tags: 1, denial: 0.5 } } },
+  '34054': { runTimed: true, synergy: { gives: { ice: 1, tags: 1, denial: 0.5 } } },
   // Oppo Research
   '34055': { synergy: { gives: { tags: 2 }, when: ['threat'] } },
   // Your Digital Life
   '34056': { synergy: { gives: { econ: 1.5 } } },
   // Slash and Burn Agriculture
   // Slash and Burn Agriculture: 2, from HQ
-  '34057': { placesOn: 'advanceable', synergy: { gives: { advance: 1.5 } }, placesCounters: () => 2 },
+  '34057': { usableFrom: ['HQ'], placesOn: 'advanceable', synergy: { gives: { advance: 1.5 } }, placesCounters: () => 2 },
   // Cybersand Harvester
   '34058': {
     synergy: { gives: { econ: 1.5 }, wants: { ice: 1 } },
@@ -430,16 +457,20 @@ export const LIBERATION: Record<string, CardAI> = {
     counters: { credit: () => paidOutRate() }, // Install credits, or all taken when trashed
   },
   // Tree Line
-  '34059': { placesOn: 'ice', synergy: { gives: { ice: 1, advance: 1.5 } } },
+  '34059': { usableFrom: ['HQ'], placesOn: 'ice', synergy: { gives: { ice: 1, advance: 1.5 } } },
   // Valentão
   // "As an additional cost to rez this ice, take 1 bad publicity or remove 1 tag."
   '34060': { synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } }, holdFacts: { rezBadPublicityOrTag: true } },
   // Armed Asset Protection
-  '34061': { synergy: { gives: { econ: 1.5 }, wants: { discard: 0.5 } } },
+  '34061': { printedGain: 3, synergy: { gives: { econ: 1.5 }, wants: { discard: 0.5 } } },
   // Pivot
-  '34062': { synergy: { gives: { draw: 0.5, operations: 0.5 }, when: ['threat'] } },
+  '34062': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, operations: 0.5 }, when: ['threat'] } },
   // Angelique Garza Correa
   '34063': {
+    accessHit: { where: 'rezzed', pay: 2, damage: 2 },
+    runTimed: true,
+    damageAtOnce: 2,
+    usableFrom: ['HQ'],
     // Its HQ ability (1 meat, "Threat 3": active at threat level 3 or more, 1.17.1a, the most it can reach: threatReach)
     // is the Corp's; the 2 is on access
     corpTurnDamage: state => (threatReach(state) >= 3 ? 1 : 0),
@@ -455,6 +486,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Tucana
   '34064': {
+    takesFromRd: true,
     synergy: { gives: { ice: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [2, 0] },
     // Remote only: an ice found and rezzed cheaply when an agenda leaves its root
@@ -475,7 +507,7 @@ export const LIBERATION: Record<string, CardAI> = {
     stopper: { cost: { kind: 'removeTag', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' },
   },
   // Sebastião Souza Pessoa: Activist Organizer
-  '34066': { synergy: { gives: { install: 1 }, wants: { tags: 1 } } },
+  '34066': { usableFrom: ['HQ'], synergy: { gives: { install: 1 }, wants: { tags: 1 } } },
   // Eye for an Eye
   '34067': {
     synergy: { gives: { runs: 1, hq: 1.5, trash: 1, tags: 0.5 } },
@@ -495,6 +527,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Amanuensis
   '34069': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { tags: 1.5 } },
     value: { rig: 1.5, draws: 1 },
     // +1 MU; 2 cards when it removes a tag, after a turn ended tagged
@@ -503,6 +536,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // The Wizard's Chest
   '34070': {
+    takesFromRd: true,
     archivesPayoff: true, // The Wizard's Chest: needs a successful Archives run
     synergy: { gives: { install: 1 }, wants: { runs: 1.5, hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
     value: { rig: 0.5 },
@@ -513,6 +547,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34071': { synergy: { gives: { breakers: 1 } } },
   // Heliamphora
   '34072': {
+    usableFrom: ['HQ'],
     archivesPayoff: true, // Heliamphora: hosts a card accessed in Archives
     synergy: { gives: { virus: 1 }, wants: { archives: 1.5 } },
     value: { rig: 1 },
@@ -528,6 +563,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Friend of a Friend
   '34074': {
+    mulliganKeep: true,
     // The hold count's click money (runnerEarnings): "[click], [trash]: Gain 9 credits and take 1 tag. Use this ability
     // only if you are not tagged." (an action, 5.2.1; its restriction gates the cost, 1.16.1c). While the Runner is
     // tagged the card pays 5, so this overstates by 4 then (and two copies read 18 for 2 clicks where they pay 14: the
@@ -542,6 +578,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Manuel Lattes de Moura
   '34075': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { hq: 1, rd: 1 }, wants: { tags: 1.5 }, when: ['threat'] },
     value: { rig: 2 },
     // One more card on each HQ or R&D breach while tagged
@@ -549,6 +587,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Meeting of Minds
   '34076': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 1, draw: 0.5 } },
     // Which cards it reveals (a credit each) is the prompt chain's
   },
@@ -575,6 +614,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Jeitinho
   '34079': {
+    takesFromRd: true,
     archivesPayoff: true, // Jeitinho: needs a successful Archives run
     synergy: { wants: { runs: 1.5, hq: 1, rd: 1, archives: 1 }, when: ['successfulRun', 'threat'] },
     value: { rig: 0.5 },
@@ -590,6 +630,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Malandragem
   '34081': {
+    installLoads: { n: 2, counter: 'power' },
+    mulliganKeep: true,
     synergy: { gives: { runs: 1 }, when: ['threat'] },
     value: { rig: 2 },
     // Two bypasses of small ice (or one removal at threat 4). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
@@ -617,6 +659,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Amelia Earhart
   '34083': {
+    takesFromRd: true,
     synergy: { wants: { hq: 1, rd: 1 } },
     value: { rig: 1 },
     // After three big central runs the Corp loses 10 credits: the counters still to come, at half (the ones it holds are
@@ -626,6 +669,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Juli Moreira Lee
   '34084': {
+    installLoads: { n: 4, counter: 'power' },
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 1.5 },
     // A click back on 4 turns it uses a resource. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
@@ -634,6 +679,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Burner
   '34085': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, hq: 1, denial: 0.5 } },
     // No breach, 2 HQ cards sent back to R&D
     run: (state?: GameState): RunOptions => {
@@ -649,6 +695,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Trick Shot (event)
   '34087': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1.5, rd: 1.5, econ: 0.5 } },
     counters: { credit: () => 0.9 }, // Run credits
     // 4 credits for the run, 1 more R&D card, 2 credits after
@@ -658,6 +705,9 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Cataloguer
   '34088': {
+    installLoads: { n: 2, counter: 'power' },
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { rd: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1 },
     // Twice, an R&D run arranges the top 4 instead of breaching. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
@@ -669,6 +719,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Coalescence
   '34089': {
+    installLoads: { n: 2, counter: 'power' },
+    mulliganKeep: true,
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
     // 2 counters of 2 credits each, for a memory unit. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
@@ -679,6 +731,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Lobisomem (icebreaker)
   '34090': {
+    installLoads: { n: 1, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     // "X credits, hosted power counter: Break X barrier subroutines."
     runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } } },
@@ -699,6 +752,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // "Pretty" Mary da Silva
   '34093': {
+    takesFromRd: true,
     // The extra R&D card, taken when the next R&D position is worth something (as Rotary's).
     // R-181: priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
     promptAnswer: ({ state, side, prompt, memory }) =>
@@ -709,9 +763,10 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * 0.4 * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, lock()),
   },
   // Ashen Epilogue
-  '34094': { synergy: { gives: { draw: 1.5 } } },
+  '34094': { takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
   // Valentina Ferreira Carvalho
   '34095': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 }, wants: { tags: 1 }, when: ['threat'] },
     value: { rig: 1 },
     // A credit when it removes tags; at threat 3, a tag or 2 credits on install
@@ -733,6 +788,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Warm Reception
   '34098': {
+    bareBonus: true,
+    usableFrom: ['HQ'],
     synergy: { gives: { install: 1 } },
     value: { keep: 2 },
     // A free install each turn
@@ -764,9 +821,9 @@ export const LIBERATION: Record<string, CardAI> = {
   // Sorocaban Blade
   '34101': { synergy: { gives: { ice: 1 } } },
   // Active Policing
-  '34102': { synergy: { gives: { install: 0.5, denial: 1 }, when: ['threat'] } },
+  '34102': { usableFrom: ['HQ'], synergy: { gives: { install: 0.5, denial: 1 }, when: ['threat'] } },
   // Corporate Hospitality
-  '34103': { synergy: { gives: { econ: 1.5, draw: 1 }, wants: { discard: 0.5 } } },
+  '34103': { printedGain: 6, usableFrom: ['Archives'], takesFromRd: true, synergy: { gives: { econ: 1.5, draw: 1 }, wants: { discard: 0.5 } } },
   // Brasília Government Grid
   '34104': {
     synergy: { wants: { ice: 1 } },
@@ -778,11 +835,12 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // See How They Run
-  '34105': { synergy: { gives: { tags: 1, damage: 1 }, when: ['onScore'] } },
+  '34105': { damageAtOnce: 1, synergy: { gives: { tags: 1, damage: 1 }, when: ['onScore'] } },
   // Sisyphus Protocol
-  '34106': { synergy: { wants: { ice: 1 } } },
+  '34106': { usableFrom: ['HQ'], synergy: { wants: { ice: 1 } } },
   // Charlotte Caçador
   '34107': {
+    takesFromRd: true,
     synergy: { gives: { econ: 1.5, draw: 0.5 }, wants: { advance: 1 } },
     turnIncome: { credits: (_state, card) => (card.advancementCounters > 0 ? 4 : 0), may: true }, // for a hosted counter
     value: { keep: 2, econ: 1.5, draws: 1 },
@@ -794,6 +852,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Cohort Guidance Program
   '34108': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     placesOn: 'any',
     chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
@@ -806,19 +866,20 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Boto
-  '34109': { synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] } },
+  '34109': { damageAtOnce: 2, usableFrom: ['HQ'], synergy: { gives: { ice: 1, damage: 1 }, when: ['threat'] } },
   // Cloud Eater
-  '34110': { synergy: { gives: { ice: 1, tags: 1, damage: 1 } } },
+  '34110': { damageAtOnce: 3, synergy: { gives: { ice: 1, tags: 1, damage: 1 } } },
   // Tributary
-  '34111': { synergy: { gives: { ice: 1.5, draw: 0.5 } } },
+  '34111': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1.5, draw: 0.5 } } },
   // Bring Them Home
   '34112': { synergy: { gives: { denial: 1 }, when: ['threat'] } },
   // Kingmaking
-  '34113': { synergy: { gives: { draw: 1 }, when: ['onScore'] } },
+  '34113': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] } },
   // Stoke the Embers
   '34114': { placesOn: 'any', synergy: { gives: { econ: 1, advance: 1 }, when: ['onScore'] }, scoreCredits: 3 },
   // Janaína "JK" Dumont Kindelán
   '34115': {
+    usableFrom: ['HQ'],
     synergy: { gives: { econ: 1.5, install: 0.5 } },
     value: { keep: 3, econ: 2.5 },
     // 3 credits a turn, taken with a click and a free install
@@ -837,9 +898,10 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Piranhas
   // "As an additional cost to rez this ice, take 1 bad publicity or remove 1 tag."
-  '34117': { synergy: { gives: { ice: 1, damage: 0.5, draw: 0.5 }, wants: { tags: 0.5 } }, holdFacts: { rezBadPublicityOrTag: true } },
+  '34117': { damageAtOnce: 1, takesFromRd: true, synergy: { gives: { ice: 1, damage: 0.5, draw: 0.5 }, wants: { tags: 0.5 } }, holdFacts: { rezBadPublicityOrTag: true } },
   // Seraph
   '34118': {
+    damageAtOnce: 2,
     synergy: { gives: { ice: 1, damage: 1, tags: 1, denial: 1 } },
     // "When the Runner encounters this ice, they lose 3 [credit] unless they suffer 2 net damage or take 1 tag" (the Runner's choice)
     // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
@@ -847,9 +909,10 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Sudden Commandment
   // Sudden Commandment: a click for 3 credits at threat 3 (an upper bound)
-  '34119': { synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] }, clicksGiven: 1 },
+  '34119': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, operations: 1 }, when: ['threat'] }, clicksGiven: 1 },
   // The Holo Man
   '34120': {
+    usableFrom: ['HQ'],
     placesOn: 'any',
     movesItself: true, // moves itself to the root of another server
     // The Holo Man: 2, or 3 with no install from HQ this turn
@@ -863,16 +926,19 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Nuvem SA: Law of the Land
-  '34121': { synergy: { gives: { econ: 1 }, wants: { operations: 1 } } },
+  '34121': { takesFromRd: true, synergy: { gives: { econ: 1 }, wants: { operations: 1 } } },
   // Eminent Domain
-  '34122': { synergy: { gives: { install: 1 }, when: ['onScore'] } },
+  '34122': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { install: 1 }, when: ['onScore'] } },
   // The Basalt Spire (agenda)
   '34123': {
+    usableFrom: ['Archives'],
+    takesFromRd: true,
     synergy: { wants: { discard: 1 }, when: ['onScore'] },
     counters: { agenda: state => 0.6 * cardRate(state, 'corp', 'later') + 0.5 }, // A card back from Archives
   },
   // Hearts and Minds
   '34124': {
+    bareBonus: true,
     placesOn: 'advanceable',
     synergy: { gives: { advance: 1 } },
     value: { keep: 1.5 },
@@ -883,7 +949,7 @@ export const LIBERATION: Record<string, CardAI> = {
     },
   },
   // Descent
-  '34125': { synergy: { gives: { ice: 1, draw: 0.5 } } },
+  '34125': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1, draw: 0.5 } } },
   // Hammer
   '34126': { synergy: { gives: { ice: 1, tags: 0.5 } } },
   // Logjam
@@ -906,6 +972,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // The Powers That Be
   '34130': {
+    usableFrom: ['HQ'],
     synergy: { gives: { install: 1 }, when: ['onScore'] },
     value: { keep: 2 },
     // A free install on each agenda scored

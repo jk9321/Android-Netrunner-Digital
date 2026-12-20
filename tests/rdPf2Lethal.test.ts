@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, clearBuildTargets, creditNeed, creditSlide, flatlineWorth } from '../src/ai/valueModel';
 import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/effectValues';
@@ -62,7 +62,7 @@ function knownInHq(s: GameState, code: string): string {
 }
 
 function play(s0: GameState, turns = 1): GameState {
-  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner') });
+  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
   for (let i = 0; i < 500 && !g.state.winner && g.state.turnNumber <= s0.turnNumber + turns; i++) if (!g.step()) break;
   return g.state;
 }
@@ -154,7 +154,7 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
   it('the walk\'s credit step: spending under the floor costs the clock\'s step; with no known card it costs the slide only', () => {
     const s = board(3, 8);
     s.runner.clicks = 0;
-    const slide = (n: number) => creditSlide(s.runner.credits, creditNeed(s, 'runner')) - creditSlide(s.runner.credits - n, creditNeed(s, 'runner'));
+    const slide = (n: number) => creditSlide(s.runner.credits, creditNeed(s, 'runner', 'runner')) - creditSlide(s.runner.credits - n, creditNeed(s, 'runner', 'runner'));
     expect(creditCost(s, 2)).toBeCloseTo(slide(2), 9);
     const k = structuredClone(s);
     knownInHq(k, MR);
@@ -172,7 +172,7 @@ describe('R-145: a known pay-or-damage card in HQ is a certain hit unless the Ru
     const fw = flatlineWorth(s);
     const odds = (g: number, credits: number) => flatlineOdds(s, lifeGrip(s, g, false), false, { credits });
     const damageStep = damageWorth(s, n, false, g0, true) - n * cardRate(s, 'runner', 'now');
-    const slide = creditSlide(9, creditNeed(s, 'runner')) - creditSlide(9 - spend, creditNeed(s, 'runner'));
+    const slide = creditSlide(9, creditNeed(s, 'runner', 'runner')) - creditSlide(9 - spend, creditNeed(s, 'runner', 'runner'));
     const creditStep = creditCost(s, spend, g0 - n) - slide;
     expect(damageStep + creditStep).toBeCloseTo(fw * (odds(g0 - n, 9 - spend) - odds(g0, 9)), 9);
     expect(damageStep + creditStep).toBeGreaterThan(0.5 * fw);

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { scoringRemote } from '../src/ai/board';
 import { asSide } from '../src/ai/pricing';
@@ -48,7 +48,7 @@ describe('F273: an asset does not close the iced remote it sits in', () => {
   // asset as F273 reads it (rule 8.5.6a); no other card goes over it
   it('the Corp installs nothing but an agenda over Synchrocyclotron', { timeout: 120_000 }, () => {
     const s = board();
-    const a = createAgent('corp', 'normal').chooseAction(s);
+    const a = new HeuristicCorpAI().chooseAction(s);
     const card = a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId) : undefined;
     expect(a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2' && cardDef(card!).type_code !== 'agenda').toBe(false);
   });

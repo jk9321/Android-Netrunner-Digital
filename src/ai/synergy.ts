@@ -23,6 +23,11 @@ export const tuning = {
     hqTrashCost: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
+    /**
+     * The Corp agent (index.ts createAgent): the clean-sheet SimpleCorpAI (simpleCorp.ts: its rules propose the top 3,
+     * planTurn with the Runner's sampled reply picks). Off: HeuristicCorpAI. Remove when Jeff picks one at the beta merge.
+     */
+    simpleCorp: true,
     /** Per deciding side (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
     turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
     /**

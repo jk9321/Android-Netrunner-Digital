@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createCardInstance, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { serverHold } from '../src/ai/corp/hold';
 import { lineKeep, rezMoney } from '../src/ai/corp/rezMoney';
@@ -144,7 +144,7 @@ describe('fix 1: the scoring remote\'s own holding rez counted once (rezMoney `e
     expect(s.corp.hq.find(c => c.instanceId === 'inst-47')?.cardCode).toBe(C.PING);
     const iceInHq = new Set(s.corp.hq.filter(c => cardDef(c).type_code === 'ice').map(c => c.instanceId));
     expect(iceInHq.size).toBeGreaterThan(0);
-    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const played: GameAction[] = [];
     for (let k = 0; k < 40 && !g.state.winner && g.state.turnNumber === s.turnNumber && g.state.activePlayer === 'corp'; k++) {
       if (!g.step()) break;

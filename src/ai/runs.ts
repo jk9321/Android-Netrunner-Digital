@@ -693,7 +693,7 @@ export function subroutineFacts(label: string): SubFacts {
 export function creditCost(state: GameState, credits: number, grip = state.runner.grip.length): number {
   if (credits <= 0) return 0;
   const have = state.runner.credits;
-  const need = creditNeed(state, 'runner');
+  const need = creditNeed(state, 'runner', 'runner');
   return creditSlide(have, need) - creditSlide(have - credits, need) + creditClock(state, have - credits, have, grip);
 }
 

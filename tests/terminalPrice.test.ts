@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth } from '../src/ai/valueModel';
 import { runnerReply } from '../src/ai/runnerReply';
+import { REPLY_AGENTS } from '../src/ai/corpAI';
 import { withDiagnostics } from '../src/ai/diagnostics';
 
 /**
@@ -26,8 +27,8 @@ describe('sampledEndWorth: winner 7, loser 0 on the points term, from the reply 
     // A game already over at the root ends every sample on the spot: two different end boards, one price
     const rootBoard = (s: GameState) => leaf({ ...s, winner: null }) - pointsTerm(s);
     for (const credit of [0, 9]) {
-      expect(runnerReply(ended('runner', credit), leaf)).toBeCloseTo(rootBoard(ended('runner', credit)) - pointValue(7));
-      expect(runnerReply(ended('corp', credit), leaf)).toBeCloseTo(rootBoard(ended('corp', credit)) + pointValue(7));
+      expect(runnerReply(ended('runner', credit), leaf, REPLY_AGENTS)).toBeCloseTo(rootBoard(ended('runner', credit)) - pointValue(7));
+      expect(runnerReply(ended('corp', credit), leaf, REPLY_AGENTS)).toBeCloseTo(rootBoard(ended('corp', credit)) + pointValue(7));
     }
   });
 });
@@ -45,7 +46,7 @@ function candidates(s: GameState): { name: string; value: number }[] {
         out.push({ name: `${x.type}${c ? ' ' + cardDef(c).title : ''}${x.targetServerId ? ' ' + x.targetServerId : x.asNewRemote ? ' new' : ''}`, value: values[i] });
       });
     };
-    createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    new HeuristicCorpAI().chooseAction(structuredClone(s));
   });
   return out;
 }

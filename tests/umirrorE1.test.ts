@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { protectsAgenda } from '../src/ai/incomeLine';
 import { installForTest, installIceForTest, newGame } from './helpers';
 
@@ -18,14 +18,14 @@ const shown = (s: GameState, a: GameAction) => {
   const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
   return `${a.type}:${c ? cardDef(c).title : ''}:${'targetServerId' in a ? a.targetServerId ?? '' : ''}`;
 };
-const corpPick = (s: GameState) => shown(s, createAgent('corp', 'normal').chooseAction(structuredClone(s)));
+const corpPick = (s: GameState) => shown(s, new HeuristicCorpAI().chooseAction(structuredClone(s)));
 
 describe('U-M E1: the money step does not take the click that protects an installed agenda', () => {
   // Batch 501 T4 (Hidden Funds vs The Catalyst; Corp 0-5): Proprionegation naked in remote-3, the Runner at 5 wins on any
   // agenda. The look-ahead installs Spin Doctor over it (rule 8.5.6a: the agenda is trashed); the money step played
   // Hedge Fund and the Runner won that turn
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
-  it.fails('batch 501 T4: Spin Doctor over the agenda in remote-3, not Hedge Fund', () => {
+  // The Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts remoteAgendasExposure)
+  it('batch 501 T4: Spin Doctor over the agenda in remote-3, not Hedge Fund', () => {
     expect(corpPick(board('a501-T4-k1'))).toBe('INSTALL_CARD:Spin Doctor:remote-3');
   }, 300_000);
 

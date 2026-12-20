@@ -26,12 +26,14 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Chain Reaction
   // Chain Reaction: needs a successful Archives run. "Play only if you made a successful run on HQ, R&D, and Archives this turn."
   '36001': {
+    takesFromRd: true,
     synergy: { gives: { trash: 2 }, wants: { runs: 2, hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
     archivesPayoff: true,
     runFacts: { playsAfterSuccessfulRuns: ['hq', 'rd', 'archives'] },
   },
   // Take a Dive
   '36002': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5 } },
     // A bad publicity on success, if a subroutine resolved (about half the time)
     run: (state?: GameState): RunOptions => {
@@ -40,6 +42,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // The Tungsten Tailor
   '36003': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 2 },
     // -1 strength on every ice, about half a credit of boosting saved a run
@@ -50,6 +53,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36004': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { lowerPerStealthCredit: { strength: 3 } } } },
   // Lampades
   '36005': {
+    installLoads: { n: 3, counter: 'power' },
     synergy: { gives: { trash: 1.5 }, wants: { runs: 1 } },
     value: { rig: 1.5 }, // Three paid trashes, with stealth credits
     // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
@@ -68,6 +72,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Nurse Hạnh
   '36007': {
+    takesFromRd: true,
     archivesPayoff: true, // Nurse Hạnh: draws when Archives cards turn faceup
     synergy: { gives: { draw: 1 }, wants: { archives: 1.5 } },
     value: { rig: 1 },
@@ -79,6 +84,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Stick and Poke
   '36008': {
+    damageAtOnce: 1,
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { rig: 0.5 },
     // A card drawn for a net damage on the first encounter each turn: a filter at best
@@ -86,6 +93,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Vic
   '36009': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 }, wants: { tags: 0.5 } },
     // Tags on Vic (Jeff's rule): her ability clears a tag for a click and a credit less the card it
     // draws (P(K.drawnCard): the loop guard). The first tag costs that while she can use it this turn (the
@@ -111,7 +119,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
   },
   // Sell Out
-  '36011': { synergy: { gives: { econ: 1.5, draw: 1 } } },
+  '36011': { printedGain: 4, takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1.5, draw: 1 } } },
   // Tailgate
   '36012': {
     synergy: { gives: { runs: 1, hq: 2 } },
@@ -129,6 +137,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Rotary
   '36014': {
+    takesFromRd: true,
     // The board score doesn't see the extra access the tag buys, so weigh it here: take the tag when one more access is
     // worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1). R-181: the access priced as the
     // access price prices it (extraAccessWorth, traps in), on the board after the tag (Esca's "if tagged"); a run is under
@@ -149,6 +158,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Baker
   '36015': {
+    takesFromRd: true,
     archivesPayoff: true, // Baker: run Archives, pay 1 to approach HQ or R&D instead
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1, archives: 0.5 } },
     value: { rig: 2 },
@@ -166,6 +176,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Underdome Irregulars
   '36016': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { rig: 1.5, draws: 1 },
     // 2 cards each turn the Corp rezzes ice, trashed the first turn it doesn't
@@ -175,9 +186,10 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
   },
   // Hiram
-  '36017': { synergy: { gives: { rd: 0.5 }, wants: { install: 1 } } },
+  '36017': { takesFromRd: true, synergy: { gives: { rd: 0.5 }, wants: { install: 1 } } },
   // Aircheck
   '36018': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5, econ: 0.5 } },
     // 4 credits of its own, the pool locked
     run: (): RunOptions => {
@@ -209,6 +221,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Read-Write Share
   '36022': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { rig: 1, draws: 1 },
     // A card parked for a fresh draw each turn, one a host left of its limit (hosted: addRigCard)
@@ -225,6 +238,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Stowaway
   '36024': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 1 }, wants: { runs: 1.5 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // 2 credits on each successful run on its host's server
@@ -236,6 +250,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Word on the Street
   '36025': {
+    takesFromRd: true,
+    mulliganKeep: true,
     synergy: { gives: { econ: 1, draw: 0.5 }, when: ['notInstalledThisTurn'] },
     value: { rig: 2 },
     // A tax on fast advances, then 4 credits and a card when the Corp scores a card it installed earlier
@@ -252,11 +268,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, Math.min(1, 4 * deckShare(state, 'corp', /double/i)) * P(K.click), risk) - cost) }),
   },
   // Ansel 2.0
-  '36028': { synergy: { gives: { ice: 1, bioroid: 1.5, install: 0.5 } } },
+  '36028': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, bioroid: 1.5, install: 0.5 } } },
   // Reverb
   '36029': { synergy: { gives: { ice: 1.5 } } },
   // Sleipnir
-  '36030': { synergy: { gives: { ice: 1, bioroid: 0.5, draw: 0.5 } } },
+  '36030': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1, bioroid: 0.5, draw: 0.5 } } },
   // Vertigo
   '36031': { synergy: { gives: { ice: 1, bioroid: 0.5 } } },
   // Caveat Emptor
@@ -264,7 +280,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // realloc()
   '36033': { synergy: { gives: { econ: 1.5 }, wants: { ice: 1 } } },
   // Retirement Plan
-  '36034': { synergy: { gives: { install: 1, ice: 0.5 }, wants: { discard: 1 } } },
+  '36034': { usableFrom: ['Archives'], synergy: { gives: { install: 1, ice: 0.5 }, wants: { discard: 1 } } },
   // Perfect Recall
   '36035': {
     synergy: { gives: { denial: 0.5 }, when: ['onScore'] },
@@ -280,7 +296,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     stopper: { cost: { kind: 'counter', counter: 'power', n: 1 }, effect: { kind: 'protectedTitles' }, where: 'any' },
   },
   // Méliès U
-  '36036': { synergy: { gives: { econ: 1, draw: 0.5 }, wants: { discard: 0.5 }, when: ['successfulRun'] } },
+  '36036': { usableFrom: ['Archives'], takesFromRd: true, synergy: { gives: { econ: 1, draw: 0.5 }, wants: { discard: 0.5 }, when: ['successfulRun'] } },
   // Lotus Haze
   '36037': {
     synergy: { when: ['onScore'] },
@@ -288,6 +304,10 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Esca
   '36038': {
+    accessHit: { credits: 1, damage: 1, damageIf: 'tagged' },
+    runTimed: true,
+    damageAtOnce: 1,
+    takesFromRd: true,
     // On access only
     corpTurnDamage: 0,
     synergy: { gives: { denial: 0.5, damage: 0.5 }, when: ['ifTagged'] },
@@ -298,11 +318,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     corp: state => ({ keep: 0.5 * (1 + (state.runner.tags > 0 ? damageWorth(state, 1) : 0.2 * damageWorth(state, 1))) }),
   },
   // ezaM
-  '36039': { synergy: { gives: { ice: 1 } } },
+  '36039': { takesFromRd: true, synergy: { gives: { ice: 1 } } },
   // Knowledge Seeker
-  '36040': { synergy: { gives: { ice: 1 } } },
+  '36040': { takesFromRd: true, synergy: { gives: { ice: 1 } } },
   // Lionsmane
-  '36041': { synergy: { gives: { ice: 1, damage: 2 } } },
+  '36041': { damageAtOnce: 2, synergy: { gives: { ice: 1, damage: 2 } } },
   // Vicsek
   '36042': {
     synergy: { gives: { ice: 1, damage: 1, tags: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
@@ -311,7 +331,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: (state, n) => ({ damage: Math.min(n, state.runner.grip.length + 1) }) },
   },
   // Cultivate
-  '36043': { synergy: { gives: { draw: 1, discard: 0.5 } } },
+  '36043': { takesFromRd: true, synergy: { gives: { draw: 1, discard: 0.5 } } },
   // Unleash
   '36044': {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
@@ -333,7 +353,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     stopper: { cost: { kind: 'counter', counter: 'power', n: 1 }, effect: { kind: 'endRun' }, where: 'anotherServer' },
   },
   // Editorial Division
-  '36046': { synergy: { gives: { draw: 0.5 } } },
+  '36046': { takesFromRd: true, synergy: { gives: { draw: 0.5 } } },
   // Witch Hunt
   '36047': { synergy: { gives: { tags: 2 }, when: ['onScore'] } },
   // Magistrate Revontulet
@@ -353,7 +373,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Grubber
   '36050': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
   // Lethe
-  '36051': { synergy: { gives: { ice: 1, tags: 1, discard: 0.5 } } },
+  '36051': { usableFrom: ['Archives'], takesFromRd: true, synergy: { gives: { ice: 1, tags: 1, discard: 0.5 } } },
   // Paywall
   // "When the Runner encounters this ice, they lose 1 [credit]" (6.9.3a)
   // holdFacts Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
@@ -362,6 +382,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // "Place 1 advancement counter on that card for each remote server that has a card in its root and is protected by ice."
   '36053': {
     placesOn: 'advanceable',
+    countsIcedRoots: true,
     synergy: { gives: { advance: 2 } },
     placesCounters: state => Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length > 0 && s.ice.length > 0).length,
   },
@@ -381,9 +402,10 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
   },
   // Sacrifice Zone Expansion
-  '36056': { corpTurnDamage: 0 /* plan.corpTurnDamageOwn: on the Runner's successful runs only */, synergy: { gives: { econ: 1, damage: 0.5 }, wants: { advance: 1 }, when: ['successfulRun'] } },
+  '36056': { damageAtOnce: 1, corpTurnDamage: 0 /* plan.corpTurnDamageOwn: on the Runner's successful runs only */, synergy: { gives: { econ: 1, damage: 0.5 }, wants: { advance: 1 }, when: ['successfulRun'] } },
   // Luana Campos
   '36057': {
+    takesFromRd: true,
     synergy: { gives: { econ: 1.5, draw: 1 } },
     turnIncome: { credits: state => ((state.corp.badPublicity ?? 0) > 0 ? 3 : 0), may: true }, // for a bad publicity hosted
     value: { keep: 3, econ: 2 }, // 3 credits and a card for each bad publicity it hosts
@@ -401,17 +423,18 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     stopper: { cost: { kind: 'trashSelf' }, effect: { kind: 'endRun' }, where: 'thisServer' },
   },
   // Flywheel
-  '36059': { synergy: { gives: { ice: 1, econ: 1, draw: 1 } } },
+  '36059': { takesFromRd: true, synergy: { gives: { ice: 1, econ: 1, draw: 1 } } },
   // Tocsin
-  '36060': { synergy: { gives: { ice: 1.5, denial: 0.5 } } },
+  '36060': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1.5, denial: 0.5 } } },
   // Myōshu
   '36061': { synergy: { when: ['notInstalledThisTurn'] }, asAgenda: { points: 2 } },
   // Reanimation Protocol
-  '36062': { synergy: { gives: { ice: 1.5 }, wants: { discard: 1 } } },
+  '36062': { usableFrom: ['Archives'], synergy: { gives: { ice: 1.5 }, wants: { discard: 1 } } },
   // Vulture Fund
-  '36063': { synergy: { gives: { econ: 2 } } },
+  '36063': { printedGain: 14, synergy: { gives: { econ: 2 } } },
   // Flagship
   '36064': {
+    takesFromRd: true,
     synergy: { gives: { denial: 0.5 } },
     value: { keep: 2, upgrade: [0, 2] }, // HQ or R&D only, 1 access and no successful runs there
     // On HQ or R&D, one access a run and no successful-run payoffs
@@ -423,6 +446,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // Shackleton Grid
   '36065': {
+    damageAtOnce: 4,
     // During a run against its server only
     corpTurnDamage: 0,
     synergy: { gives: { damage: 1.5 } },
@@ -437,5 +461,5 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     },
   },
   // Let Them Dream
-  '36066': { synergy: { gives: { draw: 0.5 }, when: ['onScore'] } },
+  '36066': { takesFromRd: true, synergy: { gives: { draw: 0.5 }, when: ['onScore'] } },
 };

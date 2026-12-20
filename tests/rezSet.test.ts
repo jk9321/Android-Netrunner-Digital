@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createCardInstance } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { countedRez, rezStops } from '../src/ai/corp/rez';
 import { serverHold } from '../src/ai/corp/hold';
 import { iceCreditNeed } from '../src/ai/runs';
@@ -47,12 +47,12 @@ function ask(s: GameState) {
 }
 /** The window as the game loop asks it (playout.ts GameRunner.step): does the Corp rez the approached ice? */
 function rezzes(s: GameState): boolean {
-  const a = createAgent('corp', 'normal').chooseRez!(structuredClone(s), rezCandidates(s, 'approach_ice')) as (GameAction & { cardInstanceId?: string }) | null;
+  const a = new HeuristicCorpAI().chooseRez!(structuredClone(s), rezCandidates(s, 'approach_ice')) as (GameAction & { cardInstanceId?: string }) | null;
   return a?.type === 'REZ_CARD' && a.cardInstanceId === approached(s).instanceId;
 }
 /** Plays on with GameRunner (Normal against Normal) until the run is over, or (turn) until the Runner's turn is. */
 function playOn(s0: GameState, turn = false) {
-  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
   const moves: GameAction[] = [];
   for (let i = 0; i < 400 && !g.state.winner; i++) {
     if (turn ? g.state.turnNumber !== s0.turnNumber || g.state.activePlayer !== 'runner' : !g.state.activeRun) break;

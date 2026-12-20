@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { rezCandidates } from '../src/ai/playout';
 import { countedRez, spendsKept } from '../src/ai/corp/rez';
 import { rezMoney } from '../src/ai/corp/rezMoney';
@@ -22,7 +22,7 @@ const T = 120_000;
 const iceOf = (s: GameState): CardInstance => s.corp.servers[s.activeRun!.server].ice[s.activeRun!.icePosition!];
 const rezzes = (s: GameState): boolean => {
   const ice = iceOf(s);
-  const a = createAgent('corp', 'normal').chooseRez!(structuredClone(s), rezCandidates(s, 'approach_ice')) as (GameAction & { cardInstanceId?: string }) | null;
+  const a = new HeuristicCorpAI().chooseRez!(structuredClone(s), rezCandidates(s, 'approach_ice')) as (GameAction & { cardInstanceId?: string }) | null;
   return a?.type === 'REZ_CARD' && a.cardInstanceId === ice.instanceId;
 };
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';

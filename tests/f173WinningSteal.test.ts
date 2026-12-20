@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, getCardDefinition } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import { modelRezParts } from '../src/ai/rezModel';
 import { centralStake, certainWin, rdAgendaOdds, runLoss, stake, stealPrice } from '../src/ai/corp/pools';
@@ -132,7 +132,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     const sv = s.corp.servers['remote-2'];
     sv.ice = [{ ...sv.ice[0], cardCode: code, isRezzed: false }];
     s.corp.credits = credits;
-    const g = new GameRunner(s, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     g.apply({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' });
     let at: GameState | undefined;
     for (let i = 0; i < 60 && g.state.activeRun && !at; i++) {
@@ -143,7 +143,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     expect(at).toBeDefined();
     return structuredClone(at!);
   };
-  const corpRez = (b: GameState) => createAgent('corp', 'normal').chooseRez!(structuredClone(b), rezCandidates(b, 'approach_ice'))?.type;
+  const corpRez = (b: GameState) => new HeuristicCorpAI().chooseRez!(structuredClone(b), rezCandidates(b, 'approach_ice'))?.type;
 
   it('certain-win rez board: the Corp rezzes, and the pass is the lost game', { timeout: 60_000 }, () => {
     const b = rezBoard('30063', 7);
@@ -169,7 +169,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     // The same window on 9 credits (a fresh clone: legality is cached per state)
     const broke = structuredClone(b);
     broke.corp.credits = 9;
-    expect(createAgent('corp', 'normal').chooseRez!(broke, [ice])?.type).not.toBe('REZ_CARD');
+    expect(new HeuristicCorpAI().chooseRez!(broke, [ice])?.type).not.toBe('REZ_CARD');
   });
 
   // certainWin needs every access set to win: HQ 2, 2, x, x at Runner 5 with one access can draw a blank
@@ -183,7 +183,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
 describe('F173 commit 1: Anoetic Void on a run the Runner wins for certain (the run term reads the lost game)', () => {
   const T = 60_000;
   const answer = (s: GameState): string => {
-    const a = createAgent('corp', 'normal').chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
+    const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
     return a.choice?.optionId ?? JSON.stringify(a);
   };
   const title = (c: CardInstance) => getCardDefinition(c.cardCode)?.title;

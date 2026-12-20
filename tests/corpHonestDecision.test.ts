@@ -3,7 +3,7 @@ import { withDiagnostics } from '../src/ai/diagnostics';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
-import { HeuristicCorpAI } from '../src/ai';
+import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
 import { rezCandidates } from '../src/ai/playout';
 import { asSide, plan, pricing, withPricing } from '../src/ai/pricing';
 import { clearHandCaches, inDecision } from '../src/ai/handValues';
@@ -38,6 +38,14 @@ const reset = () => {
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');
 const card = (instanceId: string, cardCode: string) => ({ instanceId, cardCode, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }) as unknown as CardInstance;
 const agent = () => new HeuristicCorpAI({ planner: true });
+/**
+ * Every Corp agent (Corp review R1b): beta's Corp, createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on), and the
+ * old Corp (PLAN_OFF=simpleCorp). The old-Corp-only pins below keep HeuristicCorpAI.
+ */
+const AGENTS: [string, () => Agent][] = [
+  ['createAgent', () => createAgent('corp')],
+  ['HeuristicCorpAI', agent],
+];
 
 /** The ids the active prompt names (as turnPlanner.ts promptNamedIds; written out here so the test runs on beta too). */
 function named(s: GameState): Set<string> {
@@ -87,15 +95,16 @@ function variants(s: GameState): [string, GameState][] {
 }
 
 /** The deciding agent's answer at `s`: chooseRez at a run's rez window, chooseAction otherwise. */
-function answer(s: GameState): string {
+function answer(s: GameState, make: () => Agent = agent): string {
   reset();
   const copy = structuredClone(s);
   return honest(() => {
     const window = copy.priority;
+    const a = make();
     if (copy.activeRun && window?.holder === 'corp' && !copy.pendingPrompts.length && (window.step === 'approach_ice' || window.step === 'approach_server')) {
-      return key(agent().chooseRez(copy, rezCandidates(copy, window.step)));
+      return key(a.chooseRez!(copy, rezCandidates(copy, window.step)));
     }
-    return key(agent().chooseAction(copy));
+    return key(a.chooseAction(copy));
   });
 }
 
@@ -172,16 +181,23 @@ const REZ: [string, () => GameState][] = [
     },
   ],
 ];
+// The rez boards of the run fixtures that witnessed SimpleCorpAI reading the real board at a rez window (Corp review R1,
+// ddd5cb52; was tests/simpleCorpAgent.test.ts's own list)
+for (const f of ['rd2e/leo-125-t5-bumi-rez.json', 'u7b/pin3-tithe-1041-t7.json', 'u7b/pin4-funhouse-1571-t9.json', 'u7b/pin2-cloud-eater-1671-t19.json', 'u7b/pin1-bran-3121-t17.json']) {
+  REZ.push([`(d) ${f}`, () => read(f)]);
+}
 const MONEY: [string, () => GameState][] = [['(e) the money step with plays that draw (deal 1001 T10)', drawPlays]];
 
 describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)", () => {
-  for (const [name, make] of [...PROMPTS, ...FREE_INSTALL, ...REZ, ...MONEY]) {
-    for (const [variant] of variants(make())) {
-      it(`gives the same answer: ${variant} (${name})`, () => {
-        const s = make();
-        const v = variants(s).find(([n]) => n === variant)![1];
-        expect(answer(v)).toBe(answer(s));
-      }, 600_000);
+  for (const [who, corp] of AGENTS) {
+    for (const [name, make] of [...PROMPTS, ...FREE_INSTALL, ...REZ, ...MONEY]) {
+      for (const [variant] of variants(make())) {
+        it(`${who} gives the same answer: ${variant} (${name})`, () => {
+          const s = make();
+          const v = variants(s).find(([n]) => n === variant)![1];
+          expect(answer(v, corp)).toBe(answer(s, corp));
+        }, 600_000);
+      }
     }
   }
 

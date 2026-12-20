@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { corpKnownRdSlots, guessHidden } from '../src/ai/runnerReply';
@@ -77,7 +77,7 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
       d.onCandidates = (side, v, actions) => {
         if (side === 'corp' && !got.length) got = actions.map((a, i) => ({ a, v: v[i] }));
       };
-      createAgent('corp', 'normal').chooseAction(structuredClone(s));
+      new HeuristicCorpAI().chooseAction(structuredClone(s));
       return got;
     });
     // On beta 29fbe00 (U1c, before this commit) the draw line read -9.73 and the Kessleroid on HQ (which also draws) -6.78;

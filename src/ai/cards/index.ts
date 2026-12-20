@@ -4,6 +4,7 @@ import type { CardProfile } from '../cardProfiles';
 import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
 import { CardSynergy, setSynergy } from '../synergyTags';
+import { PRINTED_GAINS } from '../printedGains';
 import { DOWNFALL } from './downfall';
 import { ELEVATION } from './elevation';
 import { LIBERATION } from './liberation';
@@ -36,6 +37,9 @@ function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
 
 export const CARDS: Record<string, CardAI> = join(SETS);
 
+// The money a card gains outright, for valueModel.ts (moneyGain) and handValues.ts, which can't import the entries
+for (const [code, card] of Object.entries(CARDS)) if (card.printedGain !== undefined) PRINTED_GAINS.set(code, card.printedGain);
+
 /** The cards that have one part, by code. */
 function pick<K extends keyof CardAI>(key: K): Record<string, NonNullable<CardAI[K]>> {
   const out: Record<string, NonNullable<CardAI[K]>> = {};
@@ -64,6 +68,10 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
 };
 /** Clicks one use of the card gives beyond its own click (CardAI clicksGiven, an upper bound where conditional), 0 when none. */
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
+/** A card whose payoff counts iced remotes with a root card (CardAI countsIcedRoots). */
+export const countsIcedRootsOf = (code: string): boolean => !!CARDS[code]?.countsIcedRoots;
+/** A card that pays more on a server with no ice (CardAI bareBonus). */
+export const bareBonusOf = (code: string): boolean => !!CARDS[code]?.bareBonus;
 /** The most advancement counters one use of a card can place on this board (CardAI placesCounters), or undefined. */
 export const placesCountersOf = (code: string): CardAI['placesCounters'] => CARDS[code]?.placesCounters;
 /** A rezzed card that places 1 advancement counter on a card in its own root as the Corp's turn begins (placesAdvancement turnStart: La Costa Grid). */

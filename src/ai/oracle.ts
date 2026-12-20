@@ -29,14 +29,17 @@ export function corpSeenGrip(state: GameState, channel: 'threat' | 'reply'): Set
 }
 
 /**
- * The play-out's game runner, handed in by runnerReply.ts (which already imports the AIs): oracle.ts imports no AI module
- * itself, because a new import edge changes the AI modules' load order, and play depends on that order. Unset, the oracle answers nothing.
+ * The play-out's game runner, registered by index.ts (the AI's entry, which imports the agents): oracle.ts imports no AI
+ * module itself, because a new import edge changes the AI modules' load order, and play depends on that order. Unset
+ * while an oracle switch asks for it, the oracle throws (an entry that skipped index.ts), never answers nothing silently.
  */
 export type OraclePlayout = (start: GameState) => { step(): boolean; state: GameState };
 const hooks: { playout?: OraclePlayout } = {};
 export function setOraclePlayout(fn: OraclePlayout): void {
   hooks.playout = fn;
 }
+/** The registered play-out (tests/loadOrder.test.ts: the one index.ts registers is the one the oracle plays). */
+export const oraclePlayout = (): OraclePlayout | undefined => hooks.playout;
 
 /** What the Runner AI did on its next turn from one position: the agendas it stole. */
 interface RunnerTurn {
@@ -79,7 +82,7 @@ function positionKey(state: GameState): string {
 function runnerNextTurn(state: GameState): RunnerTurn | null {
   // Both sides' tables: the turn is played by AIs reading them (learned round 1 part 1)
   const key = `${rolesKey()}|${positionKey(state)}`;
-  if (!hooks.playout) return null;
+  if (!hooks.playout) throw new Error('oracle.ts: no play-out registered (index.ts registers it as the AI loads)');
   if (playedOut.has(key)) {
     tally('oracle', 'hits');
     return playedOut.get(key) ?? null;

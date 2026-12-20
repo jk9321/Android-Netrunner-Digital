@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { createAgent } from '../src/ai';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 
@@ -60,7 +59,7 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
     expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(true);
     expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(true);
     let after = executeAction(s, { type: 'TRASH_RESOURCE', player: 'corp', cardInstanceId: s.runner.rig.resources[0].instanceId });
-    after = executeAction(after, createAgent('corp', 'normal').chooseAction(after));
+    after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
     expect(after.runner.rig.resources.map(c => cardDef(c).title)).not.toContain('Manuel Lattes de Moura');
   });
 
@@ -70,7 +69,7 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
   it.fails('F120: pays Sebastião with a spare Ping', () => {
     const s = position();
     let after = executeAction(s, { type: 'TRASH_RESOURCE', player: 'corp', cardInstanceId: s.runner.rig.resources[0].instanceId });
-    after = executeAction(after, createAgent('corp', 'normal').chooseAction(after));
+    after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
     expect(after.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Doomscroll', 'Offworld Office', 'Ping']);
   });
 
@@ -104,7 +103,7 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
 describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.hqTrashCost, report-22)', () => {
   it('turn 10: trashes Arruaceiras Crew, paying a spare Brân 1.0', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const a = corp.chooseAction(s);
     expect(a.type === 'TRASH_RESOURCE' ? title(s, a.cardInstanceId) : a.type).toBe('Arruaceiras Crew');
     let after = executeAction(s, a);
@@ -124,7 +123,7 @@ describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.
     try {
       applyPlanOff('corpDebts.tagFirst');
       applyPlanOff('+corpDebts.moneyStep');
-      const a = createAgent('corp', 'normal').chooseAction(s);
+      const a = new HeuristicCorpAI().chooseAction(s);
       expect(a.type === 'PLAY_OPERATION_OR_EVENT' ? title(s, a.cardInstanceId) : a.type).toBe('Caveat Emptor');
     } finally {
       tuning.plan = saved;
