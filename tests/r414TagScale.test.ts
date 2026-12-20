@@ -4,7 +4,7 @@ import '../src/ai';
 import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
 import { certainHit, flatlineOdds, lifeGrip, ownTurnDamage } from '../src/ai/effectValues';
 import { resolvedSubDamage } from '../src/ai/runs';
-import { damageClock, tagScaleWorth, tagUseWorth } from '../src/ai/evaluate';
+import { damageClock, tagRunWorth, tagScaleWorth, tagTaken, tagUseWorth } from '../src/ai/evaluate';
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -27,7 +27,7 @@ const GREENMAIL = '35070';
 beforeEach(() => clearBuildTargets());
 
 /** The Runner's turn with no click left: an empty rig, `grip` Sure Gambles, `tags` tags, iced centrals, no Corp hand. */
-function board(grip: number, tags: number, vicsekRezzed = true): GameState {
+function board(grip: number, tags: number, vicsekRezzed = true, vicsek = true): GameState {
   const s = newGame(5);
   s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
   s.runner.memoryUnitsUsed = 0;
@@ -35,7 +35,7 @@ function board(grip: number, tags: number, vicsekRezzed = true): GameState {
   s.runner.stack = [0, 1, 2, 3, 4, 5].map(() => createCardInstance(s, SURE_GAMBLE));
   for (let i = 0; i < grip; i++) giveCard(s, 'runner', SURE_GAMBLE);
   for (const z of ['hq', 'rd', 'archives']) installIceForTest(s, PALISADE, z, true);
-  installIceForTest(s, VICSEK, 'remote1', vicsekRezzed);
+  if (vicsek) installIceForTest(s, VICSEK, 'remote1', vicsekRezzed);
   s.corp.rd.push(...s.corp.hq.splice(0));
   startRunnerTurn(s);
   s.runner.clicks = 0;
@@ -97,5 +97,24 @@ describe('R-414: what a second tag buys a needs-2 punisher (tagScaleWorth)', () 
     const s = board(5, 4);
     expect(tagScaleWorth(s, 'corp', 4)).toBe(0);
     expect(tagScaleWorth(s, 'runner', 4)).toBe(0);
+  });
+});
+
+describe('R-414 commit 2: held tags cost the Runner on later runs into ice whose damage grows with them (tagRunWorth)', () => {
+  it('a rezzed Vicsek, grip 5: each tag up to the grip + 1 costs a damage step on later runs; past it, nothing more', () => {
+    const s = board(5, 3);
+    const at = (t: number) => tagRunWorth(s, 'runner', t);
+    expect(at(4)).toBeGreaterThan(at(3));
+    expect(at(6)).toBeGreaterThan(at(5));
+    // Vicsek's X is capped at the grip + 1 by its use: 7 tags and 9 do the same
+    expect(at(9)).toBeCloseTo(at(7), 9);
+    // the Runner can't clear this turn (no click, no credits): the 4th tag is priced well above the flat 0.10 a tag
+    expect(tagTaken(s)).toBeGreaterThan(0.5);
+  });
+
+  it('no ice whose damage grows with the tags: nothing added', () => {
+    const s = board(5, 3, true, false);
+    expect(tagRunWorth(s, 'runner', 6)).toBe(0);
+    expect(tagRunWorth(s, 'corp', 6)).toBe(0);
   });
 });

@@ -14,7 +14,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, pointGain } from './valueModel';
 import { PACE, coreSlotWorth, damageWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
 import { countersPlacedWorth } from './placedCounters';
-import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
+import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost, unseenIcePool } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -644,7 +644,9 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const scale = tags > 1 ? (memoHome ? memo(memoHome, `tagScale:${viewer}:${tags}:c${state.runner.clicks}`, () => tagScaleWorth(state, viewer, tags)) : memo(state, `tagScale:${viewer}:${tags}`, () => tagScaleWorth(state, viewer, tags))) : 0;
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const loss = perTurn + scale + (actual ? 0 : tagDamage(state, tags));
+  // And what they add to the Runner's runs on its later turns against ice whose damage grows with the tags (tagRunWorth)
+  const runs = tags > 1 ? (memoHome ? memo(memoHome, `tagRun:${viewer}:${tags}:c${state.runner.clicks}`, () => tagRunWorth(state, viewer, tags)) : memo(state, `tagRun:${viewer}:${tags}`, () => tagRunWorth(state, viewer, tags))) : 0;
+  const loss = perTurn + scale + runs + (actual ? 0 : tagDamage(state, tags));
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
@@ -762,6 +764,42 @@ export function tagScaleWorth(state: GameState, viewer: SideCode, tags: number):
       worth += sh * step(code);
     }
     return share > 0 ? (1 - (1 - Math.min(1, share)) ** corp.hq.length) * (worth / share) : 0;
+  });
+}
+
+/**
+ * What `tags` held add over one tag to the Runner's runs on its later turns, against ice whose subroutine damage grows with
+ * the tags (a tag use met in a run: Vicsek's X, which its use caps at the grip + 1): for each such code, the chance a
+ * run meets it x PACE's runs a turn x the damage its use does at `tags` less at one tag, by damageWorth at the grip (a
+ * lethal step is the game). The chance a run meets it: the installed ice that is, or may be, that code over the installed
+ * ice (the Corp's view its own ice; the Runner's a rezzed copy, and an unrezzed ice by the unseen ice pool's share,
+ * unseenIcePool; a stated approximation: one ice of the server met a run). The run being made is the run model's
+ * (tankDamage reads the tags held); this is the holding cost of the tags on later turns. Inside the tag clock's frame.
+ */
+export function tagRunWorth(state: GameState, viewer: SideCode, tags: number): number {
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  const hitAt = (code: string, n: number): number => {
+    const use = CARDS[code]!.tagUse!;
+    return n < use.needs ? 0 : (use.does(state, n).damage ?? 0);
+  };
+  const codes = [...new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId)).map(c => c.cardCode))].filter(code => {
+    const use = CARDS[code]?.tagUse;
+    return use !== undefined && use.clock !== false && use.from === 'run' && hitAt(code, tags) !== hitAt(code, 1);
+  });
+  if (codes.length === 0) return 0;
+  const ice = Object.values(state.corp.servers).flatMap(sv => sv.ice);
+  if (ice.length === 0) return 0;
+  return withPricing({ pricingTagLoss: true }, () => {
+    const pool = viewer === 'runner' && ice.some(c => !c.isRezzed) ? unseenIcePool(state) : [];
+    let worth = 0;
+    for (const code of codes) {
+      const copies = ice.filter(c => (viewer === 'corp' || c.isRezzed) && c.cardCode === code).length;
+      const maybe = pool.length ? (ice.filter(c => !c.isRezzed).length * pool.filter(c => c.cardCode === code).length) / pool.length : 0;
+      const meet = Math.min(1, (copies + maybe) / ice.length);
+      const step = damageWorth(state, hitAt(code, tags)) - damageWorth(state, hitAt(code, 1));
+      worth += meet * PACE.runs * Math.max(0, step);
+    }
+    return worth;
   });
 }
 
