@@ -18,9 +18,8 @@ import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgeLive, 
 import { keptActions } from './corp/legal';
 
 /**
- * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the
- * order of ordinary moves (corp/candidates.ts) and the turn planner as its look-ahead. It holds no rule and no number. It stays outside corp/ because it
- * builds the agents its look-ahead plays (REPLY_AGENTS).
+ * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the order of ordinary moves (corp/candidates.ts) and the turn
+ * planner as its look-ahead. It holds no rule and no number. It stays outside corp/ because it builds the agents its look-ahead plays (REPLY_AGENTS).
  */
 
 export interface HeuristicOptions {
