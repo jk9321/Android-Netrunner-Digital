@@ -14,6 +14,7 @@ import { breakerTypesNow } from './evaluate';
 import { BLOCK, asRezzed, iceCreditNeed } from './runs';
 import { withIceInstalled } from './board';
 import { runnerTurnHold } from './corp/placement';
+import { noteSwallowed } from './stepCounts';
 
 /** The board the Runner's next turn starts from, for break-in costs: no run, `clicks` clicks. */
 export function runnerTurnBoard(s: GameState, clicks = 4): GameState {
@@ -58,7 +59,10 @@ export function lockRezCost(s: GameState, serverId: string): number {
   if (!s.corp.servers[serverId]?.ice.length) return Infinity;
   try {
     return runnerTurnHold(s, serverId).rezCost;
-  } catch {
+  } catch (err) {
+    // Counted (stepCounts.ts noteSwallowed) and thrown under vitest, so a walk that fails on a real board shows in tests
+    noteSwallowed(err, 'lockRezCost');
+    if (typeof process !== 'undefined' && process.env?.VITEST) throw err;
     return Infinity;
   }
 }
