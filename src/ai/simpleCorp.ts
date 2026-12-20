@@ -473,8 +473,14 @@ export class SimpleCorpAI implements Agent {
     });
   }
 
+  /** The rez window of a run, decided on the Corp's view (rule 10.2.2a: no grip or R&D order read); the real board only when the view's pick is not legal there. */
   chooseRez(state: GameState, cards: CardInstance[]): GameAction | null {
-    return agentDecision('corp', () => inDecision(state, 'corp', () => runRez(state, cards)));
+    return agentDecision('corp', () => {
+      const view = corpDecisionView(state);
+      const action = inDecision(view, 'corp', () => runRez(view, cards));
+      if (view === state || !action || isLegalAction(state, action)) return action;
+      return inDecision(state, 'corp', () => runRez(state, cards));
+    });
   }
 }
 
