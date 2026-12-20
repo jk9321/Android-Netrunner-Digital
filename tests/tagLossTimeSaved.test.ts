@@ -77,7 +77,11 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // prices, 5,661 rig values, 0 inside, 5,371 rez budgets, 17,508 hold counts: all under the caps)
     // Orbital Superiority's damage left the tag clock to the damage clock (evaluate.ts tagPunisher): the click for a credit
     // (recorded as found; 12,141 prices, 5,502 rig values, 0 inside, 5,428 rez budgets, 17,675 hold counts: all under the caps)
-    expect(action).toEqual({ type: 'GAIN_CREDIT', player: 'corp' });
+    // F302 (a live purge is always in the look-ahead's intake, corp/candidates.ts plannerIntake slot 'purge'): the 1-counter
+    // Botulus purge the credit test files behind is played out again and the look-ahead takes it: its line -47.51 against
+    // the click for a credit's -63.48 and Sprint's -47.58 (12,554 prices, 5,789 rig values, 0 inside, 5,436 rez budgets,
+    // 17,930 hold counts: all under the caps)
+    expect(action).toEqual({ type: 'PURGE_VIRUS', player: 'corp' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
