@@ -517,8 +517,8 @@ describe('AI code health (audit guards)', () => {
     expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(22);
   });
 
-  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents are
-  // handed in, corpAI.ts REPLY_AGENTS; the oracle's play-out is registered by index.ts), so no import cycle holds an agent
+  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents and
+  // the oracle's play-out are registered by index.ts), so no import cycle holds an agent
   it('keeps every import cycle free of the agents (runnerAI.ts, corpAI.ts)', () => {
     const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('corpAI.ts'));
     expect(found).toEqual([]);
@@ -527,8 +527,8 @@ describe('AI code health (audit guards)', () => {
   // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': "REPLY_AGENTS: the reply samples' Runner (and the Corp agent's own rankMainActions, not the Runner's)",
-      'index.ts': 'createAgent: the Normal Runner; the oracle play-out it registers',
+      'corpAI.ts': "the Corp agent's own rankMainActions, not the Runner's",
+      'index.ts': 'createAgent: the Normal Runner; the oracle play-out and the reply agents it registers',
       'simpleCorp.ts': "B3's second Runner turn (secondTurnLeaf, SIMPLE.depth2, off by default)",
     };
     const found = aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runnerAI.ts' && /\brankMainActions\(|new HeuristicRunnerAI\b/.test(aiText(f)));

@@ -3,8 +3,7 @@ import { Agent, FreeActionGuard, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
-import { type ReplyAgents, type ReplyCall, replySampled } from './runnerReply';
-import { HeuristicRunnerAI } from './runnerAI';
+import { type ReplyCall, replySampled } from './runnerReply';
 import { decideRez, letInValue } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
@@ -19,16 +18,13 @@ import { keptActions } from './corp/legal';
 
 /**
  * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the order of ordinary moves (corp/candidates.ts) and the turn
- * planner as its look-ahead. It holds no rule and no number. It stays outside corp/ because it builds the agents its look-ahead plays (REPLY_AGENTS).
+ * planner as its look-ahead. It holds no rule and no number. Its look-ahead's reply samples play the agents index.ts registers (setReplyAgents).
  */
 
 export interface HeuristicOptions {
   /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
   planner?: boolean;
 }
-
-/** The agents each Runner-reply sample plays, planners off (runnerReply.ts imports no agent): the one place they are chosen. */
-export const REPLY_AGENTS: ReplyAgents = { corp: () => new HeuristicCorpAI({ planner: false }), runner: () => new HeuristicRunnerAI({ planner: false }) };
 
 export class HeuristicCorpAI implements Agent {
   readonly side = 'corp' as const;
@@ -67,7 +63,7 @@ export class HeuristicCorpAI implements Agent {
   /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI, each on its own copy of this Corp's held line (A1, playoutLine). */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
     const rollout = new HeuristicCorpAI({ planner: false });
-    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, REPLY_AGENTS, call) : undefined;
+    const reply = plan().runnerReply ? (s: GameState, leaf: (s: GameState) => number, call?: ReplyCall) => replySampled(s, leaf, call) : undefined;
     // F136: a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));
