@@ -18,7 +18,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, createCardInstance, executeAction } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { archivesWantsIce, countedRez } from '../src/ai/corp/rez';
+import { countedRez } from '../src/ai/corp/rez';
+import { archivesWantsIce } from '../src/ai/rezTiming';
 import { inDecision } from './helpers/pricing';
 
 function position(): { state: GameState; cards: string[] } {

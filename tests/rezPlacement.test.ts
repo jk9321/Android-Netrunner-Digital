@@ -7,7 +7,7 @@ import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
 import { PACE, corpEffect, rootSlot, runShare } from '../src/ai/effectValues';
 import { corpCandidates } from '../src/ai/corp/candidates';
-import { rezAllowed } from '../src/ai/corp/rez';
+import { rezAllowed } from '../src/ai/rezTiming';
 import { installDiagnostics } from '../src/ai/diagnostics';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 

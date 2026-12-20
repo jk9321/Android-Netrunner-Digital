@@ -21,10 +21,11 @@ import { serverHold } from '../src/ai/corp/hold';
 import { scoringShort } from '../src/ai/corp/placement';
 import { lineKeep } from '../src/ai/corp/rezMoney';
 import { asSide } from '../src/ai/pricing';
-import { countedRez, decideRez, matchPointRez } from '../src/ai/corp/rez';
+import { countedRez, decideRez } from '../src/ai/corp/rez';
+import { matchPointRez } from '../src/ai/rezTiming';
 import { reachablePoints, runLoss, stakeServer } from '../src/ai/corp/pools';
 import { modelRezParts, rezEndBoard } from '../src/ai/rezModel';
-import { archivesWantsIce } from '../src/ai/corp/rez';
+import { archivesWantsIce } from '../src/ai/rezTiming';
 
 type Hunt = { state: GameState; memory?: [string, unknown][] };
 const hunt = (): Hunt => JSON.parse(readFileSync(new URL('./fixtures/cleanup-lane6b/xa660-T4-archives-ma.json', import.meta.url), 'utf8')) as Hunt;
