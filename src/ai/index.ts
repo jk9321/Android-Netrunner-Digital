@@ -6,6 +6,7 @@ import { GameRunner } from './playout';
 import { SimpleCorpAI } from './simpleCorp';
 import { plan } from './pricing';
 import { setOraclePlayout } from './oracle';
+import './corpPortOwners'; // the one corpPorts registration
 
 // plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
 // rule-based Corp. Registered here, the AI's entry, so no module in the agents' imports builds an agent at

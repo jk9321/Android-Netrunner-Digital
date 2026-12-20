@@ -763,7 +763,8 @@ describe('AI code health (audit guards)', () => {
 
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
+      'corpAI.ts': 'the Corp agent',
+      'corpPortOwners.ts': 'the one corpPorts registration (the Corp owners the valuation layer and prompts.ts read)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
@@ -788,7 +789,7 @@ describe('AI code health (audit guards)', () => {
   it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
     expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
-    expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
+    expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpPortOwners.ts']);
   });
 
   // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
@@ -886,7 +887,7 @@ describe('AI code health (audit guards)', () => {
       .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
       .join('\n');
     // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
-    expect(lines('corpAI.ts')).toBeLessThanOrEqual(118);
+    expect(lines('corpAI.ts')).toBeLessThanOrEqual(90);
     expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
     expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
   });

@@ -52,6 +52,7 @@ goes in the shared files.
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |
+| The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An action played out with its prompts answered | `prompts.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `prompts.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |

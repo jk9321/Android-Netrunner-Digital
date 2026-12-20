@@ -20,7 +20,7 @@ import { tuning } from '../src/ai/synergy';
 import { inDecision } from './helpers/pricing';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /** Jeff's game (bug report `n`) replayed to the Corp's first main-phase decision of turn `turn`. */
 function corpTurn(n: number, turn: number): GameState {

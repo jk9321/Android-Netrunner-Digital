@@ -5,7 +5,7 @@ import { iceWorth, serverStake } from '../src/ai/iceValues';
 import { cardDef, createCardInstance, GameState } from '../src/core';
 import { newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /**
  * F139 (untangle U9; brief netrunner-ai/untangle/briefs/f139-stake-cliff.md rev 2): one owner of the scoring remote

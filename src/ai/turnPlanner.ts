@@ -578,6 +578,13 @@ const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan ob
 const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.set(p, JSON.stringify(p)).get(p) as string);
 
 /**
+ * ai-honest-corp-decision: the deciding Corp's decisions taken again on the real state when its view (corpDecisionView) disagrees (an answer not legal there, a
+ * prompt the view cannot hold), by cause, for the fire count (scripts/honest-corp-decision); expected near zero.
+ */
+export const honestCorpCounts: Record<string, number> = {};
+export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (honestCorpCounts[cause] ?? 0) + 1);
+
+/**
  * The deciding Corp's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a; Jeff's rule: the Normal Corp does not
  * see its own draws): the guessHidden deal with the decision's seed, so R&D's order (outside the places the Corp
  * knows, corpKnownRdSlots: the cards it put there or looked at since the last shuffle), the Runner's unseen grip (with the stack) and the rng are a guess. The same object is the root
