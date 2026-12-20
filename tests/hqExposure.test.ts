@@ -38,7 +38,7 @@ function board(opts: { iced?: boolean; agendas?: boolean; clicks?: number } = {}
   return s;
 }
 
-const expected = (s: GameState, held: number) => PACE.runs * PACE.hqShare * centralAccess(s, 'swing').hqNow * runSuccess(s, 'hq') * held;
+const expected = (s: GameState, held: number) => PACE.runs * PACE.hqShare * centralAccess(s, 'runner').hqNow * runSuccess(s, 'hq') * held;
 
 describe('agendas held in HQ are priced at risk (Corp view)', () => {
   it('a bare HQ holding agendas scores below the same HQ holding assets, by the term', () => {
