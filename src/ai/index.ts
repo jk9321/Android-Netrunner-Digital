@@ -8,13 +8,13 @@ import { plan } from './pricing';
 import { setOraclePlayout } from './oracle';
 import { setReplyAgents } from './runnerReply';
 
-// plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
-// rule-based Corp. Registered here, the AI's entry, so no module in the agents' imports builds an agent at
-// load; oracle.ts throws if an oracle switch is on and nothing registered it (tests/loadOrder.test.ts).
-setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
-
 /** The Corp createAgent gives (plan.simpleCorp: the clean-sheet Corp, else the old one), `lookAhead` off in its playouts. */
 const corpAgent = (lookAhead: boolean): Agent => (plan().simpleCorp ? new SimpleCorpAI({ search: lookAhead }) : new HeuristicCorpAI({ planner: lookAhead }));
+
+// plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
+// Corp createAgent gives, in its rules mode. Registered here, the AI's entry, so no module in the agents' imports builds an
+// agent at load; oracle.ts throws if an oracle switch is on and nothing registered it (tests/loadOrder.test.ts).
+setOraclePlayout(start => new GameRunner(start, { corp: corpAgent(false), runner: new HeuristicRunnerAI({}) }, true));
 
 // The agents a Corp look-ahead's Runner-reply sample plays (runnerReply.ts imports no agent): the Corp createAgent gives, in
 // its rules mode, and the Runner, planners off; chosen per sample, so the switch is read at play time.
