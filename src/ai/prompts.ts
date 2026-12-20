@@ -90,16 +90,13 @@ export function deckLevel(state: GameState, action: GameAction, where: string, m
 export const corpDecks = (state: GameState, action: GameAction, where: string, more = anyPrompt): boolean => deckLevel(state, action, where, more) > 0;
 const guardPass = { own: 0 };
 
-const rdText = new Map<string, boolean>();
 /**
  * The card's text draws or reaches into R&D (its printed text, the engine's card data): the only cards whose play, use,
  * rez, score or prompt the no-self-deck guard simulates (corp/legal.ts, keptAnswer), so a board none of them touch pays
  * nothing for it.
  */
 export function takesFromRd(code: string): boolean {
-  let out = rdText.get(code);
-  if (out === undefined) rdText.set(code, (out = /\bdraws?\b|R&D/i.test(getCardDefinition(code)?.stripped_text ?? '')));
-  return out;
+  return !!CARDS[code]?.takesFromRd;
 }
 
 const hand = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.hq : state.runner.grip);
@@ -415,7 +412,7 @@ function mulligan(state: GameState, prompt: Prompt): boolean {
   const cards = hand(state, prompt.side);
   // Jeff's rule: a Corp hand needs ice it can rez early (on 5 credits, with a credit to spare), not just any ice
   if (prompt.side === 'corp') return !cards.some(c => cardDef(c).type_code === 'ice' && (cardDef(c).cost ?? 0) <= 4);
-  const useful = cards.some(c => /icebreaker/i.test(cardDef(c).keywords ?? '') || /gain \d+|load \d+/i.test(cardDef(c).stripped_text ?? ''));
+  const useful = cards.some(c => /icebreaker/i.test(cardDef(c).keywords ?? '') || !!CARDS[c.cardCode]?.mulliganKeep);
   return !useful;
 }
 

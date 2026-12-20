@@ -18,7 +18,7 @@ const server = process.env.SERVER ?? 'remote-1';
 const ice = s.corp.servers[server].ice.map(i => (i.isRezzed ? i : asRezzed(s, i)));
 const read = () => ({
   tag: tagCost(s).toFixed(2),
-  corpNeed: creditNeed(s, 'corp').toFixed(1),
+  corpNeed: creditNeed(s, 'corp', 'corp').toFixed(1),
   ice: ice.map(i => { const p = icePrice(s, i); return `${cardDef(i).title} c${p.credits.toFixed(1)} v${p.value.toFixed(1)}`; }).join(' | '),
   steal: stealOdds(s, server).toFixed(3),
 });

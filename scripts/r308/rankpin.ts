@@ -3,6 +3,7 @@
  * each run on a remote whose root is one unadvanced facedown card behind ice ("K " lines). Run on two trees and join.
  *   npx vite-node scripts/r308/rankpin.ts
  */
+import '../../src/ai'; // the AI entry: loads the Corp side and the oracle's play-out
 import { readFileSync, readdirSync } from 'node:fs';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, getCardDefinition } from '../../src/core';
 import { hiddenFromRunner } from '../../src/core/engine/helpers';

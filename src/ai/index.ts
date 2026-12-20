@@ -3,6 +3,12 @@ import { Agent } from './agent';
 import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
 import { GameRunner } from './playout';
+import { setOraclePlayout } from './oracle';
+
+// plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
+// rule-based Corp. Registered here, the AI's entry, so no module in the agents' imports builds an agent at
+// load; oracle.ts throws if an oracle switch is on and nothing registered it (tests/loadOrder.test.ts).
+setOraclePlayout(start => new GameRunner(start, { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({}) }, true));
 
 export type { Agent } from './agent';
 export { HeuristicCorpAI } from './corpAI';

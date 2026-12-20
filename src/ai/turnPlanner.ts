@@ -10,7 +10,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import { certainHandCards } from '../core/engine/helpers';
-import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, runnerReply, sampledReply } from './runnerReply';
+import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
@@ -881,7 +881,7 @@ function auditSearch(
     let resample: number | null = null;
     if (ai.reply && sampledReply() && Number.isFinite(ruleValue) && ruleEnds.state && !ruleEnds.state.winner) {
       const from = scored[i]?.reply?.n ?? 0;
-      resample = num(runnerReply(ruleEnds.state, lineLeaf(side, ruleEnds.seen), { from, count: NOISE_PROBE }, scored[i]?.redeal) + (ruleEnds.bonus ?? 0));
+      resample = num(ai.reply(ruleEnds.state, lineLeaf(side, ruleEnds.seen), { range: { from, count: NOISE_PROBE }, redeal: scored[i]?.redeal }).mean + (ruleEnds.bonus ?? 0));
     }
     const ruleKey = lineKey(c.action, ruleLine);
     const lines: SearchLine[] = [{ mode: 'rule', value: num(ruleValue), distinct: false }];

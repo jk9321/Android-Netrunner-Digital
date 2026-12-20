@@ -1,12 +1,14 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
 import { isIcebreaker } from '../core/engine/ice';
 import { CARD_PROFILES } from './cardProfiles';
+import { CARDS } from './cards';
+import { printedGain } from './printedGains';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, breakerTypesNow, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, printedGain, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
+import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, runnerFrame, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -44,7 +46,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       const planned = pricing().averaging ? undefined : handPlanWorth(state, card);
       if (planned !== undefined) return planned;
       // Played out when chosen (one-step simulation); in hand, a money card is worth its net gain
-      const gain = printedGain(def.stripped_text);
+      const gain = printedGain(card.cardCode);
       const average = cardRate(state, def.side_code, 'now');
       return gain !== undefined ? Math.max(average, gain - cost) : average;
     }
@@ -141,11 +143,8 @@ function iceServers(state: GameState, card: CardInstance): string[] {
 
 /** Counters a card puts on itself when installed (Red Team's 12 credits, Devadatta's 2 power counters...), at their worth. */
 function loadedWorth(state: GameState, card: CardInstance): number {
-  const text = cardDef(card).stripped_text ?? '';
-  const load = text.match(/When you install this [a-z]+(?:,| and[^,.]*,) (?:load|place) (\d+) ?(?:\[?credits?\]?|(virus|power) counters?)/i);
-  if (!load) return 0;
-  const type = (load[2]?.toLowerCase() ?? 'credit') as 'credit' | 'virus' | 'power';
-  return Number(load[1]) * counterWorth(state, card, type);
+  const load = CARDS[card.cardCode]?.installLoads;
+  return load ? load.n * counterWorth(state, card, load.counter) : 0;
 }
 
 /** Worth of one card waiting in hand: the card-level input of a hand's owner, ownHandValue (registry, valuation table). */

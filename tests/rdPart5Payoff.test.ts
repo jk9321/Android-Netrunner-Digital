@@ -6,6 +6,7 @@
 // holds of them, so the board's owners price the gain once. Clean Getaway: "Run any server. If successful, gain 6[credit]."
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports and index.ts registers the oracle's play-out
 import { ALL_CARDS, GameAction, GameState, activePrompt, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { deckGameSetup } from '../src/data/decks';

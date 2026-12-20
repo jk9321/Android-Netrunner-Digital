@@ -495,7 +495,9 @@ function runProbe(job: { side: string; ends: GameState[] }) {
         corpMs = corpTurn ? now() - c0 : 0;
         P.evaluate.evaluate(gr.state, 'runner');
       } else {
-        const r = P.reply.replySampled(end, (s: GameState) => P.evaluate.evaluate(s, 'corp'), { range: { from: 0, count: 1 } });
+        const leaf = (s: GameState) => P.evaluate.evaluate(s, 'corp');
+        // A tree from R-357 on hands the reply its agents (corpAI.ts REPLY_AGENTS); an older tree builds its own
+        const r = P.corpAI.REPLY_AGENTS ? P.reply.replySampled(end, leaf, P.corpAI.REPLY_AGENTS, { range: { from: 0, count: 1 } }) : P.reply.replySampled(end, leaf, { range: { from: 0, count: 1 } });
         steps = r.work;
       }
     } catch {
