@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, isLegalAction } from '../src/core';
 import { counters, currentMark, maxHandSize, memoryLimit, rezCost } from '../src/core/engine/cardEffects';
 import { breakerStrength } from '../src/core/engine/ice';
+import { dealDamage } from '../src/core/engine/damage';
 import { playCost } from '../src/core/engine/actions/play';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, passTurn, play, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility } from './helpers';
 
@@ -122,14 +123,12 @@ describe('Midnight Sun: Runner events', () => {
     const grip = s.runner.grip.length;
     [s] = playRunner(s, M.steelskin);
     expect(s.runner.grip.length).toBe(grip + 3);
+    // Damage trashes from the grip (rules 10.4); a discard to hand size is not a trash (rules 1.19.3, liberationRunner)
     let t = newGame();
     startRunnerTurn(t);
-    while (t.runner.grip.length < 5) t.runner.grip.push(t.runner.stack.shift()!);
-    const scar = giveCard(t, 'runner', M.steelskin);
-    t.runner.clicks = 0;
-    t = executeAction(t, { type: 'END_TURN', player: 'runner' });
-    expect(prompt(t)?.kind).toBe('discard');
-    t = answer(t, { kind: 'discard', cardInstanceIds: [scar] });
+    giveCard(t, 'runner', M.steelskin);
+    t.runner.grip.splice(0, t.runner.grip.length - 1);
+    dealDamage(t, 'net', 1);
     expect(source(t)).toMatchObject({ cardCode: M.steelskin, step: 'draw' });
     const before = t.runner.grip.length;
     t = choose(t, 'yes');

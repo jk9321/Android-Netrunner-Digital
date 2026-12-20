@@ -196,7 +196,8 @@ describe('PF3 A: Colossus read at its counters (uprisingCorp pins the engine: at
     expect(labels).toEqual(['Give the Runner 2 tags.', 'Trash 1 installed program. Trash 1 installed resource.']);
     honest(() => {
       expect(knownSubroutineCost(s, labels[0])).toBe(tagCost(s, 2));
-      expect(knownSubroutineCost(s, labels[1])).toBe(2 * trashedCardCost(s));
+      // each trash over the cards it can hit (the program at the coverage the rig loses with it, the resource at its proxy)
+      expect(knownSubroutineCost(s, labels[1])).toBe(trashedCardCost(s, 'program') + trashedCardCost(s, 'resource'));
     });
     // The Runner's line lets both fire (no killer): its end board carries 2 tags and both rig cards lost
     const a = honest(() => runLine(s, 'hq'));

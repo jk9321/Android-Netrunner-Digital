@@ -281,6 +281,8 @@ describe("the golden boards (leg 1c)", () => {
   // R-388 (Orbital Superiority no longer a tag punisher, its damage is the damage clock's): a tag is cheaper where the Corp
   // holds Orbital: Laser Pointer's observer ice 3.9871 -> 3.1609, Funhouse untagged 5.3388 and tagged 0.2; on Botulus'
   // 0-target board the install falls below GAIN_CREDIT (-0.6465 -> -0.926), the top pick (run R&D) unchanged
+  // R-390 S7(b) (runs.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses; the tag's price reads
+  // the trash price): Funhouse untagged and the tagged board's twin 5.3388 -> 6.1015
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

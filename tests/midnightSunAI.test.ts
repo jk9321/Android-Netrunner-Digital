@@ -10,6 +10,7 @@ import { evaluate } from '../src/ai/evaluate';
 import { playedWorth } from '../src/ai/handValues';
 import { inDecision } from './helpers/pricing';
 import { BIOROID_PAID_LOCKED } from '../src/core/engine/flags';
+import { dealDamage } from '../src/core/engine/damage';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn } from './helpers';
 
 /**
@@ -76,14 +77,13 @@ describe('Midnight Sun pinned boards: the Runner takes the use', () => {
     expect(said(s)).toBe('yes');
   });
 
-  it('Steelskin Scarring discarded at the turn end: draw 2 (free): yes', () => {
-    let s = newGame();
+  it('Steelskin Scarring trashed from the grip by damage: draw 2 (free): yes', () => {
+    // A discard to hand size is not a trash and doesn't trigger it (rules 1.19.3); damage trashes (rules 10.4)
+    const s = newGame();
     startRunnerTurn(s);
-    while (s.runner.grip.length < 5) s.runner.grip.push(s.runner.stack.shift()!);
-    const scar = giveCard(s, 'runner', M.steelskin);
-    s.runner.clicks = 0;
-    s = executeAction(s, { type: 'END_TURN', player: 'runner' });
-    s = answer(s, { kind: 'discard', cardInstanceIds: [scar] });
+    giveCard(s, 'runner', M.steelskin);
+    s.runner.grip.splice(0, s.runner.grip.length - 1);
+    dealDamage(s, 'net', 1);
     expect(source(s)).toMatchObject({ cardCode: M.steelskin, step: 'draw' });
     expect(said(s)).toBe('yes');
   });

@@ -198,8 +198,9 @@ describe("the Corp's rez model reads the line without stoppers (co-read E1)", ()
     // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; the model's Runner HQ odds 0.154 -> 0.136): rez -17.7779, pass unchanged. The clock on the
     // Corp's hand chance: rez -17.7008, pass unchanged (rez still above pass). runSuccess on the Runner's own way past
     // (effectValues.ts passOdds on runs.ts runPrices; the rig's run cards read the servers' new odds): rez -17.6950, pass
-    // unchanged
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.69497950667194, stops: false });
+    // unchanged. A trashed breaker at the coverage the rig loses with it (runs.ts trashedCardCost; Bumi trashes a program):
+    // rez -17.8267, pass unchanged (rez still above pass)
+    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.82674107640672, stops: false });
   }, 300_000);
 });
 

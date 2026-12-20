@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
@@ -17,8 +17,8 @@ import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051', SEAMLESS = '30040', PALISADE = '30072';
 
-/** HQ and R&D rewritten to `codes` (the rest Hedge Fund), and Offworld Office facedown in each of `roots` remotes (advanced `adv`). */
-function board(codes: string[], roots: { adv: number; iced?: boolean }[]): GameState {
+/** HQ and R&D rewritten to `codes` (the rest Hedge Fund), and Offworld Office facedown in each of `roots` remotes (advanced `adv`; `iced`: one rezzed Palisade in front, or `ice` of them). */
+function board(codes: string[], roots: { adv: number; iced?: boolean; ice?: number }[]): GameState {
   const s = newGame(1);
   [...s.corp.hq, ...s.corp.rd].forEach((c, i) => void (c.cardCode = codes[i] ?? HEDGE_FUND));
   roots.forEach((r, k) => {
@@ -26,7 +26,7 @@ function board(codes: string[], roots: { adv: number; iced?: boolean }[]): GameS
     card.cardCode = OFFWORLD;
     card.advancementCounters = r.adv;
     const ice: CardInstance[] = [];
-    if (r.iced) {
+    for (let n = 0; n < (r.ice ?? (r.iced ? 1 : 0)); n++) {
       const i = s.corp.rd.pop()!;
       i.cardCode = PALISADE;
       i.isRezzed = true;
@@ -229,5 +229,38 @@ describe('the played cards weigh in the HQ count (R-333; r-d/r333/fit-report.md)
     // 15 public cards out of 12 drawn: C(k - x, 14) = 0 for every x
     const shown = { cards: 15, agendas: 1 };
     expect(drawnAgendas(40, 10, 12, 1, 6, x => x, shown)).toBe(drawnAgendas(40, 10, 12, 1, 6, x => x));
+  });
+});
+
+describe('R-399: an unadvanced card behind two or more ice reads the measured iced-remote factor (both views)', () => {
+  it('behind 2 ice: belief and check are the pool share times ICED_REMOTE_AGENDA_FACTOR; behind 1 ice the pool share; bare and advanced cards unchanged', () => {
+    expect(ICED_REMOTE_MIN_ICE).toBe(2);
+    const s = board(POOL, [{ adv: 0, ice: 2 }, { adv: 0 }, { adv: 2 }, { adv: 0, ice: 1 }]);
+    const p = onePool(s, 'runner');
+    const odds = rootAgendaOdds(s, p, root(s, 1));
+    expect(odds * ICED_REMOTE_AGENDA_FACTOR).toBeLessThan(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'belief')).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(rootAgendaChance(s, p, root(s, 1), 'check')).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1))).toBeCloseTo(odds * ICED_REMOTE_AGENDA_FACTOR, 12);
+    expect(rootAgendaChance(s, p, root(s, 2), 'belief')).toBeCloseTo(rootAgendaOdds(s, p, root(s, 2)) * BARE_REMOTE_AGENDA_SHARE, 12);
+    expect(rootAgendaChance(s, p, root(s, 3), 'check')).toBe(rootAgendaChance(s, p, root(s, 3), 'check', true));
+    expect(rootAgendaChance(s, p, root(s, 3), 'belief')).toBeLessThan(1);
+    for (const view of ['belief', 'check'] as const) expect(rootAgendaChance(s, p, root(s, 4), view)).toBe(rootAgendaOdds(s, p, root(s, 4)));
+  });
+
+  it('capped at 1: a pool of agendas and nothing else to be', () => {
+    const s = board(Array(40).fill(OFFWORLD), [{ adv: 0, ice: 2 }]);
+    const p = onePool(s, 'runner');
+    expect(rootAgendaOdds(s, p, root(s, 1)) * ICED_REMOTE_AGENDA_FACTOR).toBeGreaterThan(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'belief')).toBe(1);
+    expect(rootAgendaChance(s, p, root(s, 1), 'check')).toBe(1);
+  });
+
+  it('the zones still sum to the pool\'s agendas: the root behind 2 ice takes its agendas from HQ and R&D', () => {
+    const s = board(POOL, [{ adv: 0, ice: 2 }]);
+    const z = zoneAgendas(s);
+    const p = onePool(s, 'runner');
+    expect(z.roots).toBeCloseTo(rootAgendaBelief(s, p, root(s, 1)), 12);
+    expect(z.hq + z.rd + z.roots + z.archives).toBeCloseTo(poolAgendas(p).length, 9);
   });
 });

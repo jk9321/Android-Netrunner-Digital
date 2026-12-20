@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports and index.ts registers the oracle's play-out
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and index.ts registers the oracle's play-out
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { centralOdds, onePool, poolAgendas, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
@@ -15,7 +15,11 @@ import { sureHqCodes } from '../src/ai/hiddenPool';
  * bounded by what is public), and its dealt view deals HQ by those odds. Boards are Jeff's games replayed to the move.
  */
 const report = (n: number) => JSON.parse(readFileSync(new URL(`./fixtures/human-games/report-${n}.json`, import.meta.url), 'utf8'));
+// #92's moves past 209 no longer replay: the Runner discarded Steelskin Scarring with Aniccam installed and the engine of
+// the day drew from both, which a discard doesn't trigger (rules 1.19.3). Move 248's board is kept as that engine made it.
+const board92at248 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r308-report-92-move-248.json', import.meta.url), 'utf8'));
 const at = (n: number, move: number): GameState => {
+  if (n === 92 && move === 248) return board92at248();
   const r = report(n);
   let s: GameState = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
   if (r.startStops) s = { ...s, stops: r.startStops };
@@ -74,7 +78,11 @@ describe('R-308: the Runner reads a stacked HQ', () => {
           }
           expect(z.hq).toBeLessThanOrEqual(z.hqUnseen + 1e-9);
         }
-        s = executeAction(s, m);
+        try {
+          s = executeAction(s, m);
+        } catch {
+          break; // a game recorded on an older engine (#92 past move 209, see above): read up to here
+        }
       }
     }
     expect(boards).toBeGreaterThan(10);

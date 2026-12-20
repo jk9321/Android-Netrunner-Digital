@@ -16,6 +16,16 @@ import { deckGameSetup } from '../src/data/decks';
  */
 /** The boards of a report's Cohort asks at `step` from turn `from` on (default: #92's mode on turns 14-16), as the game reached them. */
 const cohortBoards = (from = 14, step = 'mode', game = 92): GameState[] => {
+  // #92's moves past 209 no longer replay: the Runner discarded Steelskin Scarring with Aniccam installed and the engine
+  // of the day drew from both, which a discard doesn't trigger (rules 1.19.3). Its Cohort asks from turn 12 on (mode and
+  // hq) are kept as that engine reached them.
+  if (game === 92 && from >= 12) {
+    const kept: GameState[] = JSON.parse(readFileSync(new URL('./fixtures/cohort-report-92-boards.json', import.meta.url), 'utf8'));
+    return kept.filter(s => {
+      const p = s.pendingPrompts[0];
+      return s.turnNumber >= from && p && 'source' in p && p.source.step === step;
+    });
+  }
   const report = JSON.parse(readFileSync(new URL(`./fixtures/human-games/report-${game}.json`, import.meta.url), 'utf8'));
   let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
   if (report.startStops) s = { ...s, stops: report.startStops };

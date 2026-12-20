@@ -12,7 +12,11 @@
 // A waiting run holds one job, never sixteen, so a push's CI never queues behind a batch that has not started.
 // Before changing this gate, check that no run is waiting: a waiting run shows as in_progress (its `slot` job is running),
 // not queued, so "no run waiting" means no ai-batch/ai-script run with its `slot` job in progress.
-// Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit.
+// Any API trouble lets the run through (three errors in a row), as does a wait near the 6-hour job limit. The API rate
+// limit is not trouble of that kind: every waiting gate hits it at once, and letting them all through overfills the 40
+// jobs (finished runs' collect and summary jobs then wait for a runner). A rate-limited gate waits for the reset instead.
+// Each poll costs about 2 + (heavy runs) API calls, so the poll interval grows with the number of runs waiting (one more
+// POLL_MS per 4 waiting), with jitter so the gates drift apart.
 // Wide runs (Jeff 2026-11-30: "if we don't have 2 ready at once could we expand them to use all 40", keeping some
 // spare for deploys and tests): a run that may go wide (WIDE_OK=1: every AI batch; an AI script with split 256) and goes
 // takes the room left, up to WIDE runners: CAP - SPARE - the jobs other runs hold (36 when alone, 20 beside a 16-runner
@@ -31,6 +35,8 @@ const SPARE = 4;
 const SHARE = Math.floor((CAP - SPARE) / 2);
 const RESERVE = 3;
 const POLL_MS = 120_000;
+// the longest a gate sleeps on one rate-limit hit when GitHub gives no reset time
+const LIMIT_WAIT_MS = 10 * 60_000;
 const MAX_WAIT_MS = 5.5 * 3600_000;
 const JUST_PASSED_MS = 180_000;
 const AGE_MS = 60 * 60_000;
@@ -49,6 +55,16 @@ const isShort = run => isShortOld(run) && !/\bover \d+ (min|minutes|hours?)\b/i.
 // 0 goes first: a long run that has waited AGE_MS, then short runs, then the other long runs; ties go to the older run
 const rank = (short, waitedMs) => (short ? 1 : waitedMs >= AGE_MS ? 0 : 2);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
+// a primary (x-ratelimit-remaining 0) or secondary (retry-after) rate limit: how long to wait, else null
+const rateLimitWait = error => {
+  const status = error?.status;
+  const headers = error?.response?.headers ?? {};
+  const limited = (status === 403 || status === 429) && (headers['x-ratelimit-remaining'] === '0' || headers['retry-after'] !== undefined || /rate limit/i.test(error?.message ?? ''));
+  if (!limited) return null;
+  if (headers['retry-after'] !== undefined) return Math.max(1, Number(headers['retry-after']) || 60) * 1000;
+  const reset = Number(headers['x-ratelimit-reset']) * 1000;
+  return Number.isFinite(reset) && reset > Date.now() ? Math.min(reset - Date.now(), 60 * 60_000) : LIMIT_WAIT_MS;
+};
 // the run's width: the matrix of runner indexes and the shard count (4 processes a runner)
 const go = (core, runners) => {
   core.setOutput('jobs', JSON.stringify([...Array(runners).keys()]));
@@ -74,6 +90,7 @@ module.exports = async ({ github, context, core }) => {
   };
   let mine = null;
   let errors = 0;
+  let waitingSeen = 0;
   for (;;) {
     try {
       if (!mine) {
@@ -131,9 +148,23 @@ module.exports = async ({ github, context, core }) => {
         core.info(`Go after ${waited} min on ${width} runners: other batch jobs ${held}, room for ${room}${building ? ' (a build is running: 3 jobs kept free)' : ''}${waiting ? `, ${waiting} other runs waiting` : ''}.`);
         return;
       }
+      waitingSeen = waiting;
       core.info(`Waiting (${waited} min): other batch jobs ${held}, room for ${room}${building ? ' (a build is running)' : ''}${ahead ? `; run ${ahead} goes first` : ''}.`);
       errors = 0;
     } catch (error) {
+      const limitMs = rateLimitWait(error);
+      if (limitMs !== null) {
+        // spread the gates over the minute after the reset, so they do not all spend the new limit at once
+        const pause = limitMs + Math.random() * 60_000;
+        core.warning(`Slot check hit the API rate limit: waiting ${Math.round(pause / 60_000)} min for it to reset (not counted as an error).`);
+        if (Date.now() + pause - started > MAX_WAIT_MS) {
+          core.warning('The rate-limit wait would pass 5.5 hours: starting anyway.');
+          go(core, NEED);
+          return;
+        }
+        await sleep(pause);
+        continue;
+      }
       errors++;
       core.warning(`Slot check failed (${errors}): ${error.message}`);
       if (errors >= 3) {
@@ -147,6 +178,7 @@ module.exports = async ({ github, context, core }) => {
       go(core, NEED);
       return;
     }
-    await sleep(POLL_MS);
+    // one more interval per 4 runs waiting, +-20% jitter, so many waiting gates stay under the API rate limit
+    await sleep(POLL_MS * (1 + Math.floor(waitingSeen / 4)) * (0.8 + Math.random() * 0.4));
   }
 };

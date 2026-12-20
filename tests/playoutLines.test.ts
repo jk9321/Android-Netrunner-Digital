@@ -9,6 +9,7 @@
  * "[click]: Gain 1[credit]"; 8.5.6 an agenda is installed in a remote's root.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { GameAction, GameState, executeAction, getLegalActions } from '../src/core';
 import { Line, PlannerAI, playout } from '../src/ai/turnPlanner';
 import { scoreInTwo } from '../src/ai/corp/lines';
