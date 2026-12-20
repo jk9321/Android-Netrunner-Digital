@@ -2,7 +2,7 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, damageEachTurn, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { cardTag, onBoard } from '../evaluate';
@@ -454,7 +454,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // 4 meat damage when the Runner spends credits from outside its pool here
     corp: (state, _code, { cost, slot }) => {
       const hosted = state.runner.rig.hardware.concat(state.runner.rig.programs, state.runner.rig.resources).some(c => (c.tokens.credit ?? 0) > 0 || !!getCardScript(c.cardCode)?.paysDuringRuns);
-      const at = (share: number) => perTurn(state, PACE.runs * share * (hosted ? 0.3 : 0.05) * damageWorth(state, 4), 'corp');
+      const at = (share: number) => damageEachTurn(state, 4, PACE.runs * share * (hosted ? 0.3 : 0.05), 'corp');
       // Installed: the runs its server draws (slot.share); else a remote's, and 0.6 of it on a central
       const value = at(slot?.share ?? PACE.remoteShare);
       return { keep: value - cost, upgrade: [value - cost, (slot ? value : 0.6 * value) - cost] };
