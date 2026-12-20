@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
+import { CARDS } from '../src/ai/cards';
 import { ownTurnDamage } from '../src/ai/effectValues';
 import { tagDamage, tagLossPerTurn, tagsWorth, tagTaken } from '../src/ai/evaluate';
 import { valueLoops } from '../src/ai/valueModel';
@@ -112,5 +113,27 @@ describe('R-388 (b): a tag priced as if given carries the damage clock', () => {
     const before = loops();
     for (const code of [ORBITAL, END_OF_THE_LINE, HYPOXIA]) tagsWorth(givenBoard(code, 3), 'runner', 2);
     expect(loops()).toBe(before);
+  });
+});
+
+/**
+ * The tagged clock read re-reads only the cards whose entry states a tag use (effectValues taggedThreat, tagsMoveClock):
+ * the rest of the board's hits stand. That holds while every Corp-turn damage that reads the Runner's tags is on a card
+ * with a tag use; a new card that breaks it fails here.
+ */
+describe('R-388 (b): only tag-use cards read tags in their Corp-turn damage', () => {
+  const reading = Object.entries(CARDS).filter(([, e]) => typeof e?.corpTurnDamage === 'function');
+
+  it('a Corp-turn damage that moves with the tags held is on a card with a tag use', () => {
+    const boards = [0, 1, 2, 4].map(tags => givenBoard(HEDGE_FUND, 5, tags));
+    const moves = reading.filter(([code]) => new Set(boards.map(s => ownTurnDamage(s, code))).size > 1).map(([code]) => code);
+    expect(moves.length).toBeGreaterThan(0); // Orbital Superiority, End of the Line, Hypoxia at least
+    expect(moves.filter(code => !CARDS[code]?.tagUse)).toEqual([]);
+  });
+
+  it("a Corp-turn damage whose own text reads the Runner's tags is on a card with a tag use", () => {
+    const named = reading.filter(([, e]) => /\btags\b/.test(String(e.corpTurnDamage))).map(([code]) => code);
+    expect(named).toEqual(expect.arrayContaining([ORBITAL, END_OF_THE_LINE, HYPOXIA]));
+    expect(named.filter(code => !CARDS[code]?.tagUse)).toEqual([]);
   });
 });

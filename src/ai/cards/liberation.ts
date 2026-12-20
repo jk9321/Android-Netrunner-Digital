@@ -557,6 +557,8 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1, install: 0.5 } },
     // A rezzed ice derezzed as the run begins, and a free-click install
     run: (): RunOptions => ({ derezOne: true, successBonus: 0 }),
+    // Its install from the grip (a program or hardware) is answered before the server
+    runAfterOwnPrompts: true,
   },
   // Alarm Clock
   '34078': {

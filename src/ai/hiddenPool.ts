@@ -355,17 +355,26 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
 }
 
 /**
- * Where the Corp's agendas are, for a facedown remote root card (the BELIEF; zoneAgendas, boardNeed and rootCardAccess
- * read it): none where the root allows only an upgrade; an advanced card at its advanced share (rootCounts: the agendas
- * over the advanceable assets and upgrades, or over every root kind while an any-card placer is seen, rule 1.18.2); an
- * unadvanced one at rootAgendaOdds, times BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The price of checking a card
- * (runs.ts remoteAgendaOdds) is the CHECK view of the same counts.
+ * The one owner of "is this facedown remote root card an agenda", as the Runner reads it, in two views over one count
+ * (rootCounts, rootAgendaOdds): none where the root allows only an upgrade (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); an
+ * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades; in the belief,
+ * over every root kind while an any-card placer is seen, rule 1.18.2); an unadvanced one at rootAgendaOdds, times
+ * BARE_REMOTE_AGENDA_SHARE in a remote with no ice. The views:
+ * - 'belief' (where the agendas are: zoneAgendas, boardNeed, rootCardAccess; rootAgendaBelief);
+ * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; runs.ts
+ *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
+ *   runs.ts bareLiveThreat: the Corp could score from it on its next turn), so no agenda left bare is a free score (red
+ *   team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
  */
-export function rootAgendaBelief(state: GameState, p: HiddenPool, card: CardInstance): number {
+export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInstance, view: 'belief' | 'check', live = false): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
-  if (card.advancementCounters > 0) return rootCounts(state, p).advanced.belief;
-  return rootAgendaOdds(state, p, card) * (inBareRemote(state, card) ? BARE_REMOTE_AGENDA_SHARE : 1);
+  if (card.advancementCounters > 0) return rootCounts(state, p).advanced[view];
+  const odds = rootAgendaOdds(state, p, card);
+  return inBareRemote(state, card) && (view === 'belief' || !live) ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
 }
+
+/** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */
+export const rootAgendaBelief = (state: GameState, p: HiddenPool, card: CardInstance): number => rootAgendaChance(state, p, card, 'belief');
 
 /**
  * An unadvanced facedown remote root card: the chance it is an agenda, A / (U + k (A + S)) over the pool less the
@@ -381,14 +390,13 @@ export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstan
   return share > 0 ? agendas / share : 0;
 }
 
-/** What a facedown installed root card could be: the agenda share of the pool's root kinds, those agendas' typical cost and points, and the rest's mean `keep`. */
-export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
+/** What a facedown installed root card could be: the typical advancement and points of the pool's agendas, and the mean `keep` of its assets and upgrades (the chance it is an agenda: rootAgendaChance). */
+export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { agendaCost: number; agendaPoints: number; other: number } {
   const defs = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'agenda' || d.type_code === 'asset' || d.type_code === 'upgrade');
   const agendas = defs.filter(d => d.type_code === 'agenda');
   const others = defs.filter(d => d.type_code !== 'agenda');
   const mean = (xs: number[], fallback: number) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : fallback);
   return {
-    agenda: defs.length > 0 ? agendas.length / defs.length : 0,
     agendaCost: Math.round(mean(agendas.map(d => d.advancement_cost ?? 3), 3)),
     agendaPoints: mean(agendas.map(d => d.agenda_points ?? 2), 2),
     other: mean(others.map(d => keep(d.code)), 1),
