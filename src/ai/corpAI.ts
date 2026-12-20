@@ -13,7 +13,7 @@ import { thinnestCentrals } from './corp/placement';
 import { rezCostAnswer, rezSetCost } from './rezPayment';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgePass } from './corp/candidates';
+import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgeLive, purgePass } from './corp/candidates';
 import { keptActions } from './corp/legal';
 
 /**
@@ -68,7 +68,7 @@ export class HeuristicCorpAI implements Agent {
     // F136: a dead purge in the intake gives its place to the pass (corp/candidates.ts purgePass)
     const pass = purgePass(state, ranked, dominated);
     const line = () => pass.line(playoutLine(structuredClone(this.memory.heldLine), (s, held) => rollout.rankMainActions(s, undefined, held)));
-    return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap), line }));
+    return pass.picked(planTurn(state, 'corp', ranked, { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), reply, memory: this.planMemory, intake: (open, k) => plannerIntake(open, k, pass.swap, purgeLive(state)), line }));
   }
 
   /** Main-phase actions in the order (corp/candidates.ts); the position in it is the only number (asRanked). `held`: the line place reads (a playout's own copy, playoutLine; this Corp's by default). */

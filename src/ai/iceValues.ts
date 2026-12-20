@@ -4,10 +4,9 @@ import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
-import { PACE } from './effectValues';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
-import { centralAccess } from './threatModel';
+import { centralAccess, runRate } from './accessRisk';
 import { turnsLeft } from './cardProfiles';
 import { freeRezTargets } from './freeRez';
 import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
@@ -252,7 +251,7 @@ export function serverStake(state: GameState, server: ServerState): number {
     // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at (the Runner's points), on the
     // runs the Runner makes there over the turns left (PACE); HQ as it is on the next turn's runs (hqRunStake), the deck's average after
     const { density } = centralAccess(state, 'runner');
-    const runs = PACE.runs * (server.id === 'hq' ? PACE.hqShare : PACE.rdShare);
+    const runs = runRate(server.id);
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
@@ -312,10 +311,10 @@ function plannedStake(state: GameState): number {
 /**
  * What HQ as it is stakes on one Runner turn's runs there, as the Corp sees it: PACE's runs a turn on HQ, one access each
  * (rule 7.3.5a), at centralAccess's one HQ access priced by `price` (the cards the Corp drew in a look-ahead at R&D's
- * density). One statement for serverStake's next turn on HQ ('runner') and the leaf's HQ exposure (evaluate.ts, 'swing').
+ * density). serverStake's next turn on HQ.
  */
 export function hqRunStake(state: GameState, price: StealPrice): number {
-  return PACE.runs * PACE.hqShare * centralAccess(state, price).hqNow;
+  return runRate('hq') * centralAccess(state, price).hqNow;
 }
 
 /*

@@ -481,7 +481,7 @@ export interface RankedCandidate extends ScoredAction {
 const isRankedCandidate = (r: ScoredAction): r is RankedCandidate => typeof (r as Partial<RankedCandidate>).line === 'number';
 
 /** Which of the always-in-K slots a candidate fills. */
-export type IntakeSlot = 'agenda' | 'support' | 'money';
+export type IntakeSlot = 'agenda' | 'support' | 'money' | 'purge';
 
 /**
  * The planner's Corp intake: the first `k` of the full order, at most the first two placements of
@@ -490,9 +490,10 @@ export type IntakeSlot = 'agenda' | 'support' | 'money';
  * else 9), the first support play the credit test filed behind, and money: the order's draw or credit (line 7) and its
  * best money play (econ, not behind). `open` is the order as the planner filtered it (no turn end, nothing
  * dominated). Each returned entry says which slot brought it in, if one did. `pass` (F136, corpAI.ts plan): the
- * pass that takes a dead purge's place, or null where the purge is live.
+ * pass that takes a dead purge's place, or null where the purge is live. `live` (purgeLive): a purge that does something
+ * is always in K too, its worth the look-ahead's (the counters on the board its line leaves).
  */
-export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: RankedCandidate) => RankedCandidate | null): { picked: ScoredAction[]; slots: Map<ScoredAction, IntakeSlot> } {
+export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: RankedCandidate) => RankedCandidate | null, live = false): { picked: ScoredAction[]; slots: Map<ScoredAction, IntakeSlot> } {
   const list = open.filter(isRankedCandidate);
   const perLine = new Map<number, number>();
   const perCard = new Map<string, number>();
@@ -520,7 +521,8 @@ export function plannerIntake(open: ScoredAction[], k: number, pass?: (purge: Ra
   // Money (step 0: the sections push draw/credit and money plays out of K): the order's draw or credit and its best money play
   const draw = list.find(c => c.line === 7);
   const econ = list.find(c => c.econ && !c.behind);
-  for (const [slot, c] of [['agenda', agenda], ['support', support], ['money', draw], ['money', econ]] as const) {
+  const purge = live ? list.find(c => c.action.type === 'PURGE_VIRUS') : undefined;
+  for (const [slot, c] of [['agenda', agenda], ['support', support], ['money', draw], ['money', econ], ['purge', purge]] as const) {
     if (!c || picked.includes(c)) continue;
     picked.push(c);
     slots.set(c, slot);
