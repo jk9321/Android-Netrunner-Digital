@@ -169,19 +169,11 @@ export const SIMPLE = {
   rezOwn: false,
   /**
    * Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): at the turn's start the cards
-   * due then (turn-start payers, La Costa Grid, Clearinghouse, upgrades worth it), in the action phase the ones due now
-   * (click-only assets right before their use, click money with a click left); and the match-point answer at a run's rez
-   * window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
+   * due then (turn-start payers, La Costa Grid, Clearinghouse; other upgrades wait for a run, waitsForRun), in the
+   * action phase the ones due now (click-only assets right before their use, click money with a click left); and the
+   * match-point answer at a run's rez window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
    */
   rootRez: true,
-  /**
-   * With rootRez: upgrades too. Off: an upgrade is rezzed on the Corp's turn only when it places a counter as the turn
-   * begins (La Costa Grid, turnStartPlacesOf); the rest wait for a run, as in v1. LEOgards trace arm (rezzing Tranquility
-   * Home Grid, Mercia, Malapert early lost 5.0 ± 2.1 there).
-   */
-  rootRezUpgrades: true,
-  /** With rootRez: runRez answers match point (matchPointRez). Diagnostic arm for the LEOgards trace. */
-  matchRez: true,
   /**
    * runRez: ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no
    * subroutine of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is. Off: v1.
@@ -695,6 +687,15 @@ function fallback(state: GameState): GameAction {
   return legal.find(a => a.type === 'END_TURN') ?? legal.find(a => a.type === 'PASS') ?? legal.find(a => a.type === 'START_TURN') ?? legal[0];
 }
 
+/**
+ * With rootRez: an upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
+ * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
+ * pays their cost before they do anything.
+ */
+function waitsForRun(card: CardInstance): boolean {
+  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
+}
+
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
@@ -704,7 +705,7 @@ function turnStart(ctx: Ctx): GameAction {
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || (!SIMPLE.rootRezUpgrades && isUpgrade(card) && !turnStartPlacesOf(card.cardCode)) : !isAsset(card) || isTrap(card.cardCode)) continue;
+      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(card) : !isAsset(card) || isTrap(card.cardCode)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -886,7 +887,7 @@ const STEPS: Record<string, Step> = {
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
-      if (!card || isIce(card) || (!SIMPLE.rootRezUpgrades && isUpgrade(card) && !turnStartPlacesOf(card.cardCode)) || !rezAllowed(m.s, card, m.floor)) continue;
+      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
       // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
       if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
@@ -1230,7 +1231,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
       // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
-      const atMatch = SIMPLE.rootRez && SIMPLE.matchRez ? matchPointRez(state, card) : null;
+      const atMatch = SIMPLE.rootRez ? matchPointRez(state, card) : null;
       if (atMatch === 'rez') return rez;
       if (atMatch === 'pass') continue;
       if (SIMPLE.bypassRez && run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
