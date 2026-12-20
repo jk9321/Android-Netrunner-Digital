@@ -142,7 +142,7 @@ export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardI
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
-export const isOneUse = (card: CardInstance): boolean => /when (?:the|this) run ends, trash this program/i.test(cardDef(card).stripped_text ?? '');
+export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?.oneUse;
 
 /** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount. */
 function coverageWorth(state: GameState, programs: CardInstance[]): number {

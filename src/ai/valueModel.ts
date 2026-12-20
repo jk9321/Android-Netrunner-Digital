@@ -15,6 +15,7 @@ import { actingSide, frameChecks, frameKeys, P, pricing as pricingFrame } from '
 import { K } from './params';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
+import { printedGain } from './printedGains';
 
 /**
  * The rates that are not learnable settings. The learnable rates that stood here are entries of the settings table
@@ -475,11 +476,13 @@ export const buildAudit = { on: false, checked: 0, mismatches: 0 };
  * cost of the rezzed ice on the most expensive server (rez cost standing
  * in for break cost until step 5 prices ice by what it costs to break).
  */
-export function boardNeed(state: GameState, side: SideCode): number {
+export function boardNeed(state: GameState, side: SideCode, viewer: SideCode): number {
   const servers = Object.values(state.corp.servers);
   if (side === 'corp') {
-    // B5: the Corp prices rez money's keep (corp/rezMoney.ts, through corpPorts: unset throws, R1); below, the Runner's view only
-    if (actingSide() === 'corp') return corpPorts.keep(state);
+    // B5: the Corp prices rez money's keep (corp/rezMoney.ts, through corpPorts: unset throws, R1) for its own view in its
+    // own decision; every Runner view reads what the Runner can know below, a Runner-view price worked out in a Corp
+    // frame (the imagined Runner, the tag clock's trash cost) included, and the Runner's frames never read the keep
+    if (viewer === 'corp' && actingSide() === 'corp') return corpPorts.keep(state);
     // ai-honest-runner-view (rule 10.2.2a; valuation audit VAL-RUNNER-BOARDNEED): the Runner reads only what it can know.
     // An unrezzed ice it can't see costs the decklist's typical ice (corpIceMean; public rez-cost modifiers such as
     // Tread Lightly can't be applied to an unknown card: a known gap, docs/ai-priced-quantities.md). A remote counts by
@@ -524,8 +527,8 @@ function remoteAgendaChance(state: GameState, server: Server): number {
 }
 
 /** The need credits slide against: the build target or the board's need, whichever is more. */
-export const creditNeed = (state: GameState, side: SideCode): number => {
-  return Math.max(buildTarget(state, side), boardNeed(state, side));
+export const creditNeed = (state: GameState, side: SideCode, viewer: SideCode): number => {
+  return Math.max(buildTarget(state, side), boardNeed(state, side, viewer));
 };
 
 /**
@@ -542,17 +545,11 @@ export function moneyReach(state: GameState): number {
   return card ? P(K.moneyReach) * Math.max(0, moneyGain(card) - 1) : 0;
 }
 
-/** The credits a card's text gains outright ("Gain N credits" at the start of a sentence), or undefined. */
-export function printedGain(text: string | undefined): number | undefined {
-  const gain = /(?:^|\. )Gain (\d+) credits/.exec(text ?? '');
-  return gain ? Number(gain[1]) : undefined;
-}
-
 /** Net credits a money operation gains when played ("Gain N credits" less its cost), else 0. */
 export function moneyGain(card: CardInstance): number {
   const def = cardDef(card);
   if (def.type_code !== 'operation' && def.type_code !== 'event') return 0;
-  const gain = printedGain(def.stripped_text);
+  const gain = printedGain(card.cardCode);
   return gain !== undefined ? gain - (def.cost ?? 0) : 0;
 }
 
@@ -573,7 +570,7 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
   // The money it unlocks in HQ sits on the slide with the credits: worth most to a broke Corp
   const reach = side === 'corp' && viewer === 'corp' ? moneyReach(state) : 0;
-  const need = creditNeed(state, side);
+  const need = creditNeed(state, side, viewer);
   // Jeff's rule: rez ice when needed, then build back up: the Corp's own first 4 credits are worth up to 2.8 each, not 1.8 (else a
   // broke Corp's credit click loses to advancing or installing almost anything, and it goes into the Runner's turn
   // unable to rez; a steeper slope all the way to the need would make a click for a credit beat installing Otto
@@ -592,7 +589,7 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
  */
 export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCode, n: number): number {
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
-  const need = creditNeed(state, side);
+  const need = creditNeed(state, side, viewer);
   const own = side === 'corp' && viewer === 'corp';
   const broke = own ? P(K.brokeSlope) : 0;
   const worth = (c: number, reach: number) => (reach ? creditSlide(c + reach, need, broke) + Math.min(c, 0) : creditSlide(c, need, broke));
@@ -611,7 +608,7 @@ export function creditsLessCost(state: GameState, side: SideCode, viewer: SideCo
 export function payoutSlide(state: GameState, side: SideCode, amount: number): number {
   if (amount <= 0) return 1;
   const credits = side === 'corp' ? state.corp.credits : state.runner.credits;
-  const need = creditNeed(state, side);
+  const need = creditNeed(state, side, side);
   // Credits still on a card can't be spent this turn. Priced from the pool in hand, every credit gained would make
   // Telework Contract's credits look less needed (Sure Gamble would score below drawing a card). They sit on the slide from half the need instead, whatever less is in hand, so cash
   // keeps the broke end of the slide to itself; a bank past the need still slides off.
