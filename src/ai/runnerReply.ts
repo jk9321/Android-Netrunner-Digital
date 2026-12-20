@@ -64,14 +64,21 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
 export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
 
 /**
- * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, built by the
- * caller (corpAI.ts REPLY_AGENTS), so this module imports no agent and the agents, the planner and the reply import in one
- * direction (tests/codeHealth.test.ts: no import cycle holds runnerAI.ts).
+ * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, registered by index.ts (the AI's
+ * entry, which imports the agents), so this module imports no agent and the agents, the planner and the reply import in
+ * one direction (tests/codeHealth.test.ts: no import cycle holds runnerAI.ts). The Corp is the one createAgent gives, in
+ * its rules mode (no look-ahead). Unregistered, a reply throws (an entry that skipped index.ts), never plays a guess.
  */
 export interface ReplyAgents {
   corp: () => Agent;
   runner: () => Agent;
 }
+const agentHooks: { agents?: ReplyAgents } = {};
+export function setReplyAgents(agents: ReplyAgents): void {
+  agentHooks.agents = agents;
+}
+/** The registered reply agents (tests/loadOrder.test.ts: the ones index.ts registers are the ones a sample plays). */
+export const replyAgents = (): ReplyAgents | undefined => agentHooks.agents;
 
 /**
  * One line's reply so far: the sum and count of its samples, their values, their work, and `bonus`, the line's own worth
@@ -512,16 +519,18 @@ function openAgendaLoss(state: GameState, ids: string[]): number {
 }
 
 /** Plays the Runner's next turn from the end of a Corp turn; the average of `leaf` over the samples (replySampled's mean). */
-export function runnerReply(end: GameState, leaf: (state: GameState) => number, agents: ReplyAgents, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
-  return replySampled(end, leaf, agents, { range, redeal }).mean;
+export function runnerReply(end: GameState, leaf: (state: GameState) => number, range?: ReplyRange, redeal?: ReadonlySet<string>): number {
+  return replySampled(end, leaf, { range, redeal }).mean;
 }
 
 /**
  * The Runner's next turn played from the end of a Corp turn, `call.range`'s samples (default: from 0, REPLY.samples a
  * line, THINK.samples under plan.oracle.think, read at call time), each scored by `leaf`: their mean and values. Each sample
- * is played by `agents`' fresh Corp and Runner.
+ * is played by the registered agents' fresh Corp and Runner (setReplyAgents).
  */
-export function replySampled(end: GameState, leaf: (state: GameState) => number, agents: ReplyAgents, call: ReplyCall = {}): ReplyResult {
+export function replySampled(end: GameState, leaf: (state: GameState) => number, call: ReplyCall = {}): ReplyResult {
+  const agents = agentHooks.agents;
+  if (!agents) throw new Error('runnerReply.ts: no reply agents registered (index.ts registers them as the AI loads)');
   const range = call.range ?? { from: 0, count: replySamples(REPLY.samples) /* plan.oracle.think: more samples */ };
   let total = 0;
   let work = 0;

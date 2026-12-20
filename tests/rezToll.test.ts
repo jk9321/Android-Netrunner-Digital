@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { CardInstance, GameState, cardDef } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { modelRezParts } from '../src/ai/rezModel';

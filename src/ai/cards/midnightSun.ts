@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreStep, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
@@ -291,7 +291,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1 + (state.corp.credits <= 5 ? damageWorth(state, 1) : 0.3 * damageWorth(state, 1)), risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + damageEachTurn(state, 1, state.corp.credits <= 5 ? 1 : 0.3, risk) - cost) }),
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
