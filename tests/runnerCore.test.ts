@@ -464,7 +464,8 @@ const RECORDED: Record<string, unknown> = {
   // F275 (lines that reach one end board are one reply line): the same answer; one repeated line's reply sample is not played (instances 15 -> 14, frozen 319 -> 298, remember 187 -> 173)
   // Corp gameplan order (sections; every legal server offered): the same answer; one more reply Runner (instances 14 -> 15, frozen 298 -> 291, remember 173 -> 155)
   // The Corp's next-turn money reads (nextTurnMoney.ts runnerMoney in stealOdds, corpTurnIncome, runnerTurnHold): the same answer, the same instances; 2 fewer remembers (frozen 291 -> 289, remember 155 -> 153)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":289,"byRole":{"reply.plannerOff":{"instances":15,"remember":153,"rank":75,"start":75,"played":75}}},
+  // The click order (bestClick.ts: a play worth more on a later click steps back): a reply Runner's turn plays in another order; the same answer, the same instances (frozen 289 -> 292, remember 153 -> 157)
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":292,"byRole":{"reply.plannerOff":{"instances":15,"remember":157,"rank":75,"start":75,"played":75}}},
   // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
   // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
   // untangle U1c commit 1: unchanged on the walk too
