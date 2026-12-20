@@ -621,7 +621,14 @@ export interface DamageThreat {
   burst: number;
   share: number;
   top: Hit[];
+  /** The parts a read with more tags held starts from (taggedThreat): the live cards, the two biggest hits and the hit count of the cards with no tag use, and the cards with one. */
+  live: number;
+  untagged: { top: LiveHit[]; hits: number };
+  tagUses: { code: string; at: number }[];
 }
+
+/** A live card's hit and its place among the live cards (a tie keeps the scan's order). */
+type LiveHit = Hit & { at: number };
 
 /**
  * The Corp's damage threat (the damage clock, Jeff's rule): the biggest
@@ -631,16 +638,16 @@ export interface DamageThreat {
  * the damage read (ClockAt.tags; only threatDamage's damage reads it), kept apart in the board's map.
  */
 export function damageThreat(state: GameState, corpTurn = false, tags?: number): DamageThreat {
-  const held = tags === undefined || tags === state.runner.tags ? undefined : tags;
-  const key = held === undefined ? `${corpTurn}:${corpTurn}` : `${corpTurn}:t${held}`;
+  if (tags !== undefined && tags !== state.runner.tags) return taggedThreat(state, corpTurn, tags);
+  const key = `${corpTurn}:${corpTurn}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
   if (cached && !threatsAudit.on) return cached;
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const live = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
-  const hits = live.map(c => ({ damage: threatDamage(state, c.cardCode, corpTurn, held), pays: CARDS[c.cardCode]?.unlessPays })).filter(h => h.damage > 0);
-  const top = [...hits].sort((a, b) => b.damage - a.damage).slice(0, 2);
-  const threat = { burst: top[0]?.damage ?? 0, share: live.length ? hits.length / live.length : 0, top };
+  const tagUses = live.flatMap((c, at) => (CARDS[c.cardCode]?.tagUse ? [{ code: c.cardCode, at }] : []));
+  const untagged = live.flatMap((c, at) => (CARDS[c.cardCode]?.tagUse ? [] : [hitOf(state, c.cardCode, corpTurn, at)])).filter(h => h.damage > 0);
+  const threat = threatOf(live.length, { top: topTwo(untagged), hits: untagged.length }, tagUses, tagUses.map(u => hitOf(state, u.code, corpTurn, u.at)));
   if (cached) {
     // The audit (test-only, tests/handCacheAudit.test.ts): a value served from the map, worked out again on the asking board
     threatsAudit.checked++;
@@ -651,6 +658,52 @@ export function damageThreat(state: GameState, corpTurn = false, tags?: number):
     }
     return cached;
   }
+  entries.set(key, threat);
+  return threat;
+}
+
+/** A live card's hit (threatDamage with `held` tags, its entry's pay-off) at its place `at`. */
+const hitOf = (state: GameState, code: string, corpTurn: boolean, at: number, held?: number): LiveHit => ({
+  damage: threatDamage(state, code, corpTurn, held),
+  pays: CARDS[code]?.unlessPays,
+  at,
+});
+
+/** The two biggest hits, a tie in the live cards' order. */
+const topTwo = (hits: readonly LiveHit[]): LiveHit[] => [...hits].sort((a, b) => b.damage - a.damage || a.at - b.at).slice(0, 2);
+
+/** A threat from the cards with no tag use (their two biggest hits and their count) and the tag-use cards' hits. */
+function threatOf(live: number, untagged: { top: LiveHit[]; hits: number }, tagUses: { code: string; at: number }[], tagHits: readonly LiveHit[]): DamageThreat {
+  const landed = tagHits.filter(h => h.damage > 0);
+  const top = topTwo([...untagged.top, ...landed]).map(({ damage, pays }) => ({ damage, pays }));
+  return { burst: top[0]?.damage ?? 0, share: live ? (untagged.hits + landed.length) / live : 0, top, live, untagged, tagUses };
+}
+
+/**
+ * Whether `tags` tags held move the Corp's-turn damage clock on this board (ClockAt.tags): some live tag-use card's hit
+ * changes (threatDamage's damage read; damageThreat and the hand chance read only those, taggedThreat), or the certain
+ * uses do. False: the clock reads the same with the tags held, so its step is 0 without the read.
+ */
+export function tagsMoveClock(state: GameState, tags: number): boolean {
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && CARDS[c.cardCode]?.tagUse).map(c => c.cardCode));
+  if ([...codes].some(code => threatDamage(state, code, true, tags) !== threatDamage(state, code, true))) return true;
+  const key = (uses: CertainUse[]) => uses.map(u => `${u.damage}:${u.clicks}:${u.credits}:${u.pays}`).join();
+  return key(certainUsesOf(state, tags)) !== key(certainUsesOf(state));
+}
+
+/**
+ * damageThreat with `tags` tags held (ClockAt.tags): the board's own read (cached), with the cards whose entry states a
+ * tag use read again with the tags held. Only those cards' damage reads tags (threatDamage's damage read), so the rest of
+ * the board's hits stand; the pair and the share are worked out again over both.
+ */
+function taggedThreat(state: GameState, corpTurn: boolean, tags: number): DamageThreat {
+  const entries = stateEntries(threats, state);
+  const key = `${corpTurn}:t${tags}`;
+  const cached = entries.get(key);
+  if (cached) return cached;
+  const base = damageThreat(state, corpTurn);
+  const threat = threatOf(base.live, base.untagged, base.tagUses, base.tagUses.map(u => hitOf(state, u.code, corpTurn, u.at, tags)));
   entries.set(key, threat);
   return threat;
 }
