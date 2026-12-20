@@ -482,7 +482,7 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
 describe('R-14k, a run event\'s server prompt is priced one click short', () => {
   // O3 finding 6 (probe/callers.ts): Brân 1.0 on HQ, 4 clicks, Jailbreak ("Run HQ or R&D") in the grip. The ranking's
   // view before the play prices HQ with the run's click still to spend; the prompt is answered after the event's click
-  // is spent (rule 1.5: playing an event costs a click) and selfBreakPrice takes the run's click off again, so Brân reads
+  // is spent (rule 1.5: playing an event costs a click) and icePrice's click-break test (runs.ts plainIcePrice) takes the run's click off again, so Brân reads
   // barred and HQ -Infinity. The two must agree: the clicks a run has come from the caller, not from activeRun.
   const jailbreak = () => {
     const s = newGame();
