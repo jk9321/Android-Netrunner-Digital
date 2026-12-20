@@ -1316,13 +1316,16 @@ export function countersPlacedWorth(state: GameState, n: number, viewer: SideCod
  * (the anchor inDecision made) and read on every board the decision prices, as handValues.ts iceServers is. A keep is
  * read on every leaf, and the counters' best place reads the Corp's agendas and remotes, which one turn barely moves
  * (a stated approximation: a leaf that installs or scores an agenda reads the root's place). Outside a decision, the
- * asking board's own.
+ * asking board's own. Priced as a draw's average is: the cards it weighs at their listed keeps.
  */
 export function keptCountersWorth(state: GameState, code: string): number {
   const root = pricing().anchor?.root ?? state;
   const n = countersOneUsePlaces(code, root);
   const viewer: SideCode = runnerFrame() ? 'runner' : 'corp';
-  return memo(root, `keptCounters:${n}:${frameKeys().context}`, () => countersPlacedWorth(root, n, viewer));
+  // Inside, the board's cards are at their listed keeps (pricing `averaging`, evaluate.ts averagedCardValue): the best
+  // place weighs the assets an agenda's install would trash (handValues.ts hqAgendaInstallWorth), and their worth can read
+  // this keep again
+  return memo(root, `keptCounters:${n}:${frameKeys().context}`, () => withPricing({ averaging: true }, () => countersPlacedWorth(root, n, viewer)));
 }
 
 /**
