@@ -1,7 +1,8 @@
 # Deletes remote branches that are fully merged into beta or main.
 # Scheduled runs delete for real. Manual runs default to a dry run (list only).
-# A branch is deleted only if it has ZERO commits not already in beta or main,
-# is not on the protected list, has no open pull request, and its tip is not
+# A branch is deleted only if its work is already in beta or main (zero commits
+# not in them, or merging it into beta/main would change no file: squash merges and
+# cherry-picks), is not on the protected list, has no open pull request, and its tip is not
 # the current tip of main/beta (a brand-new branch looks "merged" until it
 # gets its first commit).
 # Abandoned branches with unmerged work: see docs/deleted-branches.md (one-time
@@ -63,6 +64,10 @@ jobs:
             gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "DELETED $name (tip $sha kept as tag archive/$name)"
           done
 
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Delete merged branches
         shell: bash
         run: |
@@ -84,6 +89,16 @@ jobs:
               ahead=$(gh api "repos/$REPO/compare/$base...$sha" --jq .ahead_by 2>/dev/null || echo "?")
               if [ "$ahead" = "0" ]; then merged="$base"; break; fi
             done
+            if [ -z "$merged" ]; then
+              # Content check: the work landed by squash or cherry-pick, so merging the
+              # branch into beta (or main) would leave that tree unchanged.
+              git fetch -q origin "refs/heads/$name" 2>/dev/null || true
+              for base in beta main; do
+                base_tree=$(git rev-parse "origin/$base^{tree}")
+                merged_tree=$(git merge-tree --write-tree "origin/$base" "$sha" 2>/dev/null | head -1) || merged_tree=""
+                if [ "$merged_tree" = "$base_tree" ]; then merged="$base (content)"; break; fi
+              done
+            fi
             if [ -z "$merged" ]; then echo "keep  $name (has unmerged commits)"; continue; fi
             if [ "$DRY_RUN" = "true" ]; then
               echo "WOULD DELETE $name (merged into $merged, tip $sha)"
