@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { breachChance, centralAccess, fixedAgendas, runRate } from './accessRisk';
+import { breachChance, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
@@ -359,7 +359,10 @@ function agendaRunnerTurns(state: GameState, need: number, inHand: boolean, budg
  */
 function runnerTurnsUntil(state: GameState, clicks: number, budget: number): number {
   const perTurn = memo(state, 'allottedClicks:corp', () => Math.max(1, allottedClicks(state, 'corp')));
-  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - budget) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
+  // A Corp turn about to begin with no clicks yet (the engine gains them before its corp_turn_start window, so only a
+  // board handed on before that, corp/rez.ts next): its allotted clicks are still to come
+  const left = state.turnStep?.kind === 'corp_turn_start' && state.corp.clicks === 0 ? budget + perTurn : budget;
+  return state.activePlayer === 'corp' ? Math.ceil(Math.max(0, clicks - left) / perTurn) : 1 + Math.ceil(Math.max(0, clicks - perTurn) / perTurn);
 }
 
 /**
@@ -416,9 +419,9 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
-  // breachChance('hq')'s two parts (runRate, the run's success) taken apart around the access: a product in another
-  // order differs in the last bits, which reorders the planner's ties (same moves, about 15% more search on one game)
-  return logValue('agenda', 'hqAgendasExposure', state, runRate('hq') * centralAccess(state, 'swing').hqNow * success * accesses * held * turnLeft, viewer);
+  // HQ's stake (iceValues hqRunStake: runRate times one access) times the run's success: breachChance('hq')'s parts in
+  // this order (another order differs in the last bits and reorders the planner's ties)
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'swing') * success * accesses * held * turnLeft, viewer);
 }
 
 /**
