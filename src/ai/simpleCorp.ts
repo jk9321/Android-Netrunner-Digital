@@ -524,7 +524,7 @@ export class SimpleCorpAI implements Agent {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.played(state, action);
-      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (corp/core.ts)
+      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
       return this.played(state, isLegalAction(state, again) ? again : fallback(state));
