@@ -37,6 +37,12 @@ export interface CorpEffectContext {
    * its own server reads the share and the access here, never a guess of its own; without a slot it keeps its slot guesses.
    */
   slot?: RootSlot;
+  /**
+   * An installed card the damage clock reads (evaluate.ts corpCardWorth: open, priced on a board, not as `left`): its
+   * damage on the Corp's next turn is the clock's (effectValues.ts certainHit), so a formula prices only what the clock
+   * does not (damageAfterClock). False for a card not installed, the rez gate (rezzedWorth) and the Runner's trash prices.
+   */
+  clockReads?: boolean;
 }
 
 /**
