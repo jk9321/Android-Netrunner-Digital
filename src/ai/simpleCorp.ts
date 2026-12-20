@@ -30,7 +30,7 @@ import { countHonest } from './corp/core';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
-import { bareBonusOf, countsIcedRootsOf, rezEffectOf } from './cards';
+import { bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
@@ -175,7 +175,11 @@ export const SIMPLE = {
    * window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
    */
   rootRez: true,
-  /** With rootRez: upgrades too (off: upgrades keep v1, rezzed only in runs). Diagnostic arm for the LEOgards trace. */
+  /**
+   * With rootRez: upgrades too. Off: an upgrade is rezzed on the Corp's turn only when it places a counter as the turn
+   * begins (La Costa Grid, turnStartPlacesOf); the rest wait for a run, as in v1. LEOgards trace arm (rezzing Tranquility
+   * Home Grid, Mercia, Malapert early lost 5.0 ± 2.1 there).
+   */
   rootRezUpgrades: true,
   /** With rootRez: runRez answers match point (matchPointRez). Diagnostic arm for the LEOgards trace. */
   matchRez: true,
@@ -701,7 +705,7 @@ function turnStart(ctx: Ctx): GameAction {
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || (!SIMPLE.rootRezUpgrades && isUpgrade(card)) : !isAsset(card) || isTrap(card.cardCode)) continue;
+      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || (!SIMPLE.rootRezUpgrades && isUpgrade(card) && !turnStartPlacesOf(card.cardCode)) : !isAsset(card) || isTrap(card.cardCode)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -883,7 +887,7 @@ const STEPS: Record<string, Step> = {
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
-      if (!card || isIce(card) || (!SIMPLE.rootRezUpgrades && isUpgrade(card)) || !rezAllowed(m.s, card, m.floor)) continue;
+      if (!card || isIce(card) || (!SIMPLE.rootRezUpgrades && isUpgrade(card) && !turnStartPlacesOf(card.cardCode)) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
       // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
       if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
