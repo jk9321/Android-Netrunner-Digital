@@ -11,7 +11,7 @@ import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
 import { thinnestCentrals } from './corp/placement';
-import { rezCostAnswer } from './rezPayment';
+import { rezCostAnswer, rezSetCost } from './rezPayment';
 import { plan } from './pricing';
 import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
 import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgeLive, purgePass } from './corp/candidates';
@@ -114,4 +114,6 @@ registerCorpPorts({
   centralOrder: (state, card) => thinnestCentrals(state, card),
   // The way an ice's rez cost is paid (a forfeit or credits): the counts' price, for the rez-cost prompt in prompts.ts
   rezCostAnswer: state => rezCostAnswer(state),
+  // What a rez takes from the pool and pays back (a forfeit, hosted credits), for the rez budget in iceValues.ts
+  rezPaid: (state, ice, credits) => rezSetCost(state, [ice], credits),
 });

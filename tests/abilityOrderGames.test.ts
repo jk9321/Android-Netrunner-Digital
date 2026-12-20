@@ -66,9 +66,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // 8103 alone the same game without it (326 moves)
   // R-388 (b) (a tag priced as if given reads the damage clock's step): the two games take 300 to 318 s alone in a
   // container (282 s on beta before), over the 300 s limit; 420 s, the shared game limit (aiGames.ts)
-  it('seed 8103, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8103, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8103, 'core-fashion-lab', 'core-dashing-mad', false);
+  // The rez budget on the rez payments owner (iceValues countRezBudget, Mahkota's hosted credits): 8103 no longer asks;
+  // 8100-8116 scanned: 8100, 8105, 8108, 8110 and 8111 ask it, 8110 and 8111 the same game without it, 8111 the shorter
+  // (255 moves)
+  it('seed 8111, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8111, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8111, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

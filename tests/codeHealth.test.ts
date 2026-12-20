@@ -778,9 +778,10 @@ describe('AI code health (audit guards)', () => {
   // centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
   // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
-  it('keeps the Corp ports to exactly these eight (corpPorts.ts)', async () => {
+  // rezPaid: what a rez takes from the pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts)
+  it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
   });
 
