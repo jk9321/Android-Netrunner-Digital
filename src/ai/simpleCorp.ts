@@ -25,6 +25,7 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { archivesWantsIce, onRezOnly, stopReadings } from './corp/rez';
+import { countHonest } from './corp/core';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
@@ -522,7 +523,8 @@ export class SimpleCorpAI implements Agent {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.played(state, action);
-      // The view and the board disagree: decide again on the board itself
+      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (corp/core.ts)
+      countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
       return this.played(state, isLegalAction(state, again) ? again : fallback(state));
     });
@@ -591,6 +593,7 @@ export class SimpleCorpAI implements Agent {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => runRez(view, cards));
       if (view === state || !action || isLegalAction(state, action)) return action;
+      countHonest('illegalRez');
       return inDecision(state, 'corp', () => runRez(state, cards));
     });
   }
