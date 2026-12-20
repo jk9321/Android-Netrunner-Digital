@@ -57,6 +57,7 @@ goes in the shared files.
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
 | What a rez takes from the Corp: every way to pay it (credits, a forfeit such as Biawak's, hosted credits, additional costs) and what it pays back (Greenmail) | `rezPayment.ts` (`rezPayments`, `rezSetCost`) |
+| The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
 
