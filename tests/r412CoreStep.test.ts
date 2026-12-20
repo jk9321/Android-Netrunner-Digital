@@ -59,10 +59,24 @@ describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 
     }));
   }, 60_000);
 
-  it('the hand size the AI reads is the engine\'s on every board it reads: engine boards, and the run leaf it builds', () => {
+  it('the hand size the AI reads is the engine\'s on every board it reads: engine boards (mid-run and mid-prompt too), and the run leaf it builds', () => {
     // The engine syncs runner.handSizeLimit from maxHandSize after every action (cardEffects.ts syncDerivedStats)
     const s = boardAt(203);
     expect(s.runner.handSizeLimit).toBe(maxHandSize(s, 'runner'));
+    // Every board of #120, those mid-run or with a prompt pending after core damage too (Jaguarundi's in a run, move 205;
+    // Élivágar Bifurcation's prompt after it, move 217): the engine syncs at the end of each action (gameEngine.ts
+    // executeAction), so the field lags only inside one, where no AI read runs
+    const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-120.json', import.meta.url), 'utf8'));
+    let b: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+    if (report.startStops) b = { ...b, stops: report.startStops };
+    const mid: number[] = [];
+    (report.moves as GameAction[]).forEach((m, i) => {
+      const core = b.runner.coreDamage;
+      b = executeAction(b, m);
+      expect(b.runner.handSizeLimit).toBe(maxHandSize(b, 'runner'));
+      if (b.runner.coreDamage > core && (b.pendingPrompts.length > 0 || b.activeRun)) mid.push(i);
+    });
+    expect(mid).toEqual(expect.arrayContaining([205, 217]));
     // runner/read.ts runOutcome raises the core damage and lowers the hand size together
     const out = runOutcome(structuredClone(s), 'remote-6');
     expect(out!.after.runner.handSizeLimit).toBe(maxHandSize(out!.after, 'runner'));
