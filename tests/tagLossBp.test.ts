@@ -190,6 +190,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // entries left out, LilyPAD (report-47, -101) its full 2 MU (0.6 dropped)
   // A tank the encounter's own tag ends (runs.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
   // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
+  // A trashed breaker priced at least at the coverage the rig loses (runs.ts trashedCardCost; the rig's run cards
+  // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

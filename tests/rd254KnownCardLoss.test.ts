@@ -6,14 +6,14 @@
  *   rev 1 item 2  the counters it holds are added on every branch (M1), the no-hook ones too
  *   rev 2 item 2  the bounced card's reinstall click reads clickRate (was a flat 1)
  * Icebreakers keep the rig-wide trashedCardCost until R-257 (their coverage delta), so a take between breakers does not
- * move (the Biawak board).
+ * move (the Biawak board). Since R-390 S7(b) that price is, per card, the more of its proxy and the coverage the rig loses.
  */
 import { describe, expect, it } from 'vitest';
 import { cardDef, CardInstance, createCardInstance, GameState } from '../src/core';
 import { bouncedCardPrice, subroutineCost, trashedCardCost } from '../src/ai/runs';
 import { clickRate } from '../src/ai/valueModel';
 import { countersWorth } from '../src/ai/counterValues';
-import { runnerRigValue } from '../src/ai/evaluate';
+import { coverageLost, runnerRigValue } from '../src/ai/evaluate';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { endParts, lostCardPrice, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { runLine } from '../src/ai/runner/runLine';
@@ -84,9 +84,12 @@ describe('R-254 rev 1: a profiled card with no hook is lost at its owner\'s term
       const credit = inDecision(s, 'runner', () => countersWorth(s, c, 'credit'));
       expect(credit).toBeGreaterThan(0);
       expect(Math.abs(lost - (owner + credit))).toBeGreaterThan(0.5);
-      // beta: the rig-wide card (Lobisomem's 8)
-      expect(inDecision(s, 'runner', () => trashedCardCost(s))).toBe(8);
-      expect(Math.abs(lost - 8)).toBeGreaterThan(0.1);
+      // The rig-wide card: its proxy (Lobisomem's 8) or, more, the coverage the rig loses with it (evaluate.ts coverageLost)
+      const rigWide = inDecision(s, 'runner', () => trashedCardCost(s));
+      const covered = inDecision(s, 'runner', () => Math.max(...rigOf(s).map(x => coverageLost(s, x))));
+      expect(covered).toBeGreaterThan(8);
+      expect(rigWide).toBeCloseTo(covered, 9);
+      expect(Math.abs(lost - rigWide)).toBeGreaterThan(0.1);
     });
   }
 
@@ -97,7 +100,9 @@ describe('R-254 rev 1: a profiled card with no hook is lost at its owner\'s term
     const virus = inDecision(s, 'runner', () => countersWorth(s, audrey, 'virus'));
     expect(virus).toBeGreaterThan(0);
     expect(lost).toBeCloseTo(inDecision(s, 'runner', () => trashedCardCost(s)) + virus, 9);
-    expect(inDecision(s, 'runner', () => lostCardPrice(s, audrey, 0, 0))).toBe(8);
+    // The rig-wide price: the more of the dearest proxy (Lobisomem's 8) and the coverage a breaker's loss takes
+    const covered = inDecision(s, 'runner', () => Math.max(...rigOf(s).map(x => coverageLost(s, x))));
+    expect(inDecision(s, 'runner', () => lostCardPrice(s, audrey, 0, 0))).toBeCloseTo(Math.max(8, covered), 9);
   });
 
   it('the Biawak board (Palisade, Biawak; rig Marjanah, Cleaver, Unity, DZMZ): the walk\'s Corp take does not move (breakers unchanged)', () => {

@@ -193,6 +193,26 @@ netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
 | ai-corp-f295 | f68557d93029f237912d46c0ab04e4b34a09d82c | 2026-12-19 | Content on beta f68557d9 |
 | ai-corp-f296a | 90c14b40dbdff4a26ee8c51e0900568e6c19c0db | 2026-12-19 | Content on beta 90c14b40 |
 | ai-corp-b0-hqmix | e6ee9d57a7298bb5fadbb4dc6bcefb38c384b35a | 2026-12-19 | Content on beta e6ee9d57 |
+| ai-rd-r399-split-play | ff9b730a15945773d156c925728769d6e81aa5a1 | 2026-12-20 | R-399 play/model split, play arm (count only; result r-d/r399/pressure-result.md) |
+| ai-rd-r399-split-model | e204e8c5ffb65b515451d51fbaf9a157916d6845 | 2026-12-20 | R-399 play/model split, model arm (count only) |
+| ai-rd-loop-cut-ls | 249f96d96aada48d62bb9af0f4a3a5f2b925bbeb | 2026-12-20 | Loop-cut lockstep with loops per deal (scripts only; r-d/r399/loopcut-lockstep.md) |
+| ai-rd-r399-std | 392cd1681e11da147554033cd571aa12cdd4ef86 | 2026-12-20 | R-399 Standard-pool pair base (beta + scripts/r399/std-pair.ts, std-deals.json) |
+| ai-rd-r399-std-arm | 83d2ce8595fe8f512c671afba650e7a06f7ca933 | 2026-12-20 | R-399 Standard-pool pair arm |
+| ai-rd-r399-pc | 2b941da3b124305b5be25ac5de05ce5f3dbe3a52 | 2026-12-20 | R-399 pressure count base (scripts/r399/pressure.ts) |
+| ai-rd-r399-pc-arm | eebb5f6c8e607a8ee0c0fee1fb0f8a4a84917f17 | 2026-12-20 | R-399 pressure count arm |
+| ai-rd-r391-count | 1bf8c67614fb7123cf581e0365d5df9f8c658f22 | 2026-12-19 | R-391 count (leaf steal delta v walk steal price; count only, result in r-d/r391/) |
+| ai-rd-r394-rate-base | 0f342e15a37642783c5950582e210a6874276bf5 | 2026-12-19 | R-394 run-rate count base (count only; R-394 on beta 9b663c13) |
+| ai-rd-r394-rate-arm | 3c410616ffd9c943c459837e4001e1f781c13ef2 | 2026-12-19 | R-394 run-rate count arm |
+| ai-rd-r401-count | ce59cbe91ff32c7cfb3868721aa19323711c182d | 2026-12-19 | R-401 owner probe (count only; R-401 on beta c32cb38a) |
+| ai-rd-r401-std-base | 6ec794adcedc3cfe1603ef38383e9846f51957c6 | 2026-12-20 | R-401 Standard-pool pair base (beta 9b663c13 + std-pair script) |
+| ai-rd-r401-std-arm | a53012d724e3be0ca3884d15b37e0e6fc27904f0 | 2026-12-20 | R-401 Standard-pool pair arm |
+| ai-rd-r390-count | 0beccaedee1f0205d11fb78cc7a17b8af1f21089 | 2026-12-19 | R-390 count (trashed card proxy v rig owner; count only, S7(b) on beta a3669071) |
+| ai-rd-r392-count | 0a78c7abe3ff8b5d534fcea39fc7e88ac9a4e0ba | 2026-12-18 | R-392 count (count only) |
+| ai-rd-hq-pressure-a | 153b0d90baa76a8bf138e5a91fed7bdf28e305c5 | 2026-12-17 | R-376 candidate A, failed its bars (R-376 closed; r-d/hq-pressure/morning-1217.md) |
+| ai-rd-hq-pressure-d | c581c5c9e5deded9b32a32d8d7e2002c7dd03a05 | 2026-12-17 | R-376 candidate D, failed its bars (R-376 closed) |
+| ai-rd-hq-pressure-r0 | fd13905f3937261e2b1bb0a799a29f98e0799869 | 2026-12-17 | R-376 round-0 table arm (count only, failed bars 1+2) |
+| ai-rd-r0-play | db0731a417d71f747dc32ba25b31a204580b2cb3 | 2026-12-17 | R0 split, play arm (count only; teacher-run/gate-bar3/report.md) |
+| ai-rd-r0-model | 1bdb3c1a835b0f312863911a92572f6c5a5672f2 | 2026-12-17 | R0 split, model arm (count only) |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
