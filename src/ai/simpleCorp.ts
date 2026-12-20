@@ -777,8 +777,11 @@ const STEPS: Record<string, Step> = {
 
 /** The v1 order; arms reorder or swap steps (scripts/simple-corp/play.ts steps=...). */
 export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'build', 'purge', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
-/** The milestone's order (12-19, path B): v1 with hqFirst after trash. */
-export const SHIP_STEPS = ['advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'purge', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
+/**
+ * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
+ * so behind any other step it was never offered).
+ */
+export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
 function mainStep(ctx: Ctx): GameAction {

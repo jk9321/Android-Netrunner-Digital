@@ -93,6 +93,7 @@ for (const [seed, corpName, runnerName] of jobs) {
   let acted = false;
   // Per Corp card title: [turns held in HQ at turn start, plays, installs, rezzes, abilities, advances]
   const cards: Record<string, number[]> = {};
+  const kinds: Record<string, number> = {};
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
   let steps = 0;
   for (; steps < 20000; steps++) {
@@ -153,6 +154,37 @@ for (const [seed, corpName, runnerName] of jobs) {
         else b.rez++;
         b.cr += Math.max(0, s.corp.credits - a.corp.credits);
       }
+    }
+    // Corp main-phase play by kind (the action kinds the Simple Corp's steps never propose; action-coverage-1220.md)
+    if (act.player === 'corp' && s.activePlayer === 'corp' && !s.activeRun && !s.pendingPrompts.length) {
+      const k = (n: string) => (kinds[n] = (kinds[n] ?? 0) + 1);
+      const at = (st: typeof s, id: string) => Object.entries(st.corp.servers).find(([, v]) => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id));
+      const sr = scoringRemote(s);
+      if (act.type === 'INSTALL_CARD') {
+        const card = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
+        const t = card ? typ(card) : '';
+        const to = act.asNewRemote ? 'new' : (act.targetServerId ?? '');
+        if (act.trashFirst?.length) k('1 install over a root card');
+        if (t === 'agenda' && (to === 'new' || (sr && to !== sr.id))) k('2 agenda outside the scoring remote');
+        if (t === 'asset' && to !== 'new') k('3 asset into an existing remote');
+        if (t === 'upgrade' && to !== 'hq' && to !== sr?.id) k('4 upgrade outside scoring remote/HQ');
+        if (t === 'ice' && to === 'archives') k('5 ice on Archives');
+        if (act.faceUp) k('8 faceup install');
+      }
+      if (act.type === 'REZ_CARD') {
+        const c = at(s, act.cardInstanceId)?.[1].root.find(x => x.instanceId === act.cardInstanceId) ?? at(s, act.cardInstanceId)?.[1].ice.find(x => x.instanceId === act.cardInstanceId);
+        const t = c ? typ(c) : '?';
+        const start = s.turnStep?.kind === 'corp_turn_start';
+        if (!(start && t === 'asset')) k(`6 own-turn rez: ${t}${start ? ' (turn start)' : ''}`);
+      }
+      if (act.type === 'ADVANCE_CARD') {
+        const e = at(s, act.cardInstanceId);
+        const c = e?.[1].root.find(x => x.instanceId === act.cardInstanceId) ?? e?.[1].ice.find(x => x.instanceId === act.cardInstanceId);
+        const t = c ? typ(c) : '?';
+        if (t === 'agenda' && e?.[0] !== sr?.id) k('7 advance: agenda outside the scoring remote');
+        if (t !== 'agenda') k(`7 advance: ${t}`);
+      }
+      if (act.type === 'PURGE_VIRUS') k('purge');
     }
     // End of the Corp's turn: rez share, window used
     if (s.activePlayer === 'corp' && a.activePlayer === 'runner') {
@@ -216,6 +248,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       corpSecs: clock.ms / 1000,
       corpCalls: clock.calls,
       cards,
+      kinds,
     })
   );
 }
