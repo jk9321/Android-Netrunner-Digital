@@ -17,6 +17,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
+import { isTerminalPlay } from './bestClick';
 import { scoreNowPlan, winNowAction } from './winNow';
 import { PlanMemory, corpDecisionView, planTurn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
@@ -175,6 +176,11 @@ export const SIMPLE = {
    * window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
    */
   rootRez: true,
+  /**
+   * A terminal play (its script ends the action phase whatever clicks are left: Oppo Research; bestClick.ts isTerminalPlay)
+   * is held back while 2+ clicks remain and offered first on the last click, as the engine step would pick it. Off: v1.
+   */
+  terminalLast: true,
   /** With rootRez: upgrades too (off: upgrades keep v1, rezzed only in runs). Diagnostic arm for the LEOgards trace. */
   rootRezUpgrades: true,
   /** With rootRez: runRez answers match point (matchPointRez). Diagnostic arm for the LEOgards trace. */
@@ -970,8 +976,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   if (scoreFirst && !(SIMPLE.forks && k > 1)) return one(scoreFirst);
   if (s.corp.clicks <= 0) return one(endTurn);
   const hq = s.corp.hq;
+  // terminalLast: a play that ends the action phase waits for the last click
+  const terminal = SIMPLE.terminalLast ? ctx.legal.filter(a => isTerminalPlay(s, a)) : [];
+  const stepCtx = terminal.length && s.corp.clicks > 1 ? { ...ctx, legal: ctx.legal.filter(a => !terminal.includes(a)) } : ctx;
   const m: Main = {
-    ctx,
+    ctx: stepCtx,
     s,
     floor: creditFloor(s),
     credits: s.corp.credits,
@@ -988,6 +997,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
   for (const name of SIMPLE.steps) {
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
