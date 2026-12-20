@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
 import '../src/ai';
-import { bioroidClicks, iceCreditNeed, icePrice } from '../src/ai/runs';
+import { bioroidClicks, iceCreditNeed, icePrice, payOrTank, tankPrice } from '../src/ai/runs';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 /**
@@ -92,5 +92,37 @@ describe('R-401 commit 2: one click-break test for both views (runs.ts breakClic
     expect(priced(s, id)).toEqual(['BLOCK', 'BLOCK', 'BLOCK']);
     expect(priced(bran(3, true).s, bran(3, true).id)).toEqual(['BLOCK', 'BLOCK', 0]);
     expect(priced(bran(4, true).s, bran(4, true).id)).toEqual([0, 3.75, 0]);
+  });
+});
+
+/**
+ * A tank whose end comes from the encounter's own tag (rule 9.8.7b, subroutines resolve in order): Lamplighter's first
+ * subroutine tags a Runner that can't pay 3, so its "End the run if the Runner is tagged" fires, and the tank is no way
+ * past (payOrTank null, the walk's G2 in tests/holdWalk.test.ts). With 3 credits the Runner pays off the tag and gets
+ * through; already tagged, the end is the price row's own BLOCK.
+ */
+describe('R-401: a tank the encounter\'s own tag ends', () => {
+  const LAMPLIGHTER = '35080';
+  function board(credits: number, tags = 0) {
+    const s = newGame(5);
+    s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
+    const id = installIceForTest(s, LAMPLIGHTER, 'hq', true);
+    s.runner.credits = credits;
+    s.runner.tags = tags;
+    startRunnerTurn(s);
+    const ice = s.corp.servers.hq.ice.find(c => c.instanceId === id)!;
+    return { s, ice };
+  }
+  const wayPast = (credits: number, tags = 0) => {
+    const { s, ice } = board(credits, tags);
+    const t = tankPrice(s, ice);
+    const way = payOrTank(s, ice, icePrice(s, ice), s.runner.credits, 0);
+    return [round(t.credits), round(t.value), way ? round(way.credits) : null];
+  };
+  it('blocks with 0 or 2 credits (tagged by sub 1, ended by sub 2); passes paying 3; blocks already tagged', () => {
+    expect([wayPast(0), wayPast(2)].map(r => r[0])).toEqual(['BLOCK', 'BLOCK']);
+    expect([wayPast(0)[2], wayPast(2)[2]]).toEqual([null, null]);
+    expect(wayPast(3)[0]).not.toBe('BLOCK');
+    expect(wayPast(5, 1)[0]).toBe('BLOCK');
   });
 });
