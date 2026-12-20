@@ -72,11 +72,11 @@ function gainedOn(board: GameState, n: number, gain: number, from?: string): Gam
  */
 
 /**
- * Whether a play is asked again on fewer clicks (bestClick.ts): events, card abilities and the basic draw, unless the play
- * is a run or begins one (its row is a walk; two runs are substitutes). Runs, installs and the flat-priced moves are not.
+ * Whether a play is asked again on fewer clicks (bestClick.ts): events and card abilities, unless the play is a run or
+ * begins one (its row is a walk; two runs are substitutes). Runs, installs and the basic actions are not (the basic
+ * credit click is the reference every re-asked play is read against).
  */
 function reAskedPlay(view: GameState, action: GameAction): boolean {
-  if (action.type === 'DRAW_CARD') return true;
   if (action.type !== 'PLAY_OPERATION_OR_EVENT' && action.type !== 'USE_ABILITY') return false;
   const after = simulate(view, action);
   if (!after) return false;

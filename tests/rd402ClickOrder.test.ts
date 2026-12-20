@@ -6,9 +6,9 @@ import { clickOrder } from '../src/ai/bestClick';
 import { installIceForTest, newGame, passTurn } from './helpers';
 
 /**
- * The plays a turn has room for, in the order of the click each is worth most on (src/ai/bestClick.ts): for two plays
- * that both fit, a goes first when now(a) - later(a) >= now(b) - later(b), with the basic credit click's own drop taken
- * out of every re-asked play.
+ * The plays a turn has room for, in the order of the click each is worth most on (src/ai/bestClick.ts): a play worth
+ * more on a later click steps back behind the others that fit, a play legal now only goes first, with the basic credit
+ * click's own drop taken out of every re-asked play.
  */
 describe('click order (bestClick.ts)', () => {
   const act = (id: string): GameAction => ({ type: 'PLAY_OPERATION_OR_EVENT', player: 'runner', cardInstanceId: id });
@@ -32,9 +32,9 @@ describe('click order (bestClick.ts)', () => {
     expect(out.map(r => r.score)).toEqual([1, 0.5, 2]);
   });
 
-  it('puts a play worth less one click later first', () => {
+  it('leaves a play worth less one click later where it is (only a later click worth more, or now only, moves a play)', () => {
     const rows = [{ action: run, score: 7 }, { action: act('early'), score: 4 }];
-    expect(clickOrder(board(4), 'runner', rows, ports({ early: { 3: 3.5, 1: 1 } }))[0].action).toEqual(act('early'));
+    expect(clickOrder(board(4), 'runner', rows, ports({ early: { 3: 3.5, 1: 1 } }))[0].action).toEqual(run);
   });
 
   it('takes the basic credit click\'s own drop out: a play that drops only by that stays behind the run', () => {

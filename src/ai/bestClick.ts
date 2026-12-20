@@ -8,9 +8,11 @@ import type { ScoredAction } from './agent';
  * the play does there (legality included: an illegal play prices at minus infinity).
  *
  * For two plays a and b that both fit this turn, a then b beats b then a when now(a) + later(b) >= now(b) + later(a), that
- * is when urgency(a) >= urgency(b), with urgency(x) = now(x) - later(x) at x's best later click. So the turn's best n
- * positive rows (n = clicks left) are put in urgency order, highest first, ties kept in score order; every other row and
- * every score stay as they are (the planner and the decision read the order).
+ * is when urgency(a) >= urgency(b), with urgency(x) = now(x) - later(x) at x's best later click. So among the turn's best
+ * n positive rows (n = clicks left) a play worth more on a later click (urgency below 0) steps back behind the others, the
+ * most to gain last, and a play legal now only goes first; ties keep score order. A small positive urgency moves nothing:
+ * the price's own click terms differ by the kind of gain (credits in the pool or on a card), so it is not read as a reason
+ * to go before a run. Every other row and every score stay as they are (the planner and the decision read the order).
  */
 export interface ClickOrderPorts {
   /** The reader's price of `action` on the decision's board with `clicks` clicks left, against that board; minus infinity when not legal there. */
@@ -42,7 +44,8 @@ export function clickOrder<T extends ScoredAction>(state: GameState, side: SideC
   const urgency = new Map<T, number>();
   for (const row of asked) {
     const drops = later.map((k, i) => ({ p: ports.price(k, row.action), i })).filter(x => Number.isFinite(x.p)).map(x => row.score - x.p - refDrop[x.i]);
-    urgency.set(row, drops.length ? Math.min(...drops) : Infinity);
+    const u = drops.length ? Math.min(...drops) : Infinity;
+    urgency.set(row, u === Infinity ? u : Math.min(u, 0));
   }
   const ordered = fit.map((row, i) => ({ row, i, u: urgency.get(row) ?? 0 })).sort((a, b) => b.u - a.u || a.i - b.i);
   return [...ordered.map(x => x.row), ...rows.slice(m)];
