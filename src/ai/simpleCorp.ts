@@ -27,10 +27,10 @@ import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
 import { countHonest } from './corp/core';
-import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
-import { bareBonusOf, countsIcedRootsOf } from './cards';
+import { bareBonusOf, countsIcedRootsOf, rezEffectOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
@@ -175,6 +175,11 @@ export const SIMPLE = {
    * window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
    */
   rootRez: true,
+  /**
+   * runRez: ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no
+   * subroutine of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is. Off: v1.
+   */
+  bypassRez: true,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
   advanceExtra: false,
   /**
@@ -1183,6 +1188,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const atMatch = SIMPLE.rootRez ? matchPointRez(state, card) : null;
       if (atMatch === 'rez') return rez;
       if (atMatch === 'pass') continue;
+      if (SIMPLE.bypassRez && run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
       const need = iceNeed(state, card);
       const budget = runBudget(state, serverId);
       const stops = need === BLOCK || need > budget;
@@ -1217,6 +1223,13 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
+}
+
+/** bypassRez: the run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
+function bypassedOnRez(state: GameState, server: ServerState, position: number, ice: CardInstance): boolean {
+  const up = asRezzed(state, ice);
+  const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
+  return bypassesAhead(view, view.corp.servers[server.id].ice.slice(0, position + 1), true).has(ice.instanceId);
 }
 
 function safeStops(state: GameState): ReturnType<typeof stopReadings> {
