@@ -730,10 +730,14 @@ function damageClockUse(state: GameState, corpTurnDamage: CardAI['corpTurnDamage
 /** A side's clicks left and its hand, each on its own. */
 export function handAndClicks(state: GameState, side: SideCode, viewer: SideCode): number {
   const player = side === 'corp' ? state.corp : state.runner;
-  const own = side === viewer && handByCard(side) ? ownHandValue(state, side) : handCount(state, side, viewer);
+  const own = handOnly(state, side, viewer);
   logValue('hand', 'handAndClicks', state, own, side, viewer);
   return clickPrice(state, side, viewer) * player.clicks + own;
 }
+
+/** handAndClicks' hand: by card where the frame prices the owner's own hand so (handByCard), else by count. */
+export const handOnly = (state: GameState, side: SideCode, viewer: SideCode): number =>
+  side === viewer && handByCard(side) ? ownHandValue(state, side) : handCount(state, side, viewer);
 
 /**
  * A side's hand priced by count, as `viewer` prices it where the hand is not priced card by card (handAndClicks' count
