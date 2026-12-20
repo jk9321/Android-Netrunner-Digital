@@ -33,8 +33,6 @@ import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
-// The reply samples' agents (R-357 moves them to createAgent's: F306)
-import { REPLY_AGENTS } from './corpAI';
 
 /**
  * Clean-sheet Corp (Jeff 12-19, Gemini's proposal): one readable gameplan, no valuation layer of its own.
@@ -569,7 +567,7 @@ export class SimpleCorpAI implements Agent {
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
     // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
-    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, REPLY_AGENTS, call) : undefined;
+    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
     if (typeof process !== 'undefined' && process.env?.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
     return picked ?? c.actions[0];
@@ -618,7 +616,7 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
   }
   const t2 = gr.state;
   if (t2.winner || t2.activePlayer !== 'runner') return leaf(t2);
-  return replySampled(t2, leaf, REPLY_AGENTS, { range: { from: 0, count: 1 } }).mean;
+  return replySampled(t2, leaf, { range: { from: 0, count: 1 } }).mean;
 }
 
 /** Measurement only (SC_OVERRIDES): one stderr line where the look-ahead picked other than the rules' first choice. */

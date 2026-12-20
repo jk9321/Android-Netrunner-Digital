@@ -96,6 +96,40 @@ describe('module load order', () => {
       tuning.plan.oracle.safestRemote = was;
     }
   });
+
+  // The reply samples' agents are registered by index.ts: the Corp is the one createAgent gives, in its rules mode (the
+  // clean-sheet Corp under plan.simpleCorp, the old one with it off), read per sample; unset, a reply throws
+  it('registers the reply agents from index.ts: the Corp createAgent gives, look-ahead off', async () => {
+    vi.resetModules();
+    const reply = await import('../src/ai/runnerReply');
+    expect(reply.replyAgents()).toBeUndefined();
+    const ai = await import('../src/ai');
+    const { SimpleCorpAI } = await import('../src/ai/simpleCorp');
+    const { tuning } = await import('../src/ai/synergy');
+    const agents = reply.replyAgents()!;
+    const was = tuning.plan.simpleCorp;
+    try {
+      tuning.plan.simpleCorp = true;
+      expect(agents.corp()).toBeInstanceOf(SimpleCorpAI);
+      expect(ai.createAgent('corp')).toBeInstanceOf(SimpleCorpAI);
+      tuning.plan.simpleCorp = false;
+      expect(agents.corp()).toBeInstanceOf(ai.HeuristicCorpAI);
+      expect(ai.createAgent('corp')).toBeInstanceOf(ai.HeuristicCorpAI);
+    } finally {
+      tuning.plan.simpleCorp = was;
+    }
+    expect(agents.runner()).toBeInstanceOf(ai.HeuristicRunnerAI);
+  });
+
+  it('throws on a reply when no entry registered the agents', async () => {
+    vi.resetModules();
+    const reply = await import('../src/ai/runnerReply');
+    const { createInitialGameState } = await import('../src/core');
+    const { deckGameSetup } = await import('../src/data/decks');
+    const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
+    const s = createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
+    expect(() => reply.replySampled(s, () => 0, { range: { from: 0, count: 1 } })).toThrow(/no reply agents registered/);
+  });
 });
 
 /**
