@@ -906,6 +906,44 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
 export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
+/** The steps that install ice from HQ (rulesIceServers runs only these). */
+const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'hq2', 'centrals', 'archives', 'rich']);
+
+/**
+ * Where these rules would install the ice `card` now: the first ice step in SIMPLE.steps order that installs it, on a
+ * board with `card` the only ice in HQ (taken from R&D if it is there) and a Corp main phase with a click; the server id
+ * ('new' for a new remote), or none when no ice step would install it. The Runner's hits are its last turn's.
+ */
+export function rulesIceServers(state: GameState, card: CardInstance): string[] {
+  const corp = state.corp;
+  let view: GameState = corp.hq.some(c => c.instanceId === card.instanceId) ? state : { ...state, corp: { ...corp, hq: [...corp.hq, card], rd: corp.rd.filter(c => c.instanceId !== card.instanceId) } };
+  if (view.activePlayer !== 'corp' || view.phase !== 'corp_turn' || view.activeRun || view.pendingPrompts.length || view.turnStep || view.corp.clicks <= 0)
+    view = { ...view, activePlayer: 'corp', phase: 'corp_turn', activeRun: null, pendingPrompts: [], turnStep: null, priority: null, corp: { ...view.corp, clicks: Math.max(1, view.corp.clicks) } } as GameState;
+  const runs = view.runnerLastTurnRuns ?? [];
+  const hits = { hq: runs.filter(r => r.successful && r.server === 'hq').length, rd: runs.filter(r => r.successful && r.server === 'rd').length };
+  const ctx: Ctx = { state: view, view, legal: getLegalActions(view, 'corp'), freeOk: true, hits };
+  const hq = view.corp.hq;
+  const m: Main = {
+    ctx,
+    s: view,
+    floor: creditFloor(view),
+    credits: view.corp.credits,
+    hq,
+    iceInHq: [card],
+    agendasInHq: hq.filter(isAgenda),
+    remote: scoringRemote(view),
+    held: agendaRemote(view),
+    rd: view.corp.servers.rd,
+    hqServer: view.corp.servers.hq,
+  };
+  for (const name of SIMPLE.steps) {
+    if (!ICE_STEPS.has(name)) continue;
+    const a = STEPS[name]?.(m);
+    if (a?.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId) return [a.asNewRemote ? 'new' : (a.targetServerId ?? 'new')];
+  }
+  return [];
+}
+
 function mainStep(ctx: Ctx): GameAction {
   return mainCandidates(ctx, 1).actions[0];
 }
