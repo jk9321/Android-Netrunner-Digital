@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { coreSlotWorth, coreStep, withCoreDamage } from '../src/ai/effectValues';
+import { sideStrength } from '../src/ai/evaluate';
+import { asSide, withPricing } from '../src/ai/pricing';
+import { runOutcome } from '../src/ai/runner/read';
+import { runnerDecisionView } from '../src/ai/turnPlanner';
+import { flatlineWorth } from '../src/ai/valueModel';
+import { GameAction, GameState, createInitialGameState, executeAction, maxHandSize } from '../src/core';
+import { deckGameSetup } from '../src/data/decks';
+
+/**
+ * Core damage has one price (effectValues.ts coreStep), the board's own step on the Runner's side (evaluate.ts
+ * sideStrength): the lost hand slots, the grip at the lower hand size and the damage clock there (rule 5.5.3b: core
+ * damage lowers the maximum hand size for the rest of the game; rule 1.7.2b: the cards over it are discarded at the end
+ * of the turn). The walk, the ice and access subroutine prices and the card entries read it. Issue #120 move 203: at 3
+ * core damage (hand size 2), 2 tags, no click left after the run, the Runner ran a rezzed Jaguarundi.
+ */
+const boardAt = (move: number): GameState => {
+  const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-120.json', import.meta.url), 'utf8'));
+  let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
+  if (report.startStops) s = { ...s, stops: report.startStops };
+  for (const m of (report.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
+  return s;
+};
+/** The run's end board at `grip` cards: no click left, Jaguarundi's 2 tags taken. */
+const endAt = (s: GameState, grip: number): GameState => {
+  const e = structuredClone(s);
+  e.runner.clicks = 0;
+  e.runner.tags += 2;
+  e.runner.grip = e.runner.grip.slice(0, grip);
+  return e;
+};
+const runnerSide = (s: GameState, k: number) => sideStrength(s, 'runner', 'runner') - sideStrength(withCoreDamage(s, k), 'runner', 'runner');
+
+describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 move 203)', () => {
+  it('the walk\'s price of a core damage is the board\'s step on the Runner\'s side', () => {
+    asSide('runner', () => withPricing({}, () => {
+      const view = runnerDecisionView(structuredClone(boardAt(203)));
+      expect(view.runner.coreDamage).toBe(3);
+      expect(view.runner.handSizeLimit).toBe(2);
+      // At the hand size or under it: the slot (the clock reads no damage the Corp can deal on this board)
+      const small = endAt(view, 2);
+      expect(coreStep(small, 1)).toBeCloseTo(runnerSide(small, 1), 6);
+      expect(coreStep(small, 1)).toBeCloseTo(coreSlotWorth(small), 2);
+      // Over the lower hand size: the card it discards at the end of the turn is priced too (the board at 1 core damage, so
+      // the cards over the limit are past the first few the hand prices as life whatever the limit: evaluate.ts handValue)
+      const full = endAt(view, 5);
+      full.runner.coreDamage = 1;
+      full.runner.handSizeLimit = maxHandSize(full, 'runner');
+      expect(full.runner.handSizeLimit).toBe(4);
+      expect(coreStep(full, 1)).toBeCloseTo(runnerSide(full, 1), 6);
+      expect(coreStep(full, 1)).toBeGreaterThan(coreStep(small, 1) + 0.5);
+      // Past 0: the lost game at the discard step
+      expect(coreStep(small, 3)).toBe(flatlineWorth(small));
+    }));
+  }, 60_000);
+
+  it('the boards the AI builds keep the hand size it reads in step with the engine\'s', () => {
+    const s = boardAt(203);
+    for (const k of [1, 2]) {
+      const b = withCoreDamage(s, k);
+      expect(b.runner.handSizeLimit).toBe(maxHandSize(b, 'runner'));
+    }
+    const out = runOutcome(structuredClone(s), 'remote-6');
+    expect(out!.after.runner.handSizeLimit).toBe(maxHandSize(out!.after, 'runner'));
+  }, 60_000);
+});

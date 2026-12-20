@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, coreStep, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
@@ -15,7 +15,7 @@ import { CardAI, TagUse } from './types';
  */
 
 /** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
-const coreHit = (state: GameState): number => damageWorth(state, 1) + coreDamageWorth(state);
+const coreHit = (state: GameState): number => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1);
 /** Central servers' share of the Runner's runs (PACE; read at call time: PACE is not loaded yet when this file is). */
 const centralShare = (): number => PACE.hqShare + PACE.rdShare + PACE.archivesShare;
 /** A charge (10.10.1): one more power counter on a card that holds one, about a counter's use (a rough guess, new-set rule). */

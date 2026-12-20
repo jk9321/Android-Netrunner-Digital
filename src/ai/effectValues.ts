@@ -13,9 +13,9 @@ import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, tur
 import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
-import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
+import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, valueLoop, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, damageClock, handAndClicks, tagsWorth } from './evaluate';
 import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -908,7 +908,7 @@ const paidFirst = <T extends Hit>(hits: readonly T[]): T[] => [...hits].sort((a,
 /**
  * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
  * and the clicks it has left to take credits with, drawBackClicks; the same clicks also count as draws in lifeGrip, a
- * named approximation). `certain: false`: the deck's chance alone (coreDamageWorth's rest-of-game slot).
+ * named approximation). `certain: false`: the deck's chance alone (damageWorth's reads for a counter or a held card).
  */
 export interface ClockAt {
   credits?: number;
@@ -1043,16 +1043,41 @@ export function coreSlotWorth(state: GameState): number {
 }
 
 /**
- * Worth of one more core damage beyond the card it discards (rule 5.5.3b:
- * core damage also lowers the Runner's hand size for the rest of the game):
- * the slot, and the damage clock at a full hand with the limit one lower.
+ * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
+ * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
+ * reads coreDamage), the grip of `grip` cards (after the damage's own discards) priced at the lower hand size
+ * (handAndClicks: a card over the limit is a filter or nothing), and the damage clock at the lower hand size
+ * (damageClock). A hand size below 0 is the lost game at the discard step (rule 1.7.2b; runnerFlatlinesAtDiscard), a
+ * flatline here. The board is `state` as the damage leaves it (its clicks; the walk passes its end's). A core step asked
+ * while another prices its boards is a value loop (valueLoop: the slots alone, a test failure).
+ * Owner of core damage's price (registry V19).
  */
-export function coreDamageWorth(state: GameState): number {
-  const limit = state.runner.handSizeLimit ?? 5;
-  // The deck's clock alone: a rest-of-game slot, not next turn's certain hit
-  const clock = Math.max(0, flatlineOdds(state, limit - 1, true, { certain: false }) - flatlineOdds(state, limit, true, { certain: false }));
-  return coreSlotWorth(state) + flatlineWorth(state) * clock;
+export function coreStep(state: GameState, k: number, grip = state.runner.grip.length): number {
+  if (k <= 0) return 0;
+  const r = state.runner;
+  if (r.handSizeLimit - k < 0) return logValue('damage', 'coreStep flatline', state, flatlineWorth(state), k, grip);
+  const slots = k * coreSlotWorth(state);
+  if (coreSteps.on) return logValue('damage', 'coreStep slots (loop)', state, valueLoop('coreStep > coreStep', () => slots), k, grip);
+  const viewer = actingSide() ?? 'runner';
+  return memo(state, `coreStep:${k}:${grip}:${viewer}`, () => {
+    coreSteps.on = true;
+    try {
+      const at = grip === r.grip.length ? state : { ...state, runner: { ...r, grip: r.grip.slice(0, Math.max(0, grip)) } };
+      const hit = withCoreDamage(at, k);
+      const step = slots + handAndClicks(at, 'runner', viewer) - handAndClicks(hit, 'runner', viewer) + damageClock(hit) - damageClock(at);
+      return logValue('damage', 'coreStep', state, step, k, grip);
+    } finally {
+      coreSteps.on = false;
+    }
+  });
 }
+/**
+ * `state` with `k` more core damage (a copy, only priced): the hand size moves with it (rule 5.5.3b), as the engine's
+ * maxHandSize reads it and syncs it into the field the AI reads.
+ */
+export const withCoreDamage = (state: GameState, k: number): GameState => ({ ...state, runner: { ...state.runner, coreDamage: state.runner.coreDamage + k, handSizeLimit: state.runner.handSizeLimit - k } });
+/** coreStep's re-entry mark: a step's own board is being priced. */
+const coreSteps = { on: false };
 
 /** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
 const SABOTAGE_SHARE = 0.6;

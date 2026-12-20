@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { HeuristicRunnerAI } from '../src/ai';
+import { withCoreDamage } from '../src/ai/effectValues';
 import { evaluate } from '../src/ai/evaluate';
 import { GameAction, GameState, createInitialGameState, executeAction, maxHandSize } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
@@ -32,9 +33,10 @@ describe('a maximum hand size below 0 is a lost game (rule 1.7.2b, #120)', () =>
   }, 60_000);
 
   it('evaluate reads the board below 0 as the Corp\'s win in both views', () => {
-    const s = structuredClone(boardAt(233));
-    s.pendingPrompts = [];
-    s.runner.coreDamage += 1;
+    const at = structuredClone(boardAt(233));
+    at.pendingPrompts = [];
+    // The hand size the AI reads moves with the core damage (effectValues.ts withCoreDamage)
+    const s = withCoreDamage(at, 1);
     expect(maxHandSize(s, 'runner')).toBe(-1);
     expect(evaluate(s, 'runner')).toBe(-1000);
     expect(evaluate(s, 'corp')).toBe(1000);
