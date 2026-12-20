@@ -6,6 +6,7 @@ import {
   activePrompt,
   advancementRequirement,
   cardDef,
+  executeAction,
   getLegalActions,
   isLegalAction,
   rezCostOf,
@@ -31,7 +32,7 @@ import { countHonest } from './corp/core';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
-import { bareBonusOf, countsIcedRootsOf, rezEffectOf } from './cards';
+import { agendaCountersOf, bareBonusOf, countsIcedRootsOf, rezEffectOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
@@ -181,6 +182,14 @@ export const SIMPLE = {
    * is held back while 2+ clicks remain and offered first on the last click, as the engine step would pick it. Off: v1.
    */
   terminalLast: true,
+  /**
+   * A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: an
+   * installed agenda to take the counters and an agenda in HQ or facedown in Archives to trade. The rules offer that use
+   * beside the steps' picks for the look-ahead to judge, and answer its prompts for the line (agendaCountersAnswer: trash
+   * HQ agendas, reveal agendas, counters onto the installed agenda nearest its requirement). Off: v1 (the generic ability
+   * step, prompts by the chain).
+   */
+  agendaCounters: true,
   /** With rootRez: upgrades too (off: upgrades keep v1, rezzed only in runs). Diagnostic arm for the LEOgards trace. */
   rootRezUpgrades: true,
   /** With rootRez: runRez answers match point (matchPointRez). Diagnostic arm for the LEOgards trace. */
@@ -579,6 +588,9 @@ export class SimpleCorpAI implements Agent {
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
       const score = scoreNowPlan(v);
+      // agendaCounters: the line's answer, unless it gives up points a score-this-turn line takes
+      const line = SIMPLE.agendaCounters ? agendaCountersAnswer(v) : undefined;
+      if (line && isLegalAction(state, line) && (!score || (scoreNowPlan(executeAction(v, line))?.points ?? 0) >= score.points)) return line;
       if (score) return score.first;
       return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
     }
@@ -978,7 +990,10 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const hq = s.corp.hq;
   // terminalLast: a play that ends the action phase waits for the last click
   const terminal = SIMPLE.terminalLast ? ctx.legal.filter(a => isTerminalPlay(s, a)) : [];
-  const stepCtx = terminal.length && s.corp.clicks > 1 ? { ...ctx, legal: ctx.legal.filter(a => !terminal.includes(a)) } : ctx;
+  // agendaCounters: such a card's use is the line's alone (below), never a step's generic ability
+  const lineUses = SIMPLE.agendaCounters ? ctx.legal.filter(a => agendaCountersUse(s, a)) : [];
+  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses];
+  const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
     ctx: stepCtx,
     s,
@@ -1007,9 +1022,52 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
+  // agendaCounters: the line's use, behind the steps' picks for the look-ahead to judge
+  const lineUse = lineUses[0] as Extract<GameAction, { type: 'USE_ABILITY' }> | undefined;
+  const lineFact = lineUse && agendaCountersOf(findInstalled(s, lineUse.cardInstanceId)?.cardCode ?? '');
+  if (k > 1 && ctx.freeOk && lineUse && lineFact && agendaCountersTarget(s) && tradableAgendas(s, lineFact) > 0 && !out.some(b => sameAction(lineUse, b))) out.push(lineUse);
   // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
   if (k > 1) for (const a of extraCandidates(m)) if (!out.some(b => sameAction(a, b))) out.push(a);
   return { actions: out, reflex: false };
+}
+
+/** A legal use of an installed card whose ability trades agendas for advancement counters (CardAI agendaCounters). */
+function agendaCountersUse(s: GameState, a: GameAction): boolean {
+  if (a.type !== 'USE_ABILITY') return false;
+  const card = findInstalled(s, a.cardInstanceId);
+  return !!card && !!agendaCountersOf(card.cardCode);
+}
+
+/** The installed agenda an agendaCounters line advances: the one with the fewest counters left to its requirement (one still short first). */
+function agendaCountersTarget(s: GameState): CardInstance | undefined {
+  const left = (c: CardInstance) => advancementRequirement(s, c) - c.advancementCounters;
+  const installed = Object.values(s.corp.servers).flatMap(v => v.root).filter(isAgenda);
+  return installed.sort((a, b) => Number(left(a) <= 0) - Number(left(b) <= 0) || left(a) - left(b))[0];
+}
+
+/** Agendas the line can reveal: up to `trash` from HQ (facedown in Archives once trashed, engine corpTrashFromHQ) plus those already facedown there, up to `reveal`. */
+function tradableAgendas(s: GameState, fact: NonNullable<ReturnType<typeof agendaCountersOf>>): number {
+  return Math.min(fact.reveal, Math.min(fact.trash, s.corp.hq.filter(isAgenda).length) + s.corp.archives.faceDown.filter(isAgenda).length);
+}
+
+/**
+ * agendaCounters: the line's answer to the card's own prompts, when an installed agenda can take the counters: trash HQ's
+ * agendas, reveal facedown agendas, place each counter on the target agenda. Undefined leaves the prompt to the chain.
+ */
+function agendaCountersAnswer(s: GameState): GameAction | undefined {
+  const p = activePrompt(s);
+  if (!p || p.side !== 'corp' || p.kind !== 'effect_cards') return undefined;
+  const fact = agendaCountersOf(p.source.cardCode);
+  const target = fact && agendaCountersTarget(s);
+  if (!fact || !target) return undefined;
+  const agenda = (id: string) => [...s.corp.hq, ...s.corp.archives.faceDown].some(c => c.instanceId === id && isAgenda(c));
+  const step = p.source.step;
+  const pick =
+    step === fact.steps.trash || step === fact.steps.reveal ? p.candidateIds.filter(agenda).slice(0, p.max)
+    : step === fact.steps.place && p.candidateIds.includes(target.instanceId) ? [target.instanceId]
+    : undefined;
+  if (!pick || pick.length < p.min) return undefined;
+  return { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: pick } };
 }
 
 /** The look-ahead's extra candidates (rezOwn, advanceExtra): at most one of each, keeping the money floor. */
