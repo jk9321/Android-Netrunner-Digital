@@ -4,18 +4,23 @@ import { GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 
 /**
- * The held agenda's hand price into a remote whose root holds an asset (handValues.ts playedWorth): the install trashes the
- * asset (Comprehensive Rules v26.03, 8.5.6a), so the remote's agenda worth reads the board without it. Read on the board
- * with the asset still in the root, its steal odds priced the Runner's breach trashing the asset while the asset's own
- * worth (its draw, pricing this install) was being priced: a value loop (strict in tests). Board: tests/aiGames Agency v
- * Prick Thyself (seed 100 + its index), turn 19, the Runner to act, Mercia B4LL4RD in a remote behind 2 or more ice.
+ * Inside a draw's average a root card reads its listed keep (evaluate.ts averagedCardValue). Mercia B4LL4RD (an upgrade:
+ * install ice from HQ) is worth a draw; the draw prices an agenda installed into Mercia's own server, whose steal odds
+ * price the Runner's breach there, whose trash line (runs.ts trashNetNoPurse) priced Mercia again: a value loop (strict
+ * in tests). Board: tests/aiGames Agency v Prick Thyself (seed 100 + its index), turn 19, the Runner to act, Mercia in a
+ * remote behind 3 ice. With the Runner at 25 credits the Corp's run gate opens on the same board under the pool-share read.
  */
 const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r399/agency-prick-t19.json', import.meta.url), 'utf8'));
 
-describe('an agenda installed over an asset reads the board without the asset (8.5.6a)', () => {
-  it('Agency v Prick Thyself T19: the Runner decides with no value loop through Mercia B4LL4RD', { timeout: 120_000 }, () => {
+describe('a root card inside a draw average reads its listed keep: no value loop through Mercia B4LL4RD', () => {
+  it('Agency v Prick Thyself T19: the Runner decides with no value loop', { timeout: 120_000 }, () => {
     const s = board();
     expect(s.activePlayer).toBe('runner');
+    expect(() => createAgent('runner', 'normal').chooseAction(structuredClone(s))).not.toThrow();
+  });
+  it('the same board with the Runner at 25 credits: no value loop', { timeout: 120_000 }, () => {
+    const s = board();
+    s.runner.credits = 25;
     expect(() => createAgent('runner', 'normal').chooseAction(structuredClone(s))).not.toThrow();
   });
 });
