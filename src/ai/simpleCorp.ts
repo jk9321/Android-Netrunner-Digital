@@ -26,7 +26,7 @@ import { keptActions } from './corp/legal';
 import { onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
-import { runnerMoney } from './nextTurnMoney';
+import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
 import './corpAI';
@@ -139,6 +139,8 @@ export const SIMPLE = {
   lockWalk: false,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
+  /** money: an advance that pays (credits now plus the turn-start payment its counter unlocks) is a money click. */
+  advancePays: true,
 };
 
 const typeOf = (c: CardInstance): string => cardDef(c).type_code;
@@ -295,8 +297,14 @@ function find(ctx: Ctx, pred: (a: GameAction) => boolean): GameAction | undefine
   return ctx.legal.find(pred);
 }
 
+/**
+ * The install of `card` into `server`: facedown, or faceup where the engine offers only that (an "install only faceup"
+ * card, rule 3.2.3a: Sacrifice Zone Expansion).
+ */
 function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): GameAction | undefined {
-  return find(ctx, a => a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.faceUp && !a.trashFirst?.length && (server === 'new' ? a.asNewRemote === true : a.targetServerId === server.id));
+  const into = (a: GameAction): a is Extract<GameAction, { type: 'INSTALL_CARD' }> =>
+    a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.trashFirst?.length && (server === 'new' ? a.asNewRemote === true : a.targetServerId === server.id);
+  return find(ctx, a => into(a) && !a.faceUp) ?? find(ctx, a => into(a) && !!a.faceUp);
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
@@ -881,18 +889,25 @@ function cost(s: GameState, id: string): number {
   return c ? (cardDef(c).cost ?? 0) : 0;
 }
 
-/** The best money click: an econ operation or ability that nets the most, an econ asset to install, else a credit. */
+/**
+ * The best money click: an econ operation or ability that nets the most, an advance that pays (advancePays), an econ
+ * asset to install, else a credit.
+ */
 function moneyAction(ctx: Ctx): GameAction | undefined {
   const s = ctx.view;
   let best: { a: GameAction; net: number } | undefined;
   for (const a of ctx.legal) {
-    if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY') continue;
+    const advance = a.type === 'ADVANCE_CARD' && SIMPLE.advancePays;
+    if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const r = netCredits(s, a);
     if (!r) continue;
     // A click spent on it is worth one credit
     const clicks = s.corp.clicks - r.after.corp.clicks;
-    const net = r.net - Math.max(0, clicks - 1);
+    // An advance (rule 5.2.6: a click and a credit) also pays what its counter adds to the next turn-start payments
+    // (knownIncome 'most': the payments the Corp may take, 9.2.8e), as an advanceable asset's hosted counter does
+    const unlocked = advance ? knownIncome(r.after, 'most') - knownIncome(s, 'most') : 0;
+    const net = r.net + unlocked - Math.max(0, clicks - 1);
     if (net >= 2 && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
