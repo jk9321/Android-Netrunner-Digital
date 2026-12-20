@@ -5,8 +5,9 @@
  * real click breaks, bypass, tanks, its installed income (runnerBudget) and the Corp's money that turn. Public
  * information only: the installed rig, never the grip (rules 1.13).
  *
- * serverBreakIn / iceNeedNow are the window-count bar metric only (iceCreditNeed summed, 4 clicks per ice, credits + 3),
- * kept so bar numbers compare with the 12-16 count; plans decide with remoteLocked / iceFitsRig.
+ * serverBreakIn / iceNeedNow are the window-count bar metric (iceCreditNeed summed, 4 clicks per ice, credits + 3), kept
+ * so bar numbers compare with the 12-16 count; iceNeedNow also ranks ice for the Simple Corp's install pick (the dearest
+ * tax). Plans decide lock and fit with remoteLocked / iceFitsRig, and the lock's money with lockRezCost.
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
@@ -49,6 +50,16 @@ export function remoteLocked(s: GameState, serverId: string, cost = 0): boolean 
     return runnerTurnHold(s, serverId, cost).holds;
   } catch {
     return false;
+  }
+}
+
+/** The cheapest rez set that holds the server over the Runner's next turn (the hold walk's rezCost); Infinity when none holds. */
+export function lockRezCost(s: GameState, serverId: string): number {
+  if (!s.corp.servers[serverId]?.ice.length) return Infinity;
+  try {
+    return runnerTurnHold(s, serverId).rezCost;
+  } catch {
+    return Infinity;
   }
 }
 

@@ -14,7 +14,8 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { HeuristicCorpAI, createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, breakIn, lockCost, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
 
@@ -131,7 +132,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       if (s.turnNumber >= 3 && hqAg) {
         hqAgendaTurns++;
         const open = Object.values(s.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && v.root.every(c => typ(c) === 'upgrade'));
-        if (open.some(v => { const b = breakIn(s, v); return b === BLOCK || b > s.runner.credits + 3; })) {
+        if (open.some(v => { const b = serverBreakIn(s, v.id); return b === BLOCK || b > s.runner.credits + 3; })) {
           windows++;
           openWindowTurn = s.turnNumber;
         }
@@ -153,7 +154,7 @@ for (const [seed, corpName, runnerName] of jobs) {
           if (sv) {
             installIce.push(sv.ice.length);
             // The Runner's break-in to the agenda's remote (ice read as rezzed) less its credits: <= 0 = open; 99 = a wall
-            const b = sv.ice.length ? breakIn(a, sv) : 0;
+            const b = sv.ice.length ? serverBreakIn(a, sv.id) : 0;
             installGap.push(b === BLOCK ? 99 : Math.round(b - a.runner.credits));
           }
           acted = true;
@@ -285,7 +286,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
       const to = (act as { targetServerId?: string; asNewRemote?: boolean }).asNewRemote ? 'new' : ((act as { targetServerId?: string }).targetServerId ?? '');
       const sr = s.corp.hq.some(x => typ(x) === 'agenda') ? scoringRemote(s) : undefined;
-      const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${breakIn(s, sr)} lockCost ${lockCost(s, sr)}]` : '';
+      const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${serverBreakIn(s, sr.id)} lockRezCost ${lockRezCost(s, sr.id)}]` : '';
       console.error(`     T${s.turnNumber} ${act.type} ${c ? cardDef(c).title : ''} ${to} (cr ${s.corp.credits}, clicks ${s.corp.clicks})${lk}`);
     }
     if (TRACE && a.runner.scoreArea.length > s.runner.scoreArea.length) {
