@@ -427,7 +427,11 @@ export class SimpleCorpAI implements Agent {
   }
 
   private decide(state: GameState, view: GameState): GameAction {
-    if (activePrompt(state)) {
+    const prompt = activePrompt(state);
+    // A Runner's prompt inside the Corp's turn (Public Trail's pay-or-tag, met in a look-ahead playout, where the planner
+    // asks this agent): answered as the Runner would on the Corp's view (prompts.ts answerPrompt; rule 1.13: no grip read)
+    if (prompt && prompt.side === 'runner') return answerPrompt(view, 'runner');
+    if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
       const score = scoreNowPlan(v);
       if (score) return score.first;
