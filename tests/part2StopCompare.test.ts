@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai'; // corpAI.ts fills the Corp ports decideRez's simulations read
+import { HeuristicCorpAI } from '../src/ai'; // corpPortOwners.ts fills the Corp ports decideRez's simulations read
 import { rezCandidates } from '../src/ai/playout';
 import { letInValue, stopReadings } from '../src/ai/corp/rez';
 import { runLine } from '../src/ai/runner/runLine';

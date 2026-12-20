@@ -6,6 +6,7 @@ import { GameRunner } from './playout';
 import { SimpleCorpAI } from './simpleCorp';
 import { plan } from './pricing';
 import { setOraclePlayout } from './oracle';
+import './corpPortOwners'; // the one corpPorts registration
 import { setReplyAgents } from './runnerReply';
 
 /** The Corp createAgent gives (plan.simpleCorp: the clean-sheet Corp, else the old one), `lookAhead` off in its playouts. */

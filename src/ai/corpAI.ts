@@ -1,19 +1,14 @@
 import { CardInstance, GameAction, GameState, getLegalActions, isLegalAction } from '../core';
-import { Agent, FreeActionGuard, ScoredAction } from './agent';
+import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
-import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, countHonest, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
-import { decideRez, letInValue } from './corp/rez';
-import { holdingRezIds, rezMoney } from './corp/rezMoney';
-import { runStands } from './corp/hold';
-import { runLoss } from './corp/pools';
-import { registerCorpPorts } from './corpPorts';
-import { thinnestCentrals } from './corp/placement';
-import { rezCostAnswer, rezSetCost } from './rezPayment';
+import { decideRez } from './corp/rez';
+import './corpPortOwners';
 import { plan } from './pricing';
-import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgeLive, purgePass } from './corp/candidates';
+import { CorpMemory, corpDecide, playoutLine } from './corp/core';
+import { asRanked, corpCandidates, plannerIntake, purgeLive, purgePass } from './corp/candidates';
 import { keptActions } from './corp/legal';
 
 /**
@@ -21,10 +16,6 @@ import { keptActions } from './corp/legal';
  * planner as its look-ahead. It holds no rule and no number. Its look-ahead's reply samples play the agents index.ts registers (setReplyAgents).
  */
 
-export interface HeuristicOptions {
-  /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
-  planner?: boolean;
-}
 
 export class HeuristicCorpAI implements Agent {
   readonly side = 'corp' as const;
@@ -94,21 +85,3 @@ export class HeuristicCorpAI implements Agent {
   }
 }
 
-// The Corp owners the valuation layer and prompts.ts read: one registration, as the Corp agent loads
-registerCorpPorts({
-  keep: state => rezMoney(state).keep,
-  holdingRezIds,
-  // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
-  runStands,
-  runLoss,
-  // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
-  letIn: state => letInValue(state),
-  // The price of an ice in R&D (handValues.ts placedIce): where the order offers its install
-  iceServers: offeredIceServers,
-  // The tie between an ice install prompt's servers in prompts.ts: HQ and R&D in the ice fallback's order
-  centralOrder: (state, card) => thinnestCentrals(state, card),
-  // The way an ice's rez cost is paid (a forfeit or credits): the counts' price, for the rez-cost prompt in prompts.ts
-  rezCostAnswer: state => rezCostAnswer(state),
-  // What a rez takes from the pool and pays back (a forfeit, hosted credits), for the rez budget in iceValues.ts
-  rezPaid: (state, ice, credits) => rezSetCost(state, [ice], credits),
-});

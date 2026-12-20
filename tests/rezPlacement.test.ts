@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, getLegalActions } from '../src/core';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports as it loads
 import { type Plan, asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';

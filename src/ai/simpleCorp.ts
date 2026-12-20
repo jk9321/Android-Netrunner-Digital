@@ -18,21 +18,21 @@ import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
-import { PlanMemory, corpDecisionView, planTurn, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { archivesWantsIce, onRezOnly, stopReadings } from './corp/rez';
-import { countHonest } from './corp/core';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
 import { bareBonusOf, countsIcedRootsOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
-// The Corp ports prompts.ts reads (rez money, run stands) are registered when the heuristic Corp loads
+// The Corp ports prompts.ts reads (rez money, run stands): their one registration
+import './corpPortOwners';
 
 /**
  * Clean-sheet Corp (Jeff 12-19, Gemini's proposal): one readable gameplan, no valuation layer of its own.
@@ -522,7 +522,7 @@ export class SimpleCorpAI implements Agent {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.played(state, action);
-      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (corp/core.ts)
+      // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
       return this.played(state, isLegalAction(state, again) ? again : fallback(state));
