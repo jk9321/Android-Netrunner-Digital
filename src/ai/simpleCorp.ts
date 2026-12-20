@@ -85,8 +85,6 @@ export const SIMPLE = {
   purgeAt: 3,
   /** Runner turns a hit on HQ / R&D is remembered for. */
   hitTurns: 2,
-  /** react: HQ's second ice only once the remote is built (Jeff 12-19: scoring them out is the real fix). */
-  reactAfterRemote: true,
   /** react: R&D's second ice only while this share of R&D is agendas. */
   rdDenseShare: 0.15,
   /**
@@ -104,8 +102,6 @@ export const SIMPLE = {
   depth2Steps: 200,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
-  /** money: an advance that pays (credits now plus the turn-start payment its counter unlocks) is a money click. */
-  advancePays: true,
   /**
    * Assets go behind ice (lesson A1, Jeff 2.5 a game): into an iced remote with an empty root (the lightest), not the
    * scoring remote while agendas wait in HQ; a new remote only when there is none.
@@ -123,18 +119,6 @@ export const SIMPLE = {
   twoTurn: false,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
-  /**
-   * Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): at the turn's start the cards
-   * due then (turn-start payers, La Costa Grid, Clearinghouse; other upgrades wait for a run, waitsForRun), in the
-   * action phase the ones due now (click-only assets right before their use, click money with a click left); and the
-   * match-point answer at a run's rez window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
-   */
-  rootRez: true,
-  /**
-   * runRez: ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no
-   * subroutine of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is. Off: v1.
-   */
-  bypassRez: true,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
   advanceExtra: false,
   /**
@@ -546,7 +530,7 @@ function fallback(state: GameState): GameAction {
 }
 
 /**
- * With rootRez: an upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
+ * An upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
  * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
  * pays their cost before they do anything.
  */
@@ -563,7 +547,9 @@ function turnStart(ctx: Ctx): GameAction {
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(card) : !isAsset(card) || isTrap(card.cardCode)) continue;
+      // Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): turn-start payers, La Costa
+      // Grid, Clearinghouse; other upgrades wait for a run (waitsForRun)
+      if (!rezAllowed(s, card, keep) || waitsForRun(card)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -670,7 +656,7 @@ const STEPS: Record<string, Step> = {
   react: m => {
     if (!m.iceInHq.length) return undefined;
     const remoteBuilt = !!m.remote && m.remote.ice.length >= SIMPLE.remoteIce;
-    if (m.agendasInHq.length && m.hqServer.ice.length < 2 && (m.agendasInHq.length >= 2 || m.ctx.hits.hq > 0) && (remoteBuilt || !SIMPLE.reactAfterRemote)) {
+    if (m.agendasInHq.length && m.hqServer.ice.length < 2 && (m.agendasInHq.length >= 2 || m.ctx.hits.hq > 0) && remoteBuilt) {
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq);
       if (pick && canRez(m, m.hqServer, pick.card)) return pick.action;
     }
@@ -724,7 +710,6 @@ const STEPS: Record<string, Step> = {
   // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
   // use, click money with a click left, an upgrade worth it), keeping the floor; a rez costs no click
   rootRez: m => {
-    if (!SIMPLE.rootRez) return undefined;
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
@@ -923,14 +908,14 @@ function cost(s: GameState, id: string): number {
 }
 
 /**
- * The best money click: an econ operation or ability that nets the most, an advance that pays (advancePays), an econ
+ * The best money click: an econ operation or ability that nets the most, an advance that pays, an econ
  * asset to install, else a credit.
  */
 function moneyAction(ctx: Ctx): GameAction | undefined {
   const s = ctx.view;
   let best: { a: GameAction; net: number } | undefined;
   for (const a of ctx.legal) {
-    const advance = a.type === 'ADVANCE_CARD' && SIMPLE.advancePays;
+    const advance = a.type === 'ADVANCE_CARD';
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const r = netCredits(s, a);
@@ -1012,10 +997,12 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
       // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
-      const atMatch = SIMPLE.rootRez ? matchPointRez(state, card) : null;
+      const atMatch = matchPointRez(state, card);
       if (atMatch === 'rez') return rez;
       if (atMatch === 'pass') continue;
-      if (SIMPLE.bypassRez && run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
+      // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
+      // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
+      if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
       const need = runIceNeed(state, card);
       const budget = runBudget(state, serverId);
       const stops = need === BLOCK || need > budget;
@@ -1052,7 +1039,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
   return null;
 }
 
-/** bypassRez: the run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
+/** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
 function bypassedOnRez(state: GameState, server: ServerState, position: number, ice: CardInstance): boolean {
   const up = asRezzed(state, ice);
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
