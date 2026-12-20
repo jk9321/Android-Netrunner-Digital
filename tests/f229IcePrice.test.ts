@@ -48,13 +48,15 @@ describe('an ice in R&D is priced with the money that installs and rezzes it; an
   // HQ 0.218 -> 0.205): the sampled Runner of each R&D-ice line then no longer makes its Jailbreak run on HQ (Flyswatter's
   // line: 4 of 4 samples ran HQ at weight 0, none at 0.4; 19.85 -> 10.93), while Hansei Review's line, whose Runner
   // runs HQ either way, stays at 11.52. Since the corp gameplan order (step 0 ruling, V1) ice on a bare central is the
-  // order's first section, so the playouts ice R&D before Hansei Review and the pick is ice on R&D again (Doomscroll)
-  it('2041 T1 (9 credits, 2 clicks, centrals bare): HQ ice stay at the floor and the Normal Corp ices bare R&D', () => {
+  // order's first section, so the playouts ice R&D before Hansei Review and the pick is ice on R&D again (Doomscroll).
+  // A trashed breaker at the coverage the rig loses with it (runs.ts trashedCardCost): the near tie turns back to Hansei
+  // Review (its first sample 11.08 -> 11.32, Doomscroll on R&D 11.11 -> 11.23; recorded as found)
+  it('2041 T1 (9 credits, 2 clicks, centrals bare): HQ ice stay at the floor; Hansei Review and ice on R&D near tied', () => {
     const s = board('2041-T1');
     for (const c of s.corp.hq.filter(c => cardDef(c).type_code === 'ice')) expect(held(s, c)).toBe(floor(s));
     const a = new HeuristicCorpAI({}).chooseAction(s);
-    expect(a).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'rd' });
-    expect(cardDef(s.corp.hq.find(c => 'cardInstanceId' in a && c.instanceId === a.cardInstanceId)!).type_code).toBe('ice');
+    expect(a).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
+    expect(cardDef(s.corp.hq.find(c => 'cardInstanceId' in a && c.instanceId === a.cardInstanceId)!).title).toBe('Hansei Review');
   }, 120_000);
 
   it('3005 T13 (21 credits): the Normal Corp still advances and scores Send a Message this turn', () => {
