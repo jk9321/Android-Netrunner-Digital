@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, findCardAnywhere } from '../src/core';
-import { HeuristicRunnerAI, createAgent } from '../src/ai';
+import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { inDecision } from './helpers/pricing';
 
@@ -42,7 +42,7 @@ describe('a big Fermenter bank is cashed when the Runner is short (plan.fermente
   });
 
   it('the Normal Runner cashes a Fermenter this turn and never clicks for credits while one holds counters', () => {
-    const run = new GameRunner(position(), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const run = new GameRunner(position(), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const turn = run.state.turnNumber;
     let cashed = false;
     for (let i = 0; i < 400 && run.state.turnNumber === turn && run.state.activePlayer === 'runner' && !run.state.winner; i++) {

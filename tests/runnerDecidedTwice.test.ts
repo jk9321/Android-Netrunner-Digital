@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
@@ -44,7 +44,7 @@ function boardAt(n: number, turn: number): { state: GameState; runner: Agent } {
 
 /** Plays forward from the board until the turn `last` ends, calling `see` with each Runner action and the state before it. */
 function play(state: GameState, runner: Agent, last: number, see: (a: GameAction, before: GameState, after: GameState) => void): GameState {
-  const g = new GameRunner(state, { runner, corp: createAgent('corp', 'normal') });
+  const g = new GameRunner(state, { runner, corp: new HeuristicCorpAI() });
   for (let k = 0; k < 4000 && g.state.turnNumber <= last && !g.state.winner; k++) {
     const before = g.state;
     g.step();

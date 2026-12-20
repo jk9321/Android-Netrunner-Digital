@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 /**
  * ai-prompt-time (AI Coordinator 2026-11-15 14:50Z): a card prompt with two or more cards allowed beyond the minimum
@@ -18,7 +18,7 @@ describe('card prompts with two more cards allowed than required', () => {
     const s = fixture();
     const p = s.pendingPrompts[0] as unknown as { kind: string; source: { cardCode: string }; candidateIds: string[]; min: number; max: number };
     expect([p.kind, p.source.cardCode, p.candidateIds.length, p.min, p.max]).toEqual(['effect_cards', '30053', 12, 0, 2]);
-    const a = createAgent('corp', 'normal').chooseAction(s) as { type: string; choice?: { kind: string; cardInstanceIds: string[] } };
+    const a = new HeuristicCorpAI().chooseAction(s) as { type: string; choice?: { kind: string; cardInstanceIds: string[] } };
     expect(a.type).toBe('RESOLVE_PROMPT');
     expect(a.choice?.kind).toBe('effect_cards');
     expect(a.choice!.cardInstanceIds.length).toBeLessThanOrEqual(2);

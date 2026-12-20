@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameAction, GameState } from '../src/core';
 import { getCardDefinition } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { type PlannerAI, endBoardKey, replyRounds } from '../src/ai/turnPlanner';
 import type { ReplyBudget } from '../src/ai/runnerReply';
@@ -117,7 +117,7 @@ function decide(s: GameState) {
     d.onCandidates = (side, values, actions) => {
       if (side === 'corp' && !seen.actions.length) seen = { values: [...values], actions: [...actions] };
     };
-    const pick = createAgent('corp', 'normal').chooseAction(structuredClone(s));
+    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
     return { pick, ...seen };
   });
 }

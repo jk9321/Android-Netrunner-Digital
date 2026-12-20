@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
+import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
 import { breakerScript, iceSubtypes } from '../src/core/engine/ice';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision, clearHandCaches } from '../src/ai/handValues';
@@ -123,15 +123,31 @@ describe("the deciding Corp's order reads no hidden card (rule 10.2.2a)", () => 
     }
   }
 
-  for (const [variant] of variants(drawPlays())) {
-    it(`makes the same pick through chooseAction, the planner's own: ${variant} (draw plays, deal 1001 T10)`, () => {
-      const pick = (v: GameState) => {
-        reset();
-        return key(honest(() => new HeuristicCorpAI({ planner: true }).chooseAction(structuredClone(v))));
-      };
-      const s = drawPlays();
-      expect(pick(variants(s).find(([n]) => n === variant)![1])).toBe(pick(s));
-    }, 600_000);
+  // Every Corp agent (Corp review R1b): createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on) and the old Corp;
+  // the order and key pins above read the old Corp's rankMainActions and stay its own
+  const AGENTS: [string, () => Agent][] = [
+    ['createAgent', () => createAgent('corp')],
+    ['HeuristicCorpAI', () => new HeuristicCorpAI({ planner: true })],
+  ];
+  const pick = (v: GameState, make: () => Agent) => {
+    reset();
+    return key(honest(() => make().chooseAction(structuredClone(v))));
+  };
+  for (const [who, make] of AGENTS) {
+    for (const [variant] of variants(drawPlays())) {
+      it(`${who} makes the same pick through chooseAction: ${variant} (draw plays, deal 1001 T10)`, () => {
+        const s = drawPlays();
+        expect(pick(variants(s).find(([n]) => n === variant)![1], make)).toBe(pick(s, make));
+      }, 600_000);
+    }
+  }
+  for (const [name, make] of FIXTURES) {
+    for (const [variant] of variants(make())) {
+      it(`createAgent makes the same pick through chooseAction: ${variant} (${name})`, () => {
+        const s = make();
+        expect(pick(variants(s).find(([n]) => n === variant)![1], AGENTS[0][1])).toBe(pick(s, AGENTS[0][1]));
+      }, 600_000);
+    }
   }
 
   it('the variants change the order or its keys built on the real state (the pins test something)', () => {

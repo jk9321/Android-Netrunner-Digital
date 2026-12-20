@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { GameRunner, createAgent } from '../src/ai';
+import { GameRunner, HeuristicCorpAI, createAgent } from '../src/ai';
 import { subroutineBlocks } from '../src/ai/runs';
 import { iceSubroutines } from '../src/core/engine/ice';
 import { holdAt, made, mismatches, questions } from './helpers/holdHq';
@@ -70,7 +70,7 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     // The Corp's own answer, then each answer forced: every one stops the run
     const forced = (id: string) => executeAction(structuredClone(s), { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_choice', optionId: id } } as GameAction);
     for (const start of [s, forced('yes'), forced('no')]) {
-      const g = new GameRunner(structuredClone(start), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+      const g = new GameRunner(structuredClone(start), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
       for (let i = 0; i < 200 && g.state.activeRun && !g.state.winner; i++) if (!g.step()) break;
       expect(g.state.activeRun).toBeNull();
       expect(g.state.runner.score).toBe(s.runner.score);
@@ -92,7 +92,7 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     expect(holdAt(s).holds).toBe(false);
     const p = replayTo(195);
     p.corp.rd = p.corp.rd.slice(0, 1);
-    expect(createAgent('corp', 'normal').chooseAction(p)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
+    expect(new HeuristicCorpAI().chooseAction(p)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
   });
 
   it('the Corp hold: no draw from an empty R&D (1.7.2c), so Piranhas does not hold at HQ 4, grip 5', { timeout: T }, () => {

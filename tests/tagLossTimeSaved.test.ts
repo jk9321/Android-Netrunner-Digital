@@ -39,7 +39,7 @@ vi.mock('../src/ai/corp/hold', async importOriginal => {
 // original module and the probe counted 0 (tagLoss ran 13,435 times, as on commit 1). evaluate.ts is loaded first, so its
 // import of runs.ts is the mock
 await import('../src/ai/evaluate');
-const { createAgent } = await import('../src/ai');
+const { HeuristicCorpAI } = await import('../src/ai');
 const { pricing } = await import('../src/ai/pricing');
 const { clearHandCaches } = await import('../src/ai/handValues');
 inClock = () => pricing().pricingTagLoss;
@@ -50,7 +50,7 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
   it('prices, rig values, rez budgets and hold counts inside the clock stay at their measured level', () => {
     clearHandCaches();
     Object.assign(probe, { prices: 0, rig: 0, rigIn: 0, rez: 0, hold: 0 });
-    const action = createAgent('corp', 'normal').chooseAction(saved());
+    const action = new HeuristicCorpAI().chooseAction(saved());
     // Brief O1a (tracker R-14b): DRAW_CARD before it; under this decision the Corp's reply priced the rezzed Malapert Data
     // Vault in remote-1 at serverWorth's 0.5 floor 54 times (the formula below 0.5), so with the floor gone the pick moves
     // F117 departures (the Mercia ruling, 54adee7): the line after the draw plays Sprint (inst-26), whose two cards

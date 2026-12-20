@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -65,7 +65,7 @@ interface Played {
 /** Plays the Runner's turn with the Normal Runner and Corp, noting the Runner's answers at Funhouse's prompts. */
 function playTurn(state: GameState, server: string): Played {
   const runner = createAgent('runner', 'normal') as Observer;
-  const g = new GameRunner(structuredClone(state), { runner, corp: createAgent('corp', 'normal') });
+  const g = new GameRunner(structuredClone(state), { runner, corp: new HeuristicCorpAI() });
   const turn = state.turnNumber;
   const answers: string[] = [];
   let runs = g.state.runsThisTurn;

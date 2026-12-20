@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, actingSide, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 
 
 
@@ -17,7 +17,7 @@ import { createAgent } from '../src/ai';
  */
 function playTurn(): GameState {
   let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-17-turn3.json', import.meta.url), 'utf8'));
-  const corp = createAgent('corp', 'normal');
+  const corp = new HeuristicCorpAI();
   const runner = createAgent('runner', 'normal');
   const turn = s.turnNumber;
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && s.turnNumber === turn; i++) s = executeAction(s, (actingSide(s) === 'runner' ? runner : corp).chooseAction(s));

@@ -9,7 +9,7 @@
  * 7.1.5 (a trash is optional), 9.3.2b ("the first time each turn" counts in play or not).
  */
 import { describe, expect, it } from 'vitest';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameAction, GameState, actingSide, activePrompt, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { TOLL_OPTIONS, accessSteal, accessTrash, serverValue, stealHit, type BreachPurse } from '../src/ai/runs';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
@@ -43,7 +43,7 @@ const phat = (s: GameState, counters: number, server = 'remote2') => {
 };
 /** The rest of the Runner's turn played by both normal agents. */
 function playTurn(s0: GameState, first?: GameAction): GameState {
-  const corp = createAgent('corp');
+  const corp = new HeuristicCorpAI();
   const runner = createAgent('runner');
   let s = first ? executeAction(s0, first) : s0;
   for (let i = 0; i < 80 && !s.winner && s.turnNumber === s0.turnNumber && s.activePlayer === 'runner'; i++) {

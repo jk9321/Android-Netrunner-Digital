@@ -6,7 +6,7 @@ import { continuing } from './helpers/forcedRun';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, rezCostOf } from '../src/core';
-import { HeuristicRunnerAI, createAgent } from '../src/ai';
+import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
 import { BLOCK, bestBreakPlan, breachAccesses, icePrice, isTrap, runRestWorth, serverValue, subroutineCost, tagCost, tankDamage, trapHit, unrezzedDamageRisk } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
 import { runLine } from '../src/ai/runner/runLine';
@@ -378,7 +378,7 @@ function forcedAccess(state: GameState, serverId: string): boolean | null {
   // R-C1 W2: the run is forced to the access (the walk may jack out of a run it prices at nothing); the pin is the access
   // answer, asked of the Normal agent
   const forced = continuing(createAgent('runner', 'normal'));
-  const g = new GameRunner(start, { runner: forced, corp: createAgent('corp', 'normal') });
+  const g = new GameRunner(start, { runner: forced, corp: new HeuristicCorpAI() });
   for (let i = 0; i < 200 && g.state.activeRun && activePrompt(g.state)?.kind !== 'access_trash'; i++) g.step();
   const p = activePrompt(g.state);
   if (p?.kind !== 'access_trash') return null;

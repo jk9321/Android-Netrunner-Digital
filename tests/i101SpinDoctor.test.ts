@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { stopReadings } from '../src/ai/corp/rez';
 import { inDecision } from '../src/ai/handValues';
@@ -64,7 +64,7 @@ describe('issue #101: Spin Doctor fired before an Archives breach', () => {
     expect([s.activeRun?.server, s.activeRun?.phase, s.priority?.holder]).toEqual(['archives', 'approach_server', 'corp']);
     expect(s.corp.archives.faceDown.map(c => c.instanceId)).toContain(HUB);
     expect(spinReading(s)?.fires).toBe(true);
-    const gr = new GameRunner(structuredClone(s), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const gr = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     gr.step();
     expect(gr.last).toMatchObject({ type: 'USE_ABILITY', player: 'corp' });
     expect(findCardAnywhere(s, (gr.last as { cardInstanceId: string }).cardInstanceId)?.cardCode).toBe(SPIN_DOCTOR);

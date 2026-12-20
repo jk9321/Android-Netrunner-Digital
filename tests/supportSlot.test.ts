@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, getLegalActions, type GameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asRanked, corpCandidates, plannerIntake, supportPlay } from '../src/ai/corp/candidates';
 import { scoreNowLine } from '../src/ai/winNow';
@@ -19,7 +19,7 @@ import { clicksGivenOf } from '../src/ai/cards';
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
 
 function firstCorpMain(): GameState {
-  const gr = new GameRunner(createInitialGameState(deckGameSetup(101, deck('std-butts-in-seats'), deck('std-khusyum'))), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  const gr = new GameRunner(createInitialGameState(deckGameSetup(101, deck('std-butts-in-seats'), deck('std-khusyum'))), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
   for (let n = 0; n < 50; n++) {
     const s = gr.state;
     if (s.activePlayer === 'corp' && !activePrompt(s) && !s.activeRun && s.turnStep?.kind !== 'corp_turn_start' && s.corp.clicks === 3) return s;
@@ -82,7 +82,7 @@ describe('support slot', () => {
     b.corp.clicks = 3;
     b.corp.credits = 10;
     Object.values(b.corp.servers).flatMap(v => v.root).find(c => c.instanceId === mel.instanceId)!.advancementCounters = 1;
-    const g = new GameRunner(b, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(b, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const played: string[] = [];
     for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) {
       const before = g.state;
@@ -118,7 +118,7 @@ describe('support slot', () => {
     b.corp.hq = b.corp.hq.filter(c => cardDef(c).type_code !== 'operation' && cardDef(c).type_code !== 'agenda');
     Object.values(b.corp.servers).flatMap(v => v.root).find(c => c.instanceId === ww.instanceId)!.isRezzed = true;
     expect(scoreNowLine(b)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: office.instanceId });
-    const g = new GameRunner(b, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(b, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) g.step();
     expect(g.state.corp.scoreArea.some(c => c.instanceId === office.instanceId)).toBe(true);
   }, 120_000);
@@ -139,7 +139,7 @@ describe('Neurospike after a score (tracker F260, valuation: known-failing)', ()
     Object.values(b.corp.servers).flatMap(v => v.root).find(c => c.instanceId === mel.instanceId)!.advancementCounters = 4;
     const neuro = createCardInstance(b, '30049');
     b.corp.hq.push(neuro);
-    const g = new GameRunner(b, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(b, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     const played: string[] = [];
     for (let n = 0; n < 40 && g.state.activePlayer === 'corp'; n++) {
       g.step();
@@ -154,7 +154,7 @@ describe('Neurospike after a score (tracker F260, valuation: known-failing)', ()
 describe('forward boards (build 1: the support play won when played forward to a finish, 3 seeds each)', () => {
   const board = (n: number): GameState => JSON.parse(readFileSync(new URL(`./fixtures/support-forward-${n}.json`, import.meta.url), 'utf8'));
   const pick = (s: GameState) => {
-    const a = createAgent('corp', 'normal').chooseAction(s) as { type: string; cardInstanceId?: string };
+    const a = new HeuristicCorpAI().chooseAction(s) as { type: string; cardInstanceId?: string };
     const card = a.cardInstanceId ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => v.root)].find(c => c.instanceId === a.cardInstanceId) : undefined;
     return `${a.type} ${card ? cardDef(card).title : ''}`.trim();
   };

@@ -19,7 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import type { Agent } from '../src/ai/agent';
 import { runStands, serverHold } from '../src/ai/corp/hold';
@@ -352,7 +352,7 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
   /** The Runner's credits once the toll is paid, played in the engine: the Corp rezzes the ice, the Runner AI passes it. */
   const afterToll = (s0: GameState): number => {
     const ice = s0.corp.servers.hq.ice[1].instanceId;
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const rezzing = new Proxy(corp, {
       get(t, p) {
         if (p === 'chooseRez') return (_s: GameState, cards: CardInstance[]) => (cards.some(c => c.instanceId === ice) ? { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice } : null);
@@ -393,7 +393,7 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
   // prices Whitespace at 0 (the loss and the floor are no break cost), so the rez is modelRez's and spendsKept is never
   // asked for it. Fixing spendsKept's number alone will not turn this pin.
   const remoteRunAfter = (s: GameState) => {
-    const g = new GameRunner(s, { corp: createAgent('corp', 'normal'), runner: scripted(st => (st.runner.clicks > 0 && st.corp.servers['remote-1'] ? ({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' } as GameAction) : null)) });
+    const g = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: scripted(st => (st.runner.clicks > 0 && st.corp.servers['remote-1'] ? ({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' } as GameAction) : null)) });
     for (let i = 0; i < 600 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
     return g.state;
   };
@@ -441,7 +441,7 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
     return s;
   };
   const stopper = (s: GameState) => {
-    const a = createAgent('corp', 'normal').chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')) as (GameAction & { cardInstanceId?: string }) | null;
+    const a = new HeuristicCorpAI().chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')) as (GameAction & { cardInstanceId?: string }) | null;
     return a?.type === 'USE_ABILITY' ? findCardAnywhere(s, a.cardInstanceId!)?.cardCode ?? null : a?.type ?? null;
   };
   const REPORT_HQ = [C.OFFWORLD, C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];

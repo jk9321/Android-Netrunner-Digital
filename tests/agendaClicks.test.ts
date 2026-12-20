@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 
 
 
@@ -19,7 +19,7 @@ function position(): GameState {
 }
 
 function playTurn(s: GameState): GameState {
-  const corp = createAgent('corp', 'normal');
+  const corp = new HeuristicCorpAI();
   const runner = createAgent('runner', 'normal');
   const turn = s.turnNumber;
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && s.turnNumber === turn; i++) {
