@@ -148,12 +148,6 @@ const CARD_COMPARISONS: Record<string, string> = {
     'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
   'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
-  "runnerAI.ts: if (cardCode === WINDOW_OF_OPPORTUNITY && prompt?.side === 'runner' && !state.activeRun) {":
-    'Window of Opportunity (class P): its install simulated, then its run priced on the result; R-B: one door for a card that installs and runs',
-  "runnerAI.ts: const options = { ...runEventOptions(WINDOW_OF_OPPORTUNITY, ready), memory: this.memory };":
-    'Window of Opportunity (class P): the same procedure reads its run entry by its code; R-B',
-  'runnerAI.ts: const full = state.runner.rig.programs.find(p => p.cardCode === READ_WRITE_SHARE && (p.hostedCards?.length ?? 0) >= 4);':
-    "Read-Write Share (class P): the full-share rule, R-B decision 1's counted-question slot",
   'runner/walkTranslate.ts: return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));':
     "runSource (R-D 3b B1): a prompt's card is the run's own event, a card identity read from the run, not a card's fact",
 };
@@ -242,8 +236,8 @@ describe('AI code health (audit guards)', () => {
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
-    expect(constants.length).toBeGreaterThan(0);
-    const usesConstant = new RegExp(`\\b(${constants.join('|')})\\b`);
+    // None are left (the last two are card-entry facts now); one that comes back is caught by name below
+    const usesConstant = constants.length ? new RegExp(`\\b(${constants.join('|')})\\b`) : /(?!)/;
     const found = files.flatMap(f =>
       source(f)
         .split('\n')
@@ -669,7 +663,7 @@ describe('AI code health (audit guards)', () => {
   it('holds no numeric literal other than 0 and 1 in scoreMain, rankMainActions and offTurnRank but the listed ones', async () => {
     const ts = (await import('typescript')).default;
     const LISTED: Record<string, string> = {
-      'scoreMain: for (let i = 0; i < 3; i++) {': 'the prompt-follow depth (twice: Window of Opportunity, our own prompts): a loop bound, not a score',
+      'scoreMain: for (let i = 0; i < 3; i++) {': 'the prompt-follow depth (twice: a run event asking its own questions first, CardAI runAfterOwnPrompts; our own prompts): a loop bound, not a score',
     };
     const text = aiText('runnerAI.ts');
     const src = ts.createSourceFile('runnerAI.ts', text, ts.ScriptTarget.Latest, true);
