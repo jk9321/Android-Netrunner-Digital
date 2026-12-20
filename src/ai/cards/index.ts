@@ -4,6 +4,7 @@ import type { CardProfile } from '../cardProfiles';
 import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
 import { CardSynergy, setSynergy } from '../synergyTags';
+import { PRINTED_GAINS } from '../printedGains';
 import { DOWNFALL } from './downfall';
 import { ELEVATION } from './elevation';
 import { LIBERATION } from './liberation';
@@ -35,6 +36,9 @@ function join(sets: Record<string, CardAI>[]): Record<string, CardAI> {
 }
 
 export const CARDS: Record<string, CardAI> = join(SETS);
+
+// The money a card gains outright, for valueModel.ts (moneyGain) and handValues.ts, which can't import the entries
+for (const [code, card] of Object.entries(CARDS)) if (card.printedGain !== undefined) PRINTED_GAINS.set(code, card.printedGain);
 
 /** The cards that have one part, by code. */
 function pick<K extends keyof CardAI>(key: K): Record<string, NonNullable<CardAI[K]>> {

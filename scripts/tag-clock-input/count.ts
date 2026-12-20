@@ -212,7 +212,7 @@ function readD(s: GameState, lastRunner: GameState | null, firstOfTurn: boolean)
       tags: st.runner.tags,
       nres: st.runner.rig.resources.length,
       keep: r3(B.rm.rezMoney(st).keep),
-      need: r3(B.vm.creditNeed(st, 'corp')),
+      need: r3(B.vm.creditNeed(st, 'corp', 'corp')),
       reach0: r3(B.vm.moneyReach(st)),
       reach2: r3(B.vm.moneyReach(down2(st))),
       slide: r3(B.vm.sideCreditValue(st, 'corp', 'corp') - B.vm.sideCreditValue(down2(st), 'corp', 'corp')),

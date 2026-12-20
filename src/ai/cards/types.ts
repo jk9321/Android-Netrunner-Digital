@@ -340,6 +340,18 @@ export interface CardAI {
    * `serverId`: the server run, where the caller knows it (Pinhole Threading reads the other servers' roots).
    */
   run?: (state?: GameState, serverId?: string) => RunOptions;
+  /**
+   * A run event whose play asks its own questions before the server (Window of Opportunity: its free install, then "choose
+   * a server"): the ranking answers those first, a few steps, and prices the run on the board after them, with the play's
+   * clicks (runnerAI.ts scoreMain).
+   */
+  runAfterOwnPrompts?: true;
+  /**
+   * A Runner card that hosts cards up to `hosts` (Read-Write Share: 4) and whose ability trashes it to shuffle them back.
+   * Full, it can host no more and only takes up memory, so the Runner uses that ability (runnerAI.ts readWriteFullShuffle,
+   * plan.runnerDebts.fullShareShuffle).
+   */
+  shuffleWhenFull?: { hosts: number };
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
   /** One counter on it worked out from what it turns into. */
@@ -515,9 +527,45 @@ export interface CardAI {
    * boosts, a stealth part: both cards are Stealth). The engine owns the membership: tests/r284ProgramCredits.test.ts sweeps
    * every Runner script's paysFor on a live run against this flag. */
   programRunCredits?: true;
-  /** Agenda whose own "when stolen" damage the text pattern of effectValues.ts stealDamage does not read (Sting!: X net
-   * damage, X from the score areas): the net damage a steal does now. */
+  /** Agenda that does damage when stolen ("When this agenda is scored or stolen, do 2 net damage": Fujii Asset Retrieval;
+   * Sting!: X net damage, X from the score areas): the net or meat damage a steal does now (effectValues.ts stealDamage). */
   stealDamage?: (state: GameState) => number;
+  /** What accessing the card does to the Runner, from its "When the Runner accesses this" sentence and the "If" sentences
+   * after it (effectValues.ts accessHit). `where`: the sentence's own limit ('notArchives': "anywhere except in Archives",
+   * Byte!, Behold!; 'installed': "while it is installed", accessed in a remote; 'rezzed': "while it is rezzed", Angelique).
+   * `pay`: the credits the Corp must pay for it. `damage`: net or meat damage, `damageIf` only when the Runner is tagged
+   * (Esca) or the card is rezzed (Mavirus). `perCounter`: plus 1 damage (Urtica Cipher) or 1 tag (Chekist Scion) for each
+   * hosted advancement counter, or 'coreX' X core damage, X the hosted counters (Cerebral Overwriter, rule 10.4.4).
+   * `tags`: tags given; `credits`: credits the Runner loses (from the credit pool). */
+  accessHit?: {
+    where?: 'notArchives' | 'installed' | 'rezzed';
+    pay?: number;
+    damage?: number;
+    damageIf?: 'tagged' | 'rezzed';
+    perCounter?: 'damage' | 'tags' | 'coreX';
+    tags?: number;
+    credits?: number;
+  };
+  /** Program trashed when the run it is used in ends (Mayfly: "When this run ends, trash this program"; evaluate.ts isOneUse). */
+  oneUse?: true;
+  /** Corp card that fires during a run ("Whenever the Runner approaches/passes/encounters/steals/accesses/breaches", "a run
+   * on this server", "When the Runner approaches/breaches/accesses"): rezzed in the run's window (effectValues.ts runTimed). */
+  runTimed?: true;
+  /** Credits the card's text gains outright ("Gain N credits" at the start of a sentence: Hedge Fund 9, Sure Gamble 9): a
+   * money card's gross gain (valueModel.ts moneyGain, handValues.ts playedWorth). */
+  printedGain?: number;
+  /** Counters the card puts on itself when installed ("When you install this resource, load 12 credits onto it": Red Team;
+   * Devadatta's 2 power counters): handValues.ts loadedWorth. */
+  installLoads?: { n: number; counter: 'credit' | 'virus' | 'power' };
+  /** The most net, meat or core damage the card does in one go ("plus 1 damage for each" counts 2 more): effectValues.ts
+   * cardDamage. */
+  damageAtOnce?: number;
+  /** Zones the card has an ability usable from ("from HQ", "from Archives": Petty Cash): winNow.ts usableSources. */
+  usableFrom?: ('HQ' | 'Archives')[];
+  /** Card whose text draws or reaches into R&D: the no-self-deck guard simulates it (prompts.ts takesFromRd, corp/legal.ts). */
+  takesFromRd?: true;
+  /** Runner card a mulligan keeps as early econ ("gain N", "load N"): prompts.ts mulligan. */
+  mulliganKeep?: true;
   /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
    * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
   noScoreInstallTurn?: true;

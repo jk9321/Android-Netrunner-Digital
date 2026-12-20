@@ -45,6 +45,7 @@ goes in the shared files.
 | You need | Look in |
 |---|---|
 | A card's own AI worth, prompt answer, synergy tags | its entry in `src/ai/cards/<set>.ts` (never a card code in a shared value file) |
+| What a card's printed text says (steal damage, one-use, run-timed, printed gain, install loads, damage at once, usable from HQ/Archives, reaches R&D, mulligan keep) | facts on its entry in `src/ai/cards/<set>.ts` (`cards/types.ts` CardAI; AI code never reads card text, `tests/cardTextFacts.test.ts` checks them against the text); printed gain by code: `printedGains.ts` |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
 | Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |
@@ -57,6 +58,7 @@ goes in the shared files.
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
 | What a rez takes from the Corp: every way to pay it (credits, a forfeit such as Biawak's, hosted credits, additional costs) and what it pays back (Greenmail) | `rezPayment.ts` (`rezPayments`, `rezSetCost`) |
+| The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
 

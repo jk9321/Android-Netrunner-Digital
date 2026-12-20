@@ -17,6 +17,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai';
+import { asSide } from '../src/ai/pricing';
+import { inDecision } from '../src/ai/handValues';
+import { asRanked, corpCandidates, plannerIntake, purgeLive } from '../src/ai/corp/candidates';
 
 const t21 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
 
@@ -42,4 +45,19 @@ describe('line 5: a purge when the virus counters are worth more than three clic
     const hit = played.some(a => a.type === 'PURGE_VIRUS' || (a.type === 'INSTALL_CARD' && a.cardInstanceId === agenda.instanceId));
     expect(hit, JSON.stringify(played)).toBe(true);
   }, 240000);
+
+  // F302: a live purge is always in the planner's intake (slot 'purge'), wherever the order files it; a dead one is not
+  it("deal 1041 T21: the live purge joins the planner's intake in its own slot, even with K too small to reach it", () => {
+    const s = t21();
+    expect(purgeLive(s)).toBe(true);
+    const open = asSide('corp', () => inDecision(s, 'corp', () => asRanked(s, corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }))))
+      .filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
+    const at = open.findIndex(r => r.action.type === 'PURGE_VIRUS');
+    expect(at).toBeGreaterThan(0);
+    // K = 1: the purge sits outside the first K
+    const live = plannerIntake(open, 1, undefined, true);
+    const purge = live.picked.find(r => r.action.type === 'PURGE_VIRUS');
+    expect(purge && live.slots.get(purge)).toBe('purge');
+    expect(plannerIntake(open, 1, undefined, false).picked.some(r => r.action.type === 'PURGE_VIRUS')).toBe(false);
+  });
 });

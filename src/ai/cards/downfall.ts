@@ -35,9 +35,10 @@ function khusyukCost(state: GameState): { cost: number; x: number } {
 export const DOWNFALL: Record<string, CardAI> = {
   // ---- Runner ----
   // Isolation: an installed resource trashed for 7 credits (the simulated play)
-  '26001': { synergy: { gives: { econ: 2 } } },
+  '26001': { printedGain: 7, mulliganKeep: true, synergy: { gives: { econ: 2 } } },
   // Demolisher: +1 MU; each Corp trash cost 1 lower (the engine's trashCost); 1 credit on the first trash each turn
   '26002': {
+    mulliganKeep: true,
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
     runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
@@ -51,6 +52,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Stargate: once a turn, [click]: run R&D; on success, 1 of the top 3 trashed instead of a breach
   '26004': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 1, denial: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
     runner: state => perTurn(state, PACE.rdShare * accessWorth(state, 'rd'), 'runner'),
@@ -61,6 +63,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Climactic Showdown: removed as a turn begins; the Corp trashes an ice from the chosen server or the first HQ or R&D
   // breach this turn accesses 2 more (the Corp picks the lesser for the Runner)
   '26006': {
+    takesFromRd: true,
     synergy: { gives: { hq: 1, rd: 1, denial: 0.5 } },
     value: { rig: 1.5 },
     runner: state => 2 * accessWorth(state, 'any') * PACE.success,
@@ -76,6 +79,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // The Nihilist: 2 virus counters on the first virus install each turn; 2 counters spent as a turn begins draw 2 unless
   // the Corp trashes its top card of R&D
   '26008': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1, denial: 0.5 }, wants: { virus: 1.5 } },
     value: { rig: 1.5 },
     runner: state => perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
@@ -95,7 +99,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Always Have a Backup Plan: run any server, and again if it fails (the second run is not priced: a plain run)
   '26011': { synergy: { gives: { runs: 1.5 } }, run: (): RunOptions => ({}) },
   // Blueberry!™ Diesel: draw 2, a look at the top 2
-  '26012': { synergy: { gives: { draw: 2 } } },
+  '26012': { takesFromRd: true, synergy: { gives: { draw: 2 } } },
   // Flip Switch: trash to jack out, to remove a tag, or to set a trace's base strength to 0 (the trace answer, prompts.ts)
   '26013': {
     synergy: { gives: { denial: 0.5 } },
@@ -111,12 +115,13 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Masterwork (v37): +1 MU; a draw on the first hardware install each turn; a hardware install as a run begins, 1 more
   '26015': {
+    takesFromRd: true,
     synergy: { gives: { draw: 0.5, install: 1 } },
     value: { rig: 2 },
     runner: state => perTurn(state, SOME_TURNS * PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Bukhgalter (icebreaker): 2 credits the first time each turn it fully breaks an ice
-  '26016': { synergy: { gives: { breakers: 1, econ: 0.5 } } },
+  '26016': { mulliganKeep: true, synergy: { gives: { breakers: 1, econ: 0.5 } } },
   // "Baklan" Bochkin: a power counter on the first encounter each run; trashed with X counters to derez the encountered ice
   // of strength X or less, for a tag (not walked: the hand-off's follow-up)
   '26017': {
@@ -128,18 +133,20 @@ export const DOWNFALL: Record<string, CardAI> = {
   // The Class Act: draw 4 at the end of the discard phase of the turn it is installed; a look at more cards on each
   // turn's first draw
   '26018': {
+    takesFromRd: true,
     synergy: { gives: { draw: 2 } },
     value: { rig: 2, draws: 4 },
     runner: state => 4 * cardRate(state, 'runner', 'later') + perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Lat: Ethical Freelancer (a draw at the end of the discard phase when the grip matches HQ)
-  '26019': { synergy: { gives: { draw: 0.5 } } },
+  '26019': { takesFromRd: true, synergy: { gives: { draw: 0.5 } } },
   // In the Groove: a card or a credit for each install this turn
-  '26020': { synergy: { gives: { draw: 1, econ: 0.5 }, wants: { install: 1 } } },
+  '26020': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { draw: 1, econ: 0.5 }, wants: { install: 1 } } },
   // Khusyuk: run R&D; on success, instead of a breach, the top X cards of R&D set aside faceup and 1 of them accessed, X
   // the installed cards with the install cost the Runner names (above 0, up to 6). The Runner names the cost that sets
   // most aside (khusyukCost); the success is the best of those X cards (bestOfRdWorth)
   '26021': {
+    takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 1.5 } },
     run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? bestOfRdWorth(state, khusyukCost(state).x) : 1 }),
     promptAnswer: ({ state, side, prompt }) =>
@@ -148,9 +155,10 @@ export const DOWNFALL: Record<string, CardAI> = {
         : undefined,
   },
   // Spec Work: an installed program trashed for 4 credits and 2 cards
-  '26022': { synergy: { gives: { econ: 1.5, draw: 1 } } },
+  '26022': { printedGain: 4, takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1.5, draw: 1 } } },
   // Supercorridor: +2 MU, +1 maximum hand size, 2 credits at turn end on equal credits
   '26023': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
     runner: state => coreSlotWorth(state) + perTurn(state, 0.1 * 2, 'runner'),
@@ -160,6 +168,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Pelangi: 2 virus counters; once a turn a counter gives the encountered ice a subtype (not walked: the hand-off's
   // follow-up)
   '26025': {
+    installLoads: { n: 2, counter: 'virus' },
     synergy: { gives: { breakers: 0.5 }, wants: { virus: 0.5 } },
     value: { rig: 1 },
     runner: state => perTurn(state, 0.5, 'runner', 0, 2),
@@ -167,6 +176,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Rezeki: a credit as a turn begins
   '26026': {
+    mulliganKeep: true,
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
@@ -174,6 +184,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // The Artist: once a turn, [click]: 2 credits; once a turn, [click]: an install from the grip 1 cheaper
   '26027': {
+    mulliganKeep: true,
     clickMoney: { clicks: 1, credits: 2, once: true }, // Once per turn, [click]: gain 2
     synergy: { gives: { econ: 1, install: 0.5 } },
     value: { rig: 2 },
@@ -194,9 +205,10 @@ export const DOWNFALL: Record<string, CardAI> = {
   // MirrorMorph: Endless Iteration (a credit or a fourth action after three different ones)
   '26031': { synergy: { gives: { econ: 0.5 } } },
   // Architect Deployment Test: one of the top 5 of R&D installed and rezzed free as it is scored
-  '26032': { synergy: { gives: { install: 1, ice: 0.5 }, when: ['onScore'] } },
+  '26032': { takesFromRd: true, synergy: { gives: { install: 1, ice: 0.5 }, when: ['onScore'] } },
   // Calvin B4L3Y: once a turn, [click]: draw 2; may draw 2 when the Runner trashes it
   '26033': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1.5 } },
     value: { keep: 2, draws: 2 },
     corp: (state, _code, { cost, risk, card }) => ({ keep: Math.max(0.3, perTurn(state, card, risk) + 2 * card * risk - cost) }),
@@ -213,10 +225,10 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Hagen (-1 strength for each installed icebreaker: the engine's strength)
   '26035': { synergy: { gives: { ice: 1 } } },
   // Fully Operational: 2 credits or 2 cards, again for each iced remote with a root card
-  '26036': { synergy: { gives: { econ: 1.5, draw: 1 } }, countsIcedRoots: true },
+  '26036': { printedGain: 2, takesFromRd: true, synergy: { gives: { econ: 1.5, draw: 1 } }, countsIcedRoots: true },
   // Red Level Clearance: 2 of draw 2, gain 2, an install, gain a click
   // Red Level Clearance: a click in one of its modes (an upper bound)
-  '26037': { synergy: { gives: { econ: 1, draw: 1, install: 0.5 } }, clicksGiven: 1 },
+  '26037': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { econ: 1, draw: 1, install: 0.5 } }, clicksGiven: 1 },
   // Cold Site Server: [click]: a power counter; each is an additional [click] and 1 credit to run this server (the engine's
   // runCost, read by the walk); all removed as the Corp's turn begins
   '26038': {
@@ -239,6 +251,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Project Yagi-Uda: an agenda counter for each advancement past 3; a counter swaps an HQ card with one in the attacked
   // server during a run (a Corp paid ability, played by the generic chain)
   '26040': {
+    usableFrom: ['HQ'],
     synergy: { wants: { advance: 1 }, when: ['onScore'] },
     counters: { agenda: () => clickRate() }, // A swap in a run: about a click of the Runner's lost (a rough guess)
   },
@@ -250,6 +263,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Public Health Portal: the top card of R&D revealed and 2 credits as a turn begins
   '26042': {
+    takesFromRd: true,
     turnIncome: { credits: 2 }, // When your turn begins, gain 2 credits
     synergy: { gives: { econ: 1.5 } },
     value: { keep: 2.5, econ: 2.5 },
@@ -261,6 +275,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // Storgotic Resonator: a power counter on the first trash of a card of the Runner's faction each turn; [click] and a
   // counter: 1 net damage
   '26043': {
+    damageAtOnce: 1,
     synergy: { gives: { damage: 1 } },
     value: { keep: 1.5 },
     corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, SOME_TURNS * (damageWorth(state, 1) - clickRate()), risk) - cost) }),
@@ -269,9 +284,10 @@ export const DOWNFALL: Record<string, CardAI> = {
     boardDamage: (_state, card) => Array.from({ length: card.tokens.power ?? 0 }, () => ({ damage: 1, clicks: 1 })),
   },
   // Saisentan: 1 more net damage for each trashed card of the type the Corp chooses (runFacts.damageByGripType)
-  '26044': { synergy: { gives: { ice: 1, damage: 1.5 } }, runFacts: { damageByGripType: true } },
+  '26044': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1.5 } }, runFacts: { damageByGripType: true } },
   // Complete Image: a card named and 1 net damage, repeated while the named card is hit (after a successful run)
   '26045': {
+    damageAtOnce: 1,
     synergy: { gives: { damage: 1.5 }, when: ['successfulRun'] },
     // Its own-turn hit: the 1 net damage sure to land, playable only with the Runner on 3+ points after a successful run
     corpTurnDamage: state => (state.runner.score >= 3 && ranSuccessfully(state) ? 1 : 0),
@@ -329,6 +345,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26053': { synergy: { gives: { denial: 2 } } },
   // Increased Drop Rates: revealed in R&D; a bad publicity removed on access unless the Runner takes a tag
   '26054': {
+    runTimed: true,
+    takesFromRd: true,
     synergy: { gives: { tags: 0.5 } },
     value: { keep: 1, upgrade: [1, 1] },
     corp: (state, _code, { cost }) => {
@@ -337,7 +355,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     },
   },
   // Divested Trust: forfeited on a steal of another agenda for 5 credits and that agenda back to HQ
-  '26055': { synergy: { gives: { econ: 1, denial: 1 } } },
+  '26055': { runTimed: true, synergy: { gives: { econ: 1, denial: 1 } } },
   // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by runs.ts
   // stealTax); a program trashed as it is scored
   '26056': { synergy: { gives: { denial: 1.5 }, when: ['onScore'] } },
@@ -360,7 +378,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   // prompts.ts; the walk's trace price, walk/traversal.ts)
   '26060': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
   // Secure and Protect: an ice found and installed on a central, 3 cheaper
-  '26061': { synergy: { gives: { ice: 1.5, econ: 0.5 } } },
+  '26061': { takesFromRd: true, synergy: { gives: { ice: 1.5, econ: 0.5 } } },
   // Reduced Service: up to 4 power counters bought as it is rezzed; each is 2 credits more to run this server (the
   // engine's runCost, read by the walk); one removed on each successful central run
   '26062': {
@@ -377,6 +395,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26063': { synergy: { gives: {} }, noScoreInstallTurn: true },
   // CSR Campaign: may draw 1 as a turn begins
   '26064': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { keep: 2, draws: 1 },
     corp: (state, _code, { cost, risk, card }) => ({ keep: Math.max(0.3, perTurn(state, card, risk) - cost) }),
