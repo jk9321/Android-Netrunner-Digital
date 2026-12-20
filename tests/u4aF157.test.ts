@@ -27,8 +27,11 @@ describe('F157 board a510-T15-k1 (U4a: answers recorded as found)', () => {
   // Since the Corp's steal odds read the Runner's own way past (passOdds on runPrices): a credit; since they read the
   // Runner's next-turn money (nextTurnMoney.ts runnerMoney) and the Corp's money reads count its clicks: a draw (both
   // recorded as found). The gameplan's goal (corp/placement.ts gameplanGoal): out of reach with three agendas in HQ;
-  // the contest's filing of the agenda installs moves the look-ahead's intake: a credit (recorded as found)
-  it('a credit (a draw before the gameplan goal; a credit before the next-turn money reads; a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
-    expect(corpPick(board())).toBe('GAIN_CREDIT::');
+  // the contest's filing of the agenda installs moves the look-ahead's intake: a credit (recorded as found). Since the
+  // Runner reads a facedown card behind 2 or more ice at the measured iced-remote share (hiddenPool.ts
+  // ICED_REMOTE_AGENDA_FACTOR): Superconducting Hub into remote-3, behind its 4 ice (the line -34.56 -> -20.56, above the
+  // credit's -22.38; recorded as found, for the Corp co-read)
+  it('Superconducting Hub in remote-3 (a credit before the iced-remote factor; a draw before the gameplan goal; a credit before the next-turn money reads; a draw before the steal-odds ruling; Manegarm Skunkworks in remote-3 at the pooled odds; round 0: Superconducting Hub in a new remote / in remote-3)', () => {
+    expect(corpPick(board())).toBe('INSTALL_CARD:Superconducting Hub:remote-3');
   }, 300_000);
 });
