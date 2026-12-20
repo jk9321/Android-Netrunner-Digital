@@ -45,6 +45,7 @@ goes in the shared files.
 | You need | Look in |
 |---|---|
 | A card's own AI worth, prompt answer, synergy tags | its entry in `src/ai/cards/<set>.ts` (never a card code in a shared value file) |
+| What a card's printed text says (steal damage, one-use, run-timed, printed gain, install loads, damage at once, usable from HQ/Archives, reaches R&D, mulligan keep) | facts on its entry in `src/ai/cards/<set>.ts` (`cards/types.ts` CardAI; AI code never reads card text, `tests/cardTextFacts.test.ts` checks them against the text); printed gain by code: `printedGains.ts` |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
 | Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |

@@ -15,6 +15,7 @@ import { actingSide, frameChecks, frameKeys, P, pricing as pricingFrame } from '
 import { K } from './params';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
+import { printedGain } from './printedGains';
 
 /**
  * The rates that are not learnable settings. The learnable rates that stood here are entries of the settings table
@@ -544,17 +545,11 @@ export function moneyReach(state: GameState): number {
   return card ? P(K.moneyReach) * Math.max(0, moneyGain(card) - 1) : 0;
 }
 
-/** The credits a card's text gains outright ("Gain N credits" at the start of a sentence), or undefined. */
-export function printedGain(text: string | undefined): number | undefined {
-  const gain = /(?:^|\. )Gain (\d+) credits/.exec(text ?? '');
-  return gain ? Number(gain[1]) : undefined;
-}
-
 /** Net credits a money operation gains when played ("Gain N credits" less its cost), else 0. */
 export function moneyGain(card: CardInstance): number {
   const def = cardDef(card);
   if (def.type_code !== 'operation' && def.type_code !== 'event') return 0;
-  const gain = printedGain(def.stripped_text);
+  const gain = printedGain(card.cardCode);
   return gain !== undefined ? gain - (def.cost ?? 0) : 0;
 }
 

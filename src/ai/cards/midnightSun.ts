@@ -51,16 +51,18 @@ function bestRootElsewhere(state: GameState, serverId?: string): { value: number
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
   // Esâ Afontov: Eco-Insurrectionist (the first core damage each turn: a card and sabotage 2, its prompt the generic chain's)
-  '33001': { synergy: { gives: { draw: 0.5, denial: 1 }, wants: { damage: 1 } } },
+  '33001': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, denial: 1 }, wants: { damage: 1 } } },
   // Chastushka: run HQ; if successful, sabotage 4 instead of breaching
   '33002': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { runs: 1, hq: 1, denial: 2 } },
     run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? sabotageWorth(state, 4) : 2 }),
   },
   // Running Hot: 3 clicks for 1 credit, a click and a core damage (paid as it is played: the simulated play)
   '33003': { synergy: { gives: { runs: 1 } } },
   // Steelskin Scarring: draw 3; 2 more when trashed from the grip or stack
-  '33004': { synergy: { gives: { draw: 2 }, wants: { discard: 0.5 } } },
+  '33004': { takesFromRd: true, synergy: { gives: { draw: 2 }, wants: { discard: 0.5 } } },
   // Ghosttongue: each event costs 1 less (its core damage is paid as it installs)
   '33005': {
     synergy: { gives: { econ: 1 }, wants: { damage: 0.5 } },
@@ -70,6 +72,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Marrow: +1 MU, +3 maximum hand size, sabotage 1 on each Corp score (its core damage is paid as it installs)
   '33006': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { denial: 0.5, draw: 0.5 } },
     value: { rig: 2.5 },
     runner: state => 3 * coreSlotWorth(state) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
@@ -78,6 +82,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33007': { synergy: { gives: { breakers: 1 }, wants: { damage: 0.5 } } },
   // Avgustina Ivanovskaya: sabotage 1 the first time each turn the Runner installs a virus program
   '33008': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     synergy: { gives: { denial: 1 }, wants: { virus: 1 } },
     value: { rig: 1 },
     runner: state => perTurn(state, 0.2 * sabotageWorth(state, 1), 'runner'),
@@ -93,6 +99,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // The Twinning: a power counter the first time each turn it spends credits from an installed card; each counter an extra
   // access on an HQ or R&D breach (R&D's here: CardAI.breachAccess names one server)
   '33010': {
+    takesFromRd: true,
     breachAccess: { server: 'rd', counter: 'power', most: 2 },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
@@ -102,7 +109,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Nyusha "Sable" Sintashta: Symphonic Prodigy (a click the first successful run on the mark each turn)
   '33011': { synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5 }, when: ['successfulRun'] } },
   // Carpe Diem: 4 credits and a run on the mark
-  '33012': { synergy: { gives: { econ: 1.5, runs: 0.5 } } },
+  '33012': { mulliganKeep: true, synergy: { gives: { econ: 1.5, runs: 0.5 } } },
   // Pinhole Threading: run any server; on success, 1 card in another server's root accessed instead of a breach (an
   // agenda there can't be stolen or trashed): the Runner picks the best such card (runs.ts rootCardAccess)
   '33013': {
@@ -118,6 +125,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // PAN-Weave: the first successful HQ run each turn takes a credit from the Corp (its meat damage is paid as it installs)
   '33014': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 0.5, denial: 0.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     runner: state => perTurn(state, PACE.hqShare * 2 * 2, 'runner'),
@@ -140,6 +148,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Revolver (icebreaker): a hosted power counter (6 at install) breaks 1 sentry subroutine; 2 credits: +3 strength
   '33018': {
+    installLoads: { n: 6, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     // "Interface -> [trash] or hosted power counter: Break 1 sentry subroutine." (the trash is not planned: its counters only)
     runFacts: { breaker: { breakByCounter: { kind: 'power' } } },
@@ -160,19 +169,22 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // No Free Lunch: trash for 3 credits, or to remove a tag
   '33020': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 1 } },
     value: { rig: 2.5 },
     runner: state => (state.runner.tags > 0 ? Math.max(3, tagCost(state)) : 3),
   },
   // Captain Padma Isbister: Intrepid Explorer (a charge as the first R&D run each turn begins)
-  '33021': { synergy: { gives: { rd: 0.5 }, wants: { rd: 1 } } },
+  '33021': { takesFromRd: true, synergy: { gives: { rd: 0.5 }, wants: { rd: 1 } } },
   // Deep Dive: after successful HQ, R&D and Archives runs this turn, access 1 of the top 8 of R&D (a click for another)
   '33022': {
+    takesFromRd: true,
     synergy: { gives: { rd: 2 }, wants: { hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
     runFacts: { playsAfterSuccessfulRuns: ['hq', 'rd', 'archives'] },
   },
   // Into the Depths: run any server; on success, one reward for each ice passed (4 credits, a program, a charge)
   '33023': {
+    mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, install: 0.5 } },
     run: (state?: GameState): RunOptions => ({ successBonus: state ? 0.5 * (4 + cardRate(state, 'runner', 'now')) : 2 }),
   },
@@ -181,6 +193,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Endurance (Standard-banned): +2 MU; 3 counters at install and one on the first successful run each turn; 2 counters
   // break up to 2 subroutines (not a walk break source yet: the hand-off's follow-up)
   '33025': {
+    installLoads: { n: 3, counter: 'power' },
     synergy: { gives: { breakers: 0.5 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
@@ -189,6 +202,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Hyperbaric (icebreaker): +1 strength a hosted power counter; 2 credits place one
   '33026': {
+    installLoads: { n: 1, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     // "2[credit]: Place 1 power counter on this program." (its strength: a boost that stays)
     runFacts: { breaker: { boostByOwnAbility: { credits: 2, strength: 1 } } },
@@ -196,6 +210,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Propeller (icebreaker): a hosted power counter (4 at install) is +2 strength
   '33027': {
+    installLoads: { n: 4, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     runFacts: { breaker: { boostPerCounter: { kind: 'power', strength: 2 } } },
     counters: { power: () => 1 }, // A boost's credits
@@ -208,6 +223,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Environmental Testing: a counter on each program or hardware installed; 9 credits at 4
   '33029': {
+    mulliganKeep: true,
     synergy: { gives: { econ: 2 }, wants: { install: 1 } },
     value: { rig: 2 },
     // The counters still to come, at the same quarter of the 9 credits, while the game lasts that many turns (turnsLeft).
@@ -221,6 +237,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Stoneship Chart Room: trash to draw 2, or to charge
   '33030': {
+    takesFromRd: true,
     synergy: { gives: { draw: 1 } },
     value: { rig: 1.5, draws: 2 },
     runner: state => 2 * cardRate(state, 'runner', 'later'),
@@ -230,7 +247,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Élivágar Bifurcation: may derez 1 installed card as it is scored
   '33031': { synergy: { gives: { denial: 0.5 }, when: ['onScore'] } },
   // Midnight-3 Arcology: draw 3 as it is scored, no discard this turn
-  '33032': { synergy: { gives: { draw: 1.5 }, when: ['onScore'] } },
+  '33032': { takesFromRd: true, synergy: { gives: { draw: 1.5 }, when: ['onScore'] } },
   // Refuge Campaign
   '33033': {
     turnIncome: { credits: 2 }, // When your turn begins, gain 2 credits
@@ -253,9 +270,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Echo: an "End the run." for each hosted power counter (IceScript.ownGains), a counter on each harmonic rez
   '33035': { synergy: { gives: { ice: 1 } } },
   // Hákarl 1.0
-  '33036': { synergy: { gives: { ice: 1, damage: 1 } }, rezEffect: true },
+  '33036': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1 } }, rezEffect: true },
   // Wave
-  '33037': { synergy: { gives: { ice: 1, econ: 0.5 } }, rezEffect: true },
+  '33037': { takesFromRd: true, synergy: { gives: { ice: 1, econ: 0.5 } }, rezEffect: true },
   // Big Deal: 4 advancement counters on one card, which may be scored
   // Big Deal: 4 on 1 card
   '33038': { placesOn: 'any', synergy: { gives: { advance: 3 } }, placesCounters: () => 4 },
@@ -265,6 +282,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33040': { synergy: { wants: { discard: 1 }, when: ['onScore'] }, scoresArchivedAgenda: true },
   // Bladderwort: 1 credit as a turn begins, then 1 net damage at 4 credits or less
   '33041': {
+    damageAtOnce: 1,
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
     // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp orders its turn-begin abilities (9.2.8d), so
     // at worst for the Runner this one resolves first, on the Corp's credits and its own 1
@@ -277,6 +295,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
+    usableFrom: ['HQ'],
+    takesFromRd: true,
     placesOn: 'any',
     // Moon Pool: 1 for each agenda of up to 2 revealed
     placesCounters: () => 2,
@@ -286,19 +306,25 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   },
   // Anemone
   '33043': {
+    damageAtOnce: 2,
+    usableFrom: ['HQ'],
     synergy: { gives: { ice: 1, damage: 1.5 } },
     rezEffect: true,
     // "When you rez this ice during a run against this server, you may trash 1 card from HQ to do 2 net damage."
     holdFacts: { rezDuringRun: { netDamage: 2 } },
   },
   // Bathynomus (+3 strength protecting Archives: the engine's strength)
-  '33044': { synergy: { gives: { ice: 1, damage: 1.5 } } },
+  '33044': { damageAtOnce: 3, synergy: { gives: { ice: 1, damage: 1.5 } } },
   // Ivik (1 less to rez for each rezzed code gate: the engine's rez cost)
-  '33045': { synergy: { gives: { ice: 1, damage: 1 } } },
+  '33045': { damageAtOnce: 2, synergy: { gives: { ice: 1, damage: 1 } } },
   // Mitosis: 2 cards installed in new remotes, 2 advancement counters each (not scored or rezzed this turn)
-  '33046': { placesOn: 'any', synergy: { gives: { advance: 2, install: 1 } } },
+  '33046': { usableFrom: ['HQ'], placesOn: 'any', synergy: { gives: { advance: 2, install: 1 } } },
   // Mavirus
   '33047': {
+    accessHit: { damage: 1, damageIf: 'rezzed' },
+    runTimed: true,
+    damageAtOnce: 1,
+    takesFromRd: true,
     // On access only: no damage on the Corp's turn
     corpTurnDamage: 0,
     synergy: { gives: { damage: 0.5, denial: 1 } },
@@ -316,6 +342,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33049': { synergy: { gives: { denial: 2 }, when: ['onScore'] } },
   // Chekist Scion: a tag, and one more for each advancement counter, when accessed installed (effectValues accessHit)
   '33050': {
+    accessHit: { where: 'installed', tags: 1, perCounter: 'tags' },
+    runTimed: true,
     synergy: { gives: { tags: 1.5 } },
     value: { keep: 1.5 },
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 1.5 * Math.min(3, tagCost(state)) - cost) }),
@@ -367,9 +395,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     },
   },
   // Ob Superheavy Logistics: Extract. Export. Excel. (a card found and installed when a rezzed card is trashed)
-  '33057': { synergy: { gives: { install: 1 } } },
+  '33057': { takesFromRd: true, synergy: { gives: { install: 1 } } },
   // Azef Protocol: another installed card trashed to score it; 2 meat damage as it is scored
-  '33058': { synergy: { gives: { damage: 1.5 }, when: ['onScore'] } },
+  '33058': { damageAtOnce: 2, synergy: { gives: { damage: 1.5 }, when: ['onScore'] } },
   // Svyatogor Excavator: another installed card trashed for 3 credits as a turn begins
   '33059': {
     synergy: { gives: { econ: 1 } },
@@ -384,11 +412,12 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Stavka
   '33062': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
   // Extract (Standard-banned): 6 credits, 3 more for an installed card trashed
-  '33063': { synergy: { gives: { econ: 2 } } },
+  '33063': { printedGain: 6, synergy: { gives: { econ: 2 } } },
   // Mutually Assured Destruction: rezzed cards trashed, a tag each
   '33064': { synergy: { gives: { tags: 2 } } },
   // Trust Operation
   '33065': {
+    usableFrom: ['Archives'],
     synergy: { gives: { install: 1 }, wants: { tags: 1, discard: 0.5 }, when: ['ifTagged'] },
     tagUse: TRUST_OPERATION_USE,
   },
