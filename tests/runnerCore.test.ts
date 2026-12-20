@@ -9,6 +9,15 @@ import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { asSide, plan, pricing } from '../src/ai/pricing';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, putInHand, runIntoFirstIce, runnerInstall, startRunnerTurn } from './helpers';
 
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
+
 /**
  * R-B B1 bar 3 (brief netrunner-ai/runner-rework/briefs/b1-core.md rev 1): what one decision of each Runner caller does,
  * counted, RECORDED ON THE BASE (beta ff04f60, before runner/core.ts existed) and equal on the branch. Per caller kind

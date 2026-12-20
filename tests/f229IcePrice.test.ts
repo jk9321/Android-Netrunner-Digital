@@ -9,13 +9,23 @@
  * Hedge Fund, kept its ice in HQ while R&D and HQ were bare when HQ ice were priced by their install.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, executeAction } from '../src/core';
 import { HeuristicCorpAI } from '../src/ai';
 import { asSide, P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 import { drawnWorth, heldWorth, inDecision } from '../src/ai/handValues';
 import { cardRate } from '../src/ai/valueModel';
+import { tuning } from '../src/ai/synergy';
+
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f229/board-${name}.json`, import.meta.url), 'utf8')) as GameState;
 const broke = (s: GameState): GameState => ({ ...s, corp: { ...s.corp, credits: 0 } });
