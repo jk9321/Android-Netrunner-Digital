@@ -15,7 +15,7 @@ import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, valueLoop, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, damageClock, handOnly, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, damageClock, handValue, tagsWorth } from './evaluate';
 import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -1045,13 +1045,13 @@ export function coreSlotWorth(state: GameState): number {
 /**
  * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
  * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
- * reads coreDamage), the grip of `grip` cards (after the damage's own discards) priced at the lower hand size (handOnly,
- * evaluate's hand: a card over the limit is a filter or nothing), and the damage clock at the lower hand size
- * (damageClock). Named approximation: the clicks' price (handAndClicks' other half) is left out: it prices the plays,
- * whose own core prices would ask this step again. A hand size below 0 is the lost game at the discard step (rule
- * 1.7.2b; runnerFlatlinesAtDiscard), a flatline here. The board is `state` as the damage leaves it (its clicks; the walk
- * passes its end's). A core step asked while another prices its boards is a value loop (valueLoop: the slots alone, a
- * test failure). Owner of core damage's price (registry V19).
+ * reads coreDamage), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
+ * board's count of a hand: a card over the limit is a filter or nothing), and the damage clock at the lower hand size
+ * (damageClock). Named approximation: the grip by count in every frame, and the clicks' price left out (the board's
+ * card-by-card hand and click price price the plays, whose own core prices would ask this step again). A hand size below
+ * 0 is the lost game at the discard step (rule 1.7.2b; runnerFlatlinesAtDiscard), a flatline here. The board is
+ * `state` as the damage leaves it (its clicks; the walk passes its end's). A core step asked while another prices its
+ * boards is a value loop (valueLoop: the slots alone, a test failure). Owner of core damage's price (registry V19).
  */
 export function coreStep(state: GameState, k: number, grip = state.runner.grip.length): number {
   if (k <= 0) return 0;
@@ -1065,7 +1065,7 @@ export function coreStep(state: GameState, k: number, grip = state.runner.grip.l
     try {
       const at = grip === r.grip.length ? state : { ...state, runner: { ...r, grip: r.grip.slice(0, Math.max(0, grip)) } };
       const hit = withCoreDamage(at, k);
-      const step = slots + handOnly(at, 'runner', viewer) - handOnly(hit, 'runner', viewer) + damageClock(hit) - damageClock(at);
+      const step = slots + handValue(grip, r.handSizeLimit, viewer) - handValue(grip, r.handSizeLimit - k, viewer) + damageClock(hit) - damageClock(at);
       return logValue('damage', 'coreStep', state, step, k, grip);
     } finally {
       coreSteps.on = false;
