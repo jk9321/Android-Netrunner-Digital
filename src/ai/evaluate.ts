@@ -2,7 +2,7 @@ import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
-import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
+import { findInstalledCorpCard, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
@@ -259,7 +259,9 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  // An open card's damage on the Corp's next turn is the damage clock's (certainHit) on this board; as `left` (the
+  // Runner's trash price) the card leaves with its clock, so the whole of it stays there
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at, !left && openInstalled(card)) + power;
   // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
   // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
   // a facedown card hides from the Runner
