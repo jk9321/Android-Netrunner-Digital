@@ -98,6 +98,6 @@ describe('R-385: multi-type breakers cover every subtype they break now', () => 
     const s = board();
     installed(s, C.lobisomem).tokens.power = 1;
     expect(inDecision(s, 'runner', () => runnerRigValue(s))).toBe(22.227272727272727);
-    expect(inDecision(s, 'corp', () => evaluate(s, 'corp'))).toBeCloseTo(-29.000779354247662, 9);
+    expect(inDecision(s, 'corp', () => evaluate(s, 'corp'))).toBeCloseTo(-25.260819354247662, 9); // HQ's agendas priced at the Runner's points (evaluate.ts hqAgendasExposure)
   });
 });
