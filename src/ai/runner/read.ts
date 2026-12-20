@@ -210,6 +210,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       credits: Math.max(0, r.credits - (was.credits - e.pool)) + gain,
       clicks: Math.max(0, clicks),
       tags: Math.max(0, r.tags + (e.tags - was.tags)),
+      // Core damage is the board's fact (rule 5.5.3b; the engine's maxHandSize reads it) and the hand size follows from it
+      coreDamage: r.coreDamage + e.core,
       handSizeLimit: r.handSizeLimit - e.core,
       grip,
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
