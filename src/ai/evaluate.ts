@@ -12,7 +12,7 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
+import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -268,11 +268,11 @@ function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left:
 /**
  * What `viewer` can expect of a facedown installed Corp card, worked out from the cards it can't place: its hidden-card
  * pool (hiddenPool.ts; the Runner's: the decklist less everything public and what the engine's marks hold
- * certain; the Corp's: its R&D). It never looks at the card itself. `agenda` is the root kinds' agenda share (read by
- * Spin Doctor's Corp branch; a Runner root card's chance is runs.ts remoteAgendaOdds or the belief), `agendaCost`
- * the typical advancement those agendas need, and `other` the average worth of the assets and upgrades it could be instead.
+ * certain; the Corp's: its R&D). It never looks at the card itself (the chance it is an agenda: hiddenPool.ts
+ * rootAgendaChance). `agendaCost` the typical advancement the pool's agendas need, `agendaPoints` their mean points, and
+ * `other` the average worth of the assets and upgrades it could be instead.
  */
-export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agenda: number; agendaCost: number; agendaPoints: number; other: number } {
+export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agendaCost: number; agendaPoints: number; other: number } {
   // Memoised per position, viewer and pricing context (review-2 R5: +18% time per decision unmemoised)
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
@@ -565,6 +565,8 @@ export function tagDamage(state: GameState, tags: number): number {
   // The clock's own read with the tags held (ClockAt.tags): only the threats' damage reads them, the rest of the board's
   // reads (the pool, HQ, the money) are this board's, already worked out for its own clock
   return memo(state, `tagDamage:${held}`, () => withPricing({ pricingTagDamage: true }, () => {
+    // No tag-use card's hit and no certain use moves with the tags held: the clock reads the same, a step of 0
+    if (!tagsMoveClock(state, held)) return 0;
     const grip = lifeGrip(state);
     return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held }) - flatlineOdds(state, grip, true));
   }));
