@@ -52,6 +52,7 @@ goes in the shared files.
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |
+| The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An action played out with its prompts answered | `prompts.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `prompts.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
@@ -59,6 +60,7 @@ goes in the shared files.
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
 | What a rez takes from the Corp: every way to pay it (credits, a forfeit such as Biawak's, hosted credits, additional costs) and what it pays back (Greenmail) | `rezPayment.ts` (`rezPayments`, `rezSetCost`) |
 | The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
+| The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
 

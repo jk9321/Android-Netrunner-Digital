@@ -159,12 +159,12 @@ describe('R-14j, the O3 red team boards (each fails on 0b9d44a as the red team f
 
   // Learned round 2 (pin-gate triage D): under the Runner's round 2 table Carmen breaks Ansel 2.0, then Brân's "End the
   // run" is let through (the root is unseen; 2 clicks left) and the turn runs HQ and accesses: no jack-out after clicks
-  // spent (the red team's fault). Round 0 and round 1 got in. Defensible on an unseen root; watch it
-  it('ansel2Bran: no jack-out after Ansel 2.0 is broken; under round 2 Brân ends the run and HQ is run (round 1: a remote-9 run gets in)', { timeout: 60_000 }, () => {
+  // spent (the red team's fault). Round 0 and round 1 got in. Since the unseen root behind 2 ice reads the measured
+  // iced-remote share (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR) the run gets in again, Brân's subroutines clicked through
+  it('ansel2Bran: no jack-out after Ansel 2.0 is broken; the remote-9 run gets in (round 2 before the iced-remote factor: Brân ended it and HQ was run)', { timeout: 60_000 }, () => {
     const { log, jackedOut } = forcedRunBreaks(ansel2Bran());
     expect(jackedOut).toBe(false);
-    expect(gotIn(log)).toBe(false);
-    expect(log.runs.some(r => r.server === 'hq' && r.successful)).toBe(true);
+    expect(gotIn(log)).toBe(true);
   });
 
   it('ansel2Bran twin: Ansel 2.0 alone, the run gets in', { timeout: 60_000 }, () => {

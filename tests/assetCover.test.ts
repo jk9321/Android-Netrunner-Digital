@@ -6,7 +6,7 @@ import { scoringRemote } from '../src/ai/corp/lines';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { applyPlanOff } from '../src/ai/synergy';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (src/ai/corpPorts.ts) as it loads
 
 /**
  * The asset line (plan.corpDebts.assetCover: an econ asset the Corp's own pick puts bare in a remote went behind the

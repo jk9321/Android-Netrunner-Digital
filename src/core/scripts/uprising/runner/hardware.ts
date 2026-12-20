@@ -272,7 +272,7 @@ const swift: CardScript = {
 };
 
 // Aniccam (Console): +1[mu] The first time each turn an event is trashed (from any location), draw
-// 1 card. Limit 1 console per player.
+// 1 card. Limit 1 console per player. A discard to hand size is not a trash (rules 1.19.3).
 function aniccamDraw(ctx: EffectContext, trashed: CardInstance[]): void {
   if (!trashed.some(c => type(c) === 'event') || !firstThisTurn(ctx.state, ctx.card)) return;
   drawForEffect(ctx.state, 'runner', 1, 'Aniccam');
@@ -283,15 +283,11 @@ const aniccam: CardScript = {
   firstEachTurn: {
     event_trashed: () => true,
     runner_card_trashed: (_state, e) => type(e.card) === 'event',
-    discarded_to_hand_size: (_state, e) => e.cards.some(c => type(c) === 'event'),
   },
   triggers: {
     // A played event is trashed after its play abilities resolve, a run event after its run (rules 8.6.5, 8.6.7g)
     event_trashed: (ctx, e) => aniccamDraw(ctx, [e.card]),
     runner_card_trashed: (ctx, e) => aniccamDraw(ctx, [e.card]),
-    discarded_to_hand_size: (ctx, e) => {
-      if (e.side === 'runner') aniccamDraw(ctx, e.cards);
-    },
   },
 };
 
@@ -368,14 +364,10 @@ function bufferTrashed(ctx: EffectContext, trashed: CardInstance[]): void {
 const bufferDrive: CardScript = {
   firstEachTurn: {
     runner_card_trashed: (_state, e) => !!e.fromGrip,
-    discarded_to_hand_size: (_state, e) => e.side === 'runner',
   },
   triggers: {
     runner_card_trashed: (ctx, e) => {
       if (e.fromGrip) bufferTrashed(ctx, [e.card]);
-    },
-    discarded_to_hand_size: (ctx, e) => {
-      if (e.side === 'runner') bufferTrashed(ctx, e.cards);
     },
   },
   abilities: [

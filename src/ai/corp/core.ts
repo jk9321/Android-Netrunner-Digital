@@ -9,6 +9,7 @@ import { moneyPick } from '../incomeLine';
 import { plan } from '../pricing';
 import { goalStep, lineStep, scoreInTwoPick } from './placement';
 import { keptActions } from './legal';
+import { countHonest } from '../turnPlanner';
 
 /**
  * The Corp's decision pipeline, Q0 to Q7, one function for the
@@ -45,9 +46,6 @@ export interface CorpContext {
 }
 
 
-/** The real-state fallback counts (honestCounts.ts, their one owner), re-exported for this file's readers. */
-import { countHonest } from '../honestCounts';
-export { countHonest, honestCorpCounts } from '../honestCounts';
 
 /**
  * The Corp's action at `state` (see the file comment). `view`: the state every question reads (ai-honest-corp-decision,

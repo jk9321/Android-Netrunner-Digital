@@ -382,10 +382,10 @@ describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)
       t.corp.hq.push(card('inst-903', '30038'));
       return t;
     })()]) {
-      const counts = { ...core.honestCorpCounts };
+      const counts = { ...planner.honestCorpCounts };
       const fell = run(bad);
       expect(fell).toEqual(real);
-      expect((core.honestCorpCounts.illegalAction ?? 0) - (counts.illegalAction ?? 0)).toBe(1);
+      expect((planner.honestCorpCounts.illegalAction ?? 0) - (counts.illegalAction ?? 0)).toBe(1);
     }
     expect(getLegalActions(s, 'corp').some(x => key(x) === real.pick)).toBe(true);
   }, 600_000);

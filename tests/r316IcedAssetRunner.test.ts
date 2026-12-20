@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, activePrompt, cardDef, createCardInstance } from '../src/core';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports as it loads
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports as it loads
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpBoardValue, corpCardValue } from '../src/ai/evaluate';

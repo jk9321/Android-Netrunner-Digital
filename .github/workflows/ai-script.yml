@@ -187,14 +187,21 @@ jobs:
           pattern: shard-*
           merge-multiple: true
       # the runtime the pieces played on (bun or node: not the same games), kept with the output
-      - run: echo "${{ inputs.runtime || 'bun' }}" > out/runtime.txt; ls out | head -100; du -sh out
-      - uses: actions/upload-artifact@v4
+      # a run cancelled before any piece uploaded has no output: say so and skip the upload and the commit
+      - id: files
+        run: |
+          if [ ! -d out ]; then echo "no shard output (the run was cancelled or failed before any piece uploaded)"; echo "any=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "any=1" >> "$GITHUB_OUTPUT"
+          echo "${{ inputs.runtime || 'bun' }}" > out/runtime.txt; ls out | head -100; du -sh out
+      - if: steps.files.outputs.any == '1'
+        uses: actions/upload-artifact@v4
         with:
           name: out
           path: out/
       # Cloud threads cannot download artifacts, so the output also goes on the ai-batch-results
       # branch as scripts/<run id>.tar.gz (read it with git fetch origin ai-batch-results).
       - name: Keep the output on the ai-batch-results branch
+        if: steps.files.outputs.any == '1'
         env:
           LABEL: ${{ inputs.label }}
         run: |

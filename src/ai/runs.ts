@@ -12,7 +12,7 @@ import { rdOddsMarks } from '../core/engine/rdKnowledge';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaChance, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
-import { averagedCardValue, corpCardValue, tagTaken } from './evaluate';
+import { averagedCardValue, corpCardValue, coverageLost, coverageWorth, tagTaken } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
@@ -778,14 +778,21 @@ export function paysOrPrice(state: GameState, n: number, rest: number): number {
 }
 
 /**
- * An installed card the Corp gets to trash: about the Runner's best of the cards `what` can hit (trashHits; every card by
- * default), a breaker at its install cost and the time to replace it; 0 with none to hit. The loop-safe owner of "a Runner
- * card lost to a Corp trash" (registry C6): the rig's own term (runnerRigValue) loops through Botulus's formula (its host ice's trash subroutine reads the rig, which reads Botulus).
+ * An installed card the Corp gets to trash: the Runner's best of the cards `what` can hit (trashHits; every card by
+ * default), each at the more of its install proxy (rigCardTrashCost: install cost and the time to replace it) and the
+ * breaker coverage the rig loses with it (evaluate.ts coverageLost); 0 with none to hit.
+ * A named loop-cut copy of the rig owner's loss (evaluate.ts rigCardLost, which the Corp's Retribution and Trust
+ * Operation read): it shares that owner's coverage part, but prices the card's own term and the board plans by the proxy,
+ * since those read Botulus's formula, whose host ice's trash subroutine prices this, so the owner's full loss loops here.
  */
 export function trashedCardCost(state: GameState, what: Effect<'trashInstalled'>['what'] = 'card'): number {
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].filter(c => trashHits(c, what));
   if (rig.length === 0) return 0;
-  return Math.max(...rig.map(rigCardTrashCost));
+  // Once per board and `what`: every trash row, the tag clock's punisher and the walk's breaker ask it on the same board
+  return memo(state, `trashedCardCost:${what}`, () => {
+    const coverage = rig.some(c => state.runner.rig.programs.includes(c)) ? coverageWorth(state, state.runner.rig.programs) : 0;
+    return Math.max(...rig.map(c => Math.max(rigCardTrashCost(c), coverageLost(state, c, coverage))));
+  });
 }
 
 export interface BreakPlan {
@@ -1881,7 +1888,7 @@ export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): numbe
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
  * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own
  * decisions (serverWorth, corpBoardValue's Runner leaf) and the Corp's run gate. An unadvanced card behind ice reads the
- * pool's share: ice in front adds nothing to it (measured: /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md section 1).
+ * pool's share, times the measured iced-remote factor behind 2 or more ice (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   const p = onePool(state, 'runner');

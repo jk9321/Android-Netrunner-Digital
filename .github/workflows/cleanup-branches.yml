@@ -1,11 +1,12 @@
 # Deletes remote branches that are fully merged into beta or main.
 # Scheduled runs delete for real. Manual runs default to a dry run (list only).
-# A branch is deleted only if it has ZERO commits not already in beta or main,
-# is not on the protected list, has no open pull request, and its tip is not
+# A branch is deleted only if its work is already in beta or main (zero commits
+# not in them, or merging it into beta/main would change no file: squash merges and
+# cherry-picks), is not on the protected list, has no open pull request, and its tip is not
 # the current tip of main/beta (a brand-new branch looks "merged" until it
 # gets its first commit).
-# Abandoned branches with unmerged work: see docs/deleted-branches.md (one-time
-# list, archived as tags archive/<name> first; the step is in this file's history).
+# Unmerged branches untouched for STALE_DAYS are archived as tags archive/<name>
+# and deleted, except those on KEEP_UNMERGED. Restore: docs/deleted-branches.md.
 name: Cleanup merged branches
 
 on:
@@ -32,7 +33,12 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
       # Long-lived branches that must never be deleted (space separated).
       PROTECTED: 'main beta ai-batch-results'
-      # ONE-TIME delete list (empty; fifth list ran 2026-12-15): abandoned branches with unmerged
+      # Unmerged branches whose last commit is older than STALE_DAYS are archived as tag
+      # archive/<name> and deleted (Jeff 2026-12-20: measurement branches never merge).
+      # KEEP_UNMERGED lists parked work that must stay however old it gets.
+      STALE_DAYS: '7'
+      KEEP_UNMERGED: 'ai-runner-cardpass ai-runner-cardpass-r348 ai-teacher-net-gate ai-teacher-net-gate-r0 ai-dp16-behaviour ai-corp-stake-b ai-corp-gate-grade'
+      # ONE-TIME delete list (empty; sixth list ran 2026-12-20, run 50670122838): abandoned branches with unmerged
       # commits that the merged-only rule keeps forever. Format: name@sha. Runs ONLY on a
       # manual run (Actions > Cleanup merged branches > Run workflow; untick dry run for real).
       # A branch is deleted only while its tip is still exactly that sha. Each tip is tagged
@@ -63,6 +69,10 @@ jobs:
             gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "DELETED $name (tip $sha kept as tag archive/$name)"
           done
 
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Delete merged branches
         shell: bash
         run: |
@@ -84,7 +94,28 @@ jobs:
               ahead=$(gh api "repos/$REPO/compare/$base...$sha" --jq .ahead_by 2>/dev/null || echo "?")
               if [ "$ahead" = "0" ]; then merged="$base"; break; fi
             done
-            if [ -z "$merged" ]; then echo "keep  $name (has unmerged commits)"; continue; fi
+            if [ -z "$merged" ]; then
+              # Content check: the work landed by squash or cherry-pick, so merging the
+              # branch into beta (or main) would leave that tree unchanged.
+              git fetch -q origin "refs/heads/$name" 2>/dev/null || true
+              for base in beta main; do
+                base_tree=$(git rev-parse "origin/$base^{tree}")
+                merged_tree=$(git merge-tree --write-tree "origin/$base" "$sha" 2>/dev/null | head -1) || merged_tree=""
+                if [ "$merged_tree" = "$base_tree" ]; then merged="$base (content)"; break; fi
+              done
+            fi
+            if [ -z "$merged" ]; then
+              if [[ " $KEEP_UNMERGED " == *" $name "* ]]; then echo "keep  $name (unmerged, on the keep list)"; continue; fi
+              age_days=$(( ( $(date +%s) - $(git log -1 --format=%ct "$sha") ) / 86400 ))
+              if [ "$age_days" -lt "$STALE_DAYS" ]; then echo "keep  $name (has unmerged commits, last commit ${age_days}d ago)"; continue; fi
+              tag="archive/$name"
+              tag_sha=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha 2>/dev/null) || tag_sha=""
+              if [ -n "$tag_sha" ] && [ "$tag_sha" != "$sha" ]; then tag="archive/$name-${sha:0:8}"; tag_sha=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha 2>/dev/null) || tag_sha=""; fi
+              if [ "$DRY_RUN" = "true" ]; then echo "WOULD ARCHIVE+DELETE $name (unmerged, last commit ${age_days}d ago, tip $sha -> tag $tag)"; deleted=$((deleted+1)); continue; fi
+              if [ -z "$tag_sha" ]; then gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" >/dev/null; fi
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "ARCHIVED+DELETED $name (unmerged, last commit ${age_days}d ago, tip $sha kept as tag $tag)"
+              deleted=$((deleted+1)); continue
+            fi
             if [ "$DRY_RUN" = "true" ]; then
               echo "WOULD DELETE $name (merged into $merged, tip $sha)"
             else

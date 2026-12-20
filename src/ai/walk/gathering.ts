@@ -11,7 +11,7 @@ import type { WalkBoard, WalkIce, WalkState, WalkTarget } from './traversal';
  * A port, not a move: the gathering reads valuation-layer values (runs.ts breakPlans,
  * bypassModes, plannedSubroutines, subroutineFacts, runFirstIceUses, bioroidBreakClicks; valueModel's memo; pricing's
  * plan; nextTurnMoney's hosted), and src/ai/walk imports no value from the rest of src/ai (tests/codeHealth.test.ts). The
- * bodies stay in corp/hold.ts, which registers them once as it loads (as corpAI.ts fills corpPorts). An
+ * bodies stay in corp/hold.ts, which registers them once as it loads (as corpPortOwners.ts fills corpPorts). An
  * unset port throws: no fallback.
  */
 export interface Gathering {

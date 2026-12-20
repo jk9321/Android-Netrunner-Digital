@@ -11,6 +11,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
+import { tuning } from '../src/ai/synergy';
 
 const strip = (a: GameAction) => JSON.stringify(a).replace(/"promptId":"prompt-\d+",?/, '');
 const isOrder = (s: GameState) => {
@@ -21,6 +22,9 @@ const isOrder = (s: GameState) => {
 function play(seed: number, corpId: string, runnerId: string, off: boolean) {
   const deck = (id: string) => ALL_DECKS.find(d => d.id === id)!;
   abilityOrderHook.off = off;
+  // The old Corp as it plays when it is the Corp createAgent gives (plan.simpleCorp off): its reply samples' Corp is itself
+  const wasSimple = tuning.plan.simpleCorp;
+  tuning.plan.simpleCorp = false;
   try {
     const runner = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corpId), deck(runnerId))), {
       corp: new HeuristicCorpAI(),
@@ -37,6 +41,7 @@ function play(seed: number, corpId: string, runnerId: string, off: boolean) {
     return { moves, asked, winner: runner.state.winner };
   } finally {
     abilityOrderHook.off = false;
+    tuning.plan.simpleCorp = wasSimple;
   }
 }
 

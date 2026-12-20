@@ -75,7 +75,10 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // R-325 (no ice bump): remote-2's unseen unadvanced card behind ice reads the pool's measured share (was 8.758172837594964)
     // The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ 11.834775399800941 -> 10.1028,
     // R&D 2.842395459049929 -> 3.1311 (the zones conserve the pool)
-    const beta: Record<string, number> = { hq: 10.102815090026509, rd: 3.1310555106790012, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 6.67671183238656 };
+    // The iced-remote factor (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR): remote-2's unseen card behind 2 ice reads the
+    // measured share (remote-2 6.67671183238656 -> 10.0827), and the zones conserve the pool (HQ 10.102815090026509 ->
+    // 9.4334, R&D 3.1310555106790012 -> 3.0895)
+    const beta: Record<string, number> = { hq: 9.43336221320947, rd: 3.0894631943388435, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
