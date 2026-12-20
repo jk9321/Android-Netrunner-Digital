@@ -17,7 +17,7 @@ import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCar
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
-import { breachChance, centralAccess, runRate } from './accessRisk';
+import { breachChance, centralAccess, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
@@ -422,6 +422,30 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
 }
 
 /**
+ * Agendas installed in remotes (Corp view only, as the HQ exposure; never in the Runner's frames): the Runner's next turn
+ * gets into a remote at accessRisk.ts breachChance (the remote's run rate times its ice's pass odds, an open remote 1) and
+ * a breach takes every agenda in its root (breachPool's fixed part, rules 7.3.2, 7.4), each at both sides' points
+ * (stolenAgendaCost 'swing', as the HQ exposure prices one). Charged only for the agendas still there on that turn (one
+ * the Corp finishes this turn on the turn's shared budget is scored first: agendaRunnerTurns), and on the Runner's own
+ * turn by the runs its clicks left can make. The turns after are agendaWorth's (its standing odds); this is the next
+ * turn's loss to both sides, which the floor on agendaWorth no longer carries. Owner of an agenda lost from a remote
+ * (registry).
+ */
+export function remoteAgendasExposure(state: GameState, viewer: SideCode, budgets?: Map<string, { clicks: number; credits: number }>): number {
+  if (viewer !== 'corp' || runnerFrame()) return 0;
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
+  if (turnLeft <= 0) return 0;
+  let loss = 0;
+  for (const server of Object.values(state.corp.servers)) {
+    if (!server.isRemote) continue;
+    const held = fixedAgendas(state, server.id).filter(c => agendaRunnerTurns(state, Math.max(0, advancementRequirement(state, c) - c.advancementCounters), false, budgets?.get(c.instanceId) ?? state.corp) >= 1);
+    if (held.length === 0) continue;
+    loss += breachChance(state, server.id) * held.reduce((n, c) => n + stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, 'swing'), 0);
+  }
+  return logValue('agenda', 'remoteAgendasExposure', state, loss * turnLeft, viewer);
+}
+
+/**
  * The share of HQ's agendas still in HQ on the Runner's next turn, as the hand price assumes them installed (handValues
  * playedWorth, agendaRunnerTurns): one click each (rule 5.2.6), the Corp's clicks left taken by them in turn, so on the
  * Corp's turn max(0, a - clicks) of a known agendas; on the Runner's turn all. With no agenda the Corp knows of (HQ's
@@ -486,7 +510,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer);
+  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
 }
 
 /**
