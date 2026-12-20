@@ -7,8 +7,8 @@ import type { CardInstance, GameState } from '../core';
  * letIn: the let-in owner (corp/rez.ts letInValue), for prompts.ts's trace bid.
  * runStands: where the Runner stands in a run and the hold owner's verdict from there (corp/hold.ts, its walk key with
  * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term.
- * iceServers: the servers the Corp's order offers an ice's install at (corp/candidates.ts offeredIceServers), for the
- * price of an ice in R&D (handValues.ts placedIce).
+ * iceServers: the server the clean-sheet Corp's ice steps would install an ice on (simpleCorp.ts rulesIceServers), for
+ * the price of an ice in R&D (handValues.ts placedIce).
  * centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie between
  * an ice install prompt's servers.
  * rezCostAnswer: the way an ice's rez cost is paid (rezPayment.ts, the counts' way too), for prompts.ts.
