@@ -1,31 +1,21 @@
 import { CardInstance, GameAction, GameState, getLegalActions, isLegalAction } from '../core';
-import { Agent, FreeActionGuard, ScoredAction } from './agent';
+import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
-import { PlanMemory, corpDecisionView, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
+import { PlanMemory, corpDecisionView, countHonest, dominated, planTurn, plannerOn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyAgents, type ReplyCall, replySampled } from './runnerReply';
 import { HeuristicRunnerAI } from './runnerAI';
-import { decideRez, letInValue } from './corp/rez';
-import { holdingRezIds, rezMoney } from './corp/rezMoney';
-import { runStands } from './corp/hold';
-import { runLoss } from './corp/pools';
-import { registerCorpPorts } from './corpPorts';
-import { thinnestCentrals } from './corp/placement';
-import { rezCostAnswer, rezSetCost } from './rezPayment';
+import { decideRez } from './corp/rez';
+import './corpPortOwners';
 import { plan } from './pricing';
-import { CorpMemory, corpDecide, countHonest, playoutLine } from './corp/core';
-import { asRanked, corpCandidates, offeredIceServers, plannerIntake, purgeLive, purgePass } from './corp/candidates';
+import { CorpMemory, corpDecide, playoutLine } from './corp/core';
+import { asRanked, corpCandidates, plannerIntake, purgeLive, purgePass } from './corp/candidates';
 import { keptActions } from './corp/legal';
 
 /**
  * The Corp agent: a shell over the pipeline (corp/core.ts corpDecide), the order of ordinary moves (corp/candidates.ts) and the turn
  * planner as its look-ahead. It holds no rule and no number. It stays outside corp/ because it builds the agents its look-ahead plays (REPLY_AGENTS).
  */
-
-export interface HeuristicOptions {
-  /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
-  planner?: boolean;
-}
 
 /** The agents each Runner-reply sample plays, planners off (runnerReply.ts imports no agent): the one place they are chosen. */
 export const REPLY_AGENTS: ReplyAgents = { corp: () => new HeuristicCorpAI({ planner: false }), runner: () => new HeuristicRunnerAI({ planner: false }) };
@@ -98,21 +88,3 @@ export class HeuristicCorpAI implements Agent {
   }
 }
 
-// The Corp owners the valuation layer and prompts.ts read: one registration, as the Corp agent loads
-registerCorpPorts({
-  keep: state => rezMoney(state).keep,
-  holdingRezIds,
-  // The run term in prompts.ts (the hold owner's run stand with its key; the let-in loss)
-  runStands,
-  runLoss,
-  // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
-  letIn: state => letInValue(state),
-  // The price of an ice in R&D (handValues.ts placedIce): where the order offers its install
-  iceServers: offeredIceServers,
-  // The tie between an ice install prompt's servers in prompts.ts: HQ and R&D in the ice fallback's order
-  centralOrder: (state, card) => thinnestCentrals(state, card),
-  // The way an ice's rez cost is paid (a forfeit or credits): the counts' price, for the rez-cost prompt in prompts.ts
-  rezCostAnswer: state => rezCostAnswer(state),
-  // What a rez takes from the pool and pays back (a forfeit, hosted credits), for the rez budget in iceValues.ts
-  rezPaid: (state, ice, credits) => rezSetCost(state, [ice], credits),
-});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../src/ai'; // the AI entry: corpAI.ts fills the Corp ports (the Corp view's credit need reads the keep)
+import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (the Corp view's credit need reads the keep)
 import { knownSubroutineCost, trashedCardCost } from '../src/ai/runs';
 import { P, asSide, withPricing } from '../src/ai/pricing';
 import { K } from '../src/ai/params';

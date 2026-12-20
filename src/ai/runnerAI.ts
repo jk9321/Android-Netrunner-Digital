@@ -1,10 +1,9 @@
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
-import { Agent, FreeActionGuard, ScoredAction } from './agent';
+import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
-import type { HeuristicOptions } from './corpAI';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory, abilityBreachWorth } from './runs';
