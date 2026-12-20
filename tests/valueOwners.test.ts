@@ -62,10 +62,15 @@ const P3_GAPS: Record<string, number> = {
  * Re-counted run pace (scripts/odds-recount.ts): the floored gaps move (Nanisivik Grid, Letheia Nisei, Moon Pool, Vera
  * Ivanovna Shuyskaya, Mavirus).
  */
+/*
+ * Counters a card places at their best place (effectValues.ts keptCountersWorth, the placesCounters fact): this new board
+ * has no installed card and no agenda in HQ to take them, so Vladisibirsk City Grid and The Holo Man sit on the floor
+ * rezzed as well as unrezzed, and their gap is their whole rez cost (3 and 2).
+ */
 const FLOORED: Record<number, Record<string, number>> = {
-  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.27, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.52, 'Vladisibirsk City Grid': 0.8, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  0: { 'Vovô Ozetti': 0.23, 'Wage Workers': 0.61, 'Cybersand Harvester': 0.51, 'Hearts and Minds': 0.09, 'Nanisivik Grid': 1.27, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.52, 'Vladisibirsk City Grid': 3, 'The Holo Man': 2, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
   // Mavirus at score 4: 0.86 (was 0.92) since its net damage reads the clock through the Corp's hand chance
-  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.27, 'Vera Ivanovna Shuyskaya': 0.73, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.87, 'Vladisibirsk City Grid': 0.8, Mavirus: 0.86, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
+  4: { 'Wage Workers': 0.79, 'Cybersand Harvester': 0.69, 'Hearts and Minds': 0.21, 'Magistrate Revontulet': 0.05, 'Nanisivik Grid': 1.27, 'Vera Ivanovna Shuyskaya': 0.73, 'Trieste Model Bioroids': 1.8, 'Moon Pool': 1.87, 'Vladisibirsk City Grid': 3, 'The Holo Man': 2, Mavirus: 0.86, 'Letheia Nisei': 0.47, 'Bass CH1R180G4': 1.8, 'La Costa Grid': 0.8, 'Cayambe Grid': 0.3 },
 };
 
 describe('valuation V-A known answers', () => {

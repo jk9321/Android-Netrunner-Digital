@@ -9,16 +9,16 @@ import type { IceSubtype } from '../core/scripts/types';
 import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
-import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
+import { CARDS, advancePayloadOf, corpFormula, countersOneUsePlaces, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice, hqAgendaInstallWorth } from './handValues';
-import { agendaWorth, breakerTypesNow, hiddenCardOdds, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
 import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, remoteAgendaOdds, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
-import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, poolAgendas, runnerHidden, zoneAgendaOdds } from './hiddenPool';
-import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
+import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, poolAgendaMean, poolAgendas, runnerHidden, zoneAgendaOdds } from './hiddenPool';
+import { frameKeys, modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
@@ -1311,15 +1311,32 @@ export function countersPlacedWorth(state: GameState, n: number, viewer: SideCod
 }
 
 /**
+ * The counters one use of `code` places (its placesCounters fact: Moon Pool, Vladisibirsk City Grid, Hype Machine, The
+ * Holo Man) at countersPlacedWorth, as the card's keep reads it, in the frame's view (pricing.ts runnerFrame): asked once per decision on its root board
+ * (the anchor inDecision made) and read on every board the decision prices, as handValues.ts iceServers is. A keep is
+ * read on every leaf, and the counters' best place reads the Corp's agendas and remotes, which one turn barely moves
+ * (a stated approximation: a leaf that installs or scores an agenda reads the root's place). Outside a decision, the
+ * asking board's own.
+ */
+export function keptCountersWorth(state: GameState, code: string): number {
+  const root = pricing().anchor?.root ?? state;
+  const n = countersOneUsePlaces(code, root);
+  const viewer: SideCode = runnerFrame() ? 'runner' : 'corp';
+  return memo(root, `keptCounters:${n}:${frameKeys().context}`, () => countersPlacedWorth(root, n, viewer));
+}
+
+/**
  * The agendas of the Runner's hidden-card pool (hiddenPool.ts poolAgendas), by distinct advancement cost and points, each
- * with its share of them; with none left, the pool's mean agenda (evaluate.ts hiddenCardOdds) at share 1. Kept per board.
+ * with its share of them; with none left, the pool's mean agenda (hiddenPool.ts poolAgendaMean, which reads no keep) at share 1. Kept
+ * per board.
  */
 function runnerAgendaMix(state: GameState): { cost: number; points: number; share: number }[] {
   return memo(state, 'runnerAgendaMix', () => {
-    const codes = poolAgendas(onePool(state, 'runner'));
+    const pool = onePool(state, 'runner');
+    const codes = poolAgendas(pool);
     if (codes.length === 0) {
-      const odds = hiddenCardOdds(state);
-      return [{ cost: odds.agendaCost, points: odds.agendaPoints, share: 1 }];
+      const mean = poolAgendaMean(pool);
+      return [{ cost: mean.agendaCost, points: mean.agendaPoints, share: 1 }];
     }
     const groups = new Map<string, { cost: number; points: number; share: number }>();
     for (const code of codes) {

@@ -406,17 +406,21 @@ export function rootAgendaOdds(state: GameState, p: HiddenPool, card: CardInstan
   return share > 0 ? agendas / share : 0;
 }
 
-/** What a facedown installed root card could be: the typical advancement and points of the pool's agendas, and the mean `keep` of its assets and upgrades (the chance it is an agenda: rootAgendaChance). */
+const meanOf = (xs: number[], fallback: number) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : fallback);
+
+/**
+ * The typical advancement and points of the pool's agendas (an advancement 3, 2-point agenda when the pool holds none).
+ * Reads no card's keep, so a keep may read it (effectValues.ts runnerAgendaMix) without pricing itself again.
+ */
+export function poolAgendaMean(p: HiddenPool): { agendaCost: number; agendaPoints: number } {
+  const agendas = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'agenda');
+  return { agendaCost: Math.round(meanOf(agendas.map(d => d.advancement_cost ?? 3), 3)), agendaPoints: meanOf(agendas.map(d => d.agenda_points ?? 2), 2) };
+}
+
+/** What a facedown installed root card could be: the typical agenda (poolAgendaMean), and the mean `keep` of its assets and upgrades (the chance it is an agenda: rootAgendaChance). */
 export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { agendaCost: number; agendaPoints: number; other: number } {
-  const defs = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'agenda' || d.type_code === 'asset' || d.type_code === 'upgrade');
-  const agendas = defs.filter(d => d.type_code === 'agenda');
-  const others = defs.filter(d => d.type_code !== 'agenda');
-  const mean = (xs: number[], fallback: number) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : fallback);
-  return {
-    agendaCost: Math.round(mean(agendas.map(d => d.advancement_cost ?? 3), 3)),
-    agendaPoints: mean(agendas.map(d => d.agenda_points ?? 2), 2),
-    other: mean(others.map(d => keep(d.code)), 1),
-  };
+  const others = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'asset' || d.type_code === 'upgrade');
+  return { ...poolAgendaMean(p), other: meanOf(others.map(d => keep(d.code)), 1) };
 }
 
 /** The pool's traps (codes, by `isTrap`: runs.ts owns what a trap is) and its agendas (count). */

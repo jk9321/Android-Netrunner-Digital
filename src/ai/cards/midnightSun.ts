@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, keptCountersWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
@@ -302,7 +302,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     placesCounters: () => 2,
     synergy: { gives: { advance: 0.5, discard: 1 } },
     value: { keep: 1 },
-    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') - cost) }),
+    // Its other effects at the card rate's stand-in; the counters it places at their best place (keptCountersWorth)
+    corp: (state, code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') + keptCountersWorth(state, code) - cost) }),
   },
   // Anemone
   '33043': {
@@ -389,8 +390,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     placesCounters: () => 2,
     synergy: { gives: { advance: 1.5 } },
     value: { keep: 1.5, upgrade: [2.5, 0] },
-    corp: (_state, _code, { cost }) => {
-      const remote = Math.max(0.3, 2.5 - cost);
+    // The counters it moves, at their best place (keptCountersWorth)
+    corp: (state, code, { cost }) => {
+      const remote = Math.max(0.3, keptCountersWorth(state, code) - cost);
       return { keep: remote, upgrade: [remote, 0] };
     },
   },

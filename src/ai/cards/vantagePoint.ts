@@ -2,7 +2,7 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, keptCountersWorth, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
 import { cardTag, onBoard } from '../evaluate';
@@ -395,9 +395,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [1.5, 0] }, // A free advancement counter after an agenda
-    // Free to rez after an agenda; trash for an advancement counter in this root
-    corp: () => {
-      const counter = P(K.click) + 1;
+    // Free to rez after an agenda; trash for an advancement counter in this root, at its best place (keptCountersWorth)
+    corp: (state, code) => {
+      const counter = keptCountersWorth(state, code);
       return { keep: 0.6 * counter, upgrade: [0.8 * counter, 0] };
     },
   },

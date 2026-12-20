@@ -2,7 +2,7 @@ import { cardDef, GameState, getCardScript } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES } from '../valueModel';
-import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, deckCount, deckShare, keptCountersWorth, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../runs';
 import { tagCost } from '../runs';
@@ -919,9 +919,9 @@ export const LIBERATION: Record<string, CardAI> = {
     placesCounters: () => 3,
     synergy: { gives: { advance: 1.5 } },
     value: { keep: 2, upgrade: [3, 1] },
-    // 2 advancement counters for a click and 4 credits; moves each turn
-    corp: (_state, _code, { cost }) => {
-      const remote = Math.max(0.3, 2 * (P(K.click) + 1) - 4 + 2 - cost);
+    // Advancement counters for a click and 4 credits, at their best place (keptCountersWorth); moves each turn
+    corp: (state, code, { cost }) => {
+      const remote = Math.max(0.3, keptCountersWorth(state, code) - 4 + 2 - cost);
       return { keep: remote, upgrade: [remote, 0.5] };
     },
   },
