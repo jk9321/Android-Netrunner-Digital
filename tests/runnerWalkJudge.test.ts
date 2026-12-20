@@ -93,4 +93,20 @@ describe('the engine as judge (reading rule 2, M7)', () => {
     const { gaps } = judgeBoards(20261202, 300, 'reask');
     expect(gaps).toEqual([]);
   }, 600_000);
+
+  it('an ice resolving another ice\'s subroutine: the walk pays where the engine asks (board 199, Mycoweb resolving Lamplighter\'s)', () => {
+    // The walk keys a lent subroutine by the ice it is printed on; the prompt the engine opens names that ice, so the line's
+    // pay step on it answers the prompt (walkTranslate.ts resolvingSub) and the run breaches with no tag
+    const r = seeded(20261201);
+    for (let k = 0; k < 199; k++) judgeBoard(r);
+    const s = judgeBoard(r);
+    expect(named(s, 'remote1')).toContain('Mycoweb');
+    expect(named(s, 'remote1')).toContain('Lamplighter');
+    for (const mode of ['line', 'reask'] as const) {
+      const j = honest(() => judgeRun(structuredClone(s), 'remote1', mode));
+      expect([mode, ...j.diffs, ...j.gaps]).toEqual([mode]);
+      expect(j.actual.kind).toBe('breach');
+      expect(j.actual.tags).toBe(0);
+    }
+  }, 120_000);
 });

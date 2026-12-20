@@ -1,10 +1,9 @@
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
-import { Agent, FreeActionGuard, ScoredAction } from './agent';
+import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
-import type { HeuristicOptions } from './corpAI';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory, abilityBreachWorth } from './runs';
@@ -13,6 +12,7 @@ import { agentDecision, P, plan } from './pricing';
 import { CARDS, abilityBreachOf } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
+import { clickOrder, withClicks } from './bestClick';
 import { honestPromptAnswer } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
@@ -69,6 +69,19 @@ function gainedOn(board: GameState, n: number, gain: number, from?: string): Gam
  * subtypes it can't break yet, and runs the server with the best expected
  * value for its cost. It only looks at public information when planning runs.
  */
+
+/**
+ * Whether a play is asked again on fewer clicks (bestClick.ts): events and card abilities, unless the play is a run or
+ * begins one (its row is a walk; two runs are substitutes). Runs, installs and the basic actions are not (the basic
+ * credit click is the reference every re-asked play is read against).
+ */
+function reAskedPlay(view: GameState, action: GameAction): boolean {
+  if (action.type !== 'PLAY_OPERATION_OR_EVENT' && action.type !== 'USE_ABILITY') return false;
+  const after = simulate(view, action);
+  if (!after) return false;
+  const ask = activePrompt(after);
+  return !(after.activeRun && !view.activeRun) && !(ask?.kind === 'effect_choice' && ask.options.length > 0 && ask.options.every(o => after.corp.servers[o.id]));
+}
 
 export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
@@ -190,7 +203,20 @@ export class HeuristicRunnerAI implements Agent {
       // Each row on the board's scale (onBoard)
       const rated = rankRunRows(view, asks);
       runs.forEach((r, i) => (r.score = this.onBoard(rated[i], view, before)));
-      return rows.sort((a, b) => b.score - a.score);
+      rows.sort((a, b) => b.score - a.score);
+      // The plays this turn has room for, in the order of the click each is worth most on (bestClick.ts): priced on
+      // the same boards with fewer clicks
+      const boards = new Map<number, { board: GameState; seen: GameState; before: number }>();
+      const price = (k: number, action: GameAction) => {
+        let at = boards.get(k);
+        if (!at) {
+          const board = withClicks(state, 'runner', k);
+          const seen = view === state ? board : withClicks(view, 'runner', k);
+          boards.set(k, (at = { board, seen, before: evaluate(seen, 'runner') }));
+        }
+        return this.scoreMain(at.board, action, at.before, at.seen);
+      };
+      return clickOrder(state, 'runner', rows, { price, reAsked: action => reAskedPlay(view, action) });
     });
   }
 

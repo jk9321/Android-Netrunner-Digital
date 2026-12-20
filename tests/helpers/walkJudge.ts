@@ -231,6 +231,10 @@ export const FACT_GAPS: { name: string; on: (s: GameState, server: string, label
   // and a rerun after it), the engine's Corp its own policy (corp/rez.ts STOPPER_POLICY: Event Horizon only on a server
   // that matters, B-1001 too since cleanup lane 6 brief C, F111; below that, tracker F198). The Corp's choice, not a gap
   { name: 'stopper', on: (s, server) => serverStoppers(s, server, false, c => CARDS[c.cardCode]?.stopper, () => 0, () => 0).length > 0 },
+  // A subroutine resolved on another ice (Mycoweb's "Resolve 1 subroutine on a rezzed sentry"): the walk's unless step
+  // names the host ice and its subroutine, the translator matches an unless step on the encountered ice and its resolving
+  // index (runner/walkTranslate.ts promptStep), so the borrowed prompt gets no step and its fallback answer (R-399 build:
+  // board 199, Lamplighter's tag taken, then its "End the run if the Runner is tagged")
   { name: "Sorocaban's limit", on: (s, server, _l, diffs) => iceTitles(s, server).includes('Sorocaban Blade') && diffs.every(d => d.startsWith('gone:') || (d.startsWith('power:') && rigTitles(s).includes('Curupira'))) },
 ];
 

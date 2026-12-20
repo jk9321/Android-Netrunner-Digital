@@ -200,6 +200,20 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.add_run }}
           github-token: ${{ github.token }}
+      # A base or added run launched beside this one may still be summing: its artifacts and its results header (the
+      # runtime it played on) appear only when it ends, so wait for it (up to 60 min) before reading either
+      - if: inputs.base_run != '' || inputs.add_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in ${{ inputs.base_run }} ${{ inputs.add_run }}; do
+            for i in $(seq 1 60); do
+              status=$(gh api "repos/${{ github.repository }}/actions/runs/$id" --jq .status 2>/dev/null || echo unknown)
+              [ "$status" = completed ] && break
+              echo "run $id is $status: waiting (minute $i)"; sleep 60
+            done
+            [ "$status" = completed ] || echo "::warning::run $id still $status after 60 min; reading what it has saved"
+          done
       # The paired base: its saved per-deal results (the deals artifact), or its shards for a batch from before deals were saved
       - if: inputs.base_run != ''
         uses: actions/download-artifact@v4
@@ -230,7 +244,12 @@ jobs:
           # names one played on node. Node and Bun differ in last-bit float rounding, so they play different games and a
           # pair or top-up across runtimes is not a pair (RULE-PAIRED-BATCHES): the summary says RUNTIME MISMATCH and the run fails.
           git fetch -q --depth=1 origin ai-batch-results || true
-          runtime_of() { local r; r=$(git show "FETCH_HEAD:results/$1.txt" 2>/dev/null | head -n 1 | grep -oE '\| runtime [a-z]+' | awk '{print $3}'); echo "${r:-node}"; }
+          # A run with no kept summary at all (it failed before saving one) is unknown, not node: no mismatch is claimed.
+          runtime_of() {
+            local h; h=$(git show "FETCH_HEAD:results/$1.txt" 2>/dev/null | head -n 1)
+            if [ -z "$h" ]; then echo "::warning::run $1 has no kept summary on ai-batch-results; its runtime is unknown, so the runtime check is skipped" >&2; return; fi
+            local r; r=$(printf '%s' "$h" | grep -oE '\| runtime [a-z]+' | awk '{print $3}'); echo "${r:-node}"
+          }
           base_rt=""; [ -n "$BASE_RUN" ] && base_rt=$(runtime_of "$BASE_RUN")
           add_rt=""; [ -n "$ADD_RUN" ] && add_rt=$(runtime_of "$ADD_RUN")
           {

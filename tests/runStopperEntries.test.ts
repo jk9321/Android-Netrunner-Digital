@@ -19,7 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import '../src/ai'; // corpAI.ts fills the Corp ports decideRez's simulations read
+import '../src/ai'; // corpPortOwners.ts fills the Corp ports decideRez's simulations read
 import { CARDS } from '../src/ai/cards';
 import { decideRez, stopReadings } from '../src/ai/corp/rez';
 import { asSide } from '../src/ai/pricing';

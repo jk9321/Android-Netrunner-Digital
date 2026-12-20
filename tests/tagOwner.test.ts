@@ -23,7 +23,7 @@ import { tagCost } from '../src/ai/runs';
 import { creditsLessCost } from '../src/ai/valueModel';
 import { clickPrice } from '../src/ai/handValues';
 import { withPricing } from '../src/ai/pricing';
-import '../src/ai'; // the keep port (corpPorts.keep) is filled by corpAI: the tag clock's trash cost reads it (F110 part C)
+import '../src/ai'; // the keep port (corpPorts.keep) is filled by corpPortOwners.ts: the tag clock's trash cost reads it (F110 part C)
 import { inDecision } from './helpers/pricing';
 import { installCorpForTest, newGame, run } from './helpers';
 

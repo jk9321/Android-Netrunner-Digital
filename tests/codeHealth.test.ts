@@ -518,8 +518,8 @@ describe('AI code health (audit guards)', () => {
     expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(22);
   });
 
-  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents are
-  // handed in, corpAI.ts REPLY_AGENTS; the oracle's play-out is registered by index.ts), so no import cycle holds an agent
+  // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents and
+  // the oracle's play-out are registered by index.ts), so no import cycle holds an agent
   it('keeps every import cycle free of the agents (runnerAI.ts, corpAI.ts)', () => {
     const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('corpAI.ts'));
     expect(found).toEqual([]);
@@ -528,8 +528,8 @@ describe('AI code health (audit guards)', () => {
   // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': "REPLY_AGENTS: the reply samples' Runner (and the Corp agent's own rankMainActions, not the Runner's)",
-      'index.ts': 'createAgent: the Normal Runner; the oracle play-out it registers',
+      'corpAI.ts': "the Corp agent's own rankMainActions, not the Runner's",
+      'index.ts': 'createAgent: the Normal Runner; the oracle play-out and the reply agents it registers',
       'simpleCorp.ts': "B3's second Runner turn (secondTurnLeaf, SIMPLE.depth2, off by default)",
     };
     const found = aiFiles().map(f => f.replace(/\\/g, '/')).filter(f => f !== 'runnerAI.ts' && /\brankMainActions\(|new HeuristicRunnerAI\b/.test(aiText(f)));
@@ -608,7 +608,7 @@ describe('AI code health (audit guards)', () => {
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
-        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp): its own lock rule while SIMPLE.lockWalk is off; the hold walk (iceFit.ts remoteLocked) is the owner it moves to",
+        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp) for its money floor, ice choice and run rez; lock and fit decisions read the hold walk (iceFit.ts remoteLocked/iceFitsRig); F303 step 2 moves the rest",
         'iceFit.ts#iceNeedNow': "the window count's bar metric (12-16 definition), never a decision",
       },
     };
@@ -764,7 +764,8 @@ describe('AI code health (audit guards)', () => {
 
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': 'the Corp agent, and the one corpPorts registration',
+      'corpAI.ts': 'the Corp agent',
+      'corpPortOwners.ts': 'the one corpPorts registration (the Corp owners the valuation layer and prompts.ts read)',
       'index.ts': 'the AI entry',
       'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
@@ -790,7 +791,7 @@ describe('AI code health (audit guards)', () => {
   it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
     expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
-    expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpAI.ts']);
+    expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpPortOwners.ts']);
   });
 
   // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
@@ -888,7 +889,7 @@ describe('AI code health (audit guards)', () => {
       .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
       .join('\n');
     // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
-    expect(lines('corpAI.ts')).toBeLessThanOrEqual(118);
+    expect(lines('corpAI.ts')).toBeLessThanOrEqual(90);
     expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
     expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
   });
