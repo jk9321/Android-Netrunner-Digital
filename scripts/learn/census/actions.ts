@@ -64,6 +64,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'effectValues:threatsAudit': STATS,
   'effectValues:handThreats': 'NONE: the chance the Corp holds a clock threat next turn (HQ size, the Runner\'s marks and the hidden pool: facts)',
   'effectValues:certainUses': 'NONE: the certain hits on a board (card text, public counters and the HQ cards the Runner surely knows: facts)',
+  'effectValues:coreSteps': 'NONE: coreStep\'s re-entry mark (a value loop guard), on only while a step prices its boards, off between decisions',
   'evaluate:ICE_TYPES': STATIC,
   'evaluate:evalCalls': STATS,
   'evaluate:tagDamageDecks': 'NONE: whether the Corp\'s live cards hold a damage-clock tag use (a deck fact, keyed by the Corp state object)',
