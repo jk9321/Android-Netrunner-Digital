@@ -25,7 +25,10 @@ const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
-const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
+// skip=a,b: deals left out of both arms of a pair (the Starlit Knight hang until F310 is on beta)
+const ARGS_SKIP = (process.env.ARGS ?? '').match(/skip=(\S+)/)?.[1];
+const skip = new Set((ARGS_SKIP ?? '').split(',').filter(Boolean).map(Number));
+const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard).filter(d => !skip.has(d[0]));
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
