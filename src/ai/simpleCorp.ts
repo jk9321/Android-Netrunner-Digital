@@ -16,7 +16,7 @@ import {
 import { Agent, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
 import { inDecision } from './handValues';
-import { answerPrompt, settled } from './prompts';
+import { answerPrompt, settled, simulate } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
@@ -25,7 +25,7 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
+import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed, rezToUse, upgradeClickUse } from './rezTiming';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
@@ -174,6 +174,11 @@ export const SIMPLE = {
    * match-point answer at a run's rez window (matchPointRez). Off: v1 (every non-trap asset at the turn's start, no match-point read).
    */
   rootRez: true,
+  /**
+   * With rootRez: an upgrade that works outside runs is rezzed just before its effect pays (waitsForRun, triggerRez): its
+   * click use, or the score, install or action-phase end its trigger fires on. Off: those upgrades wait for a run too.
+   */
+  triggerRez: true,
   /**
    * runRez: ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no
    * subroutine of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is. Off: v1.
@@ -542,7 +547,7 @@ export class SimpleCorpAI implements Agent {
     return agentDecision('corp', () => {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
-      if (isLegalAction(state, action)) return this.played(state, action);
+      if (isLegalAction(state, action)) return this.played(state, (SIMPLE.triggerRez && triggerRez(state, action)) || action);
       // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
@@ -689,11 +694,44 @@ function fallback(state: GameState): GameAction {
 
 /**
  * With rootRez: an upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
- * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
- * pays their cost before they do anything.
+ * Grid, turnStartPlacesOf) or, with triggerRez, right before its click use (The Holo Man: rezTiming.ts upgradeClickUse,
+ * rezToUse); one whose effect fires on a Corp action is rezzed just before that action (triggerRez); the rest wait for a
+ * run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early pays their cost before they do anything.
  */
-function waitsForRun(card: CardInstance): boolean {
-  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
+function waitsForRun(s: GameState, card: CardInstance): boolean {
+  if (!isUpgrade(card) || turnStartPlacesOf(card.cardCode)) return false;
+  return !(SIMPLE.triggerRez && upgradeClickUse(card) && rezToUse(s, card));
+}
+
+/**
+ * triggerRez: the rez that goes just before `action` so an upgrade's own-turn trigger fires on it (rezTiming.ts
+ * ownTurnTrigger): an agenda scored from the upgrade's server, a card installed in its root, the action phase's end. Only
+ * when the rez is payable and `action` is still legal after it; the next decision plays the action on the new board.
+ */
+export function triggerRez(state: GameState, action: GameAction): GameAction | undefined {
+  const at = (id: string | undefined) => (id ? Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id)) : undefined);
+  let server: ServerState | undefined;
+  let fires: OwnTurnTrigger;
+  if (action.type === 'SCORE_AGENDA') {
+    server = at(action.cardInstanceId);
+    fires = 'score';
+  } else if (action.type === 'INSTALL_CARD' && action.targetServerId && !action.asNewRemote) {
+    const card = state.corp.hq.find(c => c.instanceId === action.cardInstanceId);
+    if (!card || isIce(card)) return undefined;
+    server = state.corp.servers[action.targetServerId];
+    fires = 'install';
+  } else if (action.type === 'END_TURN' && state.corp.clicks <= 0) {
+    fires = 'endAction';
+  } else return undefined;
+  const roots = server ? server.root : Object.values(state.corp.servers).flatMap(v => v.root);
+  for (const card of roots) {
+    if (card.isRezzed || ownTurnTrigger(card) !== fires) continue;
+    const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
+    if (!isLegalAction(state, rez)) continue;
+    const after = simulate(state, rez);
+    if (after && isLegalAction(after, action)) return rez;
+  }
+  return undefined;
 }
 
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
@@ -705,7 +743,7 @@ function turnStart(ctx: Ctx): GameAction {
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(card) : !isAsset(card) || isTrap(card.cardCode)) continue;
+      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(s, card) : !isAsset(card) || isTrap(card.cardCode)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -887,7 +925,7 @@ const STEPS: Record<string, Step> = {
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
-      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
+      if (!card || isIce(card) || waitsForRun(m.s, card) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
       // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
       if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;

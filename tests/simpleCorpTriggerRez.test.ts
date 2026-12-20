@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { GameAction, GameState } from '../src/core';
+import { SIMPLE, SimpleCorpAI, triggerRez } from '../src/ai/simpleCorp';
+import { installCorpForTest, installIceForTest, newGame, putInHand } from './helpers';
+
+// Jeff 12-20: an upgrade that protects a server in a run (Anoetic Void, Manegarm Skunkworks) waits for the run; one whose
+// effect works outside runs is rezzed when the Corp wants the effect, just before it fires (rezTiming.ts ownTurnTrigger,
+// from the card's script triggers, no card list): Malapert Data Vault before the score from its server (rule 9.1.4: a
+// paid ability window before the score action's effects), Tranquility Home Grid before an install in its root.
+const board = (): GameState => {
+  const s = newGame();
+  s.activePlayer = 'corp';
+  s.corp.clicks = 3;
+  s.corp.credits = 10;
+  return s;
+};
+const decide = (s: GameState, on: boolean): GameAction => {
+  const saved = SIMPLE.triggerRez;
+  SIMPLE.triggerRez = on;
+  try {
+    return new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
+  } finally {
+    SIMPLE.triggerRez = saved;
+  }
+};
+
+describe('SimpleCorpAI rezzes an off-run upgrade just before its trigger fires (triggerRez)', () => {
+  it('Malapert Data Vault is rezzed right before the agenda in its root is scored; off, the score goes first', () => {
+    const s = board();
+    installIceForTest(s, '33043', 'remote-9', false);
+    const vault = installCorpForTest(s, '30066', 'remote-9');
+    const agenda = installCorpForTest(s, '30067', 'remote-9');
+    s.corp.servers['remote-9'].root.find(c => c.instanceId === agenda)!.advancementCounters = 4;
+    expect(decide(s, true)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: vault });
+    expect(decide(s, false)).toMatchObject({ type: 'SCORE_AGENDA', cardInstanceId: agenda });
+  });
+
+  it('a score or install elsewhere, and a run-time upgrade (Manegarm Skunkworks), get no rez', () => {
+    const s = board();
+    installCorpForTest(s, '30066', 'remote-8');
+    installCorpForTest(s, '30042', 'remote-9');
+    const agenda = installCorpForTest(s, '30067', 'remote-9');
+    expect(triggerRez(s, { type: 'SCORE_AGENDA', player: 'corp', cardInstanceId: agenda } as GameAction)).toBeUndefined();
+  });
+
+  it('Tranquility Home Grid is rezzed before a card is installed in its root, not before an ice install', () => {
+    const s = board();
+    const grid = installCorpForTest(s, '26105', 'remote-9');
+    const asset = putInHand(s, 'corp', 'asset');
+    const ice = putInHand(s, 'corp', 'ice');
+    const install = (id: string) => ({ type: 'INSTALL_CARD', player: 'corp', cardInstanceId: id, targetServerId: 'remote-9' }) as GameAction;
+    expect(triggerRez(s, install(asset))).toMatchObject({ type: 'REZ_CARD', cardInstanceId: grid });
+    expect(triggerRez(s, install(ice))).toBeUndefined();
+  });
+});
