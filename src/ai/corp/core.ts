@@ -45,12 +45,9 @@ export interface CorpContext {
 }
 
 
-/**
- * ai-honest-corp-decision: the deciding Corp's decisions taken again on the real state (an answer not legal there, a
- * prompt the view cannot hold), by cause, for the fire count (scripts/honest-corp-decision); expected near zero.
- */
-export const honestCorpCounts: Record<string, number> = {};
-export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (honestCorpCounts[cause] ?? 0) + 1);
+/** The real-state fallback counts (honestCounts.ts, their one owner), re-exported for this file's readers. */
+import { countHonest } from '../honestCounts';
+export { countHonest, honestCorpCounts } from '../honestCounts';
 
 /**
  * The Corp's action at `state` (see the file comment). `view`: the state every question reads (ai-honest-corp-decision,

@@ -26,7 +26,7 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
-import { countHonest } from './corp/core';
+import { countHonest } from './honestCounts';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
@@ -172,11 +172,22 @@ const isCentral = (id: string) => id === 'hq' || id === 'rd' || id === 'archives
 const remotes = (s: GameState): ServerState[] => Object.values(s.corp.servers).filter(v => v.isRemote);
 
 
+/**
+ * An error a read below swallowed (its fallback answer stands), counted by where. Under vitest it is thrown, so a test
+ * meets it, unless SIMPLE_SWALLOW_OK is set.
+ */
+export const swallowedCounts: Record<string, number> = {};
+function swallowed(where: string, err: unknown): void {
+  swallowedCounts[where] = (swallowedCounts[where] ?? 0) + 1;
+  if (typeof process !== 'undefined' && process.env?.VITEST && !process.env?.SIMPLE_SWALLOW_OK) throw err;
+}
+
 /** Credits the Runner needs to get through `ice` as rezzed (BLOCK: it can't). */
 function iceNeed(rb: GameState, ice: CardInstance): number {
   try {
     return iceCreditNeed(rb, asRezzed(rb, ice));
-  } catch {
+  } catch (err) {
+    swallowed('iceNeed', err);
     return 0;
   }
 }
@@ -206,7 +217,8 @@ function rezMoney(s: GameState, server: ServerState | undefined): number {
 function safeRezCost(s: GameState, c: CardInstance): number {
   try {
     return rezCostOf(s, c);
-  } catch {
+  } catch (err) {
+    swallowed('rezCost', err);
     return cardDef(c).cost ?? 0;
   }
 }
@@ -257,7 +269,8 @@ export function lockCost(s: GameState, server: ServerState | undefined): number 
 function safeRunnerMoney(s: GameState): number {
   try {
     return runnerMoney(s);
-  } catch {
+  } catch (err) {
+    swallowed('runnerMoney', err);
     return SIMPLE.lockMargin;
   }
 }
@@ -540,7 +553,8 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
       if (!gr.step()) break;
       if (gr.state.activePlayer === 'runner' && !gr.state.activeRun && !activePrompt(gr.state)) break;
     }
-  } catch {
+  } catch (err) {
+    swallowed('secondTurn', err);
     return leaf(end);
   }
   const t2 = gr.state;
@@ -1065,7 +1079,8 @@ function bypassedOnRez(state: GameState, server: ServerState, position: number, 
 function safeStops(state: GameState): ReturnType<typeof stopReadings> {
   try {
     return stopReadings(state);
-  } catch {
+  } catch (err) {
+    swallowed('stopReadings', err);
     return [];
   }
 }
@@ -1073,7 +1088,8 @@ function safeStops(state: GameState): ReturnType<typeof stopReadings> {
 function safeSubs(state: GameState, ice: CardInstance): string[] {
   try {
     return plannedSubroutines(state, asRezzed(state, ice)).map(x => x.label);
-  } catch {
+  } catch (err) {
+    swallowed('subroutines', err);
     return [];
   }
 }
@@ -1081,7 +1097,8 @@ function safeSubs(state: GameState, ice: CardInstance): string[] {
 function safeBlocks(state: GameState, label: string, ice: CardInstance): boolean {
   try {
     return subroutineBlocks(state, label, ice);
-  } catch {
+  } catch (err) {
+    swallowed('subroutineBlocks', err);
     return false;
   }
 }
