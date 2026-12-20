@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { answerPrompt, runEventOptions, sabotagePick } from '../src/ai/prompts';
 import { breakPlans, breakRoom, clickBreaks, rootCardAccess, runBudget } from '../src/ai/runs';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
@@ -161,7 +161,7 @@ describe('Midnight Sun pinned boards: the Corp takes the use', () => {
     expect(said(s)).toBe('yes');
   });
 
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner) a counter's step (placedCounterWorth, agendaWorth alone) reads 0 on the iceless remote. The remote steal penalty is now corpBoardValue's own term (remoteAgendasExposure), which that step does not see
   it.fails('Pravdivost Consulting: the Runner\'s first successful run: an advancement counter on the installed agenda', () => {
     let s = newGame();
     setIdentity(s, 'corp', M.pravdivost);
@@ -317,7 +317,7 @@ describe('Midnight Sun red-team boards', () => {
     return s;
   };
   const runnerTurn = (s0: GameState): GameState => {
-    const corp = createAgent('corp');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner');
     let s = s0;
     for (let i = 0; i < 80 && !s.winner && s.turnNumber === s0.turnNumber && s.activePlayer === 'runner'; i++) {
@@ -386,7 +386,7 @@ describe('Midnight Sun red-team boards', () => {
     s.runner.credits = 5;
     s.runner.clicks = 1;
     const t = play(s, 'runner', giveCard(s, 'runner', M.chastushka));
-    const corp = createAgent('corp');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner');
     let u = t;
     for (let i = 0; i < 120 && !u.winner && u.turnNumber <= t.turnNumber + 1; i++) {

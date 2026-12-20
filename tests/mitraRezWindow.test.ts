@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, createCardInstance, executeAction, findCardAnywhere, getCardDefinition } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { firesOnIceApproach, runTimed } from '../src/ai/effectValues';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -21,7 +21,7 @@ const WHITESPACE = '30074';
 const CLEAVER = '30006';
 
 type Agent = { chooseRez?: (s: GameState, cards: CardInstance[]) => GameAction | null };
-const agents = () => ({ corp: createAgent('corp', 'normal') as unknown as Agent, runner: createAgent('runner', 'normal') });
+const agents = () => ({ corp: new HeuristicCorpAI() as unknown as Agent, runner: createAgent('runner', 'normal') });
 
 /**
  * A remote with an agenda, Mitra Aman unrezzed and a rezzed Palisade, which the Runner's Cleaver breaks. HQ holds a

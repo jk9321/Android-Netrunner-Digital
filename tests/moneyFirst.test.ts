@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, executeAction } from '../src/core';
-import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
+import { Agent, HeuristicCorpAI } from '../src/ai';
 import { moneyPick } from '../src/ai/incomeLine';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
 import { giveCard, installIceForTest, newGame } from './helpers';
@@ -97,7 +97,7 @@ describe('plan.corpDebts.moneyStep off plays as the money step deleted (ad3768f)
   const TIED = ['INSTALL_CARD:Brân 1.0:remote-4', 'PLAY_OPERATION_OR_EVENT:Government Subsidy:'];
   const pick = () => {
     const s = board();
-    const a = createAgent('corp', 'normal').chooseAction(s);
+    const a = new HeuristicCorpAI().chooseAction(s);
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     const c = id ? s.corp.hq.find(x => x.instanceId === id) : undefined;
     return `${a.type}:${c ? cardDef(c).title : ''}:${(a as { targetServerId?: string }).targetServerId ?? ''}`;

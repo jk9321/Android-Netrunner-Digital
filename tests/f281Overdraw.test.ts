@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 
 /**
  * Tracker F281 (Jeff's playtest #107 T4; netrunner-ai/playtests/report-107-review.md finding 3, trace
@@ -30,7 +30,7 @@ describe('F281 (#107 T4): the Corp does not draw past its hand size', () => {
     it(`#${at}: ${cards} cards in HQ, 10 credits: no draw`, { timeout: 300_000 }, () => {
       const s = replayTo(at);
       expect(s.corp.hq).toHaveLength(cards);
-      expect(createAgent('corp', 'normal').chooseAction(structuredClone(s)).type).not.toBe('DRAW_CARD');
+      expect(new HeuristicCorpAI().chooseAction(structuredClone(s)).type).not.toBe('DRAW_CARD');
     });
   }
 });

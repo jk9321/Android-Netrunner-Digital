@@ -22,7 +22,7 @@ vi.mock('../src/ai/prompts', async importOriginal => {
     },
   };
 });
-const { createAgent } = await import('../src/ai');
+const { HeuristicCorpAI, createAgent } = await import('../src/ai');
 
 /** The Corp to act, the Runner holding 9 unseen cards over a hand size of 5; `swap` moves one grip card to the stack. */
 function board(swap: boolean): GameState {
@@ -43,9 +43,9 @@ describe('R-C1 CP2 O: the reply sample\'s Runner discard reads the dealt grip, n
     const b = board(true);
     expect(a.runner.grip.map(c => c.cardCode)).not.toEqual(b.runner.grip.map(c => c.cardCode));
     met.runnerDiscards = 0;
-    const pa = createAgent('corp', 'normal').chooseAction(structuredClone(a));
+    const pa = new HeuristicCorpAI().chooseAction(structuredClone(a));
     expect(met.runnerDiscards).toBeGreaterThan(0); // the reply sample met the Runner's discard
-    const pb = createAgent('corp', 'normal').chooseAction(structuredClone(b));
+    const pb = new HeuristicCorpAI().chooseAction(structuredClone(b));
     expect(pb).toEqual(pa);
   }, 120_000);
 });

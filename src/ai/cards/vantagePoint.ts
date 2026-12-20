@@ -382,6 +382,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // "Place 1 advancement counter on that card for each remote server that has a card in its root and is protected by ice."
   '36053': {
     placesOn: 'advanceable',
+    countsIcedRoots: true,
     synergy: { gives: { advance: 2 } },
     placesCounters: state => Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length > 0 && s.ice.length > 0).length,
   },

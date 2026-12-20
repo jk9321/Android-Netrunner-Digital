@@ -412,6 +412,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Federal Fundraising
   '34052': {
+    bareBonus: true,
     takesFromRd: true,
     synergy: { gives: { draw: 0.5 } },
     value: { keep: 1.5, draws: 0.5 },
@@ -787,6 +788,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Warm Reception
   '34098': {
+    bareBonus: true,
     usableFrom: ['HQ'],
     synergy: { gives: { install: 1 } },
     value: { keep: 2 },
@@ -936,6 +938,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Hearts and Minds
   '34124': {
+    bareBonus: true,
     placesOn: 'advanceable',
     synergy: { gives: { advance: 1 } },
     value: { keep: 1.5 },

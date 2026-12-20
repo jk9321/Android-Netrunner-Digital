@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, executeAction } from '../src/core';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { lineStep, scoreInTwoPick } from '../src/ai/corp/placement';
 import { scoreInTwo } from '../src/ai/corp/lines';
 import { giveCard, installCorpForTest, installIceForTest, newGame } from './helpers';
@@ -52,9 +52,9 @@ describe('part 1b: a this-turn placer in the two-turn line ', () => {
     const { action, held } = inDecision(s, 'corp', () => scoreInTwoPick(s, step!, null));
     expect(held?.placed).toBe(true);
     let after = executeAction(s, action);
-    for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, createAgent('corp', 'normal').chooseAction(after));
+    for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
     expect(sam(after).advancementCounters).toBe(3);
-    expect(createAgent('corp', 'normal').chooseAction(s)).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: on!.placer!.id });
+    expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: on!.placer!.id });
   }, 120_000);
 
   it("counts a placer only where its counters go on the line's agenda (a second agenda and an advanceable ice elsewhere)", () => {
@@ -74,7 +74,7 @@ describe('part 1b: a this-turn placer in the two-turn line ', () => {
       expect(line?.placer?.placed).toBe(3);
       if (!line?.placer) continue;
       let after = executeAction(s, inDecision(s, 'corp', () => lineStep(s, null))!);
-      for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, createAgent('corp', 'normal').chooseAction(after));
+      for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
       const target = Object.values(after.corp.servers).flatMap(v => v.root).find(c => c.instanceId === line.agendaId)!;
       const was = Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === line.agendaId)!;
       expect(target.advancementCounters - was.advancementCounters, extra).toBe(line.placer.placed);

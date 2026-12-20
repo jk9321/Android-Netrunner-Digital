@@ -4,7 +4,7 @@ import { CardInstance, GameState, cardDef, createCardInstance, executeAction, ge
 import { CARDS } from '../src/ai/cards';
 import { restOfTurn, serverHold } from '../src/ai/corp/hold';
 import { runnerEarnings } from '../src/ai/nextTurnMoney';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI, createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { READ_OR_IRRELEVANT } from '../scripts/stage-d/runner-money-inventory';
 import { newGame, passTurn } from './helpers';
@@ -222,7 +222,7 @@ describe('click money facts: Friend of a Friend in the count', () => {
 
   it('twin: without Friend of a Friend the Corp commits Send a Message to remote-1 and nothing is stolen on the Runner\'s turn', { timeout: 120_000 }, () => {
     const s = board(false);
-    const g = new GameRunner(s, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 800 && !g.state.winner && !(g.state.activePlayer === 'corp' && g.state.turnNumber > s.turnNumber); i++) if (!g.step()) break;
     expect(g.state.corp.servers['remote-1'].root.map(c => c.cardCode)).toEqual(['30069']);
     expect(g.state.runner.scoreArea).toEqual([]);

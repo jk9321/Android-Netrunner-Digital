@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { HeuristicRunnerAI, createAgent } from '../src/ai';
+import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
 import { asSide, sideOff, tuning } from '../src/ai/synergy';
 import { guessRunnerView, knownRdSlots } from '../src/ai/runnerReply';
 import robust from './fixtures/search-hold-window-robust.json';
@@ -28,7 +28,7 @@ function reorderUnseen(s: GameState): GameState {
   return t;
 }
 
-const pick = (s: GameState) => JSON.stringify(createAgent('corp').chooseAction(structuredClone(s)));
+const pick = (s: GameState) => JSON.stringify(new HeuristicCorpAI().chooseAction(structuredClone(s)));
 
 describe('plan.hiddenDraws', () => {
   it('is on by default', () => {

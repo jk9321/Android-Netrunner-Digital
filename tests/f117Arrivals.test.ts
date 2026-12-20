@@ -12,7 +12,7 @@ import { ALL_CARDS } from '../src/core/cards';
 import { readFileSync } from 'node:fs';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent } from '../src/ai';
+import { HeuristicCorpAI } from '../src/ai';
 import { CHAIN_BUDGET, answerPrompt, chainStats, scoreAnswer, scoreOutcome, simulate, withChainWork } from '../src/ai/prompts';
 import { evaluate, handCount, keepValue } from '../src/ai/evaluate';
 import { inDecision, ownHandValue, withKnownCards } from '../src/ai/handValues';
@@ -69,7 +69,7 @@ function malapertSearch(hq: number, retribution = false): GameState {
 const SG_AGENDAS = ALL_CARDS.filter(c => c.side_code === 'corp' && c.type_code === 'agenda' && /^300/.test(c.code));
 
 describe('F117: a searched card priced by its owner', () => {
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), the Corp's own leaf has no remote steal penalty: the negative worth stood in for one, and Offworld Office now goes to a new bare remote. F265 2b (remoteAgendasExposure on the Runner's next turn, accessRisk.ts) restores it; this pin is its test
+  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner), Offworld Office goes to a new bare remote. With the remote steal penalty back (evaluate.ts remoteAgendasExposure) the board and the prompt scorer still part on Luminal Transubstantiation (the Corp installs it in remote-2, the board prefers HQ); not traced
   it.fails('bar 3: Off the Books installs each System Gateway agenda where the board itself prices it best (the iced remote, by 1.72 for Send a Message), but two', () => {
     expect(SG_AGENDAS.length).toBe(8);
     const rows: string[] = [];
@@ -83,7 +83,7 @@ describe('F117: a searched card priced by its owner', () => {
       // known to the Corp as the prompt scorer knows it)
       const board = inDecision(s, 'corp', () => withKnownCards('corp', [found], () => Object.fromEntries(options.map(o => [o, evaluate(simulate(s, resolve(s, { kind: 'effect_choice', optionId: o }))!, 'corp')]))));
       const best = options.reduce((a, b) => (board[b] > board[a] ? b : a));
-      const a = createAgent('corp', 'normal').chooseAction(s) as GameAction & { choice?: { optionId?: string } };
+      const a = new HeuristicCorpAI().chooseAction(s) as GameAction & { choice?: { optionId?: string } };
       rows.push(`${agenda.title}: ${a.choice?.optionId} (board prefers ${best})`);
       // The Corp's steal odds read the Runner's answer coming (effectValues.ts answerComing: a fracter for the Palisade on
       // remote-2), so remote-2 reads 3.7 to 5.6 lower than before. Offworld Office and Orbital Superiority then sit 2.32
@@ -218,7 +218,7 @@ describe('F117: a searched card priced by its owner', () => {
       s.corp.rd = reversed ? [...deck].reverse() : deck;
       installCorpForTest(s, MALAPERT, 'remote-score', true);
       s = scoreForTest(s, OFFWORLD);
-      const a = createAgent('corp', 'normal').chooseAction(s) as GameAction & { choice?: { cardInstanceIds?: string[] } };
+      const a = new HeuristicCorpAI().chooseAction(s) as GameAction & { choice?: { cardInstanceIds?: string[] } };
       picks.push((a.choice?.cardInstanceIds ?? []).map(id => findCardAnywhere(s, id)!.cardCode).join(','));
     }
     expect(picks[0]).not.toBe('');
@@ -259,7 +259,7 @@ describe('F117: a searched card priced by its owner', () => {
     const aside = chainStats.aside.get(`${OFF_THE_BOOKS}:one`) ?? 0;
     try {
       CHAIN_BUDGET.size = 0;
-      const a = createAgent('corp', 'normal').chooseAction(s);
+      const a = new HeuristicCorpAI().chooseAction(s);
       expect(a.type).toBe('RESOLVE_PROMPT');
     } finally {
       CHAIN_BUDGET.size = was;

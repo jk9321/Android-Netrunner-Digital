@@ -29,7 +29,7 @@ const at = (n: number, move: number): { s: GameState; recorded: GameAction } => 
   for (const m of (r.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
   return { s, recorded: r.moves[move] };
 };
-const decide = (s: GameState): GameAction => createAgent('corp', 'normal').chooseAction(s);
+const decide = (s: GameState): GameAction => new HeuristicCorpAI().chooseAction(s);
 type Install = GameAction & { cardInstanceId?: string; targetServerId?: string };
 const T = 120_000;
 
@@ -67,7 +67,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     const id = (recorded as Install).cardInstanceId!;
     expect(cardDef(findCardAnywhere(s0, id)!).title).toBe('Ansel 1.0');
     // The Corp's clicks from move 111 to the end of its turn, by its own Normal agent (a Normal Runner answers any prompt)
-    const corp = createAgent('corp', 'normal');
+    const corp = new HeuristicCorpAI();
     const runner = createAgent('runner', 'normal');
     const played: Install[] = [];
     let s = s0;
@@ -173,7 +173,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   it('Stage C, bug report #4: with the look-ahead HQ gets its third ice, or Send a Message goes behind remote-1', { timeout: 240_000 }, () => {
     let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-4-turn13.json', import.meta.url), 'utf8'));
     {
-      const corp = createAgent('corp', 'normal');
+      const corp = new HeuristicCorpAI();
       for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
         const a = corp.chooseAction(s);
         s = executeAction(s, a);
