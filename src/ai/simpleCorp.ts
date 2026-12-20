@@ -11,6 +11,7 @@ import {
   rezCostOf,
   virusCountersInPlay,
   iceSubtypes,
+  iceStrength,
 } from '../core';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision } from './pricing';
@@ -23,7 +24,7 @@ import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
-import { onRezOnly, stopReadings } from './corp/rez';
+import { archivesWantsIce, onRezOnly, stopReadings } from './corp/rez';
 import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
@@ -172,6 +173,16 @@ export const SIMPLE = {
    * ('held', locked()); 'off' = v1, advanced anyway.
    */
   advanceGuard: 'off' as 'off' | 'bare' | 'held',
+  /**
+   * Ice choice: an ice is not placed where it lowers the strength of ice already on that server (ice whose strength
+   * depends on its server: Scatter Field +4 only while alone), read on the board after the install with the ice rezzed.
+   */
+  keepStrength: false,
+  /**
+   * Archives' first ice, once the remote is built and the floor kept, only while Archives is worth ice (Jeff 12-19: the
+   * Runner's deck pays off Archives runs, or Archives holds an agenda; corp/rez.ts archivesWantsIce).
+   */
+  archivesIce: false,
 };
 
 const typeOf = (c: CardInstance): string => cardDef(c).type_code;
@@ -325,6 +336,31 @@ function placedNeed(s: GameState, action: GameAction, card: CardInstance, before
   return before === BLOCK ? -1 : Math.max(-1, b - before);
 }
 
+/** keepStrength: installing `card` lowers the strength of an ice already on its server (read as rezzed, before v after). */
+export function weakensServer(s: GameState, action: GameAction, card: CardInstance): boolean {
+  const after = settled(s, action, 'simpleCorp');
+  const server = after && Object.values(after.corp.servers).find(v => v.ice.some(c => c.instanceId === card.instanceId));
+  if (!after || !server) return false;
+  return server.ice.some(c => {
+    if (c.instanceId === card.instanceId) return false;
+    const was = Object.values(s.corp.servers).flatMap(v => v.ice).find(x => x.instanceId === c.instanceId);
+    return !!was && iceStrength(after, asRezzed(after, c)) < iceStrength(s, asRezzed(s, was));
+  });
+}
+
+/**
+ * keepStrength on an ice install's server pick (a card's install prompt, source.data.install): an answer that lowers the
+ * strength of ice already on that server gives way to the first answer that does not (the prompt's order otherwise).
+ */
+function keepStrengthAnswer(s: GameState, pick: GameAction): GameAction {
+  const p = activePrompt(s);
+  if (!SIMPLE.keepStrength || !p || p.side !== 'corp' || p.kind !== 'effect_choice' || !p.source.data?.install) return pick;
+  const id = p.source.data.cardId;
+  const card = typeof id === 'string' ? Object.values(s.corp.servers).flatMap(v => v.ice).concat(s.corp.hq).find(c => c.instanceId === id) : undefined;
+  if (!card || cardDef(card).type_code !== 'ice' || !weakensServer(s, pick, card)) return pick;
+  return getLegalActions(s, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && !weakensServer(s, a, card)) ?? pick;
+}
+
 /** Ice install cost on a server (one per ice already there). */
 const installCost = (server: ServerState | 'new') => (server === 'new' ? 0 : server.ice.length);
 
@@ -440,8 +476,11 @@ function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], 
   for (const card of ice) {
     const action = installTo(ctx, card, server);
     if (!action) continue;
+    if (SIMPLE.keepStrength && server !== 'new' && server.ice.length && weakensServer(s, action, card)) continue;
     const rez = safeRezCost(s, card);
     const need = SIMPLE.placeAfter ? placedNeed(s, action, card, before) : iceNeed(rb, card);
+    // placeAfter: an ice that leaves its server weaker than before (Scatter Field no longer alone) is not placed there
+    if (need < 0) continue;
     const fresh = iceSubtypes(card).some(k => !have.has(k)) ? 1 : 0;
     let score: number;
     if (v1) score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
@@ -508,7 +547,7 @@ export class SimpleCorpAI implements Agent {
       const v = promptCardsInPlace(state, view) ? view : state;
       const score = scoreNowPlan(v);
       if (score) return score.first;
-      return answerPrompt(v, 'corp');
+      return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
     }
     const legal = keptActions(view, getLegalActions(state, 'corp'));
     if (!legal.length) return fallback(state);
@@ -829,6 +868,13 @@ const STEPS: Record<string, Step> = {
     }
     return undefined;
   },
+  archives: m => {
+    if (!SIMPLE.archivesIce || !m.iceInHq.length || !m.remote || m.remote.ice.length < SIMPLE.remoteIce) return undefined;
+    const archives = m.s.corp.servers.archives;
+    if (!archives || archives.ice.length || !archivesWantsIce(m.s)) return undefined;
+    const pick = bestIceFor(m.ctx, archives, m.iceInHq, true);
+    return pick && m.credits - installCost(archives) >= m.floor ? pick.action : undefined;
+  },
   engine: m => engineAction(m.ctx, m.floor),
   // v1: a rich Corp ices deeper
   rich: m => {
@@ -855,7 +901,7 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
  * so behind any other step it was never offered).
  */
-export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
+export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
 function mainStep(ctx: Ctx): GameAction {
