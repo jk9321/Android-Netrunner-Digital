@@ -144,6 +144,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'simpleCorp:STEPS': STATIC,
   'simpleCorp:V1_STEPS': STATIC,
   'simpleCorp:SHIP_STEPS': STATIC,
+  'simpleCorp:ICE_STEPS': STATIC,
   'synergy:tuning': 'NONE: the plan switches (tests and scripts flip them; no value)',
   'synergy:sideOff': STATIC,
   'synergy:FOLDED': STATIC,
