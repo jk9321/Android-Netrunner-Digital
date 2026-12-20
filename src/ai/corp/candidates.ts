@@ -8,7 +8,7 @@ import { answerPrompt, promptAnswers, simulate } from '../prompts';
 import { rezMoney } from './rezMoney';
 import { HeldLine, isCorpMain, scoringRemote } from './lines';
 import { GameplanGoal, Placement, corpAssetRoots, countedPlace, coverOf, gameplanGoal, iceCount, icePaidAt, place, placedInstall, placementAction, placementOf, runnerTurnHold, scoringShort } from './placement';
-import { archivesWantsIce, rezAllowed } from './rez';
+import { archivesWantsIce, rezAllowed } from '../rezTiming';
 import { placedCounterWorth, runSuccess, stealOdds } from '../effectValues';
 import { tally } from '../diagnostics';
 import { allottedClicks } from '../nextTurnMoney';
