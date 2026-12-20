@@ -25,7 +25,7 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed, rezToUse, upgradeClickUse } from './rezTiming';
+import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
@@ -175,8 +175,8 @@ export const SIMPLE = {
    */
   rootRez: true,
   /**
-   * With rootRez: an upgrade that works outside runs is rezzed just before its effect pays (waitsForRun, triggerRez): its
-   * click use, or the score, install or action-phase end its trigger fires on. Off: those upgrades wait for a run too.
+   * With rootRez: an upgrade that works outside runs is rezzed just before its effect pays (triggerRez): the score,
+   * install or action-phase end its trigger fires on. Off: those upgrades wait for a run too.
    */
   triggerRez: true,
   /**
@@ -693,14 +693,14 @@ function fallback(state: GameState): GameAction {
 }
 
 /**
- * With rootRez: an upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
- * Grid, turnStartPlacesOf) or, with triggerRez, right before its click use (The Holo Man: rezTiming.ts upgradeClickUse,
- * rezToUse); one whose effect fires on a Corp action is rezzed just before that action (triggerRez); the rest wait for a
- * run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early pays their cost before they do anything.
+ * With rootRez: an upgrade is rezzed on the Corp's own turn by this step only when it places a counter as the turn
+ * begins (La Costa Grid, turnStartPlacesOf). One whose effect fires on a Corp action is rezzed just before that action
+ * (triggerRez), one with a click ability on the score-this-turn line that uses it (winNow.ts steps: The Holo Man); the
+ * rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early pays their cost before they
+ * do anything.
  */
-function waitsForRun(s: GameState, card: CardInstance): boolean {
-  if (!isUpgrade(card) || turnStartPlacesOf(card.cardCode)) return false;
-  return !(SIMPLE.triggerRez && upgradeClickUse(card) && rezToUse(s, card));
+function waitsForRun(card: CardInstance): boolean {
+  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
 }
 
 /**
@@ -743,7 +743,7 @@ function turnStart(ctx: Ctx): GameAction {
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(s, card) : !isAsset(card) || isTrap(card.cardCode)) continue;
+      if (SIMPLE.rootRez ? !rezAllowed(s, card, keep) || waitsForRun(card) : !isAsset(card) || isTrap(card.cardCode)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -925,7 +925,7 @@ const STEPS: Record<string, Step> = {
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
-      if (!card || isIce(card) || waitsForRun(m.s, card) || !rezAllowed(m.s, card, m.floor)) continue;
+      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
       // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
       if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;

@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
+import { upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
@@ -218,6 +219,12 @@ export function steps(state: GameState): GameAction[] {
         return true;
       case 'ADVANCE_CARD':
         return typeOf(state, id) === 'agenda';
+      // An upgrade with a click ability of its own (The Holo Man's counters): rezzed on the line that uses it, so a score
+      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
+      case 'REZ_CARD': {
+        const card = id ? findCardAnywhere(state, id) : undefined;
+        return !!card && upgradeClickUse(card);
+      }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
         if (typeOf(state, id) !== 'agenda') return false;
@@ -250,6 +257,8 @@ export function steps(state: GameState): GameAction[] {
         return inHq.has(id) ? 3 : 5;
       case 'PLAY_OPERATION_OR_EVENT':
         return 4;
+      case 'REZ_CARD':
+        return 5;
       default:
         return 6;
     }

@@ -144,7 +144,7 @@ export function rezAllowed(state: GameState, card: CardInstance, keep: number): 
  * Rezzing a click-only asset: only when its use is legal right after the rez (its clicks are left: rezTimingBlocked).
  * The rez is worth its use; not in the window before the turn begins, where no click can follow.
  */
-export function rezToUse(state: GameState, card: CardInstance): boolean {
+function rezToUse(state: GameState, card: CardInstance): boolean {
   if (state.turnStep?.kind === 'corp_turn_start') return false;
   const after = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId });
   return !!after && !!useOf(after, card.instanceId);
@@ -171,7 +171,7 @@ export function ownTurnTrigger(card: CardInstance): OwnTurnTrigger | undefined {
   return undefined;
 }
 
-/** An upgrade with a click ability of its own (The Holo Man): used on the Corp's turn, so rezzed right before its use (rezToUse). */
+/** An upgrade with a click ability of its own (The Holo Man): rezzed on the score-this-turn line that uses it (winNow.ts steps). */
 export function upgradeClickUse(card: CardInstance): boolean {
   return type(card) === 'upgrade' && !!getCardScript(card.cardCode)?.abilities?.some(a => (a.clicks ?? 0) > 0);
 }
