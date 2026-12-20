@@ -16,7 +16,7 @@ import { laterTurns } from '../iceValues';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
-import { archivesAgendaShare } from '../hiddenPool';
+import { archivesAgendaShare, corpRd } from '../hiddenPool';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -493,9 +493,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // share (hiddenPool.ts archivesAgendaShare, the owner its Archives breach reads); and, as every asset, the option at
     // one turn's measured risk where it sits (assetRisk)
     spent: (state, viewer, spin) => {
-      // The Corp by its own pool (its R&D, where a look-ahead discard came from); the agendas' points by the viewer's pool
-      const pool = hiddenCardOdds(state, viewer);
-      const agenda = viewer === 'runner' ? archivesAgendaShare(state) : pool.agenda, agendaPoints = pool.agendaPoints;
+      // The Corp by its own R&D (where a look-ahead discard came from: hiddenPool.ts corpRd, an R&D card's agenda chance); the
+      // agendas' points by the viewer's pool
+      const agenda = viewer === 'runner' ? archivesAgendaShare(state) : corpRd(state).odds, agendaPoints = hiddenCardOdds(state, viewer).agendaPoints;
       const { faceUp, faceDown } = state.corp.archives;
       const root = pricing().anchor?.root, unseen = root && !corpKnowsRd() ? rdIdsAt(root) : undefined;
       const odds = () => agenda * archivedAgendaLoss(state, agendaPoints) + (1 - agenda) * 0.3 * cardRate(state, 'corp', 'later');
