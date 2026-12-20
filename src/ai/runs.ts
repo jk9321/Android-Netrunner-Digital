@@ -1278,9 +1278,13 @@ function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
   const d = f.does.find(e => e.kind === 'damage');
   return !d ? 0 : d.n === 'runnerTags' ? tags : d.n;
 }
-/** The tags a subroutine gives, printed numbers only (kept: Vicsek's X gives 0 here, tracker R-134); its "unless" not read. */
-const subroutineTags = (f: SubFacts): number => {
+/**
+ * The tags a subroutine gives, printed numbers only (kept: Vicsek's X gives 0 here); "unless the Runner pays M" read as
+ * subroutineDamage reads it (none where the Runner's `credits` cover M), any other "unless" not read.
+ */
+const subroutineTags = (f: SubFacts, credits: number): number => {
   const t = f.does.find(e => e.kind === 'tags');
+  if (f.unless?.credits !== undefined && credits >= f.unless.credits) return 0;
   return t && t.n !== 'runnerTags' ? t.n : 0;
 };
 
@@ -1293,29 +1297,34 @@ const subroutineTags = (f: SubFacts): number => {
  * `flatline`: the first subroutine at which the damage the Runner cannot refuse is more than
  * the grip, the Runner flatlined (rules 1.7.2b, 10.4.4). Not `lethal` where the damage is the Runner's choice: "end the
  * run unless the Runner suffers N net damage" (Semak-samun) or "N net damage unless the Runner jacks out" (Lionsmane)
- * more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline. Known gap (none in the pool
+ * more than the grip ends the run instead, and no subroutine after it resolves. Not from a BLOCK either: an end-the-run subroutine is no flatline.
+ * `tagEnd`: the first "end the run if the Runner is tagged" whose condition the tags given earlier in the encounter meet
+ * (Lamplighter: the tag the Runner can't pay off, then the end), so the tank is no way past. Known gap (none in the pool
  * today): a damage subroutine printed after an end-the-run one that will fire still counts, as the walk here does not
  * stop at an end-the-run subroutine.
  */
-export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; lethal?: number; flatline?: number } {
+export function tankDamage(state: GameState, subs: readonly { label: string; i: number }[]): { damage: number; lethal?: number; flatline?: number; tagEnd?: number } {
   const grip = state.runner.grip.length;
   let tags = state.runner.tags;
   let damage = 0;
   let lethal: number | undefined;
   let forced = 0;
   let flatline: number | undefined;
+  let tagEnd: number | undefined;
   let ended = false;
   for (const p of [...subs].sort((a, b) => a.i - b.i)) {
     const f = subroutineFacts(p.label);
     const d = subroutineDamage(f, tags, state.runner.credits);
     damage += d;
-    tags += subroutineTags(f);
+    // An "end the run if tagged" on the tags given earlier in this encounter (its price row reads only the tags now)
+    if (tagEnd === undefined && endRunIf(f, 'runnerTagsAtLeast') && tags >= (first(f, 'endRun').if as { n: number }).n) tagEnd = p.i;
+    tags += subroutineTags(f, state.runner.credits);
     if (lethal === undefined && damage > grip) lethal = p.i;
     if (ended || flatline !== undefined) continue;
     if ((f.unless?.netDamage !== undefined || f.unless?.jackOut) && forced + d > grip) ended = true;
     else if ((forced += d) > grip) flatline = p.i;
   }
-  return { damage, lethal, flatline };
+  return { damage, lethal, flatline, tagEnd };
 }
 
 /** The ice's subroutines with what letting each resolve costs (subroutineCost), dearest first: the order hosted counters break them in. */
@@ -1341,9 +1350,22 @@ function encounterSubs(state: GameState, ice: CardInstance): { kept: { cost: num
  * BLOCKED where one ends the run or the damage flatlines.
  */
 function tankOf(state: GameState, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const { damage, lethal } = tankDamage(state, kept);
+  const { damage, lethal, tagEnd } = tankDamage(state, kept);
   const tankValue = kept.reduce((sum, p) => sum + p.cost, 0) + funhouse;
-  return tankValue === BLOCK || lethal !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+  return tankValue === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+}
+
+/**
+ * The way past one rezzed ice with `left` credits to pay from (rule 1.16.1: a cost that can't be paid in full is not
+ * paid): its price (runPrices') while the credits cover it, else its tank (tankPrice) where that is a way past and
+ * the run's damage (`damage`, with this ice's priced damage in it) stays within the grip (10.4.4); null where neither.
+ * The one owner of "pay or let it through", read by the Runner's rest of a run (runRestWorth) and, under the Runner's
+ * model, the Corp's steal gate (effectValues.ts passOdds, seenWayIn).
+ */
+export function payOrTank(state: GameState, ice: CardInstance, price: IcePrice, left: number, damage: number): IcePrice | null {
+  if (price.credits <= left) return price;
+  const tank = tankPrice(state, ice);
+  return total(tank) === BLOCK || damage + (tank.damage ?? 0) - (price.damage ?? 0) > state.runner.grip.length ? null : tank;
 }
 
 /** An ice's tank (tankOf on its encounter's subroutines): runRestWorth's way past when a break is more than the bank. */
@@ -1358,9 +1380,9 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const subs = kept.map(p => p.cost);
   if (subs.length === 0) return { credits: 0, value: funhouse };
   const tank = tankOf(state, kept, funhouse);
-  const plan = bestBreakPlan(state, ice, subs.length);
-  const broken: IcePrice = plan ? { credits: plan.credits, value: plan.value + funhouse } : BLOCKED;
-  const noDamage = cheaper(broken, selfBreakPrice(state, ice, subs.length));
+  const ways = breakWays(state, ice, subs.length, funhouse);
+  const plan = ways.some(w => w.plan);
+  const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
   // R-261a: under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
@@ -1380,8 +1402,8 @@ function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number;
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);
   const value = rest.reduce((n, p) => n + p.cost, 0);
-  const { damage, lethal } = tankDamage(state, rest);
-  return value === BLOCK || lethal !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
+  const { damage, lethal, tagEnd } = tankDamage(state, rest);
+  return value === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
 }
 
 /**
@@ -1414,14 +1436,9 @@ export function iceCreditNeed(state: GameState, ice: CardInstance, broken: boole
 // Which subroutines end the run is read from the price rules' own condition (subroutineBlocks), not from the price: a
 // tag's worth would be asked here only to learn it. Same answers by construction (tests/subroutineFacts.test.ts)
 function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
-  const subs = plannedSubroutines(state, ice);
-  const blocking = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
+  const blocking = runEndingSubs(state, ice, broken);
   if (blocking === 0) return 0;
-  const plan = bestBreakPlan(state, ice, blocking);
-  const self = selfBreakCredits(state, ice);
-  if (self !== undefined) return Math.min(plan?.credits ?? BLOCK, blocking * self);
-  if (clickBreaks(state, ice) && state.runner.clicks >= bioroidBreakClicks(ice, blocking)) return 0;
-  return plan ? plan.credits : BLOCK;
+  return breakWays(state, ice, blocking).reduce((n, w) => Math.min(n, w.credits), BLOCK);
 }
 
 /**
@@ -1580,7 +1597,7 @@ export function bioroidClicks(state: GameState, ice: CardInstance[]): number {
   let clicks = 0;
   for (const card of ice) {
     if (!card.isRezzed || !clickBreaks(state, card)) continue;
-    const blocking = plannedSubroutines(state, card).filter(s => subroutineBlocks(state, s.label, card)).length - botulusBreaks(state, card);
+    const blocking = runEndingSubs(state, card);
     if (blocking > 0 && !bestBreakPlan(state, card, blocking)) clicks += bioroidBreakClicks(card, blocking);
   }
   return clicks;
@@ -1602,14 +1619,48 @@ export function bioroidBreakClicks(ice: CardInstance, subCount: number): number 
  * click gone there is no click-break. On the Corp's turn the Runner's
  * next turn is priced, so its clicks are not counted.
  */
-function selfBreakPrice(state: GameState, ice: CardInstance, subCount: number): IcePrice {
+/** One way to break `subCount` of an ice's subroutines (breakWays): its credits and value; `plan` on the breaker plan's. */
+interface BreakWay extends IcePrice {
+  plan?: true;
+}
+
+/**
+ * The one owner of "how can the Runner break this many of an ice's subroutines" (the ways past one ice; its two views are
+ * icePrice, the cheapest total of all its kept subroutines broken or let through, and iceCreditNeed, the fewest credits
+ * for its run-ending ones): the best breaker plan (bestBreakPlan), then the ice's own break, by credits (N-Pot,
+ * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks and within breakClicksLeft), a click at clickRate,
+ * the flat CLICK, in every frame. Not runClick: its worth reads the grip's cards, whose run worths read this price (a
+ * value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the Corp's frame the grip is a dealt
+ * guess. `toll`, Funhouse's encounter toll (encounterSubs), is paid on every way that breaks.
+ */
+function breakWays(state: GameState, ice: CardInstance, subCount: number, toll = 0): BreakWay[] {
+  const ways: BreakWay[] = [];
+  const plan = bestBreakPlan(state, ice, subCount);
+  if (plan) ways.push({ credits: plan.credits, value: plan.value + toll, plan: true });
   const credits = selfBreakCredits(state, ice);
-  if (credits !== undefined) return { credits: subCount * credits, value: 0 };
-  if (!clickBreaks(state, ice)) return BLOCKED;
-  const clicks = bioroidBreakClicks(ice, subCount);
-  if (state.activePlayer === 'runner' && clicks > (state.activeRun ? state.runner.clicks : state.runner.clicks - 1)) return BLOCKED;
-  // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
-  return { credits: 0, value: modelling('runner', () => clicks * clickRate()) };
+  if (credits !== undefined) ways.push({ credits: subCount * credits, value: toll });
+  else if (clickBreaks(state, ice)) {
+    const clicks = bioroidBreakClicks(ice, subCount);
+    if (clicks > breakClicksLeft(state)) return ways;
+    // The break clicks are the Runner's spend, at the Runner's table as this decision sees it (as a plan's value: valueOnRead)
+    ways.push({ credits: 0, value: modelling('runner', () => clicks * clickRate()) + toll });
+  }
+  return ways;
+}
+
+/**
+ * The clicks the Runner has for an ice's click break (breakWays): on its turn the clicks left, less the run's own click
+ * when no run is under way yet; on the Corp's turn its next turn's, not tested.
+ */
+const breakClicksLeft = (state: GameState): number => (state.activePlayer !== 'runner' ? Infinity : state.activeRun ? state.runner.clicks : state.runner.clicks - 1);
+
+/**
+ * The run-ending subroutines of an ice not yet broken (`broken`), less those Botulus breaks for free: the subroutines
+ * iceCreditNeed and bioroidClicks must break (the price rules' own condition, subroutineBlocks).
+ */
+function runEndingSubs(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
+  const subs = plannedSubroutines(state, ice);
+  return Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
 }
 
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */
@@ -3199,7 +3250,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   if (damage > state.runner.grip.length) return 0; // a flatline on the way in (10.4.4)
   // No way in past the bank (1.16.1: a cost that can't be paid in full can't be paid): the rezzed ice ahead, outermost
   // first, is paid from runBudget; an ice whose priced break the money left can't pay is let through instead where its
-  // subroutines allow (tankPrice, its damage within the grip), else the run ends short of the breach; then the server's
+  // subroutines allow (payOrTank: tankPrice, its damage within the grip), else the run ends short of the breach; then the server's
   // approach toll from what is left (approachCost, the clicks after the bioroids' click breaks). The ice the run bypasses
   // (bypassesAhead, as iceCreditsAhead reads it) takes nothing. So the rest of a run is priced on money the Runner has, and
   // never falls as the bank grows
@@ -3208,15 +3259,12 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   let left = runBudget(state);
   for (const ice of [...rezzed].reverse()) {
     const price = prices.get(ice.instanceId)!;
-    if (price.credits <= left) {
-      left -= price.credits;
-      continue;
-    }
-    const tank = tankPrice(state, ice);
-    if (total(tank) === BLOCK || damage + (tank.damage ?? 0) - (price.damage ?? 0) > state.runner.grip.length) return 0;
-    credits -= price.credits;
-    lost += tank.value - price.value;
-    damage += (tank.damage ?? 0) - (price.damage ?? 0);
+    const way = payOrTank(state, ice, price, left, damage);
+    if (!way) return 0;
+    left -= way.credits;
+    credits += way.credits - price.credits;
+    lost += way.value - price.value;
+    damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
   // R-211: the server the run breaches (breachedServer), not the attacked one

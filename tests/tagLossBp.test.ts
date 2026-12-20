@@ -188,6 +188,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // The memory a card gives read once (effectValues.ts runnerEffect: modifiers.memory × muWorth): 298 of 2,424 boards move
   // (7 reports, all up, at most 33%): Aniccam (report-92, -94, -105, -118) and Marrow (report-112) gain the memory their
   // entries left out, LilyPAD (report-47, -101) its full 2 MU (0.6 dropped)
+  // A tank the encounter's own tag ends (runs.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
+  // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
