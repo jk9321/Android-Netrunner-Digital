@@ -405,8 +405,8 @@ export function hqRunBreach(state: GameState): { success: number; accesses: numb
  * Agendas held in HQ (Jeff's rule; Corp view only, the Runner can't see HQ; never in the Runner's frames, pricing.ts
  * runnerFrame): each access to HQ is a
  * random card of it (rules 7.3.4a, 7.3.5a), so the Runner's next turn takes HQ's breaches (accessRisk.ts breachChance:
- * PACE's runs there times the chance a run gets in) times one HQ access (centralAccess at the Runner's points: the Corp's
- * own loss of the card is its hand's, ownHandValue heldWorth; look-ahead draws at R&D's density) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
+ * PACE's runs there times the chance a run gets in) times one HQ access (centralAccess 'held': the Runner's points plus the
+ * card's worth in the hand, heldWorth, which nothing else discounts for HQ; look-ahead draws at R&D's density) times the accesses a breach makes (1 + the rig's breachAccess entries, 7.3.5b; k random accesses take
  * k / |HQ| of HQ's agendas). Charged only for the agendas still in HQ on that turn (heldShare), and on the Runner's own
  * turn by the runs its clicks left can make. Owner of an agenda lost to an HQ access (registry).
  */
@@ -421,7 +421,7 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
   // HQ's stake (iceValues hqRunStake: runRate times one access) times the run's success: breachChance('hq')'s parts in
   // this order (another order differs in the last bits and reorders the planner's ties)
-  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'runner') * success * accesses * held * turnLeft, viewer);
+  return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'held') * success * accesses * held * turnLeft, viewer);
 }
 
 /**

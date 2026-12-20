@@ -1,5 +1,5 @@
 import { CardInstance, GameState, cardDef } from '../core';
-import { unseenInHand, unseenKey } from './handValues';
+import { heldWorth, unseenInHand, unseenKey } from './handValues';
 import { StealPrice, memo, stolenAgendaCost } from './valueModel';
 import { corpRd } from './hiddenPool';
 import { PACE, runSuccess, stealOdds } from './effectValues';
@@ -65,17 +65,21 @@ export function breachPool(state: GameState, id: string, view: 'real' | 'safe'):
 
 /**
  * One access to HQ as it is and to a card the Corp can't place (R&D, or a card drawn in a look-ahead), each stolen agenda
- * priced by `price` (valueModel stolenAgendaCost: 'runner' the Runner's points on the clock, 'swing' both sides'): the
+ * priced by `price` (valueModel stolenAgendaCost: 'runner' the Runner's points on the clock, 'swing' both sides'; 'held'
+ * the Runner's points plus, for an agenda the Corp holds in HQ, its worth in the hand, handValues heldWorth: no other
+ * owner discounts a held agenda for the Runner turn it spends in HQ, heldWorth reading the remote it will go to): the
  * agendas over the cards of breachPool's 'safe' view (the Corp knows what R&D holds but not its order, and nothing about
  * a card it drew in a look-ahead, which is priced at R&D's density, never by the dealt guess the look-ahead holds).
  */
-export function centralAccess(state: GameState, price: StealPrice): { hqNow: number; density: number } {
+export function centralAccess(state: GameState, price: StealPrice | 'held'): { hqNow: number; density: number } {
   return memo(state, `centralAccess:${price}:${unseenKey(state)}`, () => {
-    const gain = (c: CardInstance) => stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, price);
+    const points = price === 'held' ? 'runner' : price;
+    const gain = (c: CardInstance) => stolenAgendaCost(state, cardDef(c).agenda_points ?? 1, points);
     const rd = breachPool(state, 'rd', 'safe').drawn!;
     const density = rd.size ? rd.agendas.reduce((n, c) => n + gain(c), 0) / rd.size : 0;
     const hq = breachPool(state, 'hq', 'safe').drawn!;
-    const hqNow = hq.size ? (hq.agendas.reduce((n, c) => n + gain(c), 0) + hq.unseen * density) / hq.size : 0;
+    const lost = (c: CardInstance) => gain(c) + (price === 'held' ? heldWorth(state, c, 'corp') : 0);
+    const hqNow = hq.size ? (hq.agendas.reduce((n, c) => n + lost(c), 0) + hq.unseen * density) / hq.size : 0;
     return { hqNow, density };
   });
 }
