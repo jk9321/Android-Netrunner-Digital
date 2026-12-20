@@ -193,6 +193,13 @@ netrunner-ai/fixes/corp-gameplan-1217/ (overnight-1218-leads.md, lot-c1433a8b/).
 | ai-corp-f295 | f68557d93029f237912d46c0ab04e4b34a09d82c | 2026-12-19 | Content on beta f68557d9 |
 | ai-corp-f296a | 90c14b40dbdff4a26ee8c51e0900568e6c19c0db | 2026-12-19 | Content on beta 90c14b40 |
 | ai-corp-b0-hqmix | e6ee9d57a7298bb5fadbb4dc6bcefb38c384b35a | 2026-12-19 | Content on beta e6ee9d57 |
+| ai-rd-r399-split-play | ff9b730a15945773d156c925728769d6e81aa5a1 | 2026-12-20 | R-399 play/model split, play arm (count only; result r-d/r399/pressure-result.md) |
+| ai-rd-r399-split-model | e204e8c5ffb65b515451d51fbaf9a157916d6845 | 2026-12-20 | R-399 play/model split, model arm (count only) |
+| ai-rd-loop-cut-ls | 249f96d96aada48d62bb9af0f4a3a5f2b925bbeb | 2026-12-20 | Loop-cut lockstep with loops per deal (scripts only; r-d/r399/loopcut-lockstep.md) |
+| ai-rd-r399-std | 392cd1681e11da147554033cd571aa12cdd4ef86 | 2026-12-20 | R-399 Standard-pool pair base (beta + scripts/r399/std-pair.ts, std-deals.json) |
+| ai-rd-r399-std-arm | 83d2ce8595fe8f512c671afba650e7a06f7ca933 | 2026-12-20 | R-399 Standard-pool pair arm |
+| ai-rd-r399-pc | 2b941da3b124305b5be25ac5de05ce5f3dbe3a52 | 2026-12-20 | R-399 pressure count base (scripts/r399/pressure.ts) |
+| ai-rd-r399-pc-arm | eebb5f6c8e607a8ee0c0fee1fb0f8a4a84917f17 | 2026-12-20 | R-399 pressure count arm |
 
 ## 2026-12-15: fifth one-time delete list (Jeff asked)
 
