@@ -15,7 +15,10 @@ import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTu
  * resolve 1 subroutine on that ice.") resolves the best installed ice's subroutine at the tags its cost leaves: with a
  * rezzed Vicsek ("Do X net damage and give the Runner X tags. X is equal to the number of tags the Runner has."), X net
  * damage, on the damage clock as Unleash's own-turn damage. Flatline: more damage than cards in the grip (rules 1.7.2b,
- * 10.4.4). Shipment from Vladisibirsk needs 2 tags: the tag clock adds what the second tag buys (tagScaleWorth).
+ * 10.4.4). Only a use whose effect GROWS with the tags adds over the fewest it needs (IP Enforcement's X: "remove X
+ * tags. Install 1 agenda from the Runner's score area with a printed agenda point value equal to X"); a use that is flat
+ * once its need is met (Shipment from Vladisibirsk: "Play only if the Runner has at least 2 tags"; Doomscroll: "Do 2 net
+ * damage if the Runner has at least 2 tags") adds nothing past tagLoss's flat price (R-D 12-21 narrow).
  * Step 0 and ruling: netrunner-ai/runner-rework/r-d/r414/.
  */
 
@@ -25,6 +28,9 @@ const SHIPMENT = '33119';
 const SURE_GAMBLE = '30030';
 const PALISADE = '30072';
 const GREENMAIL = '35070';
+const IP_ENFORCEMENT = '35066';
+const OFF_THE_BOOKS = '35071';
+const DOOMSCROLL = '35063';
 
 beforeEach(() => clearBuildTargets());
 
@@ -84,15 +90,26 @@ describe('R-414: Unleash resolves a rezzed Vicsek at the tags its cost leaves', 
   });
 });
 
-describe('R-414: what a second tag buys a needs-2 punisher (tagScaleWorth)', () => {
-  it('Shipment from Vladisibirsk in HQ with an agenda installed behind ice: the Corp prices the second tag, not the first', () => {
+describe('R-414: only a use that grows with the tags adds over the fewest it needs (tagScaleWorth)', () => {
+  it('IP Enforcement in HQ, a 2-point agenda in the Runner\'s score area: the second tag buys its X = 2', () => {
     const s = board(5, 2);
-    giveCard(s, 'corp', SHIPMENT);
+    giveCard(s, 'corp', IP_ENFORCEMENT);
+    s.runner.scoreArea.push(createCardInstance(s, OFF_THE_BOOKS));
+    expect(tagUseWorth(s, IP_ENFORCEMENT, 1, 'corp')).toBe(0);
+    expect(tagUseWorth(s, IP_ENFORCEMENT, 2, 'corp')).toBeGreaterThan(0);
+    expect(tagScaleWorth(s, 'corp', 2)).toBeGreaterThan(0);
+  });
+
+  it('Shipment from Vladisibirsk in HQ: its use is worth something at 2 tags, but is flat past its need, so adds nothing', () => {
+    const s = board(5, 2);
+    knownInHq(s, SHIPMENT);
     installIceForTest(s, PALISADE, 'remote2', true);
     installCorpForTest(s, GREENMAIL, 'remote2');
-    expect(tagUseWorth(s, SHIPMENT, 1, 'corp')).toBe(0);
     expect(tagUseWorth(s, SHIPMENT, 2, 'corp')).toBeGreaterThan(0);
-    expect(tagScaleWorth(s, 'corp', 2)).toBeGreaterThan(0);
+    for (const t of [2, 3, 5]) {
+      expect(tagScaleWorth(s, 'corp', t)).toBe(0);
+      expect(tagScaleWorth(s, 'runner', t)).toBe(0);
+    }
   });
 
   it('a Corp with no such card adds nothing', () => {
@@ -118,6 +135,15 @@ describe('R-414 commit 2: held tags cost the Runner on later runs into ice whose
     const s = board(5, 3, true, false);
     expect(tagRunWorth(s, 'runner', 6)).toBe(0);
     expect(tagRunWorth(s, 'corp', 6)).toBe(0);
+  });
+
+  it('a rezzed Doomscroll (2 net damage at 2+ tags, flat past its need): nothing added at any count', () => {
+    const s = board(5, 3, true, false);
+    installIceForTest(s, DOOMSCROLL, 'remote1', true);
+    for (const t of [1, 2, 3, 6]) {
+      expect(tagRunWorth(s, 'runner', t)).toBe(0);
+      expect(tagRunWorth(s, 'corp', t)).toBe(0);
+    }
   });
 });
 
