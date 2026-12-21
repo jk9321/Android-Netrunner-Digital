@@ -383,7 +383,8 @@ describe('AI code health (audit guards)', () => {
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
       ['corp/rez.ts', 'if (!run || run.icePosition === null) return null;', `countedRez: ${REZ_WINDOW}`],
-      ['corp/rez.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['simpleCorp.ts', 'if (SIMPLE.bypassRez && run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
       ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
@@ -607,7 +608,7 @@ describe('AI code health (audit guards)', () => {
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
-        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp): its own lock rule while SIMPLE.lockWalk is off; the hold walk (iceFit.ts remoteLocked) is the owner it moves to",
+        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp) for its money floor, ice choice and run rez; lock and fit decisions read the hold walk (iceFit.ts remoteLocked/iceFitsRig); F303 step 2 moves the rest",
         'iceFit.ts#iceNeedNow': "the window count's bar metric (12-16 definition), never a decision",
       },
     };
@@ -770,6 +771,7 @@ describe('AI code health (audit guards)', () => {
       'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
       'simpleCorp.ts': 'the clean-sheet Corp agent (plan.simpleCorp): corp/legal.ts keptActions and corp/rez.ts stopReadings, as corpAI.ts',
       'iceFit.ts': "remoteLocked / iceFitsRig read the hold owner's Runner turn (corp/placement.ts runnerTurnHold)",
+      'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };
@@ -800,8 +802,8 @@ describe('AI code health (audit guards)', () => {
 
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {
     const readers = aiFiles().filter(f => f.replace(/\\/g, '/') !== 'corp/hold.ts' && /\bserverHold\b/.test(aiText(f))).map(f => f.replace(/\\/g, '/')).sort();
-    // F196: winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold)
-    expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts', 'winNow.ts']);
+    // F196: winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold); rezTiming.ts, the match-point rez
+    expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts', 'rezTiming.ts', 'winNow.ts']);
   });
 
   // The walk reads the bypass as an option with its true spends (no Runner price in the traversal), so hold.ts imports none

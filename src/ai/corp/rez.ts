@@ -1,23 +1,23 @@
-import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardScript, getLegalActions, isLegalAction } from '../../core';
-import { accessTrap, asRezzed, iceCreditNeed, isTrap } from '../runs';
-import { rezCost, sameNameUniques } from '../../core/engine/cardEffects';
+import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getLegalActions, isLegalAction } from '../../core';
+import { asRezzed, iceCreditNeed } from '../runs';
+import { sameNameUniques } from '../../core/engine/cardEffects';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
-import { deckCount, rezzedWorth, rootSlot, runTimed } from '../effectValues';
-import { CARDS, archivesPayoffOf, rezEffectOf, stolenPointsOf, turnStartPlacesOf } from '../cards';
+import { rootSlot, runTimed } from '../effectValues';
+import { CARDS, rezEffectOf, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { modelRezParts, rezEndPorts, rezReading, runBypassed } from '../rezModel';
-import { agendasUnseen, certainWin, reachablePoints, runLoss, stake, stakeServer, stealPrice } from './pools';
+import { agendasUnseen, certainWin, runLoss, stakeServer, stealPrice } from './pools';
 import { stealWins } from '../valueModel';
 import { serverHold } from './hold';
 import { rezSetCost } from '../rezPayment';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
 import { rezMoney } from './rezMoney';
-import { digValue, evaluate } from '../evaluate';
+import { evaluate } from '../evaluate';
 import { answerPrompt, simulate } from '../prompts';
-import { P, plan } from '../pricing';
-import { CARD_PROFILES } from '../cardProfiles';
+import { P } from '../pricing';
 import { isEconAsset, upgradeValue } from '../cardValues';
+import { archivesWantsIce, matchPointRez, onRezOnly } from '../rezTiming';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 
@@ -113,38 +113,6 @@ export function spendsKept(state: GameState, ice: CardInstance): boolean {
 }
 
 /**
- * Match point (spec-match-point-rez.md E1): the Runner needs p more agenda points to win (rules 1.7.2a), the run's
- * server can give it p this run (reachablePoints), and rezzing this ice stops the run by the count: with it rezzed,
- * the rezzed ice further in, and some set of the unrezzed ice further in that the Corp can still afford after this rez
- * (it gets each of their windows: 6.4.3, 6.9.2b), the Runner's credits now can't pay through (iceCreditNeed, as
- * countedRez's stop test). Then the rez is made: the other side of it is a chance the game ends now. A rez that only
- * tolls is not a match-point rez (matchPointRez says when it is a pass).
- */
-export function matchPoint(state: GameState, ice: CardInstance): boolean {
-  return matchPointRez(state, ice) === 'rez';
-}
-
-/**
- * The match-point answer at this window. 'rez': rezzing this ice stops the run, and no set without it stops for less
- * (rezStops). 'pass': rezzing it doesn't stop the run, but some affordable set of the ice further in does, and paying
- * for this rez would leave the Corp short of that set (game #51 #219: Paywall for 1 of 4 credits, N-Pot needs 4).
- * null: off match point, or neither (a toll that keeps the inner stop affordable is left to the other rules).
- */
-export function matchPointRez(state: GameState, ice: CardInstance): 'rez' | 'pass' | null {
-  const run = state.activeRun;
-  const server = run ? state.corp.servers[run.server] : undefined;
-  if (!run || !server || run.icePosition === null) return null;
-  // The run can take the points that win the Runner the game (stealWins, valueModel.ts: rules 1.7.2a, 10.3.1c; F173 B3)
-  if (!stealWins(state, reachablePoints(state))) return null;
-  const withIt = serverHold(state, run.server, { when: 'thisRun', mustRez: [ice.instanceId], further: true }).rezCost;
-  const without = serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: true }).rezCost;
-  if (withIt !== Infinity) return without < withIt ? null : 'rez';
-  const paid = rezSetCost(state, [ice]);
-  if (without !== Infinity && state.corp.credits - paid.pool + paid.back < without) return 'pass';
-  return null;
-}
-
-/**
  * Rezzing this approached ice stops the run by the count: with it rezzed, the rezzed ice further in, and some set of the
  * unrezzed ice further in that the Corp can still afford after this rez, the Runner's credits now can't pay through.
  * Ice the run's bypasses skip on that board (bypassesAhead, the approached ice included; 6.5.8a) never resolves, so it
@@ -171,14 +139,6 @@ function countNeeds(state: GameState, ice: CardInstance): boolean {
   const at = state.activeRun && stakeServer(state.activeRun);
   const server = at ? state.corp.servers[at] : undefined;
   return !!server?.root.some(c => type(c) === 'agenda') && rezStops(state, ice, true, true);
-}
-
-/**
- * Archives is worth ice (Jeff's rule): it has a stake (an agenda in it, by the stake owner),
- * or the Runner's deck list has a card that pays off an Archives run (CardAI archivesPayoff).
- */
-export function archivesWantsIce(state: GameState): boolean {
-  return stake(state, 'archives').points > 0 || deckCount(state, 'runner', c => archivesPayoffOf(c.cardCode)) > 0;
 }
 
 /**
@@ -467,11 +427,6 @@ function stopEnd(board: GameState): number | undefined {
 }
 rezEndPorts.stopEnd = stopEnd;
 
-/** An asset whose whole worth is what it does when rezzed (Spin Doctor), not a money asset that pays out. */
-export function onRezOnly(card: CardInstance): boolean {
-  return type(card) === 'asset' && !CARD_PROFILES[card.cardCode] && /^When you rez this asset, draw/i.test(cardDef(card).stripped_text ?? '');
-}
-
 export function agendaStakes(state: GameState, agenda: CardInstance): number {
   const points = cardDef(agenda).agenda_points ?? 1;
   return points + (stealWins(state, points) ? 3 : 0) + 0.25 * Math.min(agenda.advancementCounters, 4);
@@ -508,93 +463,3 @@ function serverImportance(state: GameState, server: ServerState | undefined): nu
   if (server.root.some(c => c.isRezzed && isEconAsset(c.cardCode))) return 3;
   return server.root.length > 0 ? 2 : 0.5;
 }
-
-// ------------------------------------------------------------- A root card's rez on the Corp's own turn
-// For corp/candidates.ts (rezTimingBlocked, idleUpgrade, rezToUse, clickOnly, turnStartOnly): the candidate's play value
-// (evaluate after the rez, less before) orders the rez.
-
-/**
- * plan.clearinghouseRez: only access traps skip the rez on the Corp's turn; a Hostile asset that fires on
- * the Corp's own turn is inactive until rezzed (rule 8.5.2) and is rezzed in the window before the turn begins (5.6.1b-d).
- */
-const springsOnAccess = (code: string): boolean => (plan().clearinghouseRez ? accessTrap(code) : isTrap(code));
-
-/** A Corp asset that pays when the Corp's turn begins, with nothing at the end of the turn before it. */
-export const turnStartOnly = (card: CardInstance): boolean => {
-  const triggers = getCardScript(card.cardCode)?.triggers;
-  return type(card) === 'asset' && !!triggers?.turn_begins && !triggers.discard_phase_ends;
-};
-
-/**
- * Clicks a click-only asset's ability takes (Humanoid Resources): an asset that does nothing on its own but through
- * a click ability, with nothing on rez, at the turn's start or while it sits rezzed. 0 for anything else.
- */
-export function clickOnly(card: CardInstance): number {
-  const def = cardDef(card);
-  if (def.type_code !== 'asset') return 0;
-  const text = def.stripped_text ?? '';
-  const ability = /^((?:click,? ?)+)/i.exec(text);
-  if (!ability || /when you rez|when your turn begins|whenever|each turn|while/i.test(text)) return 0;
-  return (ability[1].match(/click/gi) ?? []).length;
-}
-
-/** Rez windows for a card in a server's root on the Corp's own turn: true while now is not its time (timing, not worth). */
-export function rezTimingBlocked(state: GameState, card: CardInstance): boolean {
-  const corp = state.corp;
-  const start = state.turnStep?.kind === 'corp_turn_start';
-  // A money asset that pays when the Corp's turn begins is rezzed in the window just before then (rules 5.6.1b-d):
-  // it pays at once, and the Runner gets no turn to trash it full
-  if (CARD_PROFILES[card.cardCode]?.every === 'turn' && !start) return true;
-  // The same for any asset whose payoff is "when your turn begins"
-  if (turnStartOnly(card) && !start) return true;
-  // A root card that places a counter as the turn begins (La Costa Grid) is rezzed in that same window, just before it places
-  if (plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode) && !start) return true;
-  // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
-  if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
-  // A click-only asset is rezzed in the paid ability window just
-  // before the action that uses it (rule 5.6.2a)
-  if (clickOnly(card) && corp.clicks < clickOnly(card)) return true;
-  // Jeff's rule: money taken with a click is rezzed when a click is left to take it, or in the
-  // window just before the turn begins
-  if (CARD_PROFILES[card.cardCode]?.every === 'click' && corp.clicks < 1 && !start) return true;
-  return false;
-}
-
-/**
- * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
- * its window (rezTimingBlocked); a click-only asset only when its use is legal right after the rez with the clicks it
- * needs (rezToUse); never an agenda or an access trap (it waits for the access), a card
- * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
- * rezzed here); an upgrade in a remote with no agenda only while
- * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money); never a second copy of an
- * active unique card, whose rez trashes the first (rule 10.1.1).
- */
-export function rezAllowed(state: GameState, card: CardInstance, keep: number): boolean {
-  if (sameNameUniques(state, card).length) return false;
-  if (rezTimingBlocked(state, card)) return false;
-  if (clickOnly(card)) return rezToUse(state, card);
-  if (isEconAsset(card.cardCode)) return true;
-  if (type(card) === 'agenda' || springsOnAccess(card.cardCode) || runTimed(card)) return false;
-  if (type(card) === 'upgrade') {
-    const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
-    if (server?.isRemote && !server.root.some(c => type(c) === 'agenda') && state.corp.credits - rezCost(state, card) < keep) return false;
-  }
-  // Worth once rezzed, less the rez cost, above zero;
-  // Clearinghouse with no counters has nothing to fire
-  return rezzedWorth(state, card, rezCost(state, card)) > 0;
-}
-
-/**
- * Rezzing a click-only asset: only when its use is legal right after the rez (its clicks are left: rezTimingBlocked).
- * The rez is worth its use; not in the window before the turn begins, where no click can follow.
- */
-function rezToUse(state: GameState, card: CardInstance): boolean {
-  if (state.turnStep?.kind === 'corp_turn_start') return false;
-  const after = simulate(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId });
-  return !!after && !!useOf(after, card.instanceId);
-}
-
-/** A legal use of the installed card `id` on the Corp's turn (its click ability). */
-const useOf = (state: GameState, id: string): GameAction | undefined =>
-  getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id);
-
