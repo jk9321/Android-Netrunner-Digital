@@ -1,7 +1,7 @@
 import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
-import { clickRate, cardRate } from '../valueModel';
+import { R416, clickRate, cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
@@ -138,7 +138,15 @@ export const DOWNFALL: Record<string, CardAI> = {
     // its prompt shows the cards drawn and the next card of the stack (the top)
     promptShows: { stackTop: true },
     value: { rig: 2, draws: 4 },
-    runner: state => 4 * cardRate(state, 'runner', 'later') + perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => {
+      const was = R416.reader;
+      R416.reader = 'classact';
+      try {
+        return 4 * cardRate(state, 'runner', 'later') + perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner');
+      } finally {
+        R416.reader = was;
+      }
+    },
   },
   // Lat: Ethical Freelancer (a draw at the end of the discard phase when the grip matches HQ)
   '26019': { takesFromRd: true, synergy: { gives: { draw: 0.5 } } },

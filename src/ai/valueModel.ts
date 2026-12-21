@@ -268,7 +268,11 @@ export const setDeckCard = (fn: (state: GameState, side: SideCode, when: DrawWhe
  * average card (no peeking: the deck, not the hand), or the flat rate with no
  * deck hook registered. Owner of a card drawn from a deck (docs/ai-priced-quantities.md, valuation table).
  */
+/** COUNT BRANCH ONLY (never merges): the deck's average card read at the hand floor for one reader (scripts/r416). */
+export const R416 = { active: '' as '' | 'classact' | 'click' | 'draw' | 'all', reader: '' as '' | 'classact' | 'click' };
+export const r416Floor = (): boolean => R416.active !== '' && (R416.active === 'all' || R416.active === (R416.reader || 'draw'));
 export function cardRate(state: GameState | undefined, side: SideCode, when: DrawWhen): number {
+  if (r416Floor()) return P(K.handFloor);
   return logValue('cardDrawn', 'cardRate', state, state && deckCard ? deckCard(state, side, when) : P(K.drawnCard), side, when);
 }
 

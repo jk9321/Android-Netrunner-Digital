@@ -8,7 +8,7 @@ import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, breakerTypesNow, isOneUse, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
+import { R416, r416Floor, DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, runnerFrame, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -332,6 +332,7 @@ function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
 
 /** Average held worth of the cards left in a side's deck (what a draw is expected to bring), each card tested against the money it is played with (drawMoney). */
 function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
+  if (r416Floor()) return P(K.handFloor);
   // plan.oracle.rd: the Corp's next draw is R&D's top card itself
   const deck = side === 'corp' ? corpDrawPool(state) : state.runner.stack;
   // The cards, not just the count: the Runner reply deals guessed decks of the same size (runnerReply.ts).
@@ -500,7 +501,14 @@ export function clickWorth(state: GameState, side: SideCode): number {
     // rest (playedWorth charges the click: add it back to get what the click buys)
     .map(c => (1 - P(K.soonNow)) * (playedWorth(state, c) + P(K.click)))
     .sort((a, b) => b - a);
-  const repeatable = Math.max(1, logValue('cardDrawn', 'clickWorth drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side)); // the decider's own deck through cardRate
+  const r416Was = R416.reader;
+  R416.reader = 'click';
+  let repeatable: number;
+  try {
+    repeatable = Math.max(1, logValue('cardDrawn', 'clickWorth drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side)); // the decider's own deck through cardRate
+  } finally {
+    R416.reader = r416Was;
+  }
   let total = 0;
   for (let i = 0; i < clicks; i++) total += Math.max(repeatable, plays[i] ?? 0);
   const value = Math.max(1, Math.min(P(K.clickWorthCap), total / clicks));
