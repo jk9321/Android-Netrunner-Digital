@@ -673,10 +673,17 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   // The punishers' part is the Corp's next turn's too, priced at each use's floor (no tag count): read once per decision on
   // its root board, as tagScaleWorth and tagRunWorth above (the same stated approximation: the root's HQ, deck and rig).
   // Known costs: a Corp line that plays a punisher still carries its threat on the after board (the use line and the hold
-  // line both do, so it washes out of that choice); a Runner line that reveals HQ keeps the root's share; a Runner line
-  // that draws keeps the root's damage price (the bigger grip's cushion against a punisher's damage is not read)
+  // line both do, so it washes out of that choice); a Runner line that reveals HQ keeps the root's share. The hand a
+  // use's damage meets is the line's own: its grip, at most its hand size (the Corp's turn comes after the discard, rule
+  // 1.7.2b), read as numbers off this board and kept by that hand, so a line that draws keeps its cushion against a
+  // punisher's damage
+  const hand = Math.min(runner.grip.length, runner.handSizeLimit ?? 5);
   const punish =
-    parts.punisher === undefined ? parts.flat : home ? memo(home, `tagPunisher:${viewer}`, () => punisherPart(home, viewer)) : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
+    parts.punisher === undefined
+      ? parts.flat
+      : home
+        ? memo(home, `tagPunisher:${viewer}:h${hand}`, () => punisherPart(home, viewer, hand))
+        : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
   const perTurn = parts.rig + punish + parts.identity;
   const loss = perTurn + scale + runs + damage;
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
@@ -710,10 +717,10 @@ function tagLossParts(state: GameState, viewer: SideCode, skip: number): TagLoss
   return withPricing({ pricingTagLoss: true }, () => tagLoss({ ...state }, viewer, skip));
 }
 /** plan.tagUseWorth's punishers' part of the per-turn loss (punisherWorth), inside the tag clock's frame as the rest. */
-function punisherPart(state: GameState, viewer: SideCode): number {
+function punisherPart(state: GameState, viewer: SideCode, grip?: number): number {
   return withPricing({ pricingTagLoss: true }, () => {
     const copy = { ...state };
-    return punisherWorth(copy, viewer, c => tagPunisher(c, viewer, copy));
+    return punisherWorth(copy, viewer, c => tagPunisher(c, viewer, copy), grip);
   });
 }
 

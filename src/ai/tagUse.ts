@@ -127,13 +127,14 @@ function scalingUses(state: GameState, tags: number): string[] {
 /**
  * One use of `code`'s tag use with the Runner on `tags` tags, as `viewer` prices it: its effects (TagUse.does) each by
  * its owner (tagEffectWorth), less its best use with no tag (TagUse.without); 0 below the tags it needs. Read by the tag
- * clock's growth step (tagScaleWorth). Kept per board, code, count and view.
+ * clock's growth step (tagScaleWorth) and the punishers' part (punisherWorth). Kept per board, code, count and view, and
+ * per `grip` when one is given: the hand its damage meets (damageWorth's grip), as a number, not a board.
  */
-export function tagUseWorth(state: GameState, code: string, tags: number, viewer: SideCode): number {
+export function tagUseWorth(state: GameState, code: string, tags: number, viewer: SideCode, grip?: number): number {
   const use = CARDS[code]?.tagUse;
   if (use === undefined || tags < use.needs) return 0;
-  return memo(state, `tagUseWorth:${code}:${tags}:${viewer}`, () => {
-    const worth = (e: TagUseEffect) => tagEffectWorth(state, code, e, viewer);
+  return memo(state, `tagUseWorth:${code}:${tags}:${viewer}${grip === undefined ? '' : `:g${grip}`}`, () => {
+    const worth = (e: TagUseEffect) => tagEffectWorth(state, code, e, viewer, grip);
     const without = use.without ? [use.without(state)].flat().map(worth) : [];
     return logValue('tag', 'tagUseWorth', state, worth(use.does(state, tags)) - Math.max(0, ...without), code, tags, viewer);
   });
@@ -144,13 +145,13 @@ export function tagUseWorth(state: GameState, code: string, tags: number, viewer
  * except on a card whose own-turn damage the damage clock carries (corpTurnDamage: one owner, priced there). Priced 0 here,
  * as their owners carry them: a free rez (freeRez.ts), an install from HQ (a stated gap), a run's end (the run model).
  */
-function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer: SideCode): number {
+function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer: SideCode, grip = state.runner.grip.length): number {
   const own = CARDS[code]?.corpTurnDamage;
   const onClock = own !== undefined && own !== 0;
   let worth = 0;
   if (e.trashRig) worth += e.trashRig * trashedCardCost(state);
-  if (!onClock && e.damage) worth += damageWorth(state, e.damage);
-  if (!onClock && e.coreDamage) worth += damageWorth(state, e.coreDamage) + e.coreDamage * coreSlotWorth(state);
+  if (!onClock && e.damage) worth += damageWorth(state, e.damage, false, grip);
+  if (!onClock && e.coreDamage) worth += damageWorth(state, e.coreDamage, false, grip) + e.coreDamage * coreSlotWorth(state);
   // Credits on their owners' slides; the Corp's deck card now; points on the point clock
   if (e.corpCredits) worth -= creditsLessCost(state, 'corp', viewer, -e.corpCredits);
   if (e.runnerCredits) worth += creditsLessCost(state, 'runner', viewer, e.runnerCredits);
@@ -170,10 +171,11 @@ function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer:
  * is tagScaleWorth's alone (one owner for the growth, else it is counted twice). The Corp's view: the best
  * one in HQ, else the chance its next draw (the mandatory draw, rule 5.6.1) is one, by R&D's contents (corpDrawPool,
  * never the order, rule 10.2.2a), times that card's worth. The Runner's view: the chance HQ holds one (its one hidden
- * pool, as the flat read) times the pool's average punisher worth.
+ * pool, as the flat read) times the pool's average punisher worth. `grip`: the hand a use's damage meets, when the board
+ * priced is not the line's own (the tag clock's root read).
  */
-export function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardInstance) => boolean): number {
-  const worthOf = (code: string) => Math.max(0, tagUseWorth(state, code, tagFloor(code), viewer));
+export function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardInstance) => boolean, grip?: number): number {
+  const worthOf = (code: string) => Math.max(0, tagUseWorth(state, code, tagFloor(code), viewer, grip));
   const asCard = (code: string) => ({ instanceId: '', cardCode: code }) as CardInstance;
   if (viewer === 'corp') {
     const inHq = state.corp.hq.filter(punishes);
