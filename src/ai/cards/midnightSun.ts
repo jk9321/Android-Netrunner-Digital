@@ -8,6 +8,9 @@ import { keptCountersWorth } from '../placedCounters';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
+import { pricing } from '../pricing';
+/** Pair arm gate (never merges): the R-417 keep inside this side's decisions only, beta's keep in the other side's. */
+const R417_ON = 'runner';
 
 /**
  * What the AI knows about each Midnight Sun card's worth, one entry per card (see ./types.ts; docs/new-card-set.md
@@ -299,7 +302,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },
     // The damage at 1 a turn while a rezzed copy fires next turn, else at the flat share 0.3
-    corp: (state, _code, { cost, rezzed, risk, clockReads }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + (clockReads ? damageAfterClock : damageEachTurn)(state, 1, rezzed && bladderwortFires(state) ? 1 : 0.3, risk) - cost) }),
+    corp: (state, _code, { cost, rezzed, risk, clockReads }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + (clockReads ? damageAfterClock : damageEachTurn)(state, 1, (pricing().rootSide === R417_ON ? rezzed && bladderwortFires(state) : state.corp.credits <= 5) ? 1 : 0.3, risk) - cost) }),
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
