@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import '../src/ai';
-import { accessTrap, advancedShares, isTrap, remoteAgendaOdds, rootTrapShare, serverValue, trapHit } from '../src/ai/runs';
+import { serverValue, trapHit } from '../src/ai/runs';
+import { accessTrap, advancedShares, isTrap, remoteAgendaOdds, rootTrapShare } from '../src/ai/serverOdds';
 import { onePool } from '../src/ai/hiddenPool';
 
 /**

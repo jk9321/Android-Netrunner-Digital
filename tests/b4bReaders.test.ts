@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cardDef, executeAction, GameState } from '../src/core';
 import { dealRunnerUnknowns } from '../src/ai/runnerReply';
-import { remoteAgendaOdds, serverValue, trapOdds } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { remoteAgendaOdds, trapOdds } from '../src/ai/serverOdds';
 import { corpBoardValue, hiddenCardOdds } from '../src/ai/evaluate';
 import { createCardInstance } from '../src/core';
 import { installCorpForTest, newGame } from './helpers';

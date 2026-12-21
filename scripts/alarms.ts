@@ -13,7 +13,7 @@
 import type { JudgeHit } from './scan/judgeHook';
 import { CardInstance, GameState } from '../src/core';
 import { cardDef } from '../src/core/cards';
-import { isTrap } from '../src/ai/runs';
+import { isTrap } from '../src/ai/serverOdds';
 import { iceCost } from '../src/ai/iceCosts';
 import { GameAction, actingSide } from '../src/core';
 import { evaluate } from '../src/ai/evaluate';

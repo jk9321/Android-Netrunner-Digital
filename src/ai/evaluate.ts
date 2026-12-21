@@ -13,7 +13,8 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, remoteAgendaOdds } from './runs';
+import { breachAccesses } from './runs';
+import { remoteAgendaOdds } from './serverOdds';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -531,7 +532,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
-        // The price of checking this card (runs.ts remoteAgendaOdds, the check view: by slot, none where the root allows
+        // The price of checking this card (serverOdds.ts remoteAgendaOdds, the check view: by slot, none where the root allows
         // none, 3.6.1, 3.2.1, 3.3.1); what it is worth if an agenda or not reads the pool (hiddenCardOdds)
         const agenda = remoteAgendaOdds(state, server, card);
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;

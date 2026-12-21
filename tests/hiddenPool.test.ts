@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardDef, GameState } from '../src/core';
 import { centralOdds, centralShare, corpRd, onePool, poolIce, poolTraps, rootCardOdds } from '../src/ai/hiddenPool';
-import { isTrap } from '../src/ai/runs';
+import { isTrap } from '../src/ai/serverOdds';
 import { newGame } from './helpers';
 import '../src/ai';
 

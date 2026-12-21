@@ -234,7 +234,7 @@ describe('AI code health (audit guards)', () => {
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
     // runs.ts's peels stay inside this guard
-    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'iceCosts.ts', 'runnerAI.ts', ...runner];
+    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'iceCosts.ts', 'serverOdds.ts', 'runnerAI.ts', ...runner];
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
@@ -529,6 +529,7 @@ describe('AI code health (audit guards)', () => {
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
   const PEELED_FROM: Record<string, string> = {
+    'serverOdds.ts': 'runs.ts',
     'iceCosts.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',

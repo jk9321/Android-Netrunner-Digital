@@ -2,7 +2,7 @@
  * One owner of the Runner's agenda chance for a facedown remote root card (R-318; step 0 rev 1,
  * netrunner-ai/runner-rework/r-d/agenda-chance-owner/step0-rev1.md): hiddenPool.ts rootCounts gives two views of the
  * same pool counts. The BELIEF (rootAgendaBelief: where the Corp's agendas are) is read by zoneAgendas, boardNeed and
- * rootCardAccess; the CHECK (runs.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
+ * rootCardAccess; the CHECK (serverOdds.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
  * Runner leaf. An advanced card's counters can come from an any-card placer (rule 1.18.2) only once the Runner has seen
  * one used, and that moves the belief, never the check (rule 1.18.3 keeps the check at the advanceable cards).
  */
@@ -11,7 +11,8 @@ import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
-import { bareLiveThreat, remoteAgendaOdds, rootCardAccess, rootTrapShare } from '../src/ai/runs';
+import { rootCardAccess } from '../src/ai/runs';
+import { bareLiveThreat, remoteAgendaOdds, rootTrapShare } from '../src/ai/serverOdds';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
 import { newGame, startRunnerTurn } from './helpers';
 

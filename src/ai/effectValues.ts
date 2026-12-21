@@ -16,7 +16,8 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
-import { advanceReach, eachRdPlace, hqAgendaOdds, isTrap, runPrices, serverDeny, serverValue, unseenStealWorth } from './runs';
+import { runPrices, serverDeny, serverValue, unseenStealWorth } from './runs';
+import { advanceReach, eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
@@ -528,7 +529,7 @@ export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer:
 }
 
 /**
- * One random R&D access's agenda odds: the mean over R&D's places as rdWorth and rdWin read them (runs.ts eachRdPlace over
+ * One random R&D access's agenda odds: the mean over R&D's places as rdWorth and rdWin read them (serverOdds.ts eachRdPlace over
  * rdOddsMarks: a mark at its share of each place it may be in, so a card seen before a shuffle counts at 1 / n0 a place),
  * the rest of each place at `odds` (an unseen R&D card's, zoneAgendaOdds). Named approximation, as rdWorth's: a marked
  * card's code is still in the pool, so it dilutes `odds` too.
@@ -818,7 +819,7 @@ export function anyAgendaScorable(state: GameState, serverId?: string): boolean 
  * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
  * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
  * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
- * be it) count, and a counter-placing operation in the unseen pool may finish it (runs.ts advanceReach). By printed
+ * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By printed
  * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
  * advanced facedown card counts as a possible copy, which errs toward a threat.
  */

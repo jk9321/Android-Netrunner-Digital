@@ -20,7 +20,7 @@ import { deckGameSetup } from '../../../src/data/decks';
 import { ALL_DECKS } from '../../nsg-sample-decks';
 import { createAgent } from '../../../src/ai';
 import { GameRunner } from '../../../src/ai/playout';
-import { hqAgendaOdds } from '../../../src/ai/runs';
+import { hqAgendaOdds } from '../../../src/ai/serverOdds';
 import { agendaOdds } from '../../../src/ai/effectValues';
 import { valueLoops } from '../../../src/ai/valueModel';
 

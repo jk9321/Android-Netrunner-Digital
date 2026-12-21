@@ -568,7 +568,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35061': {
     synergy: { gives: { econ: 1, denial: 1.5 }, wants: { advance: 1 } },
     turnIncome: { credits: (_state, card) => 3 * card.advancementCounters, may: true }, // trashing itself
-    // Hostile, but it does nothing when accessed or left: not a trap (runs.ts isTrap, read by both sides)
+    // Hostile, but it does nothing when accessed or left: not a trap (serverOdds.ts isTrap, read by both sides)
     runFacts: { hostileNotTrap: true },
     value: { keep: 2.5 }, // 3 credits for the Corp and -2 for the Runner per counter
     placedCounter: () => 0.6 * 5, // A placed counter

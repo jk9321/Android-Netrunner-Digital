@@ -17,7 +17,7 @@ import { createAgent } from '../../src/ai';
 import type { Agent } from '../../src/ai/agent';
 import { GameRunner } from '../../src/ai/playout';
 import { agendaOdds } from '../../src/ai/effectValues';
-import { hqAgendaOdds, remoteAgendaOdds } from '../../src/ai/runs';
+import { hqAgendaOdds, remoteAgendaOdds } from '../../src/ai/serverOdds';
 import { archivesChosenShare, onePool, poolAgendas, rootAgendaOdds, zoneAgendas } from '../../src/ai/hiddenPool';
 import { sideCards } from '../../src/ai/valueModel';
 import { installDiagnostics } from '../../src/ai/diagnostics';

@@ -288,7 +288,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp orders its turn-begin abilities (9.2.8d), so
     // at worst for the Runner this one resolves first, on the Corp's credits and its own 1
     boardDamage: state => (state.corp.credits + 1 <= 4 ? [{ damage: 1, clicks: 0 }] : []),
-    // Hostile, but nothing happens on access: not a trap (runs.ts isTrap)
+    // Hostile, but nothing happens on access: not a trap (serverOdds.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },

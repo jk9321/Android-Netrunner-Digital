@@ -1,6 +1,6 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { rezCost } from '../core/engine/cardEffects';
-import { isTrap } from './runs';
+import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
 import { asRezzed } from './subroutineCosts';
 import { isAdvanceable } from '../core/engine/helpers';
