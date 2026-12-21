@@ -1,16 +1,14 @@
 import { GameState, SideCode } from '../core';
 import { Agent } from './agent';
-import { HeuristicCorpAI } from './corpAI';
 import { HeuristicRunnerAI } from './runnerAI';
 import { GameRunner } from './playout';
 import { SimpleCorpAI } from './simpleCorp';
-import { plan } from './pricing';
 import { setOraclePlayout } from './oracle';
 import './corpPortOwners'; // the one corpPorts registration
 import { setReplyAgents } from './runnerReply';
 
-/** The Corp createAgent gives (plan.simpleCorp: the clean-sheet Corp, else the old one), `lookAhead` off in its playouts. */
-const corpAgent = (lookAhead: boolean): Agent => (plan().simpleCorp ? new SimpleCorpAI({ search: lookAhead }) : new HeuristicCorpAI({ planner: lookAhead }));
+/** The Corp createAgent gives, `lookAhead` off in its playouts (its rules mode). */
+const corpAgent = (lookAhead: boolean): Agent => new SimpleCorpAI({ search: lookAhead });
 
 // plan.oracle.safestRemote's play-out (measurement only): the batch Runner (HeuristicRunnerAI, its planner on) against the
 // Corp createAgent gives, in its rules mode. Registered here, the AI's entry, so no module in the agents' imports builds an
@@ -22,9 +20,8 @@ setOraclePlayout(start => new GameRunner(start, { corp: corpAgent(false), runner
 setReplyAgents({ corp: () => corpAgent(false), runner: () => new HeuristicRunnerAI({ planner: false }) });
 
 export type { Agent } from './agent';
-export { HeuristicCorpAI } from './corpAI';
-export { HeuristicRunnerAI } from './runnerAI';
 export { SimpleCorpAI } from './simpleCorp';
+export { HeuristicRunnerAI } from './runnerAI';
 export { GameRunner } from './playout';
 
 /**

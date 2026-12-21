@@ -13,13 +13,13 @@ import type { EndBoard } from './runner/walkWorth';
  *   bestServer  reader 1: the best of some servers' worth, the bound exact (runner/read.ts bestServer)
  *   runRest     reader 3: what the rest of the run under way is worth from the board an answer leaves,
  *               on the walk
- *   rezLine     the Runner's line through the run under way, read by
- *               the Corp's rez model only (rezModel.ts) on its decision view (runner/inRun.ts rezLine)
+ *   rezLine     the Runner's line through the run under way on the Corp's decision view
+ *               (runner/inRun.ts rezLine); no Corp reader since the old Corp's rez model was deleted
  *   accessPurse the live access board's purse, read by the access
  *               decision (prompts.ts -> runs.ts accessAnswer; runner/walkWorth.ts accessPurse)
  */
 
-/** What the Corp's rez model reads of the Runner's line (runner/inRun.ts rezLine): the line, its end board, the rig by the
+/** The Runner's line as runner/inRun.ts rezLine gives it (the old Corp's rez model read it): the line, its end board, the rig by the
  * walk's index, the credits kept back for unknown ice ahead, and where it breaches (`breachAs`, or none); or the refusal. */
 export type RezLine =
   | { refused: string }

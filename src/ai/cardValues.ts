@@ -37,7 +37,7 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  * Owner of a Corp card's worth before it is installed (docs/ai-priced-quantities.md, valuation table).
  * `at`, for a card in a server's root (evaluate.ts corpCardWorth): an asset's trash risk reads whether ice protects
  * the server (the Runner's frames only), and an upgrade is worth its formula's value for that server, a remote's or a
- * central's (CorpEffect.upgrade; the Corp's view, plan.rezPlacement.upgradeWorth). Without it (a card in HQ or R&D, a
+ * central's (CorpEffect.upgrade; the Corp's view). Without it (a card in HQ or R&D, a
  * hidden card's odds): the bare risk and the formula's keep.
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace): number =>

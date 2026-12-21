@@ -1,5 +1,4 @@
 import type { GameAction, GameState, SideCode } from '../core';
-import type { TwoTurnLine } from './corp/lines';
 import type { SearchRow } from './turnPlanner';
 import { installTop, pricing, withPricing } from './pricing';
 
@@ -11,20 +10,6 @@ import { installTop, pricing, withPricing } from './pricing';
  * tests/codeHealth.test.ts checks that no other file reads the sink. Scripts and tests read what they installed.
  */
 export interface Diagnostics {
-  /** corp/placement.ts scoreInTwoPick and corp/rezMoney.ts lineFloor: two-turn agenda lines begun, stepped, dropped, finished. */
-  scoreInTwo: { begun: number; steps: number; dropped: number; finished: number; floorRefused: number; unholdable: number; rolloutDecisions: number; rolloutTaken: number; placerBegun: number; placerPlayed: number };
-  /**
-   * corp/core.ts playoutLine (A1): Q4/Q5 asked at the planner's playout steps (the deciding Corp's scoreInTwo counters
-   * leave these out), the steps a held line played instead of the order's pick, the scores first.
-   */
-  playoutLine: { q4Asks: number; q4Takes: number; q5Asks: number; q5Steps: number; scoreFirst: number };
-  /** The gameplan's goal (corp/placement.ts gameplanGoal): agenda installs that do not hold (contest, refused, waiting) and the gap step's picks (core.ts goalStep). */
-  goal: { contest: number; contestRefused: number; waits: number; met: number; reach: number; out: number; gapIce: number; gapDraw: number };
-  /** The two-turn agenda lines begun, in order. */
-  scoreInTwoLines: { turn: number; agendaId: string; form: TwoTurnLine['form'] }[];
-  /** incomeLine.ts: money operations priced. */
-  /** incomeLine.ts moneyPick: money steps asked (ops); Q6 skipped because the look-ahead's pick is a support play (supportKept). */
-  money: { ops: number; supportKept: number };
   /**
    * corp/legal.ts keptActions and prompts.ts keptAnswer (the no-self-deck guard): Corp actions taken off the legal list,
    * Corp answers replaced; `real*`: those outside look-ahead (pricing not frozen).
@@ -37,7 +22,7 @@ export interface Diagnostics {
   /** oracle.ts: oracle turns played out, hits, time. */
   oracle: { turns: number; hits: number; ms: number };
   /**
-   * turnPlanner.ts / corpAI.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
+   * turnPlanner.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
    */
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; supportSlot: number; supportSlotWins: number; moneySlot: number; moneySlotWins: number; purgeSlot: number; purgeSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
@@ -46,16 +31,8 @@ export interface Diagnostics {
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
-  /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): which step took a counted Corp's main-phase decision (winNow, scoreNow, heldLater, lineStep, linePick, money, lookahead, order). */
-  onDecided?: (step: string) => void;
-  /** turnPlanner.ts planTurn (measurement, scripts/support-gate/count.ts): a step played from plan memory, where it came from in the remembered line (the rule continuation's pick, or the held two-turn line's step) and whether the order marked a support play at it. */
-  onMemoryStep?: (from: 'rule' | 'line', supportOffered: boolean) => void;
-  /** corp/core.ts decideIn (measurement, scripts/support-gate/count.ts): the order the deciding Corp read at a main-phase decision, with each entry's line and filing. */
-  onOrder?: (state: GameState, ranked: readonly { action: GameAction; line?: number; behind?: boolean }[]) => void;
   /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
-  /** corp/core.ts playoutLine (A1, measurement): a playout step where the line played `played` instead of the order's `pick`. */
-  onPlayoutLine?: (pick: GameAction | null, played: GameAction, why: string) => void;
   /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
   onSearch?: (row: SearchRow) => void;
   /** plan.hiddenDraws (S6, measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */
@@ -73,11 +50,6 @@ export interface Diagnostics {
 type CounterGroups = { [K in keyof Diagnostics as Diagnostics[K] extends Record<string, number> ? K : never]: Diagnostics[K] };
 
 export const newDiagnostics = (): Diagnostics => ({
-  scoreInTwo: { begun: 0, steps: 0, dropped: 0, finished: 0, floorRefused: 0, unholdable: 0, rolloutDecisions: 0, rolloutTaken: 0, placerBegun: 0, placerPlayed: 0 },
-  playoutLine: { q4Asks: 0, q4Takes: 0, q5Asks: 0, q5Steps: 0, scoreFirst: 0 },
-  goal: { contest: 0, contestRefused: 0, waits: 0, met: 0, reach: 0, out: 0, gapIce: 0, gapDraw: 0 },
-  scoreInTwoLines: [],
-  money: { ops: 0, supportKept: 0 },
   selfDeck: { actions: 0, answers: 0, realActions: 0, realAnswers: 0 },
   scoreNow: { searches: 0, found: 0, choices: 0, nodes: 0 },
   reply: { nakedAgendaTurns: 0, nakedAgendaRuns: 0, hqAgendaTurns: 0, hqAgendaRuns: 0 },
@@ -99,11 +71,6 @@ export function tally<G extends keyof CounterGroups>(group: G, field: keyof Coun
 export function note(fn: (d: Diagnostics) => void): void {
   const d = pricing().diagnostics;
   if (d) fn(d);
-}
-
-/** Runs `fn` with no sink installed, so what it tallies or notes is not counted (corp/core.ts playoutLine: its own counters). */
-export function unsunk<T>(fn: () => T): T {
-  return withPricing({ diagnostics: null }, fn);
 }
 
 /** Marks a Runner reply as being sampled (runnerReply.ts and the scripts that copy it); returns the undo. */

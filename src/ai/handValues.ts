@@ -193,7 +193,7 @@ function heldFromPlayed(card: CardInstance, played: number, credits: number, ins
  */
 export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T {
   if (pricing().frozen) return fn();
-  // Already this decision's frame (corpAI's ranking inside corp/core.ts decideOn, the Runner's inside runnerDecide): no
+  // Already this decision's frame (the Runner's ranking inside runnerDecide): no
   // second frame. Outside one (a caller that asks the ranking on its own: tests, scripts), the ranking is the entry
   const at = pricing().anchor;
   // A top-level decision (no anchor yet) begins: lever G's held boards are counted from 0 (boards.ts BOARDS_CAP)

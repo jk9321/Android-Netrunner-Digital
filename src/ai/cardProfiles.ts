@@ -119,4 +119,4 @@ export function unrezzedWorth(state: GameState, code: string, iced = false): num
   return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced);
 }
 
-/* The install score a profiled Corp econ asset gets, on the scale of corpAI's install scores: the entry econScale. */
+/* The install score a profiled Corp econ asset gets, the entry econScale. */

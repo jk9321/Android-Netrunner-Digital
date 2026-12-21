@@ -260,10 +260,10 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
   const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
-  // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
+  // A turn-start placer in the Corp's view: at least the counters it would place on its
   // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
   // a facedown card hides from the Runner
-  if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  if (at && viewer === 'corp' && !left && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
   return keep;
 }
 
@@ -415,7 +415,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 /**
  * One run on HQ on the Runner's next turn: the chance it gets in (runSuccess) and the HQ cards its breach accesses (1 +
  * the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), at most all of HQ. Read by
- * hqAgendasExposure and the agenda gate's HQ side (corp/candidates.ts hqAgendaRisk).
+ * hqAgendasExposure.
  */
 export function hqRunBreach(state: GameState): { success: number; accesses: number } {
   return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };

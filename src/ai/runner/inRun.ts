@@ -188,8 +188,8 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
 }
 
 /**
- * The Runner's line through the run under way on `state`, read by the Corp's rez model only (rezModel.ts, through
- * runnerPorts.rezLine). The board is the Corp's decision view, so the grip is the Corp's guess and its hidden ice is passed
+ * The Runner's line through the run under way on `state`, offered to the Corp through runnerPorts.rezLine (no Corp reader
+ * since the old Corp's rez model was deleted). The board is the Corp's decision view, so the grip is the Corp's guess and its hidden ice is passed
  * (walkView.ts); asked as the in-run readers ask (the run's riders, no memory) under the Runner's own pricing. `kept`: the
  * credits the walk keeps back for unknown unrezzed ice ahead (outsidePrice), the Runner's still where that ice stays
  * unrezzed. Never read by a Runner's own decision.

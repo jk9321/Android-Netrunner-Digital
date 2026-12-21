@@ -7,8 +7,7 @@ import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './i
 import { abilityOrderAnswer } from '../prompts';
 
 /**
- * The Runner's order of questions, one function for every caller, as
- * corp/core.ts is the Corp's. The callers build a RunnerContext: the agent (runnerAI.ts HeuristicRunnerAI.runnerContext:
+ * The Runner's order of questions, one function for every caller. The callers build a RunnerContext: the agent (runnerAI.ts HeuristicRunnerAI.runnerContext:
  * the Normal Runner, the planner's rollout, the reply's Runner, the oracle playout's Runner). The bodies (the ranking, the prompt answer, the memory, the planner)
  * stay methods of the agent and are reached through the context's callbacks; the decision during a run is the walk's
  * (runner/inRun.ts), else runner/run.ts's, the same for every caller. Nothing here prices anything.
