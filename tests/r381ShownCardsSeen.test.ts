@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { promptInPlaceIds } from '../src/ai/prompts';
+import { bottomedOutOfReach, promptInPlaceIds } from '../src/ai/prompts';
 import { honestPromptView } from '../src/ai/runner/prompt';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { runnerUnknownSlots } from '../src/ai/runnerReply';
@@ -22,6 +22,10 @@ const DOCKLANDS = '30013'; // unique: a second copy is dead with one installed
 const SURE_GAMBLE = '30030';
 const CARMEN = '30015';
 const TUNNEL = '33081'; // Tunnel Vision, a program the Q-Loop reveal installs
+const NUKA = '33092'; // Dr. Nuka Vrolyck: unique draw engine
+const BACKSTITCHING = '33019';
+const HERMES = '34014'; // a console: a second copy is dead with one installed
+const STEELSKIN = '33004';
 
 const ids = (a: GameAction): string[] => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : []);
 const titles = (s: GameState, a: GameAction) => ids(a).map(id => cardDef([...s.runner.stack, ...s.runner.grip, ...s.corp.rd].find(c => c.instanceId === id)!).title);
@@ -70,6 +74,48 @@ describe('R-381: tutors read the cards they are shown', () => {
     expect(ids(new HeuristicRunnerAI().chooseAction(a.s))).toEqual([a.drawn]);
     const b = classAct(SURE_GAMBLE, DOCKLANDS);
     expect(ids(new HeuristicRunnerAI().chooseAction(b.s))).toEqual([b.next]);
+  });
+
+  /** The Class Act and `installs` installed, `grip` in the grip, `drawn` then `next` on top: its bottom prompt. */
+  function classActWith(drawn: string, next: string, installs: string[], grip: string[]): { s: GameState; drawn: string; next: string } {
+    let { s, top } = onTop([drawn, next], b => {
+      let t = runnerInstall(b, CLASS_ACT)[0];
+      for (const code of installs) t = runnerInstall(structuredClone(t), code)[0];
+      return t;
+    });
+    for (const code of grip) giveCard(s, 'runner', code);
+    s.runner.clicks = 3;
+    s.runner.credits = 10;
+    s = executeAction(s, { type: 'DRAW_CARD', player: 'runner' });
+    expect(s.pendingPrompts[0]?.kind).toBe('effect_cards');
+    return { s, drawn: top[0], next: top[1] };
+  }
+
+  it('The Class Act: Dr. Nuka Vrolyck is kept over a duplicate, in either place', () => {
+    const a = classActWith(BACKSTITCHING, NUKA, [], [BACKSTITCHING]);
+    expect(ids(new HeuristicRunnerAI().chooseAction(a.s))).toEqual([a.drawn]);
+    const b = classActWith(NUKA, BACKSTITCHING, [], [BACKSTITCHING]);
+    expect(ids(new HeuristicRunnerAI().chooseAction(b.s))).toEqual([b.next]);
+  });
+
+  it('The Class Act: a dead second console goes to the bottom, in either place', () => {
+    const a = classActWith(HERMES, STEELSKIN, [HERMES], []);
+    expect(ids(new HeuristicRunnerAI().chooseAction(a.s))).toEqual([a.drawn]);
+    const b = classActWith(STEELSKIN, HERMES, [HERMES], []);
+    expect(ids(new HeuristicRunnerAI().chooseAction(b.s))).toEqual([b.next]);
+  });
+
+  it('bottomedOutOfReach: The Class Act draw plus bottom takes the bottomed card out; a shuffle after it does not match', () => {
+    const { s, drawn } = classActWith(SURE_GAMBLE, CARMEN, [], []);
+    const p = s.pendingPrompts[0]!;
+    const after = executeAction(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: [drawn] } });
+    expect(after.runner.stack[after.runner.stack.length - 1].instanceId).toBe(drawn);
+    const out = bottomedOutOfReach(s, after, 'runner');
+    expect(out.runner.stack.map(c => c.instanceId)).toEqual(after.runner.stack.slice(0, -1).map(c => c.instanceId));
+    const shuffled = { ...after, runner: { ...after.runner, stack: [...after.runner.stack].reverse() } };
+    expect(bottomedOutOfReach(s, shuffled, 'runner')).toBe(shuffled);
+    expect(bottomedOutOfReach(s, after, 'corp')).toBe(after);
+    expect(bottomedOutOfReach(s, s, 'runner')).toBe(s);
   });
 
   it('AU Co.: the same card trashed in any order of the top 3', () => {

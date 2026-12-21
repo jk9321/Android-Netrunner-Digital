@@ -113,7 +113,8 @@ const sumKeep = (state: GameState, cards: CardInstance[]) => cards.reduce((n, c)
  * board evaluation it counts which cards are in hand (so the AI discards
  * its least useful cards) and, for the Runner, the run still in progress.
  */
-export function scoreOutcome(before: GameState, after: GameState, side: SideCode, memory?: RunnerMemory, arrivals: AnswerFrame | false = false): number {
+export function scoreOutcome(before: GameState, answered: GameState, side: SideCode, memory?: RunnerMemory, arrivals: AnswerFrame | false = false): number {
+  const after = bottomedOutOfReach(before, answered, side);
   // In a run, on the walk's readers, the board less corpBoardValue's ice terms, the walk's
   // rest of the run from the answer's board (runner/inRun.ts runRest), the hand terms below.
   // Once the breach has begun no ice is left in the run, so the board keeps its ice terms (the rest is today's full term)
@@ -382,6 +383,28 @@ export function seenArrivals(before: GameState, action: GameAction | undefined, 
     else if (how.real ? (side === 'corp' ? knownRdIds(before).has(id) : promptInPlaceIds(before).has(id)) : side === 'corp' && how.rootRd.has(id) && knownToCorpInRd(before).some(e => e.id === id)) out.push(id);
   }
   return out;
+}
+
+/**
+ * The answer's scored board with the cards the Runner's answer put on the bottom of its own stack taken out of the stack
+ * (The Class Act's and Blueberry!™ Diesel's pick): every card the next draws reach is above them, so the stack's
+ * average card (cardRate, drawWorth and the cards that read it) is the cards above. Left in the stack, a good card put on
+ * the bottom raised that average and scored above keeping it in the grip. Matched only where the stack after is the
+ * stack before in order, less the cards taken from it (draws), with the new cards below its old bottom card: a shuffle
+ * or an emptied stack keeps `after` as it is. The Runner's own stack only: a Corp answer's board is `after`.
+ */
+export function bottomedOutOfReach(before: GameState, after: GameState, side: SideCode): GameState {
+  if (side !== 'runner') return after;
+  const was = before.runner.stack, now = after.runner.stack;
+  const last = was[was.length - 1];
+  const at = last ? now.findIndex(c => c.instanceId === last.instanceId) : -1;
+  if (at < 0 || at === now.length - 1) return after;
+  let j = 0;
+  for (let i = 0; i <= at; i++) {
+    while (j < was.length && was[j].instanceId !== now[i].instanceId) j++;
+    if (j++ === was.length) return after;
+  }
+  return { ...after, runner: { ...after.runner, stack: now.slice(0, at + 1) } };
 }
 
 /** The most answers the chain prices from the engine's list (which itself stops at 256). */
