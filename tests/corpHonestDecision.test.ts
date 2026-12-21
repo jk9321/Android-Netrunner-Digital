@@ -37,14 +37,8 @@ const reset = () => {
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');
 const card = (instanceId: string, cardCode: string) => ({ instanceId, cardCode, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }) as unknown as CardInstance;
 const agent = () => new SimpleCorpAI();
-/**
- * Every Corp agent (Corp review R1b): beta's Corp, createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on), and the
- * old Corp (PLAN_OFF=simpleCorp). The old-Corp-only pins below keep HeuristicCorpAI.
- */
-const AGENTS: [string, () => Agent][] = [
-  ['createAgent', () => createAgent('corp')],
-  ['HeuristicCorpAI', agent],
-];
+/** The Corp agent (Corp review R1b): createAgent('corp'), SimpleCorpAI (the old Corp was a second entry until its deletion). */
+const AGENTS: [string, () => Agent][] = [['createAgent', () => createAgent('corp')]];
 
 /** The ids the active prompt names (as turnPlanner.ts promptNamedIds; written out here so the test runs on beta too). */
 function named(s: GameState): Set<string> {

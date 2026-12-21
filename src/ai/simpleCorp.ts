@@ -30,8 +30,8 @@ import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, 
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
 import { bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
-import { knownIncome, runnerMoney } from './nextTurnMoney';
-import { iceFitsRig, remoteLocked, runnerTurnBoard } from './iceFit';
+import { knownIncome } from './nextTurnMoney';
+import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
 
@@ -63,8 +63,6 @@ export const SIMPLE = {
   remoteIce: 2,
   remoteIceOpen: 3,
   remoteIceMax: 4,
-  /** A server is locked when its break-in is above the Runner's credits plus this (its next turn's clicks). */
-  lockMargin: 3,
   /** Anti-hoard valve: agendas in HQ, Runner points, or cards left in R&D at which an agenda is jammed anyway. */
   jamHqAgendas: 2,
   jamRunnerPoints: 5,
@@ -94,8 +92,6 @@ export const SIMPLE = {
    * with the rig's extra R&D accesses (breachAccesses: Deva Drone-style diggers) counted, to reach this; null = rdDenseShare.
    */
   rdHitOdds: null as number | null,
-  /** Lock test against the Runner's budget projected to its turn (credits + what it raises before running, S2). */
-  projectedHold: false,
   /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. 3 = the 12-19 milestone (path B). */
   lookahead: 3,
   /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
@@ -161,30 +157,14 @@ function swallowed(where: string, err: unknown): void {
   if (typeof process !== 'undefined' && process.env?.VITEST && !process.env?.SIMPLE_SWALLOW_OK) throw err;
 }
 
-/** Credits the Runner needs to get through `ice` as rezzed (BLOCK: it can't). */
-function iceNeed(rb: GameState, ice: CardInstance): number {
+/** Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (runs.ts iceCreditNeed; BLOCK: it can't). */
+function runIceNeed(state: GameState, ice: CardInstance): number {
   try {
-    return iceCreditNeed(rb, asRezzed(rb, ice));
+    return iceCreditNeed(state, asRezzed(state, ice));
   } catch (err) {
-    swallowed('iceNeed', err);
+    swallowed('runIceNeed', err);
     return 0;
   }
-}
-
-/** Credits the Runner needs next turn for each ice on the server, as rezzed, with credits only. */
-function serverNeeds(s: GameState, ice: CardInstance[]): number[] {
-  const rb = runnerTurnBoard(s);
-  return ice.map(c => iceNeed(rb, c));
-}
-
-/** Credits the Runner needs next turn to get through every ice on the server, all read as rezzed. */
-export function breakIn(s: GameState, server: ServerState, extra?: CardInstance): number {
-  let sum = 0;
-  for (const n of serverNeeds(s, extra ? [...server.ice, extra] : server.ice)) {
-    if (n === BLOCK) return BLOCK;
-    sum += n;
-  }
-  return sum;
 }
 
 /** Credits to rez the unrezzed ice on a server. */
@@ -217,44 +197,6 @@ export function scoringRemote(s: GameState): ServerState | undefined {
 }
 
 /**
- * Credits the Corp must still spend rezzing ice on `server` so the Runner can't get in next turn (break-in above its
- * credits + 3): 0 when the rezzed ice already does it, Infinity when even all of it does not. The cheapest of: one
- * unrezzed ice it can't get past at all, or unrezzed ice taken by tax per credit until the break-in is past its budget.
- */
-export function lockCost(s: GameState, server: ServerState | undefined): number {
-  if (!server || !server.ice.length) return Infinity;
-  const budget = s.runner.credits + (SIMPLE.projectedHold ? safeRunnerMoney(s) : SIMPLE.lockMargin);
-  const needs = serverNeeds(s, server.ice);
-  const items = server.ice.map((c, i) => ({ need: needs[i], rez: c.isRezzed ? 0 : safeRezCost(s, c) }));
-  let need = 0;
-  for (const it of items) if (it.rez === 0) need = it.need === BLOCK || need === BLOCK ? BLOCK : need + it.need;
-  if (need === BLOCK || need > budget) return 0;
-  const open = items.filter(it => it.rez > 0);
-  const wall = Math.min(Infinity, ...open.filter(it => it.need === BLOCK).map(it => it.rez));
-  let cost = 0;
-  let greedy = Infinity;
-  for (const it of open.filter(it => it.need !== BLOCK).sort((a, b) => b.need / b.rez - a.need / a.rez)) {
-    if (it.need <= 0) continue;
-    cost += it.rez;
-    need += it.need;
-    if (need > budget) {
-      greedy = cost;
-      break;
-    }
-  }
-  return Math.min(wall, greedy);
-}
-
-function safeRunnerMoney(s: GameState): number {
-  try {
-    return runnerMoney(s);
-  } catch (err) {
-    swallowed('runnerMoney', err);
-    return SIMPLE.lockMargin;
-  }
-}
-
-/**
  * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
  * `creditsAfter`: beta's Runner-turn hold walk (iceFit.ts remoteLocked, the one owner).
  */
@@ -262,9 +204,12 @@ export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.
   return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
 }
 
-/** Credits promised to the scoring remote: what locks it, or (when nothing can) its rez money. */
+/**
+ * Credits promised to the scoring remote: the cheapest rez set that holds it over the Runner's next turn (iceFit.ts
+ * lockRezCost, the hold walk), or (when none the Corp can pay for holds) its rez money.
+ */
 function remoteMoney(s: GameState, server: ServerState | undefined): number {
-  const lock = lockCost(s, server);
+  const lock = server ? lockRezCost(s, server.id) : Infinity;
   return Number.isFinite(lock) ? lock : rezMoney(s, server);
 }
 
@@ -395,7 +340,6 @@ export function fits(s: GameState, ice: CardInstance, server?: ServerState | 'ne
  */
 function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], cheapest = false): { card: CardInstance; action: GameAction } | undefined {
   const s = ctx.view;
-  const rb = runnerTurnBoard(s, 4);
   const have = new Set((server === 'new' ? [] : server.ice).flatMap(c => iceSubtypes(c)));
   let best: { card: CardInstance; action: GameAction; score: number } | undefined;
   for (const card of ice) {
@@ -403,7 +347,7 @@ function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], 
     if (!action) continue;
     if (SIMPLE.keepStrength && server !== 'new' && server.ice.length && weakensServer(s, action, card)) continue;
     const rez = safeRezCost(s, card);
-    const need = iceNeed(rb, card);
+    const need = iceNeedNow(s, card);
     const fresh = iceSubtypes(card).some(k => !have.has(k)) ? 1 : 0;
     const score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
     if (!best || score > best.score) best = { card, action, score };
@@ -1059,7 +1003,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
-      const need = iceNeed(state, card);
+      const need = runIceNeed(state, card);
       const budget = runBudget(state, serverId);
       const stops = need === BLOCK || need > budget;
       const subs = safeSubs(state, card);

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { CardInstance, GameAction, GameState } from '../src/core';
 import { Agent, createAgent } from '../src/ai';
 import { breakerScript, iceSubtypes } from '../src/core/engine/ice';
@@ -85,12 +84,8 @@ function variants(s: GameState): [string, GameState][] {
 
 describe("the deciding Corp's order reads no hidden card (rule 10.2.2a)", () => {
 
-  // Every Corp agent (Corp review R1b): createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on) and the old Corp;
-  // the order and key pins above read the old Corp's rankMainActions and stay its own
-  const AGENTS: [string, () => Agent][] = [
-    ['createAgent', () => createAgent('corp')],
-    ['HeuristicCorpAI', () => new SimpleCorpAI()],
-  ];
+  // The Corp agent (Corp review R1b): createAgent('corp'), SimpleCorpAI (the old Corp was a second entry until its deletion)
+  const AGENTS: [string, () => Agent][] = [['createAgent', () => createAgent('corp')]];
   const pick = (v: GameState, make: () => Agent) => {
     reset();
     return key(honest(() => make().chooseAction(structuredClone(v))));
