@@ -14,7 +14,7 @@ import { STOPPER_POLICY } from '../src/ai/corp/rez';
  * Access, S-Dobrado, Window of Opportunity and the bypass programs were all found that way.
  *
  * A new card that fails: teach the run logic (a `run` entry in its src/ai/cards/ file for its
- * rider, or a case in runs.ts / prompts.ts / runnerAI.ts / corpAI.ts that names its code),
+ * rider, or a case in runs.ts / prompts.ts / runnerAI.ts / simpleCorp.ts that names its code),
  * or list it below with the reason it needs nothing. KNOWN_GAPS is the backlog of cards
  * still missing that logic: it may only shrink.
  */
@@ -27,7 +27,7 @@ const IN_RUN = /bypass|derez|when you encounter|whenever you encounter|during (?
 /** Cards that need no run logic, each with the reason. */
 export const PRICED_ELSEWHERE: Record<string, string> = {
   '35025': 'Illumination: its installs after the run are priced by its card plan (cardPlans.ts)',
-  '30050': 'Anoetic Void: the Corp rezzes upgrades in runs by what they do there (corpAI decideRez, upgradeValue); its code only appeared in the old rez table, deleted 2026-11-06',
+  '30050': 'Anoetic Void: the Corp rezzes upgrades in runs by what they do there (simpleCorp.ts chooseRez); its code only appeared in the old rez table, deleted 2026-11-06',
   '35056': 'Mitra Aman: rezzed by its worth once rezzed (corpAI rezScore, rezzedWorth); its code only appeared in the old rez table, deleted 2026-11-06',
   // Untangle U-M commit 1: their prompt blocks in prompts.ts were deleted (quiet in the fire count); the chain's scoredAnswer
   // tries each answer and prices the result
@@ -77,7 +77,7 @@ const KNOWN_GAPS: Record<string, string> = {
 const files = [...readdirSync('src/ai').filter(f => f.endsWith('.ts')), ...readdirSync('src/ai/corp').filter(f => f.endsWith('.ts')).map(f => `corp/${f}`)];
 const read = (list: string[]) => list.map(f => readFileSync(`src/ai/${f}`, 'utf8')).join('\n');
 /** The decision logic each side's cards can be named in: a Runner card only the Corp AI names (Conduit) is not played by the Runner AI. */
-const logic = { runner: read(files.filter(f => f !== 'corpAI.ts')), corp: read(files.filter(f => f !== 'runnerAI.ts')) };
+const logic = { runner: read(files.filter(f => f !== 'simpleCorp.ts')), corp: read(files.filter(f => f !== 'runnerAI.ts')) };
 /** The card's code is named by its own side's decision logic (not just its own entry in src/ai/cards/). */
 // R-A A-move (Jeff 2026-11-24): the Runner's run facts moved from code literals into the card entries, so an entry with
 // runFacts, or with a holdFacts field the Runner's readers take, is the run logic knowing the card. B3 commit 1: the

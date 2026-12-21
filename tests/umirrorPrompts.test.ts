@@ -69,7 +69,7 @@ describe('U-M D6 / F237: Cohort Guidance Program, its mode priced past the HQ pi
   });
 });
 
-describe('U-M D20: PT Untaian, an L-48 debt (plan.corpDebts.untaianPick)', () => {
+describe('U-M D20: PT Untaian (plan.corpDebts.untaianPick, folded into the code)', () => {
   // The trap's counter is worth its placed counter (placedCounterWorth), which the board value does not hold
   const board = () => {
     let s = newGame();
@@ -82,13 +82,8 @@ describe('U-M D20: PT Untaian, an L-48 debt (plan.corpDebts.untaianPick)', () =>
     expect(p?.kind === 'effect_cards' && p.source.cardCode === '35047').toBe(true);
     return { s, trap };
   };
-  it('on: the counter goes on the trap', () => {
+  it('the counter goes on the trap', () => {
     const { s, trap } = board();
     expect(choiceOf(corpAnswer(s))).toEqual({ kind: 'effect_cards', cardInstanceIds: [trap] });
-  });
-  it('off, the chain answers with a legal answer', () => {
-    const { s } = board();
-    const a = offWith('corpDebts.untaianPick', () => corpAnswer(s));
-    expect(isLegalAction(s, a)).toBe(true);
   });
 });

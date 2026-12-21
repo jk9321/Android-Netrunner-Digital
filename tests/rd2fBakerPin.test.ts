@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
@@ -41,7 +41,7 @@ function board() {
 
 /** Both Normal AIs play the run out; what happened to Palisade, Touchstone's credit and Baker's redirect offer. */
 function playRun(s0: GameState, ids: { palisade: string; baker: string; touchstone: string }) {
-  const g = new GameRunner(s0, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(s0, { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   let broke = false, touchstoneAfterBreak: number | undefined, poolAfterBreak: number | undefined, offered = false;
   for (let n = 0; n < 80 && g.state.activeRun; n++) {
     const p = activePrompt(g.state);

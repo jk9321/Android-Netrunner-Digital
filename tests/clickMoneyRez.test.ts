@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 
 
 /**
@@ -21,7 +23,7 @@ function endOfTurn(): { state: GameState; regolith: string } {
 }
 
 function finishTurn(s: GameState): GameState {
-  const corp = new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   const runner = createAgent('runner', 'normal');
   for (let i = 0; i < 8 && (s.activePlayer === 'corp' || s.pendingPrompts.length > 0); i++) s = executeAction(s, (s.pendingPrompts[0]?.side === 'runner' ? runner : corp).chooseAction(s));
   return s;

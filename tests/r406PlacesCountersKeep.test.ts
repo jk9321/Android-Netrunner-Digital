@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import '../src/ai/corpAI';
+import '../src/ai';
 import { corpEffect } from '../src/ai/effectValues';
 import { countersPlacedWorth, keptCountersWorth } from '../src/ai/placedCounters';
 import { corpBoardValue } from '../src/ai/evaluate';

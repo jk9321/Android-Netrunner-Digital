@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
-import type { GameAction, GameState } from '../src/core';
-import { getCardDefinition } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
-import { withDiagnostics } from '../src/ai/diagnostics';
+import '../src/ai';
+import type { GameState } from '../src/core';
 import { type PlannerAI, endBoardKey, replyRounds } from '../src/ai/turnPlanner';
 import type { ReplyBudget } from '../src/ai/runnerReply';
 import { newGame } from './helpers';
@@ -74,50 +72,4 @@ describe('F275: one end board, one reply line', () => {
     expect(lines.length).toBe(4);
     expect(played).toEqual([1, 3, 4, 5]);
   });
-
-  // Lockstep board (scripts/f275/lockstep.ts, seed 7000 Flower in a Hurricane v I love hate, T2 with 2 clicks): Anoetic Void
-  // on HQ and La Costa Grid on a new remote were one end board (the rest of the turn plays the other card); before F275 both
-  // took places in the top 3 and the credit click was left out of the extras and the pick. Anoetic Void on HQ now reads
-  // one HQ access at R&D's density (effectValues.ts slotAccess: 3.38, not today's 6.25 with Fujii Asset Retrieval held),
-  // falls in the order and leaves the planner's candidates, so the board has no pair to merge: the pick is the credit
-  // click (the rule's pin is the unit test above). Since the corp gameplan order the Corp builds its scoring remote here
-  // instead (Vampyronassa on a new remote, then Fujii Asset Retrieval behind it), beta's credit click then La Costa Grid
-  // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices), Vampyronassa
-  // (no end-the-run subroutine: lose 2 credits, 2 net damage) is no wall to a 10-credit Runner, so Fujii Asset Retrieval
-  // behind it reads stolen (that line 0.67 -> -11.29): the Corp advances Charlotte Caçador instead (recorded as found).
-  // Since an agenda's damage as it is scored counts on the damage clock only when the Corp can score it (R-396: Fujii
-  // Asset Retrieval in HQ is no next-turn hit), the Corp builds its scoring remote again: Vampyronassa on a new remote
-  // (recorded as found)
-  it('lockstep board 7000 T2: no Anoetic Void candidate; the pick puts Vampyronassa on a new remote', () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/f275-flower-7000-t2.json', import.meta.url), 'utf8'));
-    const { pick, actions } = decide(s);
-    const title = (a: GameAction) => (a.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === a.cardInstanceId)?.cardCode : a.type);
-    expect(actions.some(a => title(a) === '30050')).toBe(false);
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: 'inst-31', asNewRemote: true });
-  }, 120000);
-
-  // A board with no repeated end board plays as before: values and pick identical to beta 8885f25 at the merge
-  // (scripts/f275/boards.ts); pinned by its pick. Since the corp gameplan order the Corp takes the credit first and then
-  // ices R&D twice (Whitespace, Palisade: bare-central ice), where beta iced R&D, then remote-1. With an asset root read as
-  // a scoring remote in Corp frames (scoringRemote's assets form: remote-3, two Brân over Urtica Cipher, outranks remote-1's
-  // one Tithe) the money step is Regolith Mining License's 3 credits rather than the click's 1, and Palisade guards the bare
-  // Regolith remote: the pin is a money click first
-  it('a board with no repeated end board keeps its pick (hidden-draws-1001-t10: money first, R&D ice after)', () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/hidden-draws-1001-t10.json', import.meta.url), 'utf8'));
-    const { pick } = decide(s);
-    const regolith = Object.values(s.corp.servers).flatMap(v => v.root).filter(c => getCardDefinition(c.cardCode).title === 'Regolith Mining License').map(c => c.instanceId);
-    expect(pick.type === 'GAIN_CREDIT' || (pick.type === 'USE_ABILITY' && regolith.includes(pick.cardInstanceId)), JSON.stringify(pick)).toBe(true);
-  }, 120000);
 });
-
-/** The Normal Corp's pick on `s` and its look-ahead's candidate values (the first planner decision). */
-function decide(s: GameState) {
-  return withDiagnostics(d => {
-    let seen: { values: number[]; actions: GameAction[] } = { values: [], actions: [] };
-    d.onCandidates = (side, values, actions) => {
-      if (side === 'corp' && !seen.actions.length) seen = { values: [...values], actions: [...actions] };
-    };
-    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
-    return { pick, ...seen };
-  });
-}

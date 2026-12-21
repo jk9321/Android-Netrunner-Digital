@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef, getLegalActions } from '../src/core';
+import { GameState, cardDef } from '../src/core';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { runnerBudget, serverHold } from '../src/ai/corp/hold';
-import { lineFloor, rezMoney, stakedServers } from '../src/ai/corp/rezMoney';
+import { rezMoney, stakedServers } from '../src/ai/corp/rezMoney';
 import { corpPools, rdAgendaOdds, stake } from '../src/ai/corp/pools';
-import { place } from '../src/ai/corp/placement';
 
 /**
  * Step 4 Stage A (spec-step4-corp-core.md 1.4 to 1.8): the four owners in src/ai/corp/ against the rules they read. The
@@ -55,14 +54,6 @@ describe('serverHold: what holds a server (corp/hold.ts)', () => {
 describe('rezMoney: money kept for rezzing (corp/rezMoney.ts)', () => {
   const s = read('ice-redirect-1001-t10.json');
 
-  it("lineFloor is byServer's sum for every agenda a line could take out of the pools (the counted line's floor)", () => {
-    const ids = ['', ...s.corp.hq.filter(c => cardDef(c).type_code === 'agenda').map(c => c.instanceId), ...Object.values(s.corp.servers).flatMap(v => v.root.map(c => c.instanceId))];
-    for (const id of ids) {
-      const sum = Object.values(inCorp(s, () => rezMoney(s, { without: [id] })).byServer).reduce((a, b) => a + b, 0);
-      expect(inCorp(s, () => lineFloor(s, id))).toBe(sum);
-    }
-  });
-
   it('R&D is always staked, HQ while it holds an agenda, a remote while its root holds one', () => {
     const staked = stakedServers(s);
     expect(staked[0]).toBe('rd');
@@ -108,37 +99,5 @@ describe('corpPools and stake: the Corp pool (corp/pools.ts)', () => {
     t.runner.score = 6;
     expect(inCorp(t, () => stake(t, 'hq').points)).toBe(inCorp(t, () => stake(t, 'hq', { accesses: 1 }).points));
     expect(Number.isFinite(inCorp(t, () => stake(t, 'hq').loss))).toBe(true);
-  });
-});
-
-describe('place: where a card goes, today rules in today order (corp/placement.ts)', () => {
-  const installs = (s: GameState, id: string) => getLegalActions(s, 'corp').filter(a => a.type === 'INSTALL_CARD' && (a as { cardInstanceId?: string }).cardInstanceId === id) as (GameAction & { targetServerId?: string; asNewRemote?: boolean })[];
-
-  it('central ice stays where the pick put it', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const card = s.corp.hq.find(c => c.instanceId === 'inst-29')!;
-    const hq = installs(s, 'inst-29').find(a => a.targetServerId === 'hq')!;
-    expect(inCorp(s, () => place(s, card, { from: hq, held: null }))[0]).toMatchObject({ server: 'hq', reason: 'pick' });
-  });
-
-  it("asset partner: Clearinghouse for a new remote goes to the iced remote with an open root (play test G2 #177; 3.3.1)", () => {
-    const s = read('asset-partner-pt2-g2-177.json');
-    const card = s.corp.hq.find(c => cardDef(c).title === 'Clearinghouse')!;
-    const from = installs(s, card.instanceId).find(a => a.asNewRemote)!;
-    expect(inCorp(s, () => place(s, card, { from, held: null }))[0]).toMatchObject({ server: 'remote-1' });
-  });
-
-  it('is empty for an action that is not an install of the card from HQ', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const card = s.corp.hq.find(c => c.instanceId === 'inst-29')!;
-    expect(place(s, card, { from: { type: 'GAIN_CREDIT', player: 'corp' } as GameAction, held: null })).toEqual([]);
-  });
-
-  it('reads no R&D order and no grip (10.2.2a)', () => {
-    const s = read('ice-redirect-1001-t10.json');
-    const card = s.corp.hq.find(c => c.instanceId === 'inst-29')!;
-    const from = installs(s, 'inst-29').find(a => a.asNewRemote)!;
-    const t = blind(s);
-    expect(inCorp(t, () => place(t, card, { from, held: null }))).toEqual(inCorp(s, () => place(s, card, { from, held: null })));
   });
 });

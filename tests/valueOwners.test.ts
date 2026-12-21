@@ -6,7 +6,7 @@
 // numbers V-B's cost correction starts from; when V-B fixes the 15, this table goes to all zeros in the same branch.
 import { describe, expect, it } from 'vitest';
 import { getCardDefinition } from '../src/core';
-import '../src/ai/corpAI';
+import '../src/ai';
 import { asSide, tuning } from '../src/ai/synergy';
 import { corpEffect } from '../src/ai/effectValues';
 import { EFFECT_CODES } from '../src/ai/cards';

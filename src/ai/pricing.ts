@@ -234,7 +234,7 @@ export function rolesKey(): string {
 }
 
 /**
- * Root frames made (asSide with no decision around it): `agent` by the agents' own entries (corpAI, runnerAI), `other`
+ * Root frames made (asSide with no decision around it): `agent` by the agents' own entries (simpleCorp, runnerAI), `other`
  * by anything else (a harness's own pricing: lossLog's opening audit, alarms). A training game must make no `other`
  * (part1-brief.md 2.4, lean record): its tables would be filled from the harness's frames.
  */
@@ -319,7 +319,7 @@ function framed(was: Pricing, patch: Partial<Pricing>, depth: number): Pricing {
 export function withPricing<T>(patch: Partial<Pricing>, fn: () => T): T {
   const was = current;
   const next = framed(was, patch, was.depth + 1);
-  // A patch that changes nothing makes no frame (diagnostics.ts unsunk outside a sink, an asSide of the side deciding)
+  // A patch that changes nothing makes no frame (an asSide of the side deciding)
   if (next === was) return fn();
   current = next;
   try {
@@ -360,7 +360,7 @@ export function asSide<T>(side: SideCode, fn: () => T): T {
   return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base, rootSide, table }, fn);
 }
 
-/** An agent's own decision (corpAI, runnerAI entries): asSide, counted as the agent's root frame when it is one. */
+/** An agent's own decision (simpleCorp, runnerAI entries): asSide, counted as the agent's root frame when it is one. */
 export function agentDecision<T>(side: SideCode, fn: () => T): T {
   if (current.rootSide === null && current.side !== side) {
     rootFrames.agent++;
@@ -374,7 +374,7 @@ export function agentDecision<T>(side: SideCode, fn: () => T): T {
  * decision's root sees it (tableFor: `published[side]` when `side` is not the root's, `active[side]` when it is, a
  * one-sided entry from its owner's role) and changing
  * nothing else (side, plan, keys other than the table's id). prompts.ts answerPrompt applies it to every answer (the
- * Runner answering the Corp's prompt in a Runner decision, Wildcat Strike; the Corp's incomeLine answering the Runner's).
+ * Runner answering the Corp's prompt in a Runner decision, Wildcat Strike).
  * Outside a decision it makes no frame. In play it makes one only when the two sides' shipped tables differ.
  */
 export function modelling<T>(side: SideCode, fn: () => T): T {

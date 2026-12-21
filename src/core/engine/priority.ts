@@ -155,7 +155,7 @@ export function wantsStop(state: GameState, side: SideCode, pw: PriorityWindow):
  * timing step (6.1.2d), so the Movement Phase's window before it (6.9.4e: "the Corp may rez non-ice cards") is the
  * Corp's last rez window before the Runner breaches HQ (6.9.5b). Public: the redirect is on the run (view.ts).
  * Baker's redirect is the Runner's own later choice (HQ or R&D) and is not read here (tracker F167). Readers: the
- * computer's stop (wantsStop) and the Corp AI's rez window (ai/playout.ts rezCandidates, ai/corp/rez.ts decideRez).
+ * computer's stop (wantsStop) and the Corp AI's rez window (ai/playout.ts rezCandidates).
  */
 export function runDestination(run: RunState): string {
   return runFlagOf(run, RunFlag.redirectToHq) > 0 && run.server === 'archives' ? 'hq' : run.server;

@@ -179,7 +179,7 @@ export function decisionBudget(pinned?: ReadonlySet<number>): ReplyBudget {
   return p && !thinking() ? topBudget(p.k, p.extra, undefined, pinned) : replyBudget();
 }
 
-/** Whether the Corp planner's reply is this sampled Runner turn (corpAI.ts plan: plan.runnerReply). auditSearch's noise probe re-samples only then. */
+/** Whether the Corp planner's reply is this sampled Runner turn (SimpleCorpAI's look-ahead: plan.runnerReply). auditSearch's noise probe re-samples only then. */
 export function sampledReply(): boolean {
   return !!plan().runnerReply;
 }

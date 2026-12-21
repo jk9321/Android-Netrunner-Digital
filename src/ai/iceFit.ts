@@ -1,7 +1,7 @@
 /**
  * Remote ice against the Runner's installed rig: the one owner of "does this server lock" and "does this ice fit the
  * rig", shared by the Corp planners (SimpleCorpAI, the step plan). Both read beta's hold walk (corp/hold.ts
- * through corp/placement.ts runnerTurnHold): the Runner's next turn with its clicks split between earning and the run,
+ * through runnerTurnHold below): the Runner's next turn with its clicks split between earning and the run,
  * real click breaks, bypass, tanks, its installed income (runnerBudget) and the Corp's money that turn. Public
  * information only: the installed rig, never the grip (rules 1.13).
  *
@@ -11,10 +11,38 @@
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
-import { BLOCK, asRezzed, iceCreditNeed } from './runs';
+import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from './runs';
 import { withIceInstalled } from './board';
-import { runnerTurnHold } from './corp/placement';
 import { noteSwallowed } from './stepCounts';
+import { serverHold } from './corp/hold';
+import { corpCreditsOnRunnerTurn } from './corp/rezMoney';
+import { centralStake } from './corp/pools';
+
+/**
+ * The hold count of `server` on the Runner's next turn with the Corp's money then (corpCreditsOnRunnerTurn: credits and
+ * the clicks left after the move judged, less `cost`, what that move pays now). `board`: the board the count walks, the
+ * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts.
+ */
+export function runnerTurnHold(state: GameState, server: string, cost = 0, board: GameState = state) {
+  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
+}
+
+/** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside). */
+export const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
+
+/**
+ * HQ and R&D (`ids`) ordered for an ice install: the thinnest first by the ice that can stop a Runner (coverOf), then the
+ * larger central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Read through
+ * corpPorts.centralOrder by prompts.ts's tie between an ice install prompt's servers.
+ */
+export function thinnestCentrals(
+  state: GameState,
+  card: CardInstance,
+  ids: readonly ('hq' | 'rd')[] = ['hq', 'rd'],
+  stakes: { hq: number; rd: number } = centralStake(state, card.instanceId),
+): ('hq' | 'rd')[] {
+  return [...ids].sort((x, y) => coverOf(state, x) - coverOf(state, y) || stakes[y] - stakes[x]);
+}
 
 /** The board the Runner's next turn starts from, for break-in costs: no run, `clicks` clicks. */
 export function runnerTurnBoard(s: GameState, clicks = 4): GameState {

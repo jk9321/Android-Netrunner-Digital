@@ -42,7 +42,7 @@ export type { BypassCard, LineStep, RigFacts, RunBegin, SearchIce, SearchTarget,
  *
  * Both horizons are answered by one walk of the Runner's turn (below: "The walk"), from the same facts;
  * they differ in the Runner's budget, where the walk starts, and how many runs it may make. `margin` and `entries` are
- * read by the ordinary moves (candidates.ts, placement.ts) as sort keys and by the ice move's fall.
+ * read as sort keys.
  */
 
 export interface HoldOptions {
@@ -118,7 +118,7 @@ export const restOfTurn = (s: GameState, credits = s.runner.credits): TurnFrom =
 /** Does the server hold, and by how much (see the file comment)? */
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {
   // F178: a Corp below its line's floor has nothing more to rez, not less than nothing;
-  // its callers' corpCredits (placement.ts scoringShort, reservedForAgenda) go below 0 there, which would read every holding
+  // its callers' corpCredits go below 0 there, which would read every holding
   // rez, even none, as unaffordable
   if (opts.corpCredits !== undefined && opts.corpCredits < 0) opts = { ...opts, corpCredits: 0 };
   if (opts.when === 'thisRun') return walkThisRun(state, server, opts);

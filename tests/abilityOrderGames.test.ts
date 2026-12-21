@@ -9,9 +9,8 @@ import { createInitialGameState, type GameAction, type GameState } from '../src/
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { tuning } from '../src/ai/synergy';
 
 const strip = (a: GameAction) => JSON.stringify(a).replace(/"promptId":"prompt-\d+",?/, '');
 const isOrder = (s: GameState) => {
@@ -22,12 +21,9 @@ const isOrder = (s: GameState) => {
 function play(seed: number, corpId: string, runnerId: string, off: boolean) {
   const deck = (id: string) => ALL_DECKS.find(d => d.id === id)!;
   abilityOrderHook.off = off;
-  // The old Corp as it plays when it is the Corp createAgent gives (plan.simpleCorp off): its reply samples' Corp is itself
-  const wasSimple = tuning.plan.simpleCorp;
-  tuning.plan.simpleCorp = false;
   try {
     const runner = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corpId), deck(runnerId))), {
-      corp: new HeuristicCorpAI(),
+      corp: createAgent('corp'),
       runner: createAgent('runner', 'normal'),
     });
     const moves: string[] = [];
@@ -41,7 +37,6 @@ function play(seed: number, corpId: string, runnerId: string, off: boolean) {
     return { moves, asked, winner: runner.state.winner };
   } finally {
     abilityOrderHook.off = false;
-    tuning.plan.simpleCorp = wasSimple;
   }
 }
 
@@ -73,10 +68,11 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // container (282 s on beta before), over the 300 s limit; 420 s, the shared game limit (aiGames.ts)
   // The rez budget on the rez payments owner (iceValues countRezBudget, Mahkota's hosted credits): 8103 no longer asks;
   // 8100-8116 scanned: 8100, 8105, 8108, 8110 and 8111 ask it, 8110 and 8111 the same game without it, 8111 the shorter
-  // (255 moves)
-  it('seed 8111, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8111, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8111, 'core-fashion-lab', 'core-dashing-mad', false);
+  // (255 moves). The old Corp's deletion (SimpleCorpAI plays the Corp): 8111 no longer asks; 8100-8102, 8104 and 8105 scanned: 8100 and 8105 ask it
+  // (each the same game without it), 8105 the shorter (68 moves)
+  it('seed 8105, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8105, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8105, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

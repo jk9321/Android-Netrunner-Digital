@@ -16,9 +16,12 @@
 import { CardInstance, GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere, installedIcebreakers } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { scoreNowLine } from '../src/ai/winNow';
-import { isCorpMain } from '../src/ai/corp/lines';
 import { serverHold } from '../src/ai/corp/hold';
 import type { GameConfig } from '../src/ui/savedGame';
+
+/** The Corp's main phase with nothing pending (a click to spend). */
+const isCorpMain = (s: GameState) =>
+  s.activePlayer === 'corp' && !s.activeRun && s.pendingPrompts.length === 0 && !s.turnStep && !(s.priority && s.priority.holder !== 'corp') && !s.winner;
 
 // ---------------------------------------------------------------------------------------------------------------- turns
 
@@ -376,9 +379,7 @@ export function holdCost(state: GameState, ice: CardInstance[], corpCredits: num
   const h = serverHold(state, server.id, { when: 'runnerTurn', corpCredits });
   return h.holds ? h.rezCost : null;
 }
-export { scoreInTwo } from '../src/ai/corp/lines';
 export { knownIncome } from '../src/ai/nextTurnMoney';
-export type { TwoTurnLine } from '../src/ai/corp/lines';
 
 /** Agendas the counting cannot cost: a requirement missing, or text that changes a requirement or places counters. */
 export const uncostable = (c: CardInstance) => isAgenda(c) && (cardDef(c).advancement_cost == null || /advancement requirement/i.test(text(c)));

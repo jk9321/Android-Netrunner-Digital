@@ -25,7 +25,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { SimpleCorpAI, createAgent } from '../src/ai';
 import { evaluate, sideStrength } from '../src/ai/evaluate';
 import { stealOdds } from '../src/ai/effectValues';
 import { PLAY_TABLES, makeTable, tableValues } from '../src/ai/params';
@@ -153,10 +153,10 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
     if (main && move.type !== 'START_TURN' && !turnStart && clicks > 0) turnStart = s;
     if (turnStart && move.player === human) humanMoves.push(move);
     if (main && move.type !== 'START_TURN' && move.type !== 'END_TURN') {
-      const ai = (args.includes('--noPlanner') && human === 'corp' ? new HeuristicCorpAI({ planner: false }) : createAgent(human, 'normal')).chooseAction(s);
+      const ai = (args.includes('--noPlanner') && human === 'corp' ? new SimpleCorpAI({ search: false }) : createAgent(human, 'normal')).chooseAction(s);
       if (opt('at') === `${file}:${s.turnNumber}:${clicks}` && human === 'corp') {
         // --at=file:turn:clicks prints the one-step ranking there (the planner's input) and the human's move
-        const ranked = new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(s);
+        const ranked = new SimpleCorpAI({ search: false }).rankMain(s);
         console.log(`at ${opt('at')}: human ${describe(s, move)}, AI ${describe(s, ai)}`);
         for (const r of ranked.slice(0, 10)) console.log(`  ${r.score.toFixed(2)}  ${describe(s, r.action)}`);
         const h = ranked.find(r => same(r.action, move));

@@ -111,7 +111,7 @@ export const stolenPointsOf = (code: string, serverId: string): number =>
   (serverId !== 'archives' ? CARDS[code]?.stolenPoints : undefined) ?? getCardDefinition(code).agenda_points ?? 0;
 /** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
 export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
-/** Ice with an effect of its own when it is rezzed (CardAI rezEffect; rezModel countedRez). */
+/** Ice with an effect of its own when it is rezzed (CardAI rezEffect). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);
 /** A Downfall-style agenda that cannot be scored the turn it is installed (CardAI noScoreInstallTurn). */

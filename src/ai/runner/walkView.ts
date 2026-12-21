@@ -307,8 +307,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}), ...(options.rezTax ? { rezTax: options.rezTax } : {}) };
   // The Corp's run stoppers at the server, each card lost at `loss` and an HQ card at the Corp's card in hand now (a
-  // counter's use keeps 0 until its re-price, tracker F212). Not for the Corp's rez model's port (RunOptions.noStoppers:
-  // rezLine): its stop decision is corp/rez.ts's
+  // counter's use keeps 0 until its re-price, tracker F212). Not where the question asks for none (RunOptions.noStoppers)
   if (!options.noStoppers) {
     const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, loss, () => cardRate(state, 'corp', 'now'));
     // A redirect destination's approach triggers (6.9.4g, the attacked server changed: Anoetic Void), asked on a line

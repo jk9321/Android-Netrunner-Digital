@@ -1,13 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere, getCardDefinition } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameAction, GameState, activePrompt, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
+import { createAgent } from '../src/ai';
 import { FreeActionGuard } from '../src/ai/agent';
 import { HeuristicRunnerAI, readWriteFullShuffle } from '../src/ai/runnerAI';
 import type { RunnerContext } from '../src/ai/runner/core';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
+import { tuning } from '../src/ai/synergy';
 import { asSide, plan, pricing } from '../src/ai/pricing';
-import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, putInHand, runIntoFirstIce, runnerInstall, startRunnerTurn } from './helpers';
+import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, runIntoFirstIce, runnerInstall, startRunnerTurn } from './helpers';
 
 // These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
 const tagUseWorthWas = tuning.plan.tagUseWorth;
@@ -186,26 +188,8 @@ describe('one decision of each Runner caller (bar 3, recorded on the base)', () 
     }
   });
   it("the Normal Corp's reply Runners", () => {
-    const ai = new HeuristicCorpAI();
+    const ai = new SimpleCorpAI();
     check('reply', count(ai, () => ai.chooseAction(corpMain()), r => `reply.${planOf(r)}`));
-  });
-  it("the oracle playout's Runner (plan.oracle.safestRemote on)", { timeout: 15_000 }, () => {
-    const was = tuning.plan;
-    try {
-      applyPlanOff('+oracle.safestRemote');
-      const s = corpMain();
-      // an agenda in HQ and one click: a line that installs it in a remote ends the turn, and the oracle is asked about it
-      putInHand(s, 'corp', 'agenda');
-      s.corp.clicks = 1;
-      // No ice in HQ or R&D: the gameplan's goal is out of reach (corp/placement.ts gameplanGoal), so the click is the
-      // look-ahead's and not the gap step's (which would put HQ's ice in a new remote for the agenda and ask no oracle)
-      s.corp.hq = s.corp.hq.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
-      s.corp.rd = s.corp.rd.filter(c => getCardDefinition(c.cardCode).type_code !== 'ice');
-      const ai = new HeuristicCorpAI();
-      check('oracle', count(ai, () => ai.chooseAction(s), r => `nested.${planOf(r)}`));
-    } finally {
-      tuning.plan = was;
-    }
   });
 });
 
@@ -298,29 +282,14 @@ describe('the context each caller hands the order (table (a))', () => {
     isOwn(seen[0].ctx, ai);
   });
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
-    const seen = record(() => new HeuristicCorpAI().chooseAction(corpMain()));
+    const seen = record(() => new SimpleCorpAI().chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
     for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
     expect(firsts.size).toBeGreaterThan(1);
     expect([...firsts.values()].every(n => n === 0)).toBe(true);
-  });
-  it("the oracle playout's Runner: the dealt view and the planner", () => {
-    const was = tuning.plan;
-    try {
-      applyPlanOff('+oracle.safestRemote');
-      const s = newGame(2); // not the position the call-count test played out: oracle.ts keeps played-out positions
-      putInHand(s, 'corp', 'agenda');
-      s.corp.clicks = 1;
-      const seen = record(() => new HeuristicCorpAI().chooseAction(s));
-      const oracle = seen.filter(x => x.ctx.view === 'dealt');
-      expect(oracle.length).toBeGreaterThan(0);
-      expect(oracle.every(x => !!x.ctx.lookahead)).toBe(true);
-    } finally {
-      tuning.plan = was;
-    }
-  }, 30_000); // plays oracle playouts: about 4.8 s locally, past 5 s on loaded CI runners
+  }); // plays oracle playouts: about 4.8 s locally, past 5 s on loaded CI runners
 });
 
 /**
@@ -475,40 +444,8 @@ const RECORDED: Record<string, unknown> = {
   // The Corp's next-turn money reads (nextTurnMoney.ts runnerMoney in stealOdds, corpTurnIncome, runnerTurnHold): the same answer, the same instances; 2 fewer remembers (frozen 291 -> 289, remember 155 -> 153)
   // The click order (bestClick.ts: a play worth more on a later click steps back): a reply Runner's turn plays in another order; the same answer, the same instances (frozen 289 -> 292, remember 153 -> 157)
   // The reply samples' Corp is the Corp createAgent gives, in its rules mode (the clean-sheet Corp under plan.simpleCorp): the same answer; the samples' Corp plays its own rules (instances 15 -> 18, frozen 292 -> 360, remember 157 -> 203)
-  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-27\",\"asNewRemote\":true}","live":2,"frozen":360,"byRole":{"reply.plannerOff":{"instances":18,"remember":203,"rank":90,"start":90,"played":90}}},
-  // F117 (deck arrivals): the oracle playout's Runners answer more prompts' chains on the guessed boards (61/239 live/frozen before); the answer is the same
-  // R-C1 W2: unchanged (the oracle's Runners are replies: on B+'s reply row their later rankings take the fenced path);
-  // untangle U1c commit 1: unchanged on the walk too
-  // Untangle U-M commit 2 (placement proposals kept) put Kessleroid on HQ here (frozen 278); with the placementRules
-  // debt on (an L-48 debt since U-M's fail split, retired since with the gameplan order), centralIce's destination alone again: R&D
-  // R-C2 Part 1e (R-179): a planner line whose row begins a second run drops that row and goes on, so its planner-off ranker ranks 6 more boards
-  // (rank and start 92 to 98, remember 125 to 131, frozen 247 to 259); the answer is the same
-  // Untangle U5 V1-1: the oracle's playout Runner ranks twice more (98 -> 100) over the one hidden-card pool; the answer is the same.
-  // V1-3 (the Corp's card formulas read its own pool): rank 96, played 47, frozen 255; the answer is the same
-  // R-D 2g: the oracle's playout Runner ranks 4 more (rank and start 96 to 100, played 47 to 49, remember 129 to 131, frozen 255
-  // to 261); the answer is the same
-  // Learned round 1 part 7 (triage V): the oracle's playout Runners read the shipped round 1 table: plannerOff rank and start
-  // 100 to 105, played 49 to 50, remember 131 to 125, plannerOn remember 34 to 31, live 58 to 55, frozen 261 to 260; the answer is the same
-  // Under the shipped Corp table: frozen 260 to 264, plannerOff remember 125 to 127; the answer is the same
-  // F229: with an agenda in HQ and one click, Karunā is held (priced on R&D with its share of the 5 credits) and Spin
-  // Doctor goes to a new remote; the oracle is still asked (counts within one of the base's)
-  // Learned round 2 (triage V): the oracle's playout Runners read the Runner's round 2 table: plannerOff instances 17 to
-  // 16, rank and start 105 to 102, remember 130 to 132, plannerOn remember 31 to 33, live 55 to 57, frozen 265 to 264; the answer is the same
-  // Level-up 4a (top 3 + 3 reply budget): the reply plays more samples (plannerOff played 50 to 70, instances 16 to 18,
-  // remember 132 to 179, rank and start 102 to 106) and the oracle's planner-on playout Runner is asked on one fewer line
-  // (instances 3 to 2; live 57 to 41, frozen 264 to 323); the answer is the same
-  // Zone odds: the answer is the same; 2 fewer reads remembered (frozen 323 -> 321)
-  // Re-counted run pace (scripts/odds-recount.ts) and the bare-remote belief (hiddenPool.ts rootAgendaBelief): the same
-  // answer; frozen 321 -> 323, live 40 -> 40
-  // Build 1 support slot, on the re-counted odds: one more Corp candidate played out (one more nested Runner, frozen 323 -> 347); the answer is the same
-  // Agenda-chance owner (Spin Doctor's Runner branch): the answer moves from Spin Doctor in a new remote (inst-18) to
-  // Karuna on R&D (inst-13); one fewer plannerOff board remembered (193 -> 179, frozen 347 -> 333)
-  // Corp gameplan order (sections; every legal server offered): the answer moves from Karuna on R&D to Karuna on HQ (both bare-central ice); one more nested Runner (instances 19 -> 20, frozen 333 -> 344)
-  // The gameplan's goal (gap step): on this board it installs HQ's ice in a new remote for the agenda and asks no oracle, so
-  // the board drops HQ's and R&D's ice (goal out of reach); recorded with the whole file on beta and the branch alike (the
-  // same counts): the answer is a draw, the oracle still asked (plannerOff instances 20, plannerOn 2)
-  // The reply samples' Corp is the Corp createAgent gives (the clean-sheet Corp under plan.simpleCorp), here inside the old Corp's look-ahead: the same answer, fewer nested Runners (plannerOff 20 -> 18, plannerOn 2 -> 1; frozen 358 -> 319)
-  oracle: {"answer":"{\"type\":\"DRAW_CARD\",\"player\":\"corp\"}","live":22,"frozen":319,"byRole":{"nested.plannerOff":{"instances":18,"remember":199,"rank":91,"start":91,"played":75},"nested.plannerOn":{"instances":1,"remember":13,"rank":5,"start":5,"played":5}}},
+  // Old-Corp deletion: the decider is SimpleCorpAI (HeuristicCorpAI is gone); its look-ahead installs inst-13 on R&D where the old Corp's put inst-27 in a new remote, so fewer reply Runners are played (instances 18 -> 8, frozen 360 -> 173, remember 203 -> 102); the Runners' own reads are unchanged
+  reply: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"corp\",\"cardInstanceId\":\"inst-13\",\"targetServerId\":\"rd\"}","live":1,"frozen":173,"byRole":{"reply.plannerOff":{"instances":8,"remember":102,"rank":40,"start":40,"played":40}}},
   // R-C1 W2: the rollout's Archives run reads the walk's worth (-Inf before, runScore's); every other score is the same
   // W2 bar 9 (the ruling of 2026-11-30 00:14Z): the empty Archives run buys nothing over its click and is not offered (-Inf again)
   // Learned round 1 part 7 (triage V): every score re-recorded under the Runner's shipped round 1 table (the install leads

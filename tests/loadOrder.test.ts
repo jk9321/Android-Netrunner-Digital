@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import '../src/ai';
 // @ts-expect-error: a plain .mjs script with no type declarations (scripts/load-order.mjs)
 import { loadReads } from '../scripts/load-order.mjs';
 
@@ -24,9 +25,10 @@ describe('module load order', () => {
   });
 
   // R-B B1, tracker R-28 (the Corp side's conditions for parking the cycle {corpAI, runnerAI, runnerReply, turnPlanner}):
-  // no new load-time read inside it. The Corp ports are registered by corpPortOwners.ts, outside the cycle. May only shrink.
+  // no new load-time read inside it (corpAI.ts left the cycle when the old Corp was deleted). The Corp ports are registered
+  // by corpPortOwners.ts, outside the cycle. May only shrink.
   it('no new load-time read in the files of the cycle that holds runnerAI.ts', () => {
-    const CYCLE = ['corpAI', 'runnerAI', 'runnerReply', 'turnPlanner'].map(f => `src/ai/${f}.ts`);
+    const CYCLE = ['runnerAI', 'runnerReply', 'turnPlanner'].map(f => `src/ai/${f}.ts`);
     const reads = (loadReads() as Read[]).filter(r => CYCLE.some(f => r.at.startsWith(`${f}:`))).map(r => `${r.at.replace(/:\d+$/, '')} ${r.name} from ${r.provider}`);
     expect(reads.sort()).toEqual([]);
   });
@@ -97,27 +99,17 @@ describe('module load order', () => {
     }
   });
 
-  // The reply samples' agents are registered by index.ts: the Corp is the one createAgent gives, in its rules mode (the
-  // clean-sheet Corp under plan.simpleCorp, the old one with it off), read per sample; unset, a reply throws
+  // The reply samples' agents are registered by index.ts: the Corp is the one createAgent gives (SimpleCorpAI), in its
+  // rules mode, read per sample; unset, a reply throws
   it('registers the reply agents from index.ts: the Corp createAgent gives, look-ahead off', async () => {
     vi.resetModules();
     const reply = await import('../src/ai/runnerReply');
     expect(reply.replyAgents()).toBeUndefined();
     const ai = await import('../src/ai');
     const { SimpleCorpAI } = await import('../src/ai/simpleCorp');
-    const { tuning } = await import('../src/ai/synergy');
     const agents = reply.replyAgents()!;
-    const was = tuning.plan.simpleCorp;
-    try {
-      tuning.plan.simpleCorp = true;
-      expect(agents.corp()).toBeInstanceOf(SimpleCorpAI);
-      expect(ai.createAgent('corp')).toBeInstanceOf(SimpleCorpAI);
-      tuning.plan.simpleCorp = false;
-      expect(agents.corp()).toBeInstanceOf(ai.HeuristicCorpAI);
-      expect(ai.createAgent('corp')).toBeInstanceOf(ai.HeuristicCorpAI);
-    } finally {
-      tuning.plan.simpleCorp = was;
-    }
+    expect(agents.corp()).toBeInstanceOf(SimpleCorpAI);
+    expect(ai.createAgent('corp')).toBeInstanceOf(SimpleCorpAI);
     expect(agents.runner()).toBeInstanceOf(ai.HeuristicRunnerAI);
   });
 
@@ -147,7 +139,7 @@ describe('Corp ports (src/ai/corpPorts.ts)', () => {
     const { ALL_DECKS } = await import('../scripts/nsg-sample-decks');
     return createInitialGameState(deckGameSetup(1001, ALL_DECKS.find(d => d.side === 'corp')!, ALL_DECKS.find(d => d.side === 'runner')!));
   };
-  for (const entry of ['../src/ai/index', '../src/ai/corpAI', '../src/ai/simpleCorp']) {
+  for (const entry of ['../src/ai/index', '../src/ai/simpleCorp']) {
     it(`are all set when ${entry.replace('../', '')} is the entry`, async () => {
       vi.resetModules();
       await import(/* @vite-ignore */ entry);

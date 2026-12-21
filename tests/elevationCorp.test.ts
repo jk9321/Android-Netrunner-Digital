@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { cardDef, createCardInstance, executeAction, findCardAnywhere, GameState, iceStrength, isLegalAction, knownInHand } from '../src/core';
 import { counters } from '../src/core/engine/cardEffects';
 import { answerPrompt } from '../src/ai/prompts';
@@ -835,40 +836,5 @@ describe('Corp AI uses identity abilities that ask a second question (plan.promp
     s = toNextCorpTurn(s);
     expect(optionIds(s)).toContain('use');
     expect(chosen(s)).toBe('use');
-  });
-});
-
-describe('Corp AI: LEO Construction weighs the bioroid against the run (Jeff, plan.leoValue)', () => {
-  const atServer = (s: GameState, server: string) => {
-    s = run(s, server);
-    s.activeRun!.phase = 'approach_server';
-    s.activeRun!.icePosition = null;
-    s.priority = { step: 'approach_server', holder: 'corp', received: true }; // the Runner passed: the Corp's window
-    return s;
-  };
-
-  it('trashes a bioroid to stop the steal of an agenda in the remote', async () => {
-    const { HeuristicCorpAI } = await import('../src/ai');
-    const s = newGame();
-    setIdentity(s, 'corp', C.leo);
-    installIceForTest(s, C.bumi, 'remote-1');
-    installCorpForTest(s, C.greenmail, 'remote-1');
-    let at = atServer(s, 'remote-1');
-    // With clicks left the Runner just runs the remote again once it is bare: not worth a bioroid (the steal odds are
-    // STEAL.run's; the Corp's threat model, which read the Runner AI's own scorer and so never a second run on a server,
-    // was deleted 2026-11-16)
-    expect(new HeuristicCorpAI().chooseRez!(at, [])).toBeNull();
-    at = structuredClone(at); // asked boards are frozen (askedFreeze): edit a copy
-    at.runner.clicks = 0; // the Runner's last click
-    expect(new HeuristicCorpAI().chooseRez!(at, [])?.type).toBe('USE_ABILITY');
-  });
-
-  it('lets the Runner into HQ when HQ holds no agenda', async () => {
-    const { HeuristicCorpAI } = await import('../src/ai');
-    const s = newGame();
-    setIdentity(s, 'corp', C.leo);
-    installIceForTest(s, C.bumi, 'hq');
-    s.corp.hq = s.corp.hq.filter(c => cardDef(c).type_code !== 'agenda');
-    expect(new HeuristicCorpAI().chooseRez!(atServer(s, 'hq'), [])).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { HeuristicCorpAI } from '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import '../src/ai';
 import { inDecision } from '../src/ai/handValues';
 import { answerPrompt, chainStats, simulate } from '../src/ai/prompts';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
@@ -82,7 +83,7 @@ describe('Cohort Guidance stops drawing as R&D runs out (issue #92, F237)', () =
   // the Runner's view of the ice, plus the order's offered installs), so 20 s timed out under full-suite load
   // About 24 s alone (beta 77bc949c and 1d2cd902 alike); 51 s on a busy CI runner (run 50538775666): the limit leaves room for that
   it('the agent on its own dealt view (corpDecisionView, rule 10.2.2a): no draw', { timeout: 90_000 }, () => {
-    const picks = boards.map(s => optionOf(new HeuristicCorpAI().chooseAction(structuredClone(s))));
+    const picks = boards.map(s => optionOf(new SimpleCorpAI().chooseAction(structuredClone(s))));
     expect(picks.length).toBe(6);
     expect(picks.filter(x => x === 'trash')).toEqual([]);
   });

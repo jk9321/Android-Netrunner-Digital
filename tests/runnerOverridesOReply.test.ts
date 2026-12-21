@@ -7,6 +7,8 @@
  * the Runner's pick cannot read which unseen Corp card sits in the root it may access first (rules 7.3.4, 10.2.2a).
  */
 import { describe, expect, it, vi } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { cardDef, type GameState } from '../src/core';
 import { newGame, run, step } from './helpers';
 
@@ -22,7 +24,7 @@ vi.mock('../src/ai/prompts', async importOriginal => {
     },
   };
 });
-const { HeuristicCorpAI, createAgent } = await import('../src/ai');
+const { createAgent } = await import('../src/ai');
 
 /** The Corp to act, the Runner holding 9 unseen cards over a hand size of 5; `swap` moves one grip card to the stack. */
 function board(swap: boolean): GameState {
@@ -43,9 +45,9 @@ describe('R-C1 CP2 O: the reply sample\'s Runner discard reads the dealt grip, n
     const b = board(true);
     expect(a.runner.grip.map(c => c.cardCode)).not.toEqual(b.runner.grip.map(c => c.cardCode));
     met.runnerDiscards = 0;
-    const pa = new HeuristicCorpAI().chooseAction(structuredClone(a));
+    const pa = new SimpleCorpAI().chooseAction(structuredClone(a));
     expect(met.runnerDiscards).toBeGreaterThan(0); // the reply sample met the Runner's discard
-    const pb = new HeuristicCorpAI().chooseAction(structuredClone(b));
+    const pb = new SimpleCorpAI().chooseAction(structuredClone(b));
     expect(pb).toEqual(pa);
   }, 120_000);
 });

@@ -3,13 +3,13 @@ import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
 import { registerCorpPorts } from './corpPorts';
-import { thinnestCentrals } from './corp/placement';
+import { thinnestCentrals } from './iceFit';
 import { rulesIceServers } from './simpleCorp';
 import { rezCostAnswer, rezSetCost } from './rezPayment';
 
 /**
  * The one corpPorts registration: the Corp owners the valuation layer and prompts.ts read, filled as this file loads.
- * No Corp agent owns it, so every Corp agent (corpAI.ts, simpleCorp.ts) and the AI entry (index.ts) import it and none
+ * No Corp agent owns it, so the Corp agent (simpleCorp.ts) and the AI entry (index.ts) import it and none
  * imports another agent for it. iceServers reads the clean-sheet Corp's ice rules (simpleCorp.ts rulesIceServers).
  */
 registerCorpPorts({

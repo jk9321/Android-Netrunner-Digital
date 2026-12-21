@@ -115,7 +115,7 @@ describe('plan switch parts are checked', () => {
 
   it('a deleted part throws "deleted", and a part that never was throws "no plan switch"', () => {
     expect(() => planWith(tuning.plan, ['runnerDebts.taoFloor'])).toThrow(/runnerDebts\.taoFloor was deleted/);
-    expect(() => planWith(tuning.plan, ['corpDebts.moneystep'])).toThrow('no plan switch named corpDebts.moneystep');
+    expect(() => planWith(tuning.plan, ['runnerDebts.hqrepeat'])).toThrow('no plan switch named runnerDebts.hqrepeat');
     expect(() => planWith(tuning.plan, ['+oracle.gripp'])).toThrow('no plan switch named oracle.gripp');
     // a part on a boolean switch, and a key of three parts (R10)
     expect(() => planWith(tuning.plan, ['runnerReply.x'])).toThrow('no plan switch named runnerReply.x');
@@ -123,7 +123,7 @@ describe('plan switch parts are checked', () => {
   });
 
   it('every real part of every object switch still goes through, on and off', () => {
-    expect(OBJECTS.map(([k]) => k).sort()).toEqual(['corpDebts', 'oracle', 'rezPlacement', 'runnerDebts', 'turnPlanner']);
+    expect(OBJECTS.map(([k]) => k).sort()).toEqual(['oracle', 'runnerDebts', 'turnPlanner']);
     for (const [name, parts] of OBJECTS)
       for (const part of Object.keys(parts)) {
         expect(partOf(planWith(tuning.plan, [`${name}.${part}`]), name, part), `${name}.${part}`).toBe(false);
@@ -133,7 +133,7 @@ describe('plan switch parts are checked', () => {
   });
 
   it('a bare object switch sets every part: +name all on, name all off (R8)', () => {
-    for (const name of ['runnerDebts', 'corpDebts', 'oracle'] as const) {
+    for (const name of ['runnerDebts', 'oracle'] as const) {
       const on = planWith(tuning.plan, [`+${name}`])[name] as Record<string, boolean>;
       const off = planWith(tuning.plan, [name])[name] as Record<string, boolean>;
       expect(Object.keys(on).sort(), name).toEqual(Object.keys(tuning.plan[name]).sort());
@@ -151,7 +151,7 @@ describe('plan switch parts are checked', () => {
       expect(sideOff.runner).not.toContain('runnerDebts.tag');
       applyPlanOff('runner:+oracle.grip');
       expect(() => applyPlanOff('runner:runnerDebts.taoFloor')).toThrow(/was deleted/);
-      expect(() => applyPlanOff('corp:corpDebts.moneystep')).toThrow('no plan switch named corpDebts.moneystep');
+      expect(() => applyPlanOff('corp:runnerDebts.hqrepeat')).toThrow('no plan switch named runnerDebts.hqrepeat');
     } finally {
       sideOff.runner.splice(0, sideOff.runner.length, ...before);
     }

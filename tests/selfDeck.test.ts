@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { HeuristicCorpAI } from '../src/ai';
-import { moneyPick } from '../src/ai/incomeLine';
-import { corpLegal, kept } from '../src/ai/corp/legal';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import '../src/ai';
+import { kept } from '../src/ai/corp/legal';
 import { answerPrompt } from '../src/ai/prompts';
 import { selfDecks } from '../src/ai/valueModel';
 import { GameAction, GameState, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
@@ -27,24 +27,10 @@ const name = (s: GameState, a: GameAction | null | undefined) => (a ? `${a.type}
 const hospitality = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/corp-hospitality-hsr-404-t15.json', import.meta.url), 'utf8'));
 
 describe('the Corp never draws itself out', () => {
-  it('Corporate Hospitality board: the money step and the legal list leave out every draw', () => {
-    const s = hospitality();
-    expect(s.corp.rd.length).toBe(1);
-    // Each of these decks the Corp on the engine
-    const decking = getLegalActions(s, 'corp').filter(a => {
-      const after = executeAction(s, a);
-      return after.winner === 'runner' || after.corp.rd.length === 0;
-    });
-    expect(decking.map(a => name(s, a)).sort()).toEqual(['DRAW_CARD', 'PLAY_OPERATION_OR_EVENT 34103', 'PLAY_OPERATION_OR_EVENT 34103', 'PLAY_OPERATION_OR_EVENT 35044', 'PLAY_OPERATION_OR_EVENT 35044']);
-    expect(moneyPick(structuredClone(s), null)).toBeNull();
-    const legal = corpLegal(structuredClone(s)).map(a => JSON.stringify(a));
-    for (const a of decking) expect(legal).not.toContain(JSON.stringify(a));
-    expect(legal.length).toBe(getLegalActions(s, 'corp').length - decking.length);
-  });
 
   it('Corporate Hospitality board: the Corp (planner on) plays no draw', { timeout: 60_000 }, () => {
     const s = hospitality();
-    const a = new HeuristicCorpAI().chooseAction(structuredClone(s));
+    const a = new SimpleCorpAI().chooseAction(structuredClone(s));
     expect(['DRAW_CARD', 'PLAY_OPERATION_OR_EVENT 34103', 'PLAY_OPERATION_OR_EVENT 35044']).not.toContain(name(s, a));
   });
 
@@ -129,14 +115,14 @@ describe('the Corp never draws itself out', () => {
     expect(s.corp.rd.length).toBe(4);
     expect(s.turnStep?.kind).toBe('corp_draw');
     expect(answer(s)).toBe('no');
-    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
+    expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
   });
 
   it('Cohort Guidance at R&D 1 before the turn\'s draw: its draw would lose now, so it takes neither', () => {
     const s: GameState = turnStart().cohortSecond;
     expect(s.corp.rd.length).toBe(1);
     expect(answer(s)).toBe('no');
-    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
+    expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ choice: { optionId: 'no' } });
   });
 
   it('selfDecks reads R&D after a mandatory draw still to come', () => {

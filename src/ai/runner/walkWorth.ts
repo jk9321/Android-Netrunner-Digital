@@ -299,7 +299,7 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
  * own spend: the credits it pays (money while the line spends, not a net gain), the clicks, the cards damage takes, the
  * tags, the counters, the rig cards lost, the labels; never the Corp's credits or the gains. Read where a run is started,
  * on top of the walk's worth: the ranking's row (runner/read.ts runRow) and the planner's playout (runOutcome). The walk
- * itself (its line choice, the in-run readers, prompts' runRest, the Corp's rezLine) prices at w = 1. At w = 1 it is 0,
+ * itself (its line choice, the in-run readers, prompts' runRest) prices at w = 1. At w = 1 it is 0,
  * returned before any product (a part may be infinite), so play at 1 is today's bit for bit.
  */
 export function runSpendSurcharge(p: EndParts): number {

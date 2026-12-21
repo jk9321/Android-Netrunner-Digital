@@ -16,19 +16,14 @@
  * nor resolve; 6.8.5 durations "until the end of the run" expire at 6.9.6d (Tread Lightly's rez cost); 6.9.3a-c the
  * encounter begins, its paid ability window, then its subroutines resolve; 10.4.4 more damage than the grip flatlines.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
-import { GameRunner, rezCandidates } from '../src/ai/playout';
-import type { Agent } from '../src/ai/agent';
+import { GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
+import { createAgent } from '../src/ai';
+import { rezCandidates } from '../src/ai/playout';
 import { runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
-import { countedRez, spendsKept, stopReadings } from '../src/ai/corp/rez';
-import { corpCandidates } from '../src/ai/corp/candidates';
-import { place, reservedForAgenda, scoringShort } from '../src/ai/corp/placement';
-import { iceCreditNeed } from '../src/ai/runs';
+import { stopReadings } from '../src/ai/corp/rez';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
@@ -79,12 +74,6 @@ const resource = (s: GameState, code: string) => {
   const c = createCardInstance(s, code);
   c.isRezzed = true;
   s.runner.rig.resources.push(c);
-};
-const mk = (s: GameState, code: string, rez: boolean) => Object.assign(createCardInstance(s, code), { isRezzed: rez });
-const toHq = (s: GameState, code: string) => {
-  const c = createCardInstance(s, code);
-  s.corp.hq.push(c);
-  return c;
 };
 /** The engine answers the open prompt with the option `id`. */
 const choose = (s: GameState, id: string): GameState => {
@@ -318,102 +307,7 @@ describe('bundle H: the hold count\'s inputs (known-failing until the bundle H f
   });
 });
 
-/** A Runner that plays `script` for its main-phase actions (null: the Normal Runner AI) and the Normal Runner AI otherwise (as tests/exploitPins.test.ts). */
-function scripted(script: (s: GameState) => GameAction | null): Agent {
-  const ai = createAgent('runner', 'normal');
-  return new Proxy(ai, {
-    get(t, p) {
-      if (p === 'chooseAction') return (s: GameState) => (!s.activeRun && s.pendingPrompts.length === 0 && s.activePlayer === 'runner' && script(s)) || ai.chooseAction(s);
-      const v = (t as unknown as Record<string | symbol, unknown>)[p];
-      return typeof v === 'function' ? v.bind(t) : v;
-    },
-  }) as Agent;
-}
-
 describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-fixes; the two Whitespace pins stay known-failing by Jeff\'s card of 2026-11-20 03:51Z)', () => {
-  // AI-SPENDS-KEPT-FLOOR-NEED. spendsKept (corp/rez.ts) hands rezMoney the Runner's credits after the toll as
-  // credits - toll.need, and toll.need is the least pool that gets through, not what the toll takes. Whitespace (30074):
-  // "The Runner loses 3. / If the Runner has 6 or less, end the run." F1's board (tests/fixtures/adversarial/
-  // stage-c-f1-hq-toll-rez.json: a run on HQ at its outer ice, Offworld Office in HQ, Send a Message in remote-1)
-  // reshaped: the approached HQ ice is Whitespace (unrezzed), remote-1 is Sleipnir (inner, code gate) behind Palisade,
-  // both unrezzed; Unity taken off (Cleaver only: nothing breaks Sleipnir); the Runner has 11, the Corp 5.
-  const f1: GameState = JSON.parse(readFileSync(new URL('./fixtures/adversarial/stage-c-f1-hq-toll-rez.json', import.meta.url), 'utf8'));
-  const tollBoard = (code: string) => {
-    const s = structuredClone(f1);
-    s.runner.rig.programs = s.runner.rig.programs.filter(c => c.cardCode !== C.UNITY);
-    s.corp.servers.hq.ice[1] = mk(s, code, false);
-    s.corp.servers['remote-1'].ice = [mk(s, C.SLEIPNIR, false), mk(s, C.PALISADE, false)];
-    s.corp.credits = 5;
-    s.runner.credits = 11;
-    expect([s.activeRun?.server, s.activeRun?.icePosition, s.runner.clicks]).toEqual(['hq', 1, 3]);
-    expect(s.corp.hq.some(c => c.cardCode === C.OFFWORLD)).toBe(true);
-    return s;
-  };
-  /** The Runner's credits once the toll is paid, played in the engine: the Corp rezzes the ice, the Runner AI passes it. */
-  const afterToll = (s0: GameState): number => {
-    const ice = s0.corp.servers.hq.ice[1].instanceId;
-    const corp = new HeuristicCorpAI();
-    const rezzing = new Proxy(corp, {
-      get(t, p) {
-        if (p === 'chooseRez') return (_s: GameState, cards: CardInstance[]) => (cards.some(c => c.instanceId === ice) ? { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice } : null);
-        const v = (t as unknown as Record<string | symbol, unknown>)[p];
-        return typeof v === 'function' ? v.bind(t) : v;
-      },
-    }) as Agent;
-    const g = new GameRunner(s0, { corp: rezzing, runner: createAgent('runner', 'normal') });
-    for (let i = 0; i < 100 && g.state.activeRun?.server === 'hq' && g.state.activeRun.icePosition === 1 && !g.state.winner; i++) if (!g.step()) break;
-    expect(findCardAnywhere(g.state, ice)?.isRezzed).toBe(true);
-    expect(g.state.activeRun?.icePosition).toBe(0);
-    return g.state.runner.credits;
-  };
-  const handed = (s: GameState) => {
-    restCredits.length = 0;
-    inCorp(s, () => spendsKept(s, s.corp.servers.hq.ice[1]));
-    return restCredits[0];
-  };
-  // Counted and not built (bundle R's count and ruling, 2026-11-20, review-fixes-1119/rez-count/ruling.md, C1): known
-  // debt on the rez money row of docs/ai-priced-quantities.md. In play the class is reached where a credit-threshold ice
-  // is already rezzed further in, behind an approached ice with a break cost (deal 1131 turn 14: Palisade approached on
-  // R&D, Whitespace rezzed further in; handed 17, real 24); on 259 sources the real number changes no spendsKept answer.
-  // On this pin's board the decision is not spendsKept's (the next pin). Stays known-failing.
-  it.fails("Whitespace toll: spendsKept hands rezMoney the Runner's real credits after the toll (11 - 3 = 8)", { timeout: T }, () => {
-    const s = tollBoard(C.WHITESPACE);
-    expect(afterToll(s)).toBe(8);
-    expect(handed(s)).toBe(8);
-  });
-  it('mirror: a Palisade toll (Cleaver breaks it for 1): the credits handed are the real ones (10)', { timeout: T }, () => {
-    const s = tollBoard(C.PALISADE);
-    expect(afterToll(s)).toBe(10);
-    expect(handed(s)).toBe(10);
-  });
-  // The decision on the same board. Today the Corp rezzes Whitespace (5 -> 3), the Runner pays through (11 -> 8) and
-  // runs remote-1 with its next click: Palisade's toll is paid with Cleaver and Sleipnir cannot be rezzed: Send a Message
-  // stolen. Passing (6.9.2b: the rez is the Corp's choice) keeps the 4 for Sleipnir, which nothing breaks.
-  // NOTE (what the pin found): on this board the rez is not R3's. countedRez returns null before R3, because iceCreditNeed
-  // prices Whitespace at 0 (the loss and the floor are no break cost), so the rez is modelRez's and spendsKept is never
-  // asked for it. Fixing spendsKept's number alone will not turn this pin.
-  const remoteRunAfter = (s: GameState) => {
-    const g = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: scripted(st => (st.runner.clicks > 0 && st.corp.servers['remote-1'] ? ({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' } as GameAction) : null)) });
-    for (let i = 0; i < 600 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
-    return g.state;
-  };
-  // Counted and not built (ruling C2): 81 windows of the kind (a loss toll at countedRez's free gate) on 259 sources, 0
-  // with the exploit in play; `keepPricedCentral` (F1's check asked of the priced rez under R3's or R4's conditions)
-  // turns this pin with 0 changed decisions. Jeff's card of 2026-11-20 03:51Z: "Leave it as known debt" (the free gate's
-  // two owners of "free" and the priced rez's horizon, registry debt; beta-to-main-step.md 1f). Stays known-failing.
-  it.fails('Whitespace toll, the decision: the Corp keeps the money for Sleipnir and Send a Message is not stolen', { timeout: T }, () => {
-    const s = tollBoard(C.WHITESPACE);
-    expect(inCorp(s, () => countedRez(s, s.corp.servers.hq.ice[1]))).toBe(null);
-    expect(iceCreditNeed({ ...s }, { ...s.corp.servers.hq.ice[1], isRezzed: true })).toBe(0);
-    const end = remoteRunAfter(s);
-    expect(end.runner.scoreArea.some(c => c.cardCode === C.SAM)).toBe(false);
-  });
-  it('Whitespace decision mirror: Palisade in its place: R3 passes the toll (F1) and Send a Message is not stolen', { timeout: T }, () => {
-    const s = tollBoard(C.PALISADE);
-    expect(inCorp(s, () => countedRez(s, s.corp.servers.hq.ice[1]))).toBe('pass');
-    const end = remoteRunAfter(s);
-    expect(end.runner.scoreArea.some(c => c.cardCode === C.SAM)).toBe(false);
-  });
 
   // AI-RUN-STOPPER-LEO-BLOCKS-OTHERS. runStopper (corp/rez.ts) returns null as soon as LEO's trash is legal and not worth
   // it, and never reaches The Red Room. LEO Construction (35035): "Once per turn -> Trash 1 rezzed bioroid card in the
@@ -441,7 +335,7 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
     return s;
   };
   const stopper = (s: GameState) => {
-    const a = new HeuristicCorpAI().chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')) as (GameAction & { cardInstanceId?: string }) | null;
+    const a = createAgent('corp').chooseRez!(structuredClone(s), rezCandidates(s, 'approach_server')) as (GameAction & { cardInstanceId?: string }) | null;
     return a?.type === 'USE_ABILITY' ? findCardAnywhere(s, a.cardInstanceId!)?.cardCode ?? null : a?.type ?? null;
   };
   const REPORT_HQ = [C.OFFWORLD, C.OFFWORLD, C.PALISADE, C.PALISADE, C.PALISADE, C.PALISADE];
@@ -508,120 +402,5 @@ describe('bundle R: rez and rez money (LEO and the empty R&D pass since ai-rez-f
     const s = emptyRd(1);
     expect(inCorp(s, () => agendasUnseen(s))).toBe(1);
     expect(inCorp(s, () => rezMoney(s))).toMatchObject({ keep: 3, byServer: { rd: 3 } });
-  });
-});
-
-describe('bundle P: placement wiring (counted before any fix; the pins say what is asserted)', () => {
-  const candidates = (s: GameState) => inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
-  const installs = (s: GameState, id: string) =>
-    getLegalActions(s, 'corp').filter(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id) as (GameAction & { type: 'INSTALL_CARD'; targetServerId?: string; asNewRemote?: boolean })[];
-  const dest = (a: GameAction) => ((a as { asNewRemote?: boolean }).asNewRemote ? 'new' : (a as { targetServerId?: string }).targetServerId);
-  const ofCard = (s: GameState, id: string) => candidates(s).filter(c => (c.action as { cardInstanceId?: string }).cardInstanceId === id);
-
-  // AI-SCORING-SHORT-DOUBLE-COUNT. scoringShort (corp/placement.ts) takes lineKeep (rezMoney's keep, which already holds
-  // the scoring remote's own rez when an agenda sits in its root) off the money the Corp asks serverHold with, so the
-  // remote's rez is paid twice. remote-1: unrezzed Palisade, Offworld Office in the root; R&D: a rezzed Palisade; the
-  // Runner with no program; the Corp with 1 click.
-  const shortBoard = (corp: number) =>
-    board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', false);
-      installCorpForTest(st, C.OFFWORLD, 'remote-1');
-      installIceForTest(st, C.PALISADE, 'rd', true);
-      st.corp.credits = corp;
-      st.corp.clicks = 1;
-    });
-  // Fixed by bundle P fix 1 (lineKeep leaves the scoring remote out of the pools; tests/placementWiring.test.ts)
-  it('scoringShort, Corp 5: remote-1 holds for its 3 (keep 3 is that same rez): not short', { timeout: T }, () => {
-    const s = shortBoard(5);
-    expect(nextTurn(s, 'remote-1', 5)).toMatchObject({ holds: true, rezCost: 3 });
-    expect(inCorp(s, () => rezMoney(s))).toMatchObject({ keep: 3, byServer: { rd: 0, 'remote-1': 3 } });
-    expect(inCorp(s, () => scoringShort(s))).toBe(null);
-  });
-  it('scoringShort mirror: Corp 2, one credit fewer than the holding rez: short, remote-1', { timeout: T }, () => {
-    const s = shortBoard(2);
-    expect(nextTurn(s, 'remote-1', 2).holds).toBe(false);
-    expect(inCorp(s, () => scoringShort(s)?.id)).toBe('remote-1');
-  });
-
-  // 1b, the sibling reader (red team M3; found row 89 e and j): reservedForAgenda reads the same lineKeep and asks
-  // serverHold of the same scoring remote, so the remote's own holding rez is counted twice there too. The correction
-  // (the count's arm `reservedOnce`) was counted and NOT built: it changed one decision, this board's (an asset's bare
-  // install in place of Funhouse on a new remote), and that one pair was worse on all four columns. Human file report-48,
-  // move 59, turn 6, the AI Corp at 3 credits and 2 clicks, Witch Hunt in HQ: with the remote counted once (floor 4, not
-  // 6) the line's horizon holds remote-1 and the remote is reserved; today it is not (null).
-  it.fails('reservedForAgenda, report-48 move 59: with remote-1 counted once it is reserved for the agenda', { timeout: T }, () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/placement-wiring/report-48-59.json', import.meta.url), 'utf8'));
-    expect(inCorp(s, () => reservedForAgenda(s)?.id)).toBe('remote-1');
-  });
-
-  // AI-ASSET-COVER-PLANNER-MISMATCH (bundle P fix 2): went with the asset line (plan.corpDebts.assetCover deleted after
-  // the goal build's leave-one-out; tests/placementWiring.test.ts pins the Corp's own install on its board)
-
-  // AI-PLACED-INSTALLS-DROPS-SERVERS: spec 1.3 point 3 (Jeff 2026-11-10: "when a counted placement rule applies, place
-  // returns one destination"). Jeff's R2.10 (2026-11-30: a rule that picks over the look-ahead is deleted or listed): the
-  // L-48 debt plan.corpDebts.placementRules went with the corp gameplan fold (brief rev 6 part A, B0/B4): a counted
-  // destination is no longer the sole offer; every legal server is offered and the order ranks them.
-  it("placed installs: every legal server is offered, ranked by the order (the report's two boards)", { timeout: T }, () => {
-    // (1) Palisades on HQ, R&D and remote-1 (rezzed); Offworld Office and Whitespace in HQ; the Runner with Cleaver and 6:
-    // remote-1 is the scoring remote and short, so Whitespace on it is first (scoringRemote), HQ and R&D after
-    const a = board(st => {
-      for (const sv of ['hq', 'rd', 'remote-1']) installIceForTest(st, C.PALISADE, sv, true);
-      installProgramForTest(st, C.CLEAVER);
-      st.runner.credits = 6;
-      st.corp.credits = 5;
-    });
-    toHq(a, C.OFFWORLD);
-    const ws = toHq(a, C.WHITESPACE);
-    expect(installs(a, ws.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1']);
-    expect(inCorp(a, () => scoringShort(a)?.id)).toBe('remote-1');
-    const offered = ofCard(a, ws.instanceId);
-    expect(offered.map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1']);
-    expect(offered[0]).toMatchObject({ section: 'scoringRemote', action: { targetServerId: 'remote-1' } });
-    // (2) Send a Message behind two rezzed Palisades on remote-1, a rezzed Palisade on an empty remote-2, Manegarm
-    // Skunkworks in HQ, Corp 0 credits: the counted rule's destination (the empty iced remote-2) is offered beside every
-    // other server
-    const b = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      installCorpForTest(st, C.SAM, 'remote-1');
-      installIceForTest(st, C.PALISADE, 'remote-2', true);
-      st.corp.credits = 0;
-    });
-    const mg = toHq(b, C.MANEGARM);
-    expect(installs(b, mg.instanceId).map(dest)).toEqual(['new', 'hq', 'rd', 'archives', 'remote-1', 'remote-2']);
-    expect(inCorp(b, () => place(b, mg, { from: installs(b, mg.instanceId)[0], held: null }))[0]).toMatchObject({ server: 'remote-2' });
-    expect(ofCard(b, mg.instanceId).map(c => dest(c.action)).sort()).toEqual(['archives', 'hq', 'new', 'rd', 'remote-1', 'remote-2']);
-  });
-
-  // B9 (no flag since the gameplan step 0 ruling): an agenda is not offered over an agenda in a root (rule 8.5.6a: the
-  // install would trash it); over an asset it is offered and the look-ahead prices the loss. Regolith Mining License on
-  // remote-1 behind a rezzed Palisade; Offworld Office in HQ. Since F273 the board prices that remote as open to the agenda
-  // at the asset's worth (an asset root stays open)
-  it('B9: an agenda install over an asset in a root is offered (the asset root stays open)', { timeout: T }, () => {
-    const s = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      installCorpForTest(st, C.REGOLITH, 'remote-1');
-      st.corp.credits = 5;
-    });
-    const off = toHq(s, C.OFFWORLD);
-    expect(installs(s, off.instanceId).map(dest)).toContain('remote-1');
-    expect(ofCard(s, off.instanceId).map(c => dest(c.action))).toContain('remote-1');
-  });
-
-  // Tracker F161 (untangle U4a trace, batch 1321 T12): the leaf prices a hosted credit at 0.6, so the look-ahead may trash
-  // the Corp's own paying asset for a fresh one (rule 8.5.6a). Known failing:
-  // where `place` gives every destination as the pick, they are all offered, the paying asset's remote included.
-  // Until F161's owner (the leaf's hosted-credit rate) is fixed. A rezzed Regolith Mining License with 9 credits on
-  // remote-1 behind a rezzed Palisade
-  it.fails('F161: no econ asset install over an own rezzed asset holding credits', { timeout: T }, () => {
-    const s = board(st => {
-      installIceForTest(st, C.PALISADE, 'remote-1', true);
-      const id = installCorpForTest(st, C.REGOLITH, 'remote-1', true);
-      st.corp.servers['remote-1'].root.find(c => c.instanceId === id)!.tokens = { credit: 9 };
-      st.corp.credits = 5;
-    });
-    const reg = toHq(s, C.REGOLITH);
-    expect(installs(s, reg.instanceId).map(dest)).toContain('remote-1');
-    expect(ofCard(s, reg.instanceId).map(c => dest(c.action))).not.toContain('remote-1');
   });
 });

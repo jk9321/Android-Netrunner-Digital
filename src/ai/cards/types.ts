@@ -38,7 +38,7 @@ export interface CorpEffectContext {
   risk: number;
   /**
    * Where it sits, for a card installed in a root and priced there (effectValues.ts rootSlot); undefined for a card not
-   * installed, one that moves itself, or with plan.rezPlacement.upgradeWorth off. A formula whose worth comes from runs on
+   * installed, or one that moves itself. A formula whose worth comes from runs on
    * its own server reads the share and the access here, never a guess of its own; without a slot it keeps its slot guesses.
    */
   slot?: RootSlot;
@@ -410,8 +410,7 @@ export interface CardAI {
    * read by the walk's breach end and the arrange prompt's answer alike. */
   arrangeInstead?: { server: string; seen: number; counter: CounterType };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp
-   * over-advances it: corpAI overAdvance; counted scoring leaves it to the Corp at its requirement: winNow.ts,
-   * countedScore.ts). */
+   * may over-advance it; counted scoring leaves it to the Corp at its requirement: winNow.ts). */
   dividends?: number;
   /** Card whose yes/no "use" prompt opens its own next question that names no card (Gaslight: "trash this asset" then
    * "search R&D for an operation"): prompts.ts followChain follows it like a Dividends agenda's, so "use" is judged
@@ -430,7 +429,7 @@ export interface CardAI {
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */
   runFacts?: RunFacts;
   /** Runner card that pays off an Archives run, or turns one into a run on something else (Maintenance Access, Baker):
-   * the Corp ices and rezzes Archives only against these, or with an agenda there (rezModel.ts archivesWantsIce). */
+   * the Corp ices and rezzes Archives only against these, or with an agenda there (rezTiming.ts archivesWantsIce). */
   archivesPayoff?: true;
   /** Upgrade that moves itself to the root of another server (The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac
    * Liberdade): worth its keep wherever it sits now, not its server's slot (effectValues.ts rootSlot). */
@@ -456,8 +455,7 @@ export interface CardAI {
   /** Trap whose advancement counters are its effect when the Corp's turn begins (Clearinghouse: meat damage per counter),
    * not a bluff that draws a run: a Runner who has accessed it still faces them (effectValues.ts knownTrap readers). */
   advancePayload?: true;
-  /** Ice with an effect of its own when it is rezzed (its text: "When you rez this ice", Ping's tag): the counted rez
-   * leaves a run-bypassed one to modelRez, which prices the rez with the ice passed (rezModel.ts countedRez). */
+  /** Ice with an effect of its own when it is rezzed (its text: "When you rez this ice", Ping's tag). */
   rezEffect?: true;
   /** An operation added to the Corp's score area as an agenda worth `points` (rules 1.17.1; Myōshu, Backroom Machinations):
    * read by winNow.ts's count of what this turn can still score, its play conditions the search's. */
@@ -469,8 +467,8 @@ export interface CardAI {
    * Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`; Syailendra: each encounter at
    * `minHosted` or more hosted advancement counters, and a `subroutine`; Akhet: a subroutine): read once per server by
    * effectValues.ts placedBeforeAccess, so the Runner's access price (trapHit, trapCost) sees the counter.
-   * turnStart (La Costa Grid): 1 on a card in its own root as the Corp's turn begins, read by corp/lines.ts
-   * turnStartPlaced for a two-turn line (placedBeforeAccess skips it). Where the counter can land is placesOn. */
+   * turnStart (La Costa Grid): 1 on a card in its own root as the Corp's turn begins (placedBeforeAccess skips it; the
+   * Corp's rez timing and root worth read it: rezTiming.ts, effectValues.ts turnStartPlacerWorth). Where the counter can land is placesOn. */
   placesAdvancement?:
     | { when: 'firstSuccessfulRun' }
     | { when: 'encounter'; credits: number; minHosted?: number; subroutine?: true }
@@ -502,7 +500,7 @@ export interface CardAI {
   bareBonus?: boolean;
   /** The most advancement counters one use can place on a card that can be scored this turn, on this board (Flood the
    * Market: one per remote with a card in its root and ice), read by winNow.ts's count of what this turn can still score
-   * and corp/lines.ts's two-turn line (countersOneUsePlaces). Absent: 0 (counters only on ice, as a turn begins, or on a
+   * (countersOneUsePlaces). Absent: 0 (counters only on ice, as a turn begins, or on a
    * card that can't be scored this turn). tests/cardMarks.test.ts lists the pool's marks. */
   placesCounters?: (state: GameState) => number;
   /** A trap's worth of one counter placed on it by an effect, `bluff` the generic trap's run drawn (placedCounterWorth; V-B B6). */
@@ -588,7 +586,7 @@ export interface CardAI {
   /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
    * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
   noScoreInstallTurn?: true;
-  /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts runStopper. */
+  /** A Corp card that can stop a run at its approach (StopperFacts): its cost and effect, read by corp/rez.ts STOPPER_POLICY. */
   stopper?: StopperFacts;
   /** An agenda worth other than its printed points as the Corp scores it now (Megaprix Qualifier: 1 more with another copy in
    * a score area): cards/index.ts scoredPointsOf, read by winNow.ts's score lines. */
@@ -602,7 +600,7 @@ export interface CardAI {
 /**
  * A Corp card whose paid ability can stop a run in the approach window (6.9.4e; Anoetic Void's at the
  * approach, 6.9.4g). Facts only, as the card's text states them: no worth, no function, and never a gate (legality is
- * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts runStopper) read `cost` and `effect` through one policy
+ * the engine's `canUse`). The Corp's run stoppers (corp/rez.ts stopReadings) read `cost` and `effect` through one policy
  * keyed by the cost (STOPPER_POLICY: trashBioroid and trashSelf priced against the let-in by stopGain, learned round 1
  * part 2; counter and removeTag on today's gates); a new stopper in a new set adds an entry here, not a branch there
  * (RULE-SET-RUN-STOPPERS). The Runner's walk reads the `endRun` ones

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, getLegalActions, sameNameUniques } from '../src/core';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction, sameNameUniques } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
-import { corpCandidates } from '../src/ai/corp/candidates';
 import { rezAllowed } from '../src/ai/rezTiming';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { inDecision } from '../src/ai/handValues';
@@ -43,12 +43,6 @@ function allowed(s: GameState, card: CardInstance): boolean {
   return inDecision(view, 'corp', () => rezAllowed(view, card, rezMoney(view).keep));
 }
 
-/** The order's candidates for one card, in the Corp's decision frame. */
-function ordered(s: GameState, id: string) {
-  const view = corpDecisionView(s);
-  return inDecision(view, 'corp', () => corpCandidates(view, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }).filter(c => c.card === id));
-}
-
 describe('F254 (#105): the Corp never rezzes a second copy of an active unique card (CR 10.1.1)', () => {
   const rezzes: [102 | 105, number, string][] = [
     [105, 89, 'Adrian Seis'],
@@ -81,17 +75,10 @@ describe('F254 (#105): the Corp never rezzes a second copy of an active unique c
     }
   });
 
-  it('the order offers no rez of the second copy', () => {
-    for (const [n, at] of rezzes) {
-      const s = replayTo(n, at);
-      expect(ordered(s, movedCard(n, at)).some(c => c.action.type === 'REZ_CARD')).toBe(false);
-    }
-  });
-
   it("pins: today's Corp does not rez the second copy", () => {
     for (const [n, at] of rezzes) {
       const s = replayTo(n, at);
-      const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
+      const pick = new SimpleCorpAI().chooseAction(structuredClone(s));
       expect(pick).not.toEqual(games[n].moves[at]);
     }
   }, 120_000);

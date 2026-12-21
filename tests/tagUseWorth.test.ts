@@ -1,8 +1,8 @@
 /**
  * plan.tagUseWorth (Jeff 12-20, Behold! in The Man Who Seeks Pleasure): the tag clock prices a tag punisher by what its own
- * tag use does (evaluate.ts tagUseWorth over CardAI tagUse.does), and the Corp's view counts the punishers its next draw
+ * tag use does (tagUse.ts punisherWorth over tagUseWorth, R-414's per-use price), and the Corp's view counts the punishers its next draw
  * may bring (R&D's contents, corpDrawPool; never the order, rule 10.2.2a). The flat read priced a tag at 0 punish with no
- * punisher in HQ, so the Corp declined Behold!'s tag for 10+ credits with Shipment from Hokusai Grid in R&D.
+ * punisher in HQ, so the Corp declined Behold!'s tag for 10+ credits with Shipment from Vladisibirsk in R&D.
  * - Corp view, no punisher in HQ, Shipment in R&D: the clock now counts it; off, 0.
  * - Corp view, Retribution in HQ (trash 1 rig card): the same number both ways (its use is the flat read's trashedCardCost).
  * - Runner view: a finite, non-negative loss both ways (its one hidden pool, as before).
@@ -12,9 +12,11 @@ import { GameState, createCardInstance } from '../src/core';
 import { tagLossPerTurn } from '../src/ai/evaluate';
 import { tuning } from '../src/ai/synergy';
 import { trashedCardCost } from '../src/ai/runs';
-import { newGame } from './helpers';
+import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
-const SHIPMENT = '33119'; // Shipment from Hokusai Grid: needs 2 tags, places 4 advancement counters
+const SHIPMENT = '33119'; // Shipment from Vladisibirsk: needs 2 tags, places 4 advancement counters on installed cards
+const GREENMAIL = '35070'; // an agenda the counters can go on
+const PALISADE = '30072'; // ice on its remote: counters on an open remote's agenda are worth nothing (it is stolen)
 const RETRIBUTION = '30065'; // Retribution: needs 1 tag, trashes 1 installed program or piece of hardware
 const HEDGE_FUND = '30075'; // no tag use
 
@@ -31,6 +33,9 @@ function board(tags: number, hq: string[], rd: string[]): GameState {
   s.runner.rig.resources = [];
   s.corp.hq = hq.map(code => createCardInstance(s, code));
   s.corp.rd = rd.map(code => createCardInstance(s, code));
+  // An installed agenda behind rezzed ice: a counter-placing use is worth its counters' best place (countersPlacedWorth)
+  installIceForTest(s, PALISADE, 'remote1', true);
+  installCorpForTest(s, GREENMAIL, 'remote1');
   return s;
 }
 

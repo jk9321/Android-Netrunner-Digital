@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, executeAction, findCardAnywhere } from '../src/core';
-import { GameRunner, HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
+import { createAgent, GameRunner, HeuristicRunnerAI } from '../src/ai';
 
 import { heldWorth } from '../src/ai/handValues';
 import { giveCard, newGame, passTurn, runnerInstall } from './helpers';
@@ -39,7 +39,7 @@ describe('Runner AI on the Corp turn', () => {
   it('installs a hosted program with Madani at the end of the Corp action phase', () => {
     const { s, cleaver } = corpTurnWithHostedCleaver();
     s.corp.clicks = 0;
-    const gr = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: new HeuristicRunnerAI() });
+    const gr = new GameRunner(s, { corp: createAgent('corp'), runner: new HeuristicRunnerAI() });
     gr.step(); // the Corp ends its action phase, which gives the Runner priority
     expect(gr.last).toMatchObject({ type: 'END_TURN', player: 'corp' });
     gr.step();

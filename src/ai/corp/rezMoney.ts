@@ -1,5 +1,4 @@
 import { CardInstance, GameState, cardDef } from '../../core';
-import { tally } from '../diagnostics';
 import { afterRun, nextTurnBoard, reachQuestion, reachSets, restOfTurn, serverHold } from './hold';
 import { nextTurn, TurnFrom } from '../nextTurnMoney';
 import { memo } from '../valueModel';
@@ -24,12 +23,10 @@ import { agendasUnseen } from './pools';
  * restOfTurn (F1): the same keep through the rest of the Runner's
  * current turn instead of its next one: the board with the run over, the Runner's clicks left and the credits it will
  * have once this run is paid (hold.ts's 'restOfTurn' start, the same walk). `except` leaves the run's own server out (the
- * rez in question pays for it). countedRez's toll rezzes (R3t, R4t) read it: a toll rez that spends this money passes.
- * `except` on the next turn (AI-SCORING-SHORT-DOUBLE-COUNT): lineKeep
- * given a line's own server leaves it out the same way (the line pays that server's rez as its own question).
+ * rez in question pays for it). `except` on the next turn (AI-SCORING-SHORT-DOUBLE-COUNT) leaves a server out the same
+ * way.
  *
- * lineFloor returns `keep`; the placement rules (scoringShort, reservedForAgenda, centralIce's rez gate)
- * read it, and the valuation reaches it through corpPorts (boardNeed reads keep, rezBudget the holding rezzes; registry
+ * The valuation reaches it through corpPorts (boardNeed reads keep, rezBudget the holding rezzes; registry
  * row "rez money the Corp must keep").
  */
 
@@ -65,7 +62,7 @@ export function rezMoney(state: GameState, opts: { without?: string[]; restOfTur
   }
   state = nextTurnBoard(state);
   const without = opts.without ?? [];
-  // `except` (a line's own server: lineKeep) leaves the pools only where it stakes; elsewhere the answer is the plain one
+  // `except` leaves the pools only where it stakes; elsewhere the answer is the plain one
   const except = opts.except !== undefined && stakedServers(state, without).includes(opts.except) ? opts.except : undefined;
   if (except !== undefined) return memo(state, `rezMoney:${without.join()}|except:${except}`, () => countRezMoney(state, holdingRez(state, without, undefined, except)));
   // Worked out once per position (valueModel memo: on the state object, the pricing context in its key): boardNeed and
@@ -158,48 +155,11 @@ function keepFor(state: GameState, byServer: Record<string, number>, from: TurnF
 const bits = (mask: number): number => (mask ? (mask & 1) + bits(mask >>> 1) : 0);
 
 /**
- * The credits a counted two-turn line must leave once it has scored (F1): rezMoney's keep with the line's agenda out of the
- * pools. A staked server no set holds adds 0 and is counted in the diagnostics' scoreInTwo.unholdable (not when `quiet`: a
- * prune's read).
- */
-export function lineFloor(state: GameState, agendaId: string, quiet = false): number {
-  state = nextTurnBoard(state);
-  const money = holdingRez(state, [agendaId]);
-  if (!quiet) for (let i = 0; i < money.unholdable.length; i++) tally('scoreInTwo', 'unholdable');
-  const sum = Object.values(money.byServer).reduce((a, b) => a + b, 0);
-  // One floor (SB-TWO-FLOORS): the line reads keep as the placement rules do; floorLog counts the states where keep and
-  // the byServer sum differ
-  const keep = countRezMoney(state, money).keep;
-  if (floorLog.on) {
-    floorLog.checked++;
-    if (keep !== sum) floorLog.differ.push({ keep, sum });
-  }
-  return keep;
-}
-
-/**
  * Owner (registry row "Corp credits on the Runner's next turn"): the credits the Corp holds when the Runner next runs, its
  * credits now plus one for each click left after this one (a click for a credit, rule 5.2.6a), less `cost`, what the move
- * judged pays now. No income: the Corp's turn-start money (5.6.1) comes after the Runner's turn. Read by the paid test
- * (placement.ts icePaidAt, and through it centralIce), every runner-turn hold count of a move (placement.ts
- * runnerTurnHold: iceCount, scoringShort, the candidates' ice and agenda lines); reservedForAgenda starts its next turn
- * (nextTurnCredits) from it.
+ * judged pays now. No income: the Corp's turn-start money (5.6.1) comes after the Runner's turn. Read by every
+ * runner-turn hold count of a move (iceFit.ts runnerTurnHold).
  */
 export function corpCreditsOnRunnerTurn(state: GameState, cost = 0): number {
   return state.corp.credits + Math.max(0, state.corp.clicks - 1) - cost;
 }
-
-/** lineFloor's keep against the byServer sum (scripts/stage-c/floor-log.ts). */
-export const floorLog = { on: false, checked: 0, differ: [] as { keep: number; sum: number }[] };
-
-/**
- * The credits the Corp keeps under a counted line: the
- * least keep over the HQ agendas a line could take, each left out of the pools (the line pays its own server's rez as
- * its own step); with no agenda in HQ, keep itself. `server`: the server the line is on, left out of the pools too
- * (scoringShort asks serverHold of it with the money less this keep: its own rez counted once).
- */
-export function lineKeep(state: GameState, agendas: CardInstance[], server?: string): number {
-  const except = server === undefined ? {} : { except: server };
-  return agendas.length ? Math.min(...agendas.map(x => rezMoney(state, { without: [x.instanceId], ...except }).keep)) : rezMoney(state, except).keep;
-}
-
