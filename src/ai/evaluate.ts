@@ -2,7 +2,7 @@ import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
-import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
+import { findInstalledCorpCard, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
@@ -11,8 +11,8 @@ import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, pointGain, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreDamageWorth, coreSlotWorth, damageWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
+import { RATES, cardRate, corpDecksOut, pointGain, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
+import { PACE, coreSlotWorth, coreStep, damageWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
 import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -252,14 +252,17 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
   const hosted = counters(card, 'credit');
-  const power = state && card.isRezzed ? countersWorth(state, card, 'power') : 0;
+  // An open card's damage on the Corp's next turn is the damage clock's (certainHit) on this board; as `left` (the
+  // Runner's trash price) the card leaves with its clock, so the whole of it stays there: its keep and its damage counters
+  const clockReads = !left && openInstalled(card);
+  const power = state && card.isRezzed ? countersWorth(state, card, 'power', clockReads) : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
   const at = state ? rootPlace(state, card, viewer, left) : undefined;
   if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at) + power;
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at, clockReads) + power;
   // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
   // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
   // a facedown card hides from the Runner
@@ -738,7 +741,7 @@ function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardIns
 
 /**
  * What a tag use does (CardAI tagUse.does: facts only), priced by each part's owner: a rig card trashed (trashedCardCost),
- * damage (damageWorth, coreDamageWorth), credits moved (one each, as the Bigger Picture plan prices them), cards drawn
+ * damage (damageWorth; core damage its discard plus the board's step, coreStep, as the card core hits price it), credits moved (one each, as the Bigger Picture plan prices them), cards drawn
  * (cardRate), agenda points (pointGain at the side's progress), advancement counters (the basic advance each saves:
  * a click and a credit, rule 5.2.6). Run-only parts (endRun, freeRez, install) are not a Corp-turn loss: 0 here.
  */
@@ -746,7 +749,7 @@ export function tagUseWorth(state: GameState, e: TagUseEffect): number {
   return (
     (e.trashRig ? e.trashRig * trashedCardCost(state) : 0) +
     (e.damage ? damageWorth(state, e.damage) : 0) +
-    (e.coreDamage ? e.coreDamage * coreDamageWorth(state) : 0) +
+    (e.coreDamage ? damageWorth(state, e.coreDamage) + coreStep(state, e.coreDamage, Math.max(0, state.runner.grip.length - (e.damage ?? 0) - e.coreDamage)) : 0) +
     (e.runnerCredits ?? 0) +
     (e.corpCredits ?? 0) +
     (e.corpCards ?? 0) * cardRate(state, 'corp', 'now') +
@@ -858,6 +861,8 @@ export function evaluate(state: GameState, side: SideCode): number {
   if (state.winner) return logValue('gameEnd', 'evaluate', state, state.winner === side ? 1000 : -1000, side);
   // R&D below the Corp's floor: the Runner wins at the Corp's next draw (valueModel.ts corpDecksOut)
   if (corpDecksOut(state)) return logValue('gameEnd', 'evaluate deck-out', state, side === 'runner' ? 1000 : -1000, side);
+  // Maximum hand size below 0: the Corp wins at the Runner's discard step (valueModel.ts runnerFlatlinesAtDiscard, 1.7.2b)
+  if (runnerFlatlinesAtDiscard(state)) return logValue('gameEnd', 'evaluate hand size', state, side === 'corp' ? 1000 : -1000, side);
   const other: SideCode = side === 'corp' ? 'runner' : 'corp';
   return sideStrength(state, side, side) - sideStrength(state, other, side);
 }

@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -18,7 +18,7 @@ import { K } from '../params';
  */
 
 /** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
-const coreHit = (state: GameState): number => damageWorth(state, 1) + coreDamageWorth(state);
+const coreHit = (state: GameState): number => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1);
 
 /** Superdeep Borehole's hosted counter (the engine's token name) and the counters its rez loads. */
 const BOREHOLE_BP = 'bad-publicity';
@@ -354,7 +354,7 @@ export const PARHELION: Record<string, CardAI> = {
     boardDamage: () => [{ damage: 2, clicks: 0 }],
     value: { keep: 1.5 },
     // 2 net damage as a turn begins, the asset trashed
-    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.8 * damageWorth(state, 2) - cost) }),
+    corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, (clockReads ? damageAfterClock(state, 2, 0.8, risk, true) : 0.8 * damageWorth(state, 2)) - cost) }),
   },
   // Hafrún
   '33108': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },

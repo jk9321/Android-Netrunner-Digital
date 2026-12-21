@@ -15,7 +15,7 @@ import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
 import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -117,10 +117,14 @@ export function muWorth(state: GameState): number {
 
 /** An optional ability's worth to its controller: never below not using it (paid abilities are always optional, rule 9.5.3; a "may" conditional ability, 9.6.9). */
 export const optionalTerm = (x: number): number => Math.max(0, x);
+/** The risk each turn of losing a card that pays each turn (perTurn's `owner`: a number is a Corp card's ctx.risk). */
+const payoutRisk = (owner: 'corp' | 'runner' | number): number =>
+  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
+  typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
+
 /** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
 export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
-  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
-  const risk = typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
+  const risk = payoutRisk(owner);
   const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
   let value = 0;
   for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
@@ -546,6 +550,55 @@ function rdAgendaOddsKnown(state: GameState, odds: number): number {
 }
 
 /**
+ * `n` damage a card does each turn for the turns left, landing with `share` a turn (a chance or a share of the turns), on a
+ * card at perTurn's risk (`owner`). A damage that would flatline the Runner (damageWorth at flatlineWorth) ends the game
+ * once: the chance it lands on one of those turns, at perTurn's weights, times flatlineWorth, never summed turn by turn.
+ * Any other damage is perTurn of its damageWorth.
+ */
+export function damageEachTurn(state: GameState, n: number, share: number, owner: 'corp' | 'runner' | number): number {
+  const hit = damageWorth(state, n);
+  const end = flatlineWorth(state);
+  if (hit < end) return perTurn(state, share * hit, owner);
+  const risk = payoutRisk(owner);
+  let miss = 1;
+  for (let t = 1; t <= turnsLeft(state); t++) miss *= 1 - Math.min(1, Math.max(0, share * (1 - risk) ** t));
+  return logValue('effectOverTurns', 'damageEachTurn', state, end * (1 - miss), n, share, owner, risk);
+}
+
+/**
+ * damageEachTurn for an installed card the damage clock reads (CorpEffectContext.clockReads): only what the clock does not
+ * price. The clock prices the next Corp turn's flatline step of the card's hits (certainHit); it never prices the cards a
+ * hit takes or the turns after the next. So this is the cards each hit takes (n x cardRate, damageWorth's card part) over
+ * the turns it lands, and the flatline steps from the second turn on (perTurn's weights), all only if the Runner lives
+ * through the next Corp turn (survivesClock). A hit that would flatline the Runner takes no cards: the game once, on a
+ * turn after the next. `once`: a card trashed to fire (Reaper Function, Clearinghouse) fires on one turn, so only that
+ * hit's cards.
+ */
+export function damageAfterClock(state: GameState, n: number, share: number, owner: 'corp' | 'runner' | number, once = false): number {
+  const hit = damageWorth(state, n);
+  const end = flatlineWorth(state);
+  const risk = payoutRisk(owner);
+  const land = (t: number) => Math.min(1, Math.max(0, share * (1 - risk) ** t));
+  let worth: number;
+  if (hit >= end) {
+    let miss = 1;
+    for (let t = 2; t <= turnsLeft(state); t++) miss *= 1 - land(t);
+    worth = once ? 0 : end * (1 - miss);
+  } else {
+    const cards = Math.min(hit, n * cardRate(state, 'runner', 'now'));
+    const step = share * (hit - cards);
+    worth = once ? share * cards : perTurn(state, share * cards, owner) + Math.max(0, perTurn(state, step, owner) - step * (1 - risk));
+  }
+  return logValue('effectOverTurns', 'damageAfterClock', state, survivesClock(state) * worth, n, share, owner, once);
+}
+
+/** The cards `n` damage takes (damageWorth's card part), if the Runner lives through the next Corp turn: a hosted damage counter's worth beside the clock. */
+export const damageCardsAfterClock = (state: GameState, n: number): number => survivesClock(state) * Math.min(damageWorth(state, n), n * cardRate(state, 'runner', 'now'));
+
+/** The chance the Runner lives through the Corp's next turn, as the damage clock reads it (evaluate.ts damageClock's odds). */
+const survivesClock = (state: GameState): number => memo(state, 'survivesClock', () => 1 - flatlineOdds(state, lifeGrip(state), true));
+
+/**
  * Worth of n net or meat damage to the Runner: the cards lost, or the game if it flatlines. `drawBack`: damage the Runner
  * chooses to take in its own run (runs.ts subroutineCost, read by the Runner on its own turn, during the run or choosing
  * it), which leaves it the clicks after the run to draw cards back (drawBackClicks); every other reader (the Corp's
@@ -908,7 +961,7 @@ const paidFirst = <T extends Hit>(hits: readonly T[]): T[] => [...hits].sort((a,
 /**
  * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
  * and the clicks it has left to take credits with, drawBackClicks; the same clicks also count as draws in lifeGrip, a
- * named approximation). `certain: false`: the deck's chance alone (coreDamageWorth's rest-of-game slot).
+ * named approximation). `certain: false`: the deck's chance alone (damageWorth's reads for a counter or a held card).
  */
 export interface ClockAt {
   credits?: number;
@@ -1043,15 +1096,24 @@ export function coreSlotWorth(state: GameState): number {
 }
 
 /**
- * Worth of one more core damage beyond the card it discards (rule 5.5.3b:
- * core damage also lowers the Runner's hand size for the rest of the game):
- * the slot, and the damage clock at a full hand with the limit one lower.
+ * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
+ * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
+ * reads coreDamage), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
+ * board's count of a hand: a card over the limit is a filter or nothing), and the damage clock (evaluate's damageClock)
+ * with the grip that stands against the Corp's damage (lifeGrip) capped at the lower hand size. Named approximation:
+ * the grip by count in every frame and the clicks' price left out (the board's card-by-card hand and click price price
+ * the plays, whose own core prices would ask this step again). A hand size below 0 is the lost game at the discard step
+ * (rule 1.7.2b; runnerFlatlinesAtDiscard), a flatline here. `state` is the board as the damage leaves it (its clicks;
+ * the walk passes its end's). Owner of core damage's price (registry V19).
  */
-export function coreDamageWorth(state: GameState): number {
-  const limit = state.runner.handSizeLimit ?? 5;
-  // The deck's clock alone: a rest-of-game slot, not next turn's certain hit
-  const clock = Math.max(0, flatlineOdds(state, limit - 1, true, { certain: false }) - flatlineOdds(state, limit, true, { certain: false }));
-  return coreSlotWorth(state) + flatlineWorth(state) * clock;
+export function coreStep(state: GameState, k: number, grip = state.runner.grip.length): number {
+  if (k <= 0) return 0;
+  const limit = state.runner.handSizeLimit;
+  if (limit - k < 0) return logValue('damage', 'coreStep flatline', state, flatlineWorth(state), k, grip);
+  const hand = handValue(grip, limit, actingSide() ?? 'runner') - handValue(grip, limit - k, actingSide() ?? 'runner');
+  const life = lifeGrip(state, grip);
+  const clock = flatlineWorth(state) * (flatlineOdds(state, Math.min(limit - k, life), true) - flatlineOdds(state, life, true));
+  return logValue('damage', 'coreStep', state, k * coreSlotWorth(state) + hand + clock, k, grip);
 }
 
 /** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */
@@ -1074,7 +1136,7 @@ export interface CorpEffect {
  * Corp assets and upgrades, in credits: each card's formula is its `corp` entry in src/ai/cards/. `iced`: an asset in a
  * server with ice in front of it (assetRisk's iced rate); false for a card not installed or in a bare server.
  */
-export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot): CorpEffect | undefined {
+export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false): CorpEffect | undefined {
   // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, iced) : P(K.payoutCorpBare);
@@ -1083,7 +1145,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
-  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
+  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
   logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced);
   return fx;
 }

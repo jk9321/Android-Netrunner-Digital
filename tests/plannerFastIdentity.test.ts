@@ -3,7 +3,7 @@ import { ALL_CARDS, CardInstance, GameState, SideCode, actingSide, cardDef, crea
 import { breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes } from '../src/core/engine/ice';
 import { activeCards } from '../src/core/engine/triggers';
 import { BLOCK, creditCost, knownSubroutineCost, tagCost, trashedCardCost } from '../src/ai/runs';
-import { coreDamageWorth, damageWorth } from '../src/ai/effectValues';
+import { coreStep, damageWorth } from '../src/ai/effectValues';
 import { clickRate } from '../src/ai/valueModel';
 import { withPricing } from '../src/ai/pricing';
 import { deckGameSetup } from '../src/data/decks';
@@ -134,7 +134,7 @@ function oldKnownSubroutineCost(state: GameState, label: string): number | undef
   if (/look at the top \d+ cards? of r&d|arrange|to the (?:top or )?bottom of r&d|shuffle 1 card from hq or archives into r&d/i.test(label)) return 0.4; // Corp card selection
   // ai-runner-unknowns: N core damage is N cards and N hand sizes (rule 10.4.2b)
   const core = label.match(/(?:(\d+) )?core damage/i);
-  if (core) { const n = Number(core[1] ?? 1); return n > runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n); }
+  if (core) { const n = Number(core[1] ?? 1); return n > runner.grip.length ? BLOCK : coreStep(state, n, runner.grip.length - n) + damageWorth(state, n); }
   // R-389: a tag unless the Runner pays N is paysOr's rule (the cheaper of paying and the tag; the tag when it can't pay)
   const tagPays = label.match(/tag unless they pay (\d+) credits/i);
   if (tagPays) return runner.credits >= Number(tagPays[1]) ? Math.min(creditCost(state, Number(tagPays[1])), tagCost(state)) : tagCost(state);

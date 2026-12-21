@@ -13,7 +13,7 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaChance, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { averagedCardValue, corpCardValue, coverageLost, coverageWorth, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreDamageWorth, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, coreStep, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
@@ -344,7 +344,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
     price: (state, sel) => {
       const n = nOf(sel.facts, 'damage') as number;
-      return n > state.runner.grip.length ? BLOCK : n * coreDamageWorth(state) + damageWorth(state, n, false, undefined, true);
+      return n > state.runner.grip.length ? BLOCK : coreStep(state, n, state.runner.grip.length - n) + damageWorth(state, n, false, undefined, true);
     },
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
@@ -2307,7 +2307,7 @@ const spendOn = (purse: BreachPurse, spend: { clicks: number; credits: number })
  * the active steal tolls (cards/types.ts AccessToll: Thule Subsea's 1 core damage unless the Runner spends [click] and
  * 2[credit], rules 1.16.11b; Phật Gioan Baotixita's 1 net plus up to 2 counters, the first steal each turn), at the grip
  * it holds then. An accessed agenda must be stolen (1.17.3d), and damage more than the grip flatlines (10.4.4): priced by
- * hurtPrice (damageWorth, no draw-back: no click comes between the ice and the access; coreDamageWorth). An `unless`
+ * hurtPrice (damageWorth, no draw-back: no click comes between the ice and the access; coreStep). An `unless`
  * toll is paid or taken, whichever is cheaper; paid only where its cost and the steal's own can all be paid (1.16.1;
  * stealTax on the purse, or the access's clicks and credits with none). A steal that wins takes none of it
  * (accessSteal's `wins`: 10.3.1a, c). `cost`: the steal's own additional cost (stealCost; the stand-in's for an unseen one).
@@ -2521,10 +2521,10 @@ const tollDamage = (t: { card: CardInstance; toll: AccessToll }): number =>
   (t.toll.damage?.n ?? 0) + (t.toll.damage?.plusCounters ? Math.min(t.toll.damage.plusCounters.max, counters(t.card, t.toll.damage.plusCounters.kind)) : 0);
 /**
  * What `n` damage (`core` of it core damage) and `tags` tags cost the Runner at `grip`: damageWorth (a flatline past the
- * grip, rule 10.4.4), each core damage's hand slot (coreDamageWorth), each tag at `tag`.
+ * grip, rule 10.4.4), the core damage's hand size at the grip it leaves (coreStep), each tag at `tag`.
  */
 function hurtPrice(state: GameState, n: number, core: number, tags: number, grip: number, tag: () => number): number {
-  return (n > 0 ? damageWorth(state, n, false, grip, true) : 0) + (core > 0 ? core * coreDamageWorth(state) : 0) + (tags > 0 ? tags * tag() : 0);
+  return (n > 0 ? damageWorth(state, n, false, grip, true) : 0) + (core > 0 ? coreStep(state, core, grip - n) : 0) + (tags > 0 ? tags * tag() : 0);
 }
 
 /** R-247: what a trash does to the Runner: its price and the first-each-turn tolls it uses (a breach's `tolled`). */

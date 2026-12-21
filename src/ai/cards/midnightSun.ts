@@ -2,7 +2,8 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { keptCountersWorth } from '../placedCounters';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
@@ -15,7 +16,7 @@ import { CardAI, TagUse } from './types';
  */
 
 /** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
-const coreHit = (state: GameState): number => damageWorth(state, 1) + coreDamageWorth(state);
+const coreHit = (state: GameState): number => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1);
 /** Central servers' share of the Runner's runs (PACE; read at call time: PACE is not loaded yet when this file is). */
 const centralShare = (): number => PACE.hqShare + PACE.rdShare + PACE.archivesShare;
 /** A charge (10.10.1): one more power counter on a card that holds one, about a counter's use (a rough guess, new-set rule). */
@@ -291,7 +292,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, 1 + (state.corp.credits <= 5 ? damageWorth(state, 1) : 0.3 * damageWorth(state, 1)), risk) - cost) }),
+    corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + (clockReads ? damageAfterClock : damageEachTurn)(state, 1, state.corp.credits <= 5 ? 1 : 0.3, risk) - cost) }),
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
@@ -303,7 +304,8 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     agendaCounters: { trash: 2, steps: { trash: 'hq', reveal: 'reveal', place: 'place' } },
     synergy: { gives: { advance: 0.5, discard: 1 } },
     value: { keep: 1 },
-    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') - cost) }),
+    // Its other effects at the card rate's stand-in; the counters it places at their best place (keptCountersWorth)
+    corp: (state, code, { cost }) => ({ keep: Math.max(0.3, cardRate(state, 'corp', 'now') + keptCountersWorth(state, code) - cost) }),
   },
   // Anemone
   '33043': {
@@ -390,8 +392,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     placesCounters: () => 2,
     synergy: { gives: { advance: 1.5 } },
     value: { keep: 1.5, upgrade: [2.5, 0] },
-    corp: (_state, _code, { cost }) => {
-      const remote = Math.max(0.3, 2.5 - cost);
+    // The counters it moves, at their best place (keptCountersWorth)
+    corp: (state, code, { cost }) => {
+      const remote = Math.max(0.3, keptCountersWorth(state, code) - cost);
       return { keep: remote, upgrade: [remote, 0] };
     },
   },
