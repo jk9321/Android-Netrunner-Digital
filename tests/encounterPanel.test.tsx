@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderAs } from './seatHelpers';
 import { createCardInstance, executeAction, GameAction, RunFlag } from '../src/core';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { PromptPanel } from '../src/ui/components/PromptPanel';
 import { RunOverlay } from '../src/ui/components/RunOverlay';
 import { activeRunEventReadout } from '../src/ui/liveValues';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce } from './helpers';
@@ -361,5 +362,77 @@ describe('Active run-event readout & tightened RunOverlay header', () => {
     expect(html).toContain('Spree (3 left)');
   });
 });
+
+describe('PromptPanel subroutine break checklist (Boomerang / Botulus)', () => {
+  const BOOMERANG = '26075';
+  const BOTULUS = '30004';
+  const BUMI = '35041'; // 2 subroutines
+
+  it('renders Boomerang break prompt as checkable real subroutines instead of opaque "Subroutines 1 and 2" buttons', () => {
+    let s = newGame();
+    const iceId = installIceForTest(s, PHAROS, 'hq'); // 3 subroutines: Give tag, End the run, End the run
+    const boom = createCardInstance(s, BOOMERANG);
+    boom.isRezzed = true;
+    boom.chosenCardId = iceId;
+    s.runner.rig.hardware.push(boom);
+    s = runIntoFirstIce(s, 'hq');
+    s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: boom.instanceId, abilityIndex: 0 });
+
+    const all3Html = renderAs(s, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(all3Html).toContain('data-testid="prompt-subroutine-picker"');
+    expect(all3Html).toContain('data-testid="prompt-sub-0" aria-pressed="false"');
+    expect(all3Html).toContain('data-testid="prompt-sub-1" aria-pressed="false"');
+    expect(all3Html).toContain('data-testid="prompt-sub-2" aria-pressed="false"');
+    expect(all3Html).toContain('Give the Runner 1 tag.');
+    expect(all3Html).toContain('End the run.');
+    expect(all3Html).not.toContain('Subroutines 1 and 2');
+    expect(all3Html).toContain('Select 1–2 subroutines');
+
+    // When 1 sub is already broken (2 remaining), Boomerang offers 1-click "Break all 2 subroutines"
+    let s2 = newGame();
+    const ice2Id = installIceForTest(s2, PHAROS, 'hq');
+    const boom2 = createCardInstance(s2, BOOMERANG);
+    boom2.isRezzed = true;
+    boom2.chosenCardId = ice2Id;
+    s2.runner.rig.hardware.push(boom2);
+    s2 = runIntoFirstIce(s2, 'hq');
+    s2.activeRun!.encounter!.broken[0] = true;
+    s2 = executeAction(s2, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: boom2.instanceId, abilityIndex: 0 });
+
+    const twoLeftHtml = renderAs(s2, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-0" data-broken="true"');
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-1" aria-pressed="false"');
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-2" aria-pressed="false"');
+    expect(twoLeftHtml).toContain('Break all 2 subroutines');
+  });
+
+  it('renders Botulus single-sub break prompt with 1-click Break rows and no extra confirm button', () => {
+    let s = newGame();
+    const iceId = installIceForTest(s, BUMI, 'hq');
+    const ice = s.corp.servers.hq.ice[0];
+    const botulus = createCardInstance(s, BOTULUS);
+    botulus.isRezzed = true;
+    botulus.hostedOnId = iceId;
+    botulus.tokens.virus = 2;
+    ice.hostedCardIds.push(botulus.instanceId);
+    s.runner.rig.programs.push(botulus);
+    s = runIntoFirstIce(s, 'hq');
+    s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: botulus.instanceId, abilityIndex: 0 });
+
+    const html = renderAs(s, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(html).toContain('data-testid="prompt-subroutine-picker"');
+    expect(html).toContain('data-testid="prompt-sub-0"');
+    expect(html).toContain('data-testid="prompt-sub-1"');
+    expect(html).not.toContain('data-testid="prompt-sub-commit"');
+    expect(html).toContain('>Break<');
+  });
+});
+
 
 
