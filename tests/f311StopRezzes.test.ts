@@ -60,8 +60,8 @@ describe('F311: the Corp rezzes for the stop, not for the Runner (Saci)', () => 
     expect(end.runner.score).toBe(s.runner.score);
   });
   // Saci on the outer Palisade: rezzing it gives the Runner 3 (5 + 3 pays both Palisades), so the set no longer holds;
-  // the outer Palisade should be passed (6.9.2c). The Corp rezzes it.
-  it.fails('F311: Saci on the outer Palisade: the Corp passes it and the Runner gets no 3', { timeout: T }, () => {
+  // the outer Palisade is passed (6.9.2c): SimpleCorp reads the rez net of what it pays the Runner (simpleCorp.ts runnerGift).
+  it('F311: Saci on the outer Palisade: the Corp passes it and the Runner gets no 3', { timeout: T }, () => {
     const s = palisades(5, 8, 'outer');
     expect(rezzed(playOn(s).moves)).not.toContain(outerId(s));
   });

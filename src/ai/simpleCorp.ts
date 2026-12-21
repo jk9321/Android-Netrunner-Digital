@@ -18,7 +18,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt, settled } from './prompts';
+import { answerPrompt, settled, simulate } from './prompts';
 import { isTerminalPlay } from './bestClick';
 import { scoreNowPlan, winNowAction } from './winNow';
 
@@ -1106,8 +1106,12 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
-      const need = runIceNeed(state, card);
-      const budget = runBudget(state, serverId);
+      // A rez that pays the Runner (Saci: 3 credits when its host ice is rezzed, rule 9.2.8, before the encounter) is read
+      // net of the gift: the Runner's budget grows by it and the toll shrinks by it (runnerGift)
+      const gift = runnerGift(state, rez);
+      const raw = runIceNeed(state, card);
+      const need = raw === BLOCK ? BLOCK : raw - gift;
+      const budget = runBudget(state, serverId) + gift;
       const stops = need === BLOCK || need > budget;
       const subs = safeSubs(state, card);
       const blocks = subs.some(l => safeBlocks(state, l, card));
@@ -1140,6 +1144,12 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
+}
+
+/** The credits the Runner gains when `rez` resolves (a hosted Saci's 3, rule 9.2.8), read on the board after it (simulate). */
+function runnerGift(state: GameState, rez: GameAction): number {
+  const after = simulate(state, rez);
+  return after ? Math.max(0, after.runner.credits - state.runner.credits) : 0;
 }
 
 /** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
