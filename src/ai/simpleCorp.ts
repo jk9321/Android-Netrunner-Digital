@@ -31,7 +31,7 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
-import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { BLOCK, asRezzed, breachAccesses, bypassesAhead, clickBreaks, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
@@ -1124,7 +1124,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
       // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
       // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks || (blocks && raw === 0))) {
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
         if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, need))) continue;
         return rez;
       }
