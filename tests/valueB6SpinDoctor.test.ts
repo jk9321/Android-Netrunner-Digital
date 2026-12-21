@@ -5,7 +5,7 @@
 // anything else at 0.3 x a card) and, as every asset since V-B B3, holds the option at one turn's measured risk where
 // the card sits (assetRisk).
 import { describe, expect, it } from 'vitest';
-import '../src/ai/corpAI';
+import '../src/ai';
 import { cardDef, CardInstance, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { CARDS } from '../src/ai/cards';

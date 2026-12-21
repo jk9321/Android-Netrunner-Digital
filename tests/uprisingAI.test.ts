@@ -15,7 +15,7 @@ import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
 import { cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, run, scoreForTest, startRunnerTurn } from './helpers';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 
 /**
@@ -230,7 +230,7 @@ function bareRunner(grip: number): GameState {
 
 /** The board played on by both real agents through GameRunner (the Corp's rez windows as in games) until the turn after `turns`. */
 function play(s0: GameState, turns = 0): GameState {
-  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner') });
   for (let i = 0; i < 400 && !g.state.winner && g.state.turnNumber <= s0.turnNumber + turns; i++) if (!g.step()) break;
   return g.state;
 }
@@ -281,7 +281,7 @@ describe('Uprising pinned boards: the AI takes the use', () => {
     const keiko = giveCard(s, 'runner', U.keiko);
     giveCard(s, 'runner', BOTULUS);
     giveCard(s, 'runner', SG.sureGamble);
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
     expect(g.state.runner.rig.hardware.some(c => c.instanceId === keiko)).toBe(true);
   });

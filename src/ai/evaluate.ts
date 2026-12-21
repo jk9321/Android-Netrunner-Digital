@@ -22,6 +22,7 @@ import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
 import { K } from './params';
+import { tagRunWorth, tagScaleWorth } from './tagUse';
 
 
 /**
@@ -263,10 +264,10 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
   const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at, clockReads) + power;
-  // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
+  // A turn-start placer in the Corp's view: at least the counters it would place on its
   // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
   // a facedown card hides from the Runner
-  if (at && viewer === 'corp' && !left && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
+  if (at && viewer === 'corp' && !left && turnStartPlacesOf(card.cardCode)) return Math.max(keep, turnStartPlacerWorth(state!, card) - (card.isRezzed ? 0 : rezCost(state!, card)));
   return keep;
 }
 
@@ -418,7 +419,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
 /**
  * One run on HQ on the Runner's next turn: the chance it gets in (runSuccess) and the HQ cards its breach accesses (1 +
  * the rig's breachAccesses entries, each a random card, rules 7.3.4a, 7.3.5a-b), at most all of HQ. Read by
- * hqAgendasExposure and the agenda gate's HQ side (corp/candidates.ts hqAgendaRisk).
+ * hqAgendasExposure.
  */
 export function hqRunBreach(state: GameState): { success: number; accesses: number } {
   return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
@@ -597,7 +598,11 @@ export function tagDamage(state: GameState, tags: number): number {
   }));
 }
 
-/** By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a damage-clock tag use. */
+/**
+ * By the Corp's state object: its live cards (the decklist less what is scored or trashed faceup, as damageThreat) hold a
+ * tag use on a card that states its own-turn damage (corpTurnDamage): a use that is all damage (Orbital Superiority) or
+ * one with damage among other effects (Unleash's resolved subroutine, beside its free rez).
+ */
 const tagDamageDecks = new WeakMap<GameState['corp'], boolean>();
 function tagDamagePossible(state: GameState): boolean {
   const known = tagDamageDecks.get(state.corp);
@@ -605,7 +610,7 @@ function tagDamagePossible(state: GameState): boolean {
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const possible = sideCards(state, 'corp').some(c => {
     const entry = CARDS[c.cardCode];
-    return !gone.has(c.instanceId) && entry?.tagUse !== undefined && damageClockUse(state, entry.corpTurnDamage, entry.tagUse);
+    return !gone.has(c.instanceId) && entry?.tagUse !== undefined && entry.corpTurnDamage !== undefined && entry.corpTurnDamage !== 0;
   });
   tagDamageDecks.set(state.corp, possible);
   return possible;
@@ -634,9 +639,19 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const perTurn = memoHome
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
+  // A punisher whose use grows with the tags held adds what `tags` buy over the fewest it needs (tagScaleWorth), on top
+  // of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
+  // against ice whose damage grows with them (tagRunWorth). Both are a later turn's price, read on the decision's root
+  // board (the anchor's, as iceServers and rootDeckAverage read) at this board's tag count: a stated approximation (the
+  // root's grip, ice and HQ, not the line's), as the tag clock is read on every board a decision prices
+  const home = pricing().anchor?.root;
+  const later = (key: string, work: (at: GameState) => number) =>
+    tags <= 1 ? 0 : home ? memo(home, `${key}:${viewer}:${tags}`, () => work(home)) : memoHome ? memo(memoHome, `${key}:${viewer}:${tags}:c${state.runner.clicks}`, () => work(state)) : memo(state, `${key}:${viewer}:${tags}`, () => work(state));
+  const scale = later('tagScale', at => tagScaleWorth(at, viewer, tags));
+  const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const loss = perTurn + (actual ? 0 : tagDamage(state, tags));
+  const loss = perTurn + scale + runs + (actual ? 0 : tagDamage(state, tags));
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first

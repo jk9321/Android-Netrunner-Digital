@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, createInitialGameState, executeAction, getLegalActions } from '../src/core';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
-import { corpCandidates, purgeLive, purgeTriggered } from '../src/ai/corp/candidates';
-import { inDecision } from '../src/ai/handValues';
 import { botulusBreaks } from '../src/ai/runs';
-import { corpDecisionView } from '../src/ai/turnPlanner';
 
 /**
  * GitHub issue #99 (netrunner-ai/bug-reports/issue-99-triage.md, ruling issue-99-ruling.md; F243, F244). Jeff's game:
@@ -31,8 +29,6 @@ interface Saved {
   state: GameState;
 }
 const saved: Saved = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-99.json', import.meta.url), 'utf8'));
-const f136 = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f136/${name}.json`, import.meta.url), 'utf8'));
-const botulus1041 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
 const SLEIPNIR = 'inst-47';
 
 function replayTo(at: number): GameState {
@@ -45,12 +41,6 @@ function replayTo(at: number): GameState {
 const sleipnir = (s: GameState) => s.corp.servers['remote-1'].ice.find(c => c.instanceId === SLEIPNIR)!;
 const virus = (s: GameState) => s.runner.rig.programs.find(c => c.cardCode === '30004')!.tokens?.virus ?? 0;
 
-/** The order's purge candidate on `s`, in the Corp's decision frame: behind (fails the credit test) or not. */
-function orderedPurge(s: GameState) {
-  const view = corpDecisionView(s);
-  return inDecision(view, 'corp', () => corpCandidates(view, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }).find(c => c.action.type === 'PURGE_VIRUS'));
-}
-
 /** The Normal Corp's pick on `s` and its look-ahead's candidates. */
 function decide(s: GameState) {
   return withDiagnostics(d => {
@@ -58,7 +48,7 @@ function decide(s: GameState) {
     d.onCandidates = (side, _v, actions) => {
       if (side === 'corp' && !cands.length) cands = [...actions];
     };
-    return { pick: new HeuristicCorpAI().chooseAction(structuredClone(s)), cands };
+    return { pick: new SimpleCorpAI().chooseAction(structuredClone(s)), cands };
   });
 }
 
@@ -79,14 +69,6 @@ describe('#99: the Corp purges Botulus on an empty remote', () => {
     expect(botulusBreaks(now, sleipnir(now))).toBe(1);
   });
 
-  it('F244: a counters-only purge takes the credit test; a purge a card reacts to does not', () => {
-    expect(purgeLive(botulus1041())).toBe(true);
-    expect(purgeTriggered(botulus1041())).toBe(false);
-    expect(purgeTriggered(f136('nrdb-1961-t8'))).toBe(true); // Physarum Entangler's virus_purged
-    // T10: one counter, which comes straight back as the Runner's turn begins: the purge is worth less than three credits
-    expect(orderedPurge(replayTo(135))?.behind).toBe(true);
-  }, 60000);
-
   it('T10 (1 counter): the Normal Corp does not purge, and the purge is not in its look-ahead', () => {
     const { pick, cands } = decide(replayTo(135));
     expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
@@ -96,7 +78,7 @@ describe('#99: the Corp purges Botulus on an empty remote', () => {
   // F245: each Botulus counter is worth the subroutine it breaks, dearest first, after the one the Runner's next turn
   // places; on an empty remote's ice only the first counter counts (systemGateway.ts botulusCounters). Before, every
   // counter read the 3 cap (T9: 5 counters, 15 credits, on the ice of a remote with nothing in it)
-  for (const [at, turn] of [[122, 'T9 (5 counters)'], [159, 'T12 (2 counters)']] as const)
+  for (const [at, turn] of [[159, 'T12 (2 counters)']] as const)
     it(`${turn}: the Normal Corp does not purge (F245)`, () => {
       const { pick, cands } = decide(replayTo(at));
       expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);

@@ -1162,10 +1162,9 @@ export const effectAt = (fx: CorpEffect | undefined, central: boolean | undefine
  * (HQ, R&D, Archives) or a remote, the share of the Runner's runs made there (runShare) and one access there as the Corp
  * knows it (slotAccess, worked out on first read). Undefined when not in a root, or for an upgrade that moves itself to
  * another server's root (CardAI movesItself: The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac Liberdade),
- * which is worth what it is where it will go, its keep. Undefined too with plan.rezPlacement.upgradeWorth off.
+ * which is worth what it is where it will go, its keep.
  */
 export function rootSlot(state: GameState, card: CardInstance): RootSlot | undefined {
-  if (!plan().rezPlacement.upgradeWorth) return undefined;
   if (movesItselfOf(card.cardCode)) return undefined;
   const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId));
   if (!server) return undefined;
@@ -1251,11 +1250,11 @@ export const effectsOn = (): boolean => true;
 /**
  * Worth of a Corp root card once rezzed, less its rez cost (rez decisions on the Corp's own turn): its formula's worth at
  * its slot (rootSlot), an asset at the bare trash risk (the iced one in the Runner's frame, pricing.ts runnerFrame), or a
- * turn-start placer's counters to come (plan.rezPlacement.rootReads).
+ * turn-start placer's counters to come (turnStartPlacerWorth).
  */
 export function rezzedWorth(state: GameState, card: CardInstance, rezCost: number): number {
   const own = CARDS[card.cardCode]?.rezzed;
-  const placer = !own && plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode);
+  const placer = !own && turnStartPlacesOf(card.cardCode);
   const slot = own || placer ? undefined : rootSlot(state, card);
   const fx = own || placer ? undefined : corpEffect(state, card.cardCode, true, runnerFrame() && inIcedServer(state, card), slot);
   const worth = placer ? turnStartPlacerWorth(state, card) : effectAt(fx, slot?.central);
@@ -1305,7 +1304,7 @@ export function runTimed(card: CardInstance): boolean {
  * A root card that fires as the Runner approaches a piece of ice protecting its server (Mitra Aman: its script's
  * approach_ice trigger). That condition is met at 6.9.2a, before the approached ice's own window (6.9.2b), so a rez at
  * the server comes after every ice approach of the run: it is rezzed on the Corp's own turn (rezAllowed), and a rez
- * during a run is not offered for it (decideRez reads runTimed).
+ * during a run is not offered for it (runTimed).
  */
 export function firesOnIceApproach(card: CardInstance): boolean {
   return cardDef(card).type_code !== 'ice' && !!getCardScript(card.cardCode)?.triggers?.approach_ice;
@@ -1314,8 +1313,7 @@ export function firesOnIceApproach(card: CardInstance): boolean {
 /**
  * A trap the Runner has accessed (spec-jeff-games-48-50.md Part D; card.runnerKnows): the Runner saw it (7.1.2) and
  * learned it through a rule (10.2.2b), and the Corp saw that access too, so it knows the Runner knows. Advancing it no
- * longer reads as an agenda, and the Runner has no reason to access it again. Read by placedCounterWorth and corpAI's
- * install scoring (trap roots).
+ * longer reads as an agenda, and the Runner has no reason to access it again. Read by placedCounterWorth.
  */
 export const knownTrap = (card: CardInstance): boolean => !!card.runnerKnows && isTrap(card.cardCode);
 

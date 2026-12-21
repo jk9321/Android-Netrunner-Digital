@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicRunnerAI } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { runLine } from '../src/ai/runner/runLine';
 import { inRunOptions } from '../src/ai/runner/inRun';
@@ -99,7 +99,7 @@ describe('R-193: Clean Getaway on an open, empty Archives (R-D Part 5, on its co
   it('ra632 T2: Clean Getaway is played this turn', { timeout: 120_000 }, () => {
     const { state, runner } = board();
     const turn = state.turnNumber;
-    const g = new GameRunner(state, { runner, corp: new HeuristicCorpAI() });
+    const g = new GameRunner(state, { runner, corp: createAgent('corp') });
     let played = false;
     for (let k = 0; k < 400 && !g.state.winner && g.state.turnNumber === turn && g.state.activePlayer === 'runner'; k++) {
       const before = g.state;

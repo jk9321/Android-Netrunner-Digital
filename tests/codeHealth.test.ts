@@ -118,7 +118,6 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
-  'corp/lines:placerMemo': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
@@ -215,7 +214,7 @@ describe('AI code health (audit guards)', () => {
     expect(setup).toEqual(['askTiming.ts']);
     expect(files.filter(f => /from '\.\.?\/askTiming'/.test(text(f))).map(f => f.replace(/\\/g, '/')).sort(), 'askTiming is for the app boundary only').toEqual(['client.ts', 'worker.ts']);
     const exported = [...text('diagnostics.ts').matchAll(/^export (?:const|function|interface|type) (\w+)/gm)].map(m => m[1]).sort();
-    expect(exported).toEqual(['Diagnostics', 'inReply', 'installDiagnostics', 'newDiagnostics', 'note', 'tally', 'unsunk', 'withDiagnostics']);
+    expect(exported).toEqual(['Diagnostics', 'inReply', 'installDiagnostics', 'newDiagnostics', 'note', 'tally', 'withDiagnostics']);
   });
 
   it('names no new card codes in the shared value files', () => {
@@ -259,7 +258,7 @@ describe('AI code health (audit guards)', () => {
   // TEST-SCRIPT-DECIDE-COPIES-STALE (F146): scripts are not typechecked (tsconfig.json includes src, tests, worker,
   // server), so a script that reads a plan switch moved or deleted from tuning.plan reads undefined with no error and
   // measures a Corp beta no longer plays. Code only: a tree patch's text (a string or template) names an older src's
-  // switches on purpose. One level down too, for a switch that is an object (plan().corpDebts.<name>).
+  // switches on purpose. One level down too, for a switch that is an object (plan().runnerDebts.<name>).
   it('reads in scripts/ only plan switches that tuning.plan has (audit 2026-12-01)', () => {
     const plan = tuning.plan as unknown as Record<string, unknown>;
     const reads = (file: string, text: string): string[] => {
@@ -283,7 +282,7 @@ describe('AI code health (audit guards)', () => {
       return out;
     };
     // The guard bites: a code read of a missing switch, and of a missing debt, but not a patch's text
-    expect(reads('x.ts', 'plan().tagFirst; plan().corpDebts.tagFrist; plan().corpDebts.tagFirst; const t = `plan().pettyCashFirst`;')).toEqual(['x.ts:1 plan().tagFirst', 'x.ts:1 plan().corpDebts.tagFrist']);
+    expect(reads('x.ts', 'plan().tagFirst; plan().runnerDebts.hqRepaet; plan().runnerDebts.hqRepeat; const t = `plan().pettyCashFirst`;')).toEqual(['x.ts:1 plan().tagFirst', 'x.ts:1 plan().runnerDebts.hqRepaet']);
     const dir = new URL('../scripts/', import.meta.url);
     // Only a file that says `plan()` is parsed (F185)
     const files = (readdirSync(dir, { recursive: true }) as string[]).map(f => f.replace(/\\/g, '/')).filter(f => /\.(ts|mts|js|mjs|cjs)$/.test(f));
@@ -323,9 +322,7 @@ describe('AI code health (audit guards)', () => {
       'winNow.ts': [4, "the win target (pointsToWin - score), the search key's score (with pointsToWin), the win test score >= pointsToWin, and the kill side's modelled score (canStillKill: the points it scores this turn added for the threat gates)"],
       'runs.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
-      'rezModel.ts': [2, 'a modelled steal adds points to the score itself, then restores it'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
-      'rezPayment.ts': [1, "paidBoard: a forfeit paid for a rez takes the agenda's printed points off the Corp's score (forfeitAgenda, rules 1.16)"],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
@@ -373,7 +370,6 @@ describe('AI code health (audit guards)', () => {
   // Corp pipeline guards
   const aiFiles = () => (readdirSync(new URL('../src/ai/', import.meta.url), { recursive: true }) as string[]).filter(f => f.endsWith('.ts'));
   const aiText = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
-  const lines = (f: string) => aiText(f).split('\n').length - 1;
 
   it('reads the run position in src/ai only through iceAtPosition or at a listed read that is right while the position is empty (audit 2026-11-18, AI-RUN-POSITION-EMPTY)', () => {
     // While run.positionEmpty is set (the Runner's ice left: rules 6.2.4, 8.5.10), server.ice[icePosition] is the ice just
@@ -382,7 +378,6 @@ describe('AI code health (audit guards)', () => {
     const REZ_WINDOW = 'a rez window only, and the engine allows no rez at an empty position (src/core/engine/actions/corp.ts, iceAtPosition)';
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
-      ['corp/rez.ts', 'if (!run || run.icePosition === null) return null;', `countedRez: ${REZ_WINDOW}`],
       ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
       ['simpleCorp.ts', 'if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
       ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
@@ -400,16 +395,6 @@ describe('AI code health (audit guards)', () => {
       ['runs.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
-      ['rezModel.ts', 'if (!run || run.icePosition === null) return undefined;', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'const pass = restOfRun(state, run.icePosition - 1);', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'if (runBypassed(after, rezzed)) return { pass, rez: restOfRun(after, run.icePosition - 1), stops: false };', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'throughIce(after, rezzed, run.icePosition)', `modelRezParts: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'if (!run || run.icePosition === null) return false;', `runBypassed: ${REZ_WINDOW}`],
-      ['rezModel.ts', 'ice.slice(0, run.icePosition + 1), true).has(ice.instanceId);', `runBypassed: ${REZ_WINDOW}`],
-      ['rezModel.ts', "activeRun: { ...b.activeRun!, phase: 'approach_server', icePosition: null, serverApproached: false, encounter: null },", 'rezEndBoard (corp-cp-fix F195): a write, the end board at the approach to the server (no ice position there, 6.9.4g)'],
-      ['rezModel.ts', "if (!run || run.icePosition === null || run.phase !== 'approach_ice') return undefined;", `rezReading (untangle U7b): ${REZ_WINDOW}`],
-      ['rezModel.ts', 'if (!sv || sv.ice[run.icePosition]?.instanceId !== ice.instanceId) return undefined;', `rezReading: ${REZ_WINDOW}, and the approached ice is the one asked`],
-      ['rezModel.ts', 'const inward = sv.ice.slice(0, run.icePosition);', `rezReading's scope (no unrezzed ice further in): ${INWARD}`],
     ];
     const comment = (t: string) => /^(\/\/|\*|\/\*\*)/.test(t);
     const reads = aiFiles().flatMap(f =>
@@ -447,15 +432,15 @@ describe('AI code health (audit guards)', () => {
     expect(granted, 'a granted subroutine trashes its ice: read the comment at runStands (src/ai/corp/hold.ts)').toEqual([]);
   });
 
-  it('returns an install destination for an ordinary Corp install only in corp/placement.ts', () => {
-    // An install action built with a server: the placement owner, the counted lines' steps (in it too). 
+  it('builds no Corp install destination in src/ai (the Corp picks its installs from the legal list)', () => {
+    // An install action built with a server: none since the old Corp's placement owner (corp/placement.ts) was deleted
     const ALLOWED: Record<string, string> = {
       'runnerAI.ts': 'Runner installs have no server',
     };
     // A destination written any way: a property (`targetServerId: x`), a shorthand (`{ ...pick, targetServerId }`) or an
     // assignment (`a.targetServerId = x`); a type's optional field (`targetServerId?:`) is not a write (audit SB-PLACEMENT-GUARD-WEAK)
     const writes = /\b(targetServerId|asNewRemote)\s*:(?!\s*(string|boolean)\b)|[{,]\s*(targetServerId|asNewRemote)\s*[,}]|\.(targetServerId|asNewRemote)\s*=(?!=)/;
-    const found = aiFiles().filter(f => f.replace(/\\/g, '/') !== 'corp/placement.ts' && writes.test(aiText(f)));
+    const found = aiFiles().filter(f => writes.test(aiText(f)));
     expect(found.filter(f => !(f in ALLOWED))).toEqual([]);
   });
 
@@ -511,26 +496,26 @@ describe('AI code health (audit guards)', () => {
   // parhelion, systemGateway, uprising, vantagePoint}, counterValues, effectValues, evaluate, freeRez, handValues, iceValues,
   // nextTurnMoney, prompts, runs, threatModel. Tracker R-275 takes the set files out of it. placedCounters.ts (the price of
   // counters an effect places, a valuation owner in its own file beside effectValues.ts) is read by the placers' keeps in
-  // the set files and reads the layer, so it is in it too: 23.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 23 modules (29 before R8, ai-runner-rd-2c)', () => {
+  // the set files and reads the layer, so it is in it too: 23. tagUse.ts (the tag clock's terms past the first tag,
+  // moved out of evaluate.ts and runs.ts) likewise: 24.
+  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 24 modules (29 before R8, ai-runner-rd-2c)', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(23);
+    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(24);
   });
 
   // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents and
   // the oracle's play-out are registered by index.ts), so no import cycle holds an agent
-  it('keeps every import cycle free of the agents (runnerAI.ts, corpAI.ts)', () => {
-    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('corpAI.ts'));
+  it('keeps every import cycle free of the agents (runnerAI.ts, simpleCorp.ts)', () => {
+    const found = cycles(importGraph()).filter(c => c.includes('runnerAI.ts') || c.includes('simpleCorp.ts'));
     expect(found).toEqual([]);
   });
 
   // Who reaches the Runner agent from outside runnerAI.ts. May only shrink.
   it('constructs HeuristicRunnerAI or calls a rankMainActions outside runnerAI.ts only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': "the Corp agent's own rankMainActions, not the Runner's",
       'index.ts': 'createAgent: the Normal Runner; the oracle play-out and the reply agents it registers',
       'simpleCorp.ts': "B3's second Runner turn (secondTurnLeaf, SIMPLE.depth2, off by default)",
     };
@@ -565,7 +550,7 @@ describe('AI code health (audit guards)', () => {
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
-      runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: rezModel.ts runBypassed (the Corp's, U7) and iceCreditsAhead (accessCredits' purse)" },
+      runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
       borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
@@ -597,16 +582,11 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#counteredCost': `${CORP}: the ice counter owner's break cost at its threshold (V25)`,
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
-        'rezModel.ts#throughIce': "the Corp's rez model",
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
-        'runs.ts#runBypasses': "bypassesAhead's, read by rezModel.ts runBypassed (the Corp's, U7) and by iceCreditsAhead (accessCredits' purse, R-157)",
+        'runs.ts#runBypasses': "bypassesAhead's, read by iceCreditsAhead (accessCredits' purse, R-157)",
         'runs.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
       },
       iceCreditNeed: {
-        'corp/rez.ts#countedRez': CORP,
-        'rezModel.ts#atRezzed': "the Corp's rez model",
-        'rezModel.ts#modelRezParts': "the Corp's rez model",
-        'rezModel.ts#throughIce': "the Corp's rez model",
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
@@ -766,13 +746,10 @@ describe('AI code health (audit guards)', () => {
 
   it('imports corp/ from outside it only in these files', () => {
     const ALLOWED: Record<string, string> = {
-      'corpAI.ts': 'the Corp agent',
       'corpPortOwners.ts': 'the one corpPorts registration (the Corp owners the valuation layer and prompts.ts read)',
       'index.ts': 'the AI entry',
-      'rezModel.ts': 'the Corp agenda pool (corp/pools.ts) inside the priced rez',
-      'incomeLine.ts': "the money step (Q6) reads the Corp's legal list (corp/legal.ts corpLegal: the no-self-deck guard)",
-      'simpleCorp.ts': 'the clean-sheet Corp agent (plan.simpleCorp): corp/legal.ts keptActions and corp/rez.ts stopReadings, as corpAI.ts',
-      'iceFit.ts': "remoteLocked / iceFitsRig read the hold owner's Runner turn (corp/placement.ts runnerTurnHold)",
+      'simpleCorp.ts': 'the Corp agent: corp/legal.ts keptActions and corp/rez.ts stopReadings',
+      'iceFit.ts': "runnerTurnHold (remoteLocked / iceFitsRig) reads the hold owner (corp/hold.ts serverHold), the Corp's money on the Runner's turn (corp/rezMoney.ts) and the stake (corp/pools.ts)",
       'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
@@ -786,7 +763,7 @@ describe('AI code health (audit guards)', () => {
   // runLoss, and may not import corp/
   // letIn (Downfall): the trace bid in prompts.ts reads the let-in owner, corp/rez.ts letInValue
   // iceServers: where the order offers an ice's install, for the price of an ice in R&D (handValues.ts placedIce)
-  // centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie
+  // centralOrder: HQ and R&D in the ice fallback's order (iceFit.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
   // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
   // rezPaid: what a rez takes from the pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts)
@@ -796,16 +773,10 @@ describe('AI code health (audit guards)', () => {
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpPortOwners.ts']);
   });
 
-  // The card-specific rules live in corp/cardRules.ts; its exports may only shrink
-  it('keeps the card rules of corp/cardRules.ts to this list (shrink only)', () => {
-    const names = [...aiText('corp/cardRules.ts').matchAll(/^export (?:function|const) (\w+)/gm)].map(m => m[1]).sort();
-    expect(names).toEqual([]);
-  });
-
   it("keeps the hold owner's readers to this list (corp/hold.ts serverHold)", () => {
     const readers = aiFiles().filter(f => f.replace(/\\/g, '/') !== 'corp/hold.ts' && /\bserverHold\b/.test(aiText(f))).map(f => f.replace(/\\/g, '/')).sort();
-    // F196: winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold); rezTiming.ts, the match-point rez
-    expect(readers).toEqual(['corp/candidates.ts', 'corp/lines.ts', 'corp/placement.ts', 'corp/rez.ts', 'corp/rezMoney.ts', 'rezTiming.ts', 'winNow.ts']);
+    // iceFit.ts runnerTurnHold (the remote lock and ice fit); winNow.ts, score-now's drop rule (a newly installed winning agenda in a server that does not hold); rezTiming.ts, the match-point rez
+    expect(readers).toEqual(['corp/rez.ts', 'corp/rezMoney.ts', 'iceFit.ts', 'rezTiming.ts', 'winNow.ts']);
   });
 
   // The walk reads the bypass as an option with its true spends (no Runner price in the traversal), so hold.ts imports none
@@ -826,6 +797,7 @@ describe('AI code health (audit guards)', () => {
     'handValues:clearHandCaches': 'test and script cache reset',
     'effectValues:clearDamageThreats': 'test and script cache reset',
     'iceValues:clearDeckShares': 'test and script cache reset',
+    'cardValues:upgradeValue': "no src reader since the old Corp's deletion; its tests and registry row go with it (follow-up row)",
   };
   it('has a src reader for every valuation export but the listed ones (V-A; shrink only)', () => {
     const VALUATION = ['valueModel', 'handValues', 'effectValues', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];
@@ -881,19 +853,6 @@ describe('AI code health (audit guards)', () => {
     }
     expect(dead.filter(k => !(k in DEAD_VALUATION_EXPORTS)), 'a valuation export with no reader in src: delete it, or list it here with why').toEqual([]);
     expect(Object.keys(DEAD_VALUATION_EXPORTS).filter(k => !dead.includes(k)), 'it has a reader now: take it off the list').toEqual([]);
-  });
-
-  // corpAI.ts is the agent shell. Its size is the measured figure, down only, and it holds no
-  // rule and no number: no number other than 0 and 1 outside comments, and no `score` field or scoring function.
-  it('keeps corpAI.ts a shell with no scoring function and no number', () => {
-    const code = aiText('corpAI.ts')
-      .split('\n')
-      .filter(l => !/^\s*(\/\/|\/\*\*|\*)/.test(l))
-      .join('\n');
-    // decide hands its view to corpDecide with the snapshot, chooseRez decides on the view (rule 10.2.2a)
-    expect(lines('corpAI.ts')).toBeLessThanOrEqual(90);
-    expect(code.match(/(?<![\w.])\d+(\.\d+)?(?![\w.])/g)?.filter(n => n !== '0' && n !== '1') ?? []).toEqual([]);
-    expect(code).not.toMatch(/\bscore\s*:|\bscore\w*\s*\(/i);
   });
 
   // History stays out of src/ai comments (docs/ai-history.md keeps it): a comment line may not carry a GitHub Actions run

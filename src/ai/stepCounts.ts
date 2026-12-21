@@ -42,7 +42,7 @@ export const installPlayStats = { on: false, asks: 0, folded: 0, staged: 0 };
 
 /**
  * A throw other than the engine's IllegalActionError that an AI catch turns into "no board"
- * (simulate, the planner's steps, the reply samples, the oracle, incomeLine, winNow), so a freeze tripwire's TypeError
+ * (simulate, the planner's steps, the reply samples, the oracle, winNow), so a freeze tripwire's TypeError
  * or an AI bug is never hidden. Recorded only with `on` (tests/setup.ts, which asserts it empty).
  */
 export const swallowed = { on: false, failures: [] as string[] };

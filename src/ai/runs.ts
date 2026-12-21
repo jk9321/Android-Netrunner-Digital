@@ -1278,7 +1278,7 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
  * `credits` are below M (the test its price uses), "unless the Runner jacks out" always (to get in, it must be taken;
  * tankDamage reads it as chosen); any other "unless" (Thunderbolt's trash) reads 0.
  */
-function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
+export function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
   if (f.when?.kind === 'runnerTagsAtLeast' && tags < f.when.n) return 0;
   if (f.unless?.netDamage !== undefined) return f.unless.netDamage;
   if (f.unless?.credits !== undefined ? credits >= f.unless.credits : f.unless && !f.unless.jackOut) return 0;
@@ -3022,9 +3022,8 @@ export const NOTHING = 1e-9;
 
 export interface RunOptions {
   /**
-   * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Corp's rez model's port
-   * (runner/inRun.ts rezLine) reads the Runner's line without them, so the Corp's stop decision keeps its one owner
-   * (corp/rez.ts STOPPER_POLICY).
+   * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Runner's line with the stoppers left
+   * out, as the tests compare it (the old Corp's rez model read it so; its port went with it).
    */
   noStoppers?: boolean;
   bonusCredits?: number;

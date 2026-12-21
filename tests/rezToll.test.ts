@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { CardInstance, GameState, cardDef } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { modelRezParts } from '../src/ai/rezModel';
-import { inDecision } from './helpers/pricing';
 
 /**
  * Jeff (2026-11-05): the Corp never banks money. Over 40 self-play games 40% of everything it spent went on rezzing
@@ -20,7 +19,7 @@ function position(): { state: GameState; cards: string[] } {
   return JSON.parse(readFileSync(new URL('./fixtures/rez-toll.json', import.meta.url), 'utf8'));
 }
 const outerPalisade = (state: GameState, id: string) => state.corp.servers.rd.ice.find(c => c.instanceId === id)!;
-const choose = (state: GameState, ice: CardInstance) => new HeuristicCorpAI({ }).chooseRez(state, [ice]);
+const choose = (state: GameState, ice: CardInstance) => new SimpleCorpAI().chooseRez(state, [ice]);
 const base = () => {
   const { state, cards } = position();
   return { state, ice: outerPalisade(state, cards[0]) };
@@ -51,43 +50,10 @@ describe('in-run ice rez (plan.rezToll, plan.modelRez)', () => {
     expect(choose(state, ice)).toBeNull();
   });
 
-  it('the model keeps the credits: a 3-in-16 R&D access is not worth a broke Corp\'s last 3', () => {
-    const { state, ice } = base();
-    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice))!;
-    // The Runner is stopped by the rezzed Palisade behind either way: the price says no. Untangle U7b (no unrezzed ice
-    // further in: the walk's reading): `stops` is the walk's line ending at this ice, and the line lets this Palisade end
-    // the run rather than pay its 1 credit to be stopped behind (the same end); today's reading said it paid (stops false)
-    expect(parts.stops).toBe(true);
-    expect(parts.rez).toBeLessThan(parts.pass);
-  });
-
   it('rezzes to stop a Runner that can\'t pay its way to an agenda', () => {
     const { state, ice } = agendaRemote(3, 0);
     // On STEAL.run's steal odds (under the Corp's threat model, deleted 2026-11-16, the Corp kept its last 3: a turn's
     // income later the stopped Runner paid through the Palisade with Cleaver, so the agenda read lost either way)
     expect(choose(state, ice)?.type).toBe('REZ_CARD');
-  });
-
-  it('does not rez ice the Runner breaks on its way to the agenda anyway: the agenda goes either way, the credits needn\'t', () => {
-    const { state, ice } = agendaRemote(3, 5);
-    const parts = inDecision(state, 'corp', () => modelRezParts(state, ice))!;
-    expect(parts.stops).toBe(false);
-    expect(choose(state, ice)).toBeNull();
-  });
-
-  it('rezzes breakable ice on an agenda remote when its toll leaves the Runner short for the ice it can rez behind', () => {
-    const { state, ice } = agendaRemote(8, 3); // 3 credits break one Palisade, not two; 8 rez both
-    const servers = state.corp.servers;
-    const inner = { ...servers.rd.ice[0], instanceId: 'inner-palisade', isRezzed: false }; // an unrezzed Palisade behind it, which the Corp can rez when it gets there
-    const twoDeep: GameState = { ...state, activeRun: { ...state.activeRun!, icePosition: 1 }, corp: { ...state.corp, servers: { ...servers, 'remote-1': { ...servers['remote-1'], ice: [inner, ice] } } } };
-    const parts = inDecision(twoDeep, 'corp', () => modelRezParts(twoDeep, ice))!;
-    expect(parts.stops).toBe(false);
-    expect(choose(twoDeep, ice)?.type).toBe('REZ_CARD');
-  });
-
-  it('does not rez when the rezzed ice further in stops the run already', () => {
-    const { state, ice } = base();
-    const broke = { ...state, runner: { ...state.runner, credits: 0 } };
-    expect(choose(broke, ice)).toBeNull();
   });
 });

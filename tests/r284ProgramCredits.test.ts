@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { runLine } from '../src/ai/runner/runLine';
 import { accessPurse } from '../src/ai/runner/walkWorth';
@@ -68,7 +68,7 @@ describe('R-284: program-only credits, the #90 T10 board (issue #90, seed 216836
 
   it('played through the agents, the Runner never pays an Event Horizon subroutine and then sees the run end on the next', () => {
     let x = at(T10);
-    const runner = createAgent('runner'), corp = new HeuristicCorpAI();
+    const runner = createAgent('runner'), corp = createAgent('corp');
     const from = x.log.length;
     for (let i = 0; i < 120 && !x.winner && x.turnNumber === 10 && x.activePlayer === 'runner'; i++) {
       const p = activePrompt(x);

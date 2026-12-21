@@ -58,7 +58,7 @@ const learnFile = process.env.LEARN_STEP ? readStepFile(process.env.LEARN_STEP) 
 // debt switched off). The names come from the plan's own debt objects in src/ai/synergy.ts (the one list), through
 // applyPlanOff, which throws on a name that is not a switch (RULE-PLAN-SWITCHES)
 const debtsOff = learnFile ? !!learnFile.settings.debtsOff : process.env.DEBTS_OFF === '1';
-if (debtsOff) applyPlanOff(['runnerDebts', 'corpDebts'].flatMap(o => Object.keys(tuning.plan[o as 'runnerDebts' | 'corpDebts']).map(k => `${o}.${k}`)).join(','));
+if (debtsOff) applyPlanOff(Object.keys(tuning.plan.runnerDebts).map(k => `runnerDebts.${k}`).join(','));
 // GAME_CAP=seconds (or a learn step's settings.gameCapSeconds): a game still going after that many seconds stops at the
 // next AI decision and is recorded `capped` (learn: a loss for the arm that capped; both arms capped, the pair is dropped)
 const gameCap = Number(process.env.GAME_CAP ?? learnFile?.settings.gameCapSeconds ?? 0);
@@ -159,7 +159,7 @@ function playDeal(seed: number, c: DeckList, r: DeckList, learn?: LearnJob): Gam
     const iced = iceOracle ? placeOracleIce(start, iceOracle) : undefined;
     const deadline = started + gameCap * 1000;
     const agents = { corp: capped(agent('corp'), deadline, seen), runner: capped(agent('runner'), deadline, seen) };
-    // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow or plan.scoreInTwo also records the moves
+    // Counted scoring (spec-counted-scoring.md): a batch naming plan.scoreNow also records the moves
     if (measuring) startMeasure(agents);
     const record = playLogged(start, agents, { corp: c.name, runner: r.name }, moneyOracle ? s => withOracleMoney(s) : undefined);
     // Value loops met in the game (valueModel.ts guardLoop): played on with flat values, listed in the summary to fix

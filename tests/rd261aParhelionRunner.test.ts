@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { asSide } from '../src/ai/pricing';
@@ -26,7 +26,7 @@ const remoteRun = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', pla
 
 /** Plays the side to move until the turn passes; returns the board and the log lines it added. */
 function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
-  const corp = new HeuristicCorpAI(), runner = createAgent('runner');
+  const corp = createAgent('corp'), runner = createAgent('runner');
   let s = s0;
   const t0 = s0.turnNumber, side0 = s0.activePlayer;
   for (let i = 0; i < max && !s.winner && s.turnNumber === t0 && s.activePlayer === side0; i++) {
@@ -89,7 +89,7 @@ describe('R-261a item 1: Matryoshka', () => {
     l.tokens = { ...l.tokens, power: 1 };
     let enc = runIntoFirstIce(s, 'remote1');
     expect(enc.activeRun?.encounter).toBeTruthy();
-    const runner = createAgent('runner'), corp = new HeuristicCorpAI();
+    const runner = createAgent('runner'), corp = createAgent('corp');
     for (let i = 0; i < 20 && enc.activeRun?.encounter; i++) {
       const p = activePrompt(enc);
       const side = p ? p.side : (enc.priority?.holder ?? enc.activePlayer);

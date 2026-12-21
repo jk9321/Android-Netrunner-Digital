@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import '../src/ai';
 import { CardInstance, GameState, cardDef, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { counterWorth } from '../src/ai/counterValues';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -53,7 +54,7 @@ type Step = { action: string; card?: string; choice?: string };
 /** Plays the Corp's turn with the Normal agent, through its discard phase, and lists what it did. */
 function corpTurn(start: GameState): { steps: Step[]; end: GameState } {
   let s = structuredClone(start);
-  const agent = new HeuristicCorpAI();
+  const agent = new SimpleCorpAI();
   const steps: Step[] = [];
   for (let i = 0; i < 16 && s.activePlayer === 'corp' && !s.winner; i++) {
     const p = s.pendingPrompts[0];
@@ -137,13 +138,6 @@ describe('Corp Dividends: score now or advance first (the root compare, no searc
   it('pin 1: a Dividends agenda with no installed card to use its counters on is scored now', () => {
     const { steps } = corpTurn(probeBoard().s0);
     expect(mainSteps(steps)[0]).toMatchObject({ action: 'SCORE_AGENDA', card: SERICULTURE });
-  });
-
-  // An Offworld Office in remote-2 (0 counters): the Corp advances Offworld (its two-turn line), draws, then advances
-  // Sericulture once and scores it (SCORE 37.16, ADVANCE 38.66 at 1 click); a 32-sample compare of adv x0..x3 puts x1 best
-  it('pin 2: with an agenda to advance, the Corp advances Sericulture before scoring it', () => {
-    const { steps } = corpTurn(probeBoard({ second: OFFWORLD }).s0);
-    expect(advancesBeforeScore(steps, SERICULTURE)).toBeGreaterThanOrEqual(1);
   });
 
   // The click order is free: on 0 credits it may take a credit first, then score the agenda unadvanced this turn

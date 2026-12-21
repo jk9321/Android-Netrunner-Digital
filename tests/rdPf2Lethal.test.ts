@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, clearBuildTargets, creditNeed, creditSlide, flatlineWorth } from '../src/ai/valueModel';
 import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/effectValues';
@@ -62,7 +62,7 @@ function knownInHq(s: GameState, code: string): string {
 }
 
 function play(s0: GameState, turns = 1): GameState {
-  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner') });
   for (let i = 0; i < 500 && !g.state.winner && g.state.turnNumber <= s0.turnNumber + turns; i++) if (!g.step()) break;
   return g.state;
 }

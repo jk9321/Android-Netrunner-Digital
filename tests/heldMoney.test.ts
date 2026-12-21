@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, cardDef, executeAction } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';
 
 /**
@@ -17,7 +18,7 @@ import { tuning } from '../src/ai/synergy';
 function play(): GameState {
   let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/petty-cash-first.json', import.meta.url), 'utf8'));
   s.log = [];
-  const corp = new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   for (let i = 0; i < 12 && s.activePlayer === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }

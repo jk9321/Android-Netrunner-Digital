@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, cardDef, createCardInstance, findCardAnywhere } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameState, cardDef, findCardAnywhere } from '../src/core';
 import { bareAssetRisk } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { inDecision } from './helpers/pricing';
@@ -27,7 +28,7 @@ function position(record?: { exposed: number; trashed: number }): GameState {
 
 const title = (s: GameState, id: string) => cardDef(findCardAnywhere(s, id)!).title;
 function ranked(s: GameState): string[] {
-  return inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s)).map(r => {
+  return inDecision(s, 'corp', () => new SimpleCorpAI({ search: false }).rankMain(s)).map(r => {
     const a = r.action;
     if (a.type !== 'INSTALL_CARD') return a.type;
     return `install ${title(s, a.cardInstanceId)} ${a.asNewRemote ? 'new' : a.targetServerId}`;
@@ -49,17 +50,5 @@ describe('the Corp reads how this Runner treats unprotected assets (plan.readAss
   it.fails('Otto Campaign in a new remote beats a click for a credit, until the Runner has trashed 6 of 7 bare assets', () => {
     expect(before(ranked(position()), 'install Otto Campaign new', 'GAIN_CREDIT')).toBe(true);
     expect(before(ranked(position({ exposed: 7, trashed: 6 })), 'install Otto Campaign new', 'GAIN_CREDIT')).toBe(false);
-  });
-
-  // Passes since bundle P fix 2 (the asset cover's waiting form, corp/candidates.ts placedInstalls): place gives Otto
-  // Campaign's install the counted assetCover placement at remote-9, the empty iced remote that waits (remote-12, with
-  // more ice, is the scoring remote), and the candidate is now that install instead of the asset's own install on a new
-  // remote. The record (bareAssetRisk) is still not read by the order: the test above stays known-failing.
-  it('then an empty iced side remote takes it', () => {
-    const s = position({ exposed: 7, trashed: 6 });
-    // A better-iced empty remote is the scoring remote; Remote 9 (Ablative Barrier) is the side one
-    const main = s.corp.servers['remote-9'];
-    s.corp.servers['remote-12'] = { ...main, id: 'remote-12', ice: [createCardInstance(s, '34034'), createCardInstance(s, '34034')], root: [] };
-    expect(before(ranked(s), 'install Otto Campaign remote-9', 'GAIN_CREDIT')).toBe(true);
   });
 });

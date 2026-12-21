@@ -10,8 +10,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, executeAction } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { tuning } from '../src/ai/synergy';
 
@@ -28,7 +29,7 @@ describe('P1: the count has decided, the planner is not run', () => {
   it('a scoreNow line: Luminal advanced and scored this turn (1.17.3a, 5.2.6f), with no planner search before the score', () => {
     withDiagnostics(d => {
       let s = t17();
-      const corp = new HeuristicCorpAI();
+      const corp = new SimpleCorpAI();
       for (let i = 0; i < 12 && s.activePlayer === 'corp' && !s.winner; i++) {
         const a = corp.chooseAction(s);
         s = executeAction(s, a);

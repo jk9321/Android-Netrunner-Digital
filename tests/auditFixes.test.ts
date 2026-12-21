@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { createCardInstance } from '../src/core';
 import { serverValue, tagCost } from '../src/ai/runs';
 import { corpEffect, rezzedWorth } from '../src/ai/effectValues';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { answerPrompt } from '../src/ai/prompts';
 import { guessHidden } from '../src/ai/runnerReply';
 import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
@@ -82,24 +82,6 @@ describe('a tag the Runner can\'t clear before the Corp\'s turn (plan.tagNoClear
     };
     expect(cost(1)).toBeGreaterThan(cost(3));
   });
-});
-
-describe('Clearinghouse is advanced toward a flatline (plan.clearinghouseLethal; Gemini audit, 2026-11-01)', () => {
-  const advanceScore = (counters: number, grip: number, type = 'ADVANCE_CARD') => {
-    const s = newGame();
-    s.activePlayer = 'corp';
-    s.corp.credits = 10;
-    const id = installCorpForTest(s, '30061', 'remote-1', true);
-    s.corp.servers['remote-1'].root[0].advancementCounters = counters;
-    s.runner.grip = s.runner.grip.slice(0, grip);
-    const ranked = inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s));
-    return ranked.find(r => r.action.type === type && (type !== 'ADVANCE_CARD' || ('cardInstanceId' in r.action && r.action.cardInstanceId === id)))?.score ?? -Infinity;
-  };
-  it('past 3 counters while they are not yet more than the grip', () => {
-    expect(advanceScore(3, 5)).toBeGreaterThan(-Infinity);
-  });
-  // 'not past one more than the grip' (trapAdvanceCap): deleted with the cap in untangle U-M commit 1 (C3, quiet in the
-  // fire count); placedCounterWorth prices each further counter
 });
 
 describe('lookahead guesses keep hand cards the guessing side has seen (plan.keepKnownHand; Gemini audit, 2026-11-01)', () => {

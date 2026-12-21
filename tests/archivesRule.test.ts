@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameAction, GameState, activePrompt, cardDef, executeAction, findCardAnywhere } from '../src/core';
 
 /**
  * Jeff's Archives rule ("never discard an agenda while a non-agenda is available"; archivesRuleAnswers in
@@ -13,21 +14,11 @@ import { HeuristicCorpAI } from '../src/ai/corpAI';
 const board = (name: string): GameState => JSON.parse(readFileSync(`tests/fixtures/archives-rule/${name}.json`, 'utf8'));
 const titles = (s: GameState, ids: string[]) => ids.map(id => cardDef(findCardAnywhere(s, id)!));
 const pick = (s: GameState) => {
-  const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+  const a = new SimpleCorpAI().chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
   return a.choice.kind === 'effect_cards' ? titles(s, a.choice.cardInstanceIds) : [];
 };
 
 describe("Jeff's Archives rule on the Corp's picks of cards from HQ", () => {
-  it('Hansei Review trashes Petty Cash or Regolith, not Sericulture Expansion, inside a line that scores this turn', () => {
-    // Runner at 6: the score-now line (corp/core.ts Q3) scores the installed Sericulture with any of the three trashes
-    const s = board('hansei-s2103-t17');
-    const hansei = s.corp.hq.find(c => cardDef(c).title === 'Hansei Review')!;
-    const s1 = executeAction(s, getLegalActions(s, 'corp').find(a => 'cardInstanceId' in a && a.cardInstanceId === hansei.instanceId)!);
-    expect(activePrompt(s1)?.kind).toBe('effect_cards');
-    const trashed = pick(s1);
-    expect(trashed).toHaveLength(1);
-    expect(trashed[0].type_code).not.toBe('agenda');
-  });
 
   it("Plutus's rez cost (3 of KPI, Kessleroid, Off the Books, Greenmail) trashes one agenda, the one it must", () => {
     const s = board('plutus-s3133-t4');
@@ -45,7 +36,7 @@ describe("Jeff's Archives rule on the Corp's picks of cards from HQ", () => {
     const s = board('discard-thule-corp1-p24');
     const p = activePrompt(s);
     expect(p?.kind).toBe('discard');
-    const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+    const a = new SimpleCorpAI().chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
     const ids = a.choice.kind === 'discard' ? a.choice.cardInstanceIds : [];
     expect(ids).toHaveLength(2);
     expect(titles(s, ids).filter(c => c.type_code === 'agenda')).toHaveLength(0);

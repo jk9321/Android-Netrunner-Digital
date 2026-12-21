@@ -8,28 +8,25 @@ import { clearDamageThreats } from '../src/ai/effectValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { knownRdSlots } from '../src/ai/runnerReply';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
-import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { HeuristicRunnerAI, SimpleCorpAI, createAgent } from '../src/ai';
 import { applyPlanOff, tuning } from '../src/ai/synergy';
 
-// plan.simpleCorp: the Corp agent is the clean-sheet SimpleCorpAI (rules propose the top 3, the look-ahead picks); off,
-// the old HeuristicCorpAI. The games themselves are tests/aiGames.part*.test.ts (playAIGame's default agents).
-describe('the Corp agent switch (plan.simpleCorp)', () => {
-  it('is SimpleCorpAI by default and HeuristicCorpAI with the switch off; the Runner is unchanged', () => {
+// The Corp agent is the clean-sheet SimpleCorpAI (rules propose the top 3, the look-ahead picks); plan.simpleCorp was
+// folded on with the old Corp's deletion. The games themselves are tests/aiGames.part*.test.ts (playAIGame's default agents).
+describe('the Corp agent', () => {
+  it('is SimpleCorpAI, and the folded switch throws in PLAN_OFF; the Runner is unchanged', () => {
     expect(createAgent('corp')).toBeInstanceOf(SimpleCorpAI);
     expect(createAgent('runner')).toBeInstanceOf(HeuristicRunnerAI);
     const saved = tuning.plan;
     try {
-      applyPlanOff('simpleCorp');
-      expect(createAgent('corp')).toBeInstanceOf(HeuristicCorpAI);
-      expect(createAgent('runner')).toBeInstanceOf(HeuristicRunnerAI);
+      expect(() => applyPlanOff('simpleCorp')).toThrow(/was folded into the code/);
     } finally {
       tuning.plan = saved;
     }
   });
 });
 
-// Review R1 (rule 10.2.2a): the rez window of a run is decided on the Corp's view, as HeuristicCorpAI's chooseRez: the
+// Review R1 (rule 10.2.2a): the rez window of a run is decided on the Corp's view: the
 // answer is the same whichever unseen Runner cards are in the grip and whatever R&D's unseen order (the variants of
 // tests/corpHonestDecision.test.ts), on the rez boards of the run fixtures
 const REZ_BOARDS = ['stage-b-rez-scatter-r23-31.json', 'stage-b-rez-biawak-r20-42.json', 'honest-corp-rez-1841-87.json', 'holes-48-118.json', 'rez-toll.json', 'rd2e/leo-125-t5-bumi-rez.json', 'u7b/pin3-tithe-1041-t7.json', 'u7b/pin4-funhouse-1571-t9.json', 'u7b/pin2-cloud-eater-1671-t19.json', 'u7b/pin1-bran-3121-t17.json'];

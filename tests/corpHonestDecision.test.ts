@@ -1,20 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { withDiagnostics } from '../src/ai/diagnostics';
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameAction, GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { CardInstance, GameAction, GameState, activePrompt, executeAction } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
-import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
+import { Agent, createAgent } from '../src/ai';
 import { rezCandidates } from '../src/ai/playout';
-import { asSide, plan, pricing, withPricing } from '../src/ai/pricing';
-import { clearHandCaches, inDecision } from '../src/ai/handValues';
-import { decideRez } from '../src/ai/corp/rez';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
+import { clearHandCaches } from '../src/ai/handValues';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { knownRdSlots } from '../src/ai/runnerReply';
 import { clearDamageThreats } from '../src/ai/effectValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // Namespace imports, so that on a tree without this branch (beta 8fbc771) only the tests that read the new exports fail
 import * as planner from '../src/ai/turnPlanner';
-import * as core from '../src/ai/corp/core';
 import { corpArrangesTop4 } from './rdArrange';
 
 /**
@@ -37,15 +36,9 @@ const reset = () => {
 };
 const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Object.entries(a).sort())) : 'null');
 const card = (instanceId: string, cardCode: string) => ({ instanceId, cardCode, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }) as unknown as CardInstance;
-const agent = () => new HeuristicCorpAI({ planner: true });
-/**
- * Every Corp agent (Corp review R1b): beta's Corp, createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on), and the
- * old Corp (PLAN_OFF=simpleCorp). The old-Corp-only pins below keep HeuristicCorpAI.
- */
-const AGENTS: [string, () => Agent][] = [
-  ['createAgent', () => createAgent('corp')],
-  ['HeuristicCorpAI', agent],
-];
+const agent = () => new SimpleCorpAI();
+/** The Corp agent (Corp review R1b): createAgent('corp'), SimpleCorpAI (the old Corp was a second entry until its deletion). */
+const AGENTS: [string, () => Agent][] = [['createAgent', () => createAgent('corp')]];
 
 /** The ids the active prompt names (as turnPlanner.ts promptNamedIds; written out here so the test runs on beta too). */
 function named(s: GameState): Set<string> {
@@ -295,98 +288,4 @@ describe("the deciding Corp's whole decision reads no hidden card (rule 10.2.2a)
     t.runner.stack.push(t.runner.grip.pop()!);
     expect(honest(() => planner.corpDecisionView(t))).not.toBe(v1);
   });
-
-  // Fix 4, AI Coordinator 06:13Z (1): the deciding Corp's rez really is decided on the view: at every rez fixture its
-  // answer is decideRez's on the view (under the view's context), and at deal 1841 #87 that differs from the answer on the
-  // real state (rez on the real state, pass on the view), so this fails on beta 8fbc771
-  it("decides each rez in a run on its view: the agent's answer is decideRez's on the view, not on the real state", () => {
-    let differs = 0;
-    for (const [name, make] of REZ) {
-      const s = make();
-      const cards = rezCandidates(s, s.priority!.step as 'approach_ice');
-      const on = (st: GameState) => {
-        reset();
-        return honest(() => inDecision(st, 'corp', () => key(decideRez(st, cards))));
-      };
-      const view = on(honest(() => planner.corpDecisionView(s)));
-      expect(answer(s), name).toBe(view);
-      // The witness that the view decides: a fixture whose view and real-state answers differ under the shipped tables
-      // (deal 1841 #87 with the Runner 3 credits more: rez on the real state, pass on the view)
-      if (on(s) !== on(honest(() => planner.corpDecisionView(s)))) differs++;
-    }
-    expect(differs).toBeGreaterThan(0);
-  }, 600_000);
-
-  // Fix 4 (red team: decideRez never set its context): the deciding Corp's rez runs under its own decision's context
-  it("decides a rez under the rez decision's own context, on its view", () => {
-    const s = read('rez-toll.json');
-    const view = honest(() => planner.corpDecisionView(s));
-    const roots = new Set<unknown>();
-    let before: unknown;
-    honest(() => {
-      // An earlier decision on a different board, then the rez: every value the rez asks is asked in a frame on its view
-      // (B1b: the frame is gone as the decision returns, so the roots are read as each value is priced)
-      const a = agent();
-      before = drawPlays();
-      a.rankMainActions(before as GameState);
-      const cards = rezCandidates(s, s.priority!.step as 'approach_ice');
-      withDiagnostics(d => {
-        d.onValue = () => void roots.add(pricing().anchor?.root);
-        a.chooseRez(s, cards);
-      });
-    });
-    expect(roots.size).toBeGreaterThan(0);
-    expect(roots.has(view), 'the rez is priced on its view').toBe(true);
-    expect(roots.has(before), "no value of the rez is priced on the earlier decision's board").toBe(false);
-    expect(roots.has(undefined), 'no value of the rez is priced outside a decision frame').toBe(false);
-  });
-
-  // Fix 2 and red team finding 3: an answer not legal on the real state is taken again on the real state before
-  // anything is committed, so the memories end as one decision on the real state leaves them
-  it('takes a decision again on the real state when its answer is not legal there, leaving the memories as one real decision would', () => {
-    const s = drawPlays();
-    const run = (view?: GameState) => {
-      reset();
-      const a = agent() as unknown as { memory: { heldLine: unknown }; planMemory: { line: unknown[] }; freeActions: { count?: number } };
-      const notes: GameAction[] = [];
-      const pick = honest(() =>
-        core.corpDecide(
-          structuredClone(s),
-          {
-            counted: true,
-            memory: a.memory as never,
-            rank: (st, legal) => (a as unknown as HeuristicCorpAI).rankMainActions(st, legal),
-            // The look-ahead's memory written as planTurn writes it; on the bad view its pick is the card only the view has
-            lookahead: (st, ranked) => {
-              const only = st.corp.hq.find(c => c.instanceId === 'inst-903');
-              a.planMemory.line = [only ? 'from the bad view' : 'from the real state'];
-              return only ? { type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: only.instanceId } : ranked[0].action;
-            },
-            note: x => void notes.push(x),
-            snapshot: () => {
-              const line = [...a.planMemory.line];
-              return () => void (a.planMemory.line = line);
-            },
-          },
-          view,
-        ),
-      );
-      return { pick: key(pick), held: JSON.stringify(a.memory.heldLine), line: JSON.stringify(a.planMemory.line), notes: notes.map(key) };
-    };
-    // "Views" that disagree with the real state about something public, so the answer is not legal on the real state:
-    // a prompt the real state does not have (answered at Q0), and a Hedge Fund in HQ the real state does not have (the
-    // look-ahead picks it and writes its memory, the held line is asked, and both are put back before the retry)
-    const real = run();
-    for (const bad of [planogram(), (() => {
-      const t = structuredClone(s);
-      t.corp.hq.push(card('inst-903', '30038'));
-      return t;
-    })()]) {
-      const counts = { ...planner.honestCorpCounts };
-      const fell = run(bad);
-      expect(fell).toEqual(real);
-      expect((planner.honestCorpCounts.illegalAction ?? 0) - (counts.illegalAction ?? 0)).toBe(1);
-    }
-    expect(getLegalActions(s, 'corp').some(x => key(x) === real.pick)).toBe(true);
-  }, 600_000);
 });

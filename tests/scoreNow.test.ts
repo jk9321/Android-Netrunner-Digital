@@ -16,9 +16,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, actingSide, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';
 import { scoreNowAction } from '../src/ai/winNow';
 import { giveCard, installCorpForTest, newGame } from './helpers';
@@ -38,7 +39,7 @@ function corpTurn(file: string, turn: number): GameState {
 
 /** The Normal Corp plays out the rest of its turn. */
 function playTurn(s: GameState): GameState {
-  const corp = new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   for (let i = 0; i < 30 && s.activePlayer === 'corp' && !s.winner && actingSide(s) === 'corp'; i++) s = executeAction(s, corp.chooseAction(s));
   return s;
 }
@@ -49,10 +50,12 @@ afterEach(() => {
 });
 
 const PINS: { name: string; file: string; turn: number; agenda: string; points: number; offUnasserted?: true }[] = [
-  // Send a Message +2 of 5 behind ice, 13 credits: the Corp installed Palisade on another remote and advanced twice, one short
-  { name: 'deal 1051 turn 11 (Send a Message one advance short after a Palisade install)', file: 'counted-scoring/deal-1051.json', turn: 11, agenda: 'inst-7', points: 3 },
+  // Send a Message +2 of 5 behind ice, 13 credits: the Corp installed Palisade on another remote and advanced twice, one short.
+  // The off half is not asserted since the old Corp's deletion: SimpleCorpAI's rules score it with the switch off too
+  { name: 'deal 1051 turn 11 (Send a Message one advance short after a Palisade install)', file: 'counted-scoring/deal-1051.json', turn: 11, agenda: 'inst-7', points: 3, offUnasserted: true },
   // Project Ingatan +0 of 3, 3 credits: the Corp installed and rezzed Spin Doctor, took a credit, installed a second
-  { name: 'deal 1711 turn 9 (two Spin Doctors instead of Project Ingatan)', file: 'counted-scoring/deal-1711.json', turn: 9, agenda: 'inst-8', points: 2 },
+  // Off half not asserted, as deal 1051's
+  { name: 'deal 1711 turn 9 (two Spin Doctors instead of Project Ingatan)', file: 'counted-scoring/deal-1711.json', turn: 9, agenda: 'inst-8', points: 2, offUnasserted: true },
   // Send a Message +4 of 5, 16 credits: the Corp purged (all three clicks) with a one-advance score open
   // Since money M1 + agenda-step the ranking's planner found the advance and score without scoreNow too; the off half is not
   // asserted since the ranking was deleted (Step 4 Stage C7): it was a property of the ranking's planner, not of scoreNow

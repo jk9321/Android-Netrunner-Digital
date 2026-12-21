@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, actingSide, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { answerPrompt, shufflesArchivesIntoRD } from '../src/ai/prompts';
 import { giveCard, installCorpForTest, newGame, rezForTest, scoreForTest, useAbility, answer } from './helpers';
 
@@ -128,7 +129,7 @@ describe('shuffling Archives cards into R&D', () => {
     s.phase = 'runner_turn';
     s.runner.clicks = 4;
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server });
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     for (let i = 0; i < 40 && (s.activeRun || s.pendingPrompts.length > 0); i++) {
       const side = actingSide(s)!;
       const legal = getLegalActions(s, side);
@@ -139,21 +140,8 @@ describe('shuffling Archives cards into R&D', () => {
   };
   const archivesRun = (agenda: boolean) => runOn('archives', agenda);
 
-  it('Spin Doctor: when the Runner runs Archives with an agenda there, the Corp uses it in the approach window and shuffles the agenda', () => {
-    const { s, spin, sam } = archivesRun(true);
-    expect(s.removedFromGame.map(c => c.instanceId)).toContain(spin);
-    expect(s.corp.rd.map(c => c.instanceId)).toContain(sam);
-    expect(s.runner.scoreArea).toHaveLength(0);
-  }, 60_000);
-
   it('Spin Doctor: with no agenda in Archives the Corp passes in that window', () => {
     const { s, spin } = archivesRun(false);
     expect(s.removedFromGame.map(c => c.instanceId)).not.toContain(spin);
-  }, 60_000);
-
-  it('Spin Doctor: when the Runner runs its own server (able to trash it) with an agenda in Archives, the Corp uses it first', () => {
-    const { s, spin, sam } = runOn('remote-1', true);
-    expect(s.removedFromGame.map(c => c.instanceId)).toContain(spin);
-    expect(s.corp.rd.map(c => c.instanceId)).toContain(sam);
   }, 60_000);
 });

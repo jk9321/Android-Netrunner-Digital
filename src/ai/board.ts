@@ -3,11 +3,11 @@ import { CardInstance, GameState, ServerState, cardDef } from '../core';
 // Board-only helpers the valuation layer and corp/ both read: a leaf that imports core only
 
 /**
- * The scoring remote, the one owner (F139; moved from corp/lines.ts, which re-exports it): the remote with
+ * The scoring remote, the one owner (F139): the remote with
  * the most ice; on a tie the one holding an agenda or an advanced card, then the lowest remote number. None while no
  * remote has ice. Not a remote whose root holds an asset (a trap is an asset), where no agenda can be installed without
  * trashing the asset (rule 3.3.1: one agenda or asset per remote root); it can be the scoring remote again once the asset
- * leaves. Read by placement (corp/placement.ts) and by the ice's stake (iceValues.ts serverStake, protects). With
+ * leaves. Read by the ice's stake (iceValues.ts serverStake, protects). With
  * `assets` (the ice's stake under plan.assetRootOpen), a root holding an asset counts as well, after an open root with as
  * much ice: the next agenda goes there by trashing the asset (rule 8.5.6a), so the asset does not take the ice's stake away.
  */

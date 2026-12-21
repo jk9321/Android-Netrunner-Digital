@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { executeAction, GameState, getLegalActions, isLegalAction } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { installCorpForTest, newGame, passTurn } from './helpers';
 
 const NICO = '30037';
@@ -57,7 +58,7 @@ describe('Before the Corp turn begins', () => {
     s.corp.credits = 10;
     const nico = installCorpForTest(s, NICO, 'remote-1');
     s = toCorpTurn2(s);
-    const ai = new HeuristicCorpAI();
+    const ai = new SimpleCorpAI();
     expect(ai.chooseAction(s)).toEqual({ type: 'REZ_CARD', player: 'corp', cardInstanceId: nico });
     s = executeAction(s, { type: 'REZ_CARD', player: 'corp', cardInstanceId: nico });
     expect(ai.chooseAction(s)).toEqual({ type: 'START_TURN', player: 'corp' });
