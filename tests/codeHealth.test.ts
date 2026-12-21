@@ -35,6 +35,8 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.think': 'measurement oracle (decision-quality ceiling), never a default',
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
+  // Merge rule (Jeff 2026-11-07): an item that misses its gate merges off, with its reason
+  tagUseWorth: "Behold! (Jeff 12-20) lost its Standard pair (-0.5; Reapality+'s flatline wins 62 -> 50): trace open (tracker F314), then on or deleted",
 };
 
 /**
@@ -118,6 +120,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
+  'simpleCorp:settledPlays': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
@@ -686,7 +689,7 @@ describe('AI code health (audit guards)', () => {
       'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
-      'turnPlanner.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value",
+      'workMeter.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value; the caches that serve a stored answer charge them again (chargeWork)",
       'corp/rez.ts': "the stopper gather (walk/stoppers.ts serverStoppers, learned round 1 part 2 S3): stopGain's rerun gate asks whether another stopper use is left for the server this turn, facts only (its losses passed as 0)",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));

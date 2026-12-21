@@ -22,7 +22,8 @@ import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
 import { CARDS, turnStartPlacesOf } from './cards';
 import type { CardAI, TagUse } from './cards/types';
 import { K } from './params';
-import { tagRunWorth, tagScaleWorth } from './tagUse';
+import { punisherWorth, tagRunWorth, tagScaleWorth } from './tagUse';
+import { evalCalls } from './workMeter';
 
 
 /**
@@ -706,6 +707,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
   const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
+  if (plan().tagUseWorth) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -808,11 +810,8 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
   );
 }
 
-/**
- * Evaluate's entries, counted before any value cache (a hit and a
- * miss cost the same), for the Corp planner's work meter (turnPlanner.ts decisionWork); never read by a value.
- */
-export const evalCalls = { n: 0 };
+// Evaluate's entries, counted in the work meter's file (workMeter.ts evalCalls); re-exported for the scripts that read it here
+export { evalCalls };
 
 /** How good the position is for `side` (mine minus theirs; a win is decisive). */
 export function evaluate(state: GameState, side: SideCode): number {

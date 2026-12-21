@@ -30,9 +30,9 @@ describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
   });
 
   it('payOff: biggest payable first from what is left; certainHit reads it', () => {
-    expect(payOff([{ damage: 4, pays: 8 }, { damage: 4, pays: 8 }], 8)).toEqual({ hit: 4, left: 0 });
-    expect(payOff([{ damage: 4, pays: 8 }, { damage: 4, pays: 8 }], 16)).toEqual({ hit: 0, left: 0 });
-    expect(payOff([{ damage: 3 }], 20)).toEqual({ hit: 3, left: 20 });
+    expect(payOff([{ damage: 4, pays: 8 }, { damage: 4, pays: 8 }], 8)).toEqual({ hit: 4, left: 0, core: 0 });
+    expect(payOff([{ damage: 4, pays: 8 }, { damage: 4, pays: 8 }], 16)).toEqual({ hit: 0, left: 0, core: 0 });
+    expect(payOff([{ damage: 3 }], 20)).toEqual({ hit: 3, left: 20, core: 0 });
   });
 
   for (const side of ['runner', 'corp'] as const)

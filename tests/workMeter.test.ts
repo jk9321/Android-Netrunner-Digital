@@ -6,7 +6,7 @@ import { GameAction, GameState, executeAction, isLegalAction } from '../src/core
 import { HeuristicRunnerAI } from '../src/ai';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { type Diagnostics, newDiagnostics } from '../src/ai/diagnostics';
-import { evalCalls } from '../src/ai/evaluate';
+import { evalCalls } from '../src/ai/workMeter';
 import { clearHandCaches } from '../src/ai/handValues';
 import { reachQuestion, reachSets, runStands, serverHold } from '../src/ai/corp/hold';
 import { PLANNER, type PlannerAI, decisionWork, planTurn } from '../src/ai/turnPlanner';

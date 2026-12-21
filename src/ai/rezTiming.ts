@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalAc
 import { accessTrap } from './runs';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
-import { archivesPayoffOf, turnStartPlacesOf } from './cards';
+import { agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
 import { reachablePoints, stake } from './corp/pools';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -124,6 +124,8 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  */
 export function rezAllowed(state: GameState, card: CardInstance, keep: number): boolean {
   if (sameNameUniques(state, card).length) return false;
+  // A card that trades agendas for counters (Moon Pool) is rezzed for that use alone, by the planner that plays the line
+  if (agendaCountersOf(card.cardCode)) return false;
   if (rezTimingBlocked(state, card)) return false;
   if (clickOnly(card)) return rezToUse(state, card);
   if (isEconAsset(card.cardCode)) return true;

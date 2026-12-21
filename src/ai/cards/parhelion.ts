@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth, survivesClock } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -64,8 +64,9 @@ export const PARHELION: Record<string, CardAI> = {
   '33066': {
     takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 2 } },
-    // 3 more R&D cards, for a core damage paid as it is played (priced against the success, a rough fit)
-    run: (state?: GameState): RunOptions => ({ extraAccesses: 3, successBonus: state ? -coreHit(state) : -3 }),
+    // 3 more R&D cards. Its additional cost, a core damage, is paid as it is played (before the run begins), so it is on
+    // the paid board the run is asked on (runnerAI.ts paidBoard), on every outcome, and never a success term
+    run: (): RunOptions => ({ extraAccesses: 3 }),
   },
   // Katorga Breakout
   '33067': {
@@ -292,6 +293,7 @@ export const PARHELION: Record<string, CardAI> = {
     damageAtOnce: 1,
     synergy: { gives: { damage: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
     corpTurnDamage: state => (state.runner.tags >= HYPOXIA_USE.needs ? 1 : 0),
+    corpTurnCore: true,
     tagUse: HYPOXIA_USE,
   },
   // Djupstad Grid
@@ -299,11 +301,14 @@ export const PARHELION: Record<string, CardAI> = {
     damageAtOnce: 1,
     // On the Corp's turn as it scores here: once a turn (a second score from one root in a turn is not counted)
     corpTurnDamage: 1,
+    corpTurnCore: true,
+    onScoreOwnServer: true,
     synergy: { gives: { damage: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [2, 0.3] },
-    // A core damage on each agenda scored from its root (a remote's one or two)
-    corp: (state, _code, { cost }) => {
-      const remote = Math.max(0.3, 1.5 * coreHit(state) - cost);
+    // A core damage on each agenda scored from its root (a remote's one or two). Open on a board whose damage clock reads
+    // its next hit (clockReads: effectValues certainUsesOf), only if the Runner lives through that turn (survivesClock)
+    corp: (state, _code, { cost, clockReads }) => {
+      const remote = Math.max(0.3, 1.5 * (clockReads ? survivesClock(state) : 1) * coreHit(state) - cost);
       return { keep: remote, upgrade: [remote, 0.3] };
     },
   },

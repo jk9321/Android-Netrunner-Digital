@@ -1,8 +1,8 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
-import { evalCalls, evaluate } from './evaluate';
-import { walkWork } from './walk/traversal';
+import { evaluate } from './evaluate';
+import { THIRDS, workNow } from './workMeter';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
@@ -55,17 +55,7 @@ export const PLANNER = {
  */
 export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[side]): boolean => work >= cap;
 
-/**
- * The work meter's unit, 10 x evaluate entries + walk questions + end-board worth computes / 3 (evaluate.ts evalCalls,
- * walk/traversal.ts walkWork). Round weights that rank decisions as their ms do, a guard's unit, not a fitted value. Counts, never ms, so a decision plays the
- * same on every machine.
- */
-export const WORK_UNIT = { evaluate: 10, question: 1, worth: 1 / 3 };
-// Counted in thirds of a unit (each weight a whole number of thirds), so a difference is exact whatever the counters'
-// totals: a float sum with worth / 3 rounds by the totals, and the same work read differently after another game
-const THIRDS = 3;
-const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
-const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
+
 /**
  * The work meter of one look-ahead decision (the Corp's, and the Runner's since R-270): the work counted since it was opened, read as a difference of the
  * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).

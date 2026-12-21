@@ -6,7 +6,8 @@
  *   DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
  */
 import { readFileSync } from 'node:fs';
-import { GameAction, cardDef, createInitialGameState } from '../../src/core';
+import { GameAction, activePrompt, cardDef, createInitialGameState } from '../../src/core';
+import { agendaCountersOf } from '../../src/ai/cards';
 import { deckGameSetup } from '../../src/data/decks';
 import { GameRunner } from '../../src/ai/playout';
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
@@ -19,8 +20,9 @@ import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
 
-// The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner)
-applyPlanOff(process.env.PLAN_OFF ?? '');
+// The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
+// (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
+applyPlanOff(process.env.PLAN_OFF || (process.env.ARGS?.match(/planoff=(\S+)/)?.[1] ?? ''));
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];
@@ -104,6 +106,8 @@ for (const [seed, corpName, runnerName] of jobs) {
   const remoteSteals: string[] = [];
   const engineTurns: { t: number; pieces: string; wide: number; bareRoots: number; cr: number; score0: number; scored?: number }[] = [];
   const scatter: string[] = [];
+  // agendaCounters cards (Moon Pool): uses, HQ agendas trashed, counters placed on agendas
+  const agendaLine = { uses: 0, hqAgendas: 0, counters: 0, onAgenda: 0 };
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
   let steps = 0;
   for (; steps < 20000; steps++) {
@@ -137,6 +141,19 @@ for (const [seed, corpName, runnerName] of jobs) {
           windows++;
           openWindowTurn = s.turnNumber;
         }
+      }
+    }
+    const lp = activePrompt(s);
+    const lineFact = lp && 'source' in lp ? agendaCountersOf(lp.source.cardCode) : undefined;
+    if (lineFact && lp && 'source' in lp && act.type === 'RESOLVE_PROMPT' && act.choice.kind === 'effect_cards') {
+      const ids = act.choice.cardInstanceIds;
+      if (lp.source.step === lineFact.steps.trash) {
+        agendaLine.uses++;
+        agendaLine.hqAgendas += s.corp.hq.filter(c => ids.includes(c.instanceId) && typ(c) === 'agenda').length;
+      }
+      if (lp.source.step === lineFact.steps.place && ids.length) {
+        agendaLine.counters += ids.length;
+        agendaLine.onAgenda += Object.values(s.corp.servers).flatMap(v => v.root).filter(c => ids.includes(c.instanceId) && typ(c) === 'agenda').length;
       }
     }
     if (act.player === 'corp') {
@@ -329,6 +346,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       corpCalls: clock.calls,
       cards,
       kinds,
+      agendaLine,
       leaks,
       fate: [...fate.values()].map(f => `${f.bare ? 'bare' : 'iced'}:${f.state}${f.state === 'notRun' ? ':' + f.rc : ''}`),
       fateEx,
