@@ -316,7 +316,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // On access only
     corpTurnDamage: 0,
     synergy: { gives: { denial: 0.5, damage: 0.5 }, when: ['ifTagged'] },
-    // F119: "When the Runner accesses this asset, they lose 1 credit. If they are tagged, do 1 net damage." (on access)
+    // "When the Runner accesses this asset, they lose 1 credit. If they are tagged, do 1 net damage." (on access)
     tagUse: { from: 'access', needs: 1, spends: () => 0, does: () => ({ damage: 1 }) },
     value: { keep: 1 }, // A credit and a net damage on a tagged Runner, on access
     // On access (about half the time), 1 credit off the Runner and 1 net damage if tagged
@@ -331,7 +331,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Vicsek
   '36042': {
     synergy: { gives: { ice: 1, damage: 1, tags: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
-    // F119: "Do X net damage and give the Runner X tags. X is equal to the number of tags the Runner has." (a subroutine,
+    // "Do X net damage and give the Runner X tags. X is equal to the number of tags the Runner has." (a subroutine,
     // during a run; damage past the grip and 1 more flatlines alike, rule 10.4.4, so it is finite at n = Infinity)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: (state, n) => ({ damage: Math.min(n, state.runner.grip.length + 1) }) },
   },
@@ -340,7 +340,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Unleash
   '36044': {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
-    // F119: "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
+    // "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
     // You may resolve 1 subroutine on that ice." (freeRez.ts pendingFreeRezzes reads the rez.) The subroutine resolves
     // with the tag already removed: the best installed ice's damage at n - 1 tags (runs.ts resolvedSubDamage, Vicsek's X),
     // on the damage clock as its own-turn damage (corpTurnDamage), so a lethal X is priced as the game there

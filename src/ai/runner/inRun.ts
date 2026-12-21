@@ -38,7 +38,7 @@ export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0, s
 const note = (k: 'asked' | 'refused' | 'gaps' | 'deep' | 'serverContinue') => {
   if (inRunStats.on) inRunStats[k]++;
 };
-const deep = (v: number) => (note('deep'), v); // a value the run term takes past its bound, counted (R-149)
+const deep = (v: number) => (note('deep'), v); // a value the run term takes past its bound, counted
 
 /**
  * The run under way's riders for the walk, with the Runner's own reads, read from the run
@@ -53,7 +53,7 @@ const deep = (v: number) => (note('deep'), v); // a value the run term takes pas
  */
 export function inRunOptions(state: GameState, memory: RunnerMemory | undefined): RunOptions {
   const run = state.activeRun!;
-  // R-211: a card's redirect is a run fact too (Baker's ability run: its runEffects source)
+  // A card's redirect is a run fact too (Baker's ability run: its runEffects source)
   const source = run.eventCode ?? run.runEffects.find(e => CARDS[e.cardCode]?.run || CARDS[e.cardCode]?.runFacts?.redirect)?.cardCode ?? '';
   const entry = runEventOptions(source, state, run.server);
   const instead = run.breachInstead;
@@ -80,7 +80,7 @@ const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.l
 export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   if (!run || activePrompt(state)) return undefined;
-  // R-207: at 6.9.4e with no toll left the Runner has nothing to choose (translate gives CONTINUE whatever the line,
+  // At 6.9.4e with no toll left the Runner has nothing to choose (translate gives CONTINUE whatever the line,
   // 6.9.4c's jack-out behind): continue unasked, as before the walk owned that point (its rest is reader 3's)
   if (approachAhead(state, true)) {
     note('serverContinue');
@@ -125,7 +125,7 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   const legal = getLegalActions(state, 'runner');
   const key = runKey(state);
   let last = holder?.last?.key === key ? holder.last : undefined;
-  // R-174: at a run-begin prompt (beginCard) the line held as the run was picked answers (INITIATE_RUN's runs); a run a card began has none held, so the walk is asked there from the run's start (the `begin`
+  // At a run-begin prompt (beginCard) the line held as the run was picked answers (INITIATE_RUN's runs); a run a card began has none held, so the walk is asked there from the run's start (the `begin`
   // entry, live) and its line held for the run's later prompts
   const begin = !!beginCard(state);
   let at: LineAt | undefined = begin ? last?.at : undefined;
@@ -159,7 +159,7 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
   if (!run || run.isJackedOut) return -mark();
   // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
   if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory) - mark();
-  // R-149: the walk's own refusal values, `past` (the breach's term) and `over` (nothing)
+  // The walk's own refusal values, `past` (the breach's term) and `over` (nothing)
   const past = () => runRestWorth(state, memory) - mark();
   const over = () => -mark();
   const a = runLine(state, run.server, inRunOptions(state, memory), { line: false, lost });

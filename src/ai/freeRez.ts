@@ -11,7 +11,7 @@ import { CARDS } from './cards';
  *   also when stolen (the Runner must steal an agenda it accesses, rules
  *   7.1.6 and 7.2.3), so one is coming either way.
  * - Unleash (36044) in HQ while the Runner has a tag to remove (its
- *   additional cost): a card whose tag use (CardAI tagUse, F119) rezzes
+ *   additional cost): a card whose tag use (CardAI tagUse) rezzes
  *   ice, each use paid with the tags it spends.
  *
  * Each such source lets one unrezzed ice the Corp can't pay for still count
@@ -25,7 +25,7 @@ export function pendingFreeRezzes(state: GameState): number {
   const corp = state.corp;
   let n = 0;
   for (const server of Object.values(corp.servers)) n += server.root.filter(c => c.cardCode === SEND_A_MESSAGE).length;
-  // F119: each use from HQ while the tags left meet its need, paying the tags it spends (Unleash: 1 each, so min(tags, copies))
+  // Each use from HQ while the tags left meet its need, paying the tags it spends (Unleash: 1 each, so min(tags, copies))
   let tags = state.runner.tags;
   for (const card of corp.hq) {
     const use = CARDS[card.cardCode]?.tagUse;

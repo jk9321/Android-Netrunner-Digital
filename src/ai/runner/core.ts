@@ -65,7 +65,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   if (activePrompt(state)) return abilityOrderAnswer(state) ?? walkPromptStep(state, ctx.memory, ctx.walkLine) ?? ctx.prompt(state);
   const legal = getLegalActions(state, 'runner');
   // Reader 2: the walk's next step (runner/inRun.ts), else, where the walk refuses or has no step, today's
-  // in-run path (runner/run.ts runAction: both Runners' fallback, tracker F142)
+  // in-run path (runner/run.ts runAction: both Runners' fallback)
   if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
   const full = ctx.counted(state, legal);
   if (full) {

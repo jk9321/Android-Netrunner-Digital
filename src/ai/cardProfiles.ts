@@ -42,7 +42,7 @@ export { CARD_PROFILES } from './cards';
 export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp' | 'runner', iced = false, left = false): number {
   const time = profile.every === 'click' ? P(K.payoutClickWait) : 1;
   if (left) return time;
-  // A Runner card: the untagged rate, tagged or not (F108): a tag's loss is priced once, by the tag clock
+  // A Runner card: the untagged rate, tagged or not: a tag's loss is priced once, by the tag clock
   const risk = owner === 'corp' ? assetRisk(state, iced) : P(K.payoutRunnerUntagged);
   return time * (1 - risk);
 }

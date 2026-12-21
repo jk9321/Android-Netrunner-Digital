@@ -47,7 +47,7 @@ export function plannedSubroutines(state: GameState, ice: CardInstance): Subrout
   if (!ice.isRezzed) return subs;
   const gains = CARDS[ice.cardCode]?.gainsOnEncounter?.(state, ice) ?? [];
   const all = gains.length ? [...subs, ...gains] : subs;
-  // R-261b: Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
+  // Tsakhia's swap on the encounter under way (the engine's encounter switch, rules 9.8.9): each resolves as
   // "Do 1 net damage"; an encounter ahead reads it through the walk (WalkBoard.swapFirst)
   const enc = state.activeRun?.encounter;
   const met = enc?.iceId === ice.instanceId && encounterFlag(enc, EncounterFlag.subroutinesAsNetDamage) > 0 ? all.map(() => SWAPPED_SUB) : all;
@@ -149,7 +149,7 @@ export const runnerTurnToBegin = (state: GameState): boolean => state.activePlay
 
 /**
  * Subroutines hosted counters break on this ice for free (Botulus): the counters its entry's holdFacts.breaksHostSubroutine
- * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5; R-11). On the
+ * names (the walk reads it too), none on ice only a fracter may break (Semak-samun; rules 1.2.2, 9.8.5). On the
  * Corp's turn the Runner meets the ice only after its own turn has begun (5.7.1d, before any action 5.7.1f), so the counter
  * the trojan places then is counted too (also in the window before the turn formally begins, 5.7.1b), as the Corp's hold
  * walk counts it (runnerTurnStartCountersOf).
@@ -211,7 +211,7 @@ const condOf = <K extends SubCondition['kind']>(sel: SubSelection) => first(sel.
 const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state), undefined, true));
 const innerPrice = (state: GameState, sel: SubSelection) => (sel.inner ? sel.inner.row.price(state, sel.inner) : undefined);
 const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.inner.row.blocks(state, sel.inner);
-/** "If this ice is a ..." is not read (kept: tracker R-126, Lycian Multi-Munition). */
+/** "If this ice is a ..." is not read (Lycian Multi-Munition). */
 const iceWhen = (f: SubFacts) => (!f.when || f.when.kind === 'iceIs') && !f.unless && !f.orEndRun && !f.trace;
 const tagsWhen = (state: GameState, sel: SubSelection) => sel.facts.when?.kind === 'runnerTagsAtLeast' && state.runner.tags >= sel.facts.when.n;
 /** The decoders, fracters and killers (SubFacts' nonBreakerProgram: "a program that is not a decoder, fracter, or killer"). */
@@ -224,9 +224,9 @@ export function trashHits(card: CardInstance, what: Effect<'trashInstalled'>['wh
   if (what === 'nonBreakerProgram') return type === 'program' && !BREAKER_TYPES.test(cardDef(card).keywords ?? '');
   return type === what;
 }
-/** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met; kept: R-125). */
+/** An install's price, and row trashType's with no card of the type (the old chain's NEXT to its "install" pattern, which "installed" met). */
 const install = (): number => P(K.subInstall);
-// The Corp's own effects the rows price, by their text (the facts' corpSide). kept (R-125): a rez and an advancement counter priced as installs.
+// The Corp's own effects the rows price, by their text (the facts' corpSide). kept: a rez and an advancement counter priced as installs.
 // Akhet's "place 1 advancement counter on an installed card" is here too, so the walk's label for that part (walkWorth
 // labelPrice) and row gainAdvance price it alike
 const INSTALLS = new Set(['you may install 1 card from hq or archives', 'you may install 1 card from archives or hq, ignoring all costs', 'you may install 1 piece of ice from hq or archives directly inward from this ice, ignoring all costs', 'you may install 1 card from hq', 'you may install 1 piece of ice from archives, ignoring all costs', 'you may rez 1 installed piece of ice, paying 2 credits less', 'you may place 1 advancement counter on an installed card you can advance', 'place 1 advancement counter on an installed card']);
@@ -338,7 +338,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   selection: { for: ['You may shuffle 1 card from HQ or Archives into R&D.', 'Look at the top card of R&D. You may add that card to the bottom of R&D.', 'Look at the top 4 cards of R&D and arrange them in any order.', 'You may add 1 card from Archives to the top or bottom of R&D.'], fits: f => corpSide(f, SELECTIONS), price: () => P(K.subSelection), blocks: never }, // Corp card selection
   // Each point of core damage trashes a card and takes a hand size (rule 10.4.2b): "do 2 core damage" is 2 of each.
   // "If the Runner is tagged" is priced as if tagged: an earlier subroutine may tag it first (Jaguarundi), which a price
-  // per subroutine can't see; tankDamage, which walks them in order, can (kept: tracker R-127)
+  // per subroutine can't see; tankDamage, which walks them in order, can
   coreDamage: {
     for: ['Do 1 core damage.', 'If the Runner is tagged, do 1 core damage.', 'Do 2 core damage.'],
     fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
@@ -362,9 +362,9 @@ const SUB_ROWS: Record<string, SubRow> = {
   endRunUnlessClick: { for: ['End the run unless the Runner spends [click].'], fits: f => f.unless?.clicks !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => (clickShort(state, sel) ? BLOCK : clickRate() * sel.facts.unless!.clicks!), blocks: (state, sel) => clickShort(state, sel) },
   // Anvil: the Runner's choice, its cheapest card (trashedCardCost's measure), nothing with an empty rig
   ownTrash: { for: ['The Runner trashes 1 of their installed cards.'], fits: f => plain(f, 'runnerTrashesInstalled'), price: state => cheapestRigCard(state), blocks: never },
-  // Ballista, Biawak: the Corp's choice (kept: priced on the programs count whatever the card trashes, tracker R-128)
+  // Ballista, Biawak: the Corp's choice (kept: priced on the programs count whatever the card trashes)
   orEndRun: { for: ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.'], fits: f => !!f.orEndRun && !f.when && !f.unless && f.does.length === 1 && f.does[0].kind === 'trashInstalled', price: state => (state.runner.rig.programs.length > 0 ? P(K.subOrEndRun) : BLOCK), blocks: state => state.runner.rig.programs.length === 0 },
-  // Diviner: half the time it ends the run (kept: its damage not priced, tracker R-10g)
+  // Diviner: half the time it ends the run (kept: its damage not priced)
   diviner: { for: ['Do 1 net damage. If the trashed card has an odd cost, end the run.'], fits: f => plain(f, 'damage', 'endRun') && first(f, 'endRun').if?.kind === 'trashedOddCost', price: state => (state.runner.grip.length <= 1 ? BLOCK : P(K.subDiviner)), blocks: state => state.runner.grip.length <= 1 },
   // Whitespace: the price's look-ahead (the 3 credits its first subroutine takes) against the card's "n or less"
   endRunIfPoor: { for: ['If the Runner has 6 credits or less, end the run.'], fits: f => endRunIf(f, 'runnerCreditsAtMost'), price: (state, sel) => (state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n ? BLOCK : 0), blocks: (state, sel) => state.runner.credits - 3 <= condOf<'runnerCreditsAtMost'>(sel).n },
@@ -373,9 +373,9 @@ const SUB_ROWS: Record<string, SubRow> = {
   endRunIfHqBigger: { for: ['End the run if there are more cards in HQ than in the grip.'], fits: f => endRunIf(f, 'hqMoreThanGrip'), price: (state, sel, host) => (hqBigger(state, sel, host) ? BLOCK : 0), blocks: (state, sel, host) => hqBigger(state, sel, host) }, // Piranhas
   boto: { for: ['You may trash 1 card from HQ to end the run.'], fits: f => plain(f, 'corpMayTrashHqToEndRun'), price: state => (state.corp.hq.length > 0 ? BLOCK : 0), blocks: state => state.corp.hq.length > 0 },
   endRun: { for: ['End the run.', 'End the run', 'Gain 1 [credit]. End the run.', 'Gain 2 [credit]. End the run.', 'If this ice is a barrier, gain 1 [credit] and end the run.'], fits: f => iceWhen(f) && f.does.some(e => e.kind === 'endRun' && !e.if) && f.does.every(e => (e.kind === 'endRun' && !e.if) || e.kind === 'corpGainsCredits'), price: () => BLOCK, blocks: always },
-  // Thunderbolt Armaments' granted subroutine (kept: the Runner's trash not read, tracker R-132)
+  // Thunderbolt Armaments' granted subroutine (kept: the Runner's trash not read)
   endRunUnlessTrash: { for: ['End the run unless the Runner trashes 1 of their installed cards.'], fits: f => !!f.unless?.trashInstalled && !f.when && plain({ does: f.does }, 'endRun'), price: () => BLOCK, blocks: always },
-  // Net or meat damage; Karunā's jack out, Empiricist's tag (kept: not priced, tracker R-133) and Stick and Poke's draw ride along
+  // Net or meat damage; Karunā's jack out, Empiricist's tag (kept: not priced) and Stick and Poke's draw ride along
   damage: {
     for: ['Do 2 net damage. The Runner may jack out.', 'Do 2 net damage.', 'Do 1 net damage.', 'Do 1 net damage. Give the Runner 1 tag.', 'Do 1 net damage. The Runner draws 1 card.', 'Do 3 net damage.', 'Do 2 net damage', 'Do 1 net damage'],
     fits: f => bare(f) && f.does[0]?.kind === 'damage' && f.does[0].type !== 'core' && numeric(f.does[0].n) && f.does.slice(1).every(e => e.kind === 'mayJackOut' || (e.kind === 'tags' && e.n === 1) || (e.kind === 'unknown' && e.text === 'the runner draws 1 card')),
@@ -402,7 +402,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     price: state => corpGainPrice(state, 1, P(K.subGain1)) + install(),
     blocks: never,
   },
-  // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone (tracker R-135)
+  // kept: "Gain 1 credit." 0.3 and Flywheel's "Gain 1 [credit]. You may draw 1 card." 0.8 (a credit and maybe a card) differ by wording alone
   gain1: { for: ['Gain 1 credit.'], fits: f => plain(f, 'corpGainsCredits') && nOf(f, 'corpGainsCredits') === 1 && !first(f, 'corpGainsCredits').per, price: state => corpGainPrice(state, 1, P(K.subGain1)), blocks: never },
   gain1Draw: { for: ['Gain 1 [credit]. You may draw 1 card.'], fits: f => plain(f, 'corpGainsCredits', 'corpSide') && nOf(f, 'corpGainsCredits') === 1 && DRAWS.has(first(f, 'corpSide').text), price: state => (subFlat() ? P(K.subGain1Draw) : corpGainPrice(state, 1, P(K.subGain1)) + corpDrawPrice(state, 1, P(K.subDraw))), blocks: never },
   gainN: { for: ['Gain 2 [credit].'], fits: f => plain(f, 'corpGainsCredits') && numeric(nOf(f, 'corpGainsCredits')) && nOf(f, 'corpGainsCredits') !== 1 && !first(f, 'corpGainsCredits').per, price: (state, sel) => corpGainPrice(state, nOf(sel.facts, 'corpGainsCredits') as number, P(K.subGainN)), blocks: never }, // Valentão: Corp credits
@@ -810,14 +810,14 @@ export interface BreakPlan {
   boostByAbility?: boolean;
   /** Break with the card's ability instead of BREAK_SUBROUTINE (Lobisomem on barriers, Banner). */
   breakByAbility?: boolean;
-  /** R-261a: which of the card's abilities breaks, when it has another (Matryoshka's second; its first hosts a copy). */
+  /** Which of the card's abilities breaks, when it has another (Matryoshka's second; its first hosts a copy). */
   abilityIndex?: number;
 }
 
 /**
  * A plan whose value reads an owner (counterWorth, damageWorth), priced on its first read and kept: the walk's plans
  * (corp/hold.ts planFor) spend the plan's quantities and never read its value, and damageWorth's card (cardRate) is
- * dear on every board the walk asks (R-253, co-read C3: the Corp's time on hold-heavy deals). It is priced as if
+ * dear on every board the walk asks (co-read C3: the Corp's time on hold-heavy deals). It is priced as if
  * read when the plan was made: on that board (boards are not changed after: RULE-NO-MUTATE-AFTER-LEGALITY) and in
  * that pricing frame (the asker's view of the Runner's cards: a read outside the frame would price another view). The
  * spends are the Runner's choice (R-253 C1), so their worth reads the Runner's table as that frame's decision sees it
@@ -836,7 +836,7 @@ const valueOnRead = (made: Omit<BreakPlan, 'value'>, worth: () => number): Break
 export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
 
 /**
- * R-253: a plan's spends are the Runner's choice, so each is priced as the Runner prices it, in every frame (brief rev 2
+ * A plan's spends are the Runner's choice, so each is priced as the Runner prices it, in every frame (brief rev 2
  * C1): a counter at counterWorth (the walk's end price of a spent counter, walkWorth.ts endParts), Audrey's discards at
  * damageWorth on their number (the walk's damageMark: discards and damage are one quantity, cards lost). The draw-back:
  * in a run, the Runner's own turn (damageMark's flag); with none, the plan stands for the Runner's run on its own turn
@@ -899,7 +899,7 @@ export interface PlanSpends {
   /** Credits that must come from stealth cards (Corsair's strength lowering). */
   stealthCredits?: number;
   /**
-   * R-232: `n` counters of the lowering cards (`cards`, rig order, pooled) spent to lower the ice before the plan
+   * `n` counters of the lowering cards (`cards`, rig order, pooled) spent to lower the ice before the plan
    * (Leech); only under PlanView.lowers. Apart from `counters` (the breaker's own).
    */
   lowers?: { cards: string[]; n: number };
@@ -926,7 +926,7 @@ export function bestBreakPlan(state: GameState, ice: CardInstance, subCount: num
 export interface PlanView {
   gripCards?: number;
   /**
-   * R-232: the lowering cards (runFacts.lowerPerCounter: Leech) the asker lets a plan spend,
+   * The lowering cards (runFacts.lowerPerCounter: Leech) the asker lets a plan spend,
    * by instance id in rig order, the counters they could spend together and the strength one counter takes off. Only the
    * walk's askers pass it (hold.ts planFor, runner/walkTranslate.ts planOf): the walk carries the counters as quantities
    * and the Runner's end board prices them at counterWorth; bestBreakPlan passes none, so the live
@@ -935,19 +935,19 @@ export interface PlanView {
    */
   lowers?: { cards: string[]; counters: number; strength: number };
   /**
-   * R-261a: the faceup hosted copies each copy-breaker holds (BreakerFacts.breakByHostedCopy: Matryoshka), by instance
+   * The faceup hosted copies each copy-breaker holds (BreakerFacts.breakByHostedCopy: Matryoshka), by instance
    * id, as the asker counts them: the walk's start (a fresh turn turns them all faceup, rules 5.7.1). Left out, the board's.
    */
   copies?: Map<string, number>;
   /**
-   * R-261a: the plans are for a run not yet begun (the walk's next turn, or the rest of this one), so the run under way's
+   * The plans are for a run not yet begun (the walk's next turn, or the rest of this one), so the run under way's
    * break limits (Hafrún's flag, Unsmiling Tsarevna's) are not read; left out, the board's run is.
    */
   nextRun?: true;
 }
 
 /**
- * R-261a: how many of the ice's open subroutines `breaker` may break in an encounter with it in this run (the engine's
+ * How many of the ice's open subroutines `breaker` may break in an encounter with it in this run (the engine's
  * breakableTogether: a blocker's 0, a limit's count), or Infinity where nothing stops it breaking them all.
  */
 export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInstance | null): number {
@@ -999,7 +999,7 @@ export function breakPlans(state: GameState, ice: CardInstance, subCount: number
   const iceStr = iceStrength(state, ice);
   const plans: { plan: BreakPlan; spends: PlanSpends }[] = [];
   const low = view.lowers;
-  // R-261a: the engine's break limits for an encounter with this ice in this run (breakableTogether: Hafrún's, Unsmiling
+  // The engine's break limits for an encounter with this ice in this run (breakableTogether: Hafrún's, Unsmiling
   // Tsarevna's, Hammer's), read ahead of the encounter; a run not yet begun has none of this run's
   const limits = view.nextRun && state.activeRun ? { ...state, activeRun: null } : state;
   for (const breaker of installedIcebreakers(state)) {
@@ -1067,7 +1067,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
   }
   // Penrose: a second subtype it interfaces with now (alsoBreaks: barriers the turn it was installed)
   if (!script || (script.breaks !== 'any' && !types.includes(script.breaks) && !types.includes(script.alsoBreaks?.(state, breaker) ?? ''))) return plans;
-  // R-261a: Matryoshka: X credits and a faceup hosted copy turned facedown break X subroutines, any X of them (the copy
+  // Matryoshka: X credits and a faceup hosted copy turned facedown break X subroutines, any X of them (the copy
   // a spend the walk carries in the card's power slot, priced 0: it turns faceup next turn); its +1 strength for 1 credit
   const byCopy = facts?.breakByHostedCopy;
   if (byCopy) {
@@ -1091,7 +1091,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     // Audrey v2: a virus counter breaks up to 2; a card from the grip is +3 strength. Revolver: a power counter breaks 1;
     // its boost is the script's, in credits
     const uses = Math.ceil(subCount / script.breakMax);
-    // R-17: an entry with no per-card boost raises its strength by its script's credit boost, or not at all (no
+    // An entry with no per-card boost raises its strength by its script's credit boost, or not at all (no
     // assertion: the plan is left out)
     const perCard = facts?.boostPerGripCard?.strength;
     const amount = perCard ? 0 : script.boostAmount(state, breaker);
@@ -1390,14 +1390,14 @@ function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
-  // R-261a: under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
+  // Under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
   return best === through && (through.damage ?? 0) > 0 && total(noDamage) < BLOCK ? { ...through, noDamage } : best;
 }
 
 /**
- * R-261a: the way past an ice whose break limit (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers)
+ * The way past an ice whose break limit (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers)
  * stops every breaker short of all of `kept` (dearest first): the dearest the best breaker may break, broken, and the rest
  * let through at their subroutine price, in printed order (tankDamage; BLOCK where one ends the run or the damage is more
  * than the grip). BLOCKED where no limit is the reason (no breaker at all, or one that breaks none).
@@ -1539,7 +1539,7 @@ export function runFirstIceUses(state: GameState, begun?: RunBegun): { at: numbe
 export const approachFacts = (card: CardInstance): TollFacts | undefined => CARDS[card.cardCode]?.holdFacts?.approach;
 
 /**
- * R-261a (the Hush gate): the AI entry's facts about an ice's own abilities (holdFacts: its encounter toll, its rez
+ * The Hush gate: the AI entry's facts about an ice's own abilities (holdFacts: its encounter toll, its rez
  * effects, its turn's-end derez, the subtypes chosen as it is rezzed, its threat lines), or none while the ice has lost
  * its abilities but its printed subroutines (Hush; rules 9.1.9a: a lost ability is ignored). Every AI read of an ice's
  * entry facts goes through this one guard, as the engine's reads go through activeIceScript.
@@ -1550,7 +1550,7 @@ export const iceFacts = (state: GameState, ice: CardInstance): HoldFacts | undef
 };
 
 /**
- * R-261a (the Hush gate): a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed, and
+ * The Hush gate: a bioroid's "[Lose click]: Break 1 subroutine" is its ability too, gone while it is hushed, and
  * not usable for the rest of a turn Hákarl 1.0 locked bioroid paid abilities (the engine's BIOROID_PAID_LOCKED turn flag).
  */
 export const clickBreaks = (state: GameState, ice: CardInstance): boolean => isBioroid(ice) && !iceHushed(state, ice) && !state.turnFlags[BIOROID_PAID_LOCKED] && !ownBreakBlocked(state, ice);
@@ -1581,8 +1581,8 @@ export function approachTolls(state: GameState, serverId: string, thisRun = fals
  * 1.16.11b) the Runner pays to keep the run going. `clicks` and `credits`
  * are what the Runner will have left by then. The cheaper way in, in
  * the run prices' units (a click 1, a credit 0.6), and the credits it takes;
- * null when the Runner can pay neither. Greedy a copy (one of three toll formulas, R-10d). Read by the access's purse
- * when serverValue gets none (accessCredits, R-157), directly and, during a run on the server, through creditsAhead; and
+ * null when the Runner can pay neither. Greedy a copy (one of three toll formulas). Read by the access's purse
+ * when serverValue gets none (accessCredits), directly and, during a run on the server, through creditsAhead; and
  * by runRestWorth as a gate only (a way in the Runner can't pay is none); the walk prices the toll elsewhere.
  */
 export function approachCost(state: GameState, serverId: string, clicks: number, credits: number, thisRun = false): { cost: number; credits: number } | null {
@@ -1718,7 +1718,7 @@ export function trapHit(state: GameState, advancements: number, grip: number, pu
 }
 
 /**
- * R-181: the one price of what accessing a card does to the Runner (accessHit: card text, the zone it is accessed in): the
+ * The one price of what accessing a card does to the Runner (accessHit: card text, the zone it is accessed in): the
  * damage by damageWorth at the grip at the access, a tag by accessTag on the walk's purse (tagCost without one, as BANGUN's
  * tag), credits lost on the purse's pool (the engine's loseCredits takes them from the pool only) on the credit slide.
  * Damage over the grip flatlines (10.4.4): then the game's end is the whole price. Read by trapHit (an unknown remote root
@@ -1735,7 +1735,7 @@ function trapCost(state: GameState, code: string, advancements: number, zone: Ac
 }
 
 /**
- * R-181: what one access in HQ or R&D costs the Runner in traps, worked out once per serverWorth call.
+ * What one access in HQ or R&D costs the Runner in traps, worked out once per serverWorth call.
  * `unseen`: an access to a place the Runner knows nothing of: each trap still unaccounted for (unseenTraps, the same hidden
  * pool as the agenda odds) that springs in the zone, at its cost (trapCost), over the unseen count agendaOdds divides by,
  * so the agenda share and the trap share of one access come from one pool (a trap that does nothing in the zone, Urtica
@@ -1809,7 +1809,7 @@ export interface StealSet { won: boolean; taken: number; steps: StealStep[]; pur
 const STEAL_SET_SEARCH = 5;
 
 /**
- * R-209: the one owner of the steals of one breach as a set,
+ * The one owner of the steals of one breach as a set,
  * read by Archives (serverWorth) and by the Corp's certainWin. Each step reads the tax on the purse and the grip the steps
  * before it left (1.16.10: the additional costs paid to steal; 10.4.4: "when stolen" damage past the grip flatlines before
  * the next access). The steal that reaches 7 wins (10.3.1c) before its own damage resolves (10.3.1a), at its marginal worth
@@ -1821,7 +1821,7 @@ const STEAL_SET_SEARCH = 5;
 export function stealSet(state: GameState, serverId: string, cards: CardInstance[], purse0: BreachPurse | undefined, grip0: number, from = 0, tolled0?: ReadonlySet<string>): StealSet {
   const purse: BreachPurse = purse0 ?? accessPurseOf(state, serverId);
   const points = (c: CardInstance) => stolenPointsOf(c.cardCode, serverId);
-  // R-246: a step's purse after its additional cost and the `unless` toll it pays (stealHit's spend)
+  // A step's purse after its additional cost and the `unless` toll it pays (stealHit's spend)
   const pay = (at: BreachPurse, c: CardInstance, hit: StealHit): BreachPurse => {
     const cost = stealCost(state, c);
     const { after } = purseSpend(at, cost.credits);
@@ -1990,12 +1990,12 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
     accesses,
     (e, share, i) => {
       const def = getCardDefinition(e.code);
-      // R-205: a marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b); one
+      // A marked agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b); one
       // that wins pays it at no price and takes no 'when stolen' damage (10.3.1a, c)
-      // R-246 (red team F2): an access after others of this breach reads a steal toll on what they may have spent (prior)
+      // An access after others of this breach reads a steal toll on what they may have spent (prior)
       const agenda = { instanceId: e.id ?? '', cardCode: e.code } as CardInstance;
       if (def.type_code === 'agenda') value += noSteal ? 0 : share * accessSteal(state, 'rd', agenda, stealWorth(state, def.agenda_points ?? 1, P(K.denyCentral), stolenPointsOf(e.code, 'rd')), stealHit(state, 'rd', agenda, grip, purse, { tolled, prior: i - from }), purse, stealWins(state, stolenPointsOf(e.code, 'rd'))).net;
-      // R-181: a remembered trap at this place costs its share of what it does here (Byte! seen on top)
+      // A remembered trap at this place costs its share of what it does here (Byte! seen on top)
       else if (traps) value -= share * traps.known(e.code);
     },
     (i, seen) => {
@@ -2157,7 +2157,7 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
   const server = state.corp.servers[serverId];
   const run = state.activeRun;
   let spend = 0;
-  // R-211: the run that breaches this server (breachedServer: Maintenance Access's HQ on its
+  // The run that breaches this server (breachedServer: Maintenance Access's HQ on its
   // Archives run, Eru's R&D), its ice ahead the attacked server's (creditsAhead)
   if (run && breachedServer(run) === serverId && run.phase !== 'initiation') {
     const at = iceAtPosition(state);
@@ -2197,12 +2197,12 @@ export interface BreachRest {
   /** The walk's end board's purse at the access, read in place of accessCredits and accessClicks. */
   purse?: BreachPurse;
   /**
-   * R-204: the walk's end that cannot steal or trash (its row 19, "the Runner cannot
+   * The walk's end that cannot steal or trash (its row 19, "the Runner cannot
    * steal or trash"): every steal and trash worth 0, an unseen root card's asset term 0, a known trap priced by what it does
    * (the access still happens), the rezzed cards' hits and BANGUN's kept (runner/walkWorth.ts endParts: min(0, that)).
    */
   noSteal?: boolean;
-  /** R-246 (red team F3): the first-each-turn tolls (by card code) this breach has already used: none charged again. */
+  /** The first-each-turn tolls (by card code) this breach has already used: none charged again. */
   tolled?: ReadonlySet<string>;
 }
 
@@ -2224,7 +2224,7 @@ export interface BreachPurse {
   fund: number;
   clicks: number;
   /**
-   * R-146 (S5): the worth of each kept credit of `runOnly` (not the fund's), in the order they pay (cardCredits.ts: the
+   * The worth of each kept credit of `runOnly` (not the fund's), in the order they pay (cardCredits.ts: the
    * engine's), each its card's counterWorth: one entry per kept credit (runOnly - fund).
    */
   keptRates: number[];
@@ -2281,7 +2281,7 @@ function breachRest(state: GameState): BreachRest | undefined {
 }
 
 /**
- * R-246: what a steal does to the Runner: `price`, in the model's units; `damage`, the damage it takes (the flatline test
+ * What a steal does to the Runner: `price`, in the model's units; `damage`, the damage it takes (the flatline test
  * and the grip a steal set's next step holds); `spend`, the clicks and credits an `unless` toll is paid with (spent from
  * the purse with the steal); `used`, the first-each-turn tolls it uses (a breach's `tolled`).
  */
@@ -2302,7 +2302,7 @@ const spendOn = (purse: BreachPurse, spend: { clicks: number; credits: number })
 };
 
 /**
- * R-246: the one owner of what stealing `agenda` does to the Runner (registry "What a steal does to the Runner"): the
+ * The one owner of what stealing `agenda` does to the Runner (registry "What a steal does to the Runner"): the
  * agenda's own damage (stealDamage: Fujii Asset Retrieval's "When this agenda is scored or stolen, do 2 net damage") plus
  * the active steal tolls (cards/types.ts AccessToll: Thule Subsea's 1 core damage unless the Runner spends [click] and
  * 2[credit], rules 1.16.11b; Phật Gioan Baotixita's 1 net plus up to 2 counters, the first steal each turn), at the grip
@@ -2421,7 +2421,7 @@ export function unseenStealWorth(state: GameState, deny: number, points = unseen
  * unseen odds times `central` (hqKnown's counts, 10.2.2b, 1.12.3).
  */
 function hqAgendaWorth(state: GameState, odds: number, central: number, grip: number, purse?: BreachPurse, at: StealAt = {}): number {
-  // R-205: each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
+  // Each sure agenda through the steal's owner, its additional cost on the purse (rules 1.16.10a-b)
   const sure = (k: { agendas: number }) =>
     sureHqCodes(state).filter(isAgendaCode).slice(0, k.agendas).reduce((n, c) => {
       const agenda = { instanceId: '', cardCode: c } as CardInstance;
@@ -2431,7 +2431,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
 }
 
 /**
- * R-205, R-155: the one owner of a steal at an access, read by
+ * The one owner of a steal at an access, read by
  * the walk (serverWorth, rdWorth, hqAgendaWorth) and by the access decision (the steal-cost prompt). `worth` is the
  * steal's worth, an input (stealWorth, or a set's marginal worth); `hit` its damage. With no additional cost the steal is
  * forced (rule 1.17.3d): worth less the hit, below 0 if the damage costs more. With one (stealCost: clicks or credits;
@@ -2445,7 +2445,7 @@ export function accessSteal(state: GameState, serverId: string, agenda: CardInst
   // resolve (10.3.1a), and its additional cost, payable, buys the game: priced 0 (an unpayable one stays unpayable)
   if (wins) fire('winSteal'); // the lockstep's `winSteal` tag: a winning steal through the owner
   const damage = wins ? 0 : hit.price;
-  // R-246: an `unless` toll paid (Thule's click and 2 credits) leaves the purse with the steal
+  // An `unless` toll paid (Thule's click and 2 credits) leaves the purse with the steal
   const tolled = (p: BreachPurse | undefined) => (p && hit.spend && !wins ? spendOn(p, hit.spend) : p);
   if (!cost.clicks && !cost.credits && !cost.programs) return { net: worth - damage, after: tolled(purse) };
   fire('tax');
@@ -2457,11 +2457,11 @@ export function accessSteal(state: GameState, serverId: string, agenda: CardInst
   return { net, after: tolled({ ...after, clicks: after.clicks - cost.clicks }) };
 }
 
-/** F173: can the Runner pay every additional cost to steal `agenda` here (rules 1.16.10b)? From a plain state with no purse. */
+/** Can the Runner pay every additional cost to steal `agenda` here (rules 1.16.10b)? From a plain state with no purse. */
 export const canPaySteal = (state: GameState, serverId: string, agenda: CardInstance = UNSEEN_AGENDA, purse?: BreachPurse): boolean => stealTax(state, serverId, agenda, purse) !== null;
 
 /**
- * R-154: an unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
+ * An unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
  * over the agendas still in the Runner's hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for
  * Méliès's share. The worth: the pool's mean points for every agenda (today's price), or each agenda's own points where one
  * of them wins (unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`. Where no agenda there wins or adds a cost of its own, every agenda
@@ -2494,7 +2494,7 @@ function ownStealCost(state: GameState, agenda: CardInstance): boolean {
 }
 
 /**
- * R-246/R-247: the active Corp cards with a steal or trash toll (cards/types.ts AccessToll): the identity, and the
+ * The active Corp cards with a steal or trash toll (cards/types.ts AccessToll): the identity, and the
  * installed cards (rezzed where the fact says) while the board meets `when`; memoised per board. The trashed card's own
  * `self` toll is read by trashHit from the card itself.
  */
@@ -2527,10 +2527,10 @@ function hurtPrice(state: GameState, n: number, core: number, tags: number, grip
   return (n > 0 ? damageWorth(state, n, false, grip, true) : 0) + (core > 0 ? coreStep(state, core, grip - n) : 0) + (tags > 0 ? tags * tag() : 0);
 }
 
-/** R-247: what a trash does to the Runner: its price and the first-each-turn tolls it uses (a breach's `tolled`). */
+/** What a trash does to the Runner: its price and the first-each-turn tolls it uses (a breach's `tolled`). */
 export interface TrashHit { price: number; used: string[] }
 /**
- * R-247: the one owner of what trashing `card` does to the Runner (registry "What a trash does to the Runner"): the
+ * The one owner of what trashing `card` does to the Runner (registry "What a trash does to the Runner"): the
  * card's own `self` toll (Public Access Plaza's tag while rezzed at threat 2) and, for an installed card, every active
  * `anyInstalled` toll (Hostile Architecture's 2 meat, each rezzed copy; the first trash each turn only: 9.3.2b, the
  * engine's count), priced by hurtPrice at `grip` (rules 10.4.4, 1.7.2b), the tags at `tag` (the caller's: accessTag on a
@@ -2586,7 +2586,7 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
 }
 
 /**
- * R-225: the Corp's loss when the Runner trashes this accessed card, read
+ * The Corp's loss when the Runner trashes this accessed card, read
  * from the owner of the zone the card is in (where it is, not the run's server: an Archives run can breach R&D). Installed:
  * its installed worth as left (V11, corpCardValue). In HQ: a hand card (V3's card input heldWorth, this card only: the rest
  * of the hand is a guess and the hand's limit and core terms belong to a side's own hand). In R&D: it would be drawn and
@@ -2624,7 +2624,7 @@ export function trashClockStep(state: GameState, card: CardInstance, grip = stat
  * trashNet on the walk's purse: the net, never below 0, and the purse the trash leaves; undefined where the engine offers
  * no trash or the purse can't pay it. Only the part of the cost that is not the fund's is priced on the slide (purseSpend).
  * The tag after the trash is priced at the access's clicks (accessTag). The one owner of a trash at an access, read by the
- * walk (purseTrashes) and by the access decision (accessAnswer); the card's worth by its zone (trashedWorth, R-225).
+ * walk (purseTrashes) and by the access decision (accessAnswer); the card's worth by its zone (trashedWorth).
  */
 export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse, grip = state.runner.grip.length, tolled?: ReadonlySet<string>): { net: number; after: BreachPurse; used: string[] } | undefined {
   const cost = trashCost(state, card);
@@ -2652,7 +2652,7 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
   let left = cards;
   let board = spentBoard(state, purse);
   let at = purse;
-  // R-247: a first-each-turn toll (Hostile Architecture) is charged on the first trash taken, not on every one after
+  // A first-each-turn toll (Hostile Architecture) is charged on the first trash taken, not on every one after
   let tolled = tolled0;
   while (left.length) {
     let best: { card: CardInstance; net: number; after: BreachPurse; used: string[] } | undefined;
@@ -2694,7 +2694,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const fw = noSteal || !canPaySteal(state, serverId, UNSEEN_AGENDA, purse) ? 0 : winFrac(state, points);
   let miss = 1;
   const central = noSteal ? 0 : unseenSteal(state, serverId, P(K.denyCentral), purse, grip, { tolled });
-  // R-246 (red team F2): with a steal toll on the board, a central's k-th access reads it after k earlier steals (StealAt.prior)
+  // With a steal toll on the board, a central's k-th access reads it after k earlier steals (StealAt.prior)
   const tolls = !noSteal && freshStealTolls(state, tolled).length > 0;
   const centralAt = (k: number) => (k === 0 ? central : unseenSteal(state, serverId, P(K.denyCentral), purse, grip, { tolled, prior: k }));
   let value = 0;
@@ -2708,11 +2708,11 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   else if (serverId === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
-    // R-181: each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor
+    // Each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor
     const traps = unchosen === 0 ? 0 : centralTraps(state, 'hq', grip, purse).hq();
     const repeatFactor = plan().runnerDebts.hqRepeat ? 0.5 ** repeat : 1;
     if (tolls && unchosen > 0) {
-      // R-246 (red team F2): each access priced after the ones before it (StealAt.prior)
+      // Each access priced after the ones before it (StealAt.prior)
       value = 0;
       for (let k = 0; k < Math.min(accesses, unchosen); k++) value += hqAgendaWorth(state, odds, centralAt(k), grip, purse, { tolled, prior: k }) * repeatFactor - traps;
     } else {
@@ -2733,7 +2733,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     // A facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
     const unseen = state.corp.archives.faceDown.length - known.reduce((n, k) => n + k.n, 0);
-    // R-209: the agendas it surely steals here are one set (Archives is accessed whole, 7.3.2), priced by the
+    // The agendas it surely steals here are one set (Archives is accessed whole, 7.3.2), priced by the
     // set's owner (stealSet): each step on the purse and grip the steps before it left; where some order reaches 7
     // (10.3.1c) the unseen ones add nothing, else they add their odds
     const knownAgendas = known.filter(k => k.def.type_code === 'agenda');
@@ -2754,13 +2754,13 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   // On the walk's purse, one purse spent once over the root. A known steal's additional cost is paid
   // first, because the steal is forced unless the Runner declines that cost (rules 1.17.3d, 1.16.10a); the trashes are
   // priced after the loop on what the steals leave (purseTrashes). `at` and `board`: the purse left and its board.
-  // R-155: the purse is spent only by a steal the Runner takes (accessSteal: a declined one leaves it)
+  // The purse is spent only by a steal the Runner takes (accessSteal: a declined one leaves it)
   let at = purse;
   let board = state;
   const trashes: CardInstance[] = [];
   // A steal that wins (10.3.1c) is the game: its cost paid at no price where payable, no damage (accessSteal's
   // `wins`), and the breach's win chance is 1 where it is taken
-  // R-246: the root's steals read the tolls this breach has not used (red team F3)
+  // The root's steals read the tolls this breach has not used (red team F3)
   let rootTolled = tolled;
   const steal = (card: CardInstance, worth: number): { net: number } => {
     if (noSteal) return { net: 0 };
@@ -2819,7 +2819,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
-      // R-181: a rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
+      // A rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
       // what it does (trapCost; it is public). Its trash is offered only after its damage (7.3.4), so none after a flatline
       // (10.4.4)
       value -= trapCost(state, card.cardCode, placedOn(card), 'rezzed', grip, purse);
@@ -2892,13 +2892,13 @@ const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'instead'
  * (runner/walkView.ts); `failed`, a server priced after a failed run there this turn (priceServer);
  * `rerun`, a line that ran the server again after a stopper's end (the walk's rerun, traversal.ts `ended`; runner/runLine.ts);
  * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap: the swap reads the walk's worth);
- * R-264: `walkCoarse`, a Runner question over its memo budget answered with no rerun after a stop, `walkJack` by the
+ * `walkCoarse`, a Runner question over its memo budget answered with no rerun after a stop, `walkJack` by the
  * jack-out line after that (runner/runLine.ts WALK_BUDGET).
  */
 export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse' | 'walkJack') => fire(k);
 
 /**
- * R-188, R-153: the Runner's answer at an access,
+ * The Runner's answer at an access,
  * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
  * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
  * alternatives; rules 1.19.2, 7.1.5) or the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
@@ -2911,10 +2911,10 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   const run = state.activeRun;
   if (!prompt || !run) return undefined;
   const trash = prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length;
-  // R-246: a steal toll's own prompt (Thule Subsea: spend [click] and 2[credit], or take 1 core damage), ids pay and no
+  // A steal toll's own prompt (Thule Subsea: spend [click] and 2[credit], or take 1 core damage), ids pay and no
   const toll = prompt.kind === 'effect_choice' && prompt.source.step !== STEAL_COST_STEP ? runFactsOf(prompt.source.cardCode)?.stealToll : undefined;
   const tollAsk = !!toll?.unless && prompt.kind === 'effect_choice' && TOLL_OPTIONS.every(id => prompt.options.some(o => o.id === id));
-  // R-335: a rig card's "arrange instead of breaching" ask (CardAI.arrangeInstead), yes or no
+  // A rig card's "arrange instead of breaching" ask (CardAI.arrangeInstead), yes or no
   const arrangeAsk = prompt.kind === 'effect_choice' && !!arrangeInsteadOf(prompt.source.cardCode) && prompt.options.some(o => o.id === 'yes') && prompt.options.some(o => o.id === 'no');
   if (!trash && !tollAsk && !arrangeAsk && !(prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP)) return undefined;
   const purse = purseOf(state);
@@ -2954,11 +2954,11 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   return undefined;
 }
 
-/** R-246: a steal toll's prompt ids (the engine's Thule Subsea flow, parhelion/corp/identities.ts): pay its `unless`, or take its hit. tests/rd246StealToll.test.ts pins them. */
+/** A steal toll's prompt ids (the engine's Thule Subsea flow, parhelion/corp/identities.ts): pay its `unless`, or take its hit. tests/rd246StealToll.test.ts pins them. */
 export const TOLL_OPTIONS = ['pay', 'no'] as const;
 
 /**
- * R-246 (red team F1): pay an `unless` steal toll (Thule) or take it, at its prompt. The prompt comes before the rest of
+ * Pay an `unless` steal toll (Thule) or take it, at its prompt. The prompt comes before the rest of
  * this steal's hit resolves: the engine resolves the identity's ability first, then the installed cards', then the
  * agenda's own "when stolen" (rules 9.2.8d: the Corp's order; the engine's activeCards order), and has already counted
  * this steal for every first-each-turn condition. So both answers are priced on the whole pending hit: the stolen agenda's
@@ -2997,14 +2997,14 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
 /**
  * The server a run breaches, as the walk reads it (inRun.ts inRunOptions' breachAs): Eru's and
  * Beatriz's run on Archives or HQ breaches R&D instead (`breachInstead`; 'none', no breach, never reaches an access).
- * R-211: else the server the run will approach (the engine's runDestination: HQ while
+ * else the server the run will approach (the engine's runDestination: HQ while
  * Maintenance Access's redirect is still ahead; the attacked server once it is made, rules 6.9.4d-g). The in-run owner;
  * the planned one is the walk's (Traversal.arrive, EndBoard.dest), and they agree once the redirect is made.
  */
 export const breachedServer = (run: NonNullable<GameState['activeRun']>): string => (run.breachInstead && run.breachInstead !== 'none' ? run.breachInstead : runDestination(run));
 
 /**
- * R-181: what one more access in this server's zone is worth on this board: serverWorth with the access
+ * What one more access in this server's zone is worth on this board: serverWorth with the access
  * limit one higher, less at the limit (rules 7.3.5b: an additional access applies as the breach begins). In a breach the
  * limit is the breach's own (`zoneLeft`), so an R&D access is the next position down (7.4.7a) and HQ's is capped by the
  * cards not yet chosen; before it, the run's extra accesses. The one price the extra-access answers read (Mary, Rotary),
@@ -3041,7 +3041,7 @@ export interface RunOptions {
    */
   successCredits?: number;
   /**
-   * R-261a: credits the Runner gains when the run ends, successful or not (Raindrops Cut Stone: "When that run ends ... gain
+   * Credits the Runner gains when the run ends, successful or not (Raindrops Cut Stone: "When that run ends ... gain
    * 3"): walkWorth.ts cardGain, on every end of the card's run, after any breach (so not in the access's purse).
    */
   endCredits?: number;
@@ -3053,13 +3053,13 @@ export interface RunOptions {
   poolLocked?: boolean;
   /** Eru, Beatriz: a successful run breaches this server instead (with extraAccesses there). */
   breachAs?: string;
-  /** R-211: the run card's redirect at the approach (its entry's runFacts.redirect, runEventOptions; the walk's redirect node). */
+  /** The run card's redirect at the approach (its entry's runFacts.redirect, runEventOptions; the walk's redirect node). */
   redirect?: RedirectFacts;
   /** S-Dobrado: the first ice encountered is bypassed. */
   bypassFirst?: boolean;
   /** Alarm Clock's run under way (bypassesAhead, from the run's effects): the first ice encountered can be bypassed for 2 clicks. Never planned. */
   alarmClock?: boolean;
-  /** Shred (R-180): the first time the Corp would end the run, it goes on unless the Corp trashes X cards from HQ (X: the server's root); the walk's WalkBoard.firstEnd. */
+  /** Shred: the first time the Corp would end the run, it goes on unless the Corp trashes X cards from HQ (X: the server's root); the walk's WalkBoard.firstEnd. */
   firstEndUnless?: 'hqTrashRoot';
   /** Window of Opportunity: a rezzed ice is derezzed as the run begins. */
   derezOne?: boolean;
@@ -3127,7 +3127,7 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     const counter = mode.cost.counter;
     // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card at its rig worth (runnerEffect:
     // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken), with the counters it
-    // holds (countersWorth, as addRigCard sums; R-143)
+    // holds (countersWorth, as addRigCard sums)
     const fx = counter ? undefined : runnerEffect(state, card.cardCode, card);
     const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : fx === undefined ? BLOCK : fx + countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
     // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)
@@ -3163,7 +3163,7 @@ export interface BypassMode { id: string; code: string; mode: number; when?: Boa
  * Every mode of every rig bypass card, in order (rig order, programs then resources; a card's modes in its entry's
  * order), each with its fit over `ice`. It chooses nothing: the reader picks (runBypasses the first mode whose condition
  * and cost apply on its board and that fits an ice of the run; the walk, every mode that applies on the state it carries
- * and fits the ice, each its own option). Fit with mode on both sides (R-24; rules 1.17.1a, 6.5.8a, 9.3.6f).
+ * and fits the ice, each its own option). Fit with mode on both sides (rules 1.17.1a, 6.5.8a, 9.3.6f).
  */
 export function bypassModes(state: GameState, ice: CardInstance[]): BypassMode[] {
   return [...state.runner.rig.programs, ...state.runner.rig.resources].flatMap(card =>
@@ -3232,7 +3232,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // Nothing stolen or trashed for the rest of this run (the engine's RunFlag.cannotStealOrTrash: Trebuchet's trace): the
   // breach is worth nothing (row 19's noSteal, the walk's end board)
   if (runFlagOf(run, RunFlag.cannotStealOrTrash) > 0) return 0;
-  if (run.breachInstead === 'none') return 0; // R-204 (R-207's 'none' case): no breach follows, so no server worth
+  if (run.breachInstead === 'none') return 0; // R-207's 'none' case: no breach follows, so no server worth
   const server = state.corp.servers[run.server];
   if (!server) return 0;
   const pos = run.icePosition;
@@ -3273,7 +3273,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
     damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
-  // R-211: the server the run breaches (breachedServer), not the attacked one
+  // The server the run breaches (breachedServer), not the attacked one
   return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
 }
 
