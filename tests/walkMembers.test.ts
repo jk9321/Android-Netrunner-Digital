@@ -9,7 +9,7 @@
  * max, the Corp's min) for the members whose value is a fold or a chance.
  */
 import { describe, expect, it } from 'vitest';
-import type { SubFacts } from '../src/ai/runs';
+import type { SubFacts } from '../src/ai/subroutineCosts';
 import { Traversal } from '../src/ai/walk/traversal';
 import type { BoardMark, Reading, RunBegin, SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkPlan, WalkState } from '../src/ai/walk/traversal';
 import type { TollFacts } from '../src/ai/cards/types';

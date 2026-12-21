@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CardInstance, GameState, SideCode, actingSide, cardDef, createInitialGameState, createRng, executeAction, getCardScript, getLegalActions } from '../src/core';
 import { breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes } from '../src/core/engine/ice';
 import { activeCards } from '../src/core/engine/triggers';
-import { BLOCK, creditCost, knownSubroutineCost, tagCost, trashedCardCost } from '../src/ai/runs';
+import { BLOCK, creditCost, knownSubroutineCost, tagCost, trashedCardCost } from '../src/ai/subroutineCosts';
 import { coreStep, damageWorth } from '../src/ai/effectValues';
 import { clickRate } from '../src/ai/valueModel';
 import { withPricing } from '../src/ai/pricing';

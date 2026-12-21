@@ -3,7 +3,8 @@ import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
-import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
+import { bestOfRdWorth, type RunOptions } from '../runs';
+import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
 
 /**

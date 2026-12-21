@@ -15,7 +15,8 @@ import { corpCardValue, keepValue } from '../../../src/ai/evaluate';
 import { heldWorth, inDecision } from '../../../src/ai/handValues';
 import { cardRate } from '../../../src/ai/valueModel';
 import { turnsLeft } from '../../../src/ai/cardProfiles';
-import { accessTrash, creditCost } from '../../../src/ai/runs';
+import { accessTrash } from '../../../src/ai/runs';
+import { creditCost } from '../../../src/ai/subroutineCosts';
 import { runnerPorts } from '../../../src/ai/runnerPorts';
 
 const decks = [...ALL_DECKS, ...NRDB_TEST_DECKS];

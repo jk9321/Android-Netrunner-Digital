@@ -281,7 +281,7 @@ export interface RunFacts {
   lowerPerCounter?: { kind: 'virus'; strength: number };
   /**
    * Ice: each card of a type the Corp chooses as the encounter begins, trashed by net damage from this ice's subroutines,
-   * does 1 more net damage (Saisentan). Read by runs.ts plannedSubroutines as each "Do N net damage" doing up to N more
+   * does 1 more net damage (Saisentan). Read by subroutineCosts.ts plannedSubroutines as each "Do N net damage" doing up to N more
    * while the grip holds cards of its largest type (the worst case, 10.4.4).
    */
   damageByGripType?: true;
@@ -371,12 +371,12 @@ export interface CardAI {
   archived?: (state: GameState) => number;
   /** Rezzed ice that gains subroutines when the Runner encounters it, by the state now (Starlit Knight): the ones it
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
-   * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
+   * planning reads them through subroutineCosts.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
   /**
    * Ice whose printed subroutines say more at a count of hosted advancement counters (Colossus: "If there are 3 or more
    * hosted advancement counters, instead ..."): at `atLeast` or more, the printed subroutines in order read as `labels`,
-   * the card's text at that count. Read in one place, runs.ts plannedSubroutines, so the walk and the subroutine prices see
+   * the card's text at that count. Read in one place, subroutineCosts.ts plannedSubroutines, so the walk and the subroutine prices see
    * the ice at its counters (counters are open information, rules 10.2.3a).
    */
   subroutinesAtCounters?: { atLeast: number; labels: string[] };

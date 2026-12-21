@@ -22,7 +22,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { BypassCard, SearchIce, Walk, WalkBoard, WalkState, runStands, serverHold } from '../src/ai/corp/hold';
-import { subroutineFacts } from '../src/ai/runs';
+import { subroutineFacts } from '../src/ai/subroutineCosts';
 import { CARDS } from '../src/ai/cards';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';

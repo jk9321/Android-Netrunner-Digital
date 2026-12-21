@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { answerPrompt, psiBid } from '../src/ai/prompts';
-import { bestBreakPlan, knownSubroutineCost } from '../src/ai/runs';
+import { bestBreakPlan } from '../src/ai/runs';
+import { knownSubroutineCost } from '../src/ai/subroutineCosts';
 import { giveCard, installIceForTest, installProgramForTest, newGame, scoreForTest, startRunnerTurn } from './helpers';
 import { createCardInstance, findCardAnywhere, GameState } from '../src/core';
 

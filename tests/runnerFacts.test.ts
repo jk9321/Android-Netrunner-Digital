@@ -275,7 +275,7 @@ describe("the golden boards (leg 1c)", () => {
   // passes Capacitor on both Lobisomem barrier twins (rez -> the earlier layers' pass). The no-counter board is built
   // without the engine's install (installedTurn unset), which reads as a Lobisomem about to place its install counter
   // R-389 (Lamplighter's "tag unless they pay 3" on paysOr): Laser Pointer's observer-ice board, iceCost 3.9871, the Corp's rez a pass
-  // R-390 S12 (runs.ts corpGainPrice: the Corp's gains at creditsLessCost outside the hold count): Laser Pointer's no-ice
+  // R-390 S12 (subroutineCosts.ts corpGainPrice: the Corp's gains at creditsLessCost outside the hold count): Laser Pointer's no-ice
   // board's iceCost moves (to 4.98), and Botulus's install score on its two grip boards (19.08 -> 16.25 with the draw rows read once per decision,
   // the order unchanged)
   // R-396 (an agenda's damage as it is scored counts on the damage clock only when the Corp can score it): Audrey v2's
@@ -283,7 +283,7 @@ describe("the golden boards (leg 1c)", () => {
   // R-388 (Orbital Superiority no longer a tag punisher, its damage is the damage clock's): a tag is cheaper where the Corp
   // holds Orbital: Laser Pointer's observer ice 3.9871 -> 3.1609, Funhouse untagged 5.3388 and tagged 0.2; on Botulus'
   // 0-target board the install falls below GAIN_CREDIT (-0.6465 -> -0.926), the top pick (run R&D) unchanged
-  // R-390 S7(b) (runs.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses; the tag's price reads
+  // R-390 S7(b) (subroutineCosts.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses; the tag's price reads
   // the trash price): Funhouse untagged and the tagged board's twin 5.3388 -> 6.1015
   // The old Corp's deletion: corpRez is asked of the Corp createAgent gives (SimpleCorpAI chooseRez): it moves on 29 boards
   // (42 entries over readers and twins, rez and pass both ways); no other reader moves

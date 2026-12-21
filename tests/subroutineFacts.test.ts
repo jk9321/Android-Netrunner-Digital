@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, getCardScript } from '../src/core';
-import { BLOCK, bestBreakPlan, breakPlans, planCost, plannedSubroutines, subroutineBlocks, subroutineCost, subroutineFacts } from '../src/ai/runs';
+import { bestBreakPlan, breakPlans, planCost } from '../src/ai/runs';
+import { BLOCK, plannedSubroutines, subroutineBlocks, subroutineCost, subroutineFacts } from '../src/ai/subroutineCosts';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { BOARDS, board, breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';

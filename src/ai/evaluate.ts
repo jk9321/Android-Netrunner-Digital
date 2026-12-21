@@ -13,7 +13,8 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
+import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside } from './runs';
+import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -157,7 +158,7 @@ export function coverageWorth(state: GameState, programs: CardInstance[]): numbe
 /**
  * The coverage the rig loses with `card` (coverageWorth with and without it, `coverage` = with): 0 for hardware, a
  * resource and a program whose ice types another breaker still covers. Read by rigCardLost and the subroutines'
- * trashed-card price (runs.ts trashedCardCost).
+ * trashed-card price (subroutineCosts.ts trashedCardCost).
  */
 export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
   const programs = state.runner.rig.programs;

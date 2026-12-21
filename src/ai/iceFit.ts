@@ -11,7 +11,8 @@
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
-import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from './runs';
+import { iceCreditNeed, rezzableAside } from './runs';
+import { BLOCK, asRezzed } from './subroutineCosts';
 import { withIceInstalled } from './board';
 import { noteSwallowed } from './stepCounts';
 import { serverHold } from './corp/hold';

@@ -30,15 +30,15 @@
  * servers' new odds, so the damage and trash prices that read the rig's worths move): 37 of 58 rows move; re-recorded on the
  * branch (the fault rows kept as they were). F191 (iceValues.ts laterTurns: a Corp-turn board is read on the Runner's next
  * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
- * R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+ * R-390 S12 (subroutineCosts.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
  * hold count): 7 rows move (30073, 34060, 34111, 34116, 35052, 36030, 36059); re-recorded the same way.
  * R-401 (runs.ts breakClicksLeft: one click-break test for icePrice and iceCreditNeed): 2 rows move (30039 Brân 1.0, 36028
  * Ansel 2.0): on the table's Corp-turn boards iceCreditNeed gives the bioroid its click break on the Runner's next turn, as
  * icePrice did, where it read the Runner's clicks now; re-recorded the same way.
- * R-401 commit 3 (runs.ts payOrTank: the Corp's steal gate, effectValues.ts passOdds and seenWayIn, lets an ice through
+ * R-401 commit 3 (subroutineCosts.ts payOrTank: the Corp's steal gate, effectValues.ts passOdds and seenWayIn, lets an ice through
  * when the money is short, as runRestWorth does): the Runner's run cards read the servers' new odds, so 5 rows move
  * (30047, 30073, 34043, 35054, 35076); re-recorded the same way.
- * R-390 S7(b) (runs.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it):
+ * R-390 S7(b) (subroutineCosts.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it):
  * 6 rows move (30038, 34100, 34101, 36028, 36051, 36058); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
@@ -62,7 +62,7 @@ const FAULT_CODES: Record<string, string> = {
   '34118': 'R-388: Seraph, its tag no longer prices Orbital as a punisher',
   '35063': 'R-388: Doomscroll, its tag no longer prices Orbital as a punisher',
   '36042': 'R-388: Vicsek, its tag no longer prices Orbital as a punisher',
-  // R-388 with R-390's draw rows (runs.ts corpDrawRate reads the Corp's deck average card, cardRate): Orbital Superiority's
+  // R-388 with R-390's draw rows (subroutineCosts.ts corpDrawRate reads the Corp's deck average card, cardRate): Orbital Superiority's
   // held worth in that average loses its punisher part, so every "draw 1 card" subroutine moves
   '34111': 'R-388: Tributary, its draw reads the deck average without Orbital as a punisher',
   '35052': 'R-388: Empiricist, its draw reads the deck average without Orbital as a punisher',

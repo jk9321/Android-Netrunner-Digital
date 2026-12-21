@@ -4,7 +4,8 @@ import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
-import { rootCardAccess, tagCost, type RunOptions } from '../runs';
+import { rootCardAccess, type RunOptions } from '../runs';
+import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
 

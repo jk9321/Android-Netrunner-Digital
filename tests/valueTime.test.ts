@@ -8,7 +8,7 @@ import { assetRisk } from '../src/ai/cardProfiles';
 
 import { askedFreeze, cardRate, pointGain } from '../src/ai/valueModel';
 import { getCardDefinition } from '../src/data/cards';
-import { tagCost } from '../src/ai/runs';
+import { tagCost } from '../src/ai/subroutineCosts';
 import { createCardInstance, GameState } from '../src/core';
 import { newGame, startRunnerTurn } from './helpers';
 import { P } from '../src/ai/pricing';

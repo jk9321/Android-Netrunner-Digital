@@ -7,7 +7,8 @@ import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
+import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
+import { runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../subroutineCosts';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -43,7 +44,7 @@ const BOTULUS_TURN_START = 1;
 
 /**
  * One of `n` Botulus counters on its host, on average. The counters break the
- * host's dearest subroutines to let resolve first (runs.ts subroutinesDearestFirst, the order plainIcePrice breaks them
+ * host's dearest subroutines to let resolve first (subroutineCosts.ts subroutinesDearestFirst, the order plainIcePrice breaks them
  * in), one each, then those of a later encounter in the same order; each is worth the lesser of letting it resolve and
  * breaking it otherwise (3 if nothing breaks it). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
  * rule 5.7.1d), which the entry's own per-turn worth already counts, so on the Corp's turn the counters held now break the

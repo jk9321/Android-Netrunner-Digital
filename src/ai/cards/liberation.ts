@@ -6,7 +6,7 @@ import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, 
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../runs';
-import { tagCost } from '../runs';
+import { tagCost } from '../subroutineCosts';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
 import { P } from '../pricing';

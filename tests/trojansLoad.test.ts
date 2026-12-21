@@ -13,7 +13,7 @@ import { newGame, startRunnerTurn } from './helpers';
  * ai-trojans-load (audit Step 3 known gap): runnerAI's trojan list was built at load from runs.ts's BOTULUS and
  * TRANQUILIZER. Under the batch entry's order those were not set yet, so the list was [undefined, undefined] and a
  * Botulus install never got its host term (trojanHostValue on rezzed ice, -3 on unrezzed ice), while the browser
- * worker, which loads runs.ts first, did. Botulus is installed hosted on a piece of ice (its card text; hosting, rule
+ * worker, which loads subroutineCosts.ts first, did. Botulus is installed hosted on a piece of ice (its card text; hosting, rule
  * 1.13); this pins that the Runner prefers rezzed ice to host it, whatever the import order.
  */
 describe('Botulus host term under the batch import order', () => {

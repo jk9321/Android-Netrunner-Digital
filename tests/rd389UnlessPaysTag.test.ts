@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { creditCost, subroutineCost, subroutineRowsFor, tagCost } from '../src/ai/runs';
+import { creditCost, subroutineCost, subroutineRowsFor, tagCost } from '../src/ai/subroutineCosts';
 import { inDecision } from './helpers/pricing';
 import { newGame } from './helpers';
 

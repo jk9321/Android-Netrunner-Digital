@@ -86,7 +86,7 @@ const { K } = await import('../src/ai/params');
 const { creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
 const { cardSynergy } = await import('../src/ai/synergyTags');
-const { trashedCardCost } = await import('../src/ai/runs');
+const { trashedCardCost } = await import('../src/ai/subroutineCosts');
 
 /**
  * tagLoss as on beta fddc803 (arm 0 in, before BP): each resource priced by the whole rig less the rig without it. Its
@@ -190,7 +190,7 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // Rising Tide read it)
   // R-397 (the clock pays drawn hits off from the credits the certain ones leave, payOff): 17 of 2,424 boards move
   // (median 1.8%); report-33 board 40 85.7 -> 81.0
-  // R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+  // R-390 S12 (subroutineCosts.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
   // hold count; tagLoss itself keeps the flats): 25 of 2,204 boards move (at most 8.1%), the rig's run cards reading gain and
   // draw ice at the owners
   // stealOdds' run gate on the Runner's view (passOdds `view`; the rig's agenda worths read it): 9 of 2,204 boards move
@@ -198,9 +198,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // The memory a card gives read once (effectValues.ts runnerEffect: modifiers.memory × muWorth): 298 of 2,424 boards move
   // (7 reports, all up, at most 33%): Aniccam (report-92, -94, -105, -118) and Marrow (report-112) gain the memory their
   // entries left out, LilyPAD (report-47, -101) its full 2 MU (0.6 dropped)
-  // A tank the encounter's own tag ends (runs.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
+  // A tank the encounter's own tag ends (subroutineCosts.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
   // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
-  // A trashed breaker priced at least at the coverage the rig loses (runs.ts trashedCardCost; the rig's run cards
+  // A trashed breaker priced at least at the coverage the rig loses (subroutineCosts.ts trashedCardCost; the rig's run cards
   // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);

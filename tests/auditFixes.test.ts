@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { createCardInstance } from '../src/core';
-import { serverValue, tagCost } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { tagCost } from '../src/ai/subroutineCosts';
 import { corpEffect, rezzedWorth } from '../src/ai/effectValues';
 import { answerPrompt } from '../src/ai/prompts';
 import { guessHidden } from '../src/ai/runnerReply';

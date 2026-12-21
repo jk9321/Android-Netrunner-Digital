@@ -11,14 +11,14 @@
  * price.
  */
 import type { CardInstance } from '../../core';
-import type { SubEffect, SubFacts } from '../runs';
+import type { SubEffect, SubFacts } from '../subroutineCosts';
 import { corpDraws, hqEndsRun } from './hq';
 import type { HoldFacts, TollFacts } from '../cards/types';
 
 /**
  * The credits the Runner spends to beat a trace of base strength `base` (10.8.6): the Corp spends first, so at worst all
  * it holds (the walk's ruling 6, the Corp's choice worse for the Runner), and the trace fails once the link strength is at
- * least the trace strength (10.8.6e). The one count of it: the subroutine price (runs.ts traceNeed, SUB_ROWS trace) and
+ * least the trace strength (10.8.6e). The one count of it: the subroutine price (subroutineCosts.ts traceNeed, SUB_ROWS trace) and
  * the walk (subroutine below) read it, each on its own state.
  */
 export const traceMatch = (base: number, corpCredits: number, link: number): number => Math.max(0, base + corpCredits - link);

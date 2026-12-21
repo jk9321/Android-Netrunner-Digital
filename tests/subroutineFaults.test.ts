@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
-import { BLOCK, botulusBreaks, icePrice, runBypasses, subroutineCost, tankDamage } from '../src/ai/runs';
+import { icePrice, runBypasses } from '../src/ai/runs';
+import { BLOCK, botulusBreaks, subroutineCost, tankDamage } from '../src/ai/subroutineCosts';
 import { iceStrength } from '../src/core/engine/ice';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';

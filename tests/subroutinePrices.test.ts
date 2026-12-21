@@ -1,6 +1,6 @@
 /**
  * R-C1 S (brief runner-rework/briefs/rc1-s-subroutine-text.md rev 1): the Runner's subroutine price reads the facts.
- *  - Item 1: the price is a table keyed by the facts (src/ai/runs.ts SUB_ROWS). Every label of the step 0 set
+ *  - Item 1: the price is a table keyed by the facts (src/ai/subroutineCosts.ts SUB_ROWS). Every label of the step 0 set
  *    (scripts/runner-rework/s/labels.ts: printed, granted and anyIce subroutines, the nested-cost substrings and '')
  *    fits exactly one row, the row that names it; a new card's label fails here instead of landing on a row written for
  *    another.
@@ -14,16 +14,16 @@
  *    re-written the same way.
  *    F191 (iceValues.ts laterTurns: a Corp-turn board read on the Runner's next turn, damage drawn back and tags cleared
  *    as on its own turn) moved the same 19 again; re-written the same way.
- *    R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+ *    R-390 S12 (subroutineCosts.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
  *    hold count) moved the 15 gain and draw labels; re-written the same way.
  *    R-390 S7a (runs.ts trashType: the card lost over the cards the effect can hit, trashHits) moved Hammer's two labels
  *    ("resource or piece of hardware", "program that is not a decoder, fracter, or killer"); re-written the same way.
- *    R-390 S7(b) (runs.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with
+ *    R-390 S7(b) (subroutineCosts.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with
  *    it, evaluate.ts coverageLost) moved the 14 trash and tag labels (the tag clock's punisher reads it); re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/runs';
+import { subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/subroutineCosts';
 import { labelSet } from '../scripts/runner-rework/s/labels';
 import { FACTS_FILE, GRID_FILE, gridHashes } from '../scripts/runner-rework/s/fixtures';
 

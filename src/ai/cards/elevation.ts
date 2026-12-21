@@ -9,7 +9,7 @@ import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
 import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
-import { tagCost } from '../runs';
+import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
 import { P, runnerFrame } from '../pricing';
 import { K } from '../params';

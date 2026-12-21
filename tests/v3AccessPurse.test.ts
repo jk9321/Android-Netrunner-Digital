@@ -10,7 +10,8 @@ import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameState, createCardInstance, getCardDefinition } from '../src/core';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
-import { accessTag, creditCost, serverValue, tagCost, type BreachPurse } from '../src/ai/runs';
+import { accessTag, serverValue, type BreachPurse } from '../src/ai/runs';
+import { creditCost, tagCost } from '../src/ai/subroutineCosts';
 import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
 import { runLine } from '../src/ai/runner/runLine';

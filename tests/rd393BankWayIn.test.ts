@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { executeAction } from '../src/core';
 import type { GameState } from '../src/core';
 import { inDecision } from '../src/ai/handValues';
-import { creditsAhead, runRestWorth, BLOCK } from '../src/ai/runs';
+import { creditsAhead, runRestWorth } from '../src/ai/runs';
+import { BLOCK } from '../src/ai/subroutineCosts';
 import { installCorpForTest, installForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 const PALISADE = '30072';

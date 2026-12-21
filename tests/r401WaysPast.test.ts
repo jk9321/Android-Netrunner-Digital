@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
 import '../src/ai';
-import { bioroidClicks, iceCreditNeed, icePrice, payOrTank, tankPrice } from '../src/ai/runs';
+import { bioroidClicks, iceCreditNeed, icePrice } from '../src/ai/runs';
+import { payOrTank, tankPrice } from '../src/ai/subroutineCosts';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 /**

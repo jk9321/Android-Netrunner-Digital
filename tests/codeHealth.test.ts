@@ -7,7 +7,7 @@ import { ALL_CARDS, getCardScript } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { hiddenFromRunner, openInstalled } from '../src/core/engine/helpers';
 import { iceScript, iceSubtypes } from '../src/core/engine/ice';
-import { subroutineFacts } from '../src/ai/runs';
+import { subroutineFacts } from '../src/ai/subroutineCosts';
 import { lends } from '../src/ai/corp/hold';
 import { newGame } from './helpers';
 import { readersOf } from './helpers/callSites';
@@ -138,7 +138,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
 const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
 
 /**
- * Every comparison with a card in runs.ts, runnerAI.ts and every file under runner/, that is a
+ * Every comparison with a card in runs.ts and its peels, runnerAI.ts and every file under runner/, that is a
  * `cardCode ===`/`!==`, a use of a card-code constant (defined there or imported from runs.ts), a card code literal, or a
  * `.title` compared, keyed by its line's text, with the reason it stays. May only shrink: a card fact goes to
  * its entry (src/ai/cards, RunFacts), not into a new comparison.
@@ -147,7 +147,7 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
 const CARD_COMPARISONS: Record<string, string> = {
   'runs.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
     'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
-  'runs.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
+  'subroutineCosts.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   'runner/walkTranslate.ts: return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));':
     "runSource (R-D 3b B1): a prompt's card is the run's own event, a card identity read from the run, not a card's fact",
@@ -229,11 +229,12 @@ describe('AI code health (audit guards)', () => {
     expect(Object.keys(CODES_IN_VALUE_FILES).filter(key => !found.includes(key))).toEqual([]);
   });
 
-  it('compares with a card in runs.ts, runnerAI.ts and runner/ only where the list says why (R-A A-move; R-B B2)', () => {
+  it('compares with a card in runs.ts and its peels, runnerAI.ts and runner/ only where the list says why (R-A A-move; R-B B2)', () => {
     // runner/ stays inside this guard
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
-    const files = ['runs.ts', 'runnerAI.ts', ...runner];
+    // runs.ts's peels stay inside this guard
+    const files = ['runs.ts', 'subroutineCosts.ts', 'runnerAI.ts', ...runner];
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
@@ -322,7 +323,7 @@ describe('AI code health (audit guards)', () => {
     const LEFT: Record<string, [number, string]> = {
       'valueModel.ts': [2, "fingerprint's frameChecks key (with pointsToWin beside it)"],
       'winNow.ts': [4, "the win target (pointsToWin - score), the search key's score (with pointsToWin), the win test score >= pointsToWin, and the kill side's modelled score (canStillKill: the points it scores this turn added for the threat gates)"],
-      'runs.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
+      'subroutineCosts.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
@@ -527,7 +528,9 @@ describe('AI code health (audit guards)', () => {
     'turnPlanner.ts': ['runnerReply.ts'],
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
-  const PEELED_FROM: Record<string, string> = {};
+  const PEELED_FROM: Record<string, string> = {
+    'subroutineCosts.ts': 'runs.ts',
+  };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
     const as = (f: string) => PEELED_FROM[f] ?? f;
@@ -599,7 +602,7 @@ describe('AI code health (audit guards)', () => {
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
-      borrowedSubroutines: { 'runs.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
+      borrowedSubroutines: { 'subroutineCosts.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
     for (const [name, allowed] of Object.entries(KEPT)) expect(readersOf(name), name).toEqual(Object.keys(allowed).sort());
     // Deleted (tracker L-47): no reader left (a comment may name one as history; readersOf reads code only)
@@ -731,6 +734,7 @@ describe('AI code health (audit guards)', () => {
       'runner/runLine.ts': "the Runner's reading and its question (R-C1 W1 commit 2), read in play through runner/read.ts and runner/inRun.ts (W2)",
       'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
       'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
+      'subroutineCosts.ts': "the subroutine rows' facts the walk owns (walk/traversal.ts traceMatch, walk/hq.ts corpDraws and hqEndsRun): runs.ts's reads, moved with its peel",
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
       'workMeter.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value; the caches that serve a stored answer charge them again (chargeWork)",
@@ -767,8 +771,8 @@ describe('AI code health (audit guards)', () => {
   });
 
   // R-138: a subroutine's meaning is read from its facts, never its text. A regex applied to a
-  // subroutine label, or one holding a subroutine sentence, lives only in runs.ts's facts table (ICE_TYPE to subroutineFacts)
-  it("reads subroutine text with a regex in src/ai only in runs.ts's subroutineFacts table (R-C1 W2, R-138)", () => {
+  // subroutine label, or one holding a subroutine sentence, lives only in subroutineCosts.ts's facts table (ICE_TYPE to subroutineFacts)
+  it("reads subroutine text with a regex in src/ai only in subroutineCosts.ts's subroutineFacts table (R-C1 W2, R-138)", () => {
     const code = (t: string) => t.split('\n').map(l => l.replace(/^\s*(\/\*|\*|\/\/).*$/, '').replace(/\s\/\/\s.*$/, ''));
     // A regex literal (after an operator, a bracket or `return`), its body, and what a `.test`/`.exec` on it reads
     const literal = /(?:^|[=(,!:?&|]|return)\s*\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+)\/[dgimsuy]*(\.(?:test|exec)\(([^)]*)\))?/g;
@@ -779,7 +783,7 @@ describe('AI code health (audit guards)', () => {
       .map(f => f.replace(/\\/g, '/'))
       .flatMap(f => {
         let ls = code(aiText(f));
-        if (f === 'runs.ts') {
+        if (f === 'subroutineCosts.ts') {
           const from = ls.findIndex(l => l.startsWith('const ICE_TYPE'));
           const to = ls.findIndex(l => l.startsWith('export function creditCost'));
           ls = ls.map((l, i) => (i >= from && i < to ? '' : l));
@@ -788,7 +792,7 @@ describe('AI code health (audit guards)', () => {
       });
     expect(found).toEqual([]);
     // The table is still there for the test to cut around
-    expect(aiText('runs.ts')).toMatch(/^const ICE_TYPE[\s\S]*^export function subroutineFacts[\s\S]*^export function creditCost/m);
+    expect(aiText('subroutineCosts.ts')).toMatch(/^const ICE_TYPE[\s\S]*^export function subroutineFacts[\s\S]*^export function creditCost/m);
   });
 
   it('imports corp/ from outside it only in these files', () => {
