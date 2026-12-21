@@ -9,6 +9,8 @@
 // round 0 in every role (a structure guard: facts moved change no reader). FIRST import: the boards are read as
 // facts-golden-lib loads.
 import "./helpers/roundZeroFile";
+// plan.tagUseWorth off: the golden boards were recorded under the flat tag read (Jeff 12-20, Behold!)
+import "./helpers/flatTagFile";
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { L11, golden, stops } from "../scripts/runner-rework/facts-golden-lib";

@@ -11,6 +11,7 @@ import { plannedSubroutines, subroutineDamage, subroutineFacts, trashedCardCost,
 import { cardRate, creditsLessCost, logValue, memo, pointGain, progress, sideCards } from './valueModel';
 import { withPricing } from './pricing';
 import { centralShare, onePool } from './hiddenPool';
+import { corpDrawPool } from './oracle';
 import { CARDS } from './cards';
 import type { TagUseEffect } from './cards/types';
 
@@ -160,4 +161,31 @@ function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer:
   if (e.corpAgenda) worth += agendaWorth(state, e.corpAgenda.counters, e.corpAgenda.cost, e.corpAgenda.points);
   if (e.advance) worth += countersPlacedWorth(state, e.advance, viewer);
   return worth;
+}
+
+/**
+ * plan.tagUseWorth (Jeff 12-20, Behold!): what the Corp's tag punishers (`punishes`, tagPunisher's view) take from a
+ * tagged Runner on the Corp's next turn, as `viewer` sees it, read by tagLoss in place of one trashed rig card each. Each
+ * is priced by its own tag use at the Runner's tags (tagUseWorth, at least the tags it needs). The Corp's view: the best
+ * one in HQ, else the chance its next draw (the mandatory draw, rule 5.6.1) is one, by R&D's contents (corpDrawPool,
+ * never the order, rule 10.2.2a), times that card's worth. The Runner's view: the chance HQ holds one (its one hidden
+ * pool, as the flat read) times the pool's average punisher worth.
+ */
+export function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardInstance) => boolean): number {
+  const tags = state.runner.tags;
+  const worthOf = (code: string) => Math.max(0, tagUseWorth(state, code, Math.max(1, CARDS[code]?.tagUse?.needs ?? 1, tags), viewer));
+  const asCard = (code: string) => ({ instanceId: '', cardCode: code }) as CardInstance;
+  if (viewer === 'corp') {
+    const inHq = state.corp.hq.filter(punishes);
+    if (inHq.length) return Math.max(...inHq.map(c => worthOf(c.cardCode)));
+    const deck = corpDrawPool(state);
+    return deck.length ? deck.filter(punishes).reduce((n, c) => n + worthOf(c.cardCode), 0) / deck.length : 0;
+  }
+  const pool = onePool(state, 'runner');
+  const codes = [...new Set(pool.codes)].filter(code => punishes(asCard(code)));
+  if (!codes.length) return 0;
+  const share = centralShare(pool, code => punishes(asCard(code)));
+  const held = 1 - (1 - share) ** state.corp.hq.length;
+  const hits = pool.codes.filter(code => codes.includes(code));
+  return (held * hits.reduce((n, code) => n + worthOf(code), 0)) / hits.length;
 }

@@ -300,6 +300,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     placesOn: 'any',
     // Moon Pool: 1 for each agenda of up to 2 revealed
     placesCounters: () => 2,
+    agendaCounters: { trash: 2, steps: { trash: 'hq', reveal: 'reveal', place: 'place' } },
     synergy: { gives: { advance: 0.5, discard: 1 } },
     value: { keep: 1 },
     // Its other effects at the card rate's stand-in; the counters it places at their best place (keptCountersWorth)

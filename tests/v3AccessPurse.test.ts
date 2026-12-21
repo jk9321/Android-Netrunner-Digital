@@ -5,7 +5,7 @@
  * 930c961. The no-purse path (accessCredits, the fenced runScore and runRestWorth, tracker R-140) is not pinned here: it
  * stays as it is until U1c.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameState, createCardInstance, getCardDefinition } from '../src/core';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
@@ -15,6 +15,16 @@ import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { HeuristicRunnerAI } from '../src/ai';
+import { tuning } from '../src/ai/synergy';
+
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
 
 const PLAZA = '35062'; // Public Access Plaza: trash 2; trashed by the Runner at threat 2 or more: a tag (its runFacts)
 const REGOLITH = '30071'; // Regolith Mining License: trash 3
