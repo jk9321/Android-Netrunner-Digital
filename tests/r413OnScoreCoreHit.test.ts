@@ -15,9 +15,10 @@ import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
  * Issue #120 move 233 (Jeff's Corp, Poétrï v the Runner AI's Dewi and the Drones): 5 core damage, maximum hand size 0,
  * Djupstad Grid rezzed in remote-1 ("Whenever you score an agenda from the root of this server, do 1 core damage"), the
  * Corp able to score. The Corp's next score takes the hand size to -1, a flatline at the Runner's discard step (rule
- * 1.7.2b). An installed card whose damage comes as the Corp scores (synergy 'onScore') is a certain hit on a Corp turn
- * that can score (effectValues.ts certainUsesOf), gated by its trigger and not by the hand's odds; a certain core hit that
- * takes the hand size below 0 is a sure flatline (coreLosesGame, coreStep's test).
+ * 1.7.2b). An installed card whose core damage comes as the Corp scores (synergy 'onScore', CardAI corpTurnCore) and
+ * takes the hand size below 0 is a certain hit on a Corp turn that can score (effectValues.ts certainUsesOf), a sure
+ * flatline (coreLosesGame, coreStep's test). Short of the game it stays on the hand's odds, as before ("can score" is
+ * not "will score": R-D 12-21, option C).
  */
 const boardAt = (move: number): GameState => {
   const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-120.json', import.meta.url), 'utf8'));
@@ -53,17 +54,16 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
     });
   }, 60_000);
 
-  it('a core hit that leaves the hand size at 0 or more is not the game: only its card comes off the grip', () => {
+  it('a core hit that leaves the hand size at 0 or more is not the game: not a certain hit (the hand\'s odds, as before)', () => {
     read(() => {
       const b = runnerBoard(233, s => {
         s.runner.coreDamage = 3;
       });
       expect(b.runner.handSizeLimit).toBe(2);
-      expect(certainHit(b, b.runner.credits).core).toBe(1);
       expect(coreLosesGame(b, 1)).toBe(false);
-      // The grip of 2 outlasts the 1 card; the hand's odds of a damage card are 0 on this board
-      expect(flatlineOdds(b, 2, true)).toBe(0);
-      expect(flatlineOdds(b, 0, true)).toBe(1);
+      expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
+      // The hand's odds of a damage card are 0 on this board
+      expect(flatlineOdds(b, 0, true)).toBe(0);
     });
   }, 60_000);
 
@@ -92,7 +92,7 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
     });
   }, 60_000);
 
-  it('the class, not one card: a rezzed Phật Gioan Baotixita with 1 power counter is a certain 2 net damage (no core)', () => {
+  it('an on-score hit that is not core damage stays on the hand\'s odds: a rezzed Phật Gioan Baotixita is not certain', () => {
     read(() => {
       const s = newGame(3);
       const id = installCorpForTest(s, '35051', 'remote9', true);
@@ -106,8 +106,7 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       s.runner.credits = 0;
       s.corp.credits = 20;
       expect(anyAgendaScorable(s)).toBe(true);
-      expect(certainHit(s, 0)).toEqual({ hit: 2, left: 0, core: 0 });
-      expect(flatlineOdds(s, 1, true)).toBe(1);
+      expect(certainHit(s, 0)).toEqual({ hit: 0, left: 0, core: 0 });
     });
   });
 });

@@ -1035,15 +1035,17 @@ function certainUsesOf(state: GameState, tags?: number): CertainUse[] {
       for (const u of uses(read, c)) if (u.damage > 0) (u.clicks === 0 ? free : clicked).push({ damage: u.damage, clicks: u.clicks, credits: rez });
     }
   }
-  // An installed card whose own-turn damage comes as the Corp scores an agenda (synergy 'onScore': Djupstad Grid, Phật
-  // Gioan Baotixita), on a Corp turn that can score one (anyAgendaScorable, threatDamage's gate): a hit with no click of
-  // its own, gated by its trigger and not by the hand's odds (the card is on the board, not in HQ)
+  // An installed card whose own-turn core damage comes as the Corp scores an agenda (synergy 'onScore', corpTurnCore:
+  // Djupstad Grid) and takes the hand size below 0 (coreLosesGame), on a Corp turn that can score one (anyAgendaScorable,
+  // threatDamage's gate): the Corp's next score is the game, a hit with no click of its own. Short of that, an on-score
+  // hit stays on the hand's odds (threatDamage): "can score" is not "will score", too loose a gate for a certain hit
   if (anyAgendaScorable(state)) {
     for (const sv of Object.values(state.corp.servers)) {
       for (const c of sv.root) {
         if (!openInstalled(c) || !onScoreCard(c.cardCode) || CARDS[c.cardCode]?.boardDamage) continue;
         const damage = ownTurnDamage(read, c.cardCode);
-        if (damage > 0) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core: coreOf(c.cardCode, damage) });
+        const core = coreOf(c.cardCode, damage) ?? 0;
+        if (coreLosesGame(state, core)) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core });
       }
     }
   }
