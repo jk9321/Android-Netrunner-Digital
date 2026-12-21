@@ -153,3 +153,24 @@ function rezToUse(state: GameState, card: CardInstance): boolean {
 const useOf = (state: GameState, id: string): GameAction | undefined =>
   getLegalActions(state, 'corp').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id);
 
+/**
+ * The Corp action an upgrade's own-turn trigger fires on, read from its script (Jeff's rule: an upgrade that works
+ * outside runs is rezzed when the Corp wants its effect, just before it fires, and stays hidden until then):
+ * 'install' (a card installed in its server's root: Tranquility Home Grid), 'score' (an agenda scored from its server:
+ * Malapert Data Vault, Tucana), 'endAction' (the action phase ends: Mercia B4LL4RD). Undefined for an upgrade whose
+ * triggers are a run's (Manegarm Skunkworks, Anoetic Void: rezzed when the Runner comes) and for any other card.
+ */
+export type OwnTurnTrigger = 'install' | 'score' | 'endAction';
+export function ownTurnTrigger(card: CardInstance): OwnTurnTrigger | undefined {
+  if (type(card) !== 'upgrade') return undefined;
+  const triggers = getCardScript(card.cardCode)?.triggers;
+  if (triggers?.installed) return 'install';
+  if (triggers?.agenda_scored) return 'score';
+  if (triggers?.action_phase_ends) return 'endAction';
+  return undefined;
+}
+
+/** An upgrade with a click ability of its own (The Holo Man): rezzed on the score-this-turn line that uses it (winNow.ts steps). */
+export function upgradeClickUse(card: CardInstance): boolean {
+  return type(card) === 'upgrade' && !!getCardScript(card.cardCode)?.abilities?.some(a => (a.clicks ?? 0) > 0);
+}

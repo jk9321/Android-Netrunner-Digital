@@ -166,14 +166,14 @@ function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer:
 /**
  * plan.tagUseWorth (Jeff 12-20, Behold!): what the Corp's tag punishers (`punishes`, tagPunisher's view) take from a
  * tagged Runner on the Corp's next turn, as `viewer` sees it, read by tagLoss in place of one trashed rig card each. Each
- * is priced by its own tag use at the Runner's tags (tagUseWorth, at least the tags it needs). The Corp's view: the best
+ * is priced by its own tag use at its floor (tagFloor: the tags it needs, at least one); what a use gains from more tags
+ * is tagScaleWorth's alone (one owner for the growth, else it is counted twice). The Corp's view: the best
  * one in HQ, else the chance its next draw (the mandatory draw, rule 5.6.1) is one, by R&D's contents (corpDrawPool,
  * never the order, rule 10.2.2a), times that card's worth. The Runner's view: the chance HQ holds one (its one hidden
  * pool, as the flat read) times the pool's average punisher worth.
  */
 export function punisherWorth(state: GameState, viewer: SideCode, punishes: (c: CardInstance) => boolean): number {
-  const tags = state.runner.tags;
-  const worthOf = (code: string) => Math.max(0, tagUseWorth(state, code, Math.max(1, CARDS[code]?.tagUse?.needs ?? 1, tags), viewer));
+  const worthOf = (code: string) => Math.max(0, tagUseWorth(state, code, tagFloor(code), viewer));
   const asCard = (code: string) => ({ instanceId: '', cardCode: code }) as CardInstance;
   if (viewer === 'corp') {
     const inHq = state.corp.hq.filter(punishes);

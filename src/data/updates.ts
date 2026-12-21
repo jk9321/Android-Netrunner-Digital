@@ -21,6 +21,18 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-21-corp-ai-animations',
+    date: 'December 21, 2026',
+    title: 'A rebuilt Corp AI, faster turns and more animations',
+    items: [
+      { text: 'AI: The Corp AI has been rebuilt. It now installs agendas from HQ sooner, advances when it pays off, rezzes ice and upgrades at the right moment, plays terminal operations on its last click, uses Moon Pool and tag punishers on purpose, and its turns are about 20% faster' },
+      { text: 'AI: The Runner AI now spots sure wins (damage when the Corp scores, flatlines) and plays around them' },
+      { text: 'UI/UX: New animations for damage and tags, Psi Games, traces, sabotage, bad publicity and the Game Over finale' },
+      { text: 'UI/UX: Active Lockdown cards get their own slot with play, trigger and expire animations; the run panel shows live run events; a spendable-credits tally; the full-art view flips double-faced identities; icebreakers match by every printed subtype' },
+      { text: 'Bug fixes: discarding to hand size is no longer a trash (CR 1.19.3), and a Runner with maximum hand size below 0 loses' },
+    ],
+  },
+  {
     id: '2026-12-11-new-sets-animations',
     date: 'December 11, 2026',
     title: 'Midnight Sun, Downfall, Uprising and new animations',

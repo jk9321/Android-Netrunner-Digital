@@ -12,6 +12,8 @@ import { GameState, createCardInstance } from '../src/core';
 import { tagLossPerTurn } from '../src/ai/evaluate';
 import { tuning } from '../src/ai/synergy';
 import { trashedCardCost } from '../src/ai/runs';
+import { readFileSync } from 'node:fs';
+import { punisherWorth, tagScaleWorth, tagUseWorth } from '../src/ai/tagUse';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
 const SHIPMENT = '33119'; // Shipment from Vladisibirsk: needs 2 tags, places 4 advancement counters on installed cards
@@ -80,5 +82,24 @@ describe('plan.tagUseWorth: tag punishers priced by their tag use', () => {
       expect(Number.isFinite(v)).toBe(true);
       expect(v).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+/**
+ * F314 co-read (R-D): a punisher whose use grows with the tags (IP Enforcement) is priced once. punisherWorth prices each
+ * use at its floor (the tags it needs, at least one) and tagScaleWorth alone adds the growth (R-414); before, both held it,
+ * so on the n631 board (2 tags, IP Enforcement in HQ) its 16 counted twice in the Corp's view.
+ */
+describe('a growing tag use is priced once: the level in punisherWorth, the growth in tagScaleWorth', () => {
+  const IP_ENFORCEMENT = '35066';
+  const isIp = (c: { cardCode: string }) => c.cardCode === IP_ENFORCEMENT;
+  it('n631: IP Enforcement at 2 tags counts its use once in each view', () => {
+    const s: GameState = JSON.parse(readFileSync('tests/fixtures/adversarial/tag-n631-T3-k1.json', 'utf8'));
+    expect(s.runner.tags).toBe(2);
+    const corp = tagUseWorth(s, IP_ENFORCEMENT, 2, 'corp');
+    expect(corp).toBeGreaterThan(0);
+    expect(punisherWorth(s, 'corp', isIp) + tagScaleWorth(s, 'corp', 2)).toBeCloseTo(corp, 9);
+    expect(punisherWorth(s, 'runner', isIp)).toBe(0);
+    expect(tagScaleWorth(s, 'runner', 2)).toBeLessThanOrEqual(tagUseWorth(s, IP_ENFORCEMENT, 2, 'runner'));
   });
 });
