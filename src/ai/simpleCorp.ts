@@ -119,7 +119,7 @@ export const SIMPLE = {
    */
   assetWide: false,
   /** assetWide's lean needs this many copies of such cards in the starting decklist (Jeff 12-21: a 1-of must not sway it). */
-  wideCopies: 2,
+  wideCopies: 3,
   /**
    * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
    * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
