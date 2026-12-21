@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, coreStep, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
 import { rootCardAccess, tagCost, type RunOptions } from '../runs';
 import { turnsLeft } from '../cardProfiles';
@@ -15,8 +15,6 @@ import { CardAI, TagUse } from './types';
  * them. Sabotage is rules 10.12, charge 10.10, the mark 10.11.
  */
 
-/** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
-const coreHit = (state: GameState): number => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1);
 /** Central servers' share of the Runner's runs (PACE; read at call time: PACE is not loaded yet when this file is). */
 const centralShare = (): number => PACE.hqShare + PACE.rdShare + PACE.archivesShare;
 /** A charge (10.10.1): one more power counter on a card that holds one, about a counter's use (a rough guess, new-set rule). */
@@ -93,9 +91,10 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33009': {
     synergy: { gives: { runs: 1, trash: 2 }, wants: { damage: 0.5 } },
     value: { rig: 1 },
-    // Its worth is its run: a root card or so trashed after the breach, for the core damage
+    // Its worth is its run: a root card or so trashed after the breach. Its cost (the click, the card, the core damage)
+    // is paid before the run begins, so it is on the paid board the run is asked on (runnerAI.ts paidBoard), on every outcome
     runner: () => 0,
-    run: (state?: GameState): RunOptions => ({ successBonus: state ? 1.5 * cardRate(state, 'corp', 'now') - coreHit(state) : 0 }),
+    run: (state?: GameState): RunOptions => ({ successBonus: state ? 1.5 * cardRate(state, 'corp', 'now') : 0 }),
   },
   // The Twinning: a power counter the first time each turn it spends credits from an installed card; each counter an extra
   // access on an HQ or R&D breach (R&D's here: CardAI.breachAccess names one server)
