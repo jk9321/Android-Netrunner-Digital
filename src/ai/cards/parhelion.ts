@@ -64,8 +64,9 @@ export const PARHELION: Record<string, CardAI> = {
   '33066': {
     takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 2 } },
-    // 3 more R&D cards, for a core damage paid as it is played (priced against the success, a rough fit)
-    run: (state?: GameState): RunOptions => ({ extraAccesses: 3, successBonus: state ? -coreHit(state) : -3 }),
+    // 3 more R&D cards. Its additional cost, a core damage, is paid as it is played (before the run begins), so it is on
+    // the paid board the run is asked on (runnerAI.ts paidBoard), on every outcome, and never a success term
+    run: (): RunOptions => ({ extraAccesses: 3 }),
   },
   // Katorga Breakout
   '33067': {
