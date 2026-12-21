@@ -22,6 +22,8 @@ import { applyPlanOff } from '../../src/ai/synergy';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
+const tuwView = process.env.ARGS?.match(/tuwview=(\w+)/)?.[1];
+if (tuwView) process.env.TUW_VIEW = tuwView;
 applyPlanOff(process.env.PLAN_OFF || (process.env.ARGS?.match(/planoff=(\S+)/)?.[1] ?? ''));
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);

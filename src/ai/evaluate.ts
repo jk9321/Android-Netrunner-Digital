@@ -706,7 +706,9 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
   const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
-  if (plan().tagUseWorth) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
+  // DIAGNOSTIC (not for beta): TUW_VIEW=corp|runner limits the priced read to one side's view
+  const tuwView = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.TUW_VIEW;
+  if (plan().tagUseWorth && (!tuwView || tuwView === viewer)) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
