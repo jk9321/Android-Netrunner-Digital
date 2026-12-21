@@ -22,10 +22,12 @@
  *    - tags (the tag clock): 0 -> the tag use's need (at least 1);
  *    - access (the Corp's HQ-agenda exposure): 0 -> 2 agendas in HQ;
  *    - memory (runnerEffect's muWorth term): 0 -> 5 MU used;
- *    - income (the side's credit slide): the card's side to 0 credits;
+ *    - income (the side's credit slide): the card's side to 0 credits. The slide prices no card of its own, so here the
+ *      card's term moving with the driver flags by itself;
  *    - counters (countersWorth, inside the card's own term, so the own move is what the term moves beyond countersWorth's
  *      price of the counters placed): 2 counters of each declared type on the installed card;
- *    - coverage (coverageWorth): 4 rezzed ice of the type a breaker breaks on R&D.
+ *    - coverage (coverageWorth): 4 rezzed ice of the type a breaker breaks on R&D. Report only: an icebreaker's own rig
+ *      term is 0 (addRigCard), and the starter boards install no breaker for a support card's term to read.
  *    A mechanic's name keys its driver (the board without the card is priced once per name), so a driver that varies
  *    carries it in the name.
  * 4. Flag (a facedown agenda in the Runner's view has no own term: the pool prices it): with the card placed, the card's own bucket (where its placement lands: rig card terms, the Corp's roots or
@@ -228,6 +230,10 @@ interface Mechanic {
    * the card's side gains, in `view`. The own response is then what the card's term moves beyond it.
    */
   inside?: (driven: GameState, view: SideCode) => number;
+  /** The owner prices no card of its own, so the card's term moving with the driver flags by itself (income). */
+  ownFlags?: true;
+  /** In the report only, never a flag: the audit cannot show a double here (coverage: an icebreaker's own term is 0). */
+  reportOnly?: true;
 }
 
 const themes = (code: string): string[] => Object.keys(SYNERGY[code]?.gives ?? {});
@@ -291,6 +297,7 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
   if (incomeFacts.length) {
     out.push({
       name: `income (${side})`,
+      ownFlags: true,
       owner: `${side}.credits`,
       facts: incomeFacts,
       // The card's own side broke: the credit slide's steep end, where a credit is worth most
@@ -338,6 +345,7 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
     const ice = { barrier: '30055', 'code gate': '30074', sentry: '26101' }[type]; // Ping, Whitespace, Drafter
     out.push({
       name: `coverage (${type})`,
+      reportOnly: true,
       owner: 'runner.rig.coverage',
       facts: breakerFacts,
       drive: s => {
@@ -392,7 +400,7 @@ export interface Row {
   facts: string[];
   /** Bucket deltas against the board without the card, by place and view. */
   deltas: Record<string, Buckets>;
-  mechanics: { name: string; owner: string; facts: string[]; responses: Response[]; flagged: boolean; handOver: boolean }[];
+  mechanics: { name: string; owner: string; facts: string[]; responses: Response[]; flagged: boolean; handOver: boolean; ownFlags?: true }[];
   error?: string;
 }
 
@@ -456,9 +464,13 @@ export function auditCards(opts: { codes?: string[]; grips?: number[] } = {}): A
         // (a double credit); toward opposite sides, one gives way to the other (a hand-over, R-409's keep beside the clock)
         const own = ownBucket(code, 'installed');
         const both = (r: Response) => r.place === 'installed' && Math.abs(r.own) > EPS && Math.abs(r.owner) > EPS;
-        const flagged = !!own && rs.some(r => both(r) && forCorp(own, r.own) * forCorp(m.owner, r.owner) > 0);
-        const handOver = !!own && rs.some(r => both(r) && forCorp(own, r.own) * forCorp(m.owner, r.owner) < 0);
-        row.mechanics.push({ name: m.name, owner: m.owner, facts: m.facts, responses: rs, flagged, handOver });
+        // An owner that prices no card of its own (the credit slide) cannot move with the card: there the card's term moving
+        // with the driver is the flag (a reader of the owner, listed by the test, or a second price of it)
+        const ownMoves = (r: Response) => r.place === 'installed' && Math.abs(r.own) > EPS;
+        const flagged =
+          !!own && !m.reportOnly && (m.ownFlags ? rs.some(ownMoves) : rs.some(r => both(r) && forCorp(own, r.own) * forCorp(m.owner, r.owner) > 0));
+        const handOver = !!own && !m.ownFlags && rs.some(r => both(r) && forCorp(own, r.own) * forCorp(m.owner, r.owner) < 0);
+        row.mechanics.push({ name: m.name, owner: m.owner, facts: m.facts, responses: rs, flagged, handOver, ...(m.ownFlags ? { ownFlags: true as const } : {}) });
       }
     } catch (e) {
       row.error = String((e as Error)?.message ?? e).slice(0, 300);

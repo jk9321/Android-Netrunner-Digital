@@ -31,7 +31,7 @@ lines.push(`A flag: the card installed, its own bucket AND the mechanic's owner 
 lines.push(`## Flags (${flagged.length})`, '');
 lines.push('| Card | Code | Mechanic | Declared by | Own bucket move / owner move (installed; view) |', '|---|---|---|---|---|');
 for (const { r, m } of flagged) {
-  const rs = m.responses.filter(x => x.place === 'installed' && Math.abs(x.own) > EPS && Math.abs(x.owner) > EPS && forCorp(ownBucket(r.code, 'installed')!, x.own) * forCorp(m.owner, x.owner) > 0).map(x => `${fmt(x.own)} / ${fmt(x.owner)} (${x.board}, ${x.view})`);
+  const rs = m.responses.filter(x => x.place === 'installed' && Math.abs(x.own) > EPS && (m.ownFlags || (Math.abs(x.owner) > EPS && forCorp(ownBucket(r.code, 'installed')!, x.own) * forCorp(m.owner, x.owner) > 0))).map(x => `${fmt(x.own)} / ${fmt(x.owner)} (${x.board}, ${x.view})`);
   lines.push(`| ${r.title} | ${r.code} | ${m.name} -> ${m.owner} | ${m.facts.join(', ')} | ${rs.join('; ')} |`);
 }
 lines.push('', '## Hand-overs: card term and owner move toward opposite sides (one gives way to the other; check the two net out)', '');
