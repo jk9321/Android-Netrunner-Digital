@@ -1,8 +1,8 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
-import { evalCalls, evaluate } from './evaluate';
-import { chargeWork, walkWork, workMark, workSince, type WalkWork } from './walk/traversal';
+import { evaluate } from './evaluate';
+import { THIRDS, workNow } from './workMeter';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
@@ -14,7 +14,7 @@ import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, cor
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
-import { deckMeter, withKnownCards } from './handValues';
+import { withKnownCards } from './handValues';
 
 /**
  * The whole-turn planner for Normal (Jeff's rule; plan.turnPlanner).
@@ -55,34 +55,6 @@ export const PLANNER = {
  */
 export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[side]): boolean => work >= cap;
 
-/**
- * The work meter's unit, 10 x evaluate entries + walk questions + end-board worth computes / 3 (evaluate.ts evalCalls,
- * walk/traversal.ts walkWork). Round weights that rank decisions as their ms do, a guard's unit, not a fitted value. Counts, never ms, so a decision plays the
- * same on every machine.
- */
-export const WORK_UNIT = { evaluate: 10, question: 1, worth: 1 / 3 };
-// Counted in thirds of a unit (each weight a whole number of thirds), so a difference is exact whatever the counters'
-// totals: a float sum with worth / 3 rounds by the totals, and the same work read differently after another game
-const THIRDS = 3;
-const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
-const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
-/** The work meter's counters (decisionWork) at a point (meterMark), or the work counted between two points (meterSince). */
-export interface MeterWork { evals: number; walk: WalkWork }
-export const meterMark = (): MeterWork => ({ evals: evalCalls.n, walk: workMark() });
-export const meterSince = (from: MeterWork): MeterWork => ({ evals: evalCalls.n - from.evals, walk: workSince(from.walk) });
-/**
- * A cache's hit (simpleCorp.ts settledOnce, handValues.ts deckSum): the work its stored answer cost, counted again, as the
- * walk's memos do (chargeWork), so a work cap reads the same work whether the answer was worked out or served.
- */
-export function chargeMeter(work: MeterWork): void {
-  evalCalls.n += work.evals;
-  chargeWork(work.walk);
-}
-
-// handValues.ts deckSum charges the meter through its port (it imports no walk counter)
-deckMeter.mark = meterMark;
-deckMeter.since = from => meterSince(from as MeterWork);
-deckMeter.charge = work => chargeMeter(work as MeterWork);
 
 /**
  * The work meter of one look-ahead decision (the Corp's, and the Runner's since R-270): the work counted since it was opened, read as a difference of the

@@ -20,7 +20,8 @@ import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
 
-import { PlanMemory, chargeMeter, corpDecisionView, countHonest, meterMark, meterSince, planTurn, promptCardsInPlace, type MeterWork } from './turnPlanner';
+import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
+import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
 import { type ReplyCall, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
@@ -313,7 +314,7 @@ function settledOnce(state: GameState, a: GameAction): GameState | null {
   const key = `${JSON.stringify(a)}|${keys.pricing}|${keys.context}`;
   const plays = stateEntries(settledPlays, state);
   const had = plays.get(key);
-  // A repeat ask charges the work meter what the first one cost (turnPlanner.ts chargeMeter), so the work caps read the same
+  // A repeat ask charges the work meter what the first one cost (workMeter.ts chargeMeter), so the work caps read the same
   if (had) {
     chargeMeter(had.work);
     return had.after;

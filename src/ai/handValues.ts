@@ -16,6 +16,7 @@ import { boardsTop } from './boards';
 import { corpPorts } from './corpPorts';
 import { P } from './pricing';
 import { K } from './params';
+import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
 
 /**
  * Cards in hand by what they do (Jeff's rule). A card
@@ -260,12 +261,6 @@ const deckAverage = new WeakMap<GameState, Map<string, number>>();
 export const drawAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[], copies: 0, copyMismatches: 0 };
 
 /**
- * The work meter as deckSum charges it: turnPlanner.ts, the meter's owner, fills it at load (meterMark, meterSince,
- * chargeMeter), as handValues reads no walk counter itself; until then it counts nothing, as no meter is open.
- */
-export const deckMeter: { mark: () => object; since: (from: object) => object; charge: (work: object) => void } = { mark: () => ({}), since: () => ({}), charge: () => {} };
-
-/**
  * A deck card's copy key: every field of the instance but its id. A card that has been in play keeps what it carried
  * there (installedTurn, counters: evaluate.ts breakerTypesNow reads them), so it is not a copy of one that never was.
  */
@@ -278,18 +273,18 @@ const copyKey = (c: CardInstance): string => JSON.stringify({ ...c, instanceId: 
  * total is the same number.
  */
 function deckSum(state: GameState, deck: CardInstance[], money: number): number {
-  const byCopy = new Map<string, { worth: number; work: object }>();
+  const byCopy = new Map<string, { worth: number; work: MeterWork }>();
   let sum = 0;
   for (const c of deck) {
     const key = copyKey(c);
     let priced = byCopy.get(key);
     if (priced === undefined) {
-      const from = deckMeter.mark();
+      const from = meterMark();
       const worth = drawnWorth(state, c, money);
-      byCopy.set(key, (priced = { worth, work: deckMeter.since(from) }));
+      byCopy.set(key, (priced = { worth, work: meterSince(from) }));
     } else {
       // A copy charges the work meter what the first copy cost (the walk questions its pricing asked), so the work caps read the same
-      deckMeter.charge(priced.work);
+      chargeMeter(priced.work);
       if (drawAudit.on) {
         drawAudit.copies++;
         if (drawnWorth(state, c, money) !== priced.worth) drawAudit.copyMismatches++;
