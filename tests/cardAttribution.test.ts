@@ -7,7 +7,7 @@ import type { Row } from '../scripts/card-attribution/attribution';
 /**
  * RULE-ONE-OWNER for card entries. pricerRegistry.test.ts exempts the sets' card entries as per-card formulas; this test
  * checks them by price instead: each card with an AI entry is placed on the audit's neutral boards
- * (scripts/card-attribution/attribution.ts) and every mechanic it declares (damage, tags, access) is driven. A flag is a
+ * (scripts/card-attribution/attribution.ts) and every mechanic it declares (damage, tags, access, memory, ...) is driven. A flag is a
  * card whose own term and the mechanic's generic owner both move toward the same side: the mechanic priced twice.
  */
 

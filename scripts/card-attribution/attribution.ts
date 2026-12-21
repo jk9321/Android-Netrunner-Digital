@@ -10,16 +10,16 @@
  * 1. Buckets: evaluate(state, side) = sideStrength(side) - sideStrength(other) (src/ai/evaluate.ts). The script rebuilds
  *    each side's strength from the same exported terms (credits, hand and clicks, points, the Corp's board split into ice,
  *    roots and the HQ-agenda exposure, the Corp's scored and identity counters, the Runner's tags, core damage, damage
- *    clock, rig split into breaker coverage, card terms and board plans) and stops if their sum is not evaluate's.
+ *    clock, rig split into breaker coverage, the memory cards give (runnerEffect's muWorth term), card terms and board plans) and stops if their sum is not evaluate's.
  * 2. Boards: one neutral starter board at the end of the Runner's turn, its clicks spent (Corp: rezzed ice on HQ, R&D and a remote, an empty remote;
  *    Runner: a grip of 5, no rig). Each card with an AI entry (src/ai/cards) is put on it where it lives: a Corp
  *    agenda unrezzed in the empty remote, an asset or upgrade rezzed there, ice rezzed on HQ, an operation in HQ; a Runner
  *    program, hardware or resource in the rig, an event in the grip; an identity as the side's identity. Every card is
  *    also put in its owner's hand.
  * 3. Mechanics: a card's declared facts (its entry's keys and synergy.gives themes) map it to mechanics a generic owner
- *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure). For each, a driver
- *    moves the board the way that owner reads it: grip 5 -> 2, tags 0 -> the tag use's need (at least 1), 0 -> 2 agendas in
- *    HQ.
+ *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure), memory (muWorth). For
+ *    each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags 0 -> the tag use's need (at least 1),
+ *    0 -> 2 agendas in HQ, 0 -> 5 MU used.
  * 4. Flag (a facedown agenda in the Runner's view has no own term: the pool prices it): with the card placed, the card's own bucket (where its placement lands: rig card terms, the Corp's roots or
  *    ice, a hand) AND the generic owner's bucket both respond to the driver, each net of the board's own response
  *    without the card. Both moving = the mechanic is credited twice, once by the entry's formula and once by the owner,
@@ -30,7 +30,8 @@
  */
 // The whole AI first: it registers the ports (corpPortOwners.ts) the valuation layer reads
 import '../../src/ai';
-import { cardDef, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../../src/core';
+import { cardDef, createCardInstance, createInitialGameState, executeAction, getCardDefinition, getCardScript } from '../../src/core';
+import { isIcebreaker } from '../../src/core/engine/ice';
 import type { GameState, SideCode } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { CARDS } from '../../src/ai/cards';
@@ -40,7 +41,8 @@ import { coverageWorth, corpBoardValue, evaluate, handAndClicks, hqAgendasExposu
 import { iceWorth } from '../../src/ai/iceValues';
 import { boardPlansWorth } from '../../src/ai/cardPlans';
 import { countersWorth } from '../../src/ai/counterValues';
-import { coreSlotWorth } from '../../src/ai/effectValues';
+import { coreSlotWorth, muWorth } from '../../src/ai/effectValues';
+import { profileOf } from '../../src/ai/cardProfiles';
 import { corpPointScale, pointValue, progress, sideCreditValue, RATES } from '../../src/ai/valueModel';
 import { K } from '../../src/ai/params';
 import { P } from '../../src/ai/pricing';
@@ -79,6 +81,9 @@ function terms(state: GameState, side: SideCode, viewer: SideCode): Buckets {
   const rig = runnerRigValue(state);
   const coverage = coverageWorth(state, state.runner.rig.programs);
   const plans = boardPlansWorth(state, 'runner');
+  // runnerEffect's memory term (the one owner of "+N MU", R-395) inside each rig card's own term
+  const rigCards = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
+  const mu = rigCards.filter(c => !isIcebreaker(c) && !profileOf(c.cardCode)).reduce((n, c) => n + memoryOf(c.cardCode) * muWorth(state), 0);
   return {
     'runner.credits': sideCreditValue(state, 'runner', viewer),
     'runner.handClicks': handAndClicks(state, 'runner', viewer),
@@ -87,10 +92,14 @@ function terms(state: GameState, side: SideCode, viewer: SideCode): Buckets {
     'runner.core': -coreSlotWorth(state) * state.runner.coreDamage,
     'runner.damage': -(damageClock(state) + lifeCards(state.runner.grip.length)),
     'runner.rig.coverage': coverage,
-    'runner.rig.cards': rig - coverage - plans,
+    'runner.rig.mu': mu,
+    'runner.rig.cards': rig - coverage - plans - mu,
     'runner.rig.plans': plans,
   };
 }
+
+/** The memory a card gives (the engine's count, as runnerEffect reads it). */
+const memoryOf = (code: string): number => getCardScript(code)?.modifiers?.memory ?? 0;
 
 /** Both sides' terms in `view`'s evaluate, checked against evaluate itself. */
 function breakdown(state: GameState, view: SideCode): Buckets {
@@ -259,6 +268,20 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
           const at = d.corp.rd.findIndex(c => cardDef(c).type_code === 'agenda');
           if (at >= 0) d.corp.hq.push(d.corp.rd.splice(at, 1)[0]);
         }
+        return d;
+      },
+    });
+  }
+  const memory = memoryOf(code);
+  if (memory > 0) {
+    out.push({
+      name: 'memory',
+      owner: 'runner.rig.mu',
+      facts: [`modifiers.memory ${memory}`],
+      // The programs installed need more than the base 4 MU: muWorth doubles
+      drive: s => {
+        const d = structuredClone(s);
+        d.runner.memoryUnitsUsed = 5;
         return d;
       },
     });
