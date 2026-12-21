@@ -17,7 +17,6 @@ const PINHOLE = '33013';
 const CUPELLATION = '34080';
 const MALANDRAGEM = '34081';
 const BAHIA = '34030'; // Bahia Bands
-const SURE_GAMBLE = '30030';
 const HERMES = '34014'; // console
 const BLING = '35006'; // console of another name
 
