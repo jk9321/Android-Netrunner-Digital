@@ -2,7 +2,7 @@ import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, coreDamageWorth, damageWorth, perTurn } from '../effectValues';
+import { accessWorth, coreDamageWorth, damageCardsAfterClock, damageWorth, perTurn } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -272,7 +272,8 @@ export const UPRISING: Record<string, CardAI> = {
     synergy: { gives: { econ: 1, damage: 0.5 }, wants: { damage: 1 } },
     value: { keep: 1.5 },
     corp: (_state, _code, { cost }) => ({ keep: Math.max(0.3, 2 - cost) }),
-    counters: { power: state => damageWorth(state, 1) }, // A net damage on its trash
+    // A net damage on its trash; where the damage clock reads it (boardDamage below reads the counters), its card only
+    counters: { power: (state, _card, clockReads) => (clockReads ? damageCardsAfterClock(state, 1) : damageWorth(state, 1)) },
     // "[click][click], [trash]: Do 1 net damage for each hosted power counter": the most hosted on one installed copy
     corpTurnDamage: state => Math.max(0, ...Object.values(state.corp.servers).flatMap(s => s.root).filter(c => c.cardCode === '26107').map(c => c.tokens.power ?? 0)),
     boardDamage: (_state, card) => [{ damage: card.tokens.power ?? 0, clicks: 2 }],

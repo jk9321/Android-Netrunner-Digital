@@ -4,7 +4,7 @@ import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, e
 import { deckGameSetup } from '../src/data/decks';
 import { HeuristicCorpAI } from '../src/ai';
 import { corpCandidates } from '../src/ai/corp/candidates';
-import { rezAllowed } from '../src/ai/corp/rez';
+import { rezAllowed } from '../src/ai/rezTiming';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { inDecision } from '../src/ai/handValues';
 import { corpDecisionView } from '../src/ai/turnPlanner';
