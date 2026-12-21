@@ -22,7 +22,7 @@ import { readersOf } from './helpers/callSites';
  * The shared value files price kinds of things, not cards: a card's own worth goes in its entry in
  * src/ai/cards/. These are the card codes still named in them, each waiting for a home.
  */
-const VALUE_FILES = ['valueModel', 'evaluate', 'effectValues', 'counterValues', 'handValues', 'iceValues'];
+const VALUE_FILES = ['valueModel', 'evaluate', 'effectValues', 'damageClock', 'counterValues', 'handValues', 'iceValues'];
 const CODES_IN_VALUE_FILES: Record<string, string> = {
 };
 
@@ -113,9 +113,9 @@ const PRICING_DECLARATIONS: Record<string, string> = {
  * this list, through stateEntries or memo, or with its reason.
  */
 const STATE_CACHES: Record<string, 'stateEntries' | string> = {
-  'effectValues:threats': 'stateEntries',
-  'effectValues:handThreats': 'stateEntries',
-  'effectValues:certainUses': 'stateEntries',
+  'damageClock:threats': 'stateEntries',
+  'damageClock:handThreats': 'stateEntries',
+  'damageClock:certainUses': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
@@ -135,7 +135,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
  * Exported mutable module objects that are on-hit audits (a script switches one on and reads its counts; off in play):
  * the module-let guard above sees `let` only (audit SB-AUDIT-FLAG). May only shrink.
  */
-const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
+const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'damageClock:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
 
 /**
  * Every comparison with a card in runs.ts, runnerAI.ts and every file under runner/, that is a
@@ -326,7 +326,7 @@ describe('AI code health (audit guards)', () => {
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
-      'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
+      'damageClock.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
       'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],
       'simpleCorp.ts': [3, "the clean-sheet Corp's rules: did a line score (the printed score went up, a fact), and the SC_OVERRIDES measurement log"],
@@ -527,7 +527,7 @@ describe('AI code health (audit guards)', () => {
     'turnPlanner.ts': ['runnerReply.ts'],
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
-  const PEELED_FROM: Record<string, string> = {};
+  const PEELED_FROM: Record<string, string> = { 'damageClock.ts': 'effectValues.ts' };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
     const as = (f: string) => PEELED_FROM[f] ?? f;
@@ -842,12 +842,12 @@ describe('AI code health (audit guards)', () => {
   const DEAD_VALUATION_EXPORTS: Record<string, string> = {
     'valueModel:clearBuildTargets': 'test and script cache reset (scripts/cache-bisect.ts)',
     'handValues:clearHandCaches': 'test and script cache reset',
-    'effectValues:clearDamageThreats': 'test and script cache reset',
+    'damageClock:clearDamageThreats': 'test and script cache reset',
     'iceValues:clearDeckShares': 'test and script cache reset',
     'cardValues:upgradeValue': "no src reader since the old Corp's deletion; its tests and registry row go with it (follow-up row)",
   };
   it('has a src reader for every valuation export but the listed ones (V-A; shrink only)', () => {
-    const VALUATION = ['valueModel', 'handValues', 'effectValues', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];
+    const VALUATION = ['valueModel', 'handValues', 'effectValues', 'damageClock', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];
     const src = (readdirSync(new URL('../src/', import.meta.url), { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f)).map(f => f.replace(/\\/g, '/'));
     const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
     const raw: Record<string, string> = Object.fromEntries(src.map(f => [f, readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')]));

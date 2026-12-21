@@ -1,6 +1,6 @@
 /**
  * R-397: the damage clock counts two drawn hits together and the Runner's pay-off of the ones it can stop.
- * effectValues flatlineOdds: the biggest drawn hit as likely as the hand holds one threat, the two biggest together as
+ * damageClock flatlineOdds: the biggest drawn hit as likely as the hand holds one threat, the two biggest together as
  * likely as it holds two (handThreatCounts, hiddenPool foundAtMost); a hit with unlessPays lands only when the Runner's credits
  * can't stop it (payOff, the one pay-off rule, certainHit's too). Count: r-d/r397/report.md (two Measured Responses
  * flatlined 9 of 26 Runners at grip 4-7 under 8 credits; the clock read 0.060; 0 of 32 with 8 credits).
@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import type { GameState } from '../src/core';
-import { certainHit, damageThreat, flatlineOdds, handThreatCounts, handThreatOdds, lifeGrip, payOff } from '../src/ai/effectValues';
+import { certainHit, damageThreat, flatlineOdds, handThreatCounts, handThreatOdds, lifeGrip, payOff } from '../src/ai/damageClock';
 import { foundAtMost, noneFound } from '../src/ai/hiddenPool';
 import { inDecision } from '../src/ai/handValues';
 import { P } from '../src/ai/pricing';

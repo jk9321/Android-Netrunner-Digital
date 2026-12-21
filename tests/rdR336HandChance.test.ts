@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import '../src/ai';
-import { damageThreat, flatlineOdds, handThreatOdds, lifeGrip, threatDamage } from '../src/ai/effectValues';
+import { damageThreat, flatlineOdds, handThreatOdds, lifeGrip, threatDamage } from '../src/ai/damageClock';
 import { centralBase, centralShare, hqKnown, onePool } from '../src/ai/hiddenPool';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { newGame } from './helpers';
 
 /**
- * The damage clock's chance that the Corp holds a threat on its next turn (effectValues handThreatOdds, read by
+ * The damage clock's chance that the Corp holds a threat on its next turn (damageClock handThreatOdds, read by
  * flatlineOdds; registry V18): HQ's cards the Runner does not surely know and, on the Runner's turn, the mandatory draw
  * (rules 5.3.2, 5.6.1: the draw phase's first card), drawn without replacement from the cards the Runner cannot place
  * (rules 10.2.2a, b). Flatline: more damage than cards in the grip (10.4.4).

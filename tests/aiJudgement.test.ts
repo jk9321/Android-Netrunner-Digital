@@ -1,4 +1,4 @@
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';

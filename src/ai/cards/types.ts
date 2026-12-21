@@ -44,7 +44,7 @@ export interface CorpEffectContext {
   slot?: RootSlot;
   /**
    * An installed card the damage clock reads (evaluate.ts corpCardWorth: open, priced on a board, not as `left`): its
-   * damage on the Corp's next turn is the clock's (effectValues.ts certainHit), so a formula prices only what the clock
+   * damage on the Corp's next turn is the clock's (damageClock.ts certainHit), so a formula prices only what the clock
    * does not (damageAfterClock). False for a card not installed, the rez gate (rezzedWorth) and the Runner's trash prices.
    */
   clockReads?: boolean;
@@ -380,27 +380,27 @@ export interface CardAI {
    * the ice at its counters (counters are open information, rules 10.2.3a).
    */
   subroutinesAtCounters?: { atLeast: number; labels: string[] };
-  /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
+  /** Corp card whose damage can't all land on the Corp's own turn (damageClock.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
   /** That own-turn damage is core damage (Djupstad Grid, Hypoxia): each lowers the Runner's maximum hand size for the
    * rest of the game (rule 10.4.2c), so a certain hit can lose the game at the discard step (1.7.2b) whatever the grip
-   * (effectValues.ts certainUsesOf, coreLosesGame). */
+   * (damageClock.ts certainUsesOf, coreLosesGame). */
   corpTurnCore?: true;
   /** Its on-score damage fires only on an agenda scored from the root of its own server (Djupstad Grid: "Whenever you
    * score an agenda from the root of this server"): a certain read of it asks whether that server can score
-   * (effectValues.ts agendaScorable with a server), not any server. */
+   * (damageClock.ts agendaScorable with a server), not any server. */
   onScoreOwnServer?: true;
   /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
    * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
   successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };
   /** Installed Corp card whose own-turn damage is public and needs no draw (Prāna Condenser's counters, Clearinghouse's
    * advancements, Reaper Function): the uses THIS instance has on the Corp's next turn, each its damage and the clicks
-   * it takes (0: a "when your turn begins" ability, 5.6.1d). A certain hit in the flatline odds (effectValues.ts certainHit)
+   * it takes (0: a "when your turn begins" ability, 5.6.1d). A certain hit in the flatline odds (damageClock.ts certainHit)
    * while the card is rezzed, or known to the Runner and the Corp can pay its rez cost (5.6.1b). */
   boardDamage?: (state: GameState, card: CardInstance) => { damage: number; clicks: number }[];
   /** Credits the Runner pays to stop this card's own-turn damage ("Do 4 meat damage unless the Runner pays 8 credits",
-   * a nested cost the Runner chooses to pay, 1.16.11b): read by effectValues.ts certainHit. */
+   * a nested cost the Runner chooses to pay, 1.16.11b): read by damageClock.ts certainHit. */
   unlessPays?: number;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
    * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the

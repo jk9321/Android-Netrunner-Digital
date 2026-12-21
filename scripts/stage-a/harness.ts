@@ -25,7 +25,7 @@ import { Agent } from '../../src/ai/agent';
 import { GameRunner, rezCandidates } from '../../src/ai/playout';
 import { valueLoops } from '../../src/ai/valueModel';
 import { clearHandCaches } from '../../src/ai/handValues';
-import { clearDamageThreats } from '../../src/ai/effectValues';
+import { clearDamageThreats } from '../../src/ai/damageClock';
 
 export const clearCaches = () => {
   clearHandCaches();

@@ -5,7 +5,7 @@ import { HeuristicRunnerAI } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { inRunOptions, walkRunAction } from '../src/ai/runner/inRun';
 import { cardRate } from '../src/ai/valueModel';
-import { damageWorth, coreStep } from '../src/ai/effectValues';
+import { damageWorth, coreStep } from '../src/ai/damageClock';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { giveCard, installIceForTest, newGame, play, startRunnerTurn } from './helpers';

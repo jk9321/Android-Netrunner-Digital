@@ -6,7 +6,7 @@ import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf } from './cards';
-import { ownTurnDamage } from './effectValues';
+import { ownTurnDamage } from './damageClock';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
 

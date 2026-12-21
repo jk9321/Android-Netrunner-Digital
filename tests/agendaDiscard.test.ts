@@ -5,7 +5,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 
 /**
  * Stage D item 7 (D6, the class of report-53 #112): at the Corp's discard step no agenda is discarded while a non-agenda

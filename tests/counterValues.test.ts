@@ -1,4 +1,5 @@
-import { PACE, accessWorth, damageWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
+import { PACE, accessWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { DrawWhen, cardRate } from '../src/ai/valueModel';
 

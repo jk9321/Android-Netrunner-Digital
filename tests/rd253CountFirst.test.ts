@@ -18,7 +18,7 @@ import { iceSubroutines } from '../src/core/engine/ice';
 import { bestBreakPlan, bouncedCardPrice, breakPlans, iceCreditNeed, icePrice, subroutineCost, type RunOptions } from '../src/ai/runs';
 import { clickRate } from '../src/ai/valueModel';
 import { counterWorth } from '../src/ai/counterValues';
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';

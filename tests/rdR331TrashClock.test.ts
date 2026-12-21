@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
 import { createAgent } from '../src/ai';
-import { flatlineOdds, lifeGrip } from '../src/ai/effectValues';
+import { flatlineOdds, lifeGrip } from '../src/ai/damageClock';
 import { corpCardValue } from '../src/ai/evaluate';
 import { runOutcome } from '../src/ai/runner/read';
 import { trashClockStep } from '../src/ai/runs';

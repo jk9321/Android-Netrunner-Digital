@@ -254,7 +254,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // Spin Doctor's remote: the trash is worth less than its cost, so 4 fall to 0 and the iced one 2.88 -> 0.82
   // The played cards weigh in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): re-recorded with WRITE_SERVER_VALUES=1,
   // 32 of 127 move (by at most 31%), the HQ and R&D values and the serverWorth reads over them
-  // The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): re-recorded the same way, 13 of 127 move (all up, by up to 19%)
+  // The damage clock on the Corp's hand chance (damageClock.ts handThreatOdds): re-recorded the same way, 13 of 127 move (all up, by up to 19%)
   // R-388 (Orbital Superiority no longer a tag punisher): re-recorded, 2 of 127 move, the planogram board's HQ and R&D
   // (2.2966 -> 2.3177, 2.3423 -> 2.3844), whose Corp holds Orbital
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)

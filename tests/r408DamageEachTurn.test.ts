@@ -1,9 +1,10 @@
-// R-408: a card's damage each turn ends the game once (effectValues.ts damageEachTurn). Bladderwort's keep summed a
+// R-408: a card's damage each turn ends the game once (damageClock.ts damageEachTurn). Bladderwort's keep summed a
 // flatline over the turns left (perTurn of damageWorth at flatlineWorth): on the Standard board seed 701875 T17 (the
 // Runner's grip empty, the Corp on 1 credit) it read 194.95, 1.9x flatlineWorth 104.
 import { describe, expect, it } from 'vitest';
 import { corpCardValue } from '../src/ai/evaluate';
-import { damageEachTurn, damageWorth, perTurn } from '../src/ai/effectValues';
+import { perTurn } from '../src/ai/effectValues';
+import { damageEachTurn, damageWorth } from '../src/ai/damageClock';
 import { flatlineWorth } from '../src/ai/valueModel';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { findCardAnywhere } from '../src/core';

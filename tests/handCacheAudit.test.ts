@@ -2,7 +2,7 @@
  * Audit Step 2 (AI-CACHE-HIDDEN-STATE, spec /mnt/project-files/netrunner-ai/audit-fixes/spec-step2-cache-state.md;
  * findings in step2-cache-findings.md there). Three module maps keep keys that leave out part of what their value reads:
  * handValues clickWorth (the board), handValues drawWorth (what R&D, Archives, the grip and the heap hold, installed
- * cards' counters and hosts, the run under way) and effectValues damageThreat (which cards are out of the pool, not only
+ * cards' counters and hosts, the run under way) and damageClock damageThreat (which cards are out of the pool, not only
  * how many). Exact keys cost the Corp +19-50% decision time, so they stay as known debt (Step 4/5: exact hand-value keys
  * and the Runner's stack priced once per decision), and each map is kept to one game (valueModel scopeToGame).
  *
@@ -20,7 +20,7 @@ import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { valueLoops } from '../src/ai/valueModel';
 import { clearHandCaches, clickAudit, clickWorth, drawAudit } from '../src/ai/handValues';
-import { threatsAudit } from '../src/ai/effectValues';
+import { threatsAudit } from '../src/ai/damageClock';
 
 const audits = { click: clickAudit, draw: drawAudit, threat: threatsAudit };
 

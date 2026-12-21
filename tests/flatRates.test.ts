@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
-import { accessWorth, agendaOdds, coreSlotWorth, coreStep, damageWorth } from '../src/ai/effectValues';
+import { accessWorth, agendaOdds } from '../src/ai/effectValues';
+import { coreSlotWorth, coreStep, damageWorth } from '../src/ai/damageClock';
 import { playedWorth } from '../src/ai/handValues';
 import { sideStrength } from '../src/ai/evaluate';
 import { cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
