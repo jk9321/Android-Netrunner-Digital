@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
-import { SIMPLE, SimpleCorpAI } from '../src/ai/simpleCorp';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { giveCard, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 // Old Corp untangle step 4c: the old counted rez passed ice the run bypasses once rezzed unless the card has an effect of
-// its own on rez (CardAI rezEffect); the Simple Corp reads the same (SIMPLE.bypassRez). Rules 6.5.8a (a bypassed ice's
+// its own on rez (CardAI rezEffect); the Simple Corp reads the same (runRez). Rules 6.5.8a (a bypassed ice's
 // subroutines don't resolve), 6.9.2b (the rez window at approach). S-Dobrado 34012: "Run a central server. The first time
 // you encounter a piece of ice during that run, bypass it." Ping 30055: "When you rez this ice during a run against this
 // server, give the Runner 1 tag."
@@ -29,27 +29,20 @@ function board(ice: string): GameState {
   expect([run.activeRun?.phase, run.activeRun?.eventCode]).toEqual(['approach_ice', '34012']);
   return run;
 }
-const decide = (s: GameState, on: boolean): GameAction | null => {
-  const saved = SIMPLE.bypassRez;
-  SIMPLE.bypassRez = on;
-  try {
-    const b = structuredClone(s);
-    return new SimpleCorpAI({ search: false }).chooseRez(b, [b.corp.servers.hq.ice[0]]);
-  } finally {
-    SIMPLE.bypassRez = saved;
-  }
+const decide = (s: GameState): GameAction | null => {
+  const b = structuredClone(s);
+  return new SimpleCorpAI({ search: false }).chooseRez(b, [b.corp.servers.hq.ice[0]]);
 };
 const iceId = (s: GameState) => s.corp.servers.hq.ice[0].instanceId;
 
-describe('SimpleCorpAI does not rez ice the run bypasses (bypassRez)', () => {
-  it('S-Dobrado on HQ: Palisade, bypassed once rezzed, is left unrezzed; v1 paid for it', () => {
+describe('SimpleCorpAI does not rez ice the run bypasses', () => {
+  it('S-Dobrado on HQ: Palisade, bypassed once rezzed, is left unrezzed', () => {
     const s = board(PALISADE);
-    expect(decide(s, true)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: iceId(s) });
-    expect(decide(s, false)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: iceId(s) });
+    expect(decide(s)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: iceId(s) });
   });
 
   it("S-Dobrado on HQ: Ping is still rezzed for its tag on rez", () => {
     const s = board(PING);
-    expect(decide(s, true)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: iceId(s) });
+    expect(decide(s)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: iceId(s) });
   });
 });
