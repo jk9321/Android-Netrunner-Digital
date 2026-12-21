@@ -1118,9 +1118,10 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // Something to protect?
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
-      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires), unless this rez only
-      // taxes and its price takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks)) {
+      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
+      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
+      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
+      if (stakes && (stops || need > 0 || !blocks || (blocks && raw === 0))) {
         if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, need))) continue;
         return rez;
       }
