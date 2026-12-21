@@ -1,8 +1,7 @@
 /**
  * The tag clock's price of tags past the first (evaluate.ts tagClock reads it; tagLoss keeps the flat per-punisher
- * price): a Corp-turn punisher whose use grows with the tags or needs more than one (tagScaleWorth, each use's effects
- * by their owners, tagUseWorth), the tags' cost on later turns' runs into ice whose damage grows with them
- * (tagRunWorth), and the damage a resolved subroutine does at a tag count (resolvedSubDamage, Unleash's use).
+ * price): a Corp-turn punisher whose use grows with the tags (tagScaleWorth, each use's effects by their owners,
+ * tagUseWorth), the tags' cost on later turns' runs into ice whose damage grows with them (tagRunWorth), and the damage a resolved subroutine does at a tag count (resolvedSubDamage, Unleash's use).
  */
 import { CardInstance, GameState, SideCode } from '../core';
 import { agendaWorth } from './evaluate';
@@ -47,17 +46,18 @@ export function resolvedSubDamage(state: GameState, tags: number): number {
 }
 
 /**
- * What `tags` held add over one tag to a Corp-turn punisher's use on the Corp's next turn, as `viewer` sees it: the uses
- * played from HQ whose effect grows with the tags or that need more than one (scalingUses: Shipment from Vladisibirsk at
- * 2), each at tagUseWorth(tags) less tagUseWorth(1). The Corp's view: the best such card in HQ. The Runner's: the chance
- * HQ holds one (its one hidden-card pool, as tagLoss's punisher) times the pool's mean step. Inside the tag clock's frame
- * (a use's price reads the rig and the credits). A use met in a run is the run model's, not this term's.
+ * What `tags` held add over the fewest a use needs to a Corp-turn punisher's use on the Corp's next turn, as `viewer`
+ * sees it: the uses played from HQ whose effect grows with the tags (scalingUses: IP Enforcement's X, Unleash's
+ * subroutine at tags - 1), each at tagUseWorth(tags) less tagUseWorth at its floor (tagFloor). A use whose effect is
+ * flat once its need is met (Shipment from Vladisibirsk at 2) adds nothing: its threshold is tagLoss's flat price. The
+ * Corp's view: the best such card in HQ. The Runner's: the chance HQ holds one (its one hidden-card pool, as tagLoss's
+ * punisher) times the pool's mean step. Inside the tag clock's frame (a use's price reads the rig and the credits). A use met in a run is the run model's, not this term's.
  */
 export function tagScaleWorth(state: GameState, viewer: SideCode, tags: number): number {
   const codes = scalingUses(state, tags);
   if (codes.length === 0) return 0;
   return withPricing({ pricingTagLoss: true }, () => {
-    const step = (code: string) => Math.max(0, tagUseWorth(state, code, tags, viewer) - tagUseWorth(state, code, 1, viewer));
+    const step = (code: string) => Math.max(0, tagUseWorth(state, code, tags, viewer) - tagUseWorth(state, code, tagFloor(code), viewer));
     const corp = state.corp;
     if (viewer === 'corp') return Math.max(0, ...corp.hq.filter(c => codes.includes(c.cardCode)).map(c => step(c.cardCode)));
     if (corp.hq.length === 0) return 0;
@@ -74,23 +74,21 @@ export function tagScaleWorth(state: GameState, viewer: SideCode, tags: number):
 }
 
 /**
- * What `tags` held add over one tag to the Runner's runs on its later turns, against ice whose subroutine damage grows with
- * the tags (a tag use met in a run: Vicsek's X, which its use caps at the grip + 1): for each such code, the chance a
- * run meets it x PACE's runs a turn x the damage its use does at `tags` less at one tag, by damageWorth at the grip (a
- * lethal step is the game). The chance a run meets it: the installed ice that is, or may be, that code over the installed
- * ice (the Corp's view its own ice; the Runner's a rezzed copy, and an unrezzed ice by the unseen ice pool's share,
+ * What `tags` held add over the fewest a use needs to the Runner's runs on its later turns, against ice whose
+ * subroutine damage grows with the tags (a tag use met in a run: Vicsek's X, which its use caps at the grip + 1; a flat
+ * damage once the need is met, Doomscroll at 2, adds nothing): for each such code, the chance a run meets it x PACE's
+ * runs a turn x the damage its use does at `tags` less at its floor (tagFloor), by damageWorth at the grip (a lethal
+ * step is the game). The chance a run meets it: the installed ice that is, or may be, that code over the installed ice
+ * (the Corp's view its own ice; the Runner's a rezzed copy, and an unrezzed ice by the unseen ice pool's share,
  * unseenIcePool; a stated approximation: one ice of the server met a run). The run being made is the run model's
  * (tankDamage reads the tags held); this is the holding cost of the tags on later turns. Inside the tag clock's frame.
  */
 export function tagRunWorth(state: GameState, viewer: SideCode, tags: number): number {
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
-  const hitAt = (code: string, n: number): number => {
-    const use = CARDS[code]!.tagUse!;
-    return n < use.needs ? 0 : (use.does(state, n).damage ?? 0);
-  };
+  const hitAt = (code: string, n: number): number => CARDS[code]!.tagUse!.does(state, n).damage ?? 0;
   const codes = [...new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId)).map(c => c.cardCode))].filter(code => {
     const use = CARDS[code]?.tagUse;
-    return use !== undefined && use.clock !== false && use.from === 'run' && hitAt(code, tags) !== hitAt(code, 1);
+    return use !== undefined && use.clock !== false && use.from === 'run' && tags >= use.needs && hitAt(code, tags) !== hitAt(code, tagFloor(code));
   });
   if (codes.length === 0) return 0;
   const ice = Object.values(state.corp.servers).flatMap(sv => sv.ice);
@@ -102,28 +100,33 @@ export function tagRunWorth(state: GameState, viewer: SideCode, tags: number): n
       const copies = ice.filter(c => (viewer === 'corp' || c.isRezzed) && c.cardCode === code).length;
       const maybe = pool.length ? (ice.filter(c => !c.isRezzed).length * pool.filter(c => c.cardCode === code).length) / pool.length : 0;
       const meet = Math.min(1, (copies + maybe) / ice.length);
-      const step = damageWorth(state, hitAt(code, tags)) - damageWorth(state, hitAt(code, 1));
+      const step = damageWorth(state, hitAt(code, tags)) - damageWorth(state, hitAt(code, tagFloor(code)));
       worth += meet * PACE.runs * Math.max(0, step);
     }
     return worth;
   });
 }
 
-/** The live Corp cards' codes (decklist less what is gone, as tagDamagePossible) with a clock-counted use from HQ that grows with `tags` or needs more than one. */
+/** The fewest tags a growth step of `code`'s tag use is read from: the tags it needs, at least one (the clock's first tag is tagLoss's). */
+function tagFloor(code: string): number {
+  return Math.max(1, CARDS[code]?.tagUse?.needs ?? 1);
+}
+
+/** The live Corp cards' codes (decklist less what is gone, as tagDamagePossible) with a clock-counted use from HQ, met at `tags`, whose effect grows with them. */
 function scalingUses(state: GameState, tags: number): string[] {
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId)).map(c => c.cardCode));
   return [...codes].filter(code => {
     const use = CARDS[code]?.tagUse;
     if (use === undefined || use.clock === false || use.from !== 'hq') return false;
-    return use.needs > 1 || JSON.stringify(use.does(state, tags)) !== JSON.stringify(use.does(state, 1));
+    return tags >= use.needs && JSON.stringify(use.does(state, tags)) !== JSON.stringify(use.does(state, tagFloor(code)));
   });
 }
 
 /**
  * One use of `code`'s tag use with the Runner on `tags` tags, as `viewer` prices it: its effects (TagUse.does) each by
  * its owner (tagEffectWorth), less its best use with no tag (TagUse.without); 0 below the tags it needs. Read by the tag
- * clock's scaling step (tagScaleWorth). Kept per board, code, count and view.
+ * clock's growth step (tagScaleWorth). Kept per board, code, count and view.
  */
 export function tagUseWorth(state: GameState, code: string, tags: number, viewer: SideCode): number {
   const use = CARDS[code]?.tagUse;

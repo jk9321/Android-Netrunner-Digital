@@ -639,8 +639,8 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const perTurn = memoHome
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
-  // A punisher whose use grows with the tags held, or needs more than one, adds what `tags` buy over one tag (tagScaleWorth),
-  // on top of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
+  // A punisher whose use grows with the tags held adds what `tags` buy over the fewest it needs (tagScaleWorth), on top
+  // of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
   // against ice whose damage grows with them (tagRunWorth). Both are a later turn's price, read on the decision's root
   // board (the anchor's, as iceServers and rootDeckAverage read) at this board's tag count: a stated approximation (the
   // root's grip, ice and HQ, not the line's), as the tag clock is read on every board a decision prices
