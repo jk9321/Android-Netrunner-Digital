@@ -13,7 +13,7 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses } from './runs';
+import { breachAccesses } from './accessPrices';
 import { remoteAgendaOdds } from './serverOdds';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { trashedCardCost } from './subroutineCosts';
@@ -247,7 +247,7 @@ export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): 
  * listed keep (corpKeepValue): a card whose own worth reads a draw prices the cards drawn into its server, and their
  * prices read this card again (an agenda's steal odds price the Runner's breach trashing it), so the board price would
  * loop there. A valuation rule, not a loop guard: it holds inside every draw's average, where a loop would fire or not.
- * Read by rootAssetKeep and runs.ts trashNetNoPurse.
+ * Read by rootAssetKeep and accessPrices.ts trashNetNoPurse.
  */
 export function averagedCardValue(card: CardInstance, state: GameState, viewer: SideCode, left = false): number {
   return pricing().averaging ? corpKeepValue(card.cardCode) : corpCardValue(card, state, viewer, left);

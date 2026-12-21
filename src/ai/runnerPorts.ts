@@ -1,5 +1,6 @@
 import type { GameState } from '../core';
-import type { BreachPurse, RunOptions, RunnerMemory } from './runs';
+import type { RunOptions, RunnerMemory } from './runs';
+import type { BreachPurse } from './accessPrices';
 
 /**
  * The one seam where prompts.ts and the card entries read the Runner's walk readers (runner/read.ts,

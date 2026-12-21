@@ -16,7 +16,8 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
-import { runPrices, serverDeny, serverValue, unseenStealWorth } from './runs';
+import { runPrices, serverValue } from './runs';
+import { serverDeny, unseenStealWorth } from './accessPrices';
 import { advanceReach, eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
@@ -203,7 +204,7 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
  * compares with credits) and whose tank is no way past either (subroutineCosts.ts payOrTank, the Runner's own rule), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
  * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
- * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
+ * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, accessPrices.ts serverDeny; the comparison
  * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
  * passes at the measured unknown-ice rates.
  * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's

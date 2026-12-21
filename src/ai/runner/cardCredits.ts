@@ -118,7 +118,7 @@ export function cardSpendWorth(state: GameState, payers: CardPayer[], hosted: nu
 
 /**
  * The credits left on the payers after `hosted` and `stealth` were spent, one entry per credit in the engine's order, as
- * the access's purse spends them (runs.ts purseSpend): the worth of each kept credit, and how many vanish with the run.
+ * the access's purse spends them (accessPrices.ts purseSpend): the worth of each kept credit, and how many vanish with the run.
  * not the `programs` payers': an access cost is no program's (rules 1.10.4b), so their credits are no purse money.
  * The `success` payers' are, all of them (the walk spends none: no ice is met after the success, 6.9.5a).
  */

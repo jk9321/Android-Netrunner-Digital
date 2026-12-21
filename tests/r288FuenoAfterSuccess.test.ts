@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { accessPurse } from '../src/ai/runner/walkWorth';
-import { rootCardAccess } from '../src/ai/runs';
+import { rootCardAccess } from '../src/ai/accessPrices';
 import { physarumCost } from '../src/ai/iceCosts';
 import { runBudget } from '../src/ai/breakPlans';
 import { runLine } from '../src/ai/runner/runLine';

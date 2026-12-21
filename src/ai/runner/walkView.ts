@@ -24,7 +24,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { gathering } from '../walk/gathering';
 import { CARDS } from '../cards';
 import type { RunOptions } from '../runs';
-import { runFire } from '../runs';
+import { runFire } from '../accessPrices';
 import { corpRezzes, runFirstIceUses } from '../iceCosts';
 import { asRezzed, subroutineFacts, trashHits } from '../subroutineCosts';
 import { searchIce } from '../walk/traversal';

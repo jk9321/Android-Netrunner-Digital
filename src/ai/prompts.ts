@@ -5,7 +5,8 @@ import { CARDS, breachAccessOf, dividendsOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { NOTHING, RunOptions, RunnerMemory, accessAnswer, breachedServer, extraAccessWorth, runRestWorth } from './runs';
+import { NOTHING, RunOptions, RunnerMemory, accessAnswer, extraAccessWorth, runRestWorth } from './runs';
+import { breachedServer } from './accessPrices';
 import { weakestIce } from './iceCosts';
 import { keepBonus } from './synergy';
 import { corpPorts } from './corpPorts';
@@ -802,8 +803,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_choice', optionId: best.server ?? servers[0] } };
   }
 
-  // A breachAccess card's prompt (Devadatta Drone) on the walk's price (runs.ts breachAccesses): "use"
-  // iff one more access of the breached server (runs.ts breachedServer) beats the counter it spends (7.3.5b)
+  // A breachAccess card's prompt (Devadatta Drone) on the walk's price (accessPrices.ts breachAccesses): "use"
+  // iff one more access of the breached server (accessPrices.ts breachedServer) beats the counter it spends (7.3.5b)
   const access = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun && 'source' in prompt ? breachAccessOf(prompt.source.cardCode) : undefined;
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
   const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;

@@ -15,7 +15,7 @@ import { corpCardValue, keepValue } from '../../../src/ai/evaluate';
 import { heldWorth, inDecision } from '../../../src/ai/handValues';
 import { cardRate } from '../../../src/ai/valueModel';
 import { turnsLeft } from '../../../src/ai/cardProfiles';
-import { accessTrash } from '../../../src/ai/runs';
+import { accessTrash } from '../../../src/ai/accessPrices';
 import { creditCost } from '../../../src/ai/subroutineCosts';
 import { runnerPorts } from '../../../src/ai/runnerPorts';
 

@@ -1,7 +1,7 @@
 /**
  * R-246/R-247 (brief netrunner-ai/runner-rework/briefs/rd-246-steal-toll.md rev 1; red team
  * adversarial/2026-12-04-parhelion-ai findings 1-2 and adversarial/2026-12-04-rd-246-steal-toll findings 1-3): damage
- * another Corp card adds to a steal or a trash, read by the steal's owner (runs.ts stealHit) and the trash's owner
+ * another Corp card adds to a steal or a trash, read by the steal's owner (accessPrices.ts stealHit) and the trash's owner
  * (trashHit), and the Thule prompt answered on the whole pending hit (accessAnswer, tollPays).
  * Rules (Comprehensive Rules v26.03): 10.4.4 (damage past the grip flatlines), 1.17.3d (an accessed agenda must be
  * stolen), 10.3.1a and c (a winning steal ends the game before "when stolen" abilities), 1.16.11b ("unless" costs),
@@ -11,7 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, actingSide, activePrompt, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { TOLL_OPTIONS, accessSteal, accessTrash, serverValue, stealHit, type BreachPurse } from '../src/ai/runs';
+import { TOLL_OPTIONS, serverValue } from '../src/ai/runs';
+import { accessSteal, accessTrash, stealHit, type BreachPurse } from '../src/ai/accessPrices';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { installCorpForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';

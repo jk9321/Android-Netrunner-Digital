@@ -13,7 +13,7 @@ import type { GameState } from '../src/core';
 import { marksTail, runLine, runnerReading, type RunnerWalkState } from '../src/ai/runner/runLine';
 import { endWorth, flatlineLoss, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { gatherRun } from '../src/ai/runner/walkView';
-import { accessFires } from '../src/ai/runs';
+import { accessFires } from '../src/ai/accessPrices';
 import { Traversal, walkWork, type WalkGrain } from '../src/ai/walk/traversal';
 import { inDecision } from './helpers/pricing';
 

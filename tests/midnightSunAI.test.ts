@@ -4,7 +4,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import { createAgent } from '../src/ai';
 import { answerPrompt, runEventOptions, sabotagePick } from '../src/ai/prompts';
-import { rootCardAccess } from '../src/ai/runs';
+import { rootCardAccess } from '../src/ai/accessPrices';
 import { breakPlans, breakRoom, runBudget } from '../src/ai/breakPlans';
 import { clickBreaks } from '../src/ai/subroutineCosts';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';

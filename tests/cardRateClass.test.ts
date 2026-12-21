@@ -118,7 +118,7 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'prompts.ts': [['now', 'sabotagePick: a card off the top of R&D the Corp trashes instead of an HQ card']],
   // R-390 S12: a draw subroutine's card is in HQ now (Jailbreak's success draws' class)
   'subroutineCosts.ts': [['now', 'corpDrawPrice: the cards a draw subroutine gives the Corp']],
-  'runs.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
+  'accessPrices.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');

@@ -291,11 +291,11 @@ export interface RunFacts {
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
-   * Baotixita). Read by the steal's owner (runs.ts stealHit). */
+   * Baotixita). Read by the steal's owner (accessPrices.ts stealHit). */
   stealToll?: AccessToll;
   /** R-247: what the Runner suffers when it trashes a Corp card while this one is active: `self`, this card only (Public
    * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
-   * owner (runs.ts trashHit). */
+   * owner (accessPrices.ts trashHit). */
   trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
@@ -403,7 +403,7 @@ export interface CardAI {
    * a nested cost the Runner chooses to pay, 1.16.11b): read by effectValues.ts certainHit. */
   unlessPays?: number;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
-   * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
+   * (Devadatta Drone on R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
    * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
   breachAccess?: { server: string; counter: CounterType; most?: number };
@@ -414,7 +414,7 @@ export interface CardAI {
   abilityBreach?: { server: string; ability: number; counter: CounterType };
   /** Runner rig card that, on a successful run on `server`, may spend a hosted counter to look at and arrange the top `seen`
    * cards instead of breaching (Cataloguer, R&D, 4). With its own abilityBreach on that server still payable after (a
-   * counter and a click left), the line is the best of the `seen` cards accessed by that breach: runs.ts arrangeLineWorth,
+   * counter and a click left), the line is the best of the `seen` cards accessed by that breach: accessPrices.ts arrangeLineWorth,
    * read by the walk's breach end and the arrange prompt's answer alike. */
   arrangeInstead?: { server: string; seen: number; counter: CounterType };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp

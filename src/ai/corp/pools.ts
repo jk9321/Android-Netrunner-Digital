@@ -3,7 +3,7 @@ import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { breachPool, fixedAgendas } from '../accessRisk';
 import { evaluate } from '../evaluate';
-import { breachedServer, canPaySteal, stealSet } from '../runs';
+import { breachedServer, canPaySteal, stealSet } from '../accessPrices';
 import { CARDS, stolenPointsOf } from '../cards';
 import { installedRunnerCards } from '../../core/engine/damage';
 

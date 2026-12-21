@@ -4,7 +4,7 @@ import '../src/ai';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { answerPrompt } from '../src/ai/prompts';
-import { stealTax } from '../src/ai/runs';
+import { stealTax } from '../src/ai/accessPrices';
 import { subroutineCost, traceNeed } from '../src/ai/subroutineCosts';
 import { stealDamage } from '../src/ai/effectValues';
 import { counterWorth } from '../src/ai/counterValues';

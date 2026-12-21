@@ -1,10 +1,10 @@
 /**
  * R-D 2g (brief netrunner-ai/runner-rework/briefs/rd-2g-uninstalled-trash.md rev 1, R-225).
- * c0 (red team S2): the access answer reads the server the run breaches (runs.ts breachedServer), not the attacked one:
+ * c0 (red team S2): the access answer reads the server the run breaches (accessPrices.ts breachedServer), not the attacked one:
  * an Eru Ayase-Pessoa run on Archives breaches R&D instead (engine actions/run.ts breachInstead), as the walk reads it
  * (runner/inRun.ts breachAs).
  * 2g: the Corp's loss when the Runner trashes an accessed card is read from the owner of the zone the card is in
- * (runs.ts trashedWorth, inside the one trash owner accessTrash): installed V11 (corpCardValue), HQ V3 (heldWorth), R&D V3
+ * (accessPrices.ts trashedWorth, inside the one trash owner accessTrash): installed V11 (corpCardValue), HQ V3 (heldWorth), R&D V3
  * less V4 (cardRate 'later'). Rules (Comprehensive Rules v26.03): 7.1.5, 7.1.5a (some operations have trash costs),
  * 7.1.5b (no card in Archives can be trashed), 1.19.2; rule 10.2.2a for the swap test (the Runner's view, not the real R&D).
  */
@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, activePrompt, createCardInstance, findCardAnywhere } from '../src/core';
 import { seenInHand } from '../src/core/engine/helpers';
-import { accessFires, accessTrash, breachedServer, type BreachPurse } from '../src/ai/runs';
+import { accessFires, accessTrash, breachedServer, type BreachPurse } from '../src/ai/accessPrices';
 import { creditCost } from '../src/ai/subroutineCosts';
 import { accessPurse } from '../src/ai/runner/walkWorth';
 import { runnerDecisionView } from '../src/ai/turnPlanner';

@@ -22,7 +22,7 @@ import { GameState } from '../../core';
 import { pendingAbilitySources } from '../../core/engine/triggers';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
-import { runFire } from '../runs';
+import { runFire } from '../accessPrices';
 import { frameChecks } from '../pricing';
 import { Traversal, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';

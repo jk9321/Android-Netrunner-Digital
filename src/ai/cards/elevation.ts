@@ -505,7 +505,7 @@ export const ELEVATION: Record<string, CardAI> = {
     corp: (state, code, { cost, risk }) => ({ keep: perTurn(state, counterWorthOf(state, code, 'power'), risk, 0, 3) - cost }),
     counters: { power: () => 1.5 }, // 1 net damage each, when an agenda is scored or stolen
     counterFormulas: { power: gioanPower },
-    // The Runner's steal price (runs.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
+    // The Runner's steal price (accessPrices.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
     runFacts: { stealToll: { damage: { kind: 'net', n: 1, plusCounters: { kind: 'power', max: 2 } }, firstEachTurn: true, rezzed: true } },
     // "Do 1 net damage plus 1 net damage for each power counter removed this way" (up to 2). The text read 3 whatever the
     // counters (ai-winnow-reach): 1 and the most counters a copy on the board hosts, up to 2. Counters are placed only when

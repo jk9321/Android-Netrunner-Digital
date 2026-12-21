@@ -4,7 +4,7 @@ import { createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { asSide } from '../src/ai/pricing';
-import { breachAccesses } from '../src/ai/runs';
+import { breachAccesses } from '../src/ai/accessPrices';
 import { icePrice } from '../src/ai/iceCosts';
 import { breakPlans } from '../src/ai/breakPlans';
 import { runRow } from '../src/ai/runner/read';

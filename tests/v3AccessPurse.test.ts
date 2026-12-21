@@ -10,7 +10,8 @@ import '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameState, createCardInstance, getCardDefinition } from '../src/core';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
-import { accessTag, serverValue, type BreachPurse } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { accessTag, type BreachPurse } from '../src/ai/accessPrices';
 import { creditCost, tagCost } from '../src/ai/subroutineCosts';
 import { corpCardValue } from '../src/ai/evaluate';
 import { damageWorth } from '../src/ai/effectValues';
@@ -69,7 +70,7 @@ describe('V3 S2: the tag after a trash and BANGUN\'s tag priced with the clicks 
     return s;
   }
   // Plaza's worth left (2.57) is below the tag's cheapest price (3.25, a click and 2 credits to clear it), so its trash is
-  // worth 0 with the tag priced either way: the pin is on the tag the trash's net takes off (runs.ts accessTag)
+  // worth 0 with the tag priced either way: the pin is on the tag the trash's net takes off (accessPrices.ts accessTag)
   it('Plaza, one click left after the run (a planning ask: no run on the board): the tag costs what it costs at the access', () => {
     const b = plaza(1);
     const cost = getCardDefinition(PLAZA).trash_cost!;

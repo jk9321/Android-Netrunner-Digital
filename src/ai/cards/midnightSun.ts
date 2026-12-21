@@ -4,7 +4,8 @@ import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
-import { rootCardAccess, type RunOptions } from '../runs';
+import { type RunOptions } from '../runs';
+import { rootCardAccess } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
@@ -112,12 +113,12 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Carpe Diem: 4 credits and a run on the mark
   '33012': { mulliganKeep: true, synergy: { gives: { econ: 1.5, runs: 0.5 } } },
   // Pinhole Threading: run any server; on success, 1 card in another server's root accessed instead of a breach (an
-  // agenda there can't be stolen or trashed): the Runner picks the best such card (runs.ts rootCardAccess)
+  // agenda there can't be stolen or trashed): the Runner picks the best such card (accessPrices.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
     run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId).value : 1 }),
     // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
-    // Runner by then, runs.ts accessCredits)
+    // Runner by then, accessPrices.ts accessCredits)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'access' || !state.activeRun) return undefined;
       const card = bestRootElsewhere(state, state.activeRun.server).card;

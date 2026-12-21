@@ -6,12 +6,12 @@ import { createAgent } from '../src/ai';
 import { flatlineOdds, lifeGrip } from '../src/ai/effectValues';
 import { corpCardValue } from '../src/ai/evaluate';
 import { runOutcome } from '../src/ai/runner/read';
-import { trashClockStep } from '../src/ai/runs';
+import { trashClockStep } from '../src/ai/accessPrices';
 import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
- * A trash's step on the damage clock (runs.ts trashClockStep; registry V18): trashing an accessed HQ operation whose entry
+ * A trash's step on the damage clock (accessPrices.ts trashClockStep; registry V18): trashing an accessed HQ operation whose entry
  * states its own-turn damage (Measured Response, Complete Image) takes its hit off the clock, and the access trash pricer
  * (accessTrash) counts it; an installed damage card's worth is its entry's, which prices the damage already. Flatline: more
  * damage than cards in the grip (1.7.2b, 10.4.4); the hand size limit caps the grip the Runner ends its turn with (5.5.2a);

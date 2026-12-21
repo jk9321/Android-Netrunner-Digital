@@ -3,7 +3,7 @@
  * adversarial/2026-12-03-cleanup-lane6bc/findings.md, R1 in its re-check).
  *
  * Item 1 (F169): the Corp's reads of what a run takes read the server the run breaches (corp/pools.ts stakeServer over R-D's
- * runs.ts breachedServer), not the attacked one. Rules: 6.9.4d-g and 6.9.5b (Maintenance Access 35016, "the attacked
+ * accessPrices.ts breachedServer), not the attacked one. Rules: 6.9.4d-g and 6.9.5b (Maintenance Access 35016, "the attacked
  * server changes to HQ": the run breaches HQ); Eru Ayase-Pessoa 34007 and Beatriz Friere Gonzalez 34028 ("instead of
  * breaching ..., breach R&D"); Burner 34085 and Privileged Access (no breach: nothing at stake); 7.4.1d, 7.3.2, 7.2.3 (every
  * card in Archives is a candidate, facedown ones turned faceup, an accessed agenda is stolen: runLoss reads both piles,

@@ -30,7 +30,7 @@ export function runCreditKind(card: CardInstance, central = true, programs = fal
 }
 /**
  * The card-credit kinds: the walk's sums (WalkState.hosted, .stealth, .programs), and `success`, the credits that pay
- * from the run's success on (the breach's purse only: runner/walkWorth.ts endParts, runs.ts accessCredits).
+ * from the run's success on (the breach's purse only: runner/walkWorth.ts endParts, accessPrices.ts accessCredits).
  */
 export type RunCreditKind = 'hosted' | 'stealth' | 'programs' | 'success';
 

@@ -16,7 +16,8 @@ import { type GameAction, type GameState, cardDef, createCardInstance, getCardSc
 import { CARDS } from '../src/ai/cards';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome } from '../src/ai/runner/read';
-import { accessFires, serverValue, type RunnerMemory } from '../src/ai/runs';
+import { serverValue, type RunnerMemory } from '../src/ai/runs';
+import { accessFires } from '../src/ai/accessPrices';
 import { serverStoppers } from '../src/ai/walk/stoppers';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 import { asSide } from '../src/ai/pricing';

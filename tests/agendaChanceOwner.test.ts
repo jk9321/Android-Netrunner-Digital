@@ -11,7 +11,7 @@ import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
-import { rootCardAccess } from '../src/ai/runs';
+import { rootCardAccess } from '../src/ai/accessPrices';
 import { bareLiveThreat, remoteAgendaOdds, rootTrapShare } from '../src/ai/serverOdds';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
 import { newGame, startRunnerTurn } from './helpers';

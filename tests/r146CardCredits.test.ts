@@ -16,7 +16,8 @@ import { cardSpendWorth, cardTakes, leftAfter, runPayers } from '../src/ai/runne
 import { inRunOptions } from '../src/ai/runner/inRun';
 import { runOutcome } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
-import { type BreachPurse, serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { type BreachPurse } from '../src/ai/accessPrices';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 

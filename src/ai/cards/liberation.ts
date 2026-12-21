@@ -479,7 +479,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 1, upgrade: [1, 1] },
     // A trap: pay 2 on access for meat damage. Her worth is that threat on a later access, read at the grip the Runner
     // comes back with (its hand size: it draws first); the damage of an access under way, a flatline included, is the
-    // access's own price (runs.ts trapCost, effectValues.ts accessHit). At a hand size of 1 the flatline threat is real
+    // access's own price (accessPrices.ts trapCost, effectValues.ts accessHit). At a hand size of 1 the flatline threat is real
     corp: state => {
       const value = Math.max(0.3, 0.5 * (damageWorth(state, 2, false, state.runner.handSizeLimit ?? 5) - 2));
       return { keep: value, upgrade: [value, value] };

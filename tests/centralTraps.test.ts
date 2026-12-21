@@ -1,7 +1,7 @@
 /**
  * R-181 (R-C1 CP2 fix round F1, brief runner-rework/briefs/rc1-cp2-f1-central-traps.md rev 1; CP2 exploit hunt finding 1,
  * red team adversarial/2026-12-01-rc1-cp2-f1): a trap accessed in HQ or R&D, or a rezzed root card that hurts on access,
- * is priced by what it does there (runs.ts trapCost, centralTraps; effectValues.ts accessHit), and the extra-access
+ * is priced by what it does there (accessPrices.ts trapCost, centralTraps; effectValues.ts accessHit), and the extra-access
  * answers (Mary, Rotary) read the same price (extraAccessWorth). Rules: 10.4.4 (more damage than the grip flatlines), 7.3.4
  * (every candidate is accessed), 7.3.5b (an additional access applies as the breach begins), 7.4.7a (R&D from the top
  * down), 10.2.2b and 1.12.3 (what the Runner saw stays known).

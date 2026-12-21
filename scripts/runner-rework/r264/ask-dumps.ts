@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import '../../../src/ai';
 import { asSide } from '../../../src/ai/pricing';
 import { runLine } from '../../../src/ai/runner/runLine';
-import { accessFires } from '../../../src/ai/runs';
+import { accessFires } from '../../../src/ai/accessPrices';
 import { Traversal, walkWork } from '../../../src/ai/walk/traversal';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
