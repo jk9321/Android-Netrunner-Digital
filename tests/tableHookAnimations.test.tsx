@@ -33,6 +33,7 @@ import {
   useGameOverFinale,
   useHandHit,
   useHostTethers,
+  useIdentityFlip,
   useIdentityPulse,
   useIncomingCard,
   useLockdownPulse,
@@ -56,6 +57,7 @@ import { RunnerBoard } from '../src/ui/components/RunnerBoard';
 import { ServerColumn } from '../src/ui/components/ServerColumn';
 import { SideStrip } from '../src/ui/components/SideStrip';
 import { IdentityPulseRing, resolveTracePlugPoint } from '../src/ui/components/TableFxOverlay';
+import { MobileSideStatus } from '../src/ui/mobile/MobileHud';
 import { GameStateContext } from '../src/ui/liveValues';
 import { TabletopHoverContext } from '../src/ui/tabletopHover';
 import { renderAs } from './seatHelpers';
@@ -1157,6 +1159,93 @@ describe('Wired TableHooks animations', () => {
       expect(boardHtml).toContain('data-testid="corp-lockdown-server"');
       expect(boardHtml).toContain('HQ');
       expect(boardHtml.indexOf('data-testid="corp-lockdown"')).toBeLessThan(boardHtml.indexOf('data-testid="pile-archives"'));
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+      vi.useRealTimers();
+    }
+  });
+
+  it('29. Double-faced identity flip emits in-place flip FX (violet for back, faction for front) and updates MobileSideStatus', () => {
+    vi.useFakeTimers();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    try {
+      const HOSHIKO = '26066';
+      const EARTH_STATION = '26120';
+      const MELIES_U = '36036';
+
+      // A. Runner flips Hoshiko Shiro to back face
+      const s = newGame();
+      s.turnNumber = 2;
+      setIdentity(s, 'runner', HOSHIKO);
+      const prevFlipBack = structuredClone(s);
+      s.runner.identity.flipped = true;
+
+      const backFx = emitTableFx(prevFlipBack, s, 'runner');
+      expect(backFx.identityFlips).toEqual([
+        expect.objectContaining({ side: 'runner', flipped: true, subtitle: 'Mahou Shoujo' }),
+      ]);
+      expect(readHook(() => useIdentityFlip('runner'))).toMatchObject({
+        side: 'runner',
+        flipped: true,
+        subtitle: 'Mahou Shoujo',
+      });
+
+      const ringBackHtml = renderToStaticMarkup(<IdentityPulseRing side="runner" />);
+      expect(ringBackHtml).toContain('data-testid="identity-flip-inboard-runner"');
+      expect(ringBackHtml).toContain('fx-id-flip-inboard-violet');
+
+      const mobileHtml = renderToStaticMarkup(
+        <MobileSideStatus
+          side="runner"
+          edge="bottom"
+          state={s}
+          viewer="runner"
+          onInspect={() => {}}
+          onOpenZone={() => {}}
+        />,
+      );
+      expect(mobileHtml).toContain('Hoshiko Shiro: Mahou Shoujo');
+      expect(mobileHtml).toContain('data-testid="mobile-identity-flip-runner"');
+      expect(mobileHtml).toContain('fx-id-flip-inboard-violet');
+
+      // Clears after IDENTITY_FLIP_MS
+      vi.advanceTimersByTime(1600);
+      expect(readHook(() => useIdentityFlip('runner'))).toBeNull();
+
+      // B. Runner flips Hoshiko Shiro back to front face (faction pink tone)
+      const prevFlipFront = structuredClone(s);
+      s.runner.identity.flipped = false;
+      const frontFx = emitTableFx(prevFlipFront, s, 'runner');
+      expect(frontFx.identityFlips).toEqual([
+        expect.objectContaining({ side: 'runner', flipped: false, subtitle: 'Untold Protagonist' }),
+      ]);
+      const ringFrontHtml = renderToStaticMarkup(<IdentityPulseRing side="runner" />);
+      expect(ringFrontHtml).toContain('fx-id-flip-inboard-runner');
+
+      // C. Corp Earth Station flip
+      clearTableFx();
+      const sEarth = newGame();
+      sEarth.turnNumber = 2;
+      setIdentity(sEarth, 'corp', EARTH_STATION);
+      const prevEarth = structuredClone(sEarth);
+      sEarth.corp.identity.flipped = true;
+      const earthFx = detectTableFx(prevEarth, sEarth, 'corp');
+      expect(earthFx.identityFlips).toEqual([
+        expect.objectContaining({ side: 'corp', flipped: true, subtitle: 'Ascending to Orbit' }),
+      ]);
+
+      // D. Corp Méliès U 3-back resolution (Archives -> Disposal Grounds)
+      const sMelies = newGame();
+      sMelies.turnNumber = 2;
+      setIdentity(sMelies, 'corp', MELIES_U);
+      const prevMelies = structuredClone(sMelies);
+      sMelies.corp.identity.flipped = true;
+      sMelies.corp.secrets = { ...sMelies.corp.secrets, meliesServer: 'archives' };
+      const meliesFx = detectTableFx(prevMelies, sMelies, 'corp');
+      expect(meliesFx.identityFlips).toEqual([
+        expect.objectContaining({ side: 'corp', flipped: true, subtitle: 'Disposal Grounds' }),
+      ]);
     } finally {
       (globalThis as { window?: unknown }).window = prevWindow;
       vi.useRealTimers();
