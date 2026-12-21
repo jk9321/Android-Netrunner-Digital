@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { GameState, cardDef, createCardInstance, getCardDefinition } from '../src/core';
-import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
+import { HeuristicRunnerAI } from '../src/ai';
 import { newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -10,26 +10,16 @@ import { newGame, startRunnerTurn } from './helpers';
  * (after its click). Where that breaks, the AI holds the card: a held Hedge Fund was counted twice (as a card in HQ
  * and as future credits), so playing it scored below a click for a credit (plan.heldMoney).
  *
- * Guard: every card that gains at least 2 credits more than its cost, with nothing else to set up first, must rank
- * above a click for a credit, with just enough credits to play it and with 4 more. Turn 1, a starter hand, 3 or 4
- * clicks: Petty Cash's "not finished an action" holds. Creative Commission loses the clicks left, so it is checked
- * on the last click.
+ * Guard: every Runner card that gains at least 2 credits more than its cost, with nothing else to set up first, must
+ * rank above a click for a credit, with just enough credits to play it and with 4 more. Turn 1, a starter hand, 4
+ * clicks. Creative Commission loses the clicks left, so it is checked on the last click. (The Corp's money cards are
+ * played by SimpleCorpAI's rules, which hold no such ranking.)
  */
 const MONEY: Record<string, string> = {
   '30002': 'Wildcat Strike',
   '30020': 'Creative Commission',
   '30030': 'Sure Gamble',
   '34001': 'Strike Fund',
-  '30048': 'Hansei Review',
-  '30056': 'Predictive Planogram',
-  '30064': 'Government Subsidy',
-  '30075': 'Hedge Fund',
-  '35055': 'Peer Review',
-  '35081': 'Petty Cash',
-  '36032': 'Caveat Emptor',
-  '36063': 'Vulture Fund',
-  '34037': 'Greasing the Palm',
-  '34045': 'Mindscaping',
 };
 
 function position(code: string, extra: number): { state: GameState; id: string } {
@@ -40,23 +30,17 @@ function position(code: string, extra: number): { state: GameState; id: string }
   state.turnStep = null;
   state.priority = undefined;
   const card = createCardInstance(state, code);
-  if (def.side_code === 'corp') {
-    state.corp.hq.push(card);
-    state.corp.credits = (def.cost ?? 0) + extra;
-  } else {
-    startRunnerTurn(state);
-    // Room in the grip, so Wildcat Strike's draw 4 isn't discarded
-    state.runner.grip = [...state.runner.grip.slice(0, 2), card];
-    state.runner.credits = (def.cost ?? 0) + extra;
-    if (code === '30020') state.runner.clicks = 1;
-  }
+  startRunnerTurn(state);
+  // Room in the grip, so Wildcat Strike's draw 4 isn't discarded
+  state.runner.grip = [...state.runner.grip.slice(0, 2), card];
+  state.runner.credits = (def.cost ?? 0) + extra;
+  if (code === '30020') state.runner.clicks = 1;
   return { state, id: card.instanceId };
 }
 
 function scores(code: string, extra: number): { play: number; credit: number } {
   const { state, id } = position(code, extra);
-  const corp = getCardDefinition(code).side_code === 'corp';
-  const ranked = corp ? new HeuristicCorpAI({ planner: false }).rankMainActions(state) : new HeuristicRunnerAI({ planner: false }).rankMainActions(state);
+  const ranked = new HeuristicRunnerAI({ planner: false }).rankMainActions(state);
   const play = ranked.find(r => r.action.type === 'PLAY_OPERATION_OR_EVENT' && r.action.cardInstanceId === id)?.score ?? -Infinity;
   const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')?.score ?? -Infinity;
   return { play, credit };
@@ -80,26 +64,4 @@ describe('playing a money card scores above holding it and clicking for a credit
       }
     });
   }
-});
-
-/**
- * The self-play position where the bug showed (deal 1101, the Corp's turn 1: 5 credits, HQ Tithe, Government Subsidy,
- * Hedge Fund, Sprint, Predictive Planogram, Seamless Launch). Before plan.heldMoney, Hedge Fund -0.1, a click for a
- * credit 0.7. The starter positions above don't show it: here the Corp also holds Government Subsidy, and moneyReach
- * prices Hedge Fund as half its gain on a steeper part of the credit slide.
- */
-describe('a held Hedge Fund in self-play (plan.heldMoney)', () => {
-  const ranks = () => {
-    const state: GameState = JSON.parse(readFileSync(new URL('./fixtures/held-hedge-fund.json', import.meta.url), 'utf8'));
-    const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(state);
-    const hf = state.corp.hq.find(c => cardDef(c).title === 'Hedge Fund')!;
-    const play = ranked.find(r => r.action.type === 'PLAY_OPERATION_OR_EVENT' && r.action.cardInstanceId === hf.instanceId)!.score;
-    const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
-    return { play, credit };
-  };
-
-  it('ranks playing it above a click for a credit', () => {
-    const { play, credit } = ranks();
-    expect(play).toBeGreaterThan(credit);
-  });
 });

@@ -4,7 +4,7 @@
 // same amount back. Label only in V-B; the hand rework (B4 / V-C) deletes both together. This pins that the two terms
 // stay the same expression on the same grip, so a change to one without the other fails here.
 import { describe, expect, it } from 'vitest';
-import '../src/ai/corpAI';
+import '../src/ai';
 import { sideStrength } from '../src/ai/evaluate';
 import { heldWorth, ownHandValue } from '../src/ai/handValues';
 import { withDiagnostics } from '../src/ai/diagnostics';

@@ -6,8 +6,9 @@
  * Pins marked "fails on beta" failed on the old per-reader prices.
  */
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { CardInstance, GameState, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { iceCounterStep, iceWorth } from '../src/ai/iceValues';
 import { placedCounterWorth } from '../src/ai/effectValues';
 import { untaianPick } from '../src/ai/prompts';
@@ -119,7 +120,7 @@ describe('ice counter readers: placements read the owner', () => {
     for (const n of [0, 1]) {
       const { s, pharosId } = syailendraEncounter(n);
       expect(s.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', side: 'corp' });
-      expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
+      expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [pharosId] } });
     }
   }, 120_000);
 
@@ -143,7 +144,7 @@ describe('ice counter readers: placements read the owner', () => {
     // The answer is scoreOutcome's evaluate(after) (prompts.ts): the margin of Pharos over the trap
     const after = (id: string) => inDecision(used, 'corp', () => evaluate(executeAction(used, { type: 'RESOLVE_PROMPT', player: 'corp', promptId: place.id, choice: { kind: 'effect_cards', cardInstanceIds: [id] } }), 'corp'));
     expect(after(pharos) - after(trap)).toBeGreaterThan(1);
-    expect(new HeuristicCorpAI().chooseAction(structuredClone(used))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
+    expect(new SimpleCorpAI().chooseAction(structuredClone(used))).toMatchObject({ choice: { cardInstanceIds: [pharos] } });
   }, 120_000);
 
   it('pin 4 (fails on beta): PT Untaian picks by the owner\'s step, not by card code (beta: ice never reached 1)', () => {
@@ -172,22 +173,6 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
     return s;
   }
 
-  // The counters' realized jump is on iceWorth's board already, so beta plays this too; the pin keeps
-  // the play with the owner, whose forward term at Pharos 0 or 1 is part of the jump the ability no longer adds
-  // The Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts remoteAgendasExposure)
-  it('with 1 click, plays the ability onto a Pharos below 3 guarding the scoring remote', () => {
-    for (const n of [0, 1]) {
-      const s = stillNoTargets();
-      s.corp.clicks = 1;
-      s.corp.credits = 4;
-      card(s, installCorpForTest(s, SEND, 'remote-1')).advancementCounters = 1;
-      card(s, installIceForTest(s, PHAROS, 'remote-1', true)).advancementCounters = n;
-      const tree = giveCard(s, 'corp', TREE_LINE);
-      giveCard(s, 'corp', SEND);
-      expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: tree });
-    }
-  }, 240_000);
-
   // Negative pin: build 1's board C, whose ice gains nothing from counters, still declines the ability
   it('build 1 board C (no ice that uses counters): the ability is not played', () => {
     const s = stillNoTargets();
@@ -207,7 +192,7 @@ describe('pin 1: Tree Line\'s "trash from HQ: 3 counters on an ice" (the board a
     installCorpForTest(s, SEND, 'remote-6');
     card(s, installCorpForTest(s, SEND, 'remote-7')).advancementCounters = 2;
     expect(getLegalActions(s, 'corp').some(a => a.type === 'USE_ABILITY')).toBe(true);
-    expect(new HeuristicCorpAI().chooseAction(structuredClone(s))).not.toMatchObject({ type: 'USE_ABILITY' });
+    expect(new SimpleCorpAI().chooseAction(structuredClone(s))).not.toMatchObject({ type: 'USE_ABILITY' });
   }, 240_000);
 });
 

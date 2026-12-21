@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { answerPrompt, runEventOptions, sabotagePick } from '../src/ai/prompts';
 import { breakPlans, breakRoom, clickBreaks, rootCardAccess, runBudget } from '../src/ai/runs';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
@@ -317,7 +319,7 @@ describe('Midnight Sun red-team boards', () => {
     return s;
   };
   const runnerTurn = (s0: GameState): GameState => {
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     const runner = createAgent('runner');
     let s = s0;
     for (let i = 0; i < 80 && !s.winner && s.turnNumber === s0.turnNumber && s.activePlayer === 'runner'; i++) {
@@ -386,7 +388,7 @@ describe('Midnight Sun red-team boards', () => {
     s.runner.credits = 5;
     s.runner.clicks = 1;
     const t = play(s, 'runner', giveCard(s, 'runner', M.chastushka));
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     const runner = createAgent('runner');
     let u = t;
     for (let i = 0; i < 120 && !u.winner && u.turnNumber <= t.turnNumber + 1; i++) {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { scoringRemote } from '../src/ai/board';
-import { scoringRemote as placementScoringRemote } from '../src/ai/corp/lines';
 import { iceWorth, serverStake } from '../src/ai/iceValues';
 import { cardDef, createCardInstance, GameState } from '../src/core';
 import { newGame } from './helpers';
@@ -36,9 +35,6 @@ const read = (s: GameState) =>
   }));
 
 describe('F139: one owner of the scoring remote', () => {
-  it('placement reads the same function', () => {
-    expect(placementScoringRemote).toBe(scoringRemote);
-  });
 
   it('an iced upgrade-only remote is the scoring remote and is staked at least as an empty one (no cliff when the upgrade leaves)', () => {
     const withUpgrade = board(true);

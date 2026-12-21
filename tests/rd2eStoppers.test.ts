@@ -16,7 +16,6 @@ import { type GameAction, type GameState, cardDef, createCardInstance, getCardSc
 import { CARDS } from '../src/ai/cards';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome } from '../src/ai/runner/read';
-import { modelRezParts } from '../src/ai/rezModel';
 import { accessFires, serverValue, type RunnerMemory } from '../src/ai/runs';
 import { serverStoppers } from '../src/ai/walk/stoppers';
 import { taoSwap } from '../src/ai/cards/systemGateway';
@@ -180,27 +179,6 @@ describe('a bioroid in a central root with LEO unused (red team S5): no lock-out
     expect(a.reaches).toBe(true);
     expect(a.end?.stop).toBeUndefined();
     expect(a.worth).toBe(none.worth);
-  }, 300_000);
-});
-
-describe("the Corp's rez model reads the line without stoppers (co-read E1)", () => {
-  it('125-T5 with Bumi 1.0 unrezzed, at its rez window: the parts are 62ac046\'s', () => {
-    const t: GameState = JSON.parse(readFileSync(new URL('./fixtures/rd2e/leo-125-t5-bumi-rez.json', import.meta.url), 'utf8'));
-    const run = t.activeRun!;
-    const bumi = t.corp.servers[run.server].ice[run.icePosition!];
-    expect(cardDef(bumi).title).toBe('Bumi 1.0');
-    // Recorded on beta 62ac046 (scripts/runner-rework/rd2e/make-fixtures.ts), the build reads the same bit for bit; R-253
-    // item 5: a rezzed bioroid on the line breaks at clickRate (1.25 a click, was 1.5), 0.25 a click cheaper to the
-    // Runner: pass reads 0.75 lower (was -20.646556179529924), and rez, whose line breaks the rezzed Bumi too, 0.757
-    // lower (was -19.69814413515777). Under the shipped Corp table: pass -21.397 -> -18.052, rez -20.455 -> -18.165; under
-    // the round 2 tables: pass -19.798, rez -18.504. Zone odds (hiddenPool.ts zoneAgendas, the Corp's model of the Runner's
-    // reads): rez -18.512, pass unchanged. Re-counted run pace: rez -17.776, pass unchanged. The played cards weighing in
-    // the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; the model's Runner HQ odds 0.154 -> 0.136): rez -17.7779, pass unchanged. The clock on the
-    // Corp's hand chance: rez -17.7008, pass unchanged (rez still above pass). runSuccess on the Runner's own way past
-    // (effectValues.ts passOdds on runs.ts runPrices; the rig's run cards read the servers' new odds): rez -17.6950, pass
-    // unchanged. A trashed breaker at the coverage the rig loses with it (runs.ts trashedCardCost; Bumi trashes a program):
-    // rez -17.8267, pass unchanged (rez still above pass)
-    expect(inDecision(t, 'corp', () => modelRezParts(t, bumi))).toEqual({ pass: -19.797979286566203, rez: -17.82674107640672, stops: false });
   }, 300_000);
 });
 

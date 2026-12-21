@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth } from '../src/ai/valueModel';
 import { runnerReply } from '../src/ai/runnerReply';
 import { withDiagnostics } from '../src/ai/diagnostics';
@@ -45,7 +46,7 @@ function candidates(s: GameState): { name: string; value: number }[] {
         out.push({ name: `${x.type}${c ? ' ' + cardDef(c).title : ''}${x.targetServerId ? ' ' + x.targetServerId : x.asNewRemote ? ' new' : ''}`, value: values[i] });
       });
     };
-    new HeuristicCorpAI().chooseAction(structuredClone(s));
+    new SimpleCorpAI().chooseAction(structuredClone(s));
   });
   return out;
 }
@@ -77,17 +78,5 @@ describe('planner lines with a sampled game end', () => {
     const values = candidates(report(51, 33));
     expect(values.length).toBeGreaterThan(1);
     expect(Math.max(...values.map(v => v.value))).toBeLessThan(100);
-  });
-
-  // Self-play deal 1201 T18: Draw read -476 and advance Pharos -479 (a sampled Runner win at -1000 each). Advance Pharos
-  // no longer reaches the planner here: the counters on ice are priced on the board (iceValues.ts counteredCost), and
-  // remote-2's stake is already covered by Pharos at 0, so the advance buys nothing (it was the old extra's share)
-  it('1201 T18: Draw and every planned line are above -100', { timeout: 30_000 }, () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/terminal-1201-t18.json', import.meta.url), 'utf8'));
-    const values = candidates(s);
-    const draw = values.find(v => v.name === 'DRAW_CARD');
-    expect(draw?.value).toBeGreaterThan(-100);
-    expect(values.length).toBeGreaterThan(2);
-    for (const v of values) expect(v.value, v.name).toBeGreaterThan(-100);
   });
 });

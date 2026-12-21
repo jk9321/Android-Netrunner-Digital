@@ -8,12 +8,11 @@
  *           beginning are met."
  * So it has to be rezzed in 5.6.1b to fire at 5.6.1d. The AI treated every Hostile asset as an access trap and never
  * rezzed it on its own turn; the rez gate (corpAI rezValue) reads one helper,
- * springsOnAccess (plan.clearinghouseRez).
+ * springsOnAccess.
  */
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { createAgent, GameRunner, HeuristicCorpAI } from '../src/ai';
-import { tuning } from '../src/ai/synergy';
+import { createAgent, GameRunner, SimpleCorpAI } from '../src/ai';
 import { installCorpForTest, newGame, passTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -32,19 +31,9 @@ function corpTurnStart(counters: number): { s: GameState; id: string } {
   return { s, id };
 }
 
-const withSwitch = <T,>(on: boolean, work: () => T): T => {
-  const was = tuning.plan.clearinghouseRez;
-  tuning.plan.clearinghouseRez = on;
-  try {
-    return work();
-  } finally {
-    tuning.plan.clearinghouseRez = was;
-  }
-};
+const top = (s: GameState) => inDecision(s, 'corp', () => new SimpleCorpAI({ search: false }).rankMain(s))[0].action;
 
-const top = (s: GameState) => inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s))[0].action;
-
-describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghouseRez, rules 8.5.2, 5.6.1b-d)', () => {
+describe('Clearinghouse is rezzed before the Corp turn begins (rules 8.5.2, 5.6.1b-d)', () => {
   it('with counters on it, the window before the turn begins rezzes it', () => {
     const { s, id } = corpTurnStart(3);
     expect(s.turnStep?.kind).toBe('corp_turn_start');
@@ -73,9 +62,4 @@ describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghous
     expect(gr.state.corp.servers['remote-1']).toBeUndefined();
     expect(gr.state.runner.grip.length).toBe(Math.max(0, grip - 3));
   }, 30_000); // plays up to two full AI turns: about 2 s locally, past 5 s on loaded CI runners
-
-  it('switched off, the old rule left it unrezzed', () => {
-    const { s } = corpTurnStart(3);
-    expect(withSwitch(false, () => top(s)).type).toBe('START_TURN');
-  });
 });

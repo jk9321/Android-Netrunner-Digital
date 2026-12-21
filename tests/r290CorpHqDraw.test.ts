@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent, GameRunner, HeuristicCorpAI } from '../src/ai';
+import { createAgent, GameRunner } from '../src/ai';
 import { subroutineBlocks } from '../src/ai/runs';
 import { iceSubroutines } from '../src/core/engine/ice';
 import { holdAt, made, mismatches, questions } from './helpers/holdHq';
@@ -92,7 +92,7 @@ describe('R-290: the Corp draws during a run (Piranhas, issue #96)', () => {
     expect(holdAt(s).holds).toBe(false);
     const p = replayTo(195);
     p.corp.rd = p.corp.rd.slice(0, 1);
-    expect(new HeuristicCorpAI().chooseAction(p)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
+    expect(createAgent('corp').chooseAction(p)).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'no' } });
   });
 
   it('the Corp hold: no draw from an empty R&D (1.7.2c), so Piranhas does not hold at HQ 4, grip 5', { timeout: T }, () => {

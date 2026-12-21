@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, activePrompt, cardDef, executeAction } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameAction, GameState, activePrompt, executeAction } from '../src/core';
 import { answerPrompt, freeRezSaving, simulate } from '../src/ai/prompts';
 import { iceWorth } from '../src/ai/iceValues';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
@@ -62,18 +63,6 @@ describe('Corp AI cheats out expensive ice with a free rez (plan.freeRez)', () =
     expect(iceWorth(s, pharos(), 'corp')).toBeGreaterThan(P(K.ice) + 2);
   });
 
-  it('installs Pharos it cannot pay for while Send a Message waits on the board (ice pacing)', () => {
-    const s = board();
-    s.corp.credits = 4;
-    installIceForTest(s, PALISADE, 'remote1', true);
-    withSendAMessage(s, 2);
-    giveCard(s, 'corp', PHAROS);
-    const installsPharos = () =>
-      new HeuristicCorpAI().rankMainActions(s).some(r => r.action.type === 'INSTALL_CARD' && cardDef(s.corp.hq.find(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId)!).title === 'Pharos' && r.score > -Infinity);
-    // (the rule-tier ranking)
-    expect(installsPharos()).toBe(true);
-  });
-
   // 'with Send a Message one advance from scored and 4 credits, installs Pharos first and rezzes it for free' is pinned
   // known-failing in tests/stageDPins.test.ts (Stage C, ruling 16:10Z): the same board and the same assertions
 
@@ -117,7 +106,7 @@ describe('F148: the free rez is taken whatever the Corp can pay (issue #81)', ()
     const { state, pharos } = issue81(credits);
     const prompt = activePrompt(state);
     expect(prompt?.kind === 'effect_cards' ? prompt.source.cardCode : undefined).toBe(SEND_A_MESSAGE);
-    const action = new HeuristicCorpAI().chooseAction(state);
+    const action = new SimpleCorpAI().chooseAction(state);
     expect(named(action)).toEqual([pharos]);
     const after = executeAction(state, action);
     expect(after.corp.servers.hq.ice.find(c => c.instanceId === pharos)?.isRezzed).toBe(true);

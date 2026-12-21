@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, actingSide, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
-import { createAgent, HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
 import { iceWorth } from '../src/ai/iceValues';
@@ -167,7 +167,7 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
   it('3121 T17: the breach line charges its counters at the non-winning share', () => {
     const p = JSON.parse(readFileSync(new URL('./fixtures/u7b/pin1-bran-3121-t17.json', import.meta.url), 'utf8')) as { state: GameState; ice: string };
     let s = executeAction(structuredClone(p.state), { type: 'REZ_CARD', player: 'corp', cardInstanceId: p.ice });
-    const corp = new HeuristicCorpAI();
+    const corp = createAgent('corp');
     for (let n = 0; n < 20 && s.activeRun && actingSide(s) !== 'runner'; n++) s = executeAction(s, corp.chooseAction(s));
     const r = inDecision(s, 'runner', () => runLine(s, 'hq', inRunOptions(s, undefined)));
     expect(r.end?.kind).toBe('breach');

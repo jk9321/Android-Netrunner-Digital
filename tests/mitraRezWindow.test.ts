@@ -4,8 +4,8 @@
  * Archives or HQ."
  * Rules (Comprehensive Rules v26.03): the approach condition is met at 6.9.2a, before that ice's own paid ability window
  * (6.9.2b). The computer Corp is asked for root cards at the server (6.9.4e past the last ice), after every ice approach
- * of the run, so it rezzes the card on its own turn (effectValues.ts firesOnIceApproach, corp/rez.ts rezAllowed) and not
- * during a run (decideRez reads runTimed).
+ * of the run, so it rezzes the card on its own turn (effectValues.ts firesOnIceApproach, rezTiming.ts rezAllowed) and not
+ * during a run (runTimed).
  */
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, createCardInstance, executeAction, findCardAnywhere, getCardDefinition } from '../src/core';

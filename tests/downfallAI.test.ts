@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import '../src/ai';
-import { createAgent, HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { answerPrompt } from '../src/ai/prompts';
 import { stealTax, subroutineCost, traceNeed } from '../src/ai/runs';
@@ -332,7 +332,7 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
     s.corp.credits = 5;
     const site = card(s, id);
     expect(counterWorth(s, site, 'power')).toBe(0);
-    const corp = new HeuristicCorpAI();
+    const corp = createAgent('corp');
     let t = s;
     for (let i = 0; i < 3 && t.activePlayer === 'corp' && t.corp.clicks > 0; i++) {
       const a = corp.chooseAction(structuredClone(t));

@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { GameState, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { createAgent, GameRunner, HeuristicCorpAI } from '../src/ai';
+import { createAgent, GameRunner } from '../src/ai';
 import { SearchRow } from '../src/ai/turnPlanner';
 import { withDiagnostics } from '../src/ai/diagnostics';
 
 /**
  * Spec-search S1 (measurement only): the diagnostics sink's onSearch plays every candidate of a Corp planner decision on the
  * rule, hold and finish-first lines after the pick, and must not change the pick. Game: batch deal 1491
- * (tests/searchSamples.test.ts). The audited decision is the first Corp main-phase decision where the planner runs: under the
+ *. The audited decision is the first Corp main-phase decision where the planner runs: under the
  * ranking that is turn 1 at 3 clicks (an agenda in HQ and no remote yet; rule 8.5.6: an agenda goes into a remote root);
  * under the Stage C order a line step that takes the click skips the planner, so it is a later one (c0-rulings 16:10Z).
  */
@@ -26,7 +26,7 @@ function audited(): { s: GameState; rows: SearchRow[] } {
       const rows: SearchRow[] = [];
       withDiagnostics(d => {
         d.onSearch = r => rows.push(r);
-        return new HeuristicCorpAI().chooseAction(structuredClone(s));
+        return createAgent('corp').chooseAction(structuredClone(s));
       });
       if (rows.length) return { s: structuredClone(s), rows };
     }
@@ -38,10 +38,10 @@ function audited(): { s: GameState; rows: SearchRow[] } {
 describe('spec-search S1 continuation audit', () => {
   it('logs every candidate on three lines and leaves the pick unchanged', () => {
     const { s, rows } = audited();
-    const plain = new HeuristicCorpAI().chooseAction(structuredClone(s));
+    const plain = createAgent('corp').chooseAction(structuredClone(s));
     const again = withDiagnostics(d => {
       d.onSearch = () => {};
-      return new HeuristicCorpAI().chooseAction(structuredClone(s));
+      return createAgent('corp').chooseAction(structuredClone(s));
     });
     expect(again).toEqual(plain);
     expect(rows.length).toBe(1);

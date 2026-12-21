@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeAction, getLegalActions } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { createAgent, HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { corpBoardValue } from '../src/ai/evaluate';
 import { iceWorth } from '../src/ai/iceValues';
@@ -35,7 +35,7 @@ const fixture = (name: string): GameState => JSON.parse(readFileSync(`tests/fixt
 /** The Normal Corp's move on a copy of the board. */
 const corpMove = (s: GameState): GameAction => {
   clearCaches();
-  return new HeuristicCorpAI().chooseAction(structuredClone(s));
+  return createAgent('corp').chooseAction(structuredClone(s));
 };
 const pick = (a: GameAction): string | string[] => (a.type !== 'RESOLVE_PROMPT' ? a.type : a.choice.kind === 'effect_choice' ? a.choice.optionId : a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds : '?');
 const title = (s: GameState, id: string) => [...s.runner.rig.programs, ...s.corp.hq].find(c => c.instanceId === id)?.cardCode;

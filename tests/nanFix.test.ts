@@ -10,15 +10,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
-import { rezCandidates } from '../src/ai/playout';
 import { bestBreakPlan } from '../src/ai/runs';
-import { countedRez } from '../src/ai/corp/rez';
 import { FUZZ_CORPS, FUZZ_RUNNERS, fuzzEngineGame, pairing } from '../scripts/engine-fuzz-check';
 
 const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-47.json', import.meta.url), 'utf8'));
@@ -59,25 +58,9 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
     expect(bestBreakPlan(s, host, 2)).toBeNull();
   });
 
-  it('turn-11 run on remote-5 (Send a Message behind Pharos and Bumi 1.0, Corp 18 credits): the Corp rezzes both (6.9.2b)', () => {
-    const corp = new HeuristicCorpAI();
-    for (const [i, ice] of [
-      [193, 'Bumi 1.0'],
-      [196, 'Pharos'],
-    ] as const) {
-      const s = at(i);
-      const approached = s.corp.servers['remote-5'].ice[s.activeRun!.icePosition!];
-      expect(title(approached)).toBe(ice);
-      // The counted rule has no opinion (the Runner can pay through: Principia breaks Pharos for 6 of its 9 credits,
-      // Bumi 1.0 has no end-the-run subroutine), so the rez model decides, and it is no longer NaN
-      expect(asSide('corp', () => inDecision(s, 'corp', () => countedRez(s, approached)))).toBeNull();
-      expect(corp.chooseRez!(s, rezCandidates(s, 'approach_ice'))).toMatchObject({ type: 'REZ_CARD', cardInstanceId: approached.instanceId });
-    }
-  }, 60_000);
-
   it("Send a Message stolen: the Corp uses its free rez on Pharos (it declined it with the NaN)", () => {
     const s = at(200);
-    const pick = new HeuristicCorpAI().chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
+    const pick = new SimpleCorpAI().chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
     expect(pick.type).toBe('RESOLVE_PROMPT');
     expect((pick.choice?.cardInstanceIds ?? []).map(id => title(iceById(s, id)))).toEqual(['Pharos']);
   }, 60_000);

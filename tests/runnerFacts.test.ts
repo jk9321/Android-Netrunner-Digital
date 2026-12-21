@@ -283,6 +283,8 @@ describe("the golden boards (leg 1c)", () => {
   // 0-target board the install falls below GAIN_CREDIT (-0.6465 -> -0.926), the top pick (run R&D) unchanged
   // R-390 S7(b) (runs.ts trashedCardCost: a trashed breaker at least at the coverage the rig loses; the tag's price reads
   // the trash price): Funhouse untagged and the tagged board's twin 5.3388 -> 6.1015
+  // The old Corp's deletion: corpRez is asked of the Corp createAgent gives (SimpleCorpAI chooseRez): it moves on 29 boards
+  // (42 entries over readers and twins, rez and pass both ways); no other reader moves
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

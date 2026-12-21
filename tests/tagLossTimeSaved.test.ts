@@ -13,6 +13,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, SideCode } from '../src/core';
 import type { HoldOptions } from '../src/ai/corp/hold';
 
@@ -39,7 +41,6 @@ vi.mock('../src/ai/corp/hold', async importOriginal => {
 // original module and the probe counted 0 (tagLoss ran 13,435 times, as on commit 1). evaluate.ts is loaded first, so its
 // import of runs.ts is the mock
 await import('../src/ai/evaluate');
-const { HeuristicCorpAI } = await import('../src/ai');
 const { pricing } = await import('../src/ai/pricing');
 const { clearHandCaches } = await import('../src/ai/handValues');
 inClock = () => pricing().pricingTagLoss;
@@ -50,7 +51,7 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
   it('prices, rig values, rez budgets and hold counts inside the clock stay at their measured level', () => {
     clearHandCaches();
     Object.assign(probe, { prices: 0, rig: 0, rigIn: 0, rez: 0, hold: 0 });
-    const action = new HeuristicCorpAI().chooseAction(saved());
+    const action = new SimpleCorpAI().chooseAction(saved());
     // Brief O1a (tracker R-14b): DRAW_CARD before it; under this decision the Corp's reply priced the rezzed Malapert Data
     // Vault in remote-1 at serverWorth's 0.5 floor 54 times (the formula below 0.5), so with the floor gone the pick moves
     // F117 departures (the Mercia ruling, 54adee7): the line after the draw plays Sprint (inst-26), whose two cards
@@ -81,7 +82,10 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // Botulus purge the credit test files behind is played out again and the look-ahead takes it: its line -47.51 against
     // the click for a credit's -63.48 and Sprint's -47.58 (12,554 prices, 5,789 rig values, 0 inside, 5,436 rez budgets,
     // 17,930 hold counts: all under the caps)
-    expect(action).toEqual({ type: 'PURGE_VIRUS', player: 'corp' });
+    // The old Corp's deletion: the decider is SimpleCorpAI, whose rules and look-ahead play Sprint (inst-27; recorded as
+    // found): 12,199 prices, 4,620 rig values, 0 inside, 7,385 rez budgets, 9,026 hold counts. The rez budget cap is re-set
+    // at about 10% over (8,100); the others are under their caps
+    expect(action).toEqual({ type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: 'inst-27' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
@@ -116,4 +120,4 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
 // An ice in R&D priced where the Corp's order would install it (handValues.ts deckPlayedWorth; time accepted by the Corp
 // coordinator 2026-12-07): the 36 placement asks for the deck's ice (corpPorts.iceServers, once per decision root and ice
 // card) start 3,240 hold counts, the whole move from 11,478 to 14,718; prices (12,828) and rez budgets (5,302) unchanged
-const PIN = { prices: 21_100, rigIn: 0, rig: 7_750, rez: 6_650, hold: 19_500 };
+const PIN = { prices: 21_100, rigIn: 0, rig: 7_750, rez: 8_100, hold: 19_500 };

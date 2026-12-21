@@ -1,22 +1,12 @@
-/**
- * R-B B1b (brief runner-rework/briefs/b1b-pricing-context.md rev 1a): pricing.ts's context as immutable frames.
- * Bar 2: a frame can't be written (frameChecks, on in the tests: a write throws, through each Set too). The Corp side's
- * condition 4: asSide's base plan is a frame field, and two plans in one game never meet. Rev 1 items 1, 3 and 5: the
- * anchor is never copied, a patch that changes nothing makes no frame, installTop throws inside a scope.
- */
-import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState } from '../src/core';
-import { rezCandidates } from '../src/ai/playout';
-import { withDiagnostics } from '../src/ai/diagnostics';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { GameAction } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { anchorAt, clearHandCaches, inDecision } from '../src/ai/handValues';
-import { Pricing, asSide, frameChecks, frameKeys, installTop, plan, pricing, valueSet, withPricing } from '../src/ai/pricing';
+import { anchorAt, inDecision } from '../src/ai/handValues';
+import { asSide, frameChecks, frameKeys, installTop, plan, pricing, withPricing } from '../src/ai/pricing';
 import { sideOff } from '../src/ai/synergy';
 import { newGame } from './helpers';
 import { dealState } from '../scripts/stage-a/harness';
@@ -108,9 +98,9 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
     const runner = [...sideOff.runner];
     try {
       sideOff.corp = ['winNow'];
-      sideOff.runner = ['scoreInTwo'];
+      sideOff.runner = ['scoreNow'];
       const seen: string[] = [];
-      const look = (who: string) => seen.push(`${who}: winNow ${String(plan().winNow)}, scoreInTwo ${String(plan().scoreInTwo)}`);
+      const look = (who: string) => seen.push(`${who}: winNow ${String(plan().winNow)}, scoreNow ${String(plan().scoreNow)}`);
       asSide('corp', () => {
         look('corp');
         asSide('runner', () => {
@@ -120,10 +110,10 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
         look('corp again');
       });
       expect(seen).toEqual([
-        'corp: winNow false, scoreInTwo true',
-        'runner inside the corp: winNow true, scoreInTwo false',
-        'corp inside that: winNow false, scoreInTwo true',
-        'corp again: winNow false, scoreInTwo true',
+        'corp: winNow false, scoreNow true',
+        'runner inside the corp: winNow true, scoreNow false',
+        'corp inside that: winNow false, scoreNow true',
+        'corp again: winNow false, scoreNow true',
       ]);
       expect(pricing().basePlan).toBeNull();
       expect(pricing().plan).toBeNull();
@@ -143,13 +133,13 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
     const seen = { corp: new Set<string>(), runner: new Set<string>() };
     try {
       sideOff.corp = ['winNow'];
-      sideOff.runner = ['scoreInTwo'];
+      sideOff.runner = ['scoreNow'];
       corpProto.decide = function (...a) {
-        seen.corp.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
+        seen.corp.add(`${String(plan().winNow)}/${String(plan().scoreNow)}/${pricing().side}`);
         return corpRank.apply(this, a);
       };
       HeuristicRunnerAI.prototype.rankMainActions = function (...a) {
-        seen.runner.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
+        seen.runner.add(`${String(plan().winNow)}/${String(plan().scoreNow)}/${pricing().side}`);
         return runnerRank.apply(this, a);
       };
       const game = new GameRunner(dealState(1001), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
@@ -164,63 +154,5 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
       sideOff.corp = corp;
       sideOff.runner = runner;
     }
-  }, 120_000);
-});
-
-/**
- * B1b named proof: a planner-off Corp's rez (corpAI chooseRez; the Hard Corp's base, search.ts) makes no frame of its
- * own, as on the base, where it took no note, so it runs in the frame around it. At the top level of a game that frame
- * is empty on the branch, where on the base the last decision's notes were left over (the Runner's anchor and grip).
- * Step 0 found (build-step0.md): the Runner's leftover grip is not read (the same value stream, in order, and the
- * same answer), but the Corp's leftover hand and a leftover anchor are: iceWorth counts the hand's unseen cards
- * (unknownInHand) and iceValues stopCredits caps the ice stop at the anchor's credits, so the rez on deal 1841 #87
- * answers otherwise with a leftover anchor. In play only the Hard Corp's top-level rez had one (Hard is off for
- * players, RULE-HIDDEN-INFO); the hand-off lists it. These pin both halves.
- */
-describe("a planner-off Corp's rez in the frame around it", () => {
-  const read = (name: string): GameState => {
-    const raw = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
-    return raw.state ?? raw;
-  };
-  const stream = (s: GameState, patch: Partial<Pricing>) => {
-    const copy = structuredClone(s);
-    const out: string[] = [];
-    clearHandCaches();
-    clearDamageThreats();
-    withPricing(patch, () =>
-      withDiagnostics(d => {
-        d.onValue = (q, site, _st, v) => void out.push(`${q}@${site}=${v}`);
-        const a = new HeuristicCorpAI({ planner: false }).chooseRez(copy, rezCandidates(copy, copy.priority!.step as 'approach_ice'));
-        out.push(`answer ${JSON.stringify(a)}`);
-      }),
-    );
-    return out;
-  };
-  for (const name of ['rez-toll.json', 'stage-b-rez-biawak-r20-42.json', 'honest-corp-rez-1841-87.json']) {
-    it(`${name}: the Runner's leftover grip is not read`, () => {
-      const s = read(name);
-      const alone = stream(s, {});
-      expect(alone.length).toBeGreaterThan(1);
-      expect(stream(s, { known: { corp: null, runner: valueSet(s.runner.grip.map(c => c.instanceId)) } })).toEqual(alone);
-      expect(stream(s, { known: { corp: null, runner: valueSet([]) } })).toEqual(alone);
-    }, 120_000);
-  }
-  const firstMoved = (a: string[], b: string[]) => b[b.findIndex((x, k) => x !== a[k])];
-  // Under the re-counted run pace the rez-toll board's ice is worth its full stop whatever HQ holds (protects is capped
-  // at 1), so the hand shows on the Biawak board, in the worth of the ice HQ could still place
-  it("rez (Biawak): the Corp's leftover hand (an earlier board's) is read: its cards count as unseen in the ice values", () => {
-    const s = read('stage-b-rez-biawak-r20-42.json');
-    const alone = stream(s, {});
-    expect(firstMoved(alone, stream(s, { known: { corp: valueSet(newGame(7).corp.hq.map(c => c.instanceId)), runner: null } }))).toMatch(/^ice@placedIceWorth=/);
-    // Its own hand marked known changes nothing (on the rez-toll board, as recorded)
-    const toll = read('rez-toll.json');
-    expect(stream(toll, { known: { corp: valueSet(toll.corp.hq.map(c => c.instanceId)), runner: null } })).toEqual(stream(toll, {}));
-  }, 120_000);
-  it("deal 1841 #87: a leftover anchor is read (the Runner's, on this board), and moves the answer", () => {
-    const s = read('honest-corp-rez-1841-87.json');
-    const alone = stream(s, {});
-    const left = stream(s, { anchor: anchorAt(s, 'runner') });
-    expect(left.at(-1)).not.toBe(alone.at(-1));
-    expect(firstMoved(alone, left)).toMatch(/^ice@iceWorth=/);
   }, 120_000);
 });

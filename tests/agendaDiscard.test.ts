@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent, HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
@@ -56,7 +56,7 @@ function check(s: GameState, name: string, tally: Tally) {
   if (canReturn) tally.exempt++;
   clearHandCaches();
   clearDamageThreats();
-  const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { choice?: { kind: string; cardInstanceIds?: string[] } };
+  const a = createAgent('corp').chooseAction(structuredClone(s)) as GameAction & { choice?: { kind: string; cardInstanceIds?: string[] } };
   const thrown = new Set(a.choice?.kind === 'discard' ? (a.choice.cardInstanceIds ?? []) : []);
   const agendaThrown = hq.filter(c => thrown.has(c.instanceId) && isAgenda(c));
   const nonKept = hq.filter(c => !thrown.has(c.instanceId) && !isAgenda(c));

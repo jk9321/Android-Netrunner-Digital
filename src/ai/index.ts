@@ -24,6 +24,7 @@ setReplyAgents({ corp: () => corpAgent(false), runner: () => new HeuristicRunner
 export type { Agent } from './agent';
 export { HeuristicCorpAI } from './corpAI';
 export { HeuristicRunnerAI } from './runnerAI';
+export { SimpleCorpAI } from './simpleCorp';
 export { GameRunner } from './playout';
 
 /**

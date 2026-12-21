@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState } from '../src/core';
 import { serverHold } from '../src/ai/corp/hold';
-import { countedRez } from '../src/ai/corp/rez';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 
@@ -45,14 +44,5 @@ describe('Part A: an installed bypass card is Runner capability (folded plan.byp
       const b = inCorp(empty, () => holdCost(empty, empty.corp.servers[v.id].ice, empty.corp.credits));
       expect(a, v.id).toBe(b);
     }
-  });
-
-  // #48 #118, turn 9: the Runner's S-Dobrado run on R&D (bypass the first ice encountered), Doomscroll outermost and
-  // unrezzed, Corp 4 credits. Rezzed, Doomscroll is that first encounter and is bypassed: the 3 credits buy nothing.
-  it('#48 #118: no rez of the ice the declared S-Dobrado run bypasses', () => {
-    const s = read('holes-48-118.json');
-    const ice = s.corp.servers.rd.ice.find(c => c.instanceId === 'inst-41')!;
-    // Before Part A countedRez read null here (no counted rule) and the value model rezzed it
-    expect(inCorp(s, () => countedRez(s, ice))).toBe('pass');
   });
 });

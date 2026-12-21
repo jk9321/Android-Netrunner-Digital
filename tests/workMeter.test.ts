@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef, executeAction, isLegalAction } from '../src/core';
-import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameAction, GameState, executeAction, isLegalAction } from '../src/core';
+import { HeuristicRunnerAI } from '../src/ai';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { type Diagnostics, newDiagnostics } from '../src/ai/diagnostics';
 import { evalCalls } from '../src/ai/evaluate';
 import { clearHandCaches } from '../src/ai/handValues';
 import { reachQuestion, reachSets, runStands, serverHold } from '../src/ai/corp/hold';
-import type { ReplyCall } from '../src/ai/runnerReply';
 import { PLANNER, type PlannerAI, decisionWork, planTurn } from '../src/ai/turnPlanner';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -140,7 +141,7 @@ function decide(name: string): { work: number[]; capped: boolean[]; action: Game
     work.push(w);
     capped.push(c);
   };
-  const action = withPricing({ diagnostics: d }, () => new HeuristicCorpAI({ }).chooseAction(read(name)));
+  const action = withPricing({ diagnostics: d }, () => new SimpleCorpAI().chooseAction(read(name)));
   return { work, capped, action, tallied: d.planner.capped };
 }
 
@@ -188,128 +189,6 @@ describe("one decision's meter (U1w rev 1 item 1's test)", () => {
     expect(reports[0][0]).toBeGreaterThan(0);
     expect(reports[0].slice(1)).toEqual([false, 'runner']);
     expect(d.planner.runnerCapped).toBe(0);
-  }, 120_000);
-});
-
-/**
- * The capped scoring on a Corp turn start (tests/replyBudget.test.ts's corpDecision): a stub reply whose samples are told
- * apart by line (the order sample 0 came in) and deal k, and which moves the meter (evalCalls) where the test says.
- * `stopAt(line, k)` true: that call runs the meter far over the cap; `stopped(line, k)` true: that sample is stopped
- * inside (no value, as replySampled under its stop).
- */
-function cappedDecision(opts: { values: (line: number, k: number) => number; stopAt?: (line: number, k: number) => boolean; stopped?: (line: number, k: number) => boolean; reply?: boolean; setup?: (s: GameState) => void; first?: (s: GameState) => GameAction }) {
-  // newGame(5): every candidate's line reaches its own end board, so the stub's line n is candidate n (F275 counts lines
-  // that reach one board as one; newGame(1)'s 4 lines reach 3)
-  const s: GameState = structuredClone(newGame(5));
-  s.corp.clicks = 3;
-  opts.setup?.(s);
-  const rollout = new HeuristicCorpAI({ planner: false });
-  const lineOf = new Map<GameState, number>();
-  const ai: PlannerAI = {
-    rank: x => rollout.rankMainActions(x),
-    answer: x => rollout.chooseAction(x),
-    reply:
-      opts.reply === false
-        ? undefined
-        : (st, _leaf, call?: ReplyCall) => {
-            if (!lineOf.has(st)) lineOf.set(st, lineOf.size);
-            const line = lineOf.get(st)!;
-            const { from, count } = call!.range!;
-            const values: number[] = [];
-            for (let k = from; k < from + count; k++) {
-              if (opts.stopAt?.(line, k)) evalCalls.n += 1e9;
-              if (opts.stopped?.(line, k) && call!.stop?.()) return { mean: NaN, values, work: 0, stopped: true };
-              values.push(opts.values(line, k));
-            }
-            return { mean: values.reduce((a, b) => a + b, 0) / values.length, values, work: 0 };
-          },
-  };
-  const order = inDecision(s, 'corp', () => rollout.rankMainActions(s));
-  // `first`: an action put first in the order given to the planner (a candidate the test needs among its K)
-  const ranked = opts.first ? [{ action: opts.first(s), score: 1 }, ...order] : order;
-  const d = newDiagnostics();
-  let values: number[] = [];
-  let actions: GameAction[] = [];
-  let work: [number, boolean] | null = null;
-  d.onCandidates = (side, v, a) => {
-    if (side === 'corp') [values, actions] = [v, a];
-  };
-  d.onWork = (w, c) => (work = [w, c]);
-  const memory = { line: [] as { key: string; action: GameAction }[] };
-  const pick = withPricing({ diagnostics: d }, () => inDecision(s, 'corp', () => planTurn(s, 'corp', ranked, { ...ai, memory })));
-  return { pick, values, actions, work: work as [number, boolean] | null, memory, lines: () => lineOf.size, tallied: d.planner.capped };
-}
-
-const BIG = 1e7;
-
-describe('a capped decision plays the lines it finished (U1w rev 1 item 4: S4, S5, M5, M6)', () => {
-  it("S5: the lines are compared on the deals every one finished: a line that won deal 0 and lost deal 1 is picked when the cap stops after line 0's deal 1", () => {
-    // Line 0: +BIG on deal 0, -10 BIG on deal 1; line 1: BIG / 2 on both; the rest 0
-    const values = (line: number, k: number) => (line === 0 ? (k === 0 ? BIG : -10 * BIG) : line === 1 ? BIG / 2 : 0);
-    const open = cappedDecision({ values });
-    expect(open.lines()).toBeGreaterThan(2);
-    expect(open.work?.[1]).toBe(false);
-    expect(open.pick).toEqual(open.actions[1]);
-    expect(open.memory.line.length).toBeGreaterThan(0);
-    PLANNER.workCap.corp = 1e8;
-    const capped = cappedDecision({ values, stopAt: (line, k) => line === 0 && k === 1 });
-    expect(capped.work?.[1]).toBe(true);
-    expect(capped.tallied).toBe(1);
-    // Every line was played (the cap came after sample 0 of each); line 0 finished deal 1, the others did not
-    expect(capped.values.length).toBe(open.values.length);
-    expect(capped.pick).toEqual(capped.actions[0]);
-    expect(capped.values[0]).toBeGreaterThan(BIG / 2);
-    // M5: a capped decision's line is not kept
-    expect(capped.memory.line).toEqual([]);
-  }, 120_000);
-
-  it('S4 and M6: a line whose one sample was stopped is not eligible, and the candidates after it are not played', () => {
-    PLANNER.workCap.corp = 1e8;
-    // Line 0 finished deal 0 at -BIG; line 1's deal 0 runs the meter over and is stopped inside
-    const r = cappedDecision({ values: line => (line === 0 ? -BIG : BIG), stopAt: line => line === 1, stopped: line => line === 1 });
-    expect(r.work?.[1]).toBe(true);
-    expect(r.lines()).toBe(2);
-    expect(r.values.length).toBe(2);
-    expect(r.values[1]).toBe(-Infinity);
-    expect(r.pick).toEqual(r.actions[0]);
-  }, 120_000);
-
-  it('no eligible line: the planner gives no pick (null; corp/core plays the ladder first)', () => {
-    PLANNER.workCap.corp = 1e8;
-    const r = cappedDecision({ values: () => BIG, stopAt: line => line === 0, stopped: line => line === 0 });
-    expect(r.work?.[1]).toBe(true);
-    expect(r.values).toEqual([-Infinity]);
-    expect(r.pick).toBeNull();
-    expect(r.memory.line).toEqual([]);
-  }, 120_000);
-
-  it('a line that needed no reply (the game won in its playout) keeps its leaf on a capped decision', () => {
-    PLANNER.workCap.corp = 1e8;
-    let agenda = '';
-    const setup = (s: GameState) => {
-      // Offworld Office (30067, 2 points) one advance short, the Corp's last click: the line that advances it scores and
-      // wins (7 points, the engine's WINNING_SCORE); every other line spends the click and needs the reply
-      s.corp.score = 6;
-      s.corp.clicks = 1;
-      s.corp.credits = 5;
-      agenda = installCorpForTest(s, '30067', 'remote9');
-      const card = s.corp.servers.remote9.root.find(c => c.instanceId === agenda)!;
-      card.advancementCounters = (cardDef(card).advancement_cost ?? 0) - 1;
-    };
-    const first = (): GameAction => ({ type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: agenda, serverId: 'remote9' });
-    const r = cappedDecision({ values: () => -BIG, stopAt: (_line, k) => k === 1, setup, first });
-    expect(r.work?.[1]).toBe(true);
-    const won = r.actions.findIndex(a => a.type === 'ADVANCE_CARD' && 'cardInstanceId' in a && a.cardInstanceId === agenda);
-    expect(won).toBeGreaterThanOrEqual(0);
-    expect(Number.isFinite(r.values[won])).toBe(true);
-    expect(r.pick).toEqual(r.actions[won]);
-  }, 120_000);
-
-  it("the Corp's planner with no reply opens no meter and reports no work", () => {
-    PLANNER.workCap.corp = 0;
-    const r = cappedDecision({ values: () => 0, reply: false });
-    expect(r.work).toBeNull();
-    expect(r.pick).not.toBeNull();
   }, 120_000);
 });
 

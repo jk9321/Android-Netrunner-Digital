@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent, HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
+import { createAgent, HeuristicRunnerAI, SimpleCorpAI } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 
@@ -183,7 +183,7 @@ describe('deal 1041 T10: the reply\'s Runner and the sequence of clicks (plan 4.
   // since R-D 2e (red team S2, the failed-run zero deleted): it still runs remote-2 first (a failed run), draws twice, and
   // runs remote-2 again with its last click (beta priced remote-2 at 0 after the failed run), stealing Offworld Office
   it('1041 T10: the reply\'s Runner (planner off) wins this turn (since R-D 2e: it runs remote-2 again after a failed run)', { timeout: 300_000 }, () => {
-    const end = playTurn(board(), { runner: new HeuristicRunnerAI({ planner: false }) as Observer, corp: new HeuristicCorpAI({ planner: false }) });
+    const end = playTurn(board(), { runner: new HeuristicRunnerAI({ planner: false }) as Observer, corp: new SimpleCorpAI({ search: false }) });
     expect(end.winner).toBe('runner');
   });
 });

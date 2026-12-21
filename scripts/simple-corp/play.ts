@@ -1,9 +1,9 @@
 /**
- * SimpleCorpAI (src/ai/simpleCorp.ts) or today's Corp against today's Runner on fixed deals, one JSON line a game with
+ * SimpleCorpAI (src/ai/simpleCorp.ts) against today's Runner on fixed deals, one JSON line a game with
  * the result and Jeff's four behaviour bars (locked windows a game, ice on the remote at an agenda install, share of
  * installed ice rezzed, agendas held in HQ at turn start). Measurement only.
  *
- *   CORP=simple|beta DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
+ *   DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
  */
 import { readFileSync } from 'node:fs';
 import { GameAction, cardDef, createInitialGameState } from '../../src/core';
@@ -13,12 +13,12 @@ import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
-import { HeuristicCorpAI, createAgent } from '../../src/ai';
+import { createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, breakIn, lockCost, locked, scoringRemote } from '../../src/ai/simpleCorp';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
 
-// beta's Corp with pieces off, e.g. PLAN_OFF=turnPlanner.corp (rule order only) or corp:runnerReply (no imagined Runner)
+// The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner)
 applyPlanOff(process.env.PLAN_OFF ?? '');
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -35,7 +35,8 @@ const deckNamed = (name: string) => {
 const typ = (c: { cardCode: string }) => cardDef(c as never).type_code;
 const pts = (cs: { cardCode: string }[]) => cs.reduce((m, c) => m + (cardDef(c as never).agenda_points ?? 0), 0);
 const ARGS = process.env.ARGS ?? '';
-const CORP = process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple';
+// CORP=beta played the old Corp (HeuristicCorpAI), deleted: only SimpleCorpAI plays
+if ((process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple') !== 'simple') throw new Error('CORP=beta was the old Corp, deleted: only SimpleCorpAI plays');
 const TRACE = !!process.env.TRACE && process.env.TRACE !== '0';
 // An arm: steps=a,b,c (SIMPLE.steps) and opt=key:value;key:value (other SIMPLE settings), from ARGS or env
 const stepsArg = process.env.STEPS ?? ARGS.match(/steps=(\S+)/)?.[1];
@@ -45,17 +46,17 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   const [k, v] = kv.split(':');
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
-const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? CORP;
+const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
 
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
   const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
-  const corp = CORP === 'simple' ? new SimpleCorpAI() : new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   // Corp think time: every agent call timed (chooseAction, chooseRez, prompts), so B3's budget reads per decision.
   const clock = { ms: 0, calls: 0, depth: 0 };
   for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(corp)) as (keyof typeof corp)[]) {
     const f = corp[key];
-    if (key === 'constructor' || typeof f !== 'function' || !/^choose/.test(String(key))) continue;
+    if (String(key) === 'constructor' || typeof f !== 'function' || !/^choose/.test(String(key))) continue;
     (corp as unknown as Record<string, unknown>)[key] = (...a: unknown[]) => {
       if (clock.depth > 0) return (f as (...x: unknown[]) => unknown).apply(corp, a);
       const t = performance.now();

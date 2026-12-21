@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { createAgent, HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
@@ -629,7 +629,7 @@ describe('R-73, Ballista\'s "Trash 1 installed program or end the run" is the Co
   it('deal 1601 T6 guard: at Ballista\'s prompt with Offworld Office in the root, the Corp ends the run', () => {
     const s = fixture('run-answers/deal-1601-t6-30062');
     expect(s.corp.servers['remote-1'].root.map(c => cardDef(c).title)).toContain('Offworld Office');
-    const a = new HeuristicCorpAI().chooseAction(structuredClone(s));
+    const a = createAgent('corp').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId).toBe('end');
   });
 });

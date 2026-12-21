@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { CardInstance, GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
+import { HeuristicRunnerAI, SimpleCorpAI, createAgent } from '../src/ai';
 import { rezCandidates } from '../src/ai/playout';
 import type { GameConfig } from '../src/ui/savedGame';
 
@@ -75,7 +75,7 @@ for (const move of moves) {
     const main = mainPhase(state) && state.activePlayer === side;
     if (main || rezWindow || all) {
       let ai: GameAction | null;
-      if (rezWindow) ai = new HeuristicCorpAI({ synergy: level !== 'easy' }).chooseRez(state, rezCandidates(state, window!.step as 'approach_ice' | 'approach_server')) ?? { type: 'PASS', player: 'corp' };
+      if (rezWindow) ai = createAgent('corp').chooseRez!(state, rezCandidates(state, window!.step as 'approach_ice' | 'approach_server')) ?? { type: 'PASS', player: 'corp' };
       else ai = createAgent(side, level as 'normal' | 'hard').chooseAction(state);
       const turn = `T${state.turnNumber} ${state.activePlayer}`;
       if (turn !== lastTurn) {
@@ -90,7 +90,7 @@ for (const move of moves) {
       } else {
         let scores = '';
         if (main) {
-          const ranked = side === 'corp' ? new HeuristicCorpAI({ synergy: true, planner: false }).rankMainActions(state) : new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(state);
+          const ranked = side === 'corp' ? new SimpleCorpAI({ search: false }).rankMain(state) : new HeuristicRunnerAI({ synergy: true, planner: false }).rankMainActions(state);
           const score = (a: GameAction) => ranked.find(r => same(r.action, a))?.score;
           const yours = score(move);
           const its = score(ai);
