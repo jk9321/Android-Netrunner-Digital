@@ -16,12 +16,18 @@
  *    agenda unrezzed in the empty remote, an asset or upgrade rezzed there, ice rezzed on HQ, an operation in HQ; a Runner
  *    program, hardware or resource in the rig, an event in the grip; an identity as the side's identity. Every card is
  *    also put in its owner's hand.
- * 3. Mechanics: a card's declared facts (its entry's keys and synergy.gives themes) map it to mechanics a generic owner
- *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure), memory (muWorth),
- *    income (the side's credit slide), counters (countersWorth, inside the card's own term: the own move is what the term
- *    moves beyond countersWorth's price of the counters placed). For each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags
- *    0 -> the tag use's need (at least 1), 0 -> 2 agendas in HQ, 0 -> 5 MU used, the card's side to 0 credits, 2 counters of each declared type on the installed card. A mechanic's
- *    name keys its driver (the board without the card is priced once per name), so a driver that varies carries it in the name.
+ * 3. Mechanics: a card's declared facts (its entry's keys, synergy.gives themes, its memory and keywords) map it to
+ *    mechanics a generic owner prices, each with a driver that moves the board the way that owner reads it:
+ *    - damage (the damage clock): grip 5 -> 2 and -> 0;
+ *    - tags (the tag clock): 0 -> the tag use's need (at least 1);
+ *    - access (the Corp's HQ-agenda exposure): 0 -> 2 agendas in HQ;
+ *    - memory (runnerEffect's muWorth term): 0 -> 5 MU used;
+ *    - income (the side's credit slide): the card's side to 0 credits;
+ *    - counters (countersWorth, inside the card's own term, so the own move is what the term moves beyond countersWorth's
+ *      price of the counters placed): 2 counters of each declared type on the installed card;
+ *    - coverage (coverageWorth): 4 rezzed ice of the type a breaker breaks on R&D.
+ *    A mechanic's name keys its driver (the board without the card is priced once per name), so a driver that varies
+ *    carries it in the name.
  * 4. Flag (a facedown agenda in the Runner's view has no own term: the pool prices it): with the card placed, the card's own bucket (where its placement lands: rig card terms, the Corp's roots or
  *    ice, a hand) AND the generic owner's bucket both respond to the driver, each net of the board's own response
  *    without the card. Both moving = the mechanic is credited twice, once by the entry's formula and once by the owner,
@@ -316,6 +322,32 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
       inside: (driven, view) => {
         const card = onCard(driven)!;
         return inView(driven, view, () => counterTypes.reduce((n, t) => n + countersWorth(driven, card, t), 0));
+      },
+    });
+  }
+  const breakerFacts = [
+    ...(entry.runFacts?.breaker ? ['runFacts.breaker'] : []),
+    ...(themes(code).includes('breakers') ? ['synergy.gives.breakers'] : []),
+    ...(/\bIcebreaker\b/.test(getCardDefinition(code).keywords ?? '') ? ['Icebreaker'] : []),
+  ];
+  if (breakerFacts.length) {
+    // The type the card breaks (its keyword), else sentry: four more rezzed ice of it on R&D tilt the ice the Runner expects
+    // to meet (iceTypeOdds, a share of the types) toward it, and with it each covered type's worth
+    const kw = getCardDefinition(code).keywords ?? '';
+    const type = /Fracter/.test(kw) ? 'barrier' : /Decoder/.test(kw) ? 'code gate' : 'sentry';
+    const ice = { barrier: '30055', 'code gate': '30074', sentry: '26101' }[type]; // Ping, Whitespace, Drafter
+    out.push({
+      name: `coverage (${type})`,
+      owner: 'runner.rig.coverage',
+      facts: breakerFacts,
+      drive: s => {
+        const d = structuredClone(s);
+        for (let i = 0; i < 4; i++) {
+          const c = createCardInstance(d, ice);
+          c.isRezzed = true;
+          d.corp.servers.rd.ice.push(c);
+        }
+        return d;
       },
     });
   }
