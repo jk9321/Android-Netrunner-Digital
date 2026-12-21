@@ -22,7 +22,7 @@ import { applyPlanOff } from '../../src/ai/synergy';
 
 // beta's Corp with pieces off, e.g. PLAN_OFF=turnPlanner.corp (rule order only) or corp:runnerReply (no imagined Runner);
 // from env or ARGS planoff=a,b (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
-applyPlanOff(process.env.PLAN_OFF || process.env.ARGS?.match(/planoff=(\S+)/)?.[1] ?? '');
+applyPlanOff(process.env.PLAN_OFF || (process.env.ARGS?.match(/planoff=(\S+)/)?.[1] ?? ''));
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];

@@ -31,7 +31,7 @@ import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTim
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
-import { agendaCountersOf, bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
+import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
@@ -934,7 +934,7 @@ function agendaCountersLine(ctx: Ctx): GameAction | undefined {
     if (a.type !== 'USE_ABILITY' && a.type !== 'REZ_CARD') continue;
     const card = findInstalled(s, a.cardInstanceId);
     const fact = card && agendaCountersOf(card.cardCode);
-    if (fact && tradableAgendas(s, fact) > 0) return a;
+    if (fact && tradableAgendas(s, card.cardCode, fact) > 0) return a;
   }
   return undefined;
 }
@@ -946,9 +946,12 @@ function agendaCountersTarget(s: GameState): CardInstance | undefined {
   return installed.sort((a, b) => Number(left(a) <= 0) - Number(left(b) <= 0) || left(a) - left(b))[0];
 }
 
-/** Agendas the line can reveal: up to `trash` from HQ (facedown in Archives once trashed, engine corpTrashFromHQ) plus those already facedown there, up to `reveal`. */
-function tradableAgendas(s: GameState, fact: NonNullable<ReturnType<typeof agendaCountersOf>>): number {
-  return Math.min(fact.reveal, Math.min(fact.trash, s.corp.hq.filter(isAgenda).length) + s.corp.archives.faceDown.filter(isAgenda).length);
+/**
+ * Agendas the line can reveal: up to `trash` from HQ (facedown in Archives once trashed, engine corpTrashFromHQ) plus those
+ * already facedown there, up to the counters one use places (the entry's placesCounters).
+ */
+function tradableAgendas(s: GameState, code: string, fact: NonNullable<ReturnType<typeof agendaCountersOf>>): number {
+  return Math.min(countersOneUsePlaces(code, s), Math.min(fact.trash, s.corp.hq.filter(isAgenda).length) + s.corp.archives.faceDown.filter(isAgenda).length);
 }
 
 /**
