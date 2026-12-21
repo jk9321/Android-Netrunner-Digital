@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
-import { creditsAhead, serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/runs';
+import { creditsAhead } from '../src/ai/iceCosts';
 import { runRank } from './helpers/pricing';
 import { PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';

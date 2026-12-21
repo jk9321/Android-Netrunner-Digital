@@ -283,7 +283,7 @@ export const ENTRIES = [
     reason: "the time to find a trashed card again, beside its install cost and clickRate's reinstall click (R-D note on row 205; part0/ruling-reconciled.md 'rows the script missed': an inline 1 the part 0 script skips, so no row; part 1 review R3)" },
   { id: "unknownIceRichAt", rows: [210, 259], sides: ["runner"], bounds: [2.0, 6.0], scale: "int", group: "unknownIce.richAt",
     owner: "Cost to get past one ice (icePrice, unknown ice)",
-    reason: "the Corp credits at which an unknown ice is guessed rezzable: the default of runs.ts corpRezzes, read by icePrice and passOdds (row 252). Not the credit slide's brokeCredits, a learned point on a slope for both sides" },
+    reason: "the Corp credits at which an unknown ice is guessed rezzable: the default of iceCosts.ts corpRezzes, read by icePrice and passOdds (row 252). Not the credit slide's brokeCredits, a learned point on a slope for both sides" },
   { id: "unknownIceCreditsRich", rows: [211], sides: ["runner"], bounds: [0.5, 4.5], scale: "log", group: "unknownIce.credits",
     owner: "Cost to get past one ice (icePrice, unknown ice)",
     reason: "the unknown-ice guess (spec D1, a named D4 approximation): credits an unseen ice will take, rich or broke Corp" },

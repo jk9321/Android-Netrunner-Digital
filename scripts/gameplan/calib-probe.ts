@@ -10,7 +10,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { stealOdds } from '../../src/ai/effectValues';
 import { inDecision } from '../../src/ai/handValues';
-import { iceCost, iceCreditNeed } from '../../src/ai/runs';
+import { iceCost, iceCreditNeed } from '../../src/ai/iceCosts';
 import { asRezzed } from '../../src/ai/subroutineCosts';
 import { breakIn } from './cells';
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';

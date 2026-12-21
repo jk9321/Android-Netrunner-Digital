@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef } from '../src/core';
-import { iceCost } from '../src/ai/runs';
+import { iceCost } from '../src/ai/iceCosts';
 import { stealOdds } from '../src/ai/effectValues';
 import { serverHold } from '../src/ai/corp/hold';
 import { inDecision } from './helpers/pricing';

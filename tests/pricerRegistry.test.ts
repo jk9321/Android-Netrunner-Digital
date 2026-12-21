@@ -29,7 +29,7 @@ const NOT_REGISTERED: Record<string, string> = {
   'iceValues:guardShare': "V5 iceWorth's unguarded-server share (params owner of K.iceUnguarded), protectsIn's share step",
   'iceValues:iceTypeOdds': 'ice types the Runner expects to meet (params owner of K.deckPrior, DECK_PRIOR); read by V22 breakerTypeWorth',
   'subroutineCosts:install': "accessor of K.subInstall, a SUB_ROWS row of the per-ice price (icePrice)",
-  'runs:weakIce': 'accessor of K.weakIce (params owner WEAK_ICE)',
+  'iceCosts:weakIce': 'accessor of K.weakIce (params owner WEAK_ICE)',
   'synergy:buildOwn': "a card's synergy profile (params owner of K.synergy*: synergy.ts)",
   'synergy:keepBonus': "a card's synergy keep bonus (params owner of K.synergyLive: synergy.ts)",
   'valueModel:handFilter': 'accessor of K.handFilter (params owner handFilter)',

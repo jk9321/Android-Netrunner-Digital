@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, actingSide, createCardInstance, executeAction } from '../src/core';
 import { answerPrompt, runEventOptions } from '../src/ai/prompts';
-import { creditsAhead } from '../src/ai/runs';
+import { creditsAhead } from '../src/ai/iceCosts';
 import { runRank } from './helpers/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { asSide } from '../src/ai/pricing';

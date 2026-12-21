@@ -114,7 +114,7 @@ export interface WalkIce {
   rezzed: boolean;
   rezCost: number;
   /**
-   * Unrezzed, and the Corp cannot rez it on this board whatever its money (runs.ts rezzableAside: Bloop with no other
+   * Unrezzed, and the Corp cannot rez it on this board whatever its money (iceCosts.ts rezzableAside: Bloop with no other
    * rezzed harmonic ice, 1.16.10). No rez set holds it and the Runner's reading offers no rez of it: it is passed
    * (6.9.2c). Absent on every other ice.
    */

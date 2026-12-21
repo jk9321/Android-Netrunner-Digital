@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { ALL_CARDS, CardInstance, GameState, getCardScript } from '../../src/core';
 import { createCardInstance } from '../../src/core/engine/gameState';
-import { iceCreditNeed, icePrice } from '../../src/ai/runs';
+import { iceCreditNeed, icePrice } from '../../src/ai/iceCosts';
 import { bestBreakPlan } from '../../src/ai/breakPlans';
 import { plannedSubroutines, subroutineCost } from '../../src/ai/subroutineCosts';
 import { asSide, plan, withPricing } from '../../src/ai/pricing';

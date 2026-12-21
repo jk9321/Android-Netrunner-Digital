@@ -141,7 +141,7 @@ export interface HoldFacts {
   /**
    * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
-   * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an
+   * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (iceCosts.ts approachTolls) read only an
    * entry with a `toll`, in the one shape tests/approachFacts.test.ts pins. Room is left for a `corpMay` (a Corp choice
    * at the approach, Anoetic Void), not a member yet.
    */

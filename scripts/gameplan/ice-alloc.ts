@@ -18,7 +18,7 @@ import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
 import { scoringRemote } from '../../src/ai/board';
-import { iceCost, iceCreditNeed } from '../../src/ai/runs';
+import { iceCost, iceCreditNeed } from '../../src/ai/iceCosts';
 import { asRezzed } from '../../src/ai/subroutineCosts';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);

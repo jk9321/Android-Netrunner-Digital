@@ -16,7 +16,8 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
-import { advanceReach, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, runPrices, serverDeny, serverValue, unknownIcePrice, unseenStealWorth } from './runs';
+import { advanceReach, eachRdPlace, hqAgendaOdds, isTrap, runPrices, serverDeny, serverValue, unseenStealWorth } from './runs';
+import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -331,7 +332,7 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 /**
  * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
  * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
- * (runs.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * (iceCosts.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
  * way past or can neither pay nor tank the known part from `credits` (subroutineCosts.ts payOrTank).
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {

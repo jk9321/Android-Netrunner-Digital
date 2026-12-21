@@ -4,7 +4,7 @@ import type { TollFacts } from '../cards/types';
 
 /**
  * The one collector of a server's approach tolls (6.9.4g), read by both sides: the Corp's
- * gathering (corp/hold.ts serverTolls) and the Runner's run prices (runs.ts approachTolls). Its rezzed root cards' entries
+ * gathering (corp/hold.ts serverTolls) and the Runner's run prices (iceCosts.ts approachTolls). Its rezzed root cards' entries
  * with a `toll`, in root order, one a copy; `facts` is the card's entry (HoldFacts.approach; the caller passes it, so the
  * walk imports no card table, tests/codeHealth.test.ts).
  *

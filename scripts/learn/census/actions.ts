@@ -118,7 +118,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'subroutineCosts:factsCache': 'NONE: a subroutine text\'s parsed facts',
   'subroutineCosts:BLOCKED': STATIC,
   'subroutineCosts:SWAPPED_SUB': STATIC,
-  'runs:firstIceByOption': STATIC,
+  'iceCosts:firstIceByOption': STATIC,
   'runs:UNSEEN_AGENDA': STATIC,
   'runs:NO_STEAL_HIT': STATIC,
   'runs:accessFires': STATS,

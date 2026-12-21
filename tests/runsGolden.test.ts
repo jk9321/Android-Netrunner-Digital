@@ -32,7 +32,7 @@
  * turn): 9 rows move (30073, 34035, 34043, 35041, 35052, 35063, 35064, 35076, 36042); re-recorded the same way.
  * R-390 S12 (subroutineCosts.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
  * hold count): 7 rows move (30073, 34060, 34111, 34116, 35052, 36030, 36059); re-recorded the same way.
- * R-401 (runs.ts breakClicksLeft: one click-break test for icePrice and iceCreditNeed): 2 rows move (30039 Brân 1.0, 36028
+ * R-401 (iceCosts.ts breakClicksLeft: one click-break test for icePrice and iceCreditNeed): 2 rows move (30039 Brân 1.0, 36028
  * Ansel 2.0): on the table's Corp-turn boards iceCreditNeed gives the bioroid its click break on the Runner's next turn, as
  * icePrice did, where it read the Runner's clicks now; re-recorded the same way.
  * R-401 commit 3 (subroutineCosts.ts payOrTank: the Corp's steal gate, effectValues.ts passOdds and seenWayIn, lets an ice through

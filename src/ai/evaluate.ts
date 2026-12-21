@@ -13,7 +13,8 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
-import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside } from './runs';
+import { breachAccesses, remoteAgendaOdds } from './runs';
+import { corpRezzes, rezzableAside } from './iceCosts';
 import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -69,7 +70,7 @@ export function digValue(state: GameState, side: SideCode): number {
     const corp = state.corp;
     const runnerAt = progress(state, 'runner');
     const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? P(K.digPressureMid) : 0;
-    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside)
+    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside)
     const iced = (id: string) => !!corp.servers[id]?.ice.some(c => c.isRezzed || rezzableAside(state, c));
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, corpTurnIncome(state));

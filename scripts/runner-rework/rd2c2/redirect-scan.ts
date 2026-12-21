@@ -25,7 +25,7 @@ import { runEventOptions, simulate } from "../../../src/ai/prompts";
 import { paidBoard } from "../../../src/ai/runnerAI";
 import { runRow } from "../../../src/ai/runner/read";
 import { runnerDecisionView } from "../../../src/ai/turnPlanner";
-import { approachTolls } from "../../../src/ai/runs";
+import { approachTolls } from "../../../src/ai/iceCosts";
 import { runStealthCredits } from "../../../src/ai/breakPlans";
 import { deckGameSetup } from "../../../src/data/decks";
 import { ALL_DECKS } from "../../nsg-sample-decks";

@@ -14,7 +14,7 @@ import { cardDef } from '../../src/core';
 import { counters, threatLevel } from '../../src/core/engine/cardEffects';
 import { iceSubroutines, iceSubtypes } from '../../src/core/engine/ice';
 import type { BypassCard, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget, walkStart } from '../../src/ai/corp/hold';
-import { bioroidBreakClicks } from '../../src/ai/runs';
+import { bioroidBreakClicks } from '../../src/ai/iceCosts';
 import { subroutineFacts, type SubEffect, type SubFacts } from '../../src/ai/subroutineCosts';
 import type { TollFacts } from '../../src/ai/cards/types';
 import { CARDS } from '../../src/ai/cards';

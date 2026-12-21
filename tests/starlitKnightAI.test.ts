@@ -4,7 +4,7 @@ import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and 
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { iceCost, iceCreditNeed } from '../src/ai/runs';
+import { iceCost, iceCreditNeed } from '../src/ai/iceCosts';
 import { BLOCK, plannedSubroutines } from '../src/ai/subroutineCosts';
 import { runRank } from './helpers/pricing';
 import { CARDS } from '../src/ai/cards';

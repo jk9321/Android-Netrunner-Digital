@@ -17,7 +17,7 @@ import { L11, golden, stops } from "../scripts/runner-rework/facts-golden-lib";
 import { CARDS } from "../src/ai/cards";
 import { runEventOptions } from "../src/ai/prompts";
 import { counterWorthOf } from "../src/ai/effectValues";
-import { runBypasses } from "../src/ai/runs";
+import { runBypasses } from "../src/ai/iceCosts";
 import { createCardInstance } from "../src/core/engine/gameState";
 import { getCardScript } from "../src/core";
 import {

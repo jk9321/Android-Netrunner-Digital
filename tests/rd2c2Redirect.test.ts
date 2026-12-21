@@ -14,7 +14,8 @@ import { runLine } from '../src/ai/runner/runLine';
 import { inRunOptions } from '../src/ai/runner/inRun';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold } from '../src/ai/corp/hold';
-import { breachedServer, creditsAhead, runRestWorth, type RunOptions } from '../src/ai/runs';
+import { breachedServer, runRestWorth, type RunOptions } from '../src/ai/runs';
+import { creditsAhead } from '../src/ai/iceCosts';
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
 import '../src/ai';
-import { bioroidClicks, iceCreditNeed, icePrice } from '../src/ai/runs';
+import { bioroidClicks, iceCreditNeed, icePrice } from '../src/ai/iceCosts';
 import { payOrTank, tankPrice } from '../src/ai/subroutineCosts';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
 /**
  * R-401 commit 1 (structure, play-identical): icePrice and iceCreditNeed read one owner of the ways to break an ice's
- * subroutines (runs.ts breakWays) and iceCreditNeed and bioroidClicks one count of its run-ending subroutines
+ * subroutines (iceCosts.ts breakWays) and iceCreditNeed and bioroidClicks one count of its run-ending subroutines
  * (runEndingSubs). The golden price table (tests/runsGolden.test.ts) pins every ice against every breaker on its boards;
  * these pin the two board kinds it does not hold, recorded on beta before the fold: a bypass board (Physarum Entangler
  * hosted on the ice, rules 6.5.8a) and a mid-run board (an encounter under way with a subroutine broken, a bioroid broken
@@ -73,7 +73,7 @@ const PINS = {
   midRun: [[0, 3.75, 0], [9, 0, 3], [0, 3.75, 0], 1, 0, [8, 0, 7], ['BLOCK', 'BLOCK', 0], 1],
 };
 
-describe('R-401 commit 2: one click-break test for both views (runs.ts breakClicksLeft)', () => {
+describe('R-401 commit 2: one click-break test for both views (iceCosts.ts breakClicksLeft)', () => {
   // Brân 1.0 (barrier, bioroid, 3 subroutines, 2 of them end the run), no breaker: the click break or nothing
   const bran = (clicks: number, runnerTurn: boolean) => {
     const s = newGame(5);

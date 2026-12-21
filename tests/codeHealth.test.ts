@@ -143,7 +143,7 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
  * `.title` compared, keyed by its line's text, with the reason it stays. May only shrink: a card fact goes to
  * its entry (src/ai/cards, RunFacts), not into a new comparison.
  */
-// Manegarm's toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls (tracker R-10d)
+// Manegarm's toll is the card's entry's holdFacts.approach, read through iceCosts.ts approachTolls (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
   'breakPlans.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
     'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
@@ -234,7 +234,7 @@ describe('AI code health (audit guards)', () => {
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
     // runs.ts's peels stay inside this guard
-    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'runnerAI.ts', ...runner];
+    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'iceCosts.ts', 'runnerAI.ts', ...runner];
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
@@ -392,11 +392,11 @@ describe('AI code health (audit guards)', () => {
       ['runner/walkView.ts', 'const from = run.icePosition ?? -1;', "the Runner's question, runStands' encounter: an empty position takes the Movement branch before it"],
       ['runner/walkView.ts', 'const from = run.icePosition ?? sv.ice.length - 1;', "the Runner's question, runStands' approach: an empty position takes the Movement branch before it"],
       ['runner/walkTranslate.ts', 'const inward = new Set((sv?.ice ?? []).slice(0, run.icePosition ?? 0).map(c => c.instanceId));', `the translator's jack-out in the Movement Phase (R-C1 W1 commit 3): ${INWARD}`],
-      ['runs.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
-      ['runs.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
-      ['runs.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
-      ['runs.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
-      ['runs.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
+      ['iceCosts.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
+      ['iceCosts.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
+      ['iceCosts.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
+      ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
+      ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
     ];
@@ -529,6 +529,7 @@ describe('AI code health (audit guards)', () => {
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
   const PEELED_FROM: Record<string, string> = {
+    'iceCosts.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
   };
@@ -583,7 +584,7 @@ describe('AI code health (audit guards)', () => {
     const KEPT: Record<string, Record<string, string>> = {
       runAction: { 'runner/core.ts#decide': REFUSAL },
       creditsAhead: { 'runs.ts#accessCredits': HELPER('accessCredits') },
-      iceCreditsAhead: { 'runs.ts#creditsAhead': HELPER('creditsAhead') },
+      iceCreditsAhead: { 'iceCosts.ts#creditsAhead': HELPER('creditsAhead') },
       // R-157: the access's purse when serverValue gets none
       accessCredits: {
         'runs.ts#accessPurseOf': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's; R-246: also a steal toll's earlier steals with no purse (stealHit's prior)",
@@ -592,7 +593,7 @@ describe('AI code health (audit guards)', () => {
       },
       // R-10d's toll formula, for the two readers above
       // R-393: runRestWorth reads it as a gate only (a toll the Runner can pay neither way, from what the ice leaves, is no way in)
-      approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'runs.ts#creditsAhead': HELPER('creditsAhead'), 'runs.ts#runRestWorth': 'R-393: the gate on a toll the bank cannot pay' },
+      approachCost: { 'runs.ts#accessCredits': HELPER('accessCredits'), 'iceCosts.ts#creditsAhead': HELPER('creditsAhead'), 'runs.ts#runRestWorth': 'R-393: the gate on a toll the bank cannot pay' },
       // R-149: the rest of a run once the breach has begun (past the run term's bound, the walk's own `past` value, counted
       // as inRunStats.deep; prompts.ts's sibling 0.8 has its own tracker line)
       runRestWorth: {
@@ -601,7 +602,7 @@ describe('AI code health (audit guards)', () => {
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
-      runBypasses: { 'runs.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
+      runBypasses: { 'iceCosts.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
       borrowedSubroutines: { 'subroutineCosts.ts#SUB_ROWS': "the borrow row's price and block with a host (subroutineCost, subroutineBlocks): icePrice's (V8)" },
     };
@@ -621,10 +622,10 @@ describe('AI code health (audit guards)', () => {
     const CORP = "the Corp's valuation or rez (D2: leave)";
     const D2: Record<string, Record<string, string>> = {
       icePrice: {
-        'runs.ts#iceCost': 'its total',
+        'iceCosts.ts#iceCost': 'its total',
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'runs.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
+        'iceCosts.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,
@@ -634,13 +635,13 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
-        'runs.ts#runBypasses': "bypassesAhead's, read by iceCreditsAhead (accessCredits' purse, R-157)",
-        'runs.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
+        'iceCosts.ts#runBypasses': "bypassesAhead's, read by iceCreditsAhead (accessCredits' purse, R-157)",
+        'iceCosts.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
       },
       iceCreditNeed: {
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
-        'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
+        'iceCosts.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
         'simpleCorp.ts#runIceNeed': "the clean-sheet Corp's run rez (runRez): the Runner's need for the approached ice in the run under way; lock, fit and lock money read the hold walk (iceFit.ts)",
         'iceFit.ts#iceNeedNow': "the window count's bar metric (12-16 definition) and the clean-sheet Corp's ice ranking (the dearest tax); never a lock or fit decision",
       },
@@ -734,7 +735,8 @@ describe('AI code health (audit guards)', () => {
       'corp/hold.ts': "the Corp's reading (corpReading, Walk) and its gathering",
       'runner/runLine.ts': "the Runner's reading and its question (R-C1 W1 commit 2), read in play through runner/read.ts and runner/inRun.ts (W2)",
       'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
-      'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
+      'iceCosts.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
+      'runs.ts': "the run-credit card filter (walk/runCredits.ts isCentral, successCredits): the access purse counts the cards the walk counts",
       'subroutineCosts.ts': "the subroutine rows' facts the walk owns (walk/traversal.ts traceMatch, walk/hq.ts corpDraws and hqEndsRun): runs.ts's reads, moved with its peel",
       'breakPlans.ts': "the run-credit card filter (walk/runCredits.ts): the break solver's run budget counts the cards the walk counts",
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
