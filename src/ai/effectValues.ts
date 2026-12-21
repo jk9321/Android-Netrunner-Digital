@@ -566,6 +566,39 @@ export function damageEachTurn(state: GameState, n: number, share: number, owner
 }
 
 /**
+ * damageEachTurn for an installed card the damage clock reads (CorpEffectContext.clockReads): only what the clock does not
+ * price. The clock prices the next Corp turn's flatline step of the card's hits (certainHit); it never prices the cards a
+ * hit takes or the turns after the next. So this is the cards each hit takes (n x cardRate, damageWorth's card part) over
+ * the turns it lands, and the flatline steps from the second turn on (perTurn's weights), all only if the Runner lives
+ * through the next Corp turn (survivesClock). A hit that would flatline the Runner takes no cards: the game once, on a
+ * turn after the next. `once`: a card trashed to fire (Reaper Function, Clearinghouse) fires on one turn, so only that
+ * hit's cards.
+ */
+export function damageAfterClock(state: GameState, n: number, share: number, owner: 'corp' | 'runner' | number, once = false): number {
+  const hit = damageWorth(state, n);
+  const end = flatlineWorth(state);
+  const risk = payoutRisk(owner);
+  const land = (t: number) => Math.min(1, Math.max(0, share * (1 - risk) ** t));
+  let worth: number;
+  if (hit >= end) {
+    let miss = 1;
+    for (let t = 2; t <= turnsLeft(state); t++) miss *= 1 - land(t);
+    worth = once ? 0 : end * (1 - miss);
+  } else {
+    const cards = Math.min(hit, n * cardRate(state, 'runner', 'now'));
+    const step = share * (hit - cards);
+    worth = once ? share * cards : perTurn(state, share * cards, owner) + Math.max(0, perTurn(state, step, owner) - step * (1 - risk));
+  }
+  return logValue('effectOverTurns', 'damageAfterClock', state, survivesClock(state) * worth, n, share, owner, once);
+}
+
+/** The cards `n` damage takes (damageWorth's card part), if the Runner lives through the next Corp turn: a hosted damage counter's worth beside the clock. */
+export const damageCardsAfterClock = (state: GameState, n: number): number => survivesClock(state) * Math.min(damageWorth(state, n), n * cardRate(state, 'runner', 'now'));
+
+/** The chance the Runner lives through the Corp's next turn, as the damage clock reads it (evaluate.ts damageClock's odds). */
+const survivesClock = (state: GameState): number => memo(state, 'survivesClock', () => 1 - flatlineOdds(state, lifeGrip(state), true));
+
+/**
  * Worth of n net or meat damage to the Runner: the cards lost, or the game if it flatlines. `drawBack`: damage the Runner
  * chooses to take in its own run (runs.ts subroutineCost, read by the Runner on its own turn, during the run or choosing
  * it), which leaves it the clicks after the run to draw cards back (drawBackClicks); every other reader (the Corp's
@@ -1103,7 +1136,7 @@ export interface CorpEffect {
  * Corp assets and upgrades, in credits: each card's formula is its `corp` entry in src/ai/cards/. `iced`: an asset in a
  * server with ice in front of it (assetRisk's iced rate); false for a card not installed or in a bare server.
  */
-export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot): CorpEffect | undefined {
+export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false): CorpEffect | undefined {
   // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, iced) : P(K.payoutCorpBare);
@@ -1112,7 +1145,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
-  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
+  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
   logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced);
   return fx;
 }

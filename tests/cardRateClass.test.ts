@@ -89,6 +89,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Word on the Street (#14)'],
   ],
   'effectValues.ts': [
+    ['now', "damageAfterClock: the cards an open card's hit takes, beside the damage clock (R-409; damageWorth's card part)"],
+    ['now', "damageCardsAfterClock: a hosted damage counter's card (R-409; damageWorth's card part)"],
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
     ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],

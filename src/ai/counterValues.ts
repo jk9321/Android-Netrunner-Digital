@@ -137,13 +137,13 @@ export function defaultWorth(card: CardInstance, type: CounterType): number {
 }
 
 /** Worth of one counter of `type` on `card` (either side prices it the same). Owner of a counter (registry). */
-export function counterWorth(state: GameState, card: CardInstance, type: CounterType): number {
+export function counterWorth(state: GameState, card: CardInstance, type: CounterType, clockReads = false): number {
   const entry = COUNTER_FORMULAS[card.cardCode]?.[type] ?? COUNTER_WORTH[card.cardCode]?.[type];
-  return logValue('counter', 'counterWorth', state, entry ? entry(state, card) : defaultWorth(card, type), card, type);
+  return logValue('counter', 'counterWorth', state, entry ? entry(state, card, clockReads) : defaultWorth(card, type), card, type, clockReads);
 }
 
 /** Worth of all the counters of `type` on `card`. With type credit, owner of hosted credits on a card (registry). */
-export const countersWorth = (state: GameState, card: CardInstance, type: CounterType): number => {
+export const countersWorth = (state: GameState, card: CardInstance, type: CounterType, clockReads = false): number => {
   const n = counters(card, type);
-  return n > 0 ? n * counterWorth(state, card, type) : 0;
+  return n > 0 ? n * counterWorth(state, card, type, clockReads) : 0;
 };

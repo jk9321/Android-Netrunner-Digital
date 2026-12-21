@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreStep, coreSlotWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -354,7 +354,7 @@ export const PARHELION: Record<string, CardAI> = {
     boardDamage: () => [{ damage: 2, clicks: 0 }],
     value: { keep: 1.5 },
     // 2 net damage as a turn begins, the asset trashed
-    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.8 * damageWorth(state, 2) - cost) }),
+    corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, (clockReads ? damageAfterClock(state, 2, 0.8, risk, true) : 0.8 * damageWorth(state, 2)) - cost) }),
   },
   // Hafrún
   '33108': { usableFrom: ['HQ'], synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },
