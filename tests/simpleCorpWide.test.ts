@@ -4,8 +4,8 @@ import { deckCountsIcedRoots } from '../src/ai/simpleCorp';
 import { newGame } from './helpers';
 
 // Jeff 12-21 (issue #121, High Speed Rail): the wide lean (SIMPLE.assetWide) is a deck plan, so one copy of a card that
-// counts iced remotes with a root card (Flood the Market, Fully Operational) must not sway it, and a copy already
-// played is no reason to keep building wide. It reads the copies still in HQ and R&D, at least SIMPLE.wideCopies (2).
+// counts iced remotes with a root card (Flood the Market, Fully Operational) must not sway it; the starting decklist
+// decides, so copies already played (Archives) still count. At least SIMPLE.wideCopies (2).
 const FLOOD = '36053'; // Flood the Market
 const FULLY = '26036'; // Fully Operational
 const HEDGE = '30075';
@@ -18,7 +18,7 @@ function deck(hq: string[], rd: string[], archives: string[] = []) {
   return s;
 }
 
-describe('the wide lean counts copies the Corp can still draw or play (deckCountsIcedRoots)', () => {
+describe('the wide lean counts copies in the starting decklist (deckCountsIcedRoots)', () => {
   it('a 1-of does not sway it', () => {
     expect(deckCountsIcedRoots(deck([HEDGE], [FLOOD, HEDGE, HEDGE]))).toBe(false);
   });
@@ -26,7 +26,7 @@ describe('the wide lean counts copies the Corp can still draw or play (deckCount
     expect(deckCountsIcedRoots(deck([FLOOD], [FULLY, HEDGE]))).toBe(true);
     expect(deckCountsIcedRoots(deck([], [FULLY, FULLY, HEDGE]))).toBe(true);
   });
-  it('copies already played (Archives) do not count', () => {
-    expect(deckCountsIcedRoots(deck([HEDGE], [FLOOD], [FLOOD, FULLY]))).toBe(false);
+  it('copies already played (Archives) still count: the plan does not flip off mid-game', () => {
+    expect(deckCountsIcedRoots(deck([HEDGE], [HEDGE], [FLOOD, FULLY]))).toBe(true);
   });
 });

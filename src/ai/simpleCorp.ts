@@ -118,7 +118,7 @@ export const SIMPLE = {
    * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
    */
   assetWide: false,
-  /** assetWide's lean needs this many copies of such cards still in HQ and R&D (Jeff 12-21: a 1-of must not sway it). */
+  /** assetWide's lean needs this many copies of such cards in the starting decklist (Jeff 12-21: a 1-of must not sway it). */
   wideCopies: 2,
   /**
    * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
@@ -289,12 +289,12 @@ function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): G
 }
 
 /**
- * The Corp can still draw or play at least `SIMPLE.wideCopies` cards that count iced remotes with a root card: the copies
- * in HQ and R&D (it knows its deck list, never R&D's order). One copy is no plan to build around, and a copy already
- * played (Archives) counts only once it is back in HQ (a stated gap: Precision Design's or The Powers That Be's return).
- * Exported for tests/simpleCorpWide.test.ts.
+ * The Corp's starting decklist holds at least `SIMPLE.wideCopies` cards that count iced remotes with a root card: every
+ * zone (it knows its deck list, never R&D's order), so the plan holds once copies are played (Archives: a deck built on
+ * them has its ways back, Jeff 12-21) and one copy is no plan to build around. Exported for tests/simpleCorpWide.test.ts.
  */
-export const deckCountsIcedRoots = (s: GameState): boolean => [...s.corp.hq, ...s.corp.rd].filter(c => countsIcedRootsOf(c.cardCode)).length >= SIMPLE.wideCopies;
+export const deckCountsIcedRoots = (s: GameState): boolean =>
+  [...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceUp, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap(v => v.root)].filter(c => countsIcedRootsOf(c.cardCode)).length >= SIMPLE.wideCopies;
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
