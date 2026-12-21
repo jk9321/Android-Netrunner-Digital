@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { GameState, getCardDefinition } from '../src/core';
 import '../src/ai';
 import { CARDS } from '../src/ai/cards';
-import { certainHit, drawBackClicks, flatlineOdds, lifeGrip } from '../src/ai/effectValues';
+import { certainHit, drawBackClicks, flatlineOdds, lifeGrip } from '../src/ai/damageClock';
 import { knownIncome, turnPay } from '../src/ai/nextTurnMoney';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
- * The Corp's turn-begin money in the damage clock (nextTurnMoney.ts turnPay, knownIncome; effectValues.ts certainUsesOf).
+ * The Corp's turn-begin money in the damage clock (nextTurnMoney.ts turnPay, knownIncome; damageClock.ts certainUsesOf).
  * As the Corp's turn begins its "when your turn begins" abilities trigger (5.6.1d), it orders them (9.2.8d) and may
  * decline the optional ones (9.2.8e, 9.6.9). knownIncome 'sure' counts the payments it cannot decline; 'most' counts the
  * optional ones too, the money it surely has if it chooses, which certainHit reads (the cost of a may-payment, a trashed

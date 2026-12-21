@@ -4,7 +4,7 @@ import '../src/ai';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, clearBuildTargets, creditNeed, creditSlide, flatlineWorth } from '../src/ai/valueModel';
-import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/effectValues';
+import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/damageClock';
 import { creditCost } from '../src/ai/runs';
 import { winNowAction } from '../src/ai/winNow';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';

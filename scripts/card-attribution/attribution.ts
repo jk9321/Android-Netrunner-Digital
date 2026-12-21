@@ -51,7 +51,8 @@ import { coverageWorth, corpBoardValue, evaluate, handAndClicks, hqAgendasExposu
 import { iceWorth } from '../../src/ai/iceValues';
 import { boardPlansWorth } from '../../src/ai/cardPlans';
 import { countersWorth } from '../../src/ai/counterValues';
-import { coreSlotWorth, muWorth } from '../../src/ai/effectValues';
+import { muWorth } from '../../src/ai/effectValues';
+import { coreSlotWorth } from '../../src/ai/damageClock';
 import { profileOf } from '../../src/ai/cardProfiles';
 import { corpPointScale, pointValue, progress, sideCreditValue, RATES } from '../../src/ai/valueModel';
 import { K } from '../../src/ai/params';
@@ -167,7 +168,7 @@ function baseBoard(corpCredits: number): GameState {
   s.turnNumber = 3;
   s.activePlayer = 'runner';
   s.phase = 'runner_turn';
-  // Clicks spent: the Runner can't draw back before the Corp's turn (effectValues.ts lifeGrip), so the grip is the clock's
+  // Clicks spent: the Runner can't draw back before the Corp's turn (damageClock.ts lifeGrip), so the grip is the clock's
   s.runner.clicks = 0;
   s.corp.clicks = 0;
   return s;

@@ -32,7 +32,8 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { coreStep, damageWorth, flatlineOdds, lifeGrip, runnerEffect } from '../effectValues';
+import { runnerEffect } from '../effectValues';
+import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';

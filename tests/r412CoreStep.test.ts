@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { coreSlotWorth, coreStep } from '../src/ai/effectValues';
+import { coreSlotWorth, coreStep } from '../src/ai/damageClock';
 import { sideStrength } from '../src/ai/evaluate';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { runOutcome } from '../src/ai/runner/read';
@@ -12,7 +12,7 @@ import { GameAction, GameState, createInitialGameState, executeAction, maxHandSi
 import { deckGameSetup } from '../src/data/decks';
 
 /**
- * Core damage has one price (effectValues.ts coreStep), the board's own step on the Runner's side (evaluate.ts
+ * Core damage has one price (damageClock.ts coreStep), the board's own step on the Runner's side (evaluate.ts
  * sideStrength): the lost hand slots, the grip at the lower hand size and the damage clock there (rule 5.5.3b: core
  * damage lowers the maximum hand size for the rest of the game; rule 1.7.2b: the cards over it are discarded at the end
  * of the turn). The walk, the ice and access subroutine prices and the card entries read it. Issue #120 move 203: at 3

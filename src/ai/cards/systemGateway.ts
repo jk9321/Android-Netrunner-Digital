@@ -8,7 +8,8 @@ import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } fro
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { damageAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';

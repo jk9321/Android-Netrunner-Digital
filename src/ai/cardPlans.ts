@@ -2,7 +2,7 @@ import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { threatLevel } from '../core/engine/cardEffects';
 import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, rigCardLost, tagsWorth } from './evaluate';
-import { damageWorth } from './effectValues';
+import { damageWorth } from './damageClock';
 import { paysOrPrice, runStealthCredits, trashedCardCost } from './runs';
 import { cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';

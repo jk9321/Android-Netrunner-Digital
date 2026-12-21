@@ -3,7 +3,8 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth, survivesClock } from '../effectValues';
+import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { coreSlotWorth, coreStep, damageAfterClock, damageWorth, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -306,7 +307,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { damage: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [2, 0.3] },
     // A core damage on each agenda scored from its root (a remote's one or two). Open on a board whose damage clock reads
-    // its next hit (clockReads: effectValues certainUsesOf), only if the Runner lives through that turn (survivesClock)
+    // its next hit (clockReads: damageClock certainUsesOf), only if the Runner lives through that turn (survivesClock)
     corp: (state, _code, { cost, clockReads }) => {
       const remote = Math.max(0.3, 1.5 * (clockReads ? survivesClock(state) : 1) * coreHit(state) - cost);
       return { keep: remote, upgrade: [remote, 0.3] };

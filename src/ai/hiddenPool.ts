@@ -452,7 +452,7 @@ export function corpRd(state: GameState): { odds: number; points: number; agenda
   return { odds: p.codes.length > 0 ? Math.min(1, agendas.length / p.codes.length) : 0, points, agendas };
 }
 
-/** The chance the first `k` cards of a random order of `n` hold none of `marked` given ones (hypergeometric; `marked` may be an expected count). Read by breakerOdds and the damage clock (effectValues handThreatOdds). */
+/** The chance the first `k` cards of a random order of `n` hold none of `marked` given ones (hypergeometric; `marked` may be an expected count). Read by breakerOdds and the damage clock (damageClock handThreatOdds). */
 export function noneFound(n: number, marked: number, k: number): number {
   let p = 1;
   for (let i = 0; i < k && p > 0; i++) p *= Math.max(0, n - marked - i) / (n - i);
@@ -462,7 +462,7 @@ export function noneFound(n: number, marked: number, k: number): number {
 /**
  * The chance the first `k` cards of a random order of `n` hold at most `j` of `marked` given ones (hypergeometric, as
  * noneFound, whose j = 0 it is exactly; `marked` may be an expected count). Read by the damage clock's two-card term
- * (effectValues handThreatCounts).
+ * (damageClock handThreatCounts).
  */
 export function foundAtMost(n: number, marked: number, k: number, j: number): number {
   let p = noneFound(n, marked, k);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { corpCardValue, damageClock } from '../src/ai/evaluate';
-import { corpEffect, damageAfterClock, damageEachTurn, rezzedWorth } from '../src/ai/effectValues';
+import { corpEffect, rezzedWorth } from '../src/ai/effectValues';
+import { damageAfterClock, damageEachTurn } from '../src/ai/damageClock';
 import { flatlineWorth } from '../src/ai/valueModel';
 import { findCardAnywhere, type GameState } from '../src/core';
 import { installCorpForTest, newGame } from './helpers';

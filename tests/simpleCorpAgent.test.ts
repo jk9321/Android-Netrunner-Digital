@@ -4,7 +4,7 @@ import { GameState } from '../src/core';
 import { rezCandidates } from '../src/ai/playout';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { knownRdSlots } from '../src/ai/runnerReply';

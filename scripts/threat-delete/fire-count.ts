@@ -84,12 +84,12 @@ async function main() {
   {
     // this tree's own caches, from its own graph
     const hv = await import('../../src/ai/handValues');
-    const ev = await import('../../src/ai/effectValues');
+    const dc = await import('../../src/ai/damageClock');
     const vm = await import('../../src/ai/valueModel');
     const iv = await import('../../src/ai/iceValues');
     trees.branch.clear = () => {
       hv.clearHandCaches();
-      ev.clearDamageThreats();
+      dc.clearDamageThreats();
       vm.clearBuildTargets();
       iv.clearDeckShares();
       vm.valueLoops.clear();
