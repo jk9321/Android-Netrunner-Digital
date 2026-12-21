@@ -60,8 +60,10 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  * (F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
+ * `dealt`: the board is already one sample's deal, carried on (SimpleCorp's second turn after its first reply), so the
+ * sample plays it as dealt and deals nothing again.
  */
-export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
+export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean; dealt?: boolean }
 
 /**
  * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, registered by index.ts (the AI's
@@ -546,7 +548,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
         break;
       }
       const gr = new GameRunner(
-        guessHidden(end, k, call.redeal),
+        call.dealt ? end : guessHidden(end, k, call.redeal),
         { corp: agents.corp(), runner: agents.runner() },
         true,
       );

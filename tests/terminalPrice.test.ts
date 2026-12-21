@@ -5,7 +5,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth } from '../src/ai/valueModel';
-import { runnerReply } from '../src/ai/runnerReply';
+import { guessHidden, replySampled, runnerReply } from '../src/ai/runnerReply';
 import { withDiagnostics } from '../src/ai/diagnostics';
 
 /**
@@ -30,6 +30,26 @@ describe('sampledEndWorth: winner 7, loser 0 on the points term, from the reply 
       expect(runnerReply(ended('runner', credit), leaf)).toBeCloseTo(rootBoard(ended('runner', credit)) - pointValue(7));
       expect(runnerReply(ended('corp', credit), leaf)).toBeCloseTo(rootBoard(ended('corp', credit)) + pointValue(7));
     }
+  });
+});
+
+/**
+ * SimpleCorp's second turn (simpleCorp.ts secondTurnLeaf, SIMPLE.depth2) replies with `dealt`: the board is one sample's
+ * deal already, played as dealt (no second deal with sample 0's seed), and a Corp win in its second turn is a sampled end.
+ */
+describe('a reply on a board already dealt (ReplyCall.dealt)', () => {
+  it('plays the board as given: the same value as the sample that dealt it', () => {
+    const root = report(51, 33);
+    const leaf = (s: GameState) => (s.winner ? 1000 : 60 + pointsTerm(s) + s.runner.credits);
+    const one = { range: { from: 2, count: 1 } };
+    expect(replySampled(guessHidden(root, 2), leaf, { range: { from: 0, count: 1 }, dealt: true }).mean).toBeCloseTo(replySampled(root, leaf, one).mean);
+  }, 60_000);
+
+  it('prices a game already won on the dealt board as a sampled end, not the leaf\'s ±1000', () => {
+    const won = { ...report(51, 33), winner: 'corp' } as GameState;
+    const leaf = (s: GameState) => (s.winner ? 1000 : 60 + pointsTerm(s) + s.runner.credits);
+    const rootBoard = leaf({ ...won, winner: null }) - pointsTerm(won);
+    expect(replySampled(won, leaf, { range: { from: 0, count: 1 }, dealt: true }).mean).toBeCloseTo(rootBoard + pointValue(7));
   });
 });
 

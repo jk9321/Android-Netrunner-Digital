@@ -492,8 +492,8 @@ export class SimpleCorpAI implements Agent {
 
 /**
  * B3's leaf: from the end of the Runner's reply, the Corp's next turn played by the rules (SimpleCorpAI, no search; the
- * Runner's answers by the rule Runner), then one sampled Runner reply, scored by `leaf`. A game over, or a board not back
- * at the Corp, is scored as it stands.
+ * Runner's answers by the rule Runner), then one Runner reply on the same deal, scored by `leaf`. A board not back at the
+ * Corp, or a second turn cut by depth2Steps, is scored as it stands.
  */
 function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number {
   if (end.winner || end.activePlayer !== 'corp') return leaf(end);
@@ -508,8 +508,10 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
     return leaf(end);
   }
   const t2 = gr.state;
-  if (t2.winner || t2.activePlayer !== 'runner') return leaf(t2);
-  return replySampled(t2, leaf, { range: { from: 0, count: 1 } }).mean;
+  if (!t2.winner && t2.activePlayer !== 'runner') return leaf(t2);
+  // The Runner's second reply carries on this sample's deal (dealt), and a game end in the Corp's second turn is priced
+  // as a sampled end like one in the reply (runnerReply.ts replySampled: sampledEndWorth, not the leaf's ±1000)
+  return replySampled(t2, leaf, { range: { from: 0, count: 1 }, dealt: true }).mean;
 }
 
 /** Measurement only (SC_OVERRIDES): one stderr line where the look-ahead picked other than the rules' first choice. */
