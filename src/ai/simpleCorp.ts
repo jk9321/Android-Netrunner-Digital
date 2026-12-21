@@ -7,6 +7,7 @@ import {
   advancementRequirement,
   cardDef,
   executeAction,
+  availableCredits,
   getLegalActions,
   isLegalAction,
   rezCostOf,
@@ -1155,12 +1156,13 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
       // A rez that pays the Runner (Saci: 3 credits when its host ice is rezzed, rule 9.2.8, before the encounter) is read
-      // net of the gift: the Runner's budget grows by it and the toll shrinks by it (runnerGift)
+      // with the gift counted once: the Runner's budget grows by it (stops: the toll against that budget), and the tax the
+      // rez takes is the toll net of it (need)
       const gift = runnerGift(state, rez);
       const raw = runIceNeed(state, card);
       const need = raw === BLOCK ? BLOCK : raw - gift;
       const budget = runBudget(state, serverId) + gift;
-      const stops = need === BLOCK || need > budget;
+      const stops = raw === BLOCK || raw > budget;
       const subs = safeSubs(state, card);
       const blocks = subs.some(l => safeBlocks(state, l, card));
       // Something to protect?
@@ -1170,7 +1172,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
       // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
       if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
-        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, need))) continue;
+        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
         return rez;
       }
       if (stakes) continue;
@@ -1216,10 +1218,13 @@ function starvesInner(state: GameState, server: ServerState, position: number, p
   });
 }
 
-/** The credits the Runner gains when `rez` resolves (a hosted Saci's 3, rule 9.2.8), read on the board after it (simulate). */
+/**
+ * The credits the Runner can spend that `rez` gives it (a hosted Saci's 3, rule 9.2.8), read on the board after it
+ * (simulate) as spendable credits (availableCredits: a locked pool, Aircheck, gains nothing it can spend; 1.2.2).
+ */
 function runnerGift(state: GameState, rez: GameAction): number {
   const after = simulate(state, rez);
-  return after ? Math.max(0, after.runner.credits - state.runner.credits) : 0;
+  return after ? Math.max(0, availableCredits(after, 'runner') - availableCredits(state, 'runner')) : 0;
 }
 
 /** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
