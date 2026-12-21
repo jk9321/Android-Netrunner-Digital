@@ -15,7 +15,7 @@ import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
 import { BLOCK, advanceReach, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
 import { centralBase, centralOdds, centralShare, foundAtMost, hqKnown, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
@@ -961,7 +961,7 @@ const paidFirst = <T extends Hit>(hits: readonly T[]): T[] => [...hits].sort((a,
 /**
  * What a flatlineOdds read takes besides the grip. `credits`: the Runner's credits for the pay-offs (default: its credits
  * and the clicks it has left to take credits with, drawBackClicks; the same clicks also count as draws in lifeGrip, a
- * named approximation). `certain: false`: the deck's chance alone (coreDamageWorth's rest-of-game slot).
+ * named approximation). `certain: false`: the deck's chance alone (damageWorth's reads for a counter or a held card).
  */
 export interface ClockAt {
   credits?: number;
@@ -1096,15 +1096,24 @@ export function coreSlotWorth(state: GameState): number {
 }
 
 /**
- * Worth of one more core damage beyond the card it discards (rule 5.5.3b:
- * core damage also lowers the Runner's hand size for the rest of the game):
- * the slot, and the damage clock at a full hand with the limit one lower.
+ * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
+ * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
+ * reads coreDamage), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
+ * board's count of a hand: a card over the limit is a filter or nothing), and the damage clock (evaluate's damageClock)
+ * with the grip that stands against the Corp's damage (lifeGrip) capped at the lower hand size. Named approximation:
+ * the grip by count in every frame and the clicks' price left out (the board's card-by-card hand and click price price
+ * the plays, whose own core prices would ask this step again). A hand size below 0 is the lost game at the discard step
+ * (rule 1.7.2b; runnerFlatlinesAtDiscard), a flatline here. `state` is the board as the damage leaves it (its clicks;
+ * the walk passes its end's). Owner of core damage's price (registry V19).
  */
-export function coreDamageWorth(state: GameState): number {
-  const limit = state.runner.handSizeLimit ?? 5;
-  // The deck's clock alone: a rest-of-game slot, not next turn's certain hit
-  const clock = Math.max(0, flatlineOdds(state, limit - 1, true, { certain: false }) - flatlineOdds(state, limit, true, { certain: false }));
-  return coreSlotWorth(state) + flatlineWorth(state) * clock;
+export function coreStep(state: GameState, k: number, grip = state.runner.grip.length): number {
+  if (k <= 0) return 0;
+  const limit = state.runner.handSizeLimit;
+  if (limit - k < 0) return logValue('damage', 'coreStep flatline', state, flatlineWorth(state), k, grip);
+  const hand = handValue(grip, limit, actingSide() ?? 'runner') - handValue(grip, limit - k, actingSide() ?? 'runner');
+  const life = lifeGrip(state, grip);
+  const clock = flatlineWorth(state) * (flatlineOdds(state, Math.min(limit - k, life), true) - flatlineOdds(state, life, true));
+  return logValue('damage', 'coreStep', state, k * coreSlotWorth(state) + hand + clock, k, grip);
 }
 
 /** Share of a card's rate one card the Corp trashes to sabotage is worth (it trashes its least useful: a rough guess, new-set rule). */

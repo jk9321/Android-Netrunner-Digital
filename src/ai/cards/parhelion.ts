@@ -3,7 +3,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreDamageWorth, coreSlotWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -18,7 +18,7 @@ import { K } from '../params';
  */
 
 /** One core damage to the Runner: the card it discards and the hand slot it takes for the rest of the game (rule 5.5.3b). */
-const coreHit = (state: GameState): number => damageWorth(state, 1) + coreDamageWorth(state);
+const coreHit = (state: GameState): number => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1);
 
 /** Superdeep Borehole's hosted counter (the engine's token name) and the counters its rez loads. */
 const BOREHOLE_BP = 'bad-publicity';

@@ -2,7 +2,7 @@ import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, coreDamageWorth, damageCardsAfterClock, damageWorth, perTurn } from '../effectValues';
+import { accessWorth, coreStep, damageCardsAfterClock, damageWorth, perTurn } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -230,8 +230,8 @@ export const UPRISING: Record<string, CardAI> = {
     runTimed: true,
     synergy: { gives: { damage: 1.5, advance: 0.5 } },
     value: { keep: 1.5 },
-    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.5 * (damageWorth(state, 1) + coreDamageWorth(state)) - cost) }),
-    placedCounter: state => damageWorth(state, 1) + coreDamageWorth(state), // A core damage on access
+    corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, 0.5 * (damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1)) - cost) }),
+    placedCounter: state => damageWorth(state, 1) + coreStep(state, 1, state.runner.grip.length - 1), // A core damage on access
   },
   // Vaporframe Fabricator: once a turn, a click installs a card from HQ for free; one more as the Runner trashes it
   '26100': {
