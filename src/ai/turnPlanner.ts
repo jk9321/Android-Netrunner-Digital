@@ -41,7 +41,7 @@ export const PLANNER = {
    * The work cap on one look-ahead decision, per side, in decisionWork's unit, a structural bound on runaways
    * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
    * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
-   * coordinator). The Runner's (R-270) stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
+   * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
    * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): R-D's ruling, the smallest cap that keeps the
    * capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and 10% of any one
    * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
@@ -157,7 +157,7 @@ export function positionKey(state: GameState, side: SideCode): string {
 }
 
 /**
- * A replied line's end as its reply reads it (F275): the end board (object keys sorted; the log by its length, which the
+ * A replied line's end as its reply reads it: the end board (object keys sorted; the log by its length, which the
  * psi bid reads; animation signals left out), the line's seen arrivals, its redeal set and its bonus.
  * The relabel: every `inst-N` in that text becomes its card's code and the count of that code's ids met before it in the
  * text (`30050#0`, `30050#1`); an id with no card in the state stays as it is. So two copies of one card swap freely:
@@ -198,8 +198,8 @@ const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: {
 
 /**
  * A click for 1 credit while a click takes more from a money card (Regolith Mining License, Telework Contract):
- * the same click for fewer credits. Read by the Corp's purgePass to name its money click (F136), and by the Runner's
- * planner (the order's pick and planTurn's intake) while the L-48 debt plan.runnerDebts.dominated is on (R-184),
+ * the same click for fewer credits. Read by the Corp's purgePass to name its money click, and by the Runner's
+ * planner (the order's pick and planTurn's intake) while the L-48 debt plan.runnerDebts.dominated is on,
  * so the planner does not pick the basic click just to steer the rest of the turn.
  */
 export function dominated(state: GameState, action: GameAction, ranked: ScoredAction[]): boolean {
@@ -263,14 +263,14 @@ type Played = { state: GameState; bonus: number; leaf: (state: GameState) => num
 
 /**
  * playout's line: `side`'s turn played on from `start` after `first`, up to (not including) the reply. `stop`: the
- * decision's work cap (the Runner's, R-270), asked after every step: once true the line stops and is null, as a line whose
+ * decision's work cap (the Runner's), asked after every step: once true the line stops and is null, as a line whose
  * first action failed (not eligible), so a pick is never read off a line cut short.
  */
 function playLine(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line, ends: Ends | undefined, mode: LineMode, stop?: () => boolean): Played {
   const hold = mode === 'hold';
   let bonus = 0;
   let ran = false;
-  // R-179: a second run begun on the line (`again`: a run event's play, or its server prompt's answer) is not
+  // A second run begun on the line (`again`: a run event's play, or its server prompt's answer) is not
   // played; the line goes back to the board before the row that led to it (`pick`: board, ranking, seen arrivals), drops
   // that row (`skip`) and takes the next row of the board's ranking (`back`)
   let again = false;
@@ -365,7 +365,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const now = state;
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : ai.rank(now);
-    // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on (R-184)
+    // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on
     const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
@@ -437,7 +437,7 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
   return {
     /**
      * Adds a played line (its index is its order of adding) with its bonus, and plays what the budget asks now. `key`
-     * (F275, endBoardKey): a line whose key an earlier line has is that line: its index is returned, nothing is added or
+     * (endBoardKey): a line whose key an earlier line has is that line: its index is returned, nothing is added or
      * played, so the budget's lines are distinct end boards and its extras never go to one board twice.
      */
     add(state: GameState, leaf: (state: GameState) => number, redeal?: ReadonlySet<string>, bonus = 0, key?: string): number {
@@ -525,12 +525,12 @@ export function decisionSeedFor(state: GameState, side: SideCode): number {
  * identity). Off (hiddenDraws): the state itself.
  */
 export function runnerDecisionView(state: GameState, memory?: RunnerMemory): GameState {
-  if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
+  if (!plan().hiddenDraws) return freezeAsked(state); // read only once asked, as the view it returns
   const seed = decisionSeedFor(freezeAsked(state), 'runner');
   // The deal reads the map for installed cards only, and the hidden zones by the marks (runnerUnknownSlots)
   const roots = new Set(Object.values(state.corp.servers).flatMap(v => v.root.map(c => c.instanceId)));
   const known = memory ? [...memory].filter(([id]) => roots.has(id)).map(([id, code]) => `${id}:${code}`).join(',') : '';
-  // Kept per state object (read only once asked, R-115) while what is not in it is the same (L-41): the seed, the plan, the memory's root cards (runnerAI remember edits the memory in place); with frameChecks on (tests, fuzzer) the board it deals from too
+  // Kept per state object (read only once asked) while what is not in it is the same: the seed, the plan, the memory's root cards (runnerAI remember edits the memory in place); with frameChecks on (tests, fuzzer) the board it deals from too
   const cards = (list: { instanceId: string; cardCode: string }[]) => list.map(c => `${c.instanceId}:${c.cardCode}`).join(',');
   const board = () => `${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${Object.values(state.corp.servers).map(v => `${cards(v.ice)}/${cards(v.root)}`).join(';')}|${cards(state.runner.stack)}|${JSON.stringify([state.corp.knownToRunner, state.corp.rdKnownToRunner, state.corp.archKnownToRunner, state.corp.rootUpgradesKnownToRunner])}|${JSON.stringify(plan())}`;
   const sig = `${seed}|${known}|${planText()}${frameChecks.on ? `|${board()}` : ''}`;
@@ -567,9 +567,9 @@ export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (h
  * cards it deals from change.
  */
 export function corpDecisionView(state: GameState): GameState {
-  if (!plan().hiddenDraws || corpViewSet.has(state)) return freezeAsked(state); // read only once asked, as the view it returns (R-115)
+  if (!plan().hiddenDraws || corpViewSet.has(state)) return freezeAsked(state); // read only once asked, as the view it returns
   const seed = decisionSeedFor(freezeAsked(state), 'corp');
-  // Kept per state object (read only once asked, R-115) while the seed and the plan are the same (L-41); with frameChecks on (tests, fuzzer) the board it deals from too
+  // Kept per state object (read only once asked) while the seed and the plan are the same; with frameChecks on (tests, fuzzer) the board it deals from too
   const ids = (cards: { instanceId: string }[]) => cards.map(c => c.instanceId).join(',');
   // Both memories of R&D: the deal keeps the Corp's places and re-points the Runner's
   const board = () => `${fingerprint(state)}|${ids(state.corp.hq)}|${ids(state.corp.rd)}|${ids(state.runner.grip)}|${ids(state.runner.stack)}|${[...promptNamedIds(state)].join(',')}|${(state.activeRun?.accessQueue ?? []).join(',')}|${(state.corp.rdKnownToCorp ?? []).map(e => `${e.id}@${e.at}`).join(',')}/${JSON.stringify(state.corp.rdKnownToRunner ?? [])}|${JSON.stringify(plan())}`;
@@ -669,7 +669,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     return next.action;
   }
   memory.line = [];
-  // The look-ahead opens the work meter here (after the plan-memory step): the Corp's with a reply, and the Runner's (R-270)
+  // The look-ahead opens the work meter here (after the plan-memory step): the Corp's with a reply, and the Runner's
   // at a Runner-rooted decision only (a Runner planner nested in a Corp decision, plan.oracle.safestRemote's playout,
   // adds to the Corp's meter and opens nothing)
   const meter = (side === 'corp' && ai.reply) || (side === 'runner' && pricing().rootSide === 'runner') ? decisionWork() : null;
@@ -677,7 +677,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // Corp's is its reply budget's `over` (replyRounds)
   let runnerCapped = false;
   const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
-  // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on (R-184); the Corp's look-ahead tries its basic credit click too
+  // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
   const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
@@ -706,7 +706,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
       if (played && rounds && !played.state.winner) {
-        // F275: a line that reaches an earlier line's end board is that line (one budget line, the same samples)
+        // A line that reaches an earlier line's end board is that line (one budget line, the same samples)
         const index = rounds.add(played.state, played.leaf, redeal, played.bonus, endBoardKey(played.state, ends.seen, redeal, played.bonus));
         toReply.push({ at: scored.length, index, ...played });
       }
@@ -755,7 +755,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
 }
 
 /**
- * F138: the cards a Corp line drew that the Corp can't know, which each reply
+ * The cards a Corp line drew that the Corp can't know, which each reply
  * sample deals again with R&D (runnerReply.ts guessHidden): the root's R&D cards now in the end's HQ, less the line's seen
  * arrivals (fetched by name: the Corp chose them), less the root's Corp-known R&D cards (corpKnownRdSlots, read on the
  * root's places), less the HQ cards the Runner surely knows (certainHandCards: by code and count, so a drawn copy of a code

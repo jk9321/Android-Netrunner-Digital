@@ -100,6 +100,8 @@ export const UPRISING: Record<string, CardAI> = {
   // Prognostic Q-Loop: looks at the top 2 as the first run begins; 1 credit, once a turn: install the top card if it fits
   '26077': {
     synergy: { gives: { install: 0.5, draw: 0.5 } },
+    // its install prompt shows the revealed top card of the stack
+    promptShows: { stackTop: true },
     value: { rig: 1 },
     runner: state => perTurn(state, 0.3 * cardRate(state, 'runner', 'later'), 'runner'),
   },

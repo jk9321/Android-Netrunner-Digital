@@ -245,7 +245,7 @@ test('mobile Corp mirrored board: tall ice stack scrolls cleanly and new off-scr
   await context.close();
 });
 
-test('mobile run sheet highlights bottom edge when a matching icebreaker sits off-screen', async ({ browser }) => {
+test('mobile run sheet keeps checkable subroutines pinned and fits matching breakers in compact tool pills', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 620 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -261,8 +261,8 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
   await page.getByRole('button', { name: 'Keep hand' }).click();
   await expect(page.getByTestId('end-turn')).toBeVisible({ timeout: 60_000 });
 
-  // Seed rezzed Karunā (30047, Sentry) on HQ, 4 matching Sentry breakers so the last sits below the fold,
-  // plus 2 wrong-type breakers that should collapse neatly below the matching breakers
+  // Seed rezzed Karunā (30047, Sentry) on HQ, 4 matching Sentry breakers,
+  // plus 2 wrong-type breakers that collapse neatly below the unified tool box
   await page.evaluate(() => {
     const key = 'netrunner.savedGame.v1';
     const saved = JSON.parse(window.localStorage.getItem(key)!);
@@ -283,13 +283,23 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
   await page.reload();
   await expect(page.getByTestId('mobile-corp-board')).toBeVisible({ timeout: 30_000 });
 
-  // Run HQ -> Corp AI passes approach on already-rezzed Karunā -> encounter opens with pinned subroutines + Carmen below the fold
+  // Run HQ -> Corp AI passes approach on already-rezzed Karunā -> encounter opens with pinned checkable subs + compact tool pills
   await page.getByTestId('mobile-server-hq').click();
   await page.getByTestId('mobile-run-hq').click();
   await expect(page.getByTestId('mobile-run-sheet')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('encounter-panel')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('encounter-pinned-header')).toBeVisible();
+  await expect(page.getByTestId('encounter-tool-pills')).toBeVisible();
   await expect(page.getByTestId('wrong-type-breakers-toggle')).toContainText('2 other breakers (wrong type)');
+
+  // Subroutines are checkable directly and update the unified commit button
+  const sub0 = page.getByTestId('encounter-sub-0');
+  await expect(sub0).toHaveAttribute('aria-pressed', 'false');
+  await sub0.click();
+  await expect(sub0).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('encounter-break-commit')).toContainText('Break 1 selected');
+  await page.getByTestId('encounter-clear-selection').click();
+  await expect(sub0).toHaveAttribute('aria-pressed', 'false');
 
   // The run sheet's open animation can still be settling by a few px; measure only once two reads agree
   const headerTop = async () => (await page.getByTestId('encounter-pinned-header').boundingBox())!.y;
@@ -303,11 +313,13 @@ test('mobile run sheet highlights bottom edge when a matching icebreaker sits of
     .toBe(true);
   const headerTopBefore = lastTop;
 
+  // Expanding the wrong-type breakers creates scrollable content below the pinned subroutines;
+  // scrolling down clears the bottom-edge cue while keeping subroutines pinned in place
+  await page.getByTestId('wrong-type-breakers-toggle').click();
+  await expect(page.getByTestId('wrong-type-breakers-list')).toBeVisible();
   const bottomEdge = page.getByTestId('run-overlay-scroll-edge-end');
   await expect(bottomEdge).toBeVisible();
-  await expect(bottomEdge).toHaveAttribute('data-alert', 'true');
 
-  // Scrolling down reveals the off-screen matching Killer breaker, clears the bottom-edge alert, and keeps subroutines pinned
   await page.evaluate(() => {
     const scroller = document.querySelector('[data-testid="run-overlay-scroll"]') as HTMLElement | null;
     if (scroller) {

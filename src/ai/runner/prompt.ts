@@ -12,8 +12,9 @@ import { freezeAsked } from '../valueModel';
  *    guessRunnerView deals the rest around it, so the deal's pool and rules hold); a stack card keeps its identity in
  *    any deal (the deal shuffles the stack's cards, not their codes).
  *  - shown in place: a card the prompt shows by its text whose place the Runner knows (its entry's `promptShows.inPlace`,
- *    MuslihaT's top card): a Corp card pinned as above; a stack card put back where it really is, by a swap with the
- *    card the deal put there.
+ *    MuslihaT's top card; `promptShows.stackTop`, the stack cards a look at or a reveal of the top shows: Blueberry!™
+ *    Diesel, The Class Act, Prognostic Q-Loop): a Corp card pinned as above; a stack card put back where it really is,
+ *    by a swap with the card the deal put there.
  *  - named: a card only an option names, facedown on the screen: read as unknown (the deal's, which the readers treat as
  *    an unseen card), never put back.
  * An unlisted prompt reads its cards by these rules; nothing is answered on the real state. The views are copies: the
