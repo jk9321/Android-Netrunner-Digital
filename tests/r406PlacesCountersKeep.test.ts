@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import '../src/ai/corpAI';
-import { corpEffect, countersPlacedWorth, keptCountersWorth } from '../src/ai/effectValues';
+import { corpEffect } from '../src/ai/effectValues';
+import { countersPlacedWorth, keptCountersWorth } from '../src/ai/placedCounters';
 import { corpBoardValue } from '../src/ai/evaluate';
 import { countersOneUsePlaces } from '../src/ai/cards';
 import { cardRate } from '../src/ai/valueModel';
@@ -9,7 +10,7 @@ import { inDecision } from './helpers/pricing';
 import { installCorpForTest, newGame } from './helpers';
 
 // An installed card that places advancement counters (its placesCounters fact) keeps their worth at their best place
-// (effectValues.ts keptCountersWorth -> countersPlacedWorth), read once on the decision's root board.
+// (placedCounters.ts keptCountersWorth -> countersPlacedWorth), read once on the decision's root board.
 const ORBITAL = '30068'; // agenda 4/2
 const HEDGE_FUND = '30075';
 const MOON_POOL = '33042';

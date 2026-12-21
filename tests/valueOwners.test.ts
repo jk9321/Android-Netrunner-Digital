@@ -63,7 +63,7 @@ const P3_GAPS: Record<string, number> = {
  * Ivanovna Shuyskaya, Mavirus).
  */
 /*
- * Counters a card places at their best place (effectValues.ts keptCountersWorth, the placesCounters fact): this new board
+ * Counters a card places at their best place (placedCounters.ts keptCountersWorth, the placesCounters fact): this new board
  * has no installed card and no agenda in HQ to take them, so Vladisibirsk City Grid and The Holo Man sit on the floor
  * rezzed as well as unrezzed, and their gap is their whole rez cost (3 and 2).
  */

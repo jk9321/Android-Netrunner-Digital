@@ -39,7 +39,7 @@ import { K } from './params';
  * root holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the install trashes it), so
  * an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not. In the Runner's frames
  * (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it. Read by the hand's agenda (playedWorth)
- * and an effect's counters placed on an agenda from HQ (effectValues.ts countersPlacedWorth).
+ * and an effect's counters placed on an agenda from HQ (placedCounters.ts countersPlacedWorth).
  */
 export function hqAgendaInstallWorth(state: GameState, requirement: number, points: number, counters = 0): number {
   const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];

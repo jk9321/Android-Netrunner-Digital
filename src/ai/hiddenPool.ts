@@ -410,7 +410,7 @@ const meanOf = (xs: number[], fallback: number) => (xs.length ? xs.reduce((a, b)
 
 /**
  * The typical advancement and points of the pool's agendas (an advancement 3, 2-point agenda when the pool holds none).
- * Reads no card's keep, so a keep may read it (effectValues.ts runnerAgendaMix) without pricing itself again.
+ * Reads no card's keep, so a keep may read it (placedCounters.ts runnerAgendaMix) without pricing itself again.
  */
 export function poolAgendaMean(p: HiddenPool): { agendaCost: number; agendaPoints: number } {
   const agendas = p.codes.map(c => getCardDefinition(c)).filter(d => d.type_code === 'agenda');

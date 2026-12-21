@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { countersPlacedWorth } from '../src/ai/effectValues';
+import { countersPlacedWorth } from '../src/ai/placedCounters';
 import { hqAgendaInstallWorth, playedWorth } from '../src/ai/handValues';
 import { advancementRequirement, cardDef } from '../src/core';
 import { P } from '../src/ai/pricing';
