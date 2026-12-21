@@ -488,6 +488,14 @@ export interface CardAI {
   clicksGiven?: number;
   /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
   countsIcedRoots?: boolean;
+  /**
+   * Its ability trades agendas for advancement counters (Moon Pool): it trashes up to `trash` cards from HQ, then reveals
+   * facedown Archives cards, one counter on an installed card for each agenda revealed, up to the entry's placesCounters
+   * (the one statement of the counter count). Its line needs an
+   * installed agenda to take the counters and an agenda in HQ or facedown in Archives to trade (simpleCorp agendaCounters).
+   * `steps` names the card's prompt steps for each part.
+   */
+  agendaCounters?: { trash: number; steps: { trash: string; reveal: string; place: string } };
   /** Its text pays more while its own server has no ice ("if this server is not protected by ice": Federal Fundraising, Warm Reception, Hearts and Minds). */
   bareBonus?: boolean;
   /** The most advancement counters one use can place on a card that can be scored this turn, on this board (Flood the

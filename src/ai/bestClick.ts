@@ -1,4 +1,4 @@
-import { GameAction, GameState, SideCode } from '../core';
+import { GameAction, GameState, SideCode, getCardScript } from '../core';
 import type { ScoredAction } from './agent';
 
 /**
@@ -49,4 +49,15 @@ export function clickOrder<T extends ScoredAction>(state: GameState, side: SideC
   }
   const ordered = fit.map((row, i) => ({ row, i, u: urgency.get(row) ?? 0 })).sort((a, b) => b.u - a.u || a.i - b.i);
   return [...ordered.map(x => x.row), ...rows.slice(m)];
+}
+
+/**
+ * A terminal play (the card's own script fact, CardScript.terminal: "after you resolve this operation, your action phase
+ * ends"; the engine ends the phase in play.ts). It loses every click still to come, so it belongs on the turn's last
+ * click: clickOrder's rule, a play worth more on a later click steps back.
+ */
+export function isTerminalPlay(state: GameState, action: GameAction): boolean {
+  if (action.type !== 'PLAY_OPERATION_OR_EVENT') return false;
+  const card = [...state.corp.hq, ...state.runner.grip].find(c => c.instanceId === action.cardInstanceId);
+  return !!card && !!getCardScript(card.cardCode)?.terminal;
 }

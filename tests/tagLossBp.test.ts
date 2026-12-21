@@ -55,10 +55,20 @@
  * module mock of boardPlansWorth (side 'runner').
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CardInstance, GameAction, GameState, SideCode, cardDef, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { newGame } from './helpers';
+import { tuning } from '../src/ai/synergy';
+
+// These pins read the flat punisher read (plan.tagUseWorth off); the priced read is pinned in tests/tagUseWorth.test.ts
+const tagUseWorthWas = tuning.plan.tagUseWorth;
+beforeAll(() => {
+  tuning.plan.tagUseWorth = false;
+});
+afterAll(() => {
+  tuning.plan.tagUseWorth = tagUseWorthWas;
+});
 
 const probe = { plans: 0 };
 vi.mock('../src/ai/cardPlans', async importOriginal => {
