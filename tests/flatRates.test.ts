@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cardDef, createCardInstance } from '../src/core';
-import { accessWorth, agendaOdds, coreDamageWorth, coreSlotWorth, damageWorth, flatlineOdds } from '../src/ai/effectValues';
+import { GameState, cardDef, createCardInstance } from '../src/core';
+import { accessWorth, agendaOdds, coreSlotWorth, coreStep, damageWorth } from '../src/ai/effectValues';
 import { playedWorth } from '../src/ai/handValues';
+import { sideStrength } from '../src/ai/evaluate';
 import { cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
 import { newGame } from './helpers';
 import { P } from '../src/ai/pricing';
@@ -43,12 +44,21 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     expect(damageWorth(s, 2)).toBe(flatlineWorth(s));
   });
 
-  it('core damage: a hand slot for the rest of the game, more against a damage deck (rule 5.5.3b)', () => {
+  it('core damage: a hand slot for the rest of the game, and the grip and the clock at the lower hand size (rules 5.5.3b, 1.7.2b)', () => {
     const s = newGame();
-    const limit = s.runner.handSizeLimit ?? 5;
-    const clock = Math.max(0, flatlineOdds(s, limit - 1, true) - flatlineOdds(s, limit, true));
     expect(coreSlotWorth(s)).toBeCloseTo(0.5 * cardRate(s, 'runner', 'now'));
-    expect(coreDamageWorth(s)).toBeCloseTo(coreSlotWorth(s) + flatlineWorth(s) * clock);
+    expect(coreStep(s, 0)).toBe(0);
+    // The step is the board's: the Runner's side less the same board with the core damage taken (evaluate.ts sideStrength)
+    const hit = (g: GameState, k: number): GameState => ({ ...g, runner: { ...g.runner, coreDamage: g.runner.coreDamage + k, handSizeLimit: g.runner.handSizeLimit - k } });
+    const board = (g: GameState, k: number) => sideStrength(g, 'runner', 'runner') - sideStrength(hit(g, k), 'runner', 'runner');
+    const small = { ...s, runner: { ...s.runner, grip: s.runner.grip.slice(0, 2) } };
+    expect(coreStep(small, 1)).toBeCloseTo(board(small, 1));
+    expect(coreStep(s, 2)).toBeCloseTo(board(s, 2));
+    // A full grip loses a card's worth over the lower hand size (a filter, not a card); a small one doesn't
+    expect(coreStep(s, 1) - coreStep(small, 1)).toBeGreaterThan(0.5);
+    // Below 0 the Runner is flatlined at its discard step
+    const low = { ...s, runner: { ...s.runner, coreDamage: 4, handSizeLimit: 1 } };
+    expect(coreStep(low, 2, 0)).toBe(flatlineWorth(low));
   });
 
   it('a breaker in hand is worth what it adds to the rig: nothing more for a type already covered', () => {

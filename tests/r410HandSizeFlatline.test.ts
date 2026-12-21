@@ -34,7 +34,9 @@ describe('a maximum hand size below 0 is a lost game (rule 1.7.2b, #120)', () =>
   it('evaluate reads the board below 0 as the Corp\'s win in both views', () => {
     const s = structuredClone(boardAt(233));
     s.pendingPrompts = [];
+    // The hand size the AI reads (runner.handSizeLimit, which the engine syncs from maxHandSize) moves with the core damage
     s.runner.coreDamage += 1;
+    s.runner.handSizeLimit -= 1;
     expect(maxHandSize(s, 'runner')).toBe(-1);
     expect(evaluate(s, 'runner')).toBe(-1000);
     expect(evaluate(s, 'corp')).toBe(1000);

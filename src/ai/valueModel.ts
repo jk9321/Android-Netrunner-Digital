@@ -9,7 +9,7 @@
  * credit slide against a need, clicks set by the best play, points and
  * damage clocks), each behind its own tuning.plan switch.
  */
-import { CardInstance, GameState, SideCode, cardDef, getCardScript, maxHandSize, rezCostOf } from '../core';
+import { CardInstance, GameState, SideCode, cardDef, getCardScript, rezCostOf } from '../core';
 import { openInstalled, pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
 import { actingSide, frameChecks, frameKeys, P, pricing as pricingFrame } from './pricing';
 import { K } from './params';
@@ -319,11 +319,12 @@ export const corpDecksOut = (state: GameState, rd = state.corp.rd.length): boole
 const RD_FLOOR = 1;
 /**
  * The Runner is flatlined at its next discard step: its maximum hand size is below 0 (rule 1.7.2b; core damage and the
- * cards that change it, the engine's maxHandSize). Open information, so both sides read it alike. Named approximation: a
- * card the Runner could still install before that step to raise the limit is not read (no owner of that today). Read by
- * evaluate (the board is the lost game), beside corpDecksOut.
+ * cards that change it). The AI's one hand-size read is runner.handSizeLimit: the engine syncs it from maxHandSize after
+ * every action, and the boards the AI builds set it beside coreDamage. Open information, so both sides read it alike.
+ * Named approximation: a card the Runner could still install before that step to raise the limit is not read (no owner
+ * of that today). Read by evaluate (the board is the lost game), beside corpDecksOut.
  */
-export const runnerFlatlinesAtDiscard = (state: GameState): boolean => maxHandSize(state, 'runner') < 0;
+export const runnerFlatlinesAtDiscard = (state: GameState): boolean => state.runner.handSizeLimit < 0;
 /**
  * R-290: the most cards the Corp may draw on the Runner's turn and still cover its next mandatory draw (corpDecksOut's
  * floor; 5.6.1e, 1.7.2c): its "may" draws during a run take no more (the Corp AI's answer prices the decked board).

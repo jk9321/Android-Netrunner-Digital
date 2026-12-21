@@ -33,6 +33,21 @@ import { K } from './params';
  * card in hand is always worth something (the entry handFloor): it can be discarded to damage or a hand-size limit.
  */
 
+/**
+ * An agenda from HQ installed with `counters` advancement counters on it (an effect's), before its
+ * install click: in the safest remote it could go in (or a new, bare one), as the board will value it. A remote whose
+ * root holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the install trashes it), so
+ * an asset never costs the hand the iced remote it sits in; a remote holding an agenda is not. In the Runner's frames
+ * (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it. Read by the hand's agenda (playedWorth)
+ * and an effect's counters placed on an agenda from HQ (placedCounters.ts countersPlacedWorth).
+ */
+export function hqAgendaInstallWorth(state: GameState, requirement: number, points: number, counters = 0): number {
+  const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];
+  const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
+  const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root, state);
+  return Math.max(agendaWorth(state, counters, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, counters, requirement, points, s.id, undefined, true) - trashed(s)));
+}
+
 /** Worth of a card once played, less its cost and click (credits), before the wait. */
 export function playedWorth(state: GameState, card: CardInstance): number {
   logValue('click', 'playedWorth', state, P(K.click), card); // the flat click every branch but an event's or operation's charges
@@ -50,19 +65,8 @@ export function playedWorth(state: GameState, card: CardInstance): number {
       const average = cardRate(state, def.side_code, 'now');
       return gain !== undefined ? Math.max(average, gain - cost) : average;
     }
-    case 'agenda': {
-      const points = def.agenda_points ?? 1;
-      // Installed in the safest remote it could go in (or a new, bare one), as the board will value it. A remote whose root
-      // holds an asset is open too, less what that asset is worth on the board (rule 8.5.6a: the install trashes it), so an
-      // asset never costs the hand the iced remote it sits in; a remote holding an agenda is not. In the Runner's frames
-      // (pricing.ts runnerFrame) an asset closes it, as the frozen Runner reads it.
-      const closed = runnerFrame() ? ['agenda', 'asset'] : ['agenda'];
-      const remotes = Object.values(state.corp.servers).filter(s => s.isRemote && !s.root.some(c => closed.includes(cardDef(c).type_code ?? '')));
-      const trashed = (s: (typeof remotes)[number]) => rootAssetKeep(s.root, state);
-      const requirement = advancementRequirement(state, card);
-      const best = Math.max(agendaWorth(state, 0, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, 0, requirement, points, s.id, undefined, true) - trashed(s)));
-      return best - P(K.click);
-    }
+    case 'agenda':
+      return hqAgendaInstallWorth(state, advancementRequirement(state, card), def.agenda_points ?? 1) - P(K.click);
     case 'ice':
       // Installed unrezzed, as the board values it (the same check of what the Corp can rez). An ice still in R&D is
       // priced by deckPlayedWorth
