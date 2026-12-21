@@ -242,8 +242,9 @@ async function main() {
         const res: Record<string, { pick: string; ms: number; fired?: string; work?: { work: number; capped: boolean } | null }> = {};
         for (const n of order) res[n] = ask(n, s, side, how, fields);
         if (res[tipName].fired === 'approach') cls.push('approach');
-        // S3: the Corp's rez model's port (noStoppers) at a Corp window in a run
-        if (how === 'window' && side === 'corp' && s.activeRun) {
+        // S3: the Corp's rez model's port (noStoppers) at a Corp window in a run; trees
+        // from after the old Corp's deletion hold no rezLine, so the check is skipped there
+        if (how === 'window' && side === 'corp' && s.activeRun && ['base', tipName].every(n => typeof T[n].inRun.rezLine === 'function')) {
           rezLine.asked++;
           if (cls.includes('approachBoard')) rezLine.askedApproach++;
           const lines = ['base', tipName].map(n => {

@@ -1,18 +1,48 @@
 /**
  * Remote ice against the Runner's installed rig: the one owner of "does this server lock" and "does this ice fit the
  * rig", shared by the Corp planners (SimpleCorpAI, the step plan). Both read beta's hold walk (corp/hold.ts
- * through corp/placement.ts runnerTurnHold): the Runner's next turn with its clicks split between earning and the run,
+ * through runnerTurnHold below): the Runner's next turn with its clicks split between earning and the run,
  * real click breaks, bypass, tanks, its installed income (runnerBudget) and the Corp's money that turn. Public
  * information only: the installed rig, never the grip (rules 1.13).
  *
- * serverBreakIn / iceNeedNow are the window-count bar metric only (iceCreditNeed summed, 4 clicks per ice, credits + 3),
- * kept so bar numbers compare with the 12-16 count; plans decide with remoteLocked / iceFitsRig.
+ * serverBreakIn / iceNeedNow are the window-count bar metric (iceCreditNeed summed, 4 clicks per ice, credits + 3), kept
+ * so bar numbers compare with the 12-16 count; iceNeedNow also ranks ice for the Simple Corp's install pick (the dearest
+ * tax). Plans decide lock and fit with remoteLocked / iceFitsRig, and the lock's money with lockRezCost.
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
-import { BLOCK, asRezzed, iceCreditNeed } from './runs';
+import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from './runs';
 import { withIceInstalled } from './board';
-import { runnerTurnHold } from './corp/placement';
+import { noteSwallowed } from './stepCounts';
+import { serverHold } from './corp/hold';
+import { corpCreditsOnRunnerTurn } from './corp/rezMoney';
+import { centralStake } from './corp/pools';
+
+/**
+ * The hold count of `server` on the Runner's next turn with the Corp's money then (corpCreditsOnRunnerTurn: credits and
+ * the clicks left after the move judged, less `cost`, what that move pays now). `board`: the board the count walks, the
+ * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts.
+ */
+export function runnerTurnHold(state: GameState, server: string, cost = 0, board: GameState = state) {
+  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
+}
+
+/** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside). */
+export const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
+
+/**
+ * HQ and R&D (`ids`) ordered for an ice install: the thinnest first by the ice that can stop a Runner (coverOf), then the
+ * larger central stake (centralStake), then HQ before R&D (a fixed order; servers carry no instance id). Read through
+ * corpPorts.centralOrder by prompts.ts's tie between an ice install prompt's servers.
+ */
+export function thinnestCentrals(
+  state: GameState,
+  card: CardInstance,
+  ids: readonly ('hq' | 'rd')[] = ['hq', 'rd'],
+  stakes: { hq: number; rd: number } = centralStake(state, card.instanceId),
+): ('hq' | 'rd')[] {
+  return [...ids].sort((x, y) => coverOf(state, x) - coverOf(state, y) || stakes[y] - stakes[x]);
+}
 
 /** The board the Runner's next turn starts from, for break-in costs: no run, `clicks` clicks. */
 export function runnerTurnBoard(s: GameState, clicks = 4): GameState {
@@ -49,6 +79,19 @@ export function remoteLocked(s: GameState, serverId: string, cost = 0): boolean 
     return runnerTurnHold(s, serverId, cost).holds;
   } catch {
     return false;
+  }
+}
+
+/** The cheapest rez set that holds the server over the Runner's next turn (the hold walk's rezCost); Infinity when none holds. */
+export function lockRezCost(s: GameState, serverId: string): number {
+  if (!s.corp.servers[serverId]?.ice.length) return Infinity;
+  try {
+    return runnerTurnHold(s, serverId).rezCost;
+  } catch (err) {
+    // Counted (stepCounts.ts noteSwallowed) and thrown under vitest, so a walk that fails on a real board shows in tests
+    noteSwallowed(err, 'lockRezCost');
+    if (typeof process !== 'undefined' && process.env?.VITEST) throw err;
+    return Infinity;
   }
 }
 

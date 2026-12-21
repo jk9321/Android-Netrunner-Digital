@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../core';
+import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions } from '../core';
 import { upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
@@ -389,7 +389,7 @@ export interface ScoreLine {
   points: number;
 }
 
-/** plan.scoreNow's line with its points (the agents' hook: corpAI.ts and search.ts decide), or null. */
+/** plan.scoreNow's line with its points (SimpleCorpAI's hook), or null. */
 export function scoreNowPlan(state: GameState): ScoreLine | null {
   return plan().scoreNow ? bestScoreLine(state, true) : null;
 }
@@ -397,32 +397,6 @@ export function scoreNowPlan(state: GameState): ScoreLine | null {
 /** scoreNowAction's search whatever the switch (the stage 0 measurement scripts read it through countedScore.ts scoreThisTurn). */
 export function scoreNowLine(state: GameState): GameAction | null {
   return bestScoreLine(state, true)?.first ?? null;
-}
-
-/**
- * Whether the Corp's own pick keeps the line's points this turn (the agents play their pick then, and the search's
- * line only when the pick would cost a score): the pick is the line's first action, or after it the same search still
- * reaches the points (with any the pick itself scored). A pick that changes R&D (a draw) is not followed: what it would
- * show is hidden. The pick's judgement keeps what the search's tie-break cannot see, such as installing Pharos before
- * Send a Message's "when you score" free rez.
- */
-export function keepsScore(state: GameState, pick: GameAction, line: ScoreLine): boolean {
-  if (JSON.stringify(pick) === JSON.stringify(line.first)) return true;
-  if (!isLegalAction(state, pick)) return false;
-  let next: GameState;
-  try {
-    next = executeAction(state, pick);
-  } catch (e) {
-    noteSwallowed(e, 'winNow');
-    return false;
-  }
-  if (next.corp.rd.map(c => c.instanceId).join() !== state.corp.rd.map(c => c.instanceId).join()) return false;
-  const scored = next.corp.scoreArea
-    .filter(c => cardDef(c).type_code === 'agenda' && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId))
-    .reduce((n, c) => n + agendaPoints(c), 0);
-  if (scored >= line.points) return true;
-  if (next.activePlayer !== 'corp' || next.winner) return false;
-  return scored + (bestScoreLine(next, false)?.points ?? 0) >= line.points;
 }
 
 function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {

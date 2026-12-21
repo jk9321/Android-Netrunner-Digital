@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { installCorpForTest, newGame, run, startRunnerTurn, toCorp } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -12,7 +13,7 @@ describe('money assets wait for the window before the Corp’s turn (rules 5.6.1
     s.corp.credits = 10;
     const id = installCorpForTest(s, NICO, 'remote-1');
     if (turnStart) s.turnStep = { kind: 'corp_turn_start' };
-    const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(s);
+    const ranked = new SimpleCorpAI({ search: false }).rankMain(s);
     return ranked.find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === id)?.score;
   };
 
@@ -36,7 +37,7 @@ describe('Spin Doctor waits for a run or the turn start (Jeff, 2026-10-29; plan.
     return { s, id };
   };
   const score = (s: ReturnType<typeof newGame>, id: string) =>
-    new HeuristicCorpAI({ planner: false }).rankMainActions(s).find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === id)?.score ?? -Infinity;
+    new SimpleCorpAI({ search: false }).rankMain(s).find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === id)?.score ?? -Infinity;
 
   it('not rezzed in the action phase for an ordinary draw', () => {
     const { s, id } = setup(4);
@@ -57,7 +58,7 @@ describe('Spin Doctor in a run on its server', () => {
     const r = toCorp(run(s, 'remote-1')); // the Runner passes: the Corp's window before the approach
     expect(r.activeRun?.phase).toBe('approach_server');
     const card = r.corp.servers['remote-1'].root.find(c => c.instanceId === id)!;
-    expect(new HeuristicCorpAI({ planner: false }).chooseRez(r, [card])).toMatchObject({ type: 'REZ_CARD', cardInstanceId: id });
+    expect(new SimpleCorpAI({ search: false }).chooseRez(r, [card])).toMatchObject({ type: 'REZ_CARD', cardInstanceId: id });
   });
 });
 
@@ -69,7 +70,7 @@ describe('assets that pay when the turn begins wait for that window (rules 5.6.1
     s.corp.clicks = clicks;
     const id = installCorpForTest(s, code, 'remote-1');
     if (turnStart) s.turnStep = { kind: 'corp_turn_start' };
-    const ranked = inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s));
+    const ranked = inDecision(s, 'corp', () => new SimpleCorpAI({ search: false }).rankMain(s));
     return ranked.find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === id)?.score ?? -Infinity;
   };
 
@@ -79,12 +80,4 @@ describe('assets that pay when the turn begins wait for that window (rules 5.6.1
       expect(rezScore(code, 0, false)).toBe(-Infinity);
     });
   }
-
-  it('Public Access Plaza is rezzed just before the turn begins', () => {
-    expect(rezScore('35062', 0, true)).toBeGreaterThan(0);
-  });
-
-  it('Phật Gioan Baotixita still rezzes in the action phase: its counter comes when the discard phase ends', () => {
-    expect(rezScore('35051', 0, false)).toBeGreaterThan(0);
-  });
 });

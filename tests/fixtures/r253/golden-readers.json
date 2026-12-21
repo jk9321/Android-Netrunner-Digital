@@ -1,20 +1,55 @@
 {
- "Malandragem / counter, strength 3 ice, flag unset": {
+ "Pressure Spike / below threat 4": {
   "readers": {
    "corpRez": "rez"
-  }
- },
- "Malandragem / counter, its once-per-turn flag set": {
+  },
   "twin": {
    "corpRez": "rez"
   }
  },
- "Malandragem / threat 4, no counter (remove from game)": {
+ "Pressure Spike / at threat 4": {
   "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
    "corpRez": "rez"
   }
  },
- "Malandragem / counter, ice of strength 4 (does not fit)": {
+ "Pressure Spike / at threat 4, once-per-run use spent": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Malandragem / counter, strength 3 ice, flag unset": {
+  "twin": {
+   "corpRez": "pass"
+  }
+ },
+ "Malandragem / counter, its once-per-turn flag set": {
+  "readers": {
+   "corpRez": "pass"
+  }
+ },
+ "Curupira / 2 counters": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Curupira / 3 counters": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Curupira / 6 counters": {
   "twin": {
    "corpRez": "rez"
   }
@@ -24,7 +59,18 @@
    "corpRez": "rez"
   }
  },
+ "Laser Pointer / AP ice": {
+  "readers": {
+   "corpRez": "pass"
+  },
+  "twin": {
+   "corpRez": "pass"
+  }
+ },
  "Laser Pointer / destroyer ice": {
+  "readers": {
+   "corpRez": "pass"
+  },
   "twin": {
    "corpRez": "rez"
   }
@@ -41,14 +87,23 @@
  "Laser Pointer / none ice": {
   "readers": {
    "iceCost": 4.9825
+  },
+  "twin": {
+   "corpRez": "pass"
   }
  },
  "Fransofia Ward / Corp 14 credits": {
   "readers": {
    "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "pass"
   }
  },
  "Fransofia Ward / Corp 15 credits": {
+  "readers": {
+   "corpRez": "pass"
+  },
   "twin": {
    "corpRez": "rez"
   }
@@ -70,7 +125,8 @@
      }
     }
    ],
-   "iceCost": 4.5
+   "iceCost": 4.5,
+   "corpRez": "rez"
   }
  },
  "Lobisomem / barrier, no counter": {
@@ -90,10 +146,14 @@
      }
     }
    ],
-   "iceCost": 4.5
+   "iceCost": 4.5,
+   "corpRez": "rez"
   }
  },
  "Lobisomem / code gate, a counter": {
+  "readers": {
+   "corpRez": "rez"
+  },
   "twin": {
    "corpRez": "rez"
   }
@@ -107,6 +167,17 @@
   }
  },
  "S-Dobrado / second ice at threat 4 with a click": {
+  "readers": {
+   "corpRez": "rez"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "S-Dobrado / second ice at threat 4 without a click": {
+  "readers": {
+   "corpRez": "rez"
+  },
   "twin": {
    "corpRez": "rez"
   }
@@ -127,9 +198,20 @@
    "corpRez": "rez"
   }
  },
+ "Mayfly / an ice it breaks": {
+  "readers": {
+   "corpRez": "pass"
+  },
+  "twin": {
+   "corpRez": "pass"
+  }
+ },
  "Mayfly / an ice it does not break": {
   "readers": {
    "iceCost": 3.75
+  },
+  "twin": {
+   "corpRez": "pass"
   }
  },
  "Hantu / an ice it breaks": {
@@ -150,6 +232,9 @@
     }
    ],
    "iceCost": 3
+  },
+  "twin": {
+   "corpRez": "pass"
   }
  },
  "Hantu / an ice it does not break": {
@@ -190,13 +275,17 @@
      }
     }
    ],
-   "iceCost": 2.75
+   "iceCost": 2.75,
+   "corpRez": "pass"
   },
   "twin": {
    "corpRez": "rez"
   }
  },
  "Audrey v2 / an ice it does not break": {
+  "readers": {
+   "corpRez": "rez"
+  },
   "twin": {
    "breakPlans": [
     {
@@ -214,12 +303,37 @@
      }
     }
    ],
-   "iceCost": 2.75
+   "iceCost": 2.75,
+   "corpRez": "pass"
   }
  },
  "Corsair / an ice it breaks": {
+  "readers": {
+   "corpRez": "rez"
+  },
   "twin": {
    "corpRez": "rez"
+  }
+ },
+ "Corsair / an ice it does not break": {
+  "readers": {
+   "corpRez": "pass"
+  },
+  "twin": {
+   "corpRez": "rez"
+  }
+ },
+ "Botulus / hosted, 1 counter": {
+  "readers": {
+   "corpRez": "pass"
+  },
+  "twin": {
+   "corpRez": "pass"
+  }
+ },
+ "Botulus / hosted, 2 counters": {
+  "twin": {
+   "corpRez": "pass"
   }
  },
  "Botulus / in grip, 0 rezzed targets": {

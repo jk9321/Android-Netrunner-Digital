@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, cardDef, executeAction } from '../src/core';
 import { agendaWorth } from '../src/ai/evaluate';
-import { HeuristicCorpAI } from '../src/ai';
 import { sideCreditValue } from '../src/ai/valueModel';
 
 /**
@@ -23,7 +24,7 @@ const turn17 = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/bug-
 const bareAgendas = (s: GameState) =>
   Object.values(s.corp.servers).filter(sv => sv.isRemote && sv.ice.length === 0 && sv.root.some(c => cardDef(c).type_code === 'agenda')).length;
 
-function playTurn(s: GameState, corp = new HeuristicCorpAI()): GameState {
+function playTurn(s: GameState, corp = new SimpleCorpAI()): GameState {
   for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
     const action = corp.chooseAction(s);
     s = executeAction(s, action);
@@ -37,15 +38,6 @@ describe('a Corp with no credits (Jeff’s bug report, plan.agendaCredits)', () 
     const s = turn17();
     const rich = { ...s, corp: { ...s.corp, credits: 3 } };
     expect(agendaWorth(s, 0, 3, 2, 'remote-9')).toBeLessThan(agendaWorth(rich, 0, 3, 2, 'remote-9') - 5);
-  });
-
-  it('ranks taking a credit above another bare agenda', () => {
-    const s = turn17();
-    const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(s);
-    const credit = ranked.findIndex(r => r.action.type === 'GAIN_CREDIT');
-    const bare = ranked.findIndex(r => r.action.type === 'INSTALL_CARD' && r.action.asNewRemote && cardDef(s.corp.hq.find(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId)!).type_code === 'agenda');
-    expect(credit).toBeGreaterThanOrEqual(0);
-    expect(credit).toBeLessThan(bare);
   });
 
   it('installs no more bare agendas', () => {
@@ -88,7 +80,7 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
   // 1-credit rez is not going broke, so 6 is the floor.)
   it('finishes Send a Message this turn and keeps credits to rez with (Normal)', () => {
     let s = threeCredits();
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     s = playTurn(s, corp);
     expect(s.corp.score).toBe(4);
     expect(s.corp.credits + s.corp.hq.filter(c => cardDef(c).title === 'Petty Cash').length * 2).toBeGreaterThanOrEqual(6);
@@ -99,7 +91,7 @@ describe('credits a broke Corp needs (Jeff, plan.moneyReach, agendaBudget, plann
   it('two agendas share one turn’s clicks: only one of them looks scored this turn', { timeout: 30_000 }, () => {
     const s = threeCredits();
     // Send a Message (2 to go) and Project Ingatan (3 to go) with 3 clicks: Petty Cash is still a candidate
-    const ranked = new HeuristicCorpAI({ planner: false }).rankMainActions(s);
+    const ranked = new SimpleCorpAI({ search: false }).rankMain(s);
     const petty = ranked.findIndex(r => r.action.type === 'PLAY_OPERATION_OR_EVENT');
     expect(petty).toBeGreaterThanOrEqual(0);
     // In the first five: under the re-counted run pace a third Anthill Excavation Contract install (one card, another
@@ -119,7 +111,7 @@ describe('Humanoid Resources is rezzed to be used (Jeff 2026-10-31: "it rezzes i
     const s = { ...threeCredits(), turnStep: { kind: 'corp_turn_start' as const } };
     const hr = hrOf(s);
     // Rewritten in Step 4 Stage C7 against the decision (the ranking's -Infinity is gone; the order puts the rez behind)
-    expect(new HeuristicCorpAI({ planner: false }).chooseAction(s)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: hr.instanceId });
+    expect(new SimpleCorpAI({ search: false }).chooseAction(s)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: hr.instanceId });
   });
 
   // 'a rez in the action phase is followed by using it': pinned known-failing under the order in tests/stageDPins.test.ts

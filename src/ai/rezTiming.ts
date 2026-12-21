@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalActions } from '../core';
-import { accessTrap, isTrap } from './runs';
+import { accessTrap } from './runs';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
 import { archivesPayoffOf, turnStartPlacesOf } from './cards';
@@ -9,7 +9,6 @@ import { serverHold } from './corp/hold';
 import { rezSetCost } from './rezPayment';
 import { digValue } from './evaluate';
 import { simulate } from './prompts';
-import { plan } from './pricing';
 import { CARD_PROFILES } from './cardProfiles';
 import { isEconAsset } from './cardValues';
 
@@ -30,7 +29,7 @@ export function onRezOnly(card: CardInstance): boolean {
  * server can give it p this run (reachablePoints), and rezzing this ice stops the run by the count: with it rezzed,
  * the rezzed ice further in, and some set of the unrezzed ice further in that the Corp can still afford after this rez
  * (it gets each of their windows: 6.4.3, 6.9.2b), the Runner's credits now can't pay through (iceCreditNeed, as
- * countedRez's stop test). Then the rez is made: the other side of it is a chance the game ends now. A rez that only
+ * the stop test). Then the rez is made: the other side of it is a chance the game ends now. A rez that only
  * tolls is not a match-point rez (matchPointRez says when it is a pass).
  */
 export function matchPoint(state: GameState, ice: CardInstance): boolean {
@@ -66,14 +65,12 @@ export function archivesWantsIce(state: GameState): boolean {
 }
 
 // ------------------------------------------------------------- A root card's rez on the Corp's own turn
-// For corp/candidates.ts (rezTimingBlocked, idleUpgrade, rezToUse, clickOnly, turnStartOnly): the candidate's play value
-// (evaluate after the rez, less before) orders the rez.
 
 /**
- * plan.clearinghouseRez: only access traps skip the rez on the Corp's turn; a Hostile asset that fires on
- * the Corp's own turn is inactive until rezzed (rule 8.5.2) and is rezzed in the window before the turn begins (5.6.1b-d).
+ * Only access traps skip the rez on the Corp's turn; a Hostile asset that fires on the Corp's own turn (Clearinghouse) is
+ * inactive until rezzed (rule 8.5.2) and is rezzed in the window before the turn begins (5.6.1b-d).
  */
-const springsOnAccess = (code: string): boolean => (plan().clearinghouseRez ? accessTrap(code) : isTrap(code));
+const springsOnAccess = (code: string): boolean => accessTrap(code);
 
 /** A Corp asset that pays when the Corp's turn begins, with nothing at the end of the turn before it. */
 export const turnStartOnly = (card: CardInstance): boolean => {
@@ -104,7 +101,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
   // The same for any asset whose payoff is "when your turn begins"
   if (turnStartOnly(card) && !start) return true;
   // A root card that places a counter as the turn begins (La Costa Grid) is rezzed in that same window, just before it places
-  if (plan().rezPlacement.rootReads && turnStartPlacesOf(card.cardCode) && !start) return true;
+  if (turnStartPlacesOf(card.cardCode) && !start) return true;
   // Spin Doctor (Jeff's rule): left unrezzed it may draw a run; rezzed in the action phase only when the cards are needed now
   if (onRezOnly(card) && !start && corp.hq.length > 1 && digValue(state, 'corp') <= 0) return true;
   // A click-only asset is rezzed in the paid ability window just
@@ -120,7 +117,7 @@ export function rezTimingBlocked(state: GameState, card: CardInstance): boolean 
  * Whether a root card may be rezzed now on the Corp's own turn (its worth is the candidate's play value): not outside
  * its window (rezTimingBlocked); a click-only asset only when its use is legal right after the rez with the clicks it
  * needs (rezToUse); never an agenda or an access trap (it waits for the access), a card
- * timed to a run (runTimed: rezzed when the Runner comes, decideRez; a card that fires on an ice approach is not, and is
+ * timed to a run (runTimed: rezzed when the Runner comes; a card that fires on an ice approach is not, and is
  * rezzed here); an upgrade in a remote with no agenda only while
  * the rez leaves keep (Jeff's rule: set up in advance, never out of the ice's rez money); never a second copy of an
  * active unique card, whose rez trashes the first (rule 10.1.1).

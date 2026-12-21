@@ -6,10 +6,8 @@ import { tally } from '../diagnostics';
 
 /**
  * The Corp's legal list as its layers read it: the engine's (legalActions.ts) less the actions that deck the Corp, the
- * no-self-deck guard's action seam (Jeff 12-14). Read by the decision (corp/core.ts decideIn: the order, the look-ahead's
- * intake and the money step), the order's default list (corpAI.ts rankMainActions: the planner's playouts), the money
- * step (incomeLine.ts moneyPick) and the two-turn line's steps (corp/lines.ts legalShape). winNow and scoreNow read the
- * engine's list: their lines never change R&D.
+ * no-self-deck guard's action seam (Jeff 12-14). Read by the Corp agent's decisions (simpleCorp.ts). winNow and scoreNow
+ * read the engine's list: their lines never change R&D.
  */
 
 /**

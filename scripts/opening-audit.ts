@@ -28,7 +28,7 @@
 import { CardInstance, GameAction, GameState } from '../src/core';
 import { cardDef } from '../src/core/cards';
 import { rezCost } from '../src/core/engine/cardEffects';
-import { HeuristicCorpAI } from '../src/ai';
+import { SimpleCorpAI } from '../src/ai';
 import { asSide } from '../src/ai/synergy';
 import { moneyOpGain } from './lib/valueAudit';
 import { evaluate } from '../src/ai/evaluate';
@@ -161,7 +161,7 @@ export class OpeningTracker {
   /** Remote id -> run since its agenda went in */
   private runSince = new Map<string, boolean>();
   private byId = new Map<string, ValueRow>();
-  private ranker = new HeuristicCorpAI({ synergy: true, planner: false });
+  private ranker = new SimpleCorpAI({ search: false });
   /** Operations played, waiting for SpendTracker's window to close (first in, first out by title) */
   private ops: ValueRow[] = [];
 
@@ -224,7 +224,7 @@ export class OpeningTracker {
     const cardAction = ['INSTALL_CARD', 'PLAY_OPERATION_OR_EVENT', 'REZ_CARD', 'ADVANCE_CARD'].includes(action.type);
     if (!window && !cardAction) return;
     if (opts.rank === false) return;
-    const ranked = asSide('corp', () => this.ranker.rankMainActions(before));
+    const ranked = asSide('corp', () => this.ranker.rankMain(before));
     const same = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
     const chosen = ranked.find(r => same(r.action, action));
     const score = chosen ? chosen.score : NaN;

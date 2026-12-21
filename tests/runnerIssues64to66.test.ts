@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { remoteAgendaOdds } from '../src/ai/runs';
@@ -72,7 +72,7 @@ function play(
   last: number,
   see: (a: GameAction, before: GameState, after: GameState) => void
 ): GameState {
-  const g = new GameRunner(state, { runner, corp: new HeuristicCorpAI() });
+  const g = new GameRunner(state, { runner, corp: createAgent('corp') });
   for (let k = 0; k < 4000 && g.state.turnNumber <= last && !g.state.winner; k++) {
     const before = g.state;
     g.step();

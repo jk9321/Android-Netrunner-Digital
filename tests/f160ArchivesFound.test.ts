@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { cardDef, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
 import { archivedAgendaLoss, evaluate } from '../src/ai/evaluate';
 import { serverStake } from '../src/ai/iceValues';
 import { simulate } from '../src/ai/prompts';
@@ -38,7 +39,7 @@ describe('F160: an agenda in Archives is found', () => {
     const fresh = installs.find(a => !a.targetServerId)!;
     const gain = (a: GameAction) => leaf(simulate(structuredClone(s), a)!) - leaf(s);
     expect(gain(over)).toBeLessThan(gain(fresh));
-    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { targetServerId?: string };
+    const pick = new SimpleCorpAI().chooseAction(structuredClone(s)) as GameAction & { targetServerId?: string };
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId === 'remote-4').toBe(false);
   });
 
@@ -63,7 +64,7 @@ describe('F160: an agenda in Archives is found', () => {
     s.corp.clicks = 3;
     s.corp.credits = 5;
     expect(asSide('corp', () => serverStake(s, s.corp.servers.archives))).toBe(0);
-    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { targetServerId?: string };
+    const pick = new SimpleCorpAI().chooseAction(structuredClone(s)) as GameAction & { targetServerId?: string };
     expect(pick.type === 'INSTALL_CARD' && pick.targetServerId === 'archives').toBe(false);
   });
 });

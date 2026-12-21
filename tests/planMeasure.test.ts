@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction } from '../src/core';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
-import { CorpTurn, commitments, continues, blocked, holdCost, labelTurn, scoreInTwo, scoreThisTurn } from '../scripts/plan-measure-lib';
+import { CorpTurn, commitments, continues, blocked, holdCost, labelTurn, scoreThisTurn } from '../scripts/plan-measure-lib';
 
 const ABOVE_THE_LAW = '30060'; // agenda 3/2
 const OFFWORLD_OFFICE = '30067'; // agenda 4/2
@@ -81,50 +81,6 @@ describe('M2 score this turn (exact search, rules 1.17.3a-c, 5.2.6f)', () => {
 });
 
 describe('M2 score in two turns (counting, rules 3.4.3a, 6.9.2b, 8.5.11a)', () => {
-  it('ice and agenda from HQ into a new remote, finish next turn: the Runner has no barrier breaker', () => {
-    const s = corpMain(8, 3);
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    giveCard(s, 'corp', PALISADE);
-    const line = scoreInTwo(s);
-    expect(line).not.toBeNull();
-    expect(line!.form).toBe('install+ice');
-    // 2 clicks to install, 1 advance now (7 credits left, 3 kept to rez Palisade on approach), 3 next turn (4 left >= 3)
-    expect(line!.advanceNow + line!.advanceNext).toBe(4);
-    expect(line!.rez).toBe(3);
-  });
-
-  it('5 credits are not enough for that line: 1 advance now leaves 4, the rez takes 3, 3 advances next turn need 3', () => {
-    const s = corpMain(5, 3);
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    giveCard(s, 'corp', PALISADE);
-    expect(scoreInTwo(s)).toBeNull();
-  });
-
-  it('none when the Runner can break the only ice: Cleaver and enough credits against Palisade', () => {
-    const s = corpMain(5, 3);
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    giveCard(s, 'corp', PALISADE);
-    installProgramForTest(s, CLEAVER);
-    s.runner.credits = 10;
-    expect(scoreInTwo(s)).toBeNull();
-  });
-
-  it('none when the Corp could not pay the rez on approach: 0 credits, Palisade costs 3', () => {
-    const s = corpMain(0, 3);
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    giveCard(s, 'corp', PALISADE);
-    expect(scoreInTwo(s)).toBeNull();
-  });
-
-  it('an iced remote already standing: install there, nothing to rez', () => {
-    const s = corpMain(4, 3);
-    installIceForTest(s, PALISADE, 'remote-1', true);
-    giveCard(s, 'corp', OFFWORLD_OFFICE);
-    const line = scoreInTwo(s);
-    expect(line?.server).toBe('remote-1');
-    expect(line?.rez).toBe(0);
-    expect(holdCost(s, s.corp.servers['remote-1'].ice, 0)).toBe(0);
-  });
 
   it('a rezzed barrier the Runner can break with its credits does not hold', () => {
     let s = corpMain(4, 3);

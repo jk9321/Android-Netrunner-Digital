@@ -20,7 +20,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, getLegalActions, isLegalAction, wantsStop } from '../../src/core';
-import { HeuristicCorpAI } from '../../src/ai';
+import { createAgent } from '../../src/ai';
 import { rezCandidates } from '../../src/ai/playout';
 import { approachCost, breakPlans, bypassesAhead, iceCost, iceCreditNeed, isTrap, plannedSubroutines, runBypasses } from '../../src/ai/runs';
 import { serverHold, restOfTurn } from '../../src/ai/corp/hold';
@@ -221,7 +221,7 @@ function corpRez(b: Built, k: number): string {
     s.activeRun = null;
     if (s.runner.clicks < 1) s.runner.clicks = 1;
     let st = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: b.server });
-    const agent: any = new HeuristicCorpAI();
+    const agent: any = createAgent('corp');
     // Driven as GameRunner drives a run (src/ai/playout.ts step): the Runner moves on, the Corp is asked in its rez window
     for (let n = 0; n < 12; n++) {
       const w = st.priority;

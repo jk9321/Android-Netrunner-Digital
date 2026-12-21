@@ -12,9 +12,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, activePrompt, cardDef } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { HeuristicCorpAI } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { runLoss } from '../src/ai/corp/pools';
 import { stopperStats } from '../src/ai/prompts';
@@ -22,7 +23,7 @@ import { stopperStats } from '../src/ai/prompts';
 const T = 60_000;
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f171/av-${name}.json`, import.meta.url), 'utf8')) as GameState;
 const answer = (s: GameState): string => {
-  const a = new HeuristicCorpAI().chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
+  const a = new SimpleCorpAI().chooseAction(structuredClone(s)) as GameAction & { choice?: { optionId?: string } };
   return a.choice?.optionId ?? JSON.stringify(a);
 };
 const avPrompt = (s: GameState) => {

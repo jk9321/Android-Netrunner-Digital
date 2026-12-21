@@ -21,35 +21,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef } from '../src/core';
-import { allInstalledCards } from '../src/core/engine/cardEffects';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { GameState, cardDef } from '../src/core';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { withDiagnostics } from '../src/ai/diagnostics';
-import { purgeLive } from '../src/ai/corp/candidates';
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f136/${name}.json`, import.meta.url), 'utf8'));
-const botulus = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/purge-botulus-1041-t21.json', import.meta.url), 'utf8'));
-
-/** The Corp's first decision on `s`, with the planner's candidates and the pass tallies. */
-function decide(s: GameState) {
-  return withDiagnostics(d => {
-    let cands: GameAction[] = [];
-    let order: { action: GameAction; behind?: boolean }[] = [];
-    d.onCandidates = (side, _v, actions) => {
-      if (side === 'corp' && !cands.length) cands = [...actions];
-    };
-    d.onOrder = (_s, ranked) => {
-      if (!order.length) order = [...ranked];
-    };
-    const pick = new HeuristicCorpAI().chooseAction(structuredClone(s));
-    return { pick, cands, order, passIn: d.planner.passIn, passPicked: d.planner.passPicked };
-  });
-}
 
 /** The Corp's whole turn from `s` (both sides the Normal AI): each click it spent, whether it purged, and whether it installed an agenda. */
 function corpTurn(s: GameState): { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] {
-  const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   const played: { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] = [];
   for (let i = 0; i < 80 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && !g.state.winner; i++) {
     const before = g.state;
@@ -63,60 +43,6 @@ function corpTurn(s: GameState): { clicksBefore: number; purge: boolean; agendaI
 const agendasInstalled = (s: GameState) => Object.values(s.corp.servers).flatMap(v => v.root).filter(c => cardDef(c).type_code === 'agenda').length;
 
 describe('F136: no dead purge', () => {
-  it('purgeLive: a hosted virus counter or a purge trigger makes the purge live; a bare board does not', () => {
-    expect(purgeLive(botulus())).toBe(true); // 14 Botulus counters
-    expect(purgeLive(board('nrdb-1961-t8'))).toBe(true); // Physarum Entangler's virus_purged, no counter
-    expect(purgeLive(board('seed7-t6'))).toBe(false);
-    expect(purgeLive(board('g1-2021-t15'))).toBe(false);
-  });
-
-  // Untangle U-M commit 2 (placement proposals kept): Kessleroid's unmoved proposals are offered beside the fallback's HQ,
-  // and the look-ahead may put it on another central. Since the corp gameplan order the purge's section is below the ice
-  // sections and the money slot holds the credit click, so the dead purge falls out of the first K and no pass is needed
-  // (as on g1:1001 T12 below)
-  it('seed 7 T6: not a purge; the pass or a Kessleroid install on a central (both above the purge at 8 samples)', () => {
-    const s = board('seed7-t6');
-    const { pick, cands } = decide(s);
-    expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
-    expect(pick.type).not.toBe('PURGE_VIRUS');
-    // The money step is the order's draw or credit (draw since the gameplan order's money slot). Since the Corp reads the
-    // Runner's next-turn money (nextTurnMoney.ts runnerMoney) and counts its own clicks on the Runner's turn
-    // (runnerTurnHold), the Kessleroid may go on remote-3 too, the bare remote with Otto Campaign and Manegarm Skunkworks
-    // (recorded as found)
-    const ok = pick.type === 'GAIN_CREDIT' || pick.type === 'DRAW_CARD' || (pick.type === 'INSTALL_CARD' && ['hq', 'rd', 'archives', 'remote-3'].includes(pick.targetServerId ?? ''));
-    expect(ok, JSON.stringify(pick)).toBe(true);
-  }, 120000);
-
-  // Untangle U-M commit 4 (A3 on the Runner's side only): the Corp's intake now holds the basic credit click too, and the
-  // dead purge falls out of the first K, so no pass is needed on this board; where one is, its money click is still
-  // purgePass's (moneyClick reads dominated: the Regolith ability over the basic credit)
-  it('g1:1001 T12 (two Regoliths rezzed): no dead purge among the candidates', () => {
-    const { cands, pick } = decide(board('g1-1001-t12'));
-    expect(cands.some(a => a.type === 'PURGE_VIRUS'), JSON.stringify(cands)).toBe(false);
-    expect(pick.type).not.toBe('PURGE_VIRUS');
-  }, 120000);
-
-  // A live purge's worth is not one step, so the order's credit test does not put it behind (corp/candidates.ts
-  // PURGE_VIRUS); the look-ahead prices it (with K=20, purge then draw by +8.1 under the shipped Corp table).
-  // The gameplan's goal (corp/placement.ts goalStep): Salvo Testing waits in HQ and Tatu-Bola makes remote-1 hold, so the
-  // gap step takes this click and the look-ahead is not asked; the purge stays in the order, not behind
-  it('nrdb:1961 T8 (Physarum Entangler on the Corp\'s ice): the purge is live and stays a candidate', () => {
-    const { cands, passIn, order, pick } = decide(board('nrdb-1961-t8'));
-    expect(passIn).toBe(0);
-    expect(cands).toEqual([]);
-    expect(order.some(r => r.action.type === 'PURGE_VIRUS' && !r.behind)).toBe(true);
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
-  }, 120000);
-
-  it('nrdb:1961 T8 with the Entangler taken off: the purge is dead and is not a candidate (the order puts it behind here)', () => {
-    const s = board('nrdb-1961-t8');
-    s.runner.rig.programs = s.runner.rig.programs.filter(c => c.cardCode !== '34082');
-    expect(allInstalledCards(s).some(c => c.cardCode === '34082')).toBe(false);
-    expect(purgeLive(s)).toBe(false);
-    const { pick, cands } = decide(s);
-    expect(cands.some(a => a.type === 'PURGE_VIRUS')).toBe(false);
-    expect(pick.type).not.toBe('PURGE_VIRUS');
-  }, 120000);
 
   // g1-2021-t15: the Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts
   // remoteAgendasExposure), so no agenda goes in on click 2

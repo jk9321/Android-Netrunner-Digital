@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, cardDef, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
 import { knownInRd, knownToCorpInRd, shuffleRD, updateRdKnowledge } from '../src/core/engine/rdKnowledge';
-import { HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
+import { HeuristicRunnerAI } from '../src/ai';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
@@ -310,7 +312,7 @@ const key = (a: GameAction | null) => (a ? JSON.stringify(Object.fromEntries(Obj
 const corpAnswer = (s: GameState) => {
   reset();
   const copy = structuredClone(s);
-  return honest(() => key(new HeuristicCorpAI({ planner: true }).chooseAction(copy)));
+  return honest(() => key(new SimpleCorpAI().chooseAction(copy)));
 };
 /** The Corp's turn of the honest-order probe (deal 1001 T10), with the top 4 of R&D arranged by the Corp. */
 const arranged = (): [GameState, string[]] => {

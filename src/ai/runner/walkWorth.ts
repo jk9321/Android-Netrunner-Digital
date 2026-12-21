@@ -10,7 +10,7 @@
  *   clicks           runClick a click (the run's own when planning, and each click the line spends)
  *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total; R-253: the
  *                    discards' owner, which the plans' value reads too), and
- *                    coreDamageWorth for each core damage (its hand size; SUB_RULES' core rule's form)
+ *                    coreStep for the core damage (its hand size at the end's grip and clicks; SUB_RULES' core rule's form)
  *   tags             tagCost a tag taken
  *   counters         counterWorth a counter spent, by rig card
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
@@ -32,7 +32,7 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { coreDamageWorth, damageWorth, flatlineOdds, lifeGrip, runnerEffect } from '../effectValues';
+import { coreStep, damageWorth, flatlineOdds, lifeGrip, runnerEffect } from '../effectValues';
 import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
@@ -299,7 +299,7 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
  * own spend: the credits it pays (money while the line spends, not a net gain), the clicks, the cards damage takes, the
  * tags, the counters, the rig cards lost, the labels; never the Corp's credits or the gains. Read where a run is started,
  * on top of the walk's worth: the ranking's row (runner/read.ts runRow) and the planner's playout (runOutcome). The walk
- * itself (its line choice, the in-run readers, prompts' runRest, the Corp's rezLine) prices at w = 1. At w = 1 it is 0,
+ * itself (its line choice, the in-run readers, prompts' runRest) prices at w = 1. At w = 1 it is 0,
  * returned before any product (a part may be infinite), so play at 1 is today's bit for bit.
  */
 export function runSpendSurcharge(p: EndParts): number {
@@ -399,7 +399,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks, landed), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const cards = e.damage + e.discard;
-  const damage = damageMark(state, cards, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? e.core * coreDamageWorth(state) : 0);
+  const damage = damageMark(state, cards, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? coreStep(drawBackBoard(state, e.clicks, landed), e.core, e.grip) : 0);
   const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
   let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs);
   for (let i = 0; i < rig.length; i++) {

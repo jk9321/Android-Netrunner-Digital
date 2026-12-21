@@ -49,8 +49,7 @@ const firstAnswer = (board: GameState): GameAction | undefined => getLegalAction
 /**
  * The board after `action` (executeAction: a new board, never a served one) with the prompts it leaves answered by
  * `answer` (default each side's own, answerPrompt), while `more` holds of the board (default: a prompt waits) and the game
- * goes on; null when the engine refuses a step (noted at `where`). Read by incomeLine.ts (an econ play's net) and
- * corpDecks (the no-self-deck guard).
+ * goes on; null when the engine refuses a step (noted at `where`). Read by corpDecks (the no-self-deck guard).
  */
 export function settled(state: GameState, action: GameAction, where: string, more = anyPrompt, answer = ownAnswer): GameState | null {
   try {
@@ -841,9 +840,9 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: sabotagePick(state, prompt.candidateIds, Number(prompt.source.data?.x ?? prompt.max), prompt.min, prompt.max) } };
   }
 
-  // Deck-aware AI: PT Untaian's paid advancement goes where it does the most. An L-48 debt (plan.corpDebts.untaianPick,
-  // a placed trap counter's worth (placedCounterWorth), which the board value does not hold
-  if (plan().corpDebts.untaianPick && side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
+  // Deck-aware AI: PT Untaian's paid advancement goes where it does the most (untaianPick), covering for a placed trap
+  // counter's worth (placedCounterWorth), which the board value does not hold
+  if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === '35047') {
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: untaianPick(state, prompt.candidateIds) } };
   }
 
@@ -883,8 +882,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
  * Jeff's Archives rule ("never discard an agenda while a non-agenda is available", rez rules memo): the Corp's answers to
  * a pick of cards that lists an agenda in HQ (Hansei Review's, Plutus's, the discard to hand size, 5.6.3a) that send no more agendas to Archives than the
  * fewest any answer sends, as answer keys (JSON); undefined for any other prompt. A stopgap until the board value prices
- * an archived agenda as the Runner reads it (archivedAgendasValue); read by the generic answer and by the score-now pick
- * (corp/core.ts). Cohort Guidance's and the sabotage picks keep their own filters.
+ * an archived agenda as the Runner reads it (archivedAgendasValue); read by the generic answer. Cohort Guidance's and the sabotage picks keep their own filters.
  */
 export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
   const prompt = activePrompt(state);
@@ -1087,7 +1085,7 @@ const keepsFacedown = (prompt: Prompt, action: GameAction, best: GameAction | un
 /**
  * A tie rule: on an exact tie between the servers of an ice install prompt (source.data.install), a central wins over a
  * new remote (ice alone in a new remote protects nothing), and HQ and R&D go in the ice fallback's order
- * (corpPorts.centralOrder, corp/placement.ts thinnestCentrals). Every other server keeps the list's order.
+ * (corpPorts.centralOrder, iceFit.ts thinnestCentrals). Every other server keeps the list's order.
  */
 function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean {
   if (!best || prompt.side !== 'corp' || prompt.kind !== 'effect_choice' || !prompt.source.data?.install) return false;

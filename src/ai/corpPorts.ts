@@ -9,7 +9,7 @@ import type { CardInstance, GameState } from '../core';
  * it); runLoss: what letting the Runner in takes (corp/pools.ts). Both for prompts.ts's run term.
  * iceServers: the server the clean-sheet Corp's ice steps would install an ice on (simpleCorp.ts rulesIceServers), for
  * the price of an ice in R&D (handValues.ts placedIce).
- * centralOrder: HQ and R&D in the ice fallback's order (corp/placement.ts thinnestCentrals), for prompts.ts's tie between
+ * centralOrder: HQ and R&D in the ice fallback's order (iceFit.ts thinnestCentrals), for prompts.ts's tie between
  * an ice install prompt's servers.
  * rezCostAnswer: the way an ice's rez cost is paid (rezPayment.ts, the counts' way too), for prompts.ts.
  * rezPaid: what a rez takes from the Corp's pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts).

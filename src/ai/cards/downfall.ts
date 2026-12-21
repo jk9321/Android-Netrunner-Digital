@@ -2,7 +2,7 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageEachTurn, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
+import { accessWorth, coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
 import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
 import { CardAI } from './types';
 
@@ -278,8 +278,9 @@ export const DOWNFALL: Record<string, CardAI> = {
     damageAtOnce: 1,
     synergy: { gives: { damage: 1 } },
     value: { keep: 1.5 },
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, damageEachTurn(state, 1, SOME_TURNS, risk) - perTurn(state, SOME_TURNS * clickRate(), risk) - cost) }),
-    counters: { power: state => damageWorth(state, 1) }, // A net damage
+    corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, (clockReads ? damageAfterClock : damageEachTurn)(state, 1, SOME_TURNS, risk) - perTurn(state, SOME_TURNS * clickRate(), risk) - cost) }),
+    // A net damage; where the damage clock reads it (boardDamage below reads the counters), its card only
+    counters: { power: (state, _card, clockReads) => (clockReads ? damageCardsAfterClock(state, 1) : damageWorth(state, 1)) },
     // "[click], hosted power counter: Do 1 net damage": a click a counter
     boardDamage: (_state, card) => Array.from({ length: card.tokens.power ?? 0 }, () => ({ damage: 1, clicks: 1 })),
   },

@@ -20,7 +20,7 @@ import type { LineHolder } from './runner/inRun';
 import './runner/ports';
 import { K } from './params';
 
-// Read when called, not built at load: this module is in the import cycle {corpAI, runnerAI, runnerReply, turnPlanner}
+// Read when called, not built at load: this module is in the import cycle {runnerAI, runnerReply, turnPlanner}
 // (tests/codeHealth.test.ts, tests/trojansLoad.test.ts), and a load-time read is unsafe here.
 // The trojans are the entries with runFacts.trojan (Botulus, Tranquilizer); their host's worth is counterValues.ts
 // trojanHostWorth

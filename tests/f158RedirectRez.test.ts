@@ -5,7 +5,7 @@ import { LocalTable } from '../src/ui/table';
 import { autoPassAfterOption } from '../src/ui/controllerShared';
 import { runDestination } from '../src/core/engine/priority';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import { RunFlag, runFlag, clearRunFlag } from '../src/core/engine/flags';
@@ -65,7 +65,7 @@ interface Window {
 
 /** Steps the run from `state` (the run event just played) through the real step path until the Runner approaches the server. */
 function stepRun(state: GameState): { end: GameState; window: Window | null } {
-  const g = new GameRunner(state, { corp: new HeuristicCorpAI(), runner: carryOn });
+  const g = new GameRunner(state, { corp: createAgent('corp'), runner: carryOn });
   let window: Window | null = null;
   for (let k = 0; k < 40 && g.state.activeRun && !g.state.activeRun.serverApproached; k++) {
     const before = g.state;
@@ -120,8 +120,8 @@ describe('F158: a redirected run (Maintenance Access) offers and prices the dest
     const redirected = structuredClone(window!.board);
     expect(wantsStop(direct, 'corp', direct.priority!)).toBe(true);
     expect(rezCandidates(direct, 'approach_server').map(c => c.instanceId)).toEqual(rezCandidates(redirected, 'approach_server').map(c => c.instanceId));
-    const viaHq = new HeuristicCorpAI().chooseRez!(direct, rezCandidates(direct, 'approach_server'));
-    const viaRedirect = new HeuristicCorpAI().chooseRez!(redirected, rezCandidates(redirected, 'approach_server'));
+    const viaHq = createAgent('corp').chooseRez!(direct, rezCandidates(direct, 'approach_server'));
+    const viaRedirect = createAgent('corp').chooseRez!(redirected, rezCandidates(redirected, 'approach_server'));
     expect(viaRedirect).toEqual(viaHq);
     expect(viaRedirect).toMatchObject({ type: 'REZ_CARD' });
   });

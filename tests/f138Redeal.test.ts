@@ -1,10 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { GameAction, GameState, executeAction, getLegalActions } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
-import { withDiagnostics } from '../src/ai/diagnostics';
 import { asSide, withPricing } from '../src/ai/pricing';
-import { tuning } from '../src/ai/synergy';
 import { corpKnownRdSlots, guessHidden } from '../src/ai/runnerReply';
 import { corpDecisionView, decisionSeedFor } from '../src/ai/turnPlanner';
 
@@ -71,39 +69,4 @@ describe('F138: a line\'s unseen draws are dealt with R&D in each reply sample',
   it("the Corp's own view of the decision deals no draw again (corpDecisionView passes no set)", () => {
     expect(frame(() => corpDecisionView(s))).toBe(root);
   });
-
-  it('seed 7 T6: the draw line is no longer scored on the one drawn agenda (phase A: -9.28 at 2 samples, 2.41 over every draw)', () => {
-    // The old Corp as it plays when it is the Corp createAgent gives (plan.simpleCorp off): its reply samples' Corp is
-    // itself. With the clean-sheet Corp in its samples the two lines tie (draw 5.84, credit 5.77)
-    const was = tuning.plan.simpleCorp;
-    tuning.plan.simpleCorp = false;
-    let values: { a: GameAction; v: number }[];
-    try {
-      values = withDiagnostics(d => {
-        let got: { a: GameAction; v: number }[] = [];
-        d.onCandidates = (side, v, actions) => {
-          if (side === 'corp' && !got.length) got = actions.map((a, i) => ({ a, v: v[i] }));
-        };
-        new HeuristicCorpAI().chooseAction(structuredClone(s));
-        return got;
-      });
-    } finally {
-      tuning.plan.simpleCorp = was;
-    }
-    // On beta 29fbe00 (U1c, before this commit) the draw line read -9.73 and the Kessleroid on HQ (which also draws) -6.78;
-    // with the draws dealt again, 3.00 and 4.97 (the pick stays the Kessleroid on HQ, f136DeadPurge.test.ts)
-    // Untangle U5 V1-4 (rev 1 S3): the reply's Runner knows an agenda in HQ (35044) and now prices it at its own points, so
-    // every line reads about 4 lower (draw -1.07, the first click for a credit -1.07, the Kessleroid 2.51, still the pick).
-    // The bar is the draw line against the same click spent on a credit: the drawn card no longer decides it.
-    // Since stealOdds reads the Runner's next-turn money (nextTurnMoney.ts runnerMoney) the credit line leads at 0 Corp
-    // credits (draw -4.51, credit -0.08; with the income read at 0: draw 2.87, credit -4.30): the money read, not the
-    // drawn card, decides the gap (checked by reading the income at 0, the one change), so the credit line leads now;
-    // pinned there: the draw line below the credit line by less than 5, short of the 11.7-point gap the old one-agenda
-    // score made (phase A: -9.28 v 2.41)
-    const drawLine = values.find(x => x.a.type === 'DRAW_CARD');
-    const creditLine = values.find(x => x.a.type === 'GAIN_CREDIT');
-    expect(drawLine).toBeDefined();
-    expect(drawLine!.v).toBeLessThan(creditLine!.v);
-    expect(drawLine!.v).toBeGreaterThan(creditLine!.v - 5);
-  }, 120000);
 });

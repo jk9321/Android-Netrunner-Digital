@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, cardDef } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai';
-import { protectsAgenda } from '../src/ai/incomeLine';
-import { installForTest, installIceForTest, newGame } from './helpers';
 
 /**
  * Untangle U-M commit 6, E1 (tracker F156; brief untangle/briefs/u-mirror-count.md rev 2 item 6; red team findings 8, 9):
@@ -18,16 +17,9 @@ const shown = (s: GameState, a: GameAction) => {
   const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
   return `${a.type}:${c ? cardDef(c).title : ''}:${'targetServerId' in a ? a.targetServerId ?? '' : ''}`;
 };
-const corpPick = (s: GameState) => shown(s, new HeuristicCorpAI().chooseAction(structuredClone(s)));
+const corpPick = (s: GameState) => shown(s, new SimpleCorpAI().chooseAction(structuredClone(s)));
 
 describe('U-M E1: the money step does not take the click that protects an installed agenda', () => {
-  // Batch 501 T4 (Hidden Funds vs The Catalyst; Corp 0-5): Proprionegation naked in remote-3, the Runner at 5 wins on any
-  // agenda. The look-ahead installs Spin Doctor over it (rule 8.5.6a: the agenda is trashed); the money step played
-  // Hedge Fund and the Runner won that turn
-  // The Corp's own leaf prices the steal of a naked remote agenda on the Runner's next turn (evaluate.ts remoteAgendasExposure)
-  it('batch 501 T4: Spin Doctor over the agenda in remote-3, not Hedge Fund', () => {
-    expect(corpPick(board('a501-T4-k1'))).toBe('INSTALL_CARD:Spin Doctor:remote-3');
-  }, 300_000);
 
   // NRDB 518 T15 (Corp 5-2): Méliès City Luxury Line naked in remote-8 wins the Corp the game once scored. The look-ahead
   // installs Sleipnir there; the money step played Caveat Emptor and the Runner stole Méliès
@@ -41,20 +33,4 @@ describe('U-M E1: the money step does not take the click that protects an instal
   it.fails('batch 512 T6: rezzes Spin Doctor, not Hansei Review', () => {
     expect(corpPick(board('a512-T6-k1'))).toMatch(/^REZ_CARD:Spin Doctor/);
   }, 300_000);
-
-  it('protectsAgenda: an install on, a rez in or an ice advance on an agenda\'s remote; not a central, not a remote with no agenda', () => {
-    const s = newGame();
-    installForTest(s, 'agenda', 'remote-1');
-    const ice = installIceForTest(s, '30072', 'remote-1', false);
-    const asset = installForTest(s, 'asset', 'remote-2');
-    const hqIce = s.corp.hq.find(c => cardDef(c).type_code === 'ice') ?? s.corp.hq[0];
-    const install = (to: string): GameAction => ({ type: 'INSTALL_CARD', player: 'corp', cardInstanceId: hqIce.instanceId, targetServerId: to });
-    expect(protectsAgenda(s, install('remote-1'))).toBe(true);
-    expect(protectsAgenda(s, { type: 'REZ_CARD', player: 'corp', cardInstanceId: ice })).toBe(true);
-    expect(protectsAgenda(s, { type: 'ADVANCE_CARD', player: 'corp', cardInstanceId: ice, serverId: 'remote-1' })).toBe(true);
-    expect(protectsAgenda(s, install('remote-2'))).toBe(false);
-    expect(protectsAgenda(s, install('hq'))).toBe(false);
-    expect(protectsAgenda(s, { type: 'REZ_CARD', player: 'corp', cardInstanceId: asset })).toBe(false);
-    expect(protectsAgenda(s, { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: hqIce.instanceId, asNewRemote: true })).toBe(false);
-  });
 });

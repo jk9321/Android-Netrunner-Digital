@@ -89,6 +89,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Word on the Street (#14)'],
   ],
   'effectValues.ts': [
+    ['now', "damageAfterClock: the cards an open card's hit takes, beside the damage clock (R-409; damageWorth's card part)"],
+    ['now', "damageCardsAfterClock: a hosted damage counter's card (R-409; damageWorth's card part)"],
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
     ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
@@ -99,6 +101,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'evaluate.ts': [
     ['later', "corpCardWorth: a rezzed Corp payout card's draws (#32)"],
   ],
+  // R-414: a tag punisher's draws land in HQ on the Corp's turn (corpDrawPrice's class)
+  'tagUse.ts': [['now', "tagEffectWorth: the cards a tag punisher's use gives the Corp"]],
   'handValues.ts': [
     ['now', "playedWorth: an event's or operation's floor, a held card (#17)"],
     ['now', "ownHandValue: an unseen card in hand, cardRate (#18)"],

@@ -1,9 +1,9 @@
 /**
- * SimpleCorpAI (src/ai/simpleCorp.ts) or today's Corp against today's Runner on fixed deals, one JSON line a game with
+ * SimpleCorpAI (src/ai/simpleCorp.ts) against today's Runner on fixed deals, one JSON line a game with
  * the result and Jeff's four behaviour bars (locked windows a game, ice on the remote at an agenda install, share of
  * installed ice rezzed, agendas held in HQ at turn start). Measurement only.
  *
- *   CORP=simple|beta DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
+ *   DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
  */
 import { readFileSync } from 'node:fs';
 import { GameAction, cardDef, createInitialGameState } from '../../src/core';
@@ -13,22 +13,20 @@ import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
-import { HeuristicCorpAI, createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, breakIn, lockCost, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { createAgent } from '../../src/ai';
+import { SIMPLE, SimpleCorpAI, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/runs';
 import { applyPlanOff } from '../../src/ai/synergy';
 
-// beta's Corp with pieces off, e.g. PLAN_OFF=turnPlanner.corp (rule order only) or corp:runnerReply (no imagined Runner)
+// The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner)
 applyPlanOff(process.env.PLAN_OFF ?? '');
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.match(/deals=(\S+)/)?.[1] ?? 'scripts/gameplan/g3-deals.json', 'utf8')) as [number, string, string][];
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
-// skip=a,b: deals left out of both arms of a pair (the Starlit Knight hang until F310 is on beta)
-const ARGS_SKIP = (process.env.ARGS ?? '').match(/skip=(\S+)/)?.[1];
-const skip = new Set((ARGS_SKIP ?? '').split(',').filter(Boolean).map(Number));
-const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard).filter(d => !skip.has(d[0]));
+const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
 const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
@@ -38,7 +36,8 @@ const deckNamed = (name: string) => {
 const typ = (c: { cardCode: string }) => cardDef(c as never).type_code;
 const pts = (cs: { cardCode: string }[]) => cs.reduce((m, c) => m + (cardDef(c as never).agenda_points ?? 0), 0);
 const ARGS = process.env.ARGS ?? '';
-const CORP = process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple';
+// CORP=beta played the old Corp (HeuristicCorpAI), deleted: only SimpleCorpAI plays
+if ((process.env.CORP ?? ARGS.match(/corp=(\w+)/)?.[1] ?? 'simple') !== 'simple') throw new Error('CORP=beta was the old Corp, deleted: only SimpleCorpAI plays');
 const TRACE = !!process.env.TRACE && process.env.TRACE !== '0';
 // An arm: steps=a,b,c (SIMPLE.steps) and opt=key:value;key:value (other SIMPLE settings), from ARGS or env
 const stepsArg = process.env.STEPS ?? ARGS.match(/steps=(\S+)/)?.[1];
@@ -48,17 +47,17 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   const [k, v] = kv.split(':');
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
-const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? CORP;
+const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
 
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
   const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
-  const corp = CORP === 'simple' ? new SimpleCorpAI() : new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   // Corp think time: every agent call timed (chooseAction, chooseRez, prompts), so B3's budget reads per decision.
   const clock = { ms: 0, calls: 0, depth: 0 };
   for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(corp)) as (keyof typeof corp)[]) {
     const f = corp[key];
-    if (key === 'constructor' || typeof f !== 'function' || !/^choose/.test(String(key))) continue;
+    if (String(key) === 'constructor' || typeof f !== 'function' || !/^choose/.test(String(key))) continue;
     (corp as unknown as Record<string, unknown>)[key] = (...a: unknown[]) => {
       if (clock.depth > 0) return (f as (...x: unknown[]) => unknown).apply(corp, a);
       const t = performance.now();
@@ -134,7 +133,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       if (s.turnNumber >= 3 && hqAg) {
         hqAgendaTurns++;
         const open = Object.values(s.corp.servers).filter(v => v.isRemote && v.ice.length > 0 && v.root.every(c => typ(c) === 'upgrade'));
-        if (open.some(v => { const b = breakIn(s, v); return b === BLOCK || b > s.runner.credits + 3; })) {
+        if (open.some(v => { const b = serverBreakIn(s, v.id); return b === BLOCK || b > s.runner.credits + 3; })) {
           windows++;
           openWindowTurn = s.turnNumber;
         }
@@ -156,7 +155,7 @@ for (const [seed, corpName, runnerName] of jobs) {
           if (sv) {
             installIce.push(sv.ice.length);
             // The Runner's break-in to the agenda's remote (ice read as rezzed) less its credits: <= 0 = open; 99 = a wall
-            const b = sv.ice.length ? breakIn(a, sv) : 0;
+            const b = sv.ice.length ? serverBreakIn(a, sv.id) : 0;
             installGap.push(b === BLOCK ? 99 : Math.round(b - a.runner.credits));
           }
           acted = true;
@@ -288,7 +287,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
       const to = (act as { targetServerId?: string; asNewRemote?: boolean }).asNewRemote ? 'new' : ((act as { targetServerId?: string }).targetServerId ?? '');
       const sr = s.corp.hq.some(x => typ(x) === 'agenda') ? scoringRemote(s) : undefined;
-      const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${breakIn(s, sr)} lockCost ${lockCost(s, sr)}]` : '';
+      const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${serverBreakIn(s, sr.id)} lockRezCost ${lockRezCost(s, sr.id)}]` : '';
       console.error(`     T${s.turnNumber} ${act.type} ${c ? cardDef(c).title : ''} ${to} (cr ${s.corp.credits}, clicks ${s.corp.clicks})${lk}`);
     }
     if (TRACE && a.runner.scoreArea.length > s.runner.scoreArea.length) {

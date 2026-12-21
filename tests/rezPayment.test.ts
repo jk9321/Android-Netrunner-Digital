@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, executeAction, findCardAnywhere } from '../src/core';
 import { answerPrompt, freeRezSaving } from '../src/ai/prompts';
-import { forfeits, paidBoard, rezPayments, rezSetCost } from '../src/ai/rezPayment';
+import { forfeits, rezSetCost } from '../src/ai/rezPayment';
 import { serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { rezBudget } from '../src/ai/iceValues';
@@ -46,20 +46,6 @@ const card = (s: GameState, id: string) => findCardAnywhere(s, id)!;
 const corp = <T>(s: GameState, f: () => T): T => inDecision(s, 'corp', f);
 
 describe('rezPayments: every way to pay (1.16.2e)', () => {
-  it('Biawak: the full 14, or 4 with an agenda forfeited; Greenmail pays 4 back', () => {
-    const { s, ice } = board({ credits: 14, scored: [C.greenmail] });
-    const ways = rezPayments(s, card(s, ice[0]));
-    expect(ways.map(w => [w.pool, w.back, w.forfeit?.points ?? 0])).toEqual([
-      [14, 0, 0],
-      [4, 4, 1],
-    ]);
-    // Short of 14, only the forfeit is a way
-    const short = board({ credits: 4, scored: [C.greenmail] });
-    expect(rezPayments(short.s, card(short.s, short.ice[0])).map(w => w.pool)).toEqual([4]);
-    // No agenda to forfeit and short: no way
-    const none = board({ credits: 13 });
-    expect(rezPayments(none.s, card(none.s, none.ice[0]))).toEqual([]);
-  });
 
   it('forfeits: the fewest points first, then the most paid back', () => {
     const { s } = board({ credits: 0, scored: [C.sendAMessage, C.greenmail] });
@@ -78,16 +64,6 @@ describe('rezPayments: every way to pay (1.16.2e)', () => {
     const printed = rezSetCost(s, [card(s, ice[0])], Infinity).each[0] + 2;
     expect(one.pool).toBe(Math.max(0, printed - 2));
     expect(both.pool).toBe(2 * printed - 2);
-  });
-
-  it('paidBoard: the pool less what was paid plus the payback, the forfeited agenda and its points gone (8.2.5)', () => {
-    const { s, ice } = board({ credits: 6, scored: [C.greenmail] });
-    const [way] = rezPayments(s, card(s, ice[0]));
-    const after = paidBoard(s, way);
-    expect(after.corp.credits).toBe(6 - 4 + 4);
-    expect(after.corp.scoreArea).toHaveLength(0);
-    expect(after.corp.score).toBe(s.corp.score - 1);
-    expect(s.corp.scoreArea).toHaveLength(1);
   });
 });
 

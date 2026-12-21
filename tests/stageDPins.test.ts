@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
 import { serverHold } from '../src/ai/corp/hold';
 import { asSide } from '../src/ai/pricing';
@@ -29,7 +31,7 @@ const at = (n: number, move: number): { s: GameState; recorded: GameAction } => 
   for (const m of (r.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
   return { s, recorded: r.moves[move] };
 };
-const decide = (s: GameState): GameAction => new HeuristicCorpAI().chooseAction(s);
+const decide = (s: GameState): GameAction => new SimpleCorpAI().chooseAction(s);
 type Install = GameAction & { cardInstanceId?: string; targetServerId?: string };
 const T = 120_000;
 
@@ -62,12 +64,13 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
       expect(a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === remote).toBe(false);
     });
   }
-  it.fails('D4 #49 #111: Ansel 1.0 is installed on HQ in the rest of the Corp\'s turn (known-failing: the Corp installs it on remote-6; since ai-runner-money a draw first, the install on the next click)', { timeout: T }, () => {
+  // The old Corp installed it on remote-6 (known-failing until the old Corp's deletion); SimpleCorpAI installs it on HQ
+  it('D4 #49 #111: Ansel 1.0 is installed on HQ in the rest of the Corp\'s turn', { timeout: T }, () => {
     const { s: s0, recorded } = at(49, 111);
     const id = (recorded as Install).cardInstanceId!;
     expect(cardDef(findCardAnywhere(s0, id)!).title).toBe('Ansel 1.0');
     // The Corp's clicks from move 111 to the end of its turn, by its own Normal agent (a Normal Runner answers any prompt)
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     const runner = createAgent('runner', 'normal');
     const played: Install[] = [];
     let s = s0;
@@ -84,11 +87,11 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     expect(played.some(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === 'hq')).toBe(true);
   });
 
-  // A guard, not a pin: since centralIce the Corp puts Descent on bare R&D, not remote-1. D4 decides whether R&D or HQ
-  // (4 agendas behind one ice) is right here; Jeff expected HQ
+  // A guard, not a pin: the old Corp (its centralIce rule) put Descent on bare R&D, not remote-1; SimpleCorpAI does not
+  // put it on remote-1 either. D4 decides whether R&D or HQ (4 agendas behind one ice) is right here; Jeff expected HQ
   // Item 5 (2026-11-18, counted, not built): rule 2 and HQ-first put Descent on HQ only with the look-ahead off (HQ is
   // still open then, need 3 of 10); with the look-ahead on the Corp draws. item5-placement/design-note.md section 8
-  it('#53 #191 guard: Descent is not installed on remote-1 (R&D since centralIce; D4 decides R&D or HQ)', { timeout: T }, () => {
+  it('#53 #191 guard: Descent is not installed on remote-1 (D4 decides R&D or HQ)', { timeout: T }, () => {
     const { s, recorded } = at(53, 195); // move 191 before X-05's order questions (four earlier in report 53)
     const id = (recorded as Install).cardInstanceId!;
     expect(cardDef(findCardAnywhere(s, id)!).title).toBe('Descent');
@@ -133,7 +136,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     });
   }
 
-  // Stage C (AI Coordinator 2026-11-15 12:50Z): deal 1001 T10 (tests/iceRedirect.test.ts). Expected: ice on remote-1, the
+  // Stage C (AI Coordinator 2026-11-15 12:50Z): deal 1001 T10. Expected: ice on remote-1, the
   // scoring remote that does not hold. Today, under the new order with the look-ahead, the Regolith Mining License click:
   // no counted question takes the click; line 2 offers both Palisades on remote-1 (each improves its entries), the planner's
   // K is Palisade, Palisade, Regolith, Whitespace, and the playouts value the Regolith click -13.65 against -18.83 for the
@@ -149,7 +152,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // cause is the one above, the leaf's worth (valuation), not the count (walk-measurements.md section 3)
   it.fails('Stage C, deal 1001 T10: the Corp with the look-ahead installs ice on remote-1 (was: the Regolith click)', { timeout: 480_000 }, () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/ice-redirect-1001-t10.json', import.meta.url), 'utf8'));
-    const a = new HeuristicCorpAI({ }).chooseAction(s) as Install;
+    const a = new SimpleCorpAI().chooseAction(s) as Install;
     expect(a.type).toBe('INSTALL_CARD');
     expect(cardDef(findCardAnywhere(s, a.cardInstanceId ?? '')!).type_code).toBe('ice');
     expect(a.targetServerId).toBe('remote-1');
@@ -173,7 +176,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   it('Stage C, bug report #4: with the look-ahead HQ gets its third ice, or Send a Message goes behind remote-1', { timeout: 240_000 }, () => {
     let s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-4-turn13.json', import.meta.url), 'utf8'));
     {
-      const corp = new HeuristicCorpAI();
+      const corp = new SimpleCorpAI();
       for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
         const a = corp.chooseAction(s);
         s = executeAction(s, a);
@@ -185,23 +188,23 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     else expect(s.corp.servers['remote-1'].ice.map(c => c.cardCode)).toEqual(expect.arrayContaining(['30038', '30046']));
   });
 
-  // Humanoid Resources under the new core (brokeCorp.test.ts; c0-rulings 15:50Z (5)): rezToUse asks for its ability to be
-  // the order's first candidate after the rez; there it is behind, the model's play value of the ability (-2.06) below
-  // the three credits its clicks would take. Valuation, not fixed in Stage C. Board: brokeCorp.test.ts idle()
+  // Humanoid Resources (brokeCorp.test.ts; c0-rulings 15:50Z (5)): rezzed in the action phase and then used. The old Corp's
+  // order kept the ability behind three credit clicks (known-failing until its deletion); SimpleCorpAI's rules rez and use
+  // it. Board: brokeCorp.test.ts idle()
   const hrBoard = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/humanoid-resources-idle.json', import.meta.url), 'utf8'));
   const hr = (s: GameState) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.cardCode === '35039')!;
-  it.fails('Stage C, Humanoid Resources: rezzed in the action phase with the 3 clicks to use it', { timeout: T }, () => {
+  it('Stage C, Humanoid Resources: rezzed in the action phase with the 3 clicks to use it', { timeout: T }, () => {
     const s = hrBoard();
-    const a = new HeuristicCorpAI({ planner: false }).chooseAction(s);
+    const a = new SimpleCorpAI({ search: false }).chooseAction(s);
     expect(a).toMatchObject({ type: 'REZ_CARD', cardInstanceId: hr(s).instanceId });
   });
-  it.fails('Stage C, Humanoid Resources: a rez in the action phase is followed by using it', { timeout: T }, () => {
+  it('Stage C, Humanoid Resources: a rez in the action phase is followed by using it', { timeout: T }, () => {
     let s = hrBoard();
     const id = hr(s).instanceId;
     let rezzed = false;
     let used = false;
     {
-      const corp = new HeuristicCorpAI({ planner: false });
+      const corp = new SimpleCorpAI({ search: false });
       for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner; i++) {
         const a = corp.chooseAction(s);
         if (rezzed && a.type === 'USE_ABILITY' && a.cardInstanceId === id) used = true;
@@ -266,7 +269,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     giveCard(s, 'corp', '30072');
     let t = s;
     {
-      const corp = new HeuristicCorpAI();
+      const corp = new SimpleCorpAI();
       for (let i = 0; i < 20 && t.activePlayer === 'corp'; i++) {
         const a = corp.chooseAction(t);
         if (a.type === 'END_TURN') break;
@@ -280,8 +283,9 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   // grip is not read), so a remote behind two rezzed Brân 1.0 holds against an empty rig: 4 clicks to break, 1 to run
   // (1.16.1). A Runner with Mayfly in the grip and $9 installs it (a click, $1), breaks one Brân with it (+5 strength
   // $5, both subroutines $2) and the other with 2 clicks: 4 clicks, $8. The Corp installs Longevity Serum there. Owned by
-  // the deck-list capability item (exploit pin F2's family); the bar reports steals from bioroid remotes on their own line
-  it.fails('F8: an agenda is not installed behind a lone bioroid wall the grip can beat (deck-list capability)', { timeout: T }, () => {
+  // the deck-list capability item (exploit pin F2's family); the bar reports steals from bioroid remotes on their own line.
+  // Known-failing on the old Corp; SimpleCorpAI does not install the agenda there
+  it('F8: an agenda is not installed behind a lone bioroid wall the grip can beat (deck-list capability)', { timeout: T }, () => {
     const s = newGame(5);
     s.turnNumber = 7;
     s.corp.hq = [];
