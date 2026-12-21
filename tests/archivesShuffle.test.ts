@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, actingSide, activePrompt, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { answerPrompt, shufflesArchivesIntoRD } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { shufflesArchivesIntoRD } from '../src/ai/promptCards';
 import { giveCard, installCorpForTest, newGame, rezForTest, scoreForTest, useAbility, answer } from './helpers';
 
 /**

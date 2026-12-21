@@ -358,7 +358,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 These questions have no single owner yet.
 - **C1, is this facedown remote root card an agenda (Runner view):** one owner `rootAgendaChance` … [at `rootAgendaChance` (`src/ai/hiddenPool.ts:382`), `rootAgendaOdds` (`src/ai/hiddenPool.ts:400`), `rootAgendaBelief` (`src/ai/hiddenPool.ts:393`), `remoteAgendaOdds` (`src/ai/runs.ts:1893`), `bareLiveThreat` (`src/ai/runs.ts:1949`), `liveThreat` (`src/ai/runs.ts:1962`), `advancedShares` (`src/ai/runs.ts:1907`), `rootTrapShare` (`src/ai/runs.ts:1935`), `rootCardOdds` (`src/ai/hiddenPool.ts:421`), `hiddenCardOdds` (`src/ai/evaluate.ts:300`), `dealRunnerUnknowns` (`src/ai/runnerReply.ts:310`); names `stealOdds`]
 - **C2, a central's agenda mix (the cards the Runner knows are there, the rest at the odds):** HQ … [at `hqAgendaWorth` (`src/ai/runs.ts:2423`), `serverWorth` (`src/ai/runs.ts:2683`), `rdWorth` (`src/ai/runs.ts:1985`), `rdWin` (`src/ai/runs.ts:2013`), `rdAgendaOddsKnown` (`src/ai/effectValues.ts:534`), `zoneAgendaOdds` (`src/ai/hiddenPool.ts:143`)]
-- **C3, will the Runner run a server and get in:** `stealOdds` (`src/ai/effectValues.ts:385`) … [at `runSuccess` (`src/ai/effectValues.ts:163`), `passOdds` (`src/ai/effectValues.ts:211`), `centralSuccess` (`src/ai/effectValues.ts:403`), `anySuccess` (`src/ai/effectValues.ts:406`), `conduitCounterWorth` (`src/ai/effectValues.ts:90`), `badPublicityWorth` (`src/ai/prompts.ts:88`), `runShare` (`src/ai/effectValues.ts:1216`), `meliesSide` (`src/ai/prompts.ts:749`)]
+- **C3, will the Runner run a server and get in:** `stealOdds` (`src/ai/effectValues.ts:385`) … [at `runSuccess` (`src/ai/effectValues.ts:163`), `passOdds` (`src/ai/effectValues.ts:211`), `centralSuccess` (`src/ai/effectValues.ts:403`), `anySuccess` (`src/ai/effectValues.ts:406`), `conduitCounterWorth` (`src/ai/effectValues.ts:90`), `badPublicityWorth` (`src/ai/prompts.ts:75`), `runShare` (`src/ai/effectValues.ts:1216`), `meliesSide` (`src/ai/promptCards.ts:108`)]
 - **C4, how many turns until:** `turnsLeft` (`src/ai/cardProfiles.ts:86`) (V10); [at `agendaRunnerTurns` (`src/ai/evaluate.ts:375`), `runnerTurnsUntil` (`src/ai/evaluate.ts:385`), `advanceTempo` (`src/ai/evaluate.ts:366`), `iceStop` (`src/ai/iceValues.ts:34`); names `payoutWait`]
 - **C5, a side's money next turn:** owner `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`) … [at `knownIncome` (`src/ai/nextTurnMoney.ts:131`), `turnPay` (`src/ai/nextTurnMoney.ts:118`), `nextClicks` (`src/ai/nextTurnMoney.ts:138`)]
 - **C6, a Runner rig card lost:** `trashedCardCost` is the loop-safe copy (V15 copy line, R-390). [at `runnerCardValue` (`src/ai/cardValues.ts:75`), `trashedCardCost` (`src/ai/runs.ts:788`), `rigCardLost` (`src/ai/evaluate.ts:183`); names `rigCardTrashCost`]
@@ -460,7 +460,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 29818 |
+| lines of src/ai | 29858 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

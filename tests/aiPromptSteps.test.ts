@@ -5,13 +5,15 @@ import '../src/core';
 import { getCardScript, scriptedCardCodes } from '../src/core/scripts';
 
 /**
- * The AI answers some card prompts by card code and step name (src/ai/prompts.ts). Renaming a step in a
+ * The AI answers some card prompts by card code and step name (src/ai/prompts.ts, src/ai/promptCards.ts). Renaming a step in a
  * card script would drop the AI to its default answer with no error, so every pair it names must be a
  * step that card declares with prompts() (src/core/scripts/steps.ts). Every card declares its steps now
  * (tests/steps.test.ts), so a card that declares none fails here too.
  */
 
-const AI_PROMPTS = path.resolve(__dirname, '../src/ai/prompts.ts');
+/** The prompt files that name card steps; the card-code constants (PEER_REVIEW and the rest) live in promptCards.ts. */
+const PROMPT_FILES = ['prompts.ts', 'promptCards.ts'];
+const AI_PROMPTS = PROMPT_FILES.map(f => path.resolve(__dirname, '../src/ai', f));
 /** B3 commit 1: the Runner's per-card answers live in the card entries (`promptAnswer`), so their steps are read there. */
 const CARD_DIR = path.resolve(__dirname, '../src/ai/cards');
 const CARD_FILES = fs.readdirSync(CARD_DIR).filter(f => f.endsWith('.ts')).map(f => path.join(CARD_DIR, f));
@@ -29,10 +31,10 @@ function entryStepPairs(file: string): { code: string; step: string; line: numbe
   return pairs;
 }
 
-/** The (card code, step) pairs src/ai/prompts.ts compares against, read from its source. */
-function aiStepPairs(source: string): { code: string; step: string; line: number }[] {
+/** The (card code, step) pairs a prompt file compares against, read from its source; `named` holds the card-code constants. */
+function aiStepPairs(source: string, named: string): { code: string; step: string; line: number }[] {
   const constants = new Map<string, string>();
-  for (const m of source.matchAll(/const ([A-Z_]+) = '(\d{5})'/g)) constants.set(m[1], m[2]);
+  for (const m of named.matchAll(/const ([A-Z_]+) = '(\d{5})'/g)) constants.set(m[1], m[2]);
   const codesOn = (line: string): string[] => {
     if (!/cardCode|\bcode\b/.test(line)) return [];
     const literal = [...line.matchAll(/'(\d{5})'/g)].map(m => m[1]);
@@ -58,7 +60,11 @@ function aiStepPairs(source: string): { code: string; step: string; line: number
 }
 
 describe('AI prompt answers name real steps', () => {
-  const pairs = [...aiStepPairs(fs.readFileSync(AI_PROMPTS, 'utf8')).map(p => ({ ...p, file: 'prompts.ts' })), ...CARD_FILES.flatMap(entryStepPairs)];
+  const sources = AI_PROMPTS.map(f => fs.readFileSync(f, 'utf8'));
+  const pairs = [
+    ...sources.flatMap((source, i) => aiStepPairs(source, sources.join('\n')).map(p => ({ ...p, file: PROMPT_FILES[i] }))),
+    ...CARD_FILES.flatMap(entryStepPairs),
+  ];
 
   it('finds the card and step pairs the AI answers (so the parse has not silently broken)', () => {
     // 20, not 25, since R-C1 CP2 O deleted the Runner's quiet card answers (Strike Fund, Meeting of Minds and others): 22 pairs left.
@@ -78,14 +84,14 @@ describe('AI prompt answers name real steps', () => {
       const declared = getCardScript(p.code)?.promptSteps;
       return !declared?.includes(p.step);
     });
-    expect(wrong.map(p => `src/ai/${p.file === 'prompts.ts' ? '' : 'cards/'}${p.file}:${p.line} card ${p.code} step '${p.step}'`)).toEqual([]);
+    expect(wrong.map(p => `src/ai/${PROMPT_FILES.includes(p.file) ? '' : 'cards/'}${p.file}:${p.line} card ${p.code} step '${p.step}'`)).toEqual([]);
   });
 
   // Audit 2026-11-15 TEST-AISTEP-GENERIC: some steps the AI reads by name alone, for any card ('prevent_damage'; 'bypass'
   // was bypassSkips', deleted by untangle U1c commit 2 with the fenced path: the walk answers a bypass offer); a step no
   // card declares any more would drop those answers to the default with no error.
   it('every step the AI reads by name is declared by at least one card', () => {
-    const source = [AI_PROMPTS, ...CARD_FILES].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+    const source = [...AI_PROMPTS, ...CARD_FILES].map(f => fs.readFileSync(f, 'utf8')).join('\n');
     const named = new Set([...source.matchAll(/source\.step [!=]== '([^']+)'/g)].map(m => m[1]));
     // R-C2 Part 1d (R-143): the A16 AirbladeX answer, the last generic 'prevent_damage' reader, is deleted (the prompt chain
     // answers); the parse is checked on a step still read by name ('mode')

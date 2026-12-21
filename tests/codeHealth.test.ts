@@ -530,6 +530,7 @@ describe('AI code health (audit guards)', () => {
   const PEELED_FROM: Record<string, string> = {
     'promptOutcome.ts': 'prompts.ts',
     'promptChain.ts': 'prompts.ts',
+    'promptCards.ts': 'prompts.ts',
   };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
@@ -610,7 +611,7 @@ describe('AI code health (audit guards)', () => {
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The walk pays the Manegarm toll; prompts.ts has no block of its own
-    for (const f of ['prompts.ts', 'promptOutcome.ts', 'promptChain.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
+    for (const f of ['prompts.ts', 'promptOutcome.ts', 'promptChain.ts', 'promptCards.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
   });
 
   // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner

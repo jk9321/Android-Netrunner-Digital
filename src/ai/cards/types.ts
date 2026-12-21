@@ -592,7 +592,7 @@ export interface CardAI {
   usableFrom?: ('HQ' | 'Archives')[];
   /** Card whose text draws or reaches into R&D: the no-self-deck guard simulates it (prompts.ts takesFromRd, corp/legal.ts). */
   takesFromRd?: true;
-  /** Runner card a mulligan keeps as early econ ("gain N", "load N"): prompts.ts mulligan. */
+  /** Runner card a mulligan keeps as early econ ("gain N", "load N"): promptCards.ts mulligan. */
   mulliganKeep?: true;
   /** Agenda that cannot be scored the turn it is installed (Vulnerability Audit; the engine's cannotScoreTurn, set as it is
    * installed): winNow.ts leaves an HQ copy out of what this turn can still score. */
