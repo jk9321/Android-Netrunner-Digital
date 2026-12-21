@@ -22,6 +22,13 @@ const centralShare = (): number => PACE.hqShare + PACE.rdShare + PACE.archivesSh
 const CHARGE = 1;
 /** Share of turns a card keyed to the mark (10.11) pays: the mark is a random central unless one is set (a rough guess). */
 const MARK_TURNS = 0.4;
+/**
+ * Whether a rezzed Bladderwort's damage fires as the Corp's next turn begins: "gain 1 credit. Then, if you have 4 credits or
+ * less, do 1 net damage" (5.6.1d). The Corp orders its turn-begin abilities (9.2.8d), so at worst for the Runner it resolves
+ * first, on the Corp's credits and its own 1. Its board fact reads this, and its keep for a rezzed copy; a copy in HQ or the
+ * pool fires at credits not known yet, so its keep takes the flat share.
+ */
+const bladderwortFires = (state: GameState): boolean => state.corp.credits + 1 <= 4;
 
 /** Backroom Machinations' tag use (F119): "As an additional cost to play this operation, remove 1 tag. Add this operation
  * to your score area as an agenda worth 1 agenda point." */
@@ -285,14 +292,14 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33041': {
     damageAtOnce: 1,
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
-    // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp orders its turn-begin abilities (9.2.8d), so
-    // at worst for the Runner this one resolves first, on the Corp's credits and its own 1
-    boardDamage: state => (state.corp.credits + 1 <= 4 ? [{ damage: 1, clicks: 0 }] : []),
+    // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d)
+    boardDamage: state => (bladderwortFires(state) ? [{ damage: 1, clicks: 0 }] : []),
     // Hostile, but nothing happens on access: not a trap (runs.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },
-    corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + (clockReads ? damageAfterClock : damageEachTurn)(state, 1, state.corp.credits <= 5 ? 1 : 0.3, risk) - cost) }),
+    // The damage at 1 a turn while a rezzed copy fires next turn, else at the flat share 0.3
+    corp: (state, _code, { cost, rezzed, risk, clockReads }) => ({ keep: Math.max(0.3, perTurn(state, 1, risk) + (clockReads ? damageAfterClock : damageEachTurn)(state, 1, rezzed && bladderwortFires(state) ? 1 : 0.3, risk) - cost) }),
   },
   // Moon Pool: removed from the game to trash 2 from HQ, shuffle 2 from Archives into R&D, an advancement counter per agenda
   '33042': {
