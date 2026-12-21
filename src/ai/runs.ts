@@ -3022,9 +3022,8 @@ export const NOTHING = 1e-9;
 
 export interface RunOptions {
   /**
-   * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Corp's rez model's port
-   * (runner/inRun.ts rezLine) reads the Runner's line without them, so the Corp's stop decision keeps its one owner
-   * (corp/rez.ts STOPPER_POLICY).
+   * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Runner's line with the stoppers left
+   * out, as the tests compare it (the old Corp's rez model read it so; its port went with it).
    */
   noStoppers?: boolean;
   bonusCredits?: number;

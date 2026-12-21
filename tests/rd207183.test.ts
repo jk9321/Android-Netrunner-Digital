@@ -21,7 +21,7 @@ import { CARDS } from '../src/ai/cards';
 import { damageWorth } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/pricing';
 import { runEventOptions } from '../src/ai/prompts';
-import { inRunOptions, rezLine, runRest } from '../src/ai/runner/inRun';
+import { inRunOptions, runRest } from '../src/ai/runner/inRun';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun, redirectPrompt } from '../src/ai/runner/walkView';
 import { serverValue } from '../src/ai/runs';
@@ -120,10 +120,6 @@ describe('R-207 (a): the walk owns the run until the approach', () => {
     expect(asRunner(s, () => gatherRun(s, 'archives', inRunOptions(s, undefined)))).toBe('prompt');
   });
 
-  it("M2: the Corp's rezLine keeps beta's 'past' at 6.9.4e with no toll left (its \"straight in\")", () => {
-    const s = bakerAt94e();
-    expect(inDecision(s, 'corp', () => rezLine(s))).toEqual({ refused: 'past' });
-  });
 
   it("S1 (R-207's 'none' half closed): on the Burner toll board the 'end' is the walk's own priced answer", () => {
     let s = board();
