@@ -36,7 +36,6 @@ const OFF_SWITCHES: Record<string, string> = {
   'oracle.gripThreat': 'measurement oracle (Phase 2 K0: grip in the threat and search deals only), never a default',
   'oracle.gripReply': 'measurement oracle (Phase 2 K0: grip in the Runner reply only), never a default',
   // Merge rule (Jeff 2026-11-07): an item that misses its gate merges off, with its reason
-  tagUseWorth: "Behold! (Jeff 12-20) lost its Standard pair (-0.5; Reapality+'s flatline wins 62 -> 50): trace open (tracker F314), then on or deleted",
 };
 
 /**
