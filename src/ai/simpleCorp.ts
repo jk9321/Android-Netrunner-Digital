@@ -31,7 +31,7 @@ import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
 import { bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome, runnerMoney } from './nextTurnMoney';
-import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
+import { iceFitsRig, remoteLocked, runnerTurnBoard } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
 
@@ -135,12 +135,6 @@ export const SIMPLE = {
   protectAgenda: false,
   /** Engine steps the B3 Corp turn may take. */
   depth2Steps: 200,
-  /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
-  fitClicks: 0,
-  /** fits() by beta's Runner-turn hold walk (iceFit.ts iceFitsRig) instead of the credit-need test. */
-  fitWalk: false,
-  /** locked() by beta's Runner-turn hold walk (iceFit.ts remoteLocked) instead of lockCost. */
-  lockWalk: false,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
   /** money: an advance that pays (credits now plus the turn-start payment its counter unlocks) is a money click. */
@@ -316,10 +310,12 @@ function safeRunnerMoney(s: GameState): number {
   }
 }
 
-/** Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez. */
+/**
+ * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
+ * `creditsAfter`: beta's Runner-turn hold walk (iceFit.ts remoteLocked, the one owner).
+ */
 export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.credits): boolean {
-  if (SIMPLE.lockWalk) return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
-  return lockCost(s, server) <= creditsAfter;
+  return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
 }
 
 /** Credits promised to the scoring remote: what locks it, or (when nothing can) its rez money. */
@@ -473,14 +469,9 @@ function didSomething(before: GameState, after: GameState): boolean {
   return false;
 }
 
-/** Whether `ice` fits the rig (iceFit.ts): budget the Runner's credits + lockMargin, clicks SIMPLE.fitClicks. */
+/** Whether `ice` fits the rig on `server` (a new remote when none): iceFit.ts iceFitsRig, the one owner. */
 export function fits(s: GameState, ice: CardInstance, server?: ServerState | 'new'): boolean {
-  if (SIMPLE.fitWalk) return iceFitsRig(s, ice, server && server !== 'new' ? server.id : null);
-  // The cheap test: no installed breaker covers it, or its credit need is past the Runner's credits + lockMargin
-  const rig = rigTypes(s);
-  if (rig !== 'any' && !iceSubtypes(ice).some(t => rig.has(t))) return true;
-  const need = iceNeedNow(s, ice, SIMPLE.fitClicks);
-  return need === BLOCK || need > s.runner.credits + SIMPLE.lockMargin;
+  return iceFitsRig(s, ice, server && server !== 'new' ? server.id : null);
 }
 
 /**

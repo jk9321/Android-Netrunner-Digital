@@ -608,7 +608,7 @@ describe('AI code health (audit guards)', () => {
         'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
         'runs.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
-        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp): its own lock rule while SIMPLE.lockWalk is off; the hold walk (iceFit.ts remoteLocked) is the owner it moves to",
+        'simpleCorp.ts#iceNeed': "the clean-sheet Corp's break-in (breakIn/lockCost, plan.simpleCorp) for its money floor, ice choice and run rez; lock and fit decisions read the hold walk (iceFit.ts remoteLocked/iceFitsRig); F303 step 2 moves the rest",
         'iceFit.ts#iceNeedNow': "the window count's bar metric (12-16 definition), never a decision",
       },
     };
