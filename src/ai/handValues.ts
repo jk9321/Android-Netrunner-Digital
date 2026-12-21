@@ -1,5 +1,6 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
 import { isIcebreaker } from '../core/engine/ice';
+import { sameNameUniques } from '../core/engine/cardEffects';
 import { CARD_PROFILES } from './cardProfiles';
 import { CARDS } from './cards';
 import { printedGain } from './printedGains';
@@ -102,8 +103,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     if (isOneUse(card)) worth /= P(K.oneUseDivisor); // Mayfly: one run, then trashed
     return worth - cost - P(K.click);
   }
-  const unique = def.uniqueness && [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].some(c => c.cardCode === card.cardCode);
-  if (unique) return -cost - P(K.click); // a second copy only replaces the first
+  if (deadCopy(state, card)) return -cost - P(K.click); // a second copy only replaces the first
   return RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profile?.load) + (profile ? 0 : loadedWorth(state, card)) - cost - P(K.click);
 }
 
@@ -152,8 +152,23 @@ function loadedWorth(state: GameState, card: CardInstance): number {
   return load ? load.n * counterWorth(state, card, load.counter) : 0;
 }
 
-/** Worth of one card waiting in hand: the card-level input of a hand's owner, ownHandValue (registry, valuation table). */
+/**
+ * A Runner card whose install now gains nothing: a unique card with a same-name copy already active, which its install
+ * would only trash and replace (sameNameUniques, rule 10.1.1). A console of another name is not one: installing it
+ * swaps the installed console for itself (enforceInstallLimits), which can gain.
+ */
+export function deadCopy(state: GameState, card: CardInstance): boolean {
+  return cardDef(card).side_code === 'runner' && sameNameUniques(state, card).length > 0;
+}
+
+/**
+ * Worth of one card waiting in hand: the card-level input of a hand's owner, ownHandValue (registry, valuation table).
+ * A dead copy (deadCopy) is held at 0, below the floor, so a removal choice gives it up before a live card the floor
+ * also holds; the hand's count part (ownHandValue's first cards, a damage buffer) still counts it. Its worth as a
+ * spare, if the installed copy is trashed, is left unpriced.
+ */
 export function heldWorth(state: GameState, card: CardInstance, side: SideCode, freeInstall = false): number {
+  if (side === 'runner' && deadCopy(state, card)) return 0;
   // Installed later without spending a click (a program hosted on Madani): the click playedWorth charges is saved
   return heldFromPlayed(card, playedWorth(state, card) + (freeInstall ? P(K.click) : 0), side === 'corp' ? state.corp.credits : state.runner.credits);
 }

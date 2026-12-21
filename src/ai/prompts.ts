@@ -13,7 +13,7 @@ import { availableCredits, rezCost, RunFlag, runFlag } from '../core/engine/card
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../core/scripts/effects';
 import { frameChecks, frameKeys, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
-import { handByCard, heldWorth, ownHandValue, playedWorth, withKnownCards } from './handValues';
+import { deadCopy, handByCard, heldWorth, ownHandValue, playedWorth, withKnownCards } from './handValues';
 import { SHRED_STEP } from '../core/engine/runEnd';
 import { ABILITY_ORDER_STEP, activeCards } from '../core/engine/triggers';
 import { corpInstallCost } from '../core/engine/actions/install';
@@ -99,8 +99,11 @@ export function takesFromRd(code: string): boolean {
 }
 
 const hand = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.hq : state.runner.grip);
-/** How much a side wants to keep a card, plus (deck-aware AI) how well it fits the deck's plan. */
-const keep = (state: GameState, card: CardInstance) => keepValue(state, card) + keepBonus(state, card);
+/**
+ * How much a side wants to keep a card, plus (deck-aware AI) how well it fits the deck's plan. A dead copy
+ * (handValues.ts deadCopy) is kept at 0, below the floor, as heldWorth holds it: it neither plays nor fits the plan.
+ */
+const keep = (state: GameState, card: CardInstance) => (deadCopy(state, card) ? 0 : keepValue(state, card) + keepBonus(state, card));
 /** Agendas first (most points first), then keep: Peer Review's hidden card and the Archives shuffles. */
 const agendaFirst = (state: GameState, c: CardInstance) => (cardDef(c).type_code === 'agenda' ? 100 + (cardDef(c).agenda_points ?? 0) : keep(state, c));
 /** The card was on top of R&D or the stack before (so it was drawn, not fetched by name). */
