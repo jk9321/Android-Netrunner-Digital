@@ -671,7 +671,10 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
     if (keepCost >= tags * clear) return tags * clear;
   }
   // The punishers' part is the Corp's next turn's too, priced at each use's floor (no tag count): read once per decision on
-  // its root board, as tagScaleWorth and tagRunWorth above (the same stated approximation: the root's HQ, deck and rig)
+  // its root board, as tagScaleWorth and tagRunWorth above (the same stated approximation: the root's HQ, deck and rig).
+  // Known costs: a Corp line that plays a punisher still carries its threat on the after board (the use line and the hold
+  // line both do, so it washes out of that choice); a Runner line that reveals HQ keeps the root's share; a Runner line
+  // that draws keeps the root's damage price (the bigger grip's cushion against a punisher's damage is not read)
   const punish =
     parts.punisher === undefined ? parts.flat : home ? memo(home, `tagPunisher:${viewer}`, () => punisherPart(home, viewer)) : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
   const perTurn = parts.rig + punish + parts.identity;
