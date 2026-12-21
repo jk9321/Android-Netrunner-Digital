@@ -670,8 +670,7 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
     const keepCost = corpTurn ? P(K.tagClockTaggedShare) * floor + P(K.tagClockTaggedExtra) * (tags - 1) : P(K.tagClockShare) * floor + P(K.tagClockExtra) * (tags - 1);
     if (keepCost >= tags * clear) return tags * clear;
   }
-  const punish = parts.punisher === undefined ? parts.flat : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
-  const perTurn = parts.rig + punish + parts.identity;
+  const perTurn = tagLossPerTurn(state, viewer, skip, parts, () => keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer)));
   const loss = perTurn + scale + runs + damage;
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
   // plan.tagTrashNow (Jeff's rule): on the Corp's turn, this turn's loss is what its trash action takes, and the action is scored by
@@ -683,14 +682,22 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   return clearing ? Math.min(worth, clearing(state, tags, loss)) : worth;
 }
 
-/** What a tagged Runner stands to lose each Corp turn, as `viewer` sees it (exported for tests/tagLossTime.test.ts). */
-export function tagLossPerTurn(state: GameState, viewer: SideCode, skip = 0): number {
+/**
+ * What a tagged Runner stands to lose each Corp turn, as `viewer` sees it: the one sum of its parts (tagLossParts), read by
+ * tagClock with its kept parts and punishers' read, and by tests/tagLossTime.test.ts whole.
+ */
+export function tagLossPerTurn(
+  state: GameState,
+  viewer: SideCode,
+  skip = 0,
+  parts: TagLossParts = tagLossParts(state, viewer, skip),
+  punish: () => number = () => punisherPart(state, viewer),
+): number {
   // The tag clock is pricing the rig: tags are the flat rate in there (a copy of the position, so it is not a value loop).
   // The trash's cost (part C) is read in here too, inside the frame: read outside it, its need (creditNeed -> the keep
   // -> the hold walk -> tagCost -> tagsWorth) re-entered the clock on new boards without end (F110 step 9, NRDB deal
   // 1281; tests/tagClockInput.test.ts). Inside, tagsWorth is the flat rate and the walk ends
-  const parts = tagLossParts(state, viewer, skip);
-  return parts.rig + (parts.punisher === undefined ? parts.flat : punisherPart(state, viewer)) + parts.identity;
+  return parts.rig + (parts.punisher === undefined ? parts.flat : punish()) + parts.identity;
 }
 
 /**
