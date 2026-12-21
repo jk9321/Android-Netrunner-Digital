@@ -234,7 +234,7 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, { fir
     // read at the board before's hand size limit: a step that moves the limit is priced where the limit is)
     const ids = new Set(chosen.map(c => c.instanceId));
     const owner = ownHandBefore(before, side) - ownHandValue(withHand(before, side, hand(before, side).filter(c => !ids.has(c.instanceId))), side);
-    const at = withLimit(seen.length ? without(seen) : after, side, before);
+    const at = withLimit(seen.length && side !== R381_OFF ? without(seen) : after, side, before);
     term -= owner - (handCount(withHand(at, side, [...hand(at, side), ...chosen]), side, side) - handCount(at, side, side));
   }
   // The staying cards' half keep, its before sum on the board before without the chosen departures (what they did to the
@@ -282,6 +282,8 @@ export interface ArrivalHow {
   readonly rootRd: ReadonlySet<string>;
 }
 const NONE: ReadonlySet<string> = new Set();
+/** PAIR-ARM GATE (count branch only, never merges): R-381 off for this side. */
+const R381_OFF: SideCode = 'corp';
 const rootRdIds = new WeakMap<GameState, ReadonlySet<string>>();
 /** The R&D cards the Corp knows the place of on `state` (rdKnownToCorp, where the place and the id agree: 4.2.3). */
 function knownRdIds(state: GameState): ReadonlySet<string> {
@@ -342,7 +344,7 @@ export function promptInPlaceIds(state: GameState): Set<string> {
   const shows = CARDS[prompt.source.cardCode]?.promptShows;
   const id = shows?.inPlace ? prompt.source.data?.[shows.inPlace] : undefined;
   if (typeof id === 'string') out.add(id);
-  if (shows?.stackTop) {
+  if (shows?.stackTop && R381_OFF !== 'runner') {
     const stack = new Set(state.runner.stack.map(c => c.instanceId));
     for (const shown of shownByPrompt(state, 'runner')) if (stack.has(shown)) out.add(shown);
   }
@@ -378,7 +380,7 @@ export function seenArrivals(before: GameState, action: GameAction | undefined, 
       continue;
     }
     named ??= answerNames(activePrompt(before), action);
-    if (shownByPrompt(before, side).has(id) && (how.real || named.has(id))) out.push(id);
+    if (shownByPrompt(before, side).has(id) && ((how.real && side !== R381_OFF) || named.has(id))) out.push(id);
     else if (how.real ? (side === 'corp' ? knownRdIds(before).has(id) : promptInPlaceIds(before).has(id)) : side === 'corp' && how.rootRd.has(id) && knownToCorpInRd(before).some(e => e.id === id)) out.push(id);
   }
   return out;
