@@ -194,9 +194,10 @@ export interface AnswerFrame {
  *  - the chosen departures D (in the hand before, not after: installed, played, or named by an answer of the side: a
  *    discard, a cost), the mirror: less (M_D - C_D), M_D the owner's difference on the board before (ownHandValue of it
  *    less the same board without D: where the cards were held, so a card now installed is not also priced in the hand
- *    of a board that holds it on a server) and C_D the count's on the board after at the board before's hand size limit
- *    (handCount with D back in the hand less without: what evaluate's count took for them, a moved limit left to its
- *    own price).
+ *    of a board that holds it on a server) and C_D the count's on the board after without the seen arrivals, at the
+ *    board before's hand size limit (handCount with D back in the hand less without: what evaluate's count took for
+ *    them, a moved limit left to its own price; without A, so a swap of one card for the same card nets 0 whatever the
+ *    hand's size).
  * Chance departures (byChance: no answer named it and it is in the discard pile or deck: damage, a trash at random)
  * keep base's term, the count and the half keep (the damage's own owner is damageWorth, tracker F121), on the scored
  * board exactly as base prices them (the board's read of which cards the simulated RNG took is R-111's).
@@ -233,7 +234,7 @@ function arrivalTerms(before: GameState, after: GameState, side: SideCode, { fir
     // read at the board before's hand size limit: a step that moves the limit is priced where the limit is)
     const ids = new Set(chosen.map(c => c.instanceId));
     const owner = ownHandBefore(before, side) - ownHandValue(withHand(before, side, hand(before, side).filter(c => !ids.has(c.instanceId))), side);
-    const at = withLimit(after, side, before);
+    const at = withLimit(seen.length ? without(seen) : after, side, before);
     term -= owner - (handCount(withHand(at, side, [...hand(at, side), ...chosen]), side, side) - handCount(at, side, side));
   }
   // The staying cards' half keep, its before sum on the board before without the chosen departures (what they did to the
@@ -328,14 +329,23 @@ function answerNames(prompt: Prompt | undefined, action: GameAction | undefined)
   return ids;
 }
 
-/** The cards the active prompt shows the Runner in place: its source entry's `promptShows.inPlace` key of the prompt's data (runner/prompt.ts reads it from here). */
+/**
+ * The cards the active prompt shows the Runner in place (runner/prompt.ts reads it from here): its source entry's
+ * `promptShows.inPlace` key of the prompt's data, and with `promptShows.stackTop` the stack cards the prompt shows face
+ * up (shownByPrompt), which the card text puts on top of the stack. Read from the card's fact, never from where the real
+ * cards sit: a search's cards keep their identity only.
+ */
 export function promptInPlaceIds(state: GameState): Set<string> {
   const prompt = activePrompt(state);
   const out = new Set<string>();
   if (!prompt || prompt.side !== 'runner' || !('source' in prompt)) return out;
-  const key = CARDS[prompt.source.cardCode]?.promptShows?.inPlace;
-  const id = key ? prompt.source.data?.[key] : undefined;
+  const shows = CARDS[prompt.source.cardCode]?.promptShows;
+  const id = shows?.inPlace ? prompt.source.data?.[shows.inPlace] : undefined;
   if (typeof id === 'string') out.add(id);
+  if (shows?.stackTop) {
+    const stack = new Set(state.runner.stack.map(c => c.instanceId));
+    for (const shown of shownByPrompt(state, 'runner')) if (stack.has(shown)) out.add(shown);
+  }
   return out;
 }
 
@@ -343,15 +353,16 @@ export function promptInPlaceIds(state: GameState): Set<string> {
  * F117 D1: the seen arrivals of one step (`action` on `before` gave `after`), for `side`. An arrival is a card in the
  * side's hand after the step that was not in it before. It is unseen only if it was in the side's own deck (R&D, the
  * stack) before the step and none of these holds:
- *  (i)   the answer names it, or the prompt's install data does, and the prompt shows it by face (the screen's rule,
- *        core/view.ts promptCardFaces): a card a search names is the same card in any deal;
+ *  (i)   the prompt shows it by face (the screen's rule, core/view.ts promptCardFaces) and the answer names it, or the
+ *        prompt's install data does (a card a search names is the same card in any deal), or the step is the decision's
+ *        real prompt (`how.real`: the side saw that very card; AU Co.'s and Blueberry!™ Diesel's looked-at cards that
+ *        arrive unnamed). A simulated step's unnamed card is the deal's guess: unseen;
  *  (ii)  real prompts, the Corp only: it was drawn from an R&D place the Corp knew before the step (rdKnownToCorp);
  *  (iii) real prompts, the Runner only: its source's entry shows it in place (`promptShows.inPlace`, promptInPlaceIds);
  *  on a simulated step, the Corp only: it was drawn from an R&D place known at the decision's root (not the simulated
  *        state's, which the playout writes) and still in the simulated rdKnownToCorp by id (F130: a shuffle empties it, 4.2.2).
  * Every other arrival is seen: from its own Archives, the table, the heap, a host, or the set-aside place of its own
- * search; a side knows its own card. A look inside a playout makes nothing seen (AU Co.'s looked-at
- * cards are a named debt, an under-read).
+ * search; a side knows its own card. A look inside a playout makes nothing seen.
  */
 export function seenArrivals(before: GameState, action: GameAction | undefined, after: GameState, side: SideCode, how: ArrivalHow): string[] {
   const had = new Set(hand(before, side).map(c => c.instanceId));
@@ -367,7 +378,7 @@ export function seenArrivals(before: GameState, action: GameAction | undefined, 
       continue;
     }
     named ??= answerNames(activePrompt(before), action);
-    if (named.has(id) && shownByPrompt(before, side).has(id)) out.push(id);
+    if (shownByPrompt(before, side).has(id) && (how.real || named.has(id))) out.push(id);
     else if (how.real ? (side === 'corp' ? knownRdIds(before).has(id) : promptInPlaceIds(before).has(id)) : side === 'corp' && how.rootRd.has(id) && knownToCorpInRd(before).some(e => e.id === id)) out.push(id);
   }
   return out;
