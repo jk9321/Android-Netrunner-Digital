@@ -90,27 +90,31 @@ export const CardNameText: React.FC<CardNameTextProps> = ({ text, focusable = tr
     };
   }, [hovered?.pinned]);
 
+  // One inline span, so text, names and icons wrap as one run of text even when
+  // the parent is a flex container (prompt option buttons).
   return (
     <>
-      {splitCardNames(text).map((part, i) =>
-        typeof part === 'string' ? (
-          <React.Fragment key={i}>{renderSymbols(part)}</React.Fragment>
-        ) : (
-          <span
-            key={i}
-            tabIndex={focusable ? 0 : undefined}
-            data-testid="card-name"
-            className={`underline decoration-dotted decoration-slate-400 underline-offset-2 cursor-help hover:text-amber-300 focus:text-amber-300 ${nameClassName}`}
-            onMouseEnter={show(part.code)}
-            onMouseLeave={hide}
-            onFocus={show(part.code)}
-            onBlur={hide}
-            onClick={toggleTap(part.code)}
-          >
-            {part.title}
-          </span>
-        ),
-      )}
+      <span>
+        {splitCardNames(text).map((part, i) =>
+          typeof part === 'string' ? (
+            <React.Fragment key={i}>{renderSymbols(part)}</React.Fragment>
+          ) : (
+            <span
+              key={i}
+              tabIndex={focusable ? 0 : undefined}
+              data-testid="card-name"
+              className={`underline decoration-dotted decoration-slate-400 underline-offset-2 cursor-help hover:text-amber-300 focus:text-amber-300 ${nameClassName}`}
+              onMouseEnter={show(part.code)}
+              onMouseLeave={hide}
+              onFocus={show(part.code)}
+              onBlur={hide}
+              onClick={toggleTap(part.code)}
+            >
+              {part.title}
+            </span>
+          ),
+        )}
+      </span>
       {hovered && (
         <CardPopout
           card={hovered.card}
