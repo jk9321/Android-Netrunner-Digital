@@ -18,13 +18,46 @@ import {
   installedIcebreakers,
 } from '../../core';
 import { legalFor, useSeat } from '../seat';
-import { Check, ChevronRight, Eye, Play } from 'lucide-react';
+import { ChevronRight, Eye, Play } from 'lucide-react';
 import { ClickIcon, Credits, SubroutineIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
 import { planBreakerEncounter } from '../encounterPlan';
 import { useIceBroken, useSubroutineDelta } from '../tableFx';
+
+/** Retro terminal bracketed indicator: `[ ]` empty, `[■]` filled square when selected, `[×]` when broken. */
+export function TerminalSubBox({ state }: { state: 'unchecked' | 'checked' | 'broken' }) {
+  const bracketTone =
+    state === 'checked'
+      ? 'text-pink-300'
+      : state === 'broken'
+        ? 'text-emerald-500/80'
+        : 'text-slate-500';
+  return (
+    <span
+      aria-hidden="true"
+      data-terminal-box={state}
+      className={`inline-flex items-center justify-center font-mono text-[11px] leading-none shrink-0 select-none transition-colors ${bracketTone}`}
+    >
+      <span>[</span>
+      {state === 'broken' ? (
+        <span className="mx-[2px] w-[7px] h-[7px] inline-flex items-center justify-center text-[9px] font-bold leading-none text-emerald-400">
+          ×
+        </span>
+      ) : (
+        <span
+          className={`mx-[2px] w-[7px] h-[7px] rounded-[1px] transition-colors ${
+            state === 'checked'
+              ? 'bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.85)]'
+              : 'bg-transparent'
+          }`}
+        />
+      )}
+      <span>]</span>
+    </span>
+  );
+}
 
 /** Crisp up-arrow icon for icebreaker strength boosts. */
 function BoostIcon({ className = 'inline w-3 h-3 mr-1 -mt-0.5' }: { className?: string }) {
@@ -647,20 +680,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
           data-testid={`encounter-sub-${i}`}
           data-broken="true"
           data-sub-gained={justGained ? 'true' : undefined}
-          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through ${
+          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 ${
             justBroke ? 'fx-sub-broken-flash' : ''
           }`}
         >
-          {canCheckSubs && (
-            <span
-              aria-hidden="true"
-              className="w-3.5 h-3.5 rounded-[2px] bg-emerald-800/80 text-emerald-200 inline-flex items-center justify-center shrink-0"
-            >
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
-          )}
+          {canCheckSubs && <TerminalSubBox state="broken" />}
           <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
-          <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+          <span className="min-w-0 flex-1 leading-snug line-through">{sub.label}</span>
           {justBroke && brokenFx && (
             <span
               key={`slash-${brokenFx.seq}-${i}`}
@@ -685,23 +711,14 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             data-testid={`encounter-sub-${i}`}
             aria-pressed={isChecked}
             onClick={() => toggleSub(i)}
-            title={isChecked ? 'Click to uncheck subroutine' : 'Click to pick this subroutine to break'}
+            title={isChecked ? 'Click to unselect subroutine' : 'Click to pick this subroutine to break'}
             className={`w-full text-left flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border transition-colors ${
               isChecked
                 ? 'border-pink-400 bg-pink-950/55 text-pink-100 ring-1 ring-pink-400/35'
                 : 'border-slate-700/90 bg-black/40 hover:border-slate-500 hover:bg-slate-900/70 text-slate-200'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`w-3.5 h-3.5 rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors ${
-                isChecked
-                  ? 'bg-pink-500 border-pink-300 text-white'
-                  : 'border-slate-600 bg-slate-900/90 text-transparent'
-              }`}
-            >
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
+            <TerminalSubBox state={isChecked ? 'checked' : 'unchecked'} />
             <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
             <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
           </button>
