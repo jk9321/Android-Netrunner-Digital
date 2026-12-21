@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, executeAction } from '../src/core';
-import { SIMPLE, SimpleCorpAI, triggerRez } from '../src/ai/simpleCorp';
+import { SimpleCorpAI, triggerRez } from '../src/ai/simpleCorp';
 import { installCorpForTest, installIceForTest, newGame, putInHand } from './helpers';
 
 // Jeff 12-20: an upgrade that protects a server in a run (Anoetic Void, Manegarm Skunkworks) waits for the run; one whose
@@ -14,25 +14,20 @@ const board = (): GameState => {
   s.corp.credits = 10;
   return s;
 };
-const decide = (s: GameState, on: boolean): GameAction => {
-  const saved = SIMPLE.triggerRez;
-  SIMPLE.triggerRez = on;
-  try {
-    return new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
-  } finally {
-    SIMPLE.triggerRez = saved;
-  }
-};
+const decide = (s: GameState): GameAction => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
 
 describe('SimpleCorpAI rezzes an off-run upgrade just before its trigger fires (triggerRez)', () => {
-  it('Malapert Data Vault is rezzed right before the agenda in its root is scored; off, the score goes first', () => {
+  it('Malapert Data Vault is rezzed right before the agenda in its root is scored; with the rez money short, the score goes first', () => {
     const s = board();
     installIceForTest(s, '33043', 'remote-9', false);
     const vault = installCorpForTest(s, '30066', 'remote-9');
     const agenda = installCorpForTest(s, '30067', 'remote-9');
     s.corp.servers['remote-9'].root.find(c => c.instanceId === agenda)!.advancementCounters = 4;
-    expect(decide(s, true)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: vault });
-    expect(decide(s, false)).toMatchObject({ type: 'SCORE_AGENDA', cardInstanceId: agenda });
+    expect(decide(s)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: vault });
+    // The rez keeps the money the agenda remote's ice needs (rezKeepsMoney, as the turn-start rezzes): at 2 credits it waits
+    const poor = structuredClone(s);
+    poor.corp.credits = 2;
+    expect(decide(poor)).toMatchObject({ type: 'SCORE_AGENDA', cardInstanceId: agenda });
   });
 
   it('a score or install elsewhere, and a run-time upgrade (Manegarm Skunkworks), get no rez', () => {
@@ -68,6 +63,6 @@ describe('SimpleCorpAI rezzes an off-run upgrade just before its trigger fires (
     expect(t.corp.servers['remote-9'].root.find(c => c.instanceId === holo)?.isRezzed).toBe(true);
     const bare = structuredClone(s);
     bare.corp.servers['remote-9'].root = bare.corp.servers['remote-9'].root.filter(c => c.instanceId !== agenda);
-    expect(decide(bare, true)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: holo });
+    expect(decide(bare)).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: holo });
   });
 });
