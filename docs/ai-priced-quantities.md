@@ -11,12 +11,11 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 |---|---|---|---|---|
 | Rez money the Corp must keep | `rezMoney` (src/ai/corp/rezMoney.ts: `keep`, `byServer`, `rezIds`, `unholdable`) | **0 after Stage C: single.** The ranking's four (`rezReserve`/`reservePenalty` …) | AI-REZMONEY | Step 4 Stage A (owner), B (B3, B5), C (the ranking's four deleted; C6 one floor) |
 | Corp credits on the Runner's next turn | `corpCreditsOnRunnerTurn` (`src/ai/corp/rezMoney.ts:163`): the Corp's credits now plus one a click … | **0** (scoringShort's inline `credits + max(0, clicks - 1)` folded in) | AI-CORP-RUNNER-TURN-CREDITS | Corp gameplan part B |
-| Does this server keep the Runner out (hold count) | `serverHold` (src/ai/corp/hold.ts: `holds`, `rez`, `rezCost`, `need`, `budget`, `margin`, `entries`) [names `icePrice`] | **1 after Stage C**: `modelRezParts` `.stops` (rezModel, its own stop test inside the priced rez …) [names `iceStop`, `countRezBudget`, `breakerTypeWorth`] | AI-HOLD-COUNT | Step 4 Stage A (owner), B2, C (the ranking's copies deleted) |
+| Does this server keep the Runner out (hold count) | `serverHold` (src/ai/corp/hold.ts: `holds`, `rez`, `rezCost`, `need`, `budget`, `margin`, `entries`) [names `icePrice`] | **0** (the rez model's copy went with the old Corp) [names `iceStop`, `countRezBudget`, `breakerTypeWorth`] | AI-HOLD-COUNT | Step 4 Stage A (owner), B2, C (the ranking's copies deleted) |
 | What a rez takes from the Corp (the ways to pay) | `rezPayments`, `rezSetCost` / `rezSetPricer`, `paidBoard`, `forfeits`, `forfeitTaken` … [names `corpPointScale`, `countRezBudget`] | **0** | AI-REZ-PAYMENT | ai-corp-rez-pay |
 | Steal and access risk by server (how often the Runner gets in; what one breach takes) | `runRate`, `breachChance`, `breachPool`, `centralAccess` (src/ai/accessRisk.ts; ai-risk-by-server …) [names `runShare`, `anySuccess`, `stealOdds`, `agendaWorth`, `runSuccess`, `hqAgendasExposure`] | **0** | AI-RISK-BY-SERVER | ai-risk-by-server |
 | Agenda odds (what an access is worth) | two pools: the Corp's own knowledge, `corpPools` and `stake` (src/ai/corp/pools.ts, Step 4 Stage A …) | 6 (5, plus 1 found by Stage D item 4: below): the Corp pool is single (its three stake computations …) | AI-AGENDA-ODDS | Step 4 Stage A (Corp pool) |
 | Price of a game end | `sampledEndWorth` beside `flatlineWorth` (valueModel) | 3, but the sampled Runner reply no longer reads evaluate's ±1000 (Step 1, 004c789: a sampled end is …) [names `HeuristicRunnerAI`] | AI-TERMINAL-PRICE | Step 1 (sampled reply only) |
-| Where a card is installed (placement) | `place` (src/ai/corp/placement.ts), Step 4: the rule bodies (`centralIce`, `iceRedirect` (retired …)) | **0 after untangle U-M** (was 1 after Stage C: the four target blocks in prompts.ts, homed at the …) | AI-PICK-PIPELINE | Step 4 Stage A (owner), B4 (bodies in), C (fallback, generation, prompts' port) |
 | The scoring remote (the remote the next agenda goes to, and the one the planned stake sits on) | `scoringRemote` (src/ai/board.ts) [names `protects`, `playedWorth`] | **0 after F139** (was 2: `board.ts mainRemote`, read by `iceValues.ts`, and …) | F139 (red team adversarial/2026-12-02-f139 S2, M3) | F139 |
 | A card held in HQ | `ownHandValue` (handValues; valuation row V3), no winner picked in V-A | **5** (recounted by the valuation audit, AI-HAND-TWO-CURRENCIES; corrected in V-A …) [names `ownHandValue`, `handValue`, `scoreOutcome`, `keepValue`, `hqTrashCardsLoss`, `arrivalTerms`] | AI-HAND-TWO-CURRENCIES | Stage C (the flat), Step 5 |
 | An advance on an unknown asset (bluff) | `placedCounterWorth` (effectValues) | **0 after Stage C: single.** The flat 1.2 went with `advanceScore` (C7). | AI-FLAT-NUMBERS | Stage C |
@@ -24,32 +23,20 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | A side's clicks at its next turn start (F204; rules 1.11.2, 5.6.1a, 5.7.1a) | `nextTurnClicks` (src/ai/nextTurnMoney.ts), reading the engine's one formula `turnStartClicks` … | 7 reads of `maxClicks` alone (6 Runner, missing Basilar, Hypoxia and Caveat Emptor; the Corp's `nextClicks` without the allotted part) | red team 2026-12-04-parhelion-ai #6; 2026-12-05-parhelion-corp #5, #8 | **0**: ai-corp-parhelion-gaps (brief netrunner-ai/fixes/parhelion-corp rev 1 item 1) |
 | The work cap on one look-ahead decision, per side (a structural work bound, like `SETTLE_DEPTH`, not a priced value) | `PLANNER.workCap.corp` (src/ai/turnPlanner.ts), the reply budget's `over` (`replyBudget` …) | **0: single.** Unit `WORK_UNIT`: 10 x evaluate entries + walk questions + end-board worth computes … | untangle plan rev 2, U1w (F147) | ai-untangle-u1w |
 | The size bound on one Runner walk question (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/runner/runLine.ts:140`), memo entries of one Traversal (`Reading.budget` …) | | |  |
-| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:107`), learned round 1 part 2 commit 1 (brief …) | 1: the rez model's `gotIn` (rezModel.ts, deleted with the old Corp 2026-12-21) priced the same … | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
+| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:141`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
 | Can the Corp rez this card on this board, money aside (F240, issue #94) | Its credits side, as the Runner's prices and the Corp's steal odds ask it: `corpRezzes` … | **0 (single since F240).** Before F240 every count read an unrezzed ice as rezzable on credits … [names `countRezBudget`] | F240 | ai-corp-f240 |
 
-## Step 4 owners (src/ai/corp/), after Stage C
+## Step 4 owners (src/ai/corp/)
 | File | Owner | Readers in play |
 |---|---|---|
-| `corp/hold.ts` | `serverHold` (+ `runnerBudget`, `runnerMoney`, `CHECK`) | `corp/lines.ts` (scoreInTwo, lineHolds), `corp/rezMoney.ts`, `corp/placement.ts` (scoringShort …) |
-| `corp/rezMoney.ts` | `rezMoney` (`keep`, `byServer`, `rezIds`, `unholdable`; `lineFloor`, `stakedServers`; the rest-of-turn keep) | `corp/rez.ts` (countedRez's toll branches, `spendsKept`: the rest-of-turn keep), `corp/lines.ts` … |
-| `corp/pools.ts` | `corpPools`, `stake` (+ `runLoss`, `reachablePoints`, `centralStake`, `rdAgendaOdds` …) | `corp/rez.ts` (runLoss, agendasUnseen, reachablePoints) |
-| `corp/lines.ts` | the counted lines: `scoreInTwo`, `lineHolds`, `heldLaterStep`, `finishTurnStep`, `isCorpMain`; | `corp/core.ts`, `corp/placement.ts` |
-| `nextTurnMoney.ts` (R-14h, moved from `corp/hold.ts` and `corp/lines.ts`, bodies unchanged) | a side's money on its next turn: the Runner's `runnerEarnings` (with `TurnFrom`, `nextTurn` …) | `corp/hold.ts` (`runnerBudget`, `runnerMoney`, the walk), `corp/lines.ts`, `corp/placement.ts`, `corp/rezMoney.ts`, `incomeLine.ts` |
-| `corp/placement.ts` | `place`, the placement rules and the fallback (spec 1.8 rule 3), `scoreInTwoPick` (Q5), `lineStep` | `corp/candidates.ts` (every install candidate), `corp/core.ts` (scoreInTwoPick, lineStep) |
-| `corp/candidates.ts` | Q7: `corpCandidates` (the ten lines of stage-c/order.md and the behind group), `sortCandidates` … | `corpAI.ts` (the Normal Corp, the planner's rollouts and the Runner reply's Corp), `search.ts` (the Hard Corp) |
-| `corp/cardRules.ts` | empty since the switch cleanup (2026-12-15: `iceAdvanceValue` went with plan.iceCounters' off path) | none |
-| `corp/rez.ts` | the rez during a run: `decideRez`, `countedRez`, `matchPointRez`, `rezStops`, `archivesWantsIce`, the run stoppers | `corpAI.ts` chooseRez |
-| `corp/core.ts` | `corpDecide`: Q0 to Q6, then Q7 from the candidates | `corpAI.ts` |
+| `corp/hold.ts` | `serverHold` (+ `runnerBudget`, `CHECK`), the Corp's walk (`Walk`, `solveTurn`, `turnReach`, `runStands`) | `corp/rez.ts`, `corp/rezMoney.ts`, `rezTiming.ts`, `iceFit.ts`, `winNow.ts`, `walk/gathering.ts`, `corpPortOwners.ts` |
+| `corp/rezMoney.ts` | `rezMoney` (`stakedServers`, `holdingRezIds`), `corpCreditsOnRunnerTurn` | `iceFit.ts`, `corpPortOwners.ts` |
+| `corp/pools.ts` | `corpPools`, `stake` (+ `runLoss`, `reachablePoints`, `centralStake`, `rdAgendaOdds`, `agendasUnseen`, `stealPrice`) | `corp/rez.ts`, `corp/rezMoney.ts`, `rezTiming.ts`, `iceFit.ts`, `corpPortOwners.ts` |
+| `nextTurnMoney.ts` | a side's money on its next turn: the Runner's `runnerEarnings` (with `TurnFrom`, `nextTurn` …) | `corp/hold.ts`, `corp/rezMoney.ts`, `evaluate.ts`, `effectValues.ts`, `handValues.ts`, `iceValues.ts`, `runs.ts`, `simpleCorp.ts`, `cards/systemGateway.ts` |
+| `corp/rez.ts` | the rez during a run and the run stoppers: `STOPPER_POLICY`, `stopReadings`, `letInValue`, `agendaStakes` | `simpleCorp.ts`, `corpPortOwners.ts` |
 
 ## Corp ports (src/ai/corpPorts.ts, Stage B review R8)
 The one seam through which the valuation layer and prompts.ts reach a Corp owner.
-
-## The rez model reads the walk (untangle U7b, brief `untangle/briefs/u7b-rez-reads-walk.md` rev 1)
-- **Owner unchanged:** `modelRezGain` / `modelRezParts` (`src/ai/rezModel.ts`).
-- **Seam reader of the walk (R7c):** none today. The old Corp's rez model read `runLine` through a `runnerPorts.rezLine` port; both were deleted with the old Corp, so a Runner term change moves Corp rezzes only through the shared playouts.
-- **countedRez's bypass rule** reads `rezReading`'s bypass in the same scope: free = 'pass', paid = …
-- **The Corp's own stop on the end board (F195, corp-cp-fix item 1, rev 1; learned round 1 part 2 …**)
-- **Debts named (R2, M6):** the Corp-side subroutine effects the line carries as labels (Ansel's …)
 
 ## Stage D item 1 debt (the hold count)
 
@@ -79,15 +66,11 @@ The one seam through which the valuation layer and prompts.ts reach a Corp owner
 
 ### Hand-set numbers that survive in corp/ (by name, with the stage that removes them)
 The ranking's numbers (about 94) are gone. Line numbers (1 to 10, the behind group's 100 + line) are positions in the order, not values. Numbers set by the rules (2 clicks for an install and an advance, 7 points) are not listed. What is left:
-- `corp/candidates.ts`: the Corp's own prompts are followed three steps when a play is valued (as …)
-- Per-card rules outside cardRules.ts (audit SC-PERCARD-SCOPE): none since untangle U8 (2026-12-02). [names `stopCost`]
-- `corp/cardRules.ts`: none left (`overAdvance`'s excess under 2 and `trapAdvanceCap`'s caps deleted in untangle U-M commit 1).
+- Per-card rules in corp/ (audit SC-PERCARD-SCOPE): none. [names `stopCost`]
 - `corp/rez.ts`, the rez during a run (moved unchanged in Stage B2; home: untangle U8, the run stoppers, since Stage D closed):
   - `serverImportance`: 10, or 7 + 1.5 x `agendaStakes`, for a root agenda;
   - `agendaStakes`: the points, + 3 at match point, + 0.25 per counter up to 4.
   - The run-stopper thresholds (`STOP_IMPORTANCE` 6, `SELF_TRASH_IMPORTANCE` 7, in `STOPPER_POLICY`'s …)
-  - decideRez's legacy scores: 2 + gain, the 2-credit reserve under importance 4, Spin Doctor 3.
-  - The three prompt steps of its own simulation.
   - `WIN = 7` is the rule, not a tuned number.
 - `corp/hold.ts`: the caps of 10 on the combinations tried (a bound on compute time, not a value).
 

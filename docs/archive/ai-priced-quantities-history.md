@@ -530,3 +530,44 @@ Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, 
 - Writing a spec: list the rows the new code reads. If it needs a quantity that is not here, add the row and the owner in the same branch.
 - Reviewing: grep the diff for a new computation of any row (new helper that sums rez costs, counts ice against a rig, or derives agenda odds). One found is "Changes needed".
 - Fixing a row: lower the count and name the commit in "Fixed in". At 1, write "single".
+
+## Removed from the live registry at the code-health step 4b (sections about the deleted old-Corp code)
+
+### Corp table row (corp/placement.ts deleted with the old Corp)
+| Where a card is installed (placement) | `place` (src/ai/corp/placement.ts), Step 4: the rule bodies (`centralIce`, `iceRedirect` (retired …)) | **0 after untangle U-M** (was 1 after Stage C: the four target blocks in prompts.ts, homed at the …) | AI-PICK-PIPELINE | Step 4 Stage A (owner), B4 (bodies in), C (fallback, generation, prompts' port) |
+
+### Step 4 owners table as it stood
+## Step 4 owners (src/ai/corp/), after Stage C
+| File | Owner | Readers in play |
+|---|---|---|
+| `corp/hold.ts` | `serverHold` (+ `runnerBudget`, `runnerMoney`, `CHECK`) | `corp/lines.ts` (scoreInTwo, lineHolds), `corp/rezMoney.ts`, `corp/placement.ts` (scoringShort …) |
+| `corp/rezMoney.ts` | `rezMoney` (`keep`, `byServer`, `rezIds`, `unholdable`; `lineFloor`, `stakedServers`; the rest-of-turn keep) | `corp/rez.ts` (countedRez's toll branches, `spendsKept`: the rest-of-turn keep), `corp/lines.ts` … |
+| `corp/pools.ts` | `corpPools`, `stake` (+ `runLoss`, `reachablePoints`, `centralStake`, `rdAgendaOdds` …) | `corp/rez.ts` (runLoss, agendasUnseen, reachablePoints) |
+| `corp/lines.ts` | the counted lines: `scoreInTwo`, `lineHolds`, `heldLaterStep`, `finishTurnStep`, `isCorpMain`; | `corp/core.ts`, `corp/placement.ts` |
+| `nextTurnMoney.ts` (R-14h, moved from `corp/hold.ts` and `corp/lines.ts`, bodies unchanged) | a side's money on its next turn: the Runner's `runnerEarnings` (with `TurnFrom`, `nextTurn` …) | `corp/hold.ts` (`runnerBudget`, `runnerMoney`, the walk), `corp/lines.ts`, `corp/placement.ts`, `corp/rezMoney.ts`, `incomeLine.ts` |
+| `corp/placement.ts` | `place`, the placement rules and the fallback (spec 1.8 rule 3), `scoreInTwoPick` (Q5), `lineStep` | `corp/candidates.ts` (every install candidate), `corp/core.ts` (scoreInTwoPick, lineStep) |
+| `corp/candidates.ts` | Q7: `corpCandidates` (the ten lines of stage-c/order.md and the behind group), `sortCandidates` … | `corpAI.ts` (the Normal Corp, the planner's rollouts and the Runner reply's Corp), `search.ts` (the Hard Corp) |
+| `corp/cardRules.ts` | empty since the switch cleanup (2026-12-15: `iceAdvanceValue` went with plan.iceCounters' off path) | none |
+| `corp/rez.ts` | the rez during a run: `decideRez`, `countedRez`, `matchPointRez`, `rezStops`, `archivesWantsIce`, the run stoppers | `corpAI.ts` chooseRez |
+| `corp/core.ts` | `corpDecide`: Q0 to Q6, then Q7 from the candidates | `corpAI.ts` |
+
+### The rez model reads the walk (rezModel.ts deleted with the old Corp)
+## The rez model reads the walk (untangle U7b, brief `untangle/briefs/u7b-rez-reads-walk.md` rev 1)
+- **Owner unchanged:** `modelRezGain` / `modelRezParts` (`src/ai/rezModel.ts`).
+- **Seam reader of the walk (R7c):** none today. The old Corp's rez model read `runLine` through a `runnerPorts.rezLine` port; both were deleted with the old Corp, so a Runner term change moves Corp rezzes only through the shared playouts.
+- **countedRez's bypass rule** reads `rezReading`'s bypass in the same scope: free = 'pass', paid = …
+- **The Corp's own stop on the end board (F195, corp-cp-fix item 1, rev 1; learned round 1 part 2 …**)
+- **Debts named (R2, M6):** the Corp-side subroutine effects the line carries as labels (Ansel's …)
+
+### Hand-set numbers line (file deleted)
+- `corp/candidates.ts`: the Corp's own prompts are followed three steps when a play is valued (as …)
+
+### Hand-set numbers line (file deleted)
+- `corp/cardRules.ts`: none left (`overAdvance`'s excess under 2 and `trapAdvanceCap`'s caps deleted in untangle U-M commit 1).
+
+### Hand-set numbers line (code deleted)
+  - decideRez's legacy scores: 2 + gain, the 2-credit reserve under importance 4, Spin Doctor 3.
+
+### Hand-set numbers line (code deleted)
+  - The three prompt steps of its own simulation.
+
