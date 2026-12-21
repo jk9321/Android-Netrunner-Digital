@@ -17,9 +17,10 @@
  *    program, hardware or resource in the rig, an event in the grip; an identity as the side's identity. Every card is
  *    also put in its owner's hand.
  * 3. Mechanics: a card's declared facts (its entry's keys and synergy.gives themes) map it to mechanics a generic owner
- *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure), memory (muWorth). For
- *    each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags 0 -> the tag use's need (at least 1),
- *    0 -> 2 agendas in HQ, 0 -> 5 MU used.
+ *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure), memory (muWorth),
+ *    income (the side's credit slide). For each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags
+ *    0 -> the tag use's need (at least 1), 0 -> 2 agendas in HQ, 0 -> 5 MU used, the card's side to 0 credits. A mechanic's
+ *    name keys its driver (the board without the card is priced once per name), so a driver that varies carries it in the name.
  * 4. Flag (a facedown agenda in the Runner's view has no own term: the pool prices it): with the card placed, the card's own bucket (where its placement lands: rig card terms, the Corp's roots or
  *    ice, a hand) AND the generic owner's bucket both respond to the driver, each net of the board's own response
  *    without the card. Both moving = the mechanic is credited twice, once by the entry's formula and once by the owner,
@@ -246,7 +247,7 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
   if (tagFacts.length) {
     const n = Math.max(1, entry.tagUse?.needs ?? 1);
     out.push({
-      name: 'tags',
+      name: `tags (${n})`,
       owner: 'runner.tags',
       facts: tagFacts,
       drive: s => {
@@ -268,6 +269,21 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
           const at = d.corp.rd.findIndex(c => cardDef(c).type_code === 'agenda');
           if (at >= 0) d.corp.hq.push(d.corp.rd.splice(at, 1)[0]);
         }
+        return d;
+      },
+    });
+  }
+  const incomeFacts = [...has(['turnIncome', 'dividends', 'scoreCredits']), ...(themes(code).includes('econ') ? ['synergy.gives.econ'] : [])];
+  if (incomeFacts.length) {
+    const side = getCardDefinition(code).side_code as SideCode;
+    out.push({
+      name: `income (${side})`,
+      owner: `${side}.credits`,
+      facts: incomeFacts,
+      // The card's own side broke: the credit slide's steep end, where a credit is worth most
+      drive: s => {
+        const d = structuredClone(s);
+        d[side].credits = 0;
         return d;
       },
     });
