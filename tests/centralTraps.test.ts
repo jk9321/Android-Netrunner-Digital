@@ -11,7 +11,7 @@ import { CardInstance, GameState, Prompt, activePrompt, cardDef, createCardInsta
 import { revealInHand } from '../src/core/engine/helpers';
 import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
-import { extraAccessWorth, serverValue } from '../src/ai/runs';
+import { extraAccessWorth, serverValue } from '../src/ai/breachWorth';
 import { accessDamage, accessHit, agendaOdds } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/synergy';
 import { cont, newGame, run, startRunnerTurn } from './helpers';

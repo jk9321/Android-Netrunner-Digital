@@ -5,7 +5,7 @@ import { createAgent } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
 import { iceWorth } from '../src/ai/iceValues';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { stealSet, unseenStealWorth } from '../src/ai/accessPrices';
 import { icePrice } from '../src/ai/iceCosts';
 import { inRunOptions } from '../src/ai/runner/inRun';

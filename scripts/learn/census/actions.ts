@@ -122,7 +122,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'accessPrices:UNSEEN_AGENDA': STATIC,
   'accessPrices:NO_STEAL_HIT': STATIC,
   'accessPrices:accessFires': STATS,
-  'runs:TOLL_OPTIONS': STATIC,
+  'breachWorth:TOLL_OPTIONS': STATIC,
   'stepCounts:chainStats': STATS,
   'stepCounts:runTermStats': STATS,
   'stepCounts:installChainAudit': STATS,

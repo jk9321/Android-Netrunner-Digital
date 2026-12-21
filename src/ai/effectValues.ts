@@ -16,7 +16,8 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, creditsLessCost, flatlineWorth, logValue, memo, pointGain, sideCards, stateEntries, clearStateEntries, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, handValue, tagsWorth } from './evaluate';
-import { runPrices, serverValue } from './runs';
+import { runPrices } from './runs';
+import { serverValue } from './breachWorth';
 import { serverDeny, unseenStealWorth } from './accessPrices';
 import { advanceReach, eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
@@ -362,7 +363,7 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
 }
 
 /**
- * The breach as the Runner prices it (runs.ts serverValue, the Runner's own owner, its table: pricing.ts modelling): the
+ * The breach as the Runner prices it (breachWorth.ts serverValue, the Runner's own owner, its table: pricing.ts modelling): the
  * gate's worth, so the Corp's guess whether the Runner runs is the Runner's own read (runRestWorth's: the breach less the
  * way in). An empty root reads as the Corp's next install there (installedBoard).
  */
@@ -421,7 +422,7 @@ export const lock = (): number => P(K.lockdown);
  * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
  * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
  * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (runs.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
+ * divides by too (breachWorth.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
 export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; unseen: number } {
@@ -479,7 +480,7 @@ export function accessHit(state: GameState, code: string, advancements: number, 
  * placer whose counters land only on ice (placesOn 'ice') places none on the accessed card. The Corp is taken to place
  * them all on the accessed card (the Runner's worst case, as the flatline guard needs). Named approximations: ice the
  * Corp could still rez in the run is not counted; the Corp's credits are read once, not per encounter's other costs; a
- * subroutine the Runner can break counts as broken. Read by runs.ts priceServer for trapHit and trapCost.
+ * subroutine the Runner can break counts as broken. Read by breachWorth.ts priceServer for trapHit and trapCost.
  */
 export function placedBeforeAccess(state: GameState, serverId: string, breaks: (ice: CardInstance) => boolean): number {
   const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;

@@ -149,7 +149,7 @@ export interface ZoneOdds {
 /**
  * The one owner of the Runner view's agenda odds by central zone (registry row "Agenda odds, Runner view"): the chance an
  * HQ card the Runner can't place is an agenda, and the same for an R&D card. Every Runner-view reader of an HQ or R&D
- * card's odds (runs.ts serverWorth, hqAgendaOdds' unseen part, bestOfRdWorth; effectValues.ts accessWorth by zone) and the
+ * card's odds (breachWorth.ts serverWorth, hqAgendaOdds' unseen part, bestOfRdWorth; effectValues.ts accessWorth by zone) and the
  * Runner's dealt view (runnerReply.ts guessRunnerView) read it; the sure cards (hqKnown, certainRdMarks) stay their
  * readers' own. Kept per board (memo), a function of the board's public facts alone (zoneAgendas).
  */
@@ -260,7 +260,7 @@ export const archivesChosenShare = (state: GameState): number => (state.corp.ser
 
 /**
  * The chance an unseen facedown Archives card is an agenda, Runner view: the pool's central odds times the share the Corp's
- * choice keeps (archivesChosenShare). Read by runs.ts serverWorth's Archives breach and zoneAgendas.
+ * choice keeps (archivesChosenShare). Read by breachWorth.ts serverWorth's Archives breach and zoneAgendas.
  */
 export const archivesAgendaShare = (state: GameState): number => centralOdds(onePool(state, 'runner')).odds * archivesChosenShare(state);
 

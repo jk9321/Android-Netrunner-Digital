@@ -5,7 +5,7 @@ import { cardRate, RATES } from '../valueModel';
 import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth } from '../runs';
+import { extraAccessWorth } from '../breachWorth';
 import { tagCost } from '../subroutineCosts';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';

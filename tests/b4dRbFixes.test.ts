@@ -16,7 +16,7 @@ import { honestPromptView } from '../src/ai/runner/prompt';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { runRank } from './helpers/pricing';
 import { inDecision } from './helpers/pricing';
 import { knownByCopy, relabelledRdCopy } from '../scripts/engine-fuzz-check';

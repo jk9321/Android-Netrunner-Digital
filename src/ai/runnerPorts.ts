@@ -12,7 +12,7 @@ import type { BreachPurse } from './accessPrices';
  *   runRest     reader 3: what the rest of the run under way is worth from the board an answer leaves,
  *               on the walk
  *   accessPurse the live access board's purse, read by the access
- *               decision (prompts.ts -> runs.ts accessAnswer; runner/walkWorth.ts accessPurse)
+ *               decision (prompts.ts -> breachWorth.ts accessAnswer; runner/walkWorth.ts accessPurse)
  */
 
 export interface RunnerPorts {

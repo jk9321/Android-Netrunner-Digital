@@ -37,7 +37,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { serverValue, serverValueWin } from '../runs';
+import { serverValue, serverValueWin } from '../breachWorth';
 import { arrangeLineWorth, breachAccesses } from '../accessPrices';
 import { corpRezzes, iceCreditNeed, unknownIcePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
@@ -201,7 +201,7 @@ function leftPurse(state: GameState, first: { hosted: number; stealth: number },
 
 /**
  * The purse of a live access board, read by the access decision
- * (runs.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
+ * (breachWorth.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
  * the engine lets pay (none while Aircheck locks it: availableCredits less the rest), the run-only credits that may still pay
  * (the bonus credits and the bad publicity fund, rules 10.6.2; the hosts' and the run payers' credits, cardCredits.ts
  * runPayers: the engine's creditSources), the part that vanishes as the run ends (the fund, an event's hosted credits),
@@ -381,7 +381,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       breach = priced.value - extra.cost;
       win = priced.win;
       // A rig card's arrange instead of the breach, then its click breach of the card put on top (accessPrices.ts arrangeLineWorth),
-      // where it beats the breach: the same comparison the arrange prompt's answer makes (runs.ts accessAnswer)
+      // where it beats the breach: the same comparison the arrange prompt's answer makes (breachWorth.ts accessAnswer)
       const arranged = arrangeLineWorth(board, id, e.clicks);
       if (arranged !== undefined && arranged > breach) {
         breach = arranged;

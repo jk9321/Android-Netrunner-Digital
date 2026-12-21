@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameAction, GameState, actingSide, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { availableCredits } from '../src/core/engine/cardEffects';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { accessSteal, accessTrash, type BreachPurse } from '../src/ai/accessPrices';
 import { accessPurse, endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { gatherRun } from '../src/ai/runner/walkView';

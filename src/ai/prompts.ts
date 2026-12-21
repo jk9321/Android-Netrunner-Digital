@@ -5,7 +5,8 @@ import { CARDS, breachAccessOf, dividendsOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE, placedCounterWorth } from './effectValues';
 import { turnsLeft } from './cardProfiles';
-import { NOTHING, RunOptions, RunnerMemory, accessAnswer, extraAccessWorth, runRestWorth } from './runs';
+import { NOTHING, RunOptions, RunnerMemory, runRestWorth } from './runs';
+import { accessAnswer, extraAccessWorth } from './breachWorth';
 import { breachedServer } from './accessPrices';
 import { weakestIce } from './iceCosts';
 import { keepBonus } from './synergy';
@@ -905,7 +906,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // R-188, R-153: the Runner's trash at an access (no alternatives) and its additional cost to steal are
-  // answered by the owners the walk prices them with (runs.ts accessAnswer), on the access board's purse, not the margin
+  // answered by the owners the walk prices them with (breachWorth.ts accessAnswer), on the access board's purse, not the margin
   if (side === 'runner') {
     const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory);
     if (access) return { ...base, choice: access };

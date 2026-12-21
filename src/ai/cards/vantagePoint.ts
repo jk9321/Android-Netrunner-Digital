@@ -5,7 +5,7 @@ import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, damageEachTurn, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth } from '../runs';
+import { extraAccessWorth } from '../breachWorth';
 import { tagCost } from '../subroutineCosts';
 import { resolvedSubDamage } from '../tagUse';
 import { cardTag, onBoard } from '../evaluate';

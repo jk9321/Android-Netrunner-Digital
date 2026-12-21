@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { createAgent } from '../src/ai';
 import type { HeuristicRunnerAI } from '../src/ai/runnerAI';

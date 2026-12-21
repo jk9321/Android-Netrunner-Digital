@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cardDef, executeAction, GameState, getLegalActions, InstallCardAction } from '../src/core';
 import { revealInHand, updateHandKnowledge } from '../src/core/engine/helpers';
 import { rdSharesKnownToRunner, runnerSeesRd, shuffleRD, updateRdKnowledge } from '../src/core/engine/rdKnowledge';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { hqAgendaOdds } from '../src/ai/serverOdds';
 import { agendaOdds } from '../src/ai/effectValues';
 import { newGame } from './helpers';

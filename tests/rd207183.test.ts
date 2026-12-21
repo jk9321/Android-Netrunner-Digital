@@ -24,7 +24,7 @@ import { runEventOptions } from '../src/ai/prompts';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun, redirectPrompt } from '../src/ai/runner/walkView';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { answer, giveCard, installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';

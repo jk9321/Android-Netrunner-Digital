@@ -410,7 +410,7 @@ export interface CardAI {
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,
-   * runs.ts abilityBreachWorth). */
+   * breachWorth.ts abilityBreachWorth). */
   abilityBreach?: { server: string; ability: number; counter: CounterType };
   /** Runner rig card that, on a successful run on `server`, may spend a hosted counter to look at and arrange the top `seen`
    * cards instead of breaching (Cataloguer, R&D, 4). With its own abilityBreach on that server still payable after (a

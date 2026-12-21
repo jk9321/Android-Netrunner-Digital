@@ -6,7 +6,8 @@ import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions, simulate } from './prompts';
 import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
-import { NOTHING, RunnerMemory, abilityBreachWorth } from './runs';
+import { NOTHING, RunnerMemory } from './runs';
+import { abilityBreachWorth } from './breachWorth';
 import { inDecision } from './handValues';
 import { agentDecision, P, plan } from './pricing';
 import { CARDS, abilityBreachOf } from './cards';
@@ -293,7 +294,7 @@ export class HeuristicRunnerAI implements Agent {
     if (!spendsClick && this.freeActions.exhausted) return -Infinity;
 
     // A rig card's breach ability (CardAI.abilityBreach): a breach with no run and no ice, priced by the breach owner
-    // (runs.ts abilityBreachWorth) on the board with its cost paid (the clicks and rig the use left, the rest the view's),
+    // (breachWorth.ts abilityBreachWorth) on the board with its cost paid (the clicks and rig the use left, the rest the view's),
     // not by the one dealt card the simulated breach met; the spends weighted by the share that does not win, as endWorth
     const breachUse = action.type === 'USE_ABILITY' ? abilityBreachUse(state, action.cardInstanceId, action.abilityIndex ?? 0) : undefined;
     if (breachUse) {

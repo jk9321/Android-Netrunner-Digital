@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { GameAction, GameState, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
 import { createAgent } from '../src/ai';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { answer, cont, giveCard, installCorpForTest, keepGoing, newGame, play, run, startRunnerTurn } from './helpers';
 
 /**
@@ -40,7 +40,7 @@ describe('Runner AI pins (known-failing until after main is pushed: the Runner r
   // Phase; the card's "instead of breaching" replaces it), so no candidate is compiled (7.4.1a: each card in the root of
   // the BREACHED server is a candidate) and the upgrade is never accessed (7.2.1). The Runner learns no hidden information
   // without a game effect or rule (10.2.2b): the facedown upgrade stays unknown (the engine agrees: runnerKnows unset).
-  // The memory holds its identity anyway, and serverValue reads it (runs.ts serverWorth, the "seen it" branch), so the HQ
+  // The memory holds its identity anyway, and serverValue reads it (breachWorth.ts serverWorth, the "seen it" branch), so the HQ
   // price moves with which upgrade it really is. Expected: the memory does not hold it, and the price is the same on two
   // boards that differ only by which hidden card is the upgrade.
   it('D1: after Burner, the HQ price does not depend on the unaccessed upgrade in the root of HQ', () => {

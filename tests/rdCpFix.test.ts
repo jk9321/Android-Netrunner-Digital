@@ -10,7 +10,7 @@ import { simulate } from '../src/ai/prompts';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { inRunOptions } from '../src/ai/runner/inRun';
-import { serverValueWin } from '../src/ai/runs';
+import { serverValueWin } from '../src/ai/breachWorth';
 import { type BreachPurse } from '../src/ai/accessPrices';
 import { stealWinWorth } from '../src/ai/valueModel';
 import { newGame } from './helpers';

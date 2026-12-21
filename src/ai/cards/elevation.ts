@@ -634,7 +634,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Touch-ups: 2
   '35067': { placesOn: 'advanceable', synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
   // BANGUN
-  // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (runs.ts serverWorth)
+  // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (breachWorth.ts serverWorth)
   '35068': {
     runTimed: true,
     damageAtOnce: 2,

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, actingSide, activePrompt, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
-import { TOLL_OPTIONS, serverValue } from '../src/ai/runs';
+import { TOLL_OPTIONS, serverValue } from '../src/ai/breachWorth';
 import { accessSteal, accessTrash, stealHit, type BreachPurse } from '../src/ai/accessPrices';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { installCorpForTest, newGame, setIdentity, startRunnerTurn } from './helpers';

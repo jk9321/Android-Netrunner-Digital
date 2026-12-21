@@ -55,6 +55,14 @@ export function trapCost(state: GameState, code: string, advancements: number, z
   const credits = hit.credits > 0 ? (purse ? creditCost(spentBoard(state, purse), Math.min(hit.credits, purse.pool)) : creditCost(state, Math.min(hit.credits, state.runner.credits))) : 0;
   return damage + tags + credits;
 }
+/**
+ * Run scoring in the model's units (Jeff's rule): stealing p points is
+ * worth what they add to the Runner's score on the point clock, plus a share
+ * of what they would have added to the Corp's (an agenda stolen is one the
+ * Corp doesn't score). The share is larger in a remote, where the Corp is
+ * about to score it. The shares: the entries denyRemote and denyCentral. `taken`: the points the steal adds to the
+ * Runner's score now (stolenPointsOf: Project Vacheron's 0), `points` the printed ones the Corp is denied.
+ */
 export function stealWorth(state: GameState, points: number, deny: number, taken = points): number {
   if (stealWins(state, taken)) return stealWinWorth(state, 'runner');
   const runnerAt = progress(state, 'runner');

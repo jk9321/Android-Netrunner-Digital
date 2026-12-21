@@ -9,7 +9,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { createAgent } from '../src/ai';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { hqAgendaOdds } from '../src/ai/serverOdds';
 import { planWith, tuning } from '../src/ai/synergy';
 import { withDiagnostics } from '../src/ai/diagnostics';
