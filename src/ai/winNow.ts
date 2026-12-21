@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions } from '../core';
+import { upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
@@ -86,7 +87,7 @@ function usableSources(state: GameState): CardInstance[] {
  * it costs; an agenda in HQ takes a click to install. The cheapest set of agendas worth the points still needed must
  * fit (rule 1.17.3a: scored at its advancement requirement).
  *
- * F201/F202 (red team 2026-12-04 #1, #2): the target is the Corp's winning score (pointsToWin, rules 1.17.2), and an agenda
+ * #2: the target is the Corp's winning score (pointsToWin, rules 1.17.2), and an agenda
  * whose score now would also lower it (the identity's scoreProgress fact: Issuaq Adaptics' counter) counts that progress
  * too. Each requirement is read on a board with the inputs the Corp's turn can raise at their most (the Runner's tags and
  * core damage, the Corp's bad publicity: Freedom of Information, Ontological Dependence, Regulatory Capture), as
@@ -194,11 +195,11 @@ function canStillKill(state: GameState, sources: CardInstance[], agendas: { card
   return damage > state.runner.grip.length;
 }
 
-/** F201/F202: a root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
+/** A root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
 const agendaKey = (state: GameState, card: CardInstance): string =>
   cardDef(card).type_code === 'agenda' ? `:r${advancementRequirement(state, card) - (card.advancementCounters ?? 0)}:e${scoreProgress(state, card)}` : '';
 
-/** F201: the progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
+/** The progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
 const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
 
 /** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
@@ -218,6 +219,12 @@ export function steps(state: GameState): GameAction[] {
         return true;
       case 'ADVANCE_CARD':
         return typeOf(state, id) === 'agenda';
+      // An upgrade with a click ability of its own (The Holo Man's counters): rezzed on the line that uses it, so a score
+      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
+      case 'REZ_CARD': {
+        const card = id ? findCardAnywhere(state, id) : undefined;
+        return !!card && upgradeClickUse(card);
+      }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
         if (typeOf(state, id) !== 'agenda') return false;
@@ -250,6 +257,8 @@ export function steps(state: GameState): GameAction[] {
         return inHq.has(id) ? 3 : 5;
       case 'PLAY_OPERATION_OR_EVENT':
         return 4;
+      case 'REZ_CARD':
+        return 5;
       default:
         return 6;
     }
@@ -420,7 +429,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   }
   const rd = state.corp.rd.map(c => c.instanceId).join();
   const scoredAt = (s: GameState) => s.corp.scoreArea.filter(c => cardDef(c).type_code === 'agenda' && !dividends.has(c.instanceId) && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId));
-  // F196: a line that leaves a newly installed agenda (installed on the score node's
+  // A line that leaves a newly installed agenda (installed on the score node's
   // board, not at the line's start) whose steal wins the game (stealWins, 10.3.1c) in a server that does not hold for the
   // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';

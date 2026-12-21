@@ -7,6 +7,7 @@ import {
   advancementRequirement,
   cardDef,
   executeAction,
+  availableCredits,
   getLegalActions,
   isLegalAction,
   rezCostOf,
@@ -18,7 +19,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt, settled } from './prompts';
+import { answerPrompt, settled, simulate } from './prompts';
 import { isTerminalPlay } from './bestClick';
 import { scoreNowPlan, winNowAction } from './winNow';
 
@@ -30,10 +31,10 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
-import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
+import { BLOCK, asRezzed, breachAccesses, bypassesAhead, clickBreaks, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
-import { placedCounterWorth } from './effectValues';
+import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
@@ -410,7 +411,7 @@ export class SimpleCorpAI implements Agent {
     return agentDecision('corp', () => {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
-      if (isLegalAction(state, action)) return this.played(state, action);
+      if (isLegalAction(state, action)) return this.played(state, triggerRez(state, action) ?? action);
       // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
@@ -562,27 +563,74 @@ function fallback(state: GameState): GameAction {
 }
 
 /**
- * An upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
- * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
- * pays their cost before they do anything.
+ * An upgrade is rezzed on the Corp's own turn by this step only when it places a counter as the turn begins (La Costa
+ * Grid, turnStartPlacesOf) or fires when the Runner approaches ice (Mitra Aman, effectValues.ts firesOnIceApproach: the
+ * Corp is asked for root cards only at the server, past every ice, 6.9.4e). One whose effect fires on a Corp action is
+ * rezzed just before that action (triggerRez), one with a click ability on the score-this-turn line that uses it (winNow.ts
+ * steps: The Holo Man); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early pays
+ * their cost before they do anything.
  */
 function waitsForRun(card: CardInstance): boolean {
-  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
+  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode) && !firesOnIceApproach(card);
+}
+
+/**
+ * triggerRez: the rez that goes just before `action` so an upgrade's own-turn trigger fires on it (rezTiming.ts
+ * ownTurnTrigger): an agenda scored from the upgrade's server, a card installed in its root, the action phase's end. Only
+ * when the rez is payable and `action` is still legal after it; the next decision plays the action on the new board.
+ */
+export function triggerRez(state: GameState, action: GameAction): GameAction | undefined {
+  const at = (id: string | undefined) => (id ? Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id)) : undefined);
+  let server: ServerState | undefined;
+  let fires: OwnTurnTrigger;
+  if (action.type === 'SCORE_AGENDA') {
+    server = at(action.cardInstanceId);
+    fires = 'score';
+  } else if (action.type === 'INSTALL_CARD' && action.targetServerId && !action.asNewRemote) {
+    const card = state.corp.hq.find(c => c.instanceId === action.cardInstanceId);
+    if (!card || isIce(card)) return undefined;
+    server = state.corp.servers[action.targetServerId];
+    fires = 'install';
+  } else if (action.type === 'END_TURN' && state.corp.clicks <= 0) {
+    fires = 'endAction';
+  } else return undefined;
+  const roots = server ? server.root : Object.values(state.corp.servers).flatMap(v => v.root);
+  for (const card of roots) {
+    if (card.isRezzed || ownTurnTrigger(card) !== fires) continue;
+    const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
+    if (!isLegalAction(state, rez)) continue;
+    if (!rezKeepsMoney(state, card, rezKeep(state))) continue;
+    const after = simulate(state, rez);
+    if (after && isLegalAction(after, action)) return rez;
+  }
+  return undefined;
+}
+
+/** The credits an own-turn root rez leaves at least: what the agenda remote's ice needs to rez (remoteMoney), at least 2. */
+const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s)));
+
+/**
+ * An own-turn root rez that keeps the rez money (turnStart, triggerRez): the card's window (rezTiming.ts rezAllowed) and
+ * the credits after the rez at least `keep` (rezKeep); a rez that costs nothing (Mitra Aman) spends no money.
+ */
+function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean {
+  const cost = safeRezCost(s, card);
+  return rezAllowed(s, card, keep) && (cost === 0 || s.corp.credits - cost >= keep);
 }
 
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
   if (ctx.freeOk) {
-    const keep = Math.max(2, remoteMoney(s, agendaRemote(s)));
+    const keep = rezKeep(s);
     const rezzes = ctx.legal.filter(a => a.type === 'REZ_CARD');
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      // Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): turn-start payers, La Costa
-      // Grid, Clearinghouse; other upgrades wait for a run (waitsForRun)
-      if (!rezAllowed(s, card, keep) || waitsForRun(card)) continue;
-      if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
+      // Root rezzes by the card's window (rezKeepsMoney): turn-start payers, La Costa Grid, Clearinghouse; other upgrades
+      // wait for a run (waitsForRun) or for their own-turn trigger (triggerRez)
+      if (waitsForRun(card)) continue;
+      if (rezKeepsMoney(s, card, keep)) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
@@ -747,8 +795,9 @@ const STEPS: Record<string, Step> = {
       const card = findInstalled(m.s, a.cardInstanceId);
       if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
-      // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
-      if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
+      // Below the floor only a rez that costs nothing (Mitra Aman) or whose use right after it pays back more than the rez
+      // (a click-only money asset)
+      if (cost === 0 || m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
     }
     return undefined;
   },
@@ -1108,16 +1157,26 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
-      const need = runIceNeed(state, card);
-      const budget = runBudget(state, serverId);
-      const stops = need === BLOCK || need > budget;
+      // A rez that pays the Runner (Saci: 3 credits when its host ice is rezzed, rule 9.2.8, before the encounter) is read
+      // with the gift counted once: the Runner's budget grows by it (stops: the toll against that budget), and the tax the
+      // rez takes is the toll net of it (need)
+      const gift = runnerGift(state, rez);
+      const raw = runIceNeed(state, card);
+      const need = raw === BLOCK ? BLOCK : raw - gift;
+      const budget = runBudget(state, serverId) + gift;
+      const stops = raw === BLOCK || raw > budget;
       const subs = safeSubs(state, card);
       const blocks = subs.some(l => safeBlocks(state, l, card));
       // Something to protect?
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
-      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires)
-      if (stakes && (stops || need > 0 || !blocks)) return rez;
+      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
+      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
+      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
+        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
+        return rez;
+      }
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1130,6 +1189,8 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       continue;
     }
     if (isUpgrade(card)) {
+      // One that fires on an ice approach is past every approach here (6.9.4e): it cannot fire on this run
+      if (firesOnIceApproach(card)) continue;
       if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run
@@ -1142,6 +1203,30 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
+}
+
+/**
+ * Unrezzed ice further in on this run (below `position`) that stops it, with the Runner on `budgetLeft` after this ice's
+ * toll, and that the Corp can rez now but not once it has paid `price` here: the rez here would spend the stop.
+ */
+function starvesInner(state: GameState, server: ServerState, position: number, price: number, budgetLeft: number): boolean {
+  const credits = state.corp.credits;
+  return server.ice.slice(0, position).some(c => {
+    if (c.isRezzed) return false;
+    const cost = safeRezCost(state, c);
+    if (cost > credits || cost <= credits - price) return false;
+    const need = runIceNeed(state, c);
+    return need === BLOCK || need > budgetLeft;
+  });
+}
+
+/**
+ * The credits the Runner can spend that `rez` gives it (a hosted Saci's 3, rule 9.2.8), read on the board after it
+ * (simulate) as spendable credits (availableCredits: a locked pool, Aircheck, gains nothing it can spend; 1.2.2).
+ */
+function runnerGift(state: GameState, rez: GameAction): number {
+  const after = simulate(state, rez);
+  return after ? Math.max(0, availableCredits(after, 'runner') - availableCredits(state, 'runner')) : 0;
 }
 
 /** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */

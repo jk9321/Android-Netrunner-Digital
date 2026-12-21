@@ -65,9 +65,9 @@ describe('Mitra Aman: rezzed on the Corp\'s turn, before the ice approach it fir
     for (const code of [PALISADE, AGENDA]) expect(firesOnIceApproach(card(code))).toBe(false);
   });
 
-  // Known gap F311 (rezTiming): the Corp does not rez Mitra Aman on its own turn, and rezzes it at the server, where
-  // every ice approach is behind it and it cannot fire (the next test)
-  it.fails('F311: the Corp\'s turn: it rezzes Mitra Aman (rez cost 0) before the Runner\'s turn', { timeout: 120_000 }, () => {
+  // F311: the Corp rezzes Mitra Aman on its own turn (simpleCorp.ts waitsForRun lets an ice-approach upgrade through; a
+  // rez that costs nothing spends no floor), and never at the server, where every ice approach is behind it (the next test)
+  it('F311: the Corp\'s turn: it rezzes Mitra Aman (rez cost 0) before the Runner\'s turn', { timeout: 120_000 }, () => {
     const { s, mitra } = board();
     const { corp, runner } = agents();
     const g = new GameRunner(s, { corp: corp as never, runner });
@@ -86,7 +86,7 @@ describe('Mitra Aman: rezzed on the Corp\'s turn, before the ice approach it fir
     expect(r.rezzes).toEqual(['Whitespace']);
   });
 
-  it.fails('F311: a run on its server with it unrezzed: not rezzed at the server (every ice approach is behind it)', { timeout: 120_000 }, () => {
+  it('F311: a run on its server with it unrezzed: not rezzed at the server (every ice approach is behind it)', { timeout: 120_000 }, () => {
     const { s, mitra } = board();
     const r = playRun(s);
     expect(r.rezzes).not.toContain('Mitra Aman');

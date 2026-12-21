@@ -44,7 +44,7 @@ export const MYOSHU = '36061';
 
 const tagged = (state: GameState) => state.runner.tags > 0;
 /**
- * A Corp card in HQ that tags the Runner when played or scored: the setup for tag punishers (F181), read from its
+ * A Corp card in HQ that tags the Runner when played or scored: the setup for tag punishers, read from its
  * card entry: an operation whose synergy gives tags, or an agenda that gives them on score
  * (`onScore`; Oracle Thinktank tags on a steal, which the Corp does not set up). Assets, upgrades and ice are installed,
  * not played from HQ. Approximation: a tagger that ends the action phase or tags at its end (Oppo Research,
@@ -59,7 +59,7 @@ export const isTagger = (card: CardInstance): boolean => {
 const ranLastTurn = (state: GameState) => state.runnerLastTurnRuns.some(r => r.successful);
 const installedCorp = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]);
 const net = (_state: GameState, card: CardInstance, worth: number) => worth - (cardDef(card).cost ?? 0) - P(K.click);
-/** A tag use's effect (CardAI tagUse, F119) with the Runner's tags, at least the 1 its play needs (the payoff once ready). */
+/** A tag use's effect (CardAI tagUse) with the Runner's tags, at least the 1 its play needs (the payoff once ready). */
 const tagUseEffect = (state: GameState, card: CardInstance) => CARDS[card.cardCode]?.tagUse?.does(state, Math.max(1, state.runner.tags)) ?? {};
 /** A tag punisher is ready when the Runner is tagged, half ready with a tagger in HQ (tagReadyInHand), else a long shot (tagReadyNone). */
 export const tagReady = (state: GameState) => (tagged(state) ? 1 : state.corp.hq.some(isTagger) ? P(K.tagReadyInHand) : P(K.tagReadyNone));
@@ -84,7 +84,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
   // Bigger Picture: play only if the Runner is tagged; each tag removed is 5 credits from the Runner to the Corp
   '35065': {
     side: 'corp',
-    // F119: the credits the Runner loses and the Corp gains, from its tag use (today's 2 * min(credits, 5 * max(1, tags)))
+    // The credits the Runner loses and the Corp gains, from its tag use (today's 2 * min(credits, 5 * max(1, tags)))
     hand: {
       payoff: (state, card) => {
         const e = tagUseEffect(state, card);
@@ -93,7 +93,7 @@ export const CARD_PLANS: Record<string, CardPlan> = {
       ready: tagReady,
     },
   },
-  // Backroom Machinations: a tag removed for 1 agenda point (its tag use, F119); the tag's worth to the Corp given up
+  // Backroom Machinations: a tag removed for 1 agenda point (its tag use); the tag's worth to the Corp given up
   '33055': {
     side: 'corp',
     hand: {

@@ -6,7 +6,7 @@ import { tally } from '../diagnostics';
 
 /**
  * The Corp's legal list as its layers read it: the engine's (legalActions.ts) less the actions that deck the Corp, the
- * no-self-deck guard's action seam (Jeff 12-14). Read by the Corp agent's decisions (simpleCorp.ts). winNow and scoreNow
+ * no-self-deck guard's action seam. Read by the Corp agent's decisions (simpleCorp.ts). winNow and scoreNow
  * read the engine's list: their lines never change R&D.
  */
 

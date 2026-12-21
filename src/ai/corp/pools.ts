@@ -20,7 +20,7 @@ import { installedRunnerCards } from '../../core/engine/damage';
  * agrees, both piles) `stake` returns each in its own field; the disagreement log is
  * scripts/stage-a/pools.ts.
  *
- * The game-ending steal (F173; rules 1.7.2a, 10.3.1c): where some stolen set on an access reaches 7 (stealWins, valueModel.ts), the access is priced
+ * The game-ending steal (rules 1.7.2a, 10.3.1c): where some stolen set on an access reaches 7 (stealWins, valueModel.ts), the access is priced
  * by its sets (setLoss: each set of cards the accesses can take, priced once through stealPrice, the game where it wins);
  * elsewhere the per-access code below. The run under way (runLoss) reads a CERTAIN win (certainWin: every
  * access set wins and is stealable) as the lost game itself, on evaluate's sentinel scale; stake and centralStake (a
@@ -63,7 +63,7 @@ export interface Stake {
 }
 
 /**
- * The server the run under way stakes: the one its breach takes cards from (F169). The Runner's
+ * The server the run under way stakes: the one its breach takes cards from. The Runner's
  * in-run owner `breachedServer` (runs.ts: Eru's and Beatriz's breachInstead, else runDestination, Maintenance Access's HQ
  * once the attacked server changes, 6.9.4d-g); null for a run that breaches nothing (breachInstead 'none': Burner,
  * Privileged Access), which stakes nothing. Every Corp read of what a run takes reads it; the ice being approached is
@@ -101,7 +101,7 @@ export function breachRoutes(state: GameState): BreachRoute[] {
  * What one successful run on `server` stakes, by the Corp's own knowledge (see the file comment). Off a run, with no
  * access count given, a server some breach route attacks (breachRoutes) stakes the larger of its own breach and
  * the route's (the route's server at 1 + its extraAccesses), by loss then points, both fields from the same choice: the
- * Runner picks the run. During a run the run's own breach server reads it (stakeServer, F169).
+ * Runner picks the run. During a run the run's own breach server reads it (stakeServer).
  */
 export function stake(state: GameState, server: string, opts: StakeOptions = {}): Stake {
   const run = state.activeRun;
@@ -148,15 +148,15 @@ function points(state: GameState, id: string, accesses: number): number {
  */
 export function runLoss(state: GameState): number {
   const run = state.activeRun;
-  // At the server the run breaches (stakeServer, F169): Maintenance Access's HQ, Eru's and Beatriz's R&D; none for no breach
+  // At the server the run breaches (stakeServer): Maintenance Access's HQ, Eru's and Beatriz's R&D; none for no breach
   const at = run && stakeServer(run);
   if (!run || !at || !state.corp.servers[at]) return 0;
-  // F173: a certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
+  // A certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
   if (certainWin(state, at, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
   return loss(state, at, 1 + run.extraAccesses);
 }
 
-/** A stolen set of `points` (F173): the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
+/** A stolen set of `points`: the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */
 export const stealPrice = (state: GameState, points: number): number => (points <= 0 ? 0 : stealWins(state, points) ? stealWinWorth(state, 'corp') : pointGain(progress(state, 'runner'), points));
 
 /** The cards an access to HQ or R&D draws from, as agenda points (0 a non-agenda), and the agendas among them, by the Corp's own knowledge (breachPool's 'real' view). */
@@ -199,7 +199,7 @@ function setLoss(state: GameState, id: string, accesses: number): number {
 }
 
 /**
- * The Runner wins for certain once it gets in (F173): the steals of the
+ * The Runner wins for certain once it gets in: the steals of the
  * breach as one set, through the Runner's owner `stealSet` (runs.ts): the fixed set (the root's agendas, or Archives' whole set
  * from the Corp's view, 7.3.2), then with a pool (HQ, R&D) its k lowest-point cards on the purse and grip the fixed set
  * left (a non-agenda adds nothing, so only the agendas among them are passed). Certain only when that set is won (some
@@ -222,7 +222,7 @@ export function certainWin(state: GameState, id: string, accesses: number): bool
 function loss(state: GameState, id: string, accesses: number): number {
   const server = state.corp.servers[id];
   if (!server) return 0;
-  // F173: where some set on this access wins, every access set priced as a set (setLoss); elsewhere today's code (Q-A)
+  // Where some set on this access wins, every access set priced as a set (setLoss); elsewhere today's code (Q-A)
   if (stealWins(state, points(state, id, accesses))) return setLoss(state, id, accesses);
   const steal = (c: CardInstance) => pointGain(progress(state, 'runner'), cardDef(c).agenda_points ?? 0);
   let loss = server.root.filter(isAgenda).reduce((n, c) => n + steal(c), 0);
@@ -251,7 +251,7 @@ export function centralStake(state: GameState, leaving: string): { hq: number; r
   const score = progress(state, 'runner');
   const hand = state.corp.hq.filter(c => c.instanceId !== leaving);
   const rd = rdAgendaOdds(state);
-  // F173: a central where one card's steal wins is priced card by card through stealPrice (the game where it wins; M2: R&D
+  // A central where one card's steal wins is priced card by card through stealPrice (the game where it wins; M2: R&D
   // per code only there); elsewhere today's
   const view: GameState = { ...state, corp: { ...state.corp, hq: hand } };
   return {

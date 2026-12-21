@@ -525,8 +525,11 @@ export interface CardAI {
    * answered by the Runner) stay in prompts.ts. */
   promptAnswer?: (ask: PromptAsk) => PromptChoice | undefined;
   /** What this card's prompt shows the Runner besides its face-up cards (B3 commit 2, runner/prompt.ts): `inPlace`, the
-   * key of the prompt's data naming a card it shows by its text whose place the Runner knows (MuslihaT's top card). */
-  promptShows?: { inPlace: string };
+   * key of the prompt's data naming a card it shows by its text whose place the Runner knows (MuslihaT's top card);
+   * `stackTop`, the card text looks at or reveals the top of the Runner's own stack, so the stack cards its prompt shows
+   * face up are the top ones, in stack order (Blueberry!™ Diesel's top 2, The Class Act's next card, Prognostic
+   * Q-Loop's revealed card). A search shows its cards but not their places: no fact. */
+  promptShows?: { inPlace?: string; stackTop?: true };
   /** Programs hosted on this card install without a click (Madani): runnerRigValue prices them with the click kept (V-B B6). */
   freeInstallHosted?: true;
   /** Its hosted Runner cards are played or installed from it later, as from the grip (Bling, Madani): addRigCard counts each at

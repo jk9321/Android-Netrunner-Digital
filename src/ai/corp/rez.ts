@@ -14,7 +14,7 @@ import { isEconAsset } from '../cardValues';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 
-// The run-stopper thresholds the gated stoppers keep (registry debt; their retirement, F197/F198, waits on F212's re-price)
+// The run-stopper thresholds the gated stoppers keep (registry debt; their retirement, waits on F212's re-price)
 const STOP_IMPORTANCE = 6;
 const SELF_TRASH_IMPORTANCE = 7;
 type StopperUse = { action: GameAction; stopper: StopperFacts };
@@ -26,8 +26,8 @@ type StopStep = { cost: StopperCost['kind'] } & ({ priced: true } | { priced: fa
  *  - `priced` (LEO's trashBioroid, Event Horizon's trashSelf): the use fires when its stopGain is above 0 (the stop
  *    against letting the run in, less its cost; the rerun gate inside: S3).
  *  - the others keep today's gate (`fires`): a hosted counter at STOP_IMPORTANCE (counterStopFires), a tag removed to
- *    end the run (B-1001, F111) only for a run that would take an agenda (SELF_TRASH_IMPORTANCE). Their counter worth is
- *    re-priced first (tracker F212), then they join the compare.
+ *    end the run (B-1001) only for a run that would take an agenda (SELF_TRASH_IMPORTANCE). Their counter worth is
+ *    re-priced first, then they join the compare.
  * Which one (Jeff's ruling, "price them, LEO wins ties"): every use that fires is priced by stopGain and the highest
  * fires; LEO wins a tie (the array's order is otherwise the legal-action order). No step for `creditsAndHq` (Anoetic
  * Void, a prompt: prompts.ts runAnswer). No card code: a new stopper is a card entry.
@@ -134,9 +134,9 @@ const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st,
 
 /**
  * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
- * at the server it breaches (stakeServer, F169). Root agendas stolen (the turn handed on by `next`); a winning root set
- * the Runner may not be able to steal priced on the clock (stealPrice, F173); else the board with the run over and the
- * turn handed on (F184) less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
+ * at the server it breaches (stakeServer). Root agendas stolen (the turn handed on by `next`); a winning root set
+ * the Runner may not be able to steal priced on the clock (stealPrice); else the board with the run over and the
+ * turn handed on less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
  */
 export function letInValue(state: GameState): number | undefined {
   const run = state.activeRun;
@@ -151,7 +151,7 @@ export function letInValue(state: GameState): number | undefined {
   const agendas = blocked ? [] : server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
   const rootPoints = agendas.reduce((n, a) => n + stolenPointsOf(a.cardCode, server.id), 0);
   if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
-    // F173 (S2): a winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
+    // A winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
     // board with the agendas gone and the score unchanged
     const gone = copyBoard(state);
     const root = gone.corp.servers[server.id].root;
@@ -168,12 +168,12 @@ export function letInValue(state: GameState): number | undefined {
       stolen.runner.score += stolenPointsOf(a.cardCode, server.id);
     }
     stolen.activeRun = null;
-    // F173: a certain winning root set ends the game (10.3.1c): evaluate's sentinel
+    // A certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     return evaluate(next(stolen), 'corp');
   }
-  // runLoss reads the breached server itself (stakeServer, F169), with the protected copies out of its pool (shielded).
-  // F184: the board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
+  // runLoss reads the breached server itself (stakeServer), with the protected copies out of its pool (shielded).
+  // The board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
   // of a stop's compare hand over the turn the same way
   return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, titles)));
 }
@@ -211,7 +211,7 @@ export function perfectRecallTarget(state: GameState): string | undefined {
   const run = state.activeRun;
   if (!run || (run.protectedTitles?.length ?? 0) > 0) return undefined;
   const agendas = state.corp.hq.filter(c => type(c) === 'agenda');
-  const breached = stakeServer(run); // HQ on a Maintenance Access run (F158), R&D on Eru's and Beatriz's (F169), none on Burner's
+  const breached = stakeServer(run); // HQ on a Maintenance Access run, R&D on Eru's and Beatriz's, none on Burner's
   if (!breached) return undefined;
   if (breached === 'hq') return [...agendas].sort((a, b) => (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0]?.instanceId;
   const target = state.corp.servers[breached]?.root.find(c => type(c) === 'agenda');

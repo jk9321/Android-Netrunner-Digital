@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { CardInstance, GameState, SideCode } from '../core';
 import { cardDef, defSubtypes, findCardAnywhere, getCardDefinition, grantedBefore, iceSubroutines, isHidden, newSignals } from '../core';
+import { shownCardDef } from '../data/cards';
 import { shouldReduceMotion } from './animations';
 
 /** Anchor slots for board-matched Slim HUD Tags on SideStrip, HandRow, and ScoreBoard. */
@@ -414,6 +415,7 @@ interface DetectedTableFx {
   reveals: Omit<RevealFxEvent, 'id'>[];
   cardMoves: Omit<CardMoveEvent, 'id'>[];
   lockdownPulse: 'lock' | 'trigger' | null;
+  identityFlips: Omit<IdentityFlipEvent, 'id'>[];
   finalPlay: FinalPlaySummary | null;
   /** The Psi Game or trace this step started or resolved (the last one, if several). */
   challenge: DistributiveOmit<ChallengeFx, 'id'> | null;
@@ -426,6 +428,15 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 export interface LockdownPulseEvent {
   id: number;
   kind: 'lock' | 'trigger';
+}
+
+export interface IdentityFlipEvent {
+  id: number;
+  side: SideCode;
+  /** True when turning to the back face, false when returning to the front face. */
+  flipped: boolean;
+  /** Short subtitle of the active face after the flip (e.g. "Mahou Shoujo"). */
+  subtitle: string;
 }
 
 export interface EmittedTableFx extends DetectedTableFx {
@@ -442,6 +453,7 @@ export interface EmittedTableFx extends DetectedTableFx {
 export const BEAT2_HAZARD_DELAY_MS = 700;
 export const BEAT2_RESOURCE_DELAY_MS = 450;
 const LOCKDOWN_PULSE_MS = 820;
+const IDENTITY_FLIP_MS = 1500;
 const FLATLINE_VIGNETTE_MS = 1350;
 const GAME_OVER_BREATH_MS = 260;
 const GAME_OVER_FALLBACK_HOLD_MS = 950;
@@ -2158,6 +2170,20 @@ export function detectTableFx(
     }
   }
 
+  const identityFlips: Omit<IdentityFlipEvent, 'id'>[] = [];
+  if (!isSetup) {
+    for (const side of ['corp', 'runner'] as const) {
+      const prevId = prev[side].identity;
+      const nextId = next[side].identity;
+      if (prevId.instanceId === nextId.instanceId && Boolean(prevId.flipped) !== Boolean(nextId.flipped)) {
+        const title = shownCardDef(nextId, next).title;
+        const colon = title.indexOf(': ');
+        const subtitle = colon >= 0 ? title.slice(colon + 2) : title;
+        identityFlips.push({ side, flipped: Boolean(nextId.flipped), subtitle });
+      }
+    }
+  }
+
   return {
     hooks,
     callouts,
@@ -2187,6 +2213,7 @@ export function detectTableFx(
     reveals,
     cardMoves,
     lockdownPulse,
+    identityFlips,
     finalPlay,
     sabotage,
     challenge,
@@ -2391,6 +2418,7 @@ const remoteCollapses = fxList<RemoteCollapseEvent>(4);
 const openedRemotes = fxKeyed<string, number>();
 const deckShuffles = fxKeyed<SideCode, DeckShuffleEvent>();
 const identityPulses = fxKeyed<SideCode, number>();
+const identityFlips = fxKeyed<SideCode, IdentityFlipEvent>();
 const derezzedCards = fxKeyed<string, number>();
 const cardReveals = fxList<RevealFxEvent>(3);
 const cardMoves = fxList<CardMoveEvent>(6);
@@ -2926,6 +2954,10 @@ export function emitTableFx(
     identityPulses.show(fired.side, nextId++, IDENTITY_PULSE_MS);
   }
 
+  for (const flip of fx.identityFlips) {
+    identityFlips.show(flip.side, { id: nextId++, ...flip }, IDENTITY_FLIP_MS);
+  }
+
   for (const d of fx.hooks.derezzed) {
     derezzedCards.show(d.cardId, nextId++, DEREZ_FX_MS);
   }
@@ -3148,6 +3180,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     openedRemotes,
     deckShuffles,
     identityPulses,
+    identityFlips,
     derezzedCards,
     cardReveals,
     cardMoves,
@@ -3207,6 +3240,7 @@ export const useRemoteCollapses = (): readonly RemoteCollapseEvent[] => useFx(re
 export const useRemoteOpened = (serverId: string | null): number => useFxKey(openedRemotes, serverId) ?? 0;
 export const useDeckShuffle = (side: SideCode | null): DeckShuffleEvent | null => useFxKey(deckShuffles, side) ?? null;
 export const useIdentityPulse = (side: SideCode): number => useFxKey(identityPulses, side) ?? 0;
+export const useIdentityFlip = (side: SideCode): IdentityFlipEvent | null => useFxKey(identityFlips, side) ?? null;
 export const useCardDerezzed = (cardId: string | null): number => useFxKey(derezzedCards, cardId) ?? 0;
 export const useCardReveals = (): readonly RevealFxEvent[] => useFx(cardReveals);
 export const useCardMoves = (): readonly CardMoveEvent[] => useFx(cardMoves);

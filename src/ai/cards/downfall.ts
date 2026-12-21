@@ -98,8 +98,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26010': { synergy: { gives: { install: 1, econ: 0.5 } } },
   // Always Have a Backup Plan: run any server, and again if it fails (the second run is not priced: a plain run)
   '26011': { synergy: { gives: { runs: 1.5 } }, run: (): RunOptions => ({}) },
-  // Blueberry!™ Diesel: draw 2, a look at the top 2
-  '26012': { takesFromRd: true, synergy: { gives: { draw: 2 } } },
+  // Blueberry!™ Diesel: draw 2, a look at the top 2 (its prompt shows the top 2 of the stack)
+  '26012': { takesFromRd: true, synergy: { gives: { draw: 2 } }, promptShows: { stackTop: true } },
   // Flip Switch: trash to jack out, to remove a tag, or to set a trace's base strength to 0 (the trace answer, prompts.ts)
   '26013': {
     synergy: { gives: { denial: 0.5 } },
@@ -135,6 +135,8 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26018': {
     takesFromRd: true,
     synergy: { gives: { draw: 2 } },
+    // its prompt shows the cards drawn and the next card of the stack (the top)
+    promptShows: { stackTop: true },
     value: { rig: 2, draws: 4 },
     runner: state => 4 * cardRate(state, 'runner', 'later') + perTurn(state, SOME_TURNS * cardRate(state, 'runner', 'later'), 'runner'),
   },

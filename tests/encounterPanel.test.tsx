@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderAs } from './seatHelpers';
 import { createCardInstance, executeAction, GameAction, RunFlag } from '../src/core';
 import { EncounterPanel } from '../src/ui/components/EncounterPanel';
+import { PromptPanel } from '../src/ui/components/PromptPanel';
 import { RunOverlay } from '../src/ui/components/RunOverlay';
 import { activeRunEventReadout } from '../src/ui/liveValues';
 import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce } from './helpers';
@@ -10,7 +11,7 @@ const PHAROS = '30063';
 const MAYFLY = '30032';
 
 describe('Encounter panel', () => {
-  it('keeps a broken subroutine’s button in place, greyed out', () => {
+  it('marks broken subroutines inline and makes remaining subroutines checkable above a unified Break all bar', () => {
     let s = newGame();
     installIceForTest(s, PHAROS, 'hq');
     installProgramForTest(s, MAYFLY);
@@ -21,14 +22,40 @@ describe('Encounter panel', () => {
     for (let i = 0; i < 4; i++) s = executeAction(s, boost);
     s = executeAction(s, { type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: mayfly, subroutineIndices: [0] });
 
-    const html = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
-    const labels = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(m => ({
-      disabled: /\sdisabled=""/.test(m[1]),
-      text: m[2].replace(/<[^>]+>/g, ''),
-    }));
-    const breaks = labels.filter(l => /^(Break \d|Broken \d)/.test(l.text));
-    expect(breaks.map(b => b.text.split(' (')[0])).toEqual(['Broken 1', 'Break 2', 'Break 3']);
-    expect(breaks.map(b => b.disabled)).toEqual([true, false, false]);
+    let viewMayfly = '';
+    const html = renderAs(s, 'runner', seat => {
+      viewMayfly = seat.state.runner.rig.programs[0].instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    // Broken sub #0 is rendered non-interactive with data-broken="true"; remaining subs #1 and #2 are checkable buttons
+    expect(html).toContain('data-testid="encounter-sub-0" data-broken="true"');
+    expect(html).toContain('data-testid="encounter-sub-1" aria-pressed="false"');
+    expect(html).toContain('data-testid="encounter-sub-2" aria-pressed="false"');
+    // No combinatorial Break 1 / Break 2 / Break 1+2 button wall
+    expect(html).not.toContain('Break 1+2');
+    // Single unified Break all commit button covers the remaining 2 subroutines
+    expect(html).toContain(`data-testid="break-all-${viewMayfly}"`);
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Break all (2credit)');
+  });
+
+  it('offers 1-click Boost + Break all when below strength and affordable, and prompts to tap subs when only a subset is affordable', () => {
+    let s = newGame();
+    installIceForTest(s, PHAROS, 'hq'); // str 5, 3 subs
+    installProgramForTest(s, MAYFLY); // str 1, +1 str (1c), 1c/sub -> 4c boost + 3c break = 7c total
+    s.runner.credits = 20;
+    s = runIntoFirstIce(s, 'hq');
+    let viewMayfly = '';
+    const fullHtml = renderAs(s, 'runner', seat => {
+      viewMayfly = seat.state.runner.rig.programs[0].instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    expect(fullHtml).toContain(`data-testid="boost-and-break-${viewMayfly}"`);
+    expect(fullHtml).toContain('Boost + Break all (');
+
+    // With 5c (enough to boost 4c + break 1 sub 1c, not all 3 = 7c), hints to tap specific subs
+    s.runner.credits = 5;
+    const partialHtml = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
+    expect(partialHtml).toContain('Tap subs to pick (need 7c for all, have 5c)');
   });
 });
 
@@ -40,7 +67,7 @@ describe('Encounter panel: counter-spending breakers', () => {
       m[2].replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'"),
     );
 
-  it('offers Hantu’s virus-counter boost in its own row, then its break buttons (no credit boost)', () => {
+  it('offers Hantu’s virus-counter boost in its focused bar, then checkable subs + Break all (no credit boost)', () => {
     let s = newGame();
     installIceForTest(s, BUMI, 'hq');
     installProgramForTest(s, HANTU);
@@ -52,8 +79,7 @@ describe('Encounter panel: counter-spending breakers', () => {
     expect(buttons(s)).toContain('Spend 1 virus: +2 strength (2 left)');
     s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: hantu.instanceId, abilityIndex: 0 });
     const after = buttons(s);
-    expect(after).toContain('Break 1 (1credit)');
-    expect(after).toContain('Break 2 (1credit)');
+    expect(after.some(t => t.includes('Break all (2credit)'))).toBe(true);
     expect(after.some(t => /^\+\d+ strength \(\d+credit\)$/.test(t))).toBe(false);
   });
 
@@ -96,26 +122,26 @@ describe('Encounter panel: the ice’s own break ability shows its real cost', (
       text: m[2].replace(/<[^>]+>/g, ''),
     }));
 
-  it('N-Pot’s break buttons show its credit cost, not a click', () => {
+  it('N-Pot’s break button shows its credit cost, not a click', () => {
     const NPOT = '35064'; // "Pay 3 [credit]: Break 1 subroutine on this ice"
     let s = newGame();
     installIceForTest(s, NPOT, 'hq');
     s.runner.credits = 20;
     s = runIntoFirstIce(s, 'hq');
-    const breaks = buttons(s).filter(b => /^Break \d/.test(b.text));
-    expect(breaks.map(b => b.text)).toEqual(['Break 1 (3credit)', 'Break 2 (3credit)', 'Break 3 (3credit)']);
+    const breaks = buttons(s).filter(b => b.text.includes('Break all'));
+    expect(breaks.map(b => b.text)).toEqual(['Break all (9credit)']);
     expect(breaks.some(b => b.html.includes('aria-label="click"'))).toBe(false);
   });
 
-  it('a bioroid’s break buttons still show a click', () => {
-    const BRAN = '30039'; // Brân 1.0, Barrier - Bioroid
+  it('a bioroid’s break button still shows a click', () => {
+    const BRAN = '30039'; // Brân 1.0, Barrier - Bioroid (2 subs, 1 click each)
     let s = newGame();
     installIceForTest(s, BRAN, 'hq');
     s = runIntoFirstIce(s, 'hq');
-    // The click icon's <title> ("click") is part of the button's text, ahead of "Break N"
-    const breaks = buttons(s).filter(b => /^(click)?Break \d/.test(b.text));
-    expect(breaks.length).toBeGreaterThan(0);
-    expect(breaks.every(b => b.html.includes('aria-label="click"') && !b.text.includes('credit'))).toBe(true);
+    const breaks = buttons(s).filter(b => b.text.includes('Break all'));
+    expect(breaks.length).toBe(1);
+    expect(breaks[0].html.includes('aria-label="click"')).toBe(true);
+    expect(breaks[0].text.includes('credit')).toBe(false);
   });
 });
 
@@ -336,5 +362,77 @@ describe('Active run-event readout & tightened RunOverlay header', () => {
     expect(html).toContain('Spree (3 left)');
   });
 });
+
+describe('PromptPanel subroutine break checklist (Boomerang / Botulus)', () => {
+  const BOOMERANG = '26075';
+  const BOTULUS = '30004';
+  const BUMI = '35041'; // 2 subroutines
+
+  it('renders Boomerang break prompt as checkable real subroutines instead of opaque "Subroutines 1 and 2" buttons', () => {
+    let s = newGame();
+    const iceId = installIceForTest(s, PHAROS, 'hq'); // 3 subroutines: Give tag, End the run, End the run
+    const boom = createCardInstance(s, BOOMERANG);
+    boom.isRezzed = true;
+    boom.chosenCardId = iceId;
+    s.runner.rig.hardware.push(boom);
+    s = runIntoFirstIce(s, 'hq');
+    s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: boom.instanceId, abilityIndex: 0 });
+
+    const all3Html = renderAs(s, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(all3Html).toContain('data-testid="prompt-subroutine-picker"');
+    expect(all3Html).toContain('data-testid="prompt-sub-0" aria-pressed="false"');
+    expect(all3Html).toContain('data-testid="prompt-sub-1" aria-pressed="false"');
+    expect(all3Html).toContain('data-testid="prompt-sub-2" aria-pressed="false"');
+    expect(all3Html).toContain('Give the Runner 1 tag.');
+    expect(all3Html).toContain('End the run.');
+    expect(all3Html).not.toContain('Subroutines 1 and 2');
+    expect(all3Html).toContain('Select 1–2 subroutines');
+
+    // When 1 sub is already broken (2 remaining), Boomerang offers 1-click "Break all 2 subroutines"
+    let s2 = newGame();
+    const ice2Id = installIceForTest(s2, PHAROS, 'hq');
+    const boom2 = createCardInstance(s2, BOOMERANG);
+    boom2.isRezzed = true;
+    boom2.chosenCardId = ice2Id;
+    s2.runner.rig.hardware.push(boom2);
+    s2 = runIntoFirstIce(s2, 'hq');
+    s2.activeRun!.encounter!.broken[0] = true;
+    s2 = executeAction(s2, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: boom2.instanceId, abilityIndex: 0 });
+
+    const twoLeftHtml = renderAs(s2, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-0" data-broken="true"');
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-1" aria-pressed="false"');
+    expect(twoLeftHtml).toContain('data-testid="prompt-sub-2" aria-pressed="false"');
+    expect(twoLeftHtml).toContain('Break all 2 subroutines');
+  });
+
+  it('renders Botulus single-sub break prompt with 1-click Break rows and no extra confirm button', () => {
+    let s = newGame();
+    const iceId = installIceForTest(s, BUMI, 'hq');
+    const ice = s.corp.servers.hq.ice[0];
+    const botulus = createCardInstance(s, BOTULUS);
+    botulus.isRezzed = true;
+    botulus.hostedOnId = iceId;
+    botulus.tokens.virus = 2;
+    ice.hostedCardIds.push(botulus.instanceId);
+    s.runner.rig.programs.push(botulus);
+    s = runIntoFirstIce(s, 'hq');
+    s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: botulus.instanceId, abilityIndex: 0 });
+
+    const html = renderAs(s, 'runner', seat => (
+      <PromptPanel state={seat.state} onAnswer={() => {}} docked />
+    ));
+    expect(html).toContain('data-testid="prompt-subroutine-picker"');
+    expect(html).toContain('data-testid="prompt-sub-0"');
+    expect(html).toContain('data-testid="prompt-sub-1"');
+    expect(html).not.toContain('data-testid="prompt-sub-commit"');
+    expect(html).toContain('>Break<');
+  });
+});
+
 
 

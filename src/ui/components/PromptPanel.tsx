@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, encounteredIce, findCardAnywhere, iceStrength, locateCorpCard, namesRepeat, trashableFirst, effectTrashableFirst } from '../../core';
+import { CardInstance, GameState, Prompt, PromptChoice, SideCode, activePrompt, availableCredits, cardDef, encounteredIce, findCardAnywhere, iceStrength, iceSubroutines, locateCorpCard, namesRepeat, trashableFirst, effectTrashableFirst } from '../../core';
 import { useSeat } from '../seat';
 import { TrashFirstPicker, TrashSplitSegment } from './TrashFirstPicker';
 import { CardView } from './CardView';
@@ -8,7 +8,7 @@ import { CardNameText } from './CardNameText';
 import { PsiChip, TraceRoute } from './ChallengeFx';
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../../core/scripts/effects';
 import { useChallengeFx } from '../tableFx';
-import { Credits, MuIcon } from './CreditIcon';
+import { Credits, MuIcon, SubroutineIcon } from './CreditIcon';
 import { FloatingPanel } from './FloatingPanel';
 import { cardPositionLabel, isInstalledCard } from '../cardLabels';
 import { runCreditPools } from '../liveValues';
@@ -21,6 +21,66 @@ import {
   selectPromptTargets,
   setBoardTargets,
 } from '../promptHighlight';
+
+interface SubroutineBreakPromptInfo {
+  subs: ReturnType<typeof iceSubroutines>;
+  broken: boolean[];
+  optionIdByKey: Map<string, string>;
+  breakableIndices: Set<number>;
+  minPick: number;
+  maxPick: number;
+  fullBreakOptionId: string | null;
+}
+
+/**
+ * Recognizes Runner prompts asking which subroutine(s) on the encountered ice to break
+ * (Boomerang, Poison Vial, Endurance, Botulus, Matryoshka, Lobisomem) so PromptPanel can
+ * render the actual subroutine checklist instead of opaque "Subroutines 1 and 2" buttons.
+ */
+function parseSubroutineBreakPrompt(state: GameState, prompt: Prompt | undefined): SubroutineBreakPromptInfo | null {
+  if (!prompt || prompt.kind !== 'effect_choice' || prompt.side !== 'runner') return null;
+  if (isTraceStep(prompt.source.step) || isPsiStep(prompt.source.step)) return null;
+  if (!/break which\b.*\bsubroutine/i.test(prompt.message)) return null;
+  const encounter = state.activeRun?.phase === 'encounter_ice' ? state.activeRun.encounter : null;
+  const ice = encounter ? encounteredIce(state) : null;
+  if (!encounter || !ice || prompt.options.length === 0) return null;
+  const subs = iceSubroutines(state, ice);
+  if (subs.length === 0) return null;
+
+  const optionIdByKey = new Map<string, string>();
+  const breakableIndices = new Set<number>();
+  let minPick = Infinity;
+  let maxPick = 0;
+
+  for (const opt of prompt.options) {
+    if (!/^\d+(,\d+)*$/.test(opt.id)) return null;
+    const nums = opt.id.split(',').map(Number);
+    const unique = new Set(nums);
+    if (unique.size !== nums.length) return null;
+    for (const idx of nums) {
+      if (idx < 0 || idx >= subs.length || encounter.broken[idx]) return null;
+      breakableIndices.add(idx);
+    }
+    const sorted = [...nums].sort((a, b) => a - b);
+    optionIdByKey.set(sorted.join(','), opt.id);
+    if (sorted.length < minPick) minPick = sorted.length;
+    if (sorted.length > maxPick) maxPick = sorted.length;
+  }
+
+  if (breakableIndices.size === 0 || maxPick === 0) return null;
+  const allBreakableKey = [...breakableIndices].sort((a, b) => a - b).join(',');
+  const fullBreakOptionId = optionIdByKey.get(allBreakableKey) ?? null;
+
+  return {
+    subs,
+    broken: encounter.broken,
+    optionIdByKey,
+    breakableIndices,
+    minPick,
+    maxPick,
+    fullBreakOptionId,
+  };
+}
 
 /** An installed Corp card that is neither rezzed nor faceup: only the Corp may look at it (rules 4.6.3). */
 function isFacedownCorpCard(state: GameState, card: CardInstance): boolean {
@@ -94,6 +154,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   const prompt = activePrompt(state);
   const seat = useSeat();
   const [selected, setSelected] = useState<string[]>([]);
+  const [selectedSubIndices, setSelectedSubIndices] = useState<number[]>([]);
   // An effect installing a card: the option (server) whose cards to trash first (rules 8.5.6)
   const [trashingFor, setTrashingFor] = useState<{ promptId: string; optionId: string } | null>(null);
   const [targetOwner] = useState(() => ({}));
@@ -104,6 +165,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   useEffect(() => setTraceSpend(0), [promptId]);
 
   const isCorp = prompt?.side === 'corp';
+  const subBreakPrompt = parseSubroutineBreakPrompt(state, prompt);
   // An effect installing a card may first trash cards already installed (rules 8.5.6): Corp effects
   // asking where to install (option: a server), Runner effects picking a card (option: the picked card)
   const installs = !!prompt && (prompt.kind === 'effect_choice' || prompt.kind === 'effect_cards') && !!prompt.source.data?.install;
@@ -139,6 +201,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
     );
   const answer = (choice: PromptChoice) => {
     setSelected([]);
+    setSelectedSubIndices([]);
     onAnswer(choice);
   };
 
@@ -155,6 +218,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
   useEffect(() => selectPromptTargets(selected), [selected]);
   useEffect(() => {
     setSelected([]);
+    setSelectedSubIndices([]);
     setTrashingFor(null);
     return () => {
       hoverPromptTarget(null);
@@ -601,9 +665,190 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
         );
       })()}
 
-      {prompt.kind === 'effect_choice' && !trashing && !psiStep && (
-        <div className={`flex gap-2 flex-wrap ${docked ? 'justify-start' : 'justify-end'}`}>
-          {prompt.options.map(option => {
+      {prompt.kind === 'effect_choice' && !trashing && !psiStep && subBreakPrompt && (() => {
+        const { subs, broken, optionIdByKey, breakableIndices, minPick, maxPick, fullBreakOptionId } = subBreakPrompt;
+        const activePicks = selectedSubIndices.filter(i => breakableIndices.has(i));
+        const matchedOptionId = activePicks.length > 0 ? optionIdByKey.get(activePicks.join(',')) ?? null : null;
+        const freeSlotsLeft =
+          minPick < maxPick && activePicks.length > 0 && activePicks.length < Math.min(maxPick, breakableIndices.size)
+            ? Math.min(maxPick, breakableIndices.size) - activePicks.length
+            : 0;
+        const togglePick = (idx: number) => {
+          if (maxPick === 1) {
+            const optId = optionIdByKey.get(String(idx));
+            if (optId) answer({ kind: 'effect_choice', optionId: optId });
+            return;
+          }
+          setSelectedSubIndices(prev => {
+            const clean = prev.filter(i => breakableIndices.has(i));
+            if (clean.includes(idx)) return clean.filter(i => i !== idx);
+            if (clean.length >= maxPick) return clean;
+            return [...clean, idx].sort((a, b) => a - b);
+          });
+        };
+        const atLimit = maxPick > 1 && activePicks.length >= maxPick;
+        const canBreakAllNow = activePicks.length === 0 && fullBreakOptionId !== null;
+        const commitOptionId = canBreakAllNow ? fullBreakOptionId : matchedOptionId;
+        const commitLabel = canBreakAllNow
+          ? `Break all ${breakableIndices.size} subroutines`
+          : matchedOptionId
+            ? `Break ${activePicks.length} selected`
+            : activePicks.length === 0
+              ? `Select ${minPick === maxPick ? maxPick : `1–${maxPick}`} subroutine${maxPick === 1 ? '' : 's'}`
+              : activePicks.length < minPick
+                ? `Pick ${minPick - activePicks.length} more subroutine${minPick - activePicks.length === 1 ? '' : 's'}`
+                : 'Cannot break that combination together';
+
+        return (
+          <div className="space-y-2" data-testid="prompt-subroutine-picker">
+            <ol data-testid="prompt-subroutine-list" className="space-y-1">
+              {subs.map((sub, i) => {
+                if (broken[i]) {
+                  return (
+                    <li
+                      key={i}
+                      data-testid={`prompt-sub-${i}`}
+                      data-broken="true"
+                      className="flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 rounded-[2px] bg-emerald-800/80 text-emerald-200 inline-flex items-center justify-center shrink-0"
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                      <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
+                      <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+                    </li>
+                  );
+                }
+                if (!breakableIndices.has(i)) {
+                  return (
+                    <li
+                      key={i}
+                      data-testid={`prompt-sub-${i}`}
+                      data-unbreakable="true"
+                      className="flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-slate-800 bg-black/30 text-slate-500"
+                    >
+                      <SubroutineIcon className="w-3 h-3 shrink-0 text-slate-600" />
+                      <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+                    </li>
+                  );
+                }
+                const isChecked = activePicks.includes(i);
+                const dimmed = atLimit && !isChecked;
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      data-testid={`prompt-sub-${i}`}
+                      aria-pressed={maxPick > 1 ? isChecked : undefined}
+                      disabled={dimmed}
+                      onClick={() => togglePick(i)}
+                      className={`w-full text-left flex items-center gap-1.5 text-xs font-mono px-2 py-1.5 rounded-[2px] border transition-colors ${
+                        isChecked
+                          ? 'border-pink-400 bg-pink-950/55 text-pink-100 ring-1 ring-pink-400/35'
+                          : dimmed
+                            ? 'border-slate-800 bg-black/30 text-slate-500 cursor-not-allowed opacity-55'
+                            : 'border-slate-700/90 bg-black/45 hover:border-pink-400/80 hover:bg-pink-950/30 text-slate-100'
+                      }`}
+                    >
+                      {maxPick > 1 && (
+                        <span
+                          aria-hidden="true"
+                          className={`w-3.5 h-3.5 rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors ${
+                            isChecked
+                              ? 'bg-pink-500 border-pink-300 text-white'
+                              : 'border-slate-600 bg-slate-900/90 text-transparent'
+                          }`}
+                        >
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                      <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+                      <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+                      {maxPick === 1 && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] border border-pink-600/80 bg-pink-950/80 text-pink-200 text-[10px] font-bold">
+                          Break
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {maxPick > 1 && (
+              <div className="space-y-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono">
+                  <span className="text-slate-400">
+                    {activePicks.length > 0
+                      ? `${activePicks.length} of ${maxPick} selected`
+                      : `Tap ${minPick === maxPick ? maxPick : `up to ${maxPick}`} above${fullBreakOptionId ? ', or:' : ''}`}
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    {freeSlotsLeft > 0 && (
+                      <span data-testid="prompt-sub-free-hint" className="text-emerald-300 font-bold">
+                        +{freeSlotsLeft} more FREE!
+                      </span>
+                    )}
+                    {activePicks.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="prompt-sub-clear"
+                        onClick={() => setSelectedSubIndices([])}
+                        className="text-slate-400 hover:text-white underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="prompt-sub-commit"
+                  disabled={!commitOptionId}
+                  onClick={() => commitOptionId && answer({ kind: 'effect_choice', optionId: commitOptionId })}
+                  className="w-full py-1.5 px-2.5 rounded-[2px] text-xs font-mono font-bold border border-b-2 border-pink-400 bg-pink-800/90 hover:bg-pink-700 text-pink-50 active:translate-y-[1px] active:border-b-[1px] transition-all disabled:opacity-45 disabled:bg-slate-900 disabled:border-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed disabled:active:translate-y-0"
+                >
+                  {commitLabel}
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {prompt.kind === 'effect_choice' && !trashing && !psiStep && !subBreakPrompt && (() => {
+        const showEncounterSubs =
+          prompt.side === 'runner' &&
+          state.activeRun?.phase === 'encounter_ice' &&
+          !!state.activeRun.encounter &&
+          /break how many\b.*\bsubroutine/i.test(prompt.message);
+        const enc = showEncounterSubs ? state.activeRun!.encounter! : null;
+        const encIce = enc ? encounteredIce(state) : null;
+        const encSubs = encIce ? iceSubroutines(state, encIce) : [];
+        return (
+          <>
+            {enc && encSubs.length > 0 && (
+              <ol data-testid="prompt-subroutine-preview" className="space-y-1 mb-2">
+                {encSubs.map((sub, i) => (
+                  <li
+                    key={i}
+                    className={`flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border ${
+                      enc.broken[i]
+                        ? 'border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through'
+                        : 'border-slate-700 bg-black/40 text-slate-200'
+                    }`}
+                  >
+                    <SubroutineIcon className={`w-3 h-3 shrink-0 ${enc.broken[i] ? 'text-emerald-500/70' : 'text-cyan-400'}`} />
+                    <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className={`flex gap-2 flex-wrap ${docked ? 'justify-start' : 'justify-end'}`}>
+              {prompt.options.map(option => {
             // Options that name a card or server on the table light it up like a pick
             const card = findCardAnywhere(state, option.id);
             const server = state.corp.servers[option.id];
@@ -676,8 +921,10 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
               </div>
             );
           })}
-        </div>
-      )}
+            </div>
+          </>
+        );
+      })()}
 
       {prompt.kind === 'effect_cards' && !trashing && (
         <>

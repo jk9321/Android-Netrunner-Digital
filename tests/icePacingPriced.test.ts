@@ -70,15 +70,21 @@ describe('game 11 (bug report #43): the Corp with money ices HQ and rezzes its i
   // dropped it, was deleted in audit Step 3). The order has no such guard: it passes once the ranking is deleted (Step 4
   // Stage C7, c3-tests-both.md section C)
   it('turn 7: some ice install on HQ is playable (#43: under the ranking every one ranked -Infinity)', { timeout: 60_000 }, () => {
-    const ranked = iceInstalls(turn7(), 'hq');
+    // The Corp first rezzes Mitra Aman on remote 2 (an ice-approach upgrade is rezzed on its own turn, 6.9.4e)
+    let s = turn7();
+    for (let r = new SimpleCorpAI({ search: false }).rankMain(s)[0]; r?.action.type === 'REZ_CARD'; r = new SimpleCorpAI({ search: false }).rankMain(s)[0])
+      s = executeAction(s, r.action);
+    const ranked = iceInstalls(s, 'hq');
     expect(ranked.length).toBeGreaterThan(0);
     expect(ranked.some(r => Number.isFinite(r.score))).toBe(true);
   });
 
   // Learned round 1 part 7 (Corp triage D): played on from the board 3x each way under the shipped tables, the Runner
   // (Unity, 12 credits) breaks Attini and steals either way (Runner 5 both); the rez only spends 6 (Corp 14 against 20):
-  // pass is the better answer, and the old Corp passed with plan.ownIceKnown on or off. SimpleCorpAI rezzes it: a stop
-  // rez the Runner breaks anyway, F311's family
+  // pass is the better answer, and the old Corp passed with plan.ownIceKnown on or off. SimpleCorpAI rezzes it (stakes:
+  // Fujii Asset Retrieval is an agenda; Attini's three subroutines fire): the Runner pays 6 or takes net damage on top of
+  // the agenda's 2 on steal, and the ice stays rezzed for later runs. Not a rez that only pays the Runner, so F311 left
+  // it: three playouts a side under old tables don't settle it
   it.fails('F311: turn 6: the Attini in front of Fujii Asset Retrieval (2 counters) is passed, with plan.ownIceKnown or without', { timeout: 60_000 }, () => {
     const pick = (on: boolean) =>
       withSwitch('ownIceKnown', on, () => {
