@@ -294,7 +294,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
         return false;
     }
   };
-  // R-211: a redirect's prompt (Baker's) is answered by the line's redirect step, by option id: the
+  // A redirect's prompt (Baker's) is answered by the line's redirect step, by option id: the
   // destination's server, or the option that names no server (the Runner stays)
   if (prompt && 'source' in prompt && CARDS[prompt.source.cardCode]?.runFacts?.redirect) {
     const s = at.line.find(x => x.kind === 'redirect');
@@ -313,7 +313,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
 }
 
 /**
- * R-261a: a break ability's "break how many" (Matryoshka's X) whose answer asks next which subroutines (its targets step,
+ * A break ability's "break how many" (Matryoshka's X) whose answer asks next which subroutines (its targets step,
  * rules 1.15.1): no answer breaks yet, so none fits the break step; the answer is the count of the step's subroutines
  * still unbroken, whose next question the step's own set then fits (the step, not the card: Lobisomem's will ask the same).
  */
@@ -376,7 +376,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     if (click) return { action: click, uses: s.clicks > 0 ? { clicks: k } : { self: k } };
   }
   if ((s.lowers ?? 0) > 0) {
-    // R-232: the plan's lowering first, one counter a use, from the lowering cards in rig
+    // The plan's lowering first, one counter a use, from the lowering cards in rig
     // order (the walk's spend order, traversal.ts spendLower); Leech: "Hosted virus counter: the ice you are encountering
     // gets -1 strength for the remainder of this encounter", a paid ability of the encounter's window (6.9.3b)
     const ids = lowerView(rigOf(state), c => counters(c, 'virus'))?.cards ?? [];
@@ -384,7 +384,7 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
     return use ? { action: use, uses: { lowers: 1 } } : undefined;
   }
-  // R-261a: Poison Vial's part once the other parts are done (the walk, asked again, names no plan then): its ability,
+  // Poison Vial's part once the other parts are done (the walk, asked again, names no plan then): its ability,
   // the first Vial in rig order holding a counter (the walk's spend order); its question is answered by the step's set
   const vial = s.vial ?? 0;
   if (!s.plan && vial > 0) {

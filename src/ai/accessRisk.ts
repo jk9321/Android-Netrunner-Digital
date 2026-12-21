@@ -7,7 +7,7 @@ import { P } from './pricing';
 import { K } from './params';
 
 /**
- * Owner: the Corp's steal and access risk by server (registry row "steal and access risk by server", F265). Two parts,
+ * Owner: the Corp's steal and access risk by server (registry row "steal and access risk by server"). Two parts,
  * each server keeping its own rule:
  *  - `runRate` and `breachChance`: how often the Runner runs a server on one of its turns, and gets in;
  *  - `breachPool`: what one breach of it takes (rules 7.3.2-7.3.5, 7.4): the agendas every breach takes (`fixed`: the

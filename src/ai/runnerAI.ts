@@ -41,7 +41,7 @@ export const paidBoard = (state: GameState, after: GameState): GameState => {
   const left = new Set(after.runner.stack.map(c => c.instanceId));
   const was = new Set(state.runner.stack.map(c => c.instanceId));
   const stack = [...state.runner.stack.filter(c => left.has(c.instanceId)), ...after.runner.stack.filter(c => !was.has(c.instanceId))];
-  // R-190: the clicks the play left plus the run's own one (the walk takes one click off a board with no run, so
+  // The clicks the play left plus the run's own one (the walk takes one click off a board with no run, so
   // it plans on exactly the clicks the cost left: Maintenance Access's extra click, a run ability's clicks, Hannah's gain)
   return { ...state, runner: { ...after.runner, clicks: after.runner.clicks + 1, stack } };
 };
@@ -258,10 +258,10 @@ export class HeuristicRunnerAI implements Agent {
    * row = W1 + p.clicks + evaluate(B1) - evaluate(B0). The walk's worth W1 keeps the breach and the run's costs on its
    * line; its click part (a cost inside W1) is given back once, and the board charges the clicks and the card instead:
    * B0 the board before (`before`), B1 the board the walk was asked on (`board`: never the post-play state, which carries
-   * the run under way) with the line's n clicks spent, clamped at 0 (tracker R-190). A refused row stays minus infinity;
+   * the run under way) with the line's n clicks spent, clamped at 0. A refused row stays minus infinity;
    * a row with no parts stays W1. The walk-scale exceptions (Maintenance Access, Beatriz, Eru, Hannah: an extra click or
    * tag in their run facts, on success only) are R-189's.
-   * R-193: a line on which the run card's run succeeds carries its success
+   * a line on which the run card's run succeeds carries its success
    * credits on B1 (the pool, less the card they leave: Red Team's), and W1's price of them (RunRow.payoff) is given back, so
    * the board's owners price the gain once, as they price the card's cost.
    */
@@ -282,7 +282,7 @@ export class HeuristicRunnerAI implements Agent {
       case 'END_TURN':
         return 0;
       // REMOVE_TAG's flat is an L-48 debt (plan.runnerDebts.tag), covering for the clear's price on the tag
-      // clock (tracker F134, F166): its deletion arm lost people's clears. Off, the clear is the board's difference
+      // clock: its deletion arm lost people's clears. Off, the clear is the board's difference
       case 'REMOVE_TAG':
         if (plan().runnerDebts.tag) return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
         break;
@@ -309,10 +309,10 @@ export class HeuristicRunnerAI implements Agent {
     // pool after the play), so neither the line nor the access's purse spends the credits the play took. The rest is the
     // pre-play board the planning ask reads (its click is the run's own). The credits and the card are the
     // board's (onBoard's B1 is this board)
-    // R-189: every card-begun run (a free ability too: Beatriz, Eru's tag, Hannah) is asked on the paid board, so
+    // Every card-begun run (a free ability too: Beatriz, Eru's tag, Hannah) is asked on the paid board, so
     // the card's whole cost is the board's, charged once by onBoard's B1; the basic run's board is the view
     const paidView = action.type === 'INITIATE_RUN' ? view : paidBoard(view, after);
-    // R-239: the free-action cut below on the card-begun run returns too (Hannah's run, no net click), at
+    // The free-action cut below on the card-begun run returns too (Hannah's run, no net click), at
     // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows); R-281: on the
     // row before its surcharge (RunRow.surcharge), as that cut
     const freeRunCut = (row: RunRow, board: GameState): number => {

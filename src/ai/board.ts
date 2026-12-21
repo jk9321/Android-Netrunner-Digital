@@ -3,7 +3,7 @@ import { CardInstance, GameState, ServerState, cardDef } from '../core';
 // Board-only helpers the valuation layer and corp/ both read: a leaf that imports core only
 
 /**
- * The scoring remote, the one owner (F139): the remote with
+ * The scoring remote, the one owner: the remote with
  * the most ice; on a tie the one holding an agenda or an advanced card, then the lowest remote number. None while no
  * remote has ice. Not a remote whose root holds an asset (a trap is an asset), where no agenda can be installed without
  * trashing the asset (rule 3.3.1: one agenda or asset per remote root); it can be the scoring remote again once the asset
