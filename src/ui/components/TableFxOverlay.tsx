@@ -41,7 +41,9 @@ import {
   useCreditStreams,
   useDamageHits,
   useHostTethers,
+  useIdentityFlip,
   useIdentityPulse,
+  type IdentityFlipEvent,
   useRunConduitState,
   useSideMulliganFx,
   useStatCallout,
@@ -84,19 +86,37 @@ const CORP_TONE: Record<StatCalloutTone, { frame: string; dot: string }> = {
   score: { frame: 'border-amber-400/60 text-amber-200', dot: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]' },
 };
 
-/** Brief perimeter ring on an identity card when its ability triggers (routes into the effect's own FX). */
+/** Brief perimeter ring on an identity card when its ability triggers or when a double-faced ID flips. */
 export const IdentityPulseRing: React.FC<{ side: SideCode }> = ({ side }) => {
   const seq = useIdentityPulse(side);
-  if (seq <= 0 || shouldReduceMotion()) return null;
+  const flip = useIdentityFlip(side);
+  if (shouldReduceMotion() || (seq <= 0 && !flip)) return null;
+  const flipTone = flip?.flipped
+    ? 'fx-id-flip-inboard-violet'
+    : side === 'corp'
+      ? 'fx-id-flip-inboard-corp'
+      : 'fx-id-flip-inboard-runner';
   return (
-    <div
-      key={`id-pulse-${side}-${seq}`}
-      data-testid={`identity-pulse-${side}`}
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 rounded-[3px] z-20 ${
-        side === 'corp' ? 'fx-id-pulse-corp' : 'fx-id-pulse-runner'
-      }`}
-    />
+    <>
+      {seq > 0 && (
+        <div
+          key={`id-pulse-${side}-${seq}`}
+          data-testid={`identity-pulse-${side}`}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-[3px] z-20 ${
+            side === 'corp' ? 'fx-id-pulse-corp' : 'fx-id-pulse-runner'
+          }`}
+        />
+      )}
+      {flip && (
+        <div
+          key={`id-flip-inboard-${side}-${flip.id}`}
+          data-testid={`identity-flip-inboard-${side}`}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-[3px] z-20 ${flipTone}`}
+        />
+      )}
+    </>
   );
 };
 
@@ -789,6 +809,8 @@ export const TabletopFxStage: React.FC<{
   const reveals = useCardReveals();
   const cardMoves = useCardMoves();
   const hostTethers = useHostTethers();
+  const corpFlip = useIdentityFlip('corp');
+  const runnerFlip = useIdentityFlip('runner');
 
   const conduitMaskId = useId();
   const cachedServersRef = useRef<Map<string, RelativeRect>>(new Map());
@@ -809,6 +831,7 @@ export const TabletopFxStage: React.FC<{
   const [measuredReveals, setMeasuredReveals] = useState<MeasuredReveal[]>(EMPTY);
   const [measuredMoves, setMeasuredMoves] = useState<MeasuredMove[]>(EMPTY);
   const [measuredHostTethers, setMeasuredHostTethers] = useState<MeasuredHostTether[]>(EMPTY);
+  const [measuredFlips, setMeasuredFlips] = useState<{ flip: IdentityFlipEvent; rect: RelativeRect; boxW: number }[]>(EMPTY);
   const cachedThisTaskRef = useRef(false);
 
   // Re-measure persistent conduit when container resizes or Corp server strip scrolls during a run
@@ -1426,6 +1449,31 @@ export const TabletopFxStage: React.FC<{
     }
   });
 
+  useIsoLayoutEffect(() => {
+    const active = [corpFlip, runnerFlip].filter((f): f is IdentityFlipEvent => f !== null);
+    if (active.length === 0 || shouldReduceMotion()) {
+      setMeasuredFlips(EMPTY);
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const out: { flip: IdentityFlipEvent; rect: RelativeRect; boxW: number }[] = [];
+    for (const flip of active) {
+      const el = container.querySelector<HTMLElement>(`[data-testid="${flip.side}-identity"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      out.push({
+        flip,
+        rect: { left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height },
+        boxW: box.width,
+      });
+    }
+    setMeasuredFlips(out.length > 0 ? out : EMPTY);
+  }, [corpFlip, runnerFlip, containerRef]);
+
   const measuredMulligan =
     measuredCorpMulligan.length === 0
       ? measuredRunnerMulligan
@@ -1444,7 +1492,8 @@ export const TabletopFxStage: React.FC<{
     measuredMulligan.length === 0 &&
     measuredReveals.length === 0 &&
     measuredMoves.length === 0 &&
-    measuredHostTethers.length === 0
+    measuredHostTethers.length === 0 &&
+    measuredFlips.length === 0
   ) {
     return null;
   }
@@ -2166,6 +2215,45 @@ export const TabletopFxStage: React.FC<{
               );
             })}
           </div>
+        );
+      })}
+
+      {/* 11. Double-Faced Identity Flip: in-place double expanding halo + mid-flip glint + floating subtitle tag */}
+      {measuredFlips.map(({ flip, rect, boxW }) => {
+        const ringTone = flip.flipped
+          ? 'fx-id-flip-tone-violet'
+          : flip.side === 'corp'
+            ? 'fx-id-flip-tone-corp'
+            : 'fx-id-flip-tone-runner';
+        const tagTone = flip.flipped
+          ? 'bg-[#120b24]/95 border-violet-400/90 text-violet-200 shadow-[0_0_16px_rgba(192,132,252,0.45)]'
+          : flip.side === 'corp'
+            ? 'bg-[#071620]/95 border-cyan-400/90 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
+            : 'bg-[#1c0813]/95 border-pink-400/90 text-pink-200 shadow-[0_0_16px_rgba(244,114,182,0.45)]';
+        const showBelow = rect.top < 32;
+        const tagTop = showBelow ? rect.top + rect.height + 6 : rect.top - 26;
+        const tagLeft = Math.max(6, Math.min(rect.left, boxW - 210));
+        return (
+          <React.Fragment key={`id-flip-${flip.side}-${flip.id}`}>
+            <div
+              data-testid={`identity-flip-halo-${flip.side}`}
+              aria-hidden="true"
+              style={{ left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` }}
+              className="pointer-events-none absolute z-30"
+            >
+              <span className={`pointer-events-none absolute inset-0 rounded-[4px] bg-white/75 fx-id-flip-flash`} />
+              <span className={`pointer-events-none absolute inset-0 rounded-[4px] fx-id-flip-ring-1 ${ringTone}`} />
+              <span className={`pointer-events-none absolute inset-0 rounded-[4px] fx-id-flip-ring-2 ${ringTone}`} />
+            </div>
+            <div
+              data-testid={`identity-flip-tag-${flip.side}`}
+              aria-hidden="true"
+              style={{ left: `${tagLeft}px`, top: `${tagTop}px` }}
+              className={`fx-id-flip-tag pointer-events-none absolute z-40 whitespace-nowrap px-2 py-0.5 rounded-[2px] border font-mono text-[11px] font-bold tracking-wide ${tagTone}`}
+            >
+              ⇄ {flip.subtitle}
+            </div>
+          </React.Fragment>
         );
       })}
     </div>

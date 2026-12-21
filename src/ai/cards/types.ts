@@ -383,6 +383,14 @@ export interface CardAI {
   /** Corp card whose damage can't all land on the Corp's own turn (effectValues.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState) => number);
+  /** That own-turn damage is core damage (Djupstad Grid, Hypoxia): each lowers the Runner's maximum hand size for the
+   * rest of the game (rule 10.4.2c), so a certain hit can lose the game at the discard step (1.7.2b) whatever the grip
+   * (effectValues.ts certainUsesOf, coreLosesGame). */
+  corpTurnCore?: true;
+  /** Its on-score damage fires only on an agenda scored from the root of its own server (Djupstad Grid: "Whenever you
+   * score an agenda from the root of this server"): a certain read of it asks whether that server can score
+   * (effectValues.ts agendaScorable with a server), not any server. */
+  onScoreOwnServer?: true;
   /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
    * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
   successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };

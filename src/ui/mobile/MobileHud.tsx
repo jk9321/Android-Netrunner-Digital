@@ -1,10 +1,13 @@
 import React from 'react';
 import { Ban, FastForward, Hand, Menu, Play, Wifi, WifiOff } from 'lucide-react';
-import { CardInstance, GameState, SideCode, cardDef, knownInHandMarked } from '../../core';
+import { CardInstance, GameState, SideCode, knownInHandMarked } from '../../core';
+import { shownCardDef } from '../../data/cards';
+import { shouldReduceMotion } from '../animations';
 import { knownSeenLabel } from '../knownSeen';
 import { AgendaDiamondIcon, BadPublicityIcon, ClickIcon, CoreDamageIcon, CreditIcon, MuIcon, TagIcon } from '../components/CreditIcon';
 import { StatTumbler } from '../components/StatTumbler';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
+import { useIdentityFlip } from '../tableFx';
 import type { OnlineInfo } from '../useOnlineController';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { runCreditPools } from '../liveValues';
@@ -185,6 +188,13 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
   const archivesCount = corp.archives.faceUp.length + corp.archives.faceDown.length;
   const removedCount = removedCardsForSide(state, side).length;
   const isTurn = !state.winner && state.activePlayer === side;
+  const idTitle = shownCardDef(player.identity, state).title;
+  const flip = useIdentityFlip(side);
+  const flipTone = flip?.flipped
+    ? 'fx-id-flip-inboard-violet'
+    : isCorp
+      ? 'fx-id-flip-inboard-corp'
+      : 'fx-id-flip-inboard-runner';
 
   const borderClass =
     edge === 'top'
@@ -202,11 +212,19 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
       <button
         type="button"
         onClick={() => onInspect(player.identity)}
-        className={`flex items-center gap-1 min-w-0 text-left rounded-[2px] px-1 -mx-1 ${
+        className={`relative flex items-center gap-1 min-w-0 text-left rounded-[2px] px-1 -mx-1 ${
           idActionable ? 'ring-1 ring-amber-400/90 bg-amber-950/40' : ''
         }`}
-        title={`Inspect ${cardDef(player.identity).title}`}
+        title={`Inspect ${idTitle}`}
       >
+        {flip && !shouldReduceMotion() && (
+          <span
+            key={`mobile-id-flip-${side}-${flip.id}`}
+            data-testid={`mobile-identity-flip-${side}`}
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 rounded-[2px] z-10 ${flipTone}`}
+          />
+        )}
         <span
           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
             isTurn ? (isCorp ? 'bg-cyan-400 animate-pulse' : 'bg-pink-400 animate-pulse') : 'bg-slate-700'
@@ -217,7 +235,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           {isCorp ? 'CORP' : 'RUN'}
         </span>
         <span className="text-slate-200 font-semibold truncate max-w-[6.75rem]">
-          {cardDef(player.identity).title}
+          {idTitle}
         </span>
         {idActionable && <Play className="w-2.5 h-2.5 text-amber-400 fill-amber-400/30 shrink-0" />}
       </button>

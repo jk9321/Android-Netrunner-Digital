@@ -30,7 +30,7 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
+import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, clickBreaks, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
@@ -410,7 +410,7 @@ export class SimpleCorpAI implements Agent {
     return agentDecision('corp', () => {
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
-      if (isLegalAction(state, action)) return this.played(state, action);
+      if (isLegalAction(state, action)) return this.played(state, triggerRez(state, action) ?? action);
       // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
@@ -560,29 +560,74 @@ function fallback(state: GameState): GameAction {
 }
 
 /**
- * An upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
+ * An upgrade is rezzed on the Corp's own turn by this step only when it places a counter as the turn begins (La Costa
  * Grid, turnStartPlacesOf) or fires when the Runner approaches ice (Mitra Aman, effectValues.ts firesOnIceApproach: the
- * Corp is asked for root cards only at the server, past every ice, 6.9.4e); the rest wait for a run (runRez), as rezzing
- * Tranquility Home Grid, Mercia or Malapert early pays their cost before they do anything.
+ * Corp is asked for root cards only at the server, past every ice, 6.9.4e). One whose effect fires on a Corp action is
+ * rezzed just before that action (triggerRez), one with a click ability on the score-this-turn line that uses it (winNow.ts
+ * steps: The Holo Man); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early pays
+ * their cost before they do anything.
  */
 function waitsForRun(card: CardInstance): boolean {
   return isUpgrade(card) && !turnStartPlacesOf(card.cardCode) && !firesOnIceApproach(card);
+}
+
+/**
+ * triggerRez: the rez that goes just before `action` so an upgrade's own-turn trigger fires on it (rezTiming.ts
+ * ownTurnTrigger): an agenda scored from the upgrade's server, a card installed in its root, the action phase's end. Only
+ * when the rez is payable and `action` is still legal after it; the next decision plays the action on the new board.
+ */
+export function triggerRez(state: GameState, action: GameAction): GameAction | undefined {
+  const at = (id: string | undefined) => (id ? Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id)) : undefined);
+  let server: ServerState | undefined;
+  let fires: OwnTurnTrigger;
+  if (action.type === 'SCORE_AGENDA') {
+    server = at(action.cardInstanceId);
+    fires = 'score';
+  } else if (action.type === 'INSTALL_CARD' && action.targetServerId && !action.asNewRemote) {
+    const card = state.corp.hq.find(c => c.instanceId === action.cardInstanceId);
+    if (!card || isIce(card)) return undefined;
+    server = state.corp.servers[action.targetServerId];
+    fires = 'install';
+  } else if (action.type === 'END_TURN' && state.corp.clicks <= 0) {
+    fires = 'endAction';
+  } else return undefined;
+  const roots = server ? server.root : Object.values(state.corp.servers).flatMap(v => v.root);
+  for (const card of roots) {
+    if (card.isRezzed || ownTurnTrigger(card) !== fires) continue;
+    const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
+    if (!isLegalAction(state, rez)) continue;
+    if (!rezKeepsMoney(state, card, rezKeep(state))) continue;
+    const after = simulate(state, rez);
+    if (after && isLegalAction(after, action)) return rez;
+  }
+  return undefined;
+}
+
+/** The credits an own-turn root rez leaves at least: what the agenda remote's ice needs to rez (remoteMoney), at least 2. */
+const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s)));
+
+/**
+ * An own-turn root rez that keeps the rez money (turnStart, triggerRez): the card's window (rezTiming.ts rezAllowed) and
+ * the credits after the rez at least `keep` (rezKeep); a rez that costs nothing (Mitra Aman) spends no money.
+ */
+function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean {
+  const cost = safeRezCost(s, card);
+  return rezAllowed(s, card, keep) && (cost === 0 || s.corp.credits - cost >= keep);
 }
 
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
   if (ctx.freeOk) {
-    const keep = Math.max(2, remoteMoney(s, agendaRemote(s)));
+    const keep = rezKeep(s);
     const rezzes = ctx.legal.filter(a => a.type === 'REZ_CARD');
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
-      // Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): turn-start payers, La Costa
-      // Grid, Clearinghouse; other upgrades wait for a run (waitsForRun)
-      if (!rezAllowed(s, card, keep) || waitsForRun(card)) continue;
-      const cost = safeRezCost(s, card);
-      if (cost === 0 || s.corp.credits - cost >= keep) return a;
+      // Root rezzes by the card's window (rezKeepsMoney): turn-start payers, La Costa Grid, Clearinghouse; other upgrades
+      // wait for a run (waitsForRun) or for their own-turn trigger (triggerRez)
+      if (waitsForRun(card)) continue;
+      if (rezKeepsMoney(s, card, keep)) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
