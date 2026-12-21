@@ -19,7 +19,8 @@ import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
 import { answerPrompt, settled } from './prompts';
 import { scoreNowPlan, winNowAction } from './winNow';
-import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
+
+import { PlanMemory, chargeMeter, corpDecisionView, countHonest, meterMark, meterSince, planTurn, promptCardsInPlace, type MeterWork } from './turnPlanner';
 import { type ReplyCall, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
@@ -413,14 +414,20 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
  * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
  * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
  */
-const settledPlays = new WeakMap<GameState, Map<string, GameState | null>>();
+const settledPlays = new WeakMap<GameState, Map<string, { after: GameState | null; work: MeterWork }>>();
 function settledOnce(state: GameState, a: GameAction): GameState | null {
   const keys = frameKeys();
   const key = `${JSON.stringify(a)}|${keys.pricing}|${keys.context}`;
   const plays = stateEntries(settledPlays, state);
-  if (plays.has(key)) return plays.get(key)!;
+  const had = plays.get(key);
+  // A repeat ask charges the work meter what the first one cost (turnPlanner.ts chargeMeter), so the work caps read the same
+  if (had) {
+    chargeMeter(had.work);
+    return had.after;
+  }
+  const from = meterMark();
   const after = settled(state, a, 'simpleCorp');
-  plays.set(key, after);
+  plays.set(key, { after, work: meterSince(from) });
   return after;
 }
 

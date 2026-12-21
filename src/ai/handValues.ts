@@ -256,21 +256,42 @@ const deckAverage = new WeakMap<GameState, Map<string, number>>();
 export const drawAudit = { on: false, checked: 0, mismatches: 0, errors: [] as number[], copies: 0, copyMismatches: 0 };
 
 /**
+ * The work meter as deckSum charges it: turnPlanner.ts, the meter's owner, fills it at load (meterMark, meterSince,
+ * chargeMeter), as handValues reads no walk counter itself; until then it counts nothing, as no meter is open.
+ */
+export const deckMeter: { mark: () => object; since: (from: object) => object; charge: (work: object) => void } = { mark: () => ({}), since: () => ({}), charge: () => {} };
+
+/**
+ * A deck card's copy key: every field of the instance but its id. A card that has been in play keeps what it carried
+ * there (installedTurn, counters: evaluate.ts breakerTypesNow reads them), so it is not a copy of one that never was.
+ */
+const copyKey = (c: CardInstance): string => JSON.stringify({ ...c, instanceId: '' });
+
+/**
  * The per-board average's sum: each deck card's drawnWorth, in deck order, a copy of a card already priced on this board
- * served that copy's worth (a card in a deck is priced by what it is: its code, the board and the money), so a deck of
- * three copies a card prices each card once. Summed in the same order as one by one, so the total is the same number.
+ * served that copy's worth (a card in a deck is priced by what it is: its code and the state it carries, the board and the
+ * money; copyKey), so a deck of three copies a card prices each card once. Summed in the same order as one by one, so the
+ * total is the same number.
  */
 function deckSum(state: GameState, deck: CardInstance[], money: number): number {
-  const byCode = new Map<string, number>();
+  const byCopy = new Map<string, { worth: number; work: object }>();
   let sum = 0;
   for (const c of deck) {
-    let worth = byCode.get(c.cardCode);
-    if (worth === undefined) byCode.set(c.cardCode, (worth = drawnWorth(state, c, money)));
-    else if (drawAudit.on) {
-      drawAudit.copies++;
-      if (drawnWorth(state, c, money) !== worth) drawAudit.copyMismatches++;
+    const key = copyKey(c);
+    let priced = byCopy.get(key);
+    if (priced === undefined) {
+      const from = deckMeter.mark();
+      const worth = drawnWorth(state, c, money);
+      byCopy.set(key, (priced = { worth, work: deckMeter.since(from) }));
+    } else {
+      // A copy charges the work meter what the first copy cost (the walk questions its pricing asked), so the work caps read the same
+      deckMeter.charge(priced.work);
+      if (drawAudit.on) {
+        drawAudit.copies++;
+        if (drawnWorth(state, c, money) !== priced.worth) drawAudit.copyMismatches++;
+      }
     }
-    sum += worth;
+    sum += priced.worth;
   }
   return sum;
 }

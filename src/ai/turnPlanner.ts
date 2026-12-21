@@ -2,7 +2,7 @@ import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywher
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
 import { evalCalls, evaluate } from './evaluate';
-import { walkWork } from './walk/traversal';
+import { chargeWork, walkWork, workMark, workSince, type WalkWork } from './walk/traversal';
 import { RunnerMemory, runClick } from './runs';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
@@ -14,7 +14,7 @@ import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, cor
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, seenArrivals } from './prompts';
-import { withKnownCards } from './handValues';
+import { deckMeter, withKnownCards } from './handValues';
 
 /**
  * The whole-turn planner for Normal (Jeff's rule; plan.turnPlanner).
@@ -66,6 +66,24 @@ export const WORK_UNIT = { evaluate: 10, question: 1, worth: 1 / 3 };
 const THIRDS = 3;
 const IN_THIRDS = { evaluate: THIRDS * WORK_UNIT.evaluate, question: THIRDS * WORK_UNIT.question, worth: THIRDS * WORK_UNIT.worth };
 const workNow = (): number => IN_THIRDS.evaluate * evalCalls.n + IN_THIRDS.question * walkWork.q + IN_THIRDS.worth * walkWork.w;
+/** The work meter's counters (decisionWork) at a point (meterMark), or the work counted between two points (meterSince). */
+export interface MeterWork { evals: number; walk: WalkWork }
+export const meterMark = (): MeterWork => ({ evals: evalCalls.n, walk: workMark() });
+export const meterSince = (from: MeterWork): MeterWork => ({ evals: evalCalls.n - from.evals, walk: workSince(from.walk) });
+/**
+ * A cache's hit (simpleCorp.ts settledOnce, handValues.ts deckSum): the work its stored answer cost, counted again, as the
+ * walk's memos do (chargeWork), so a work cap reads the same work whether the answer was worked out or served.
+ */
+export function chargeMeter(work: MeterWork): void {
+  evalCalls.n += work.evals;
+  chargeWork(work.walk);
+}
+
+// handValues.ts deckSum charges the meter through its port (it imports no walk counter)
+deckMeter.mark = meterMark;
+deckMeter.since = from => meterSince(from as MeterWork);
+deckMeter.charge = work => chargeMeter(work as MeterWork);
+
 /**
  * The work meter of one look-ahead decision (the Corp's, and the Runner's since R-270): the work counted since it was opened, read as a difference of the
  * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).
