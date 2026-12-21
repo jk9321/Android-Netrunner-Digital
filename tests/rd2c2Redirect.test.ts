@@ -6,16 +6,16 @@
 // attacked server changes before the approach (rules 6.9.4d-g), so the new server's approach tolls apply, not Archives'.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
+import { ALL_CARDS, GameState, createCardInstance, executeAction } from '../src/core';
 import { createAgent } from '../src/ai';
 import { runEventOptions } from '../src/ai/prompts';
 import { asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
-import { inRunOptions, rezLine } from '../src/ai/runner/inRun';
+import { inRunOptions } from '../src/ai/runner/inRun';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold } from '../src/ai/corp/hold';
 import { breachedServer, creditsAhead, runRestWorth, type RunOptions } from '../src/ai/runs';
-import { answer, giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
+import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const BAKER = '36015';
@@ -109,19 +109,6 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
     expect(b.line.some(x => x.kind === 'toll')).toBe(false);
   });
 
-  it('K2: rezLine on a Baker run the walk redirects to R&D breaches R&D (the Corp\'s port reads gotIn there)', () => {
-    let s = board(1, 0);
-    const use = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === s.runner.rig.programs.find(c => c.cardCode === BAKER)!.instanceId)!;
-    s = executeAction(s, use);
-    // Methuselah's run-begin offer (6.9.1c): no hardware trashed
-    s = answer(s, { kind: 'effect_cards', cardInstanceIds: [] });
-    expect(s.activeRun?.server).toBe('archives');
-    expect(s.pendingPrompts).toHaveLength(0);
-    const l = inDecision(s, 'corp', () => rezLine(s));
-    if (!('line' in l)) throw new Error(`refused: ${l.refused}`);
-    expect(l.end.dest).toBe('rd');
-    expect(l.breachAs).toBe('rd');
-  });
 
   // M4 (commit 2): Baker's prompt is answered by the walk's line, asked at the redirect's node (walkView's `redirect` entry,
   // Traversal.fromRedirect; walkTranslate maps the line's redirect step to the option by id), not by the prompt chain's

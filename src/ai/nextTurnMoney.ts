@@ -152,7 +152,7 @@ export const corpNextTurn = (state: GameState): { clicks: number; credits: numbe
 /**
  * A two-turn line's money on its next turn: what the Corp ends this turn on, less the rez spend that holds the server
  * through the Runner's turn, plus its known income and the next turn's clicks the line does not spend (r) as credits
- * (5.2.6a). scoreInTwo, lineHolds and reservedForAgenda read it, so their horizons cannot drift.
+ * (5.2.6a).
  */
 export const nextTurnCredits = (state: GameState, end: number, rez: number, r: number) => end - rez + knownIncome(state) + (nextClicks(state) - r);
 

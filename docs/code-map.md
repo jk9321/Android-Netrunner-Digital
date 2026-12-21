@@ -51,18 +51,21 @@ goes in the shared files.
 | Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
-| The Corp's pipeline: candidates, rez, hold, placement, pools, rez money | `corp/` |
+| The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
+| The Corp's shared owners: hold walk, pools, rez money, legal list, stopper readings and the let-in | `corp/` (`hold.ts`, `pools.ts`, `rezMoney.ts`, `legal.ts`, `rez.ts`) |
+| Ice against the Runner's rig: remote locked, ice fits, the runner-turn hold count, the central ice order | `iceFit.ts` (`remoteLocked`, `iceFitsRig`, `runnerTurnHold`, `thinnestCentrals`) |
 | The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An action played out with its prompts answered | `prompts.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `prompts.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
-| What a rez takes from the Corp: every way to pay it (credits, a forfeit such as Biawak's, hosted credits, additional costs) and what it pays back (Greenmail) | `rezPayment.ts` (`rezPayments`, `rezSetCost`) |
+| What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |
 | The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
 | The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
+| What tags past the first cost the Runner: a punisher whose use grows with the tags or needs more (each effect by its owner), held tags on later runs into tag-scaling ice, a resolved subroutine's damage at a tag count | `tagUse.ts` (`tagScaleWorth`, `tagUseWorth`, `tagRunWorth`, `resolvedSubDamage`) |
 
 Any other "how much is X worth" or "does this server hold": `docs/ai-priced-quantities.md` names its one owner.
 Odds, run chance, a steal's price, turns until, next turn's money: the registry's concept rows (C1-C7). A new function that reads a learned (`K.*`) or measured number must be named in the registry (`tests/pricerRegistry.test.ts` fails otherwise and lists the existing readers to check).

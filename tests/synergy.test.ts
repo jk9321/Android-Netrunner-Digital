@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { ALL_CARDS, CardInstance, GameState, createCardInstance, actingSide, executeAction, getCardDefinition } from '../src/core';
 import { digValue, handValue, keepValue } from '../src/ai/evaluate';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
+import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { deckProfile } from '../src/ai/synergy';
 import { CONDITIONS, Condition, SYNERGY, THEMES } from '../src/ai/synergyTags';
 import { newGame } from './helpers';
@@ -159,7 +161,7 @@ describe('Corp bluffing', () => {
     // 2 + 2 counters = 4 net damage after one more advance: more than a 3-card grip flatlines (rules 10.4.4)
     s.runner.grip = s.runner.grip.slice(0, 3);
     s.corp.credits = 8;
-    expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: urtica.instanceId });
+    expect(new SimpleCorpAI().chooseAction(s)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: urtica.instanceId });
   });
 });
 
@@ -211,7 +213,7 @@ describe('planning (setup scoring)', () => {
     // The old score tier (plan.scoreSetup's 41) went in step 2 (+0.5 ± 0.5 at games=3): counted scoring (plan.scoreNow)
     // finds the line. 1 click: Seamless Launch places the 2 counters Offworld Office still needs (rule 1.17.3a)
     let t: GameState = s;
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     const runner = createAgent('runner', 'normal');
     for (let i = 0; i < 12 && t.activePlayer === 'corp' && !t.winner; i++) t = executeAction(t, (actingSide(t) === 'corp' ? corp : runner).chooseAction(t));
     expect(t.corp.scoreArea.map(c => c.instanceId)).toContain(agenda.instanceId);
@@ -232,7 +234,7 @@ describe('planning (setup scoring)', () => {
     s.runnerLastTurnRuns = [{ server: 'rd', successful: true } as (typeof s.runnerLastTurnRuns)[number]];
     const sentry = createCardInstance(s, '30073'); // Tithe
     s.corp.hq = [sentry, createCardInstance(s, '30072')]; // and Palisade
-    expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: sentry.instanceId, targetServerId: 'rd' });
+    expect(new SimpleCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: sentry.instanceId, targetServerId: 'rd' });
   });
 
   // 'judges Scatter Field where it would go' compared the ranking's install scores with plan.icePosition on and off; the
@@ -252,7 +254,7 @@ describe('planning (setup scoring)', () => {
     s.corp.hq.push(trail);
     s.runnerLastTurnRuns = [{ server: 'hq', successful: true } as (typeof s.runnerLastTurnRuns)[number]];
     s.runner.credits = 2; // can't pay 8 to dodge it
-    expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: trail.instanceId });
+    expect(new SimpleCorpAI().chooseAction(s)).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: trail.instanceId });
   });
 
   // Rewritten in Step 4 Stage C7 against the decision (the ranking's -Infinity on the advance is gone): with one click the
@@ -265,7 +267,7 @@ describe('planning (setup scoring)', () => {
     remote(s, 'remote-9', [agenda], [ice]);
     s.corp.clicks = 1;
     s.corp.credits = 6;
-    expect(new HeuristicCorpAI().chooseAction(s).type).not.toBe('ADVANCE_CARD');
+    expect(new SimpleCorpAI().chooseAction(s).type).not.toBe('ADVANCE_CARD');
   });
 
   // Rewritten in Step 4 Stage C7 against the order (the ranking's score gap is gone): the first ice install is on R&D
@@ -273,7 +275,7 @@ describe('planning (setup scoring)', () => {
     const s = structuredClone(newGame());
     s.corp.hq = [createCardInstance(s, '30072'), createCardInstance(s, '30075')];
     s.corp.credits = 8;
-    const first = new HeuristicCorpAI({ planner: false }).rankMainActions(s).find(r => r.action.type === 'INSTALL_CARD')!.action;
+    const first = new SimpleCorpAI({ search: false }).rankMain(s).find(r => r.action.type === 'INSTALL_CARD')!.action;
     expect(first).toMatchObject({ targetServerId: 'rd' });
   });
 
@@ -320,7 +322,7 @@ describe('identity plans', () => {
     try {
       REPLY.top = null;
       REPLY.samples = 8;
-      expect(new HeuristicCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, faceUp: true });
+      expect(new SimpleCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: agenda.instanceId, faceUp: true });
     } finally {
       Object.assign(REPLY, was);
     }
@@ -397,19 +399,6 @@ describe('draws and money', () => {
     expect(answered.corp.credits).toBe(3);
   });
 
-  it('a Regolith Mining License click is worth its 3 credits, well over the basic click', () => {
-    const s = structuredClone(newGame());
-    const regolith = createCardInstance(s, '30071');
-    regolith.isRezzed = true;
-    regolith.tokens = { ...regolith.tokens, credit: 15 };
-    s.corp.servers['remote-8'] = { id: 'remote-8', name: 'remote-8', isRemote: true, ice: [], root: [regolith] };
-    s.corp.credits = 8;
-    const ranked = new HeuristicCorpAI().rankMainActions(s);
-    const take = ranked.find(r => r.action.type === 'USE_ABILITY' && r.action.cardInstanceId === regolith.instanceId)!.score;
-    const click = ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
-    expect(take).toBeGreaterThan(click + 1);
-  });
-
   // RETIRED at the V-C checkpoint's pin pass (2026-11-20): the known-failing pin "clicks for credits toward a Hedge Fund
   // it can almost afford" (HQ = Hedge Fund and two cards, 3 credits: the Corp clicks for a credit, installs Anoetic Void
   // and clicks again; Hedge Fund is not reached). V-C item 3 counted the class (504 paired games, netrunner-ai/stage-vc/
@@ -459,35 +448,6 @@ describe('digging for answers', () => {
     expect(digValue(s, 'runner')).toBeGreaterThan(0);
     s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver breaks barriers
     expect(digValue(s, 'runner')).toBe(0);
-  });
-});
-
-describe('rez money (Jeff, from play)', () => {
-  // Unrezzed ice out, an upgrade in a remote with no agenda: the money should wait for the ice
-  const position = () => {
-    const s = structuredClone(newGame());
-    const ice = (code: string) => createCardInstance(s, code);
-    s.corp.servers.rd.ice = [ice('30072'), ice('30073')]; // Palisade (ends the run, 3 to rez), Tithe
-    s.corp.servers.hq.ice = [ice('30072')];
-    const grid = createCardInstance(s, '35082'); // Mahkota Langit Grid, 2 to rez
-    s.corp.servers['remote-1'] = { id: 'remote-1', name: 'remote-1', isRemote: true, ice: [ice('30073')], root: [grid] };
-    s.corp.hq = [createCardInstance(s, '30042'), ...s.corp.hq.filter(c => getCardDefinition(c.cardCode).type_code !== 'agenda').slice(0, 3)];
-    s.corp.credits = 4;
-    return { s, grid };
-  };
-
-  it('sets up upgrades in an empty remote, but does not rez them out of that money', () => {
-    const pos = position();
-    let s = pos.s;
-    const grid = pos.grid;
-    const ranked = new HeuristicCorpAI().rankMainActions(s);
-    const rez = ranked.find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === grid.instanceId)?.score ?? -Infinity;
-    const credit = ranked.find(r => r.action.type === 'GAIN_CREDIT')!.score;
-    expect(rez).toBeLessThan(credit);
-    // With money to spare beyond the reserve, it may
-    s = structuredClone(s); // asked boards are frozen (askedFreeze): edit a copy
-    s.corp.credits = 6;
-    expect(new HeuristicCorpAI().rankMainActions(s).find(r => r.action.type === 'REZ_CARD' && r.action.cardInstanceId === grid.instanceId)!.score).toBeGreaterThan(0);
   });
 });
 

@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { HeuristicCorpAI } from '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import '../src/ai';
 import { activePrompt, cardDef, createCardInstance, executeAction, GameState, PromptChoice } from '../src/core';
 import { installCorpForTest, newGame, passTurn } from './helpers';
 
@@ -21,7 +22,7 @@ function gaslightAnswer(ops: string[]): { use?: PromptChoice; search?: string[] 
   s.corp.rd = s.corp.rd.filter(c => cardDef(c).type_code !== 'operation');
   for (const code of ops) s.corp.rd.push(createCardInstance(s, code));
   s = passTurn(passTurn(s)); // the Corp's next turn begins
-  const corp = new HeuristicCorpAI();
+  const corp = new SimpleCorpAI();
   const out: { use?: PromptChoice; search?: string[] } = {};
   for (let i = 0; i < 12; i++) {
     const p = activePrompt(s);

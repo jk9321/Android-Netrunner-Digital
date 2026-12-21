@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { anchorAt, clearHandCaches, clickAudit, clickWorth, drawAudit, inDecision } from '../src/ai/handValues';
 import { clearDamageThreats, damageThreat, threatsAudit } from '../src/ai/effectValues';
@@ -20,7 +20,7 @@ import { dealState } from '../scripts/stage-a/harness';
 import { makeTable } from '../src/ai/params';
 
 function midGameRunner() {
-  const game = new GameRunner(dealState(1001), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const game = new GameRunner(dealState(1001), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   for (let i = 0; i < 60 && game.step(); i++);
   return game;
 }
@@ -211,7 +211,7 @@ describe('the by-position maps key every field that is not in the state', () => 
     expect(seen!.known.runner).toBeNull();
     expect(seen!.anchor?.side).toBe('corp');
     // Nothing is left current after a decision, either side's
-    const game = new GameRunner(dealState(1001), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const game = new GameRunner(dealState(1001), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 30 && game.step(); i++) {
       expect(pricing().anchor, `after step ${i}`).toBeNull();
       expect(pricing().known, `after step ${i}`).toEqual({ corp: null, runner: null });

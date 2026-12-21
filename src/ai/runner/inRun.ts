@@ -3,10 +3,8 @@ import { abilityOrderAnswer, runEventOptions, simulate, walkStepTerms } from '..
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
-import { approachAhead, beginCard, gatherRun } from './walkView';
-import { asSide } from '../pricing';
-import type { RezLine } from '../runnerPorts';
-import { damageMark, outsidePrice } from './walkWorth';
+import { approachAhead, beginCard } from './walkView';
+import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 
 /** The access board's purse (runner/walkWorth.ts accessPurse), read by the access decision through runnerPorts. */
@@ -185,30 +183,4 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
     if (best === undefined || (prompt.side === 'runner' ? v > best : v < best)) best = v;
   }
   return best ?? deep(past());
-}
-
-/**
- * The Runner's line through the run under way on `state`, read by the Corp's rez model only (rezModel.ts, through
- * runnerPorts.rezLine). The board is the Corp's decision view, so the grip is the Corp's guess and its hidden ice is passed
- * (walkView.ts); asked as the in-run readers ask (the run's riders, no memory) under the Runner's own pricing. `kept`: the
- * credits the walk keeps back for unknown unrezzed ice ahead (outsidePrice), the Runner's still where that ice stays
- * unrezzed. Never read by a Runner's own decision.
- */
-export function rezLine(state: GameState): RezLine {
-  const run = state.activeRun;
-  if (!run) return { refused: 'over' };
-  // R-207: the Corp's port keeps its 'past' at 6.9.4e with no toll left (the Corp's "straight in"); the walk's reading
-  // there, Baker's destination included, is the Corp's to take (F167)
-  if (approachAhead(state, true)) return { refused: 'past' };
-  return asSide('runner', (): RezLine => {
-    // Without the Corp's run stoppers (RunOptions.noStoppers): the Corp's stop decision is corp/rez.ts's
-    const options = { ...inRunOptions(state, undefined), noStoppers: true };
-    const a = runLine(state, run.server, options);
-    if (a.refused || !a.end) return { refused: a.refused ?? 'noEnd' };
-    const q = gatherRun(state, run.server, options);
-    const kept = typeof q === 'string' ? 0 : outsidePrice(state, q, options).credits;
-    // R-211: the server the line's redirect breaches, as the Corp's port reads gotIn
-    const breachAs = a.end.dest ?? options.breachAs;
-    return { line: a.line, end: a.end, rig: a.rig, kept, ...(breachAs ? { breachAs } : {}), noBreach: !!options.noBreach };
-  });
 }

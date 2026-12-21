@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef, createRng, executeAction } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { GameState, cardDef, createRng, executeAction } from '../src/core';
 import { guessHidden } from '../src/ai/runnerReply';
-import { PLANNER, discardStep, planTurn } from '../src/ai/turnPlanner';
-import { plannerIntake } from '../src/ai/corp/candidates';
+import { discardStep, planTurn } from '../src/ai/turnPlanner';
 import { newGame, putInHand } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -44,9 +44,9 @@ describe('plannerSeed: every candidate of a turn is played out on the same deal'
     const s = newGame();
     const pick = (state: GameState) =>
       inDecision(state, 'corp', () => {
-        const ai = new HeuristicCorpAI({ planner: false });
-        const ranked = ai.rankMainActions(state);
-        return planTurn(state, 'corp', ranked, { rank: x => ai.rankMainActions(x), answer: x => ai.chooseAction(x), memory: { line: [] } });
+        const ai = new SimpleCorpAI({ search: false });
+        const ranked = ai.rankMain(state);
+        return planTurn(state, 'corp', ranked, { rank: x => ai.rankMain(x), answer: x => ai.chooseAction(x), memory: { line: [] } });
       });
     const first = JSON.stringify(pick(s));
     expect(JSON.stringify(pick(s))).toBe(first);
@@ -54,40 +54,10 @@ describe('plannerSeed: every candidate of a turn is played out on the same deal'
   });
 });
 
-// The planner's own builder (plannerBuild, buildCandidates) went with the ranking (Step 4 Stage C7): the order's build
-// slot (corp/candidates.ts plannerIntake, line 8) brings the ice a two-step build starts into the planner's candidates
-describe("the order's build slot: the ice install a remote build starts is tried", () => {
-  const intake = (s: GameState) =>
-    inDecision(s, 'corp', () => {
-      const open = new HeuristicCorpAI({ planner: false }).rankMainActions(s).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN');
-      return plannerIntake(open, PLANNER.candidates).picked;
-    });
-  const remoteIce = (s: GameState, picked: { action: GameAction }[]) =>
-    picked.filter(r => r.action.type === 'INSTALL_CARD' && r.action.asNewRemote && cardDef(s.corp.hq.find(c => c.instanceId === (r.action as { cardInstanceId: string }).cardInstanceId)!).type_code === 'ice').map(r => JSON.stringify(r.action));
-
-  it('holds an ice install into a new remote while HQ holds an agenda, and reads nothing of the grip', () => {
-    const s = newGame();
-    putInHand(s, 'corp', 'agenda');
-    putInHand(s, 'corp', 'ice');
-    s.corp.credits = 10;
-    expect(remoteIce(s, intake(s)).length).toBeGreaterThan(0);
-    // the Runner's grip swapped for other cards: the same candidates
-    const t = { ...s, runner: { ...s.runner, grip: s.runner.stack.slice(0, s.runner.grip.length), stack: [...s.runner.grip, ...s.runner.stack.slice(s.runner.grip.length)] } };
-    expect(remoteIce(t, intake(t))).toEqual(remoteIce(s, intake(s)));
-  });
-
-  it('holds no remote ice with no agenda or asset in HQ', () => {
-    const s = newGame();
-    s.corp.hq = s.corp.hq.filter(c => !['agenda', 'asset'].includes(cardDef(c).type_code ?? ''));
-    putInHand(s, 'corp', 'ice');
-    expect(remoteIce(s, intake(s))).toEqual([]);
-  });
-});
-
 describe('plannerDiscard: the discard step at the leaf (rules 5.6.3a, 5.7.2a)', () => {
   const ai = () => {
-    const corp = new HeuristicCorpAI({ planner: false });
-    return { rank: (x: GameState) => corp.rankMainActions(x), answer: (x: GameState) => corp.chooseAction(x) };
+    const corp = new SimpleCorpAI({ search: false });
+    return { rank: (x: GameState) => corp.rankMain(x), answer: (x: GameState) => corp.chooseAction(x) };
   };
 
   it('a Corp line that ends over its hand size discards down to it with its own discard answer', () => {
@@ -120,7 +90,7 @@ describe('plannerBuild in self-play positions (the ice-then-install build, item 
   // the Corp builds the remote and installs Send a Message behind it; without it, it ices remote-1 and advances there.
   const turn = (file: string) => {
     let s: GameState = JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), 'utf8'));
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     for (let i = 0; i < 12 && s.activePlayer === 'corp' && s.corp.clicks > 0 && !s.winner; i++) s = executeAction(s, corp.chooseAction(s));
     return s;
   };

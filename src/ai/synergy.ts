@@ -23,28 +23,18 @@ export const tuning = {
     hqTrashCost: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
-    /**
-     * The Corp agent (index.ts createAgent): the clean-sheet SimpleCorpAI (simpleCorp.ts: its rules propose the top 3,
-     * planTurn with the Runner's sampled reply picks). Off: HeuristicCorpAI. Remove when Jeff picks one at the beta merge.
-     */
-    simpleCorp: true,
-    /** Per deciding side (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). Remove after learned round 1's ablations. */
-    turnPlanner: { corp: true, runner: true } as Record<SideCode, boolean>,
+    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). Remove after learned round 1's ablations. */
+    turnPlanner: { runner: true },
     /**
      * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
      * the server's stake. Corp only.
      */
     iceProtects: true,
     /**
-     * Clearinghouse is rezzed before the Corp's turn begins, so its trash can fire (corpAI.ts springsOnAccess; rules 8.5.2,
-     * 5.6.1b-d). Off: every Hostile asset is treated as an access trap and never rezzed on the Corp's turn.
-     */
-    clearinghouseRez: true,
-    /**
      * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
      * 1.17.2, 1.17.3). Off: the planner plays on with the rule ranking. scoreNow does not cover it:
-     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda, and its lines are tried
-     * before keepsScore lets the Corp's own pick stand. Remove after learned round 1's ablations.
+     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda. Remove after learned
+     * round 1's ablations.
      */
     winNow: true,
     /**
@@ -53,13 +43,6 @@ export const tuning = {
      * Remove after learned round 1's ablations.
      */
     scoreNow: true,
-    /**
-     * A two-turn score the counting check finds (countedScore.ts scoreInTwo: the server holds through the Runner's turn
-     * against its credits and click credits, rules 3.4.3a, 6.9.2b-c) is held in the Corp agent's memory and played: its
-     * steps first, the spare clicks the Corp's own (played as picked), the agenda finished next turn (1.17.3a, 5.2.6f).
-     * Remove after learned round 1's ablations.
-     */
-    scoreInTwo: true,
     /**
      * The Corp's own unrezzed ice is priced as it knows it (effectValues.ts ownIce: the real ice when its rez budget covers
      * it, passed when not; rules 3.4.3a, 6.9.2b-c) in runSuccess and stealOdds. Off: the Runner-side pass rates, so an
@@ -75,18 +58,6 @@ export const tuning = {
      * line start from it, and later or multi-card draws take its next cards. Corp only. On by Jeff's rule (the honest version).
      */
     hiddenDraws: true,
-    /**
-     * Support build 2's two kept parts (the other five were deleted with their code; the Runner's frames keep the iced
-     * asset reads, pricing.ts runnerFrame). Temporary (RULE-NUMBERS-SWITCHES): removed once the Node g3 that plays these
-     * two on against all seven parts off reads (folded if keeping them costs nothing, else deleted with their code).
-     *   upgradeWorth  an installed upgrade is priced at its server's slot (effectValues.ts rootSlot): central or remote, and
-     *                 the formulas that price runs read that server's run share and access (runShare, slotAccess); off:
-     *                 the formula's keep, place-blind
-     *   rootReads     a root card that places a counter as each Corp turn begins (La Costa Grid) is rezzed in that window
-     *                 for the counters it would place on the card in its root (effectValues.ts turnStartPlacerWorth), not
-     *                 its flat keep; off: the flat keep, rezzed like any asset
-     */
-    rezPlacement: { upgradeWorth: true, rootReads: true },
     /**
      * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
      * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
@@ -119,20 +90,6 @@ export const tuning = {
      *                    intake
      */
     runnerDebts: { hqRepeat: true, dominated: true, mulliganRule: true, fullShareShuffle: true, tag: true, dig: true },
-    /**
-     * The Corp's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch:
-     * on in play, off in a learned round's training batches (plan_off=corpDebts.<name>), removed with its override.
-     *   moneyStep  Q6 (incomeLine.ts moneyPick, corp/core.ts choose), covering for the Corp's credit price (F140); off is its
-     *              deletion arm. ON: on the re-counted odds (hiddenPool.ts) the look-ahead alone leaves the econ operations
-     *              in HQ and the Corp goes broke (support-gate count, 161 deals: off 54 Corp wins, on 66, all build
-     *              switches off 68)
-     *   tagFirst   with the Runner tagged, a resource trash first in the order is played over the look-ahead's pick,
-     *              covering for the tag's price (a tag the Runner clears on its turn); off is its deletion arm (tagged
-     *              trashes lost)
-     *   untaianPick  PT Untaian's advancement by its own pick (prompts.ts untaianPick), covering for a placed trap counter's
-     *              worth (placedCounterWorth), which the board value does not hold; off: the chain answers
-     */
-    corpDebts: { moneyStep: true, tagFirst: true, untaianPick: true },
   },
 };
 
@@ -144,7 +101,7 @@ export const tuning = {
  */
 export const sideOff: Record<SideCode, string[]> = {
   corp: [],
-  runner: ['scoreNow', 'scoreInTwo', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'clearinghouseRez', 'ownIceKnown', 'oracle'],
+  runner: ['scoreNow', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'ownIceKnown', 'oracle'],
 };
 
 /**
@@ -187,6 +144,7 @@ export const FOLDED: readonly string[] = [
   'hqExposure', 'supportSlot', 'supportPickable', 'linePlacers', 'supportMoneyYield', 'assetRootOpen', 'iceCounters', 'archivesFound',
   'rootTrades', 'hqSlotDensity', 'orderPriced',
   'iceOffers',
+  'simpleCorp', 'clearinghouseRez', 'rezPlacement',
 ];
 
 /**
@@ -210,22 +168,30 @@ export const DELETED: readonly string[] = [
  * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off
  * (history: docs/ai-history.md).
  */
-export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops'];
+export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops', 'scoreInTwo'];
 
 /**
  * Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). The five
  * rezPlacement parts: the Corp's path left is the one they turned off; assetRisk and runnerPlace stay on in the Runner's
  * frames (pricing.ts runnerFrame). corpDebts.placementRules: the counted destination as the sole offer is gone (the
- * gameplan order offers every legal install); its other two rules stay as plain rules (placement.ts).
+ * gameplan order offers every legal install); its other two rules stay as plain rules. The old Corp's parts
+ * (HeuristicCorpAI, deleted): corpDebts.moneyStep and corpDebts.tagFirst with its order and money step, turnPlanner.corp
+ * with its planner (the Corp's look-ahead is SimpleCorpAI's own).
  */
 export const DELETED_PARTS: readonly string[] = [
   'runnerDebts.taoFloor', 'corpDebts.cohortTrash', 'corpDebts.placementRules', 'corpDebts.assetCover',
   'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
+  'corpDebts.moneyStep', 'corpDebts.tagFirst', 'turnPlanner.corp',
 ];
+
+/** Parts of an object switch folded into the code: always on, their off paths deleted (their object switch is gone). */
+export const FOLDED_PARTS: readonly string[] = ['rezPlacement.upgradeWorth', 'rezPlacement.rootReads', 'corpDebts.untaianPick'];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
  *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
 function checkSwitch(name: string, part?: string) {
+  if (part !== undefined && DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
+  if (part !== undefined && FOLDED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was folded into the code: it is always on`);
   if (!(name in tuning.plan)) {
     if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
     if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted with the code it switched on: its off path is what is left`);
@@ -234,7 +200,6 @@ function checkSwitch(name: string, part?: string) {
   }
   const v: unknown = tuning.plan[name as keyof typeof tuning.plan];
   if (part === undefined || (typeof v === 'object' && v !== null && part in v)) return;
-  if (DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
   throw new Error(`no plan switch named ${name}.${part}`);
 }
 

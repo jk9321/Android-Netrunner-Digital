@@ -8,7 +8,7 @@ import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } fro
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
@@ -583,9 +583,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     placedCounter: (state, _card, bluff) => bluff + 0.6 * damageWorth(state, 1),
     value: { keep: 2 }, // Meat damage once advanced
     // About 2 advances (a click and a credit each) for 2 meat damage, if it survives a turn
-    corp: state => {
+    corp: (state, _code, { risk, clockReads }) => {
       const advance = 2 * (P(K.click) + 1);
-      return { keep: Math.max(0.5, 0.6 * damageWorth(state, 2) - 0.5 * advance) };
+      return { keep: Math.max(0.5, (clockReads ? damageAfterClock(state, 2, 0.6, risk, true) : 0.6 * damageWorth(state, 2)) - 0.5 * advance) };
     },
     // 1 meat damage per counter when it fires
     rezzed: (state, card, rezCost) => (card.advancementCounters > 0 ? damageWorth(state, card.advancementCounters) - rezCost : -1),

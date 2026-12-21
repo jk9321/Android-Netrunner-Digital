@@ -18,16 +18,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { GameAction, GameState, actingSide, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { serverStake } from '../src/ai/iceValues';
-import { withDiagnostics } from '../src/ai/diagnostics';
-import { inDecision } from './helpers/pricing';
-import { installCorpForTest, installIceForTest, newGame } from './helpers';
-
-const PALISADE = '30072';
-const OFFWORLD = '30067'; // Offworld Office, 4 to advance
+import { inDecision } from './helpers/pricing'; // Offworld Office, 4 to advance
 
 /** Report #34 (Jeff's Runner test game 2) replayed to the Corp's first decision of `turn`. */
 function report34(turn: number): GameState {
@@ -42,36 +37,6 @@ function report34(turn: number): GameState {
   return s;
 }
 
-/**
- * The agenda in remote-1 as the deciding Corp prices it on the decision's first look (agendaWorth through stealOdds),
- * after `agent` has decided the turns before. Lower is a likelier steal.
- */
-function remoteAgendaWorth(agent: HeuristicCorpAI, earlier: GameState[], s: GameState): number {
-  for (const e of earlier) agent.chooseAction(e);
-  return withDiagnostics(d => {
-    let first: number | undefined;
-    d.onValue = (_q, site, _state, value, args) => {
-      // agendaWorth(counters, cost, points, serverId, success, ...): the remote's own steal odds (success undefined)
-      if (first === undefined && site === 'agendaWorth' && args[3] === 'remote-1' && args[4] === undefined) first = value;
-    };
-    agent.chooseAction(s);
-    return first!;
-  });
-}
-
-/** Offworld Office in remote-1 behind a rezzed Palisade a broke Runner with no breaker can't pass, at the Corp's turn `turn`. */
-function guardedRemote(turn: number, ranThere: boolean): GameState {
-  const s = newGame(3);
-  installIceForTest(s, PALISADE, 'remote-1');
-  installCorpForTest(s, OFFWORLD, 'remote-1');
-  s.runner.credits = 0;
-  s.corp.credits = 2;
-  s.turnNumber = turn;
-  // A run that ended at the ice (unsuccessful: cardPlans' ranLastTurn reads successful runs only)
-  s.runnerLastTurnRuns = ranThere ? [{ server: 'remote-1', successful: false } as GameState['runnerLastTurnRuns'][number]] : [];
-  return s;
-}
-
 describe('the Corp reads where the Runner has actually run (Stage D debt; rules 6.1.2a, 6.9.1a)', () => {
   // Waits for the Runner rework (found-list row 36) and the averages in tuning (row 37): design-answer.md
   it.fails('known-failing, bugs #15 and #34 (HQ): after HQ runs on each of the Runner’s last four turns, the Corp stakes more on HQ than with no runs', () => {
@@ -82,13 +47,5 @@ describe('the Corp reads where the Runner has actually run (Stage D debt; rules 
     const ran = inDecision(s, 'corp', () => serverStake(s, s.corp.servers.hq));
     const never = inDecision(none, 'corp', () => serverStake(none, none.corp.servers.hq));
     expect(ran).toBeGreaterThan(never);
-  });
-
-  // Waits for the Runner rework (found-list row 36) and the averages in tuning (row 37): design-answer.md
-  it.fails('known-failing, bug #34b (remotes), given up by ai-threat-delete: a remote the Runner ran on each of its last three turns is priced likelier to be run than the same remote never run', () => {
-    // The Corp that watched three runs on remote-1 (turns 5, 7, 9) against one that saw none, on the same board at turn 11
-    const watched = remoteAgendaWorth(new HeuristicCorpAI(), [5, 7, 9].map(t => guardedRemote(t, true)), guardedRemote(11, true));
-    const fresh = remoteAgendaWorth(new HeuristicCorpAI(), [], guardedRemote(11, false));
-    expect(watched).toBeLessThan(fresh);
   });
 });

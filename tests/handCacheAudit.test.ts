@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameAction, cardDef, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { valueLoops } from '../src/ai/valueModel';
 import { clearHandCaches, clickAudit, clickWorth, drawAudit } from '../src/ai/handValues';
@@ -34,7 +34,7 @@ function play(seed: number, actions: number): string[] {
   const runnerDecks = ALL_DECKS.filter(d => d.side === 'runner');
   const p = Math.floor((seed - 1001) / 10);
   valueLoops.clear();
-  const game = new GameRunner(createInitialGameState(deckGameSetup(seed, corpDecks[Math.floor(p / runnerDecks.length)], runnerDecks[p % runnerDecks.length])), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const game = new GameRunner(createInitialGameState(deckGameSetup(seed, corpDecks[Math.floor(p / runnerDecks.length)], runnerDecks[p % runnerDecks.length])), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   const out: string[] = [];
   for (let i = 0; i < actions && game.step(); i++) out.push(JSON.stringify(game.last as GameAction | null));
   return out;
@@ -53,7 +53,7 @@ describe('hand-value maps: kept to one game', () => {
     };
     const other = deal(1001);
     // Deal 2181 after both mulligans: the Corp's first turn
-    const game = new GameRunner(deal(2181), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const game = new GameRunner(deal(2181), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     game.step();
     game.step();
     const b1 = game.state;
@@ -80,7 +80,7 @@ describe("clickWorth's key holds the board", () => {
     const corpDecks = ALL_DECKS.filter(d => d.side === 'corp');
     const runnerDecks = ALL_DECKS.filter(d => d.side === 'runner');
     const p = Math.floor((2181 - 1001) / 10);
-    const game = new GameRunner(createInitialGameState(deckGameSetup(2181, corpDecks[Math.floor(p / runnerDecks.length)], runnerDecks[p % runnerDecks.length])), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const game = new GameRunner(createInitialGameState(deckGameSetup(2181, corpDecks[Math.floor(p / runnerDecks.length)], runnerDecks[p % runnerDecks.length])), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     game.step();
     game.step();
     const b1 = game.state;

@@ -9,13 +9,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
+import '../src/ai';
+import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { CARDS } from '../src/ai/cards';
 import { breachRoutes, stake } from '../src/ai/corp/pools';
-import { iceCount } from '../src/ai/corp/placement';
-import { builtBoard } from '../src/ai/boards';
 import { inDecision } from '../src/ai/handValues';
 import { asSide } from '../src/ai/pricing';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
@@ -23,8 +21,6 @@ import { newGame, runnerInstall, startRunnerTurn, withPriority } from './helpers
 
 const ERU = '34007';
 const BEATRIZ = '34028';
-const TATU_BOLA = 'inst-40'; // in HQ at move 222
-const T = 120_000;
 
 const saved = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-103.json', import.meta.url), 'utf8')) as {
   config: { seed: number; corpDeck: never; runnerDeck: never };
@@ -94,18 +90,5 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     const s = structuredClone(replayTo(222));
     s.activeRun = { ...({} as NonNullable<GameState['activeRun']>), server: 'hq', extraAccesses: 0 } as NonNullable<GameState['activeRun']>;
     expect(corp(s, () => stake(s, 'archives'))).toEqual(corp(s, () => stake(s, 'archives', { accesses: 1 })));
-  });
-
-  it('move 222: Tatu-Bola on Archives changes a count on a staked server (iceCount), and is the first move of the order, line 2', { timeout: T }, () => {
-    const s = replayTo(222);
-    const tatu = findCardAnywhere(s, TATU_BOLA)!;
-    expect(cardDef(tatu).title).toBe('Tatu-Bola');
-    const a = { type: 'INSTALL_CARD', player: 'corp', cardInstanceId: TATU_BOLA, targetServerId: 'archives' } as const;
-    const count = corp(s, () => iceCount(s, a, tatu, builtBoard(s, a)!));
-    expect(count).toMatchObject({ server: 'archives', improves: true, staked: true });
-    // Before F252 Archives was never offered (the order: Tatu-Bola HQ, credit, draw). The planner's lines tie Archives ice
-    // now and Archives ice after a credit (108.9 each: the same end board), so the order is pinned, not the margin.
-    const ranked = corp(s, () => new HeuristicCorpAI().rankMainActions(s));
-    expect(ranked[0]).toMatchObject({ action: { type: 'INSTALL_CARD', cardInstanceId: TATU_BOLA, targetServerId: 'archives' }, line: 2 });
   });
 });

@@ -6,13 +6,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { noteRdPrivate, runnerSeesRd, shuffleRD, updateKnowledge } from '../src/core/engine/rdKnowledge';
 import { certainInArchives, certainInHand, revealInHand, runnerRootKinds } from '../src/core/engine/helpers';
 import { guessRunnerView, runnerUnknownSlots } from '../src/ai/runnerReply';
 import { honestPromptView } from '../src/ai/runner/prompt';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
 import { serverValue } from '../src/ai/runs';
@@ -102,7 +103,7 @@ const board = (file: string): GameState => {
 };
 /** The rest of the Runner's turn, played by the deciding Runner (planner on) against the rule-based Corp. */
 function playTurn(s0: GameState, max = 400): { runs: string[]; end: GameState } {
-  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI({ planner: false }), runner: new HeuristicRunnerAI({ planner: true }) });
+  const g = new GameRunner(structuredClone(s0), { corp: new SimpleCorpAI({ search: false }), runner: new HeuristicRunnerAI({ planner: true }) });
   const runs: string[] = [];
   for (let i = 0; i < max && !g.state.winner; i++) {
     if (!g.step()) break;

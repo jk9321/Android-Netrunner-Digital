@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, valueLoops } from '../src/ai/valueModel';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -100,7 +100,7 @@ describe('deck average at the decision root', () => {
     const runnerDecks = ALL_DECKS.filter(d => d.side === 'runner');
     valueLoops.clear();
     Object.assign(deckAvgStats, { audit: true, checked: 0, mismatches: 0 });
-    const game = new GameRunner(createInitialGameState(deckGameSetup(1001, corpDecks[0], runnerDecks[0])), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const game = new GameRunner(createInitialGameState(deckGameSetup(1001, corpDecks[0], runnerDecks[0])), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 150 && game.step(); i++);
     deckAvgStats.audit = false;
     expect(deckAvgStats.checked).toBeGreaterThan(1000);

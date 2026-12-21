@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
-import { maxHandSize, rezCost } from '../core/engine/cardEffects';
+import { rezCost } from '../core/engine/cardEffects';
 import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
@@ -80,7 +80,7 @@ export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode):
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (effectValues lifeGrip)
-  const limit = maxHandSize(state, 'runner');
+  const limit = state.runner.handSizeLimit;
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
   // R-216: the ice protects on later turns, so its break price reads the board as they see it
@@ -171,7 +171,7 @@ export function placedIceWorth(state: GameState, ice: CardInstance, server: Serv
   const at = { ...ice, isRezzed: false };
   return logValue('ice', 'placedIceWorth', state, guardLoop(state, `placed ice ${cardDef(ice).title} ${server?.id ?? 'new'}`, () => flatIceWorth(at), () => {
     const original = state;
-    const limit = maxHandSize(state, 'runner');
+    const limit = state.runner.handSizeLimit;
     state = laterTurns(state);
     if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
     const share = rezBudget(state, { ice: at, install }).get(at.instanceId) ?? 0;

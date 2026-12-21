@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameState, cardDef, getLegalActions } from '../src/core';
+import { CardInstance, GameState, cardDef } from '../src/core';
 import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports as it loads
-import { type Plan, asSide, plan, withPricing } from '../src/ai/pricing';
+import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
 import { PACE, corpEffect, rootSlot, runShare } from '../src/ai/effectValues';
-import { corpCandidates } from '../src/ai/corp/candidates';
-import { rezAllowed } from '../src/ai/corp/rez';
+import { rezAllowed } from '../src/ai/rezTiming';
 import { installDiagnostics } from '../src/ai/diagnostics';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
@@ -21,8 +20,6 @@ import { installCorpForTest, installIceForTest, newGame } from './helpers';
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const inCorp = <T>(s: GameState, f: () => T): T => asSide('corp', () => inDecision(s, 'corp', () => f()));
 const rootCard = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.root).find(c => c.instanceId === id)!;
-/** A card in HQ is an asset (an install's card). */
-const assetInHq = (s: GameState, id?: string) => cardDef(s.corp.hq.find(c => c.instanceId === id)!).type_code === 'asset';
 const NICO = '30037';
 const REFUGE = '33033';
 const CHARLOTTE = '34107';
@@ -108,11 +105,6 @@ describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: 
     expect(worth.rd).toBeGreaterThan(worth.archives);
     expect(runShare(s, 'remote-9')).toBeCloseTo(PACE.remoteShare / 2);
     expect(runShare(s, 'remote-8', at.alone)).toBe(0);
-    // Off: today's flat price, one number wherever it sits
-    withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, upgradeWorth: false } } as Plan }, () => {
-      const flat = Object.values(at).map(id => corpCardValue(rootCard(s, id), s));
-      for (const v of flat) expect(v).toBeCloseTo(flat[0]);
-    });
   });
 
   it('Anoetic Void is priced on the runs its server draws at an access there, not two accesses anywhere (bug report #4 board)', () => {
@@ -128,11 +120,6 @@ describe('U3: an installed upgrade is priced by its server (CorpEffect.upgrade: 
     const t = structuredClone(s);
     installCorpForTest(t, '30067', 'remote-1');
     expect(inCorp(t, () => corpCardValue(t.corp.servers['remote-1'].root[0], t))).toBeGreaterThan(0);
-  });
-  it('upgradeWorth off: an upgrade is priced at its keep wherever it sits', () => {
-    const s = newGame();
-    const onHq = installCorpForTest(s, MANEGARM, 'hq');
-    expect(withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, upgradeWorth: false } } }, () => corpCardValue(rootCard(s, onHq), s))).toBeCloseTo(corpEffect(s, MANEGARM)!.keep);
   });
 });
 
@@ -154,20 +141,6 @@ describe('the Runner\'s board view of an upgrade', () => {
 
 describe('R: a click-only asset is rezzed when its use is legal after the rez', () => {
   const HR = 'inst-29';
-  // Since the corp gameplan fold every legal server of an install is offered (brief rev 6, B0/B4), so asset installs on a
-  // new remote (the second Humanoid Resources' counted destination was remote-7) are offered too and their play values
-  // rank them just above the rez; the rez is next, open, before every other play
-  it('HSR T15: Humanoid Resources\' rez is offered open with 3 clicks, behind asset installs on a new remote', () => {
-    const s = read('b2-hsr-303-t15-hr.json');
-    const order = inCorp(s, () => corpCandidates(s, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }));
-    const at = order.findIndex(c => c.action.type === 'REZ_CARD' && c.card === HR);
-    expect(order[at]).toMatchObject({ line: 4, behind: false, card: HR });
-    expect(order.slice(0, at).every(c => c.action.type === 'INSTALL_CARD' && c.action.asNewRemote && assetInHq(s, c.card))).toBe(true);
-    // Top-Down Solutions' play installs the Send a Message it draws into remote-6, whose steal on the Runner's next turn
-    // the board now prices (evaluate.ts remoteAgendasExposure, 2.0): it reads below a credit click and files behind
-    const topDown = order.find(c => c.action.type === 'PLAY_OPERATION_OR_EVENT' && cardDef(s.corp.hq.find(h => h.instanceId === c.card)!).title === 'Top-Down Solutions');
-    expect(topDown).toMatchObject({ line: 4, behind: true });
-  });
 
   it('rezAllowed: with the 3 clicks its use takes, not with 2 (rule 5.6.2a: rezzed in the window before the action that uses it)', () => {
     const s = read('b2-hsr-303-t15-hr.json');
@@ -207,10 +180,9 @@ describe('card facts the upgrade worth reads (CardAI movesItself)', () => {
   });
 });
 
-describe('La Costa Grid reads the card in its root (plan.rezPlacement.rootReads; rule 5.6.1: it places as the turn begins)', () => {
+describe('La Costa Grid reads the card in its root (rule 5.6.1: it places as the turn begins)', () => {
   const LA_COSTA = '26112';
   const AGENDA = '30067'; // Offworld Office: 4 to advance
-  const off = <T>(f: () => T): T => withPricing({ plan: { ...plan(), rezPlacement: { ...plan().rezPlacement, rootReads: false } } }, f);
   /** La Costa Grid unrezzed in remote-9 behind one ice, with or without an unadvanced agenda beside it; 10 credits. */
   function board(agenda: boolean, turnStart: boolean): { s: GameState; grid: CardInstance } {
     const s = newGame();
@@ -222,10 +194,9 @@ describe('La Costa Grid reads the card in its root (plan.rezPlacement.rootReads;
     return { s, grid: rootCard(s, id) };
   }
 
-  it('is rezzed in the window before the turn begins when an agenda that needs counters sits in its root (beta: never, its flat 2.5 is below the rez of 3)', () => {
+  it('is rezzed in the window before the turn begins when an agenda that needs counters sits in its root (its flat 2.5 alone is below the rez of 3)', () => {
     const { s, grid } = board(true, true);
     expect(inCorp(s, () => rezAllowed(s, grid, 0))).toBe(true);
-    expect(off(() => inCorp(s, () => rezAllowed(s, grid, 0)))).toBe(false);
   });
 
   it('is not rezzed with nothing in its root, nor in the action phase (it would sit rezzed a whole Runner turn before placing)', () => {
@@ -241,7 +212,6 @@ describe('La Costa Grid reads the card in its root (plan.rezPlacement.rootReads;
     const worth = (b: { s: GameState; grid: CardInstance }, viewer: 'corp' | 'runner') => inCorp(b.s, () => corpCardValue(b.grid, b.s, viewer));
     expect(worth(withAgenda, 'corp')).toBeGreaterThan(worth(alone, 'corp') + 1);
     expect(worth(withAgenda, 'runner')).toBe(worth(alone, 'runner'));
-    expect(off(() => worth(withAgenda, 'corp'))).toBe(off(() => worth(alone, 'corp')));
   });
 });
 

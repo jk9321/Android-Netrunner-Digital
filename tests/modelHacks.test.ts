@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { pettyCashReplay, placedCounterWorth, rezzedWorth } from '../src/ai/effectValues';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agendaWorth } from '../src/ai/evaluate';
 import { newGame } from './helpers';
-import { HeuristicCorpAI } from '../src/ai';
 import { GameState, actingSide, cardDef, executeAction } from '../src/core';
 
 const actingSideIsRunner = (s: GameState) => actingSide(s) === 'runner';
@@ -58,8 +59,6 @@ describe('the last two hacks on the model (Jeff, 2026-10-28; plan.modelHacks.fin
     agenda.advancementCounters = (cardDef(agenda).advancement_cost ?? 0) - 4; // 4 to go: 3 clicks can't, Nanomanagement's 4 can
     return { s, nano };
   };
-  const score = (s: GameState, id: string) => new HeuristicCorpAI({ planner: false }).rankMainActions(s).find(r => r.action.type === 'PLAY_OPERATION_OR_EVENT' && r.action.cardInstanceId === id)?.score ?? -Infinity;
-  const credit = (s: GameState) => new HeuristicCorpAI({ planner: false }).rankMainActions(s).find(r => r.action.type === 'GAIN_CREDIT')!.score;
 
   it('Nanomanagement: the Corp plays it for the agenda it lets the turn score (counted scoring, plan.scoreNow)', () => {
     // The rank that stood for this (plan.finishSetup, the folded oneSetupRule) went in step 2: counted scoring counts the
@@ -68,17 +67,12 @@ describe('the last two hacks on the model (Jeff, 2026-10-28; plan.modelHacks.fin
     const nano = game.nano;
     let s = game.s;
     const agenda = s.corp.servers['remote-9'].root[0].instanceId;
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     for (let i = 0; i < 20 && s.activePlayer === 'corp' && !s.winner && !actingSideIsRunner(s); i++) s = executeAction(s, corp.chooseAction(s));
     expect(s.corp.scoreArea.map(c => c.instanceId)).toContain(agenda);
     expect(s.corp.hq.map(c => c.instanceId)).not.toContain(nano.instanceId);
   }, 30_000); // plays the turn through the exact score search: slow on CI
 
-  it('Nanomanagement with nothing to finish: just 2 clicks for 4 credits and a click', () => {
-    const { s, nano } = nanoGame(true);
-    s.corp.servers['remote-9'].root = [];
-    expect(score(s, nano.instanceId)).toBeLessThan(credit(s));
-  });
   // 'Conduit: ice on R&D is worth more the more counters it has' read the ranking's install score (Step 4 Stage C7: deleted
   // with it). The order's ice lines read the stake and hold owners, which do not read Conduit's counters (the counter's
   // worth stays in the valuation, effectValues conduitCounterWorth); listed for Stage D

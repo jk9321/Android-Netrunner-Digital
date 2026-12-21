@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 
@@ -96,7 +96,7 @@ const B1001 = 'B-1001';
 /** From the T8 board to the end of T8: each access answer on B-1001 in Remote 1. */
 function b1001Accesses(): { trash: boolean; credits: number }[] {
   const { state, runner } = boardBefore(67, RUN_AT);
-  const g = new GameRunner(state, { runner, corp: new HeuristicCorpAI() });
+  const g = new GameRunner(state, { runner, corp: createAgent('corp') });
   const out: { trash: boolean; credits: number }[] = [];
   for (let k = 0; k < 4000 && g.state.turnNumber <= state.turnNumber && !g.state.winner; k++) {
     const before = g.state;

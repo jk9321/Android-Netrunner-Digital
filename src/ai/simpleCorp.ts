@@ -26,13 +26,14 @@ import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
-import { archivesWantsIce, onRezOnly, stopReadings } from './corp/rez';
-import { BLOCK, asRezzed, breachAccesses, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { stopReadings } from './corp/rez';
+import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
+import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
 import { placedCounterWorth } from './effectValues';
-import { bareBonusOf, countsIcedRootsOf } from './cards';
-import { knownIncome, runnerMoney } from './nextTurnMoney';
-import { iceFitsRig, iceNeedNow, remoteLocked, rigTypes, runnerTurnBoard } from './iceFit';
+import { bareBonusOf, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
+import { knownIncome } from './nextTurnMoney';
+import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
 
@@ -64,30 +65,16 @@ export const SIMPLE = {
   remoteIce: 2,
   remoteIceOpen: 3,
   remoteIceMax: 4,
-  /** A server is locked when its break-in is above the Runner's credits plus this (its next turn's clicks). */
-  lockMargin: 3,
   /** Anti-hoard valve: agendas in HQ, Runner points, or cards left in R&D at which an agenda is jammed anyway. */
   jamHqAgendas: 2,
   jamRunnerPoints: 5,
   jamRdCards: 10,
   /** Jam only into a remote with at least this much ice. */
   jamIce: 2,
-  /** Also jam when HQ is open and holds 2+ agendas, into a remote that costs the Runner all its credits. */
-  exposedJam: false,
-  /** Install only an agenda that can be finished by next turn. */
-  readyOnly: false,
-  /** Advance an installed agenda whenever the lock money allows (v1: only when needed or spare). */
-  advanceAll: false,
   /** Central ice rez: rez when it stops the run, or when the Runner pays at least this share of its rez cost. */
   taxShare: 0.5,
   /** Also rez central ice while the money left stays within this of the floor (null: only when rich, richAbove over it). */
   rezBelowFloor: null as number | null,
-  /** On the agenda's server (or HQ holding agendas), rez every ice the Corp can pay for. */
-  stakesRezAll: false,
-  /** The Runner's clicks break one bioroid on a server (break-in and lock reads). */
-  bioroidClicks: false,
-  /** Remote ice choice: weight of ice that fits the rig (no breaker for it, or dearer than the Runner's budget). */
-  fitWeight: 0,
   /** Ice per central after the remote is built. */
   centralIceLate: 2,
   /** Draw when HQ holds fewer cards than this. */
@@ -100,8 +87,6 @@ export const SIMPLE = {
   purgeAt: 3,
   /** Runner turns a hit on HQ / R&D is remembered for. */
   hitTurns: 2,
-  /** react: HQ's second ice only once the remote is built (Jeff 12-19: scoring them out is the real fix). */
-  reactAfterRemote: true,
   /** react: R&D's second ice only while this share of R&D is agendas. */
   rdDenseShare: 0.15,
   /**
@@ -109,43 +94,16 @@ export const SIMPLE = {
    * with the rig's extra R&D accesses (breachAccesses: Deva Drone-style diggers) counted, to reach this; null = rdDenseShare.
    */
   rdHitOdds: null as number | null,
-  /** engine: never a second copy of an upgrade in the same server (A3: no install that does nothing new). */
-  upgradeOnce: false,
-  /** window (S3, odds not veto): with no lock, an agenda still goes into a remote that costs the Runner more than HQ. */
-  saferThanHq: false,
-  /** window: the jam valve only over hand size (not at it) and only with the remote's rez money in hand (M1). */
-  jamStrict: false,
-  /** HQ ice while agendas wait in HQ is picked by stopping power, not cheapness (H2). */
-  hqStrong: false,
-  /** Lock test against the Runner's budget projected to its turn (credits + what it raises before running, S2). */
-  projectedHold: false,
-  /** window: the lock test counts the credits the Corp will spend advancing the agenda this turn. */
-  lockAfterAdvance: false,
-  /** engine: the operation or ability that does the most (not the first that does anything), never below the floor. */
-  engineBest: false,
   /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. 3 = the 12-19 milestone (path B). */
   lookahead: 3,
-  /** With lookahead: candidates are distinct forks (agenda, remote ice, central ice, money, support), and a non-winning score line is searched, not forced. */
-  forks: false,
   /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
   depth2: false,
-  /** R1: R&D's second and later ice only while rdHitChance >= rdByOddsAt. */
-  rdByOdds: false,
-  rdByOddsAt: 0.3,
   /** With lookahead: an agenda install/advance into a remote that passes the hold walk is not searched. */
   protectAgenda: false,
   /** Engine steps the B3 Corp turn may take. */
   depth2Steps: 200,
-  /** Runner clicks the fit test reads for click breaks (0: credits only; 4: the window-count bar's reading). */
-  fitClicks: 0,
-  /** fits() by beta's Runner-turn hold walk (iceFit.ts iceFitsRig) instead of the credit-need test. */
-  fitWalk: false,
-  /** locked() by beta's Runner-turn hold walk (iceFit.ts remoteLocked) instead of lockCost. */
-  lockWalk: false,
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
-  /** money: an advance that pays (credits now plus the turn-start payment its counter unlocks) is a money click. */
-  advancePays: true,
   /**
    * Assets go behind ice (lesson A1, Jeff 2.5 a game): into an iced remote with an empty root (the lightest), not the
    * scoring remote while agendas wait in HQ; a new remote only when there is none.
@@ -156,11 +114,6 @@ export const SIMPLE = {
    * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
    */
   assetWide: false,
-  /**
-   * Ice choice reads the server's break-in on the board after the install (the engine's real strengths: Scatter Field
-   * alone, harmonics, Rime), minus the break-in before, instead of the new ice's own need read from HQ.
-   */
-  placeAfter: false,
   /**
    * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
    * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
@@ -196,48 +149,24 @@ const isCentral = (id: string) => id === 'hq' || id === 'rd' || id === 'archives
 const remotes = (s: GameState): ServerState[] => Object.values(s.corp.servers).filter(v => v.isRemote);
 
 
-/** Credits the Runner needs to get through `ice` as rezzed (BLOCK: it can't). */
-function iceNeed(rb: GameState, ice: CardInstance): number {
+/**
+ * An error a read below swallowed (its fallback answer stands), counted by where. Under vitest it is thrown, so a test
+ * meets it, unless SIMPLE_SWALLOW_OK is set.
+ */
+export const swallowedCounts: Record<string, number> = {};
+function swallowed(where: string, err: unknown): void {
+  swallowedCounts[where] = (swallowedCounts[where] ?? 0) + 1;
+  if (typeof process !== 'undefined' && process.env?.VITEST && !process.env?.SIMPLE_SWALLOW_OK) throw err;
+}
+
+/** Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (runs.ts iceCreditNeed; BLOCK: it can't). */
+function runIceNeed(state: GameState, ice: CardInstance): number {
   try {
-    return iceCreditNeed(rb, asRezzed(rb, ice));
-  } catch {
+    return iceCreditNeed(state, asRezzed(state, ice));
+  } catch (err) {
+    swallowed('runIceNeed', err);
     return 0;
   }
-}
-
-/**
- * Credits the Runner needs next turn for each ice on the server, as rezzed. Its clicks (3 after the run's) break one
- * bioroid at most: the ice where clicks save the most is read with them, every other with credits only.
- */
-function serverNeeds(s: GameState, ice: CardInstance[]): number[] {
-  if (!SIMPLE.bioroidClicks) {
-    const rb = runnerTurnBoard(s);
-    return ice.map(c => iceNeed(rb, c));
-  }
-  const withClicks = runnerTurnBoard(s, 3);
-  const noClicks = runnerTurnBoard(s, 0);
-  const n0 = ice.map(c => iceNeed(noClicks, c));
-  const n3 = ice.map(c => iceNeed(withClicks, c));
-  let best = -1;
-  let gap = 0;
-  for (let i = 0; i < ice.length; i++) {
-    const g = n0[i] === BLOCK ? (n3[i] === BLOCK ? 0 : Infinity) : n0[i] - n3[i];
-    if (g > gap) {
-      gap = g;
-      best = i;
-    }
-  }
-  return n0.map((n, i) => (i === best ? n3[i] : n));
-}
-
-/** Credits the Runner needs next turn to get through every ice on the server, all read as rezzed. */
-export function breakIn(s: GameState, server: ServerState, extra?: CardInstance): number {
-  let sum = 0;
-  for (const n of serverNeeds(s, extra ? [...server.ice, extra] : server.ice)) {
-    if (n === BLOCK) return BLOCK;
-    sum += n;
-  }
-  return sum;
 }
 
 /** Credits to rez the unrezzed ice on a server. */
@@ -249,7 +178,8 @@ function rezMoney(s: GameState, server: ServerState | undefined): number {
 function safeRezCost(s: GameState, c: CardInstance): number {
   try {
     return rezCostOf(s, c);
-  } catch {
+  } catch (err) {
+    swallowed('rezCost', err);
     return cardDef(c).cost ?? 0;
   }
 }
@@ -269,51 +199,19 @@ export function scoringRemote(s: GameState): ServerState | undefined {
 }
 
 /**
- * Credits the Corp must still spend rezzing ice on `server` so the Runner can't get in next turn (break-in above its
- * credits + 3): 0 when the rezzed ice already does it, Infinity when even all of it does not. The cheapest of: one
- * unrezzed ice it can't get past at all, or unrezzed ice taken by tax per credit until the break-in is past its budget.
+ * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
+ * `creditsAfter`: beta's Runner-turn hold walk (iceFit.ts remoteLocked, the one owner).
  */
-export function lockCost(s: GameState, server: ServerState | undefined): number {
-  if (!server || !server.ice.length) return Infinity;
-  const budget = s.runner.credits + (SIMPLE.projectedHold ? safeRunnerMoney(s) : SIMPLE.lockMargin);
-  const needs = serverNeeds(s, server.ice);
-  const items = server.ice.map((c, i) => ({ need: needs[i], rez: c.isRezzed ? 0 : safeRezCost(s, c) }));
-  let need = 0;
-  for (const it of items) if (it.rez === 0) need = it.need === BLOCK || need === BLOCK ? BLOCK : need + it.need;
-  if (need === BLOCK || need > budget) return 0;
-  const open = items.filter(it => it.rez > 0);
-  const wall = Math.min(Infinity, ...open.filter(it => it.need === BLOCK).map(it => it.rez));
-  let cost = 0;
-  let greedy = Infinity;
-  for (const it of open.filter(it => it.need !== BLOCK).sort((a, b) => b.need / b.rez - a.need / a.rez)) {
-    if (it.need <= 0) continue;
-    cost += it.rez;
-    need += it.need;
-    if (need > budget) {
-      greedy = cost;
-      break;
-    }
-  }
-  return Math.min(wall, greedy);
-}
-
-function safeRunnerMoney(s: GameState): number {
-  try {
-    return runnerMoney(s);
-  } catch {
-    return SIMPLE.lockMargin;
-  }
-}
-
-/** Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez. */
 export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.credits): boolean {
-  if (SIMPLE.lockWalk) return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
-  return lockCost(s, server) <= creditsAfter;
+  return remoteLocked(s, server.id, s.corp.credits - creditsAfter);
 }
 
-/** Credits promised to the scoring remote: what locks it, or (when nothing can) its rez money. */
+/**
+ * Credits promised to the scoring remote: the cheapest rez set that holds it over the Runner's next turn (iceFit.ts
+ * lockRezCost, the hold walk), or (when none the Corp can pay for holds) its rez money.
+ */
 function remoteMoney(s: GameState, server: ServerState | undefined): number {
-  const lock = lockCost(s, server);
+  const lock = server ? lockRezCost(s, server.id) : Infinity;
   return Number.isFinite(lock) ? lock : rezMoney(s, server);
 }
 
@@ -325,17 +223,12 @@ export function creditFloor(s: GameState): number {
 
 const sameAction = (a: GameAction, b: GameAction) => JSON.stringify(a) === JSON.stringify(b);
 
-/**
- * placeAfter: what installing `card` adds to its server's break-in, read on the board after the install (BLOCK when the
- * server becomes a wall it was not). The ice already there is read with the new one beside it.
- */
-function placedNeed(s: GameState, action: GameAction, card: CardInstance, before: number): number {
-  const after = settled(s, action, 'simpleCorp');
-  const server = after && Object.values(after.corp.servers).find(v => v.ice.some(c => c.instanceId === card.instanceId));
-  if (!after || !server) return 0;
-  const b = breakIn(after, server);
-  if (b === BLOCK) return before === BLOCK ? 0 : BLOCK;
-  return before === BLOCK ? -1 : Math.max(-1, b - before);
+/** rootRez below the floor: the card's click ability, legal right after its rez, leaves the Corp richer than before the rez. */
+function rezUsePays(s: GameState, rez: GameAction, card: CardInstance): boolean {
+  const after = settled(s, rez, 'simpleCorp');
+  const use = after && getLegalActions(after, 'corp').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
+  const used = use && settled(after, use, 'simpleCorp');
+  return !!used && used.corp.credits > s.corp.credits;
 }
 
 /** keepStrength: installing `card` lowers the strength of an ice already on its server (read as rezzed, before v after). */
@@ -438,22 +331,6 @@ function netCredits(view: GameState, a: GameAction): { after: GameState; net: nu
   return { after, net: after.corp.credits - view.corp.credits };
 }
 
-/** What an operation or ability did, in credits: Corp credits and cards, the Runner's credits, cards, tags and rig. */
-function opWorth(before: GameState, after: GameState): number {
-  const r0 = before.runner,
-    r1 = after.runner;
-  const rig = (r: GameState['runner']) => r.rig.programs.length + r.rig.hardware.length + r.rig.resources.length;
-  return (
-    after.corp.credits - before.corp.credits +
-    (after.corp.hq.length - before.corp.hq.length + 1) +
-    (r0.credits - r1.credits) +
-    2 * (r0.grip.length - r1.grip.length) +
-    2 * (r1.tags - r0.tags) +
-    3 * (rig(r0) - rig(r1)) +
-    5 * (after.corp.score - before.corp.score)
-  );
-}
-
 /** Whether a played card or ability did something beyond spending itself: the Runner lost something, the Corp gained. */
 function didSomething(before: GameState, after: GameState): boolean {
   if (after.winner === 'corp') return true;
@@ -476,14 +353,9 @@ function didSomething(before: GameState, after: GameState): boolean {
   return false;
 }
 
-/** Whether `ice` fits the rig (iceFit.ts): budget the Runner's credits + lockMargin, clicks SIMPLE.fitClicks. */
+/** Whether `ice` fits the rig on `server` (a new remote when none): iceFit.ts iceFitsRig, the one owner. */
 export function fits(s: GameState, ice: CardInstance, server?: ServerState | 'new'): boolean {
-  if (SIMPLE.fitWalk) return iceFitsRig(s, ice, server && server !== 'new' ? server.id : null);
-  // The cheap test: no installed breaker covers it, or its credit need is past the Runner's credits + lockMargin
-  const rig = rigTypes(s);
-  if (rig !== 'any' && !iceSubtypes(ice).some(t => rig.has(t))) return true;
-  const need = iceNeedNow(s, ice, SIMPLE.fitClicks);
-  return need === BLOCK || need > s.runner.credits + SIMPLE.lockMargin;
+  return iceFitsRig(s, ice, server && server !== 'new' ? server.id : null);
 }
 
 /**
@@ -492,26 +364,16 @@ export function fits(s: GameState, ice: CardInstance, server?: ServerState | 'ne
  */
 function bestIceFor(ctx: Ctx, server: ServerState | 'new', ice: CardInstance[], cheapest = false): { card: CardInstance; action: GameAction } | undefined {
   const s = ctx.view;
-  const v1 = !SIMPLE.fitWeight;
-  const rb = runnerTurnBoard(s, v1 ? 4 : 0);
   const have = new Set((server === 'new' ? [] : server.ice).flatMap(c => iceSubtypes(c)));
   let best: { card: CardInstance; action: GameAction; score: number } | undefined;
-  const before = server === 'new' || !server.ice.length ? 0 : breakIn(s, server);
   for (const card of ice) {
     const action = installTo(ctx, card, server);
     if (!action) continue;
     if (SIMPLE.keepStrength && server !== 'new' && server.ice.length && weakensServer(s, action, card)) continue;
     const rez = safeRezCost(s, card);
-    const need = SIMPLE.placeAfter ? placedNeed(s, action, card, before) : iceNeed(rb, card);
-    // placeAfter: an ice that leaves its server weaker than before (Scatter Field no longer alone) is not placed there
-    if (need < 0) continue;
+    const need = iceNeedNow(s, card);
     const fresh = iceSubtypes(card).some(k => !have.has(k)) ? 1 : 0;
-    let score: number;
-    if (v1) score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
-    else {
-      const dear = rez > s.corp.credits - installCost(server) ? 10 : 0;
-      score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 + fresh - dear : SIMPLE.fitWeight * (fits(s, card, server) ? 1 : 0) + (need === BLOCK ? 20 : Math.min(need, 19)) + 2 * fresh - dear;
-    }
+    const score = cheapest ? -rez + (need === BLOCK ? 3 : Math.min(need, 3)) * 0.5 : (need === BLOCK ? 20 : need) + 0.5 * fresh - (rez > s.corp.credits ? 10 : 0);
     if (!best || score > best.score) best = { card, action, score };
   }
   return best;
@@ -635,7 +497,8 @@ function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number 
       if (!gr.step()) break;
       if (gr.state.activePlayer === 'runner' && !gr.state.activeRun && !activePrompt(gr.state)) break;
     }
-  } catch {
+  } catch (err) {
+    swallowed('secondTurn', err);
     return leaf(end);
   }
   const t2 = gr.state;
@@ -690,6 +553,15 @@ function fallback(state: GameState): GameAction {
   return legal.find(a => a.type === 'END_TURN') ?? legal.find(a => a.type === 'PASS') ?? legal.find(a => a.type === 'START_TURN') ?? legal[0];
 }
 
+/**
+ * An upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
+ * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
+ * pays their cost before they do anything.
+ */
+function waitsForRun(card: CardInstance): boolean {
+  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
+}
+
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
@@ -698,7 +570,10 @@ function turnStart(ctx: Ctx): GameAction {
     const rezzes = ctx.legal.filter(a => a.type === 'REZ_CARD');
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
-      if (!card || !isAsset(card) || isTrap(card.cardCode)) continue;
+      if (!card || isIce(card)) continue;
+      // Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): turn-start payers, La Costa
+      // Grid, Clearinghouse; other upgrades wait for a run (waitsForRun)
+      if (!rezAllowed(s, card, keep) || waitsForRun(card)) continue;
       if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
     }
   }
@@ -731,8 +606,6 @@ interface Main {
   hqServer: ServerState;
 }
 
-/** HQ's ice is light (cheapest) unless hqStrong and agendas wait there. */
-const hqCheap = (m: Main) => !(SIMPLE.hqStrong && m.agendasInHq.length > 0);
 const canRez = (m: Main, server: ServerState | 'new', card: CardInstance) => m.credits - installCost(server) >= Math.min(safeRezCost(m.s, card), SIMPLE.floorMax);
 
 /** Agendas left in R&D per card (the Corp knows its deck's contents, never their order). */
@@ -746,36 +619,21 @@ function rdHitChance(s: GameState): number {
   for (let i = 0; i < k; i++) miss *= Math.max(0, n - a - i) / (n - i);
   return 1 - miss;
 }
-/** rdByOdds (R1): R&D past its first ice only while one R&D run (with the rig's extra accesses) finds an agenda often enough. */
-const rdMayTakeIce = (m: Main, v: ServerState) => !SIMPLE.rdByOdds || v !== m.rd || v.ice.length === 0 || rdHitChance(m.s) >= SIMPLE.rdByOddsAt;
 const rdWorthIcing = (s: GameState) => (SIMPLE.rdHitOdds == null ? rdAgendaShare(s) >= SIMPLE.rdDenseShare : rdHitChance(s) >= SIMPLE.rdHitOdds);
 
 /** Window: an agenda into the scoring remote when it is locked, or the anti-hoard valve. */
 function windowStep(m: Main): GameAction | undefined {
-  const { s, remote, agendasInHq, credits, hq, hqServer } = m;
+  const { s, remote, agendasInHq, credits, hq } = m;
   if (!agendasInHq.length || !remote || !openRemote(remote) || !remote.ice.length) return undefined;
-  const ready = SIMPLE.readyOnly ? agendasInHq.filter(a => advancementRequirement(s, a) <= s.corp.clicks - 1 + s.corp.maxClicks) : agendasInHq;
-  const ag = [...ready].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b) || (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0];
+  const ag = [...agendasInHq].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b) || (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0];
   const install = ag && installTo(m.ctx, ag, remote);
   if (!install) return undefined;
-  const advNow = SIMPLE.lockAfterAdvance ? Math.min(Math.max(0, s.corp.clicks - 1), advancementRequirement(s, ag)) : 0;
-  if (locked(s, remote, credits - advNow)) return install;
+  if (locked(s, remote, credits)) return install;
   const runnerPts = s.runner.scoreArea.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0);
   const pressure = agendasInHq.length >= SIMPLE.jamHqAgendas || runnerPts >= SIMPLE.jamRunnerPoints || s.corp.rd.length <= SIMPLE.jamRdCards;
-  const full = SIMPLE.jamStrict ? hq.length > s.corp.handSizeLimit : hq.length >= s.corp.handSizeLimit;
-  const jamMoney = SIMPLE.jamStrict ? rezMoney(s, remote) : Math.min(remoteMoney(s, remote), 4);
+  const full = hq.length >= s.corp.handSizeLimit;
+  const jamMoney = Math.min(remoteMoney(s, remote), 4);
   if ((pressure || full) && remote.ice.length >= SIMPLE.jamIce && credits >= jamMoney) return install;
-  if (SIMPLE.saferThanHq) {
-    // S3: no lock, but the remote (its ice all rezzed) costs the Runner more than HQ does, and the Corp can rez it
-    const b = breakIn(s, remote);
-    const h = hqServer.ice.length ? breakIn(s, hqServer) : 0;
-    if (h !== BLOCK && (b === BLOCK || b > h) && credits >= rezMoney(s, remote)) return install;
-  }
-  if (SIMPLE.exposedJam) {
-    const hqOpen = !hqServer.ice.length || breakIn(s, hqServer) <= s.runner.credits;
-    const b = breakIn(s, remote);
-    if (hqOpen && agendasInHq.length >= 2 && (b === BLOCK || b > s.runner.credits) && credits >= remoteMoney(s, remote)) return install;
-  }
   return undefined;
 }
 
@@ -788,7 +646,7 @@ const STEPS: Record<string, Step> = {
     const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
     if (!adv || left <= 0 || m.credits - 1 < remoteMoney(m.s, m.held)) return undefined;
     if (left > m.s.corp.clicks && SIMPLE.advanceGuard !== 'off' && (SIMPLE.advanceGuard === 'bare' ? !m.held.ice.length : !locked(m.s, m.held, m.credits - 1))) return undefined;
-    if (SIMPLE.advanceAll || left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
+    if (left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
     return undefined;
   },
   // Tagged Runner: trash its dearest resource while the money stays above 3
@@ -807,13 +665,13 @@ const STEPS: Record<string, Step> = {
   cover: m => {
     if (!m.iceInHq.length) return undefined;
     if (m.rd.ice.length === 0) return bestIceFor(m.ctx, m.rd, m.iceInHq, true)?.action;
-    if (m.hqServer.ice.length === 0 && (m.agendasInHq.length > 0 || m.s.turnNumber >= 3)) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, hqCheap(m))?.action;
+    if (m.hqServer.ice.length === 0 && (m.agendasInHq.length > 0 || m.s.turnNumber >= 3)) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
     return undefined;
   },
   // HQ's first ice while it holds an agenda (Jeff: relief while agendas wait); no R&D cover
   hqFirst: m => {
     if (!m.iceInHq.length || !m.agendasInHq.length || m.hqServer.ice.length) return undefined;
-    return bestIceFor(m.ctx, m.hqServer, m.iceInHq, hqCheap(m))?.action;
+    return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
   },
   // R&D's first, light ice
   rdFirst: m => (m.iceInHq.length && !m.rd.ice.length ? bestIceFor(m.ctx, m.rd, m.iceInHq, true)?.action : undefined),
@@ -822,7 +680,7 @@ const STEPS: Record<string, Step> = {
   react: m => {
     if (!m.iceInHq.length) return undefined;
     const remoteBuilt = !!m.remote && m.remote.ice.length >= SIMPLE.remoteIce;
-    if (m.agendasInHq.length && m.hqServer.ice.length < 2 && (m.agendasInHq.length >= 2 || m.ctx.hits.hq > 0) && (remoteBuilt || !SIMPLE.reactAfterRemote)) {
+    if (m.agendasInHq.length && m.hqServer.ice.length < 2 && (m.agendasInHq.length >= 2 || m.ctx.hits.hq > 0) && remoteBuilt) {
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq);
       if (pick && canRez(m, m.hqServer, pick.card)) return pick.action;
     }
@@ -873,17 +731,30 @@ const STEPS: Record<string, Step> = {
     const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
     return pick && m.credits - installCost(bare) >= m.floor ? pick.action : undefined;
   },
+  // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
+  // use, click money with a click left, an upgrade worth it), keeping the floor; a rez costs no click
+  rootRez: m => {
+    for (const a of m.ctx.legal) {
+      if (a.type !== 'REZ_CARD') continue;
+      const card = findInstalled(m.s, a.cardInstanceId);
+      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
+      const cost = safeRezCost(m.s, card);
+      // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
+      if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
+    }
+    return undefined;
+  },
   purge: m => (virusCountersInPlay(m.s) >= SIMPLE.purgeAt && m.s.corp.clicks >= 3 ? find(m.ctx, a => a.type === 'PURGE_VIRUS') : undefined),
   // v1: a second HQ ice while 2+ agendas wait
   hq2: m => {
     if (!m.iceInHq.length || m.agendasInHq.length < 2 || m.hqServer.ice.length >= 2) return undefined;
-    const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq, hqCheap(m));
+    const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq, true);
     return pick && m.credits - installCost(m.hqServer) >= 3 ? pick.action : undefined;
   },
   // v1: centrals to 2 and the remote to 4 once the remote is built, keeping the floor
   centrals: m => {
     if (!m.iceInHq.length || !m.remote || m.remote.ice.length < SIMPLE.remoteIce) return undefined;
-    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceLate && rdMayTakeIce(m, v)).sort((a, b) => a.ice.length - b.ice.length)[0];
+    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceLate).sort((a, b) => a.ice.length - b.ice.length)[0];
     if (central) {
       const pick = bestIceFor(m.ctx, central, m.iceInHq, true);
       if (pick && m.credits - installCost(central) >= m.floor) return pick.action;
@@ -905,7 +776,7 @@ const STEPS: Record<string, Step> = {
   // v1: a rich Corp ices deeper
   rich: m => {
     if (m.credits < m.floor + SIMPLE.richAbove || !m.iceInHq.length || !m.remote) return undefined;
-    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceRich && rdMayTakeIce(m, v)).sort((a, b) => a.ice.length - b.ice.length)[0];
+    const central = [m.rd, m.hqServer].filter(v => v.ice.length < SIMPLE.centralIceRich).sort((a, b) => a.ice.length - b.ice.length)[0];
     const target = central && central.ice.length < m.remote.ice.length - 1 ? central : m.remote.ice.length < SIMPLE.remoteIceRich ? m.remote : central;
     if (!target) return undefined;
     const pick = bestIceFor(m.ctx, target, m.iceInHq, target !== m.remote);
@@ -927,7 +798,7 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
  * so behind any other step it was never offered).
  */
-export const SHIP_STEPS = ['purge', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
+export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */
@@ -987,8 +858,8 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   if (scoreNow) return one(scoreNow);
   const score = scoreNowPlan(s);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
-  // A score-this-turn line that doesn't win: forced for the rules alone; with forks, the search's first candidate
-  if (scoreFirst && !(SIMPLE.forks && k > 1)) return one(scoreFirst);
+  // A score-this-turn line that doesn't win: forced
+  if (scoreFirst) return one(scoreFirst);
   if (s.corp.clicks <= 0) return one(endTurn);
   const hq = s.corp.hq;
   const m: Main = {
@@ -1004,7 +875,6 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
     rd: s.corp.servers.rd,
     hqServer: s.corp.servers.hq,
   };
-  if (SIMPLE.forks && k > 1) return { actions: forkCandidates(m, k, scoreFirst), reflex: false };
   const out: GameAction[] = [];
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
@@ -1056,74 +926,20 @@ function extraCandidates(m: Main): GameAction[] {
   return out;
 }
 
-type Fork = 'agenda' | 'remoteIce' | 'centralIce' | 'money' | 'support';
-
-/** Which strategic fork an action is: an agenda line, remote ice, central ice, money (credits, draw), or a support play. */
-function forkOf(s: GameState, a: GameAction): Fork {
-  if (a.type === 'ADVANCE_CARD' || a.type === 'SCORE_AGENDA') return 'agenda';
-  if (a.type === 'GAIN_CREDIT' || a.type === 'DRAW_CARD') return 'money';
-  if (a.type === 'INSTALL_CARD') {
-    const card = s.corp.hq.find(c => c.instanceId === a.cardInstanceId);
-    if (card && isAgenda(card)) return 'agenda';
-    if (card && isIce(card)) return a.asNewRemote || (a.targetServerId && !isCentral(a.targetServerId)) ? 'remoteIce' : 'centralIce';
-    if (card && CARD_PROFILES[card.cardCode]) return 'money';
-    return 'support';
-  }
-  if (a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') {
-    const r = netCredits(s, a);
-    return r && r.net >= 2 ? 'money' : 'support';
-  }
-  return 'support';
-}
-
-/**
- * Path B candidates (forks): the first action each step offers per fork, in step order (the rules' own pick first),
- * a fork the steps didn't offer filled in where it can be (the agenda into the scoring remote, the remote's best ice, the
- * thinnest central's ice, the best money click, the best support play), at most `k`. The look-ahead chooses among them.
- */
-function forkCandidates(m: Main, k: number, scoreFirst?: GameAction): GameAction[] {
-  const s = m.s;
-  const byFork = new Map<Fork, GameAction>();
-  const order: GameAction[] = [];
-  const add = (a: GameAction | undefined) => {
-    if (!a || order.some(b => sameAction(a, b))) return;
-    const f = forkOf(s, a);
-    if (byFork.has(f)) return;
-    byFork.set(f, a);
-    order.push(a);
-  };
-  add(scoreFirst);
-  for (const name of SIMPLE.steps) add(STEPS[name]?.(m));
-  // Fill the forks the steps left out
-  if (!byFork.has('agenda') && m.agendasInHq.length && m.remote && openRemote(m.remote) && m.remote.ice.length) {
-    const ag = [...m.agendasInHq].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b))[0];
-    add(installTo(m.ctx, ag, m.remote));
-  }
-  if (!byFork.has('remoteIce') && m.iceInHq.length) add(bestIceFor(m.ctx, m.remote ?? 'new', m.iceInHq)?.action);
-  if (!byFork.has('centralIce') && m.iceInHq.length) {
-    const central = [m.hqServer, m.rd].sort((a, b) => a.ice.length - b.ice.length)[0];
-    add(bestIceFor(m.ctx, central, m.iceInHq, true)?.action);
-  }
-  if (!byFork.has('money')) add(moneyAction(m.ctx) ?? find(m.ctx, a => a.type === 'GAIN_CREDIT'));
-  if (!byFork.has('support')) add(engineAction(m.ctx, m.floor));
-  if (!order.length) order.push(find(m.ctx, a => a.type === 'GAIN_CREDIT') ?? find(m.ctx, a => a.type === 'END_TURN') ?? fallback(m.ctx.state));
-  return order.slice(0, k);
-}
-
 function cost(s: GameState, id: string): number {
   const c = [...s.runner.rig.resources].find(x => x.instanceId === id);
   return c ? (cardDef(c).cost ?? 0) : 0;
 }
 
 /**
- * The best money click: an econ operation or ability that nets the most, an advance that pays (advancePays), an econ
+ * The best money click: an econ operation or ability that nets the most, an advance that pays, an econ
  * asset to install, else a credit.
  */
 function moneyAction(ctx: Ctx): GameAction | undefined {
   const s = ctx.view;
   let best: { a: GameAction; net: number } | undefined;
   for (const a of ctx.legal) {
-    const advance = a.type === 'ADVANCE_CARD' && SIMPLE.advancePays;
+    const advance = a.type === 'ADVANCE_CARD';
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const r = netCredits(s, a);
@@ -1157,8 +973,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const twice = (v: ServerState | undefined) => SIMPLE.upgradeOnce && !!v && v.root.some(x => x.cardCode === c.cardCode);
-    const a = (remote && !twice(remote) && installTo(ctx, c, remote)) || (!twice(s.corp.servers.hq) ? installTo(ctx, c, s.corp.servers.hq) : undefined);
+    const a = (remote && installTo(ctx, c, remote)) || installTo(ctx, c, s.corp.servers.hq);
     if (a) return a;
   }
   // Other assets into their own remote (not traps: those wait as bluffs below)
@@ -1168,19 +983,15 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
     if (a) return a;
   }
   // Other operations and abilities that do something, keeping the floor
-  let bestOp: { a: GameAction; score: number } | undefined;
   for (const a of ctx.legal) {
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY') continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const r = netCredits(s, a);
-    if (!r || r.after.corp.credits < Math.min(floor, s.corp.credits) - (SIMPLE.engineBest ? 0 : 2)) continue;
+    if (!r || r.after.corp.credits < Math.min(floor, s.corp.credits) - 2) continue;
     if (r.after.corp.credits < 0) continue;
     if (!didSomething(s, r.after)) continue;
-    if (!SIMPLE.engineBest) return a;
-    const score = opWorth(s, r.after);
-    if (!bestOp || score > bestOp.score) bestOp = { a, score };
+    return a;
   }
-  if (bestOp) return bestOp.a;
   // Traps as bluffs into their own remote while the money is spare
   for (const c of hq.filter(c => isAsset(c) && isTrap(c.cardCode))) {
     if (s.corp.credits < floor) break;
@@ -1209,7 +1020,14 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
-      const need = iceNeed(state, card);
+      // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
+      const atMatch = matchPointRez(state, card);
+      if (atMatch === 'rez') return rez;
+      if (atMatch === 'pass') continue;
+      // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
+      // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
+      if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
+      const need = runIceNeed(state, card);
       const budget = runBudget(state, serverId);
       const stops = need === BLOCK || need > budget;
       const subs = safeSubs(state, card);
@@ -1218,7 +1036,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires)
-      if (stakes && (SIMPLE.stakesRezAll || stops || need > 0 || !blocks)) return rez;
+      if (stakes && (stops || need > 0 || !blocks)) return rez;
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1245,10 +1063,18 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
   return null;
 }
 
+/** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
+function bypassedOnRez(state: GameState, server: ServerState, position: number, ice: CardInstance): boolean {
+  const up = asRezzed(state, ice);
+  const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };
+  return bypassesAhead(view, view.corp.servers[server.id].ice.slice(0, position + 1), true).has(ice.instanceId);
+}
+
 function safeStops(state: GameState): ReturnType<typeof stopReadings> {
   try {
     return stopReadings(state);
-  } catch {
+  } catch (err) {
+    swallowed('stopReadings', err);
     return [];
   }
 }
@@ -1256,7 +1082,8 @@ function safeStops(state: GameState): ReturnType<typeof stopReadings> {
 function safeSubs(state: GameState, ice: CardInstance): string[] {
   try {
     return plannedSubroutines(state, asRezzed(state, ice)).map(x => x.label);
-  } catch {
+  } catch (err) {
+    swallowed('subroutines', err);
     return [];
   }
 }
@@ -1264,7 +1091,8 @@ function safeSubs(state: GameState, ice: CardInstance): string[] {
 function safeBlocks(state: GameState, label: string, ice: CardInstance): boolean {
   try {
     return subroutineBlocks(state, label, ice);
-  } catch {
+  } catch (err) {
+    swallowed('subroutineBlocks', err);
     return false;
   }
 }

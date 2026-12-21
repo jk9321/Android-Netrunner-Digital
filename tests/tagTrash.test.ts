@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import '../src/ai'; // the AI entry: registers the reply agents and the oracle's play-out
 import { GameState, cardDef, createCardInstance, executeAction, findCardAnywhere } from '../src/core';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
-import { applyPlanOff, tuning } from '../src/ai/synergy';
-import { inDecision } from './helpers/pricing';
 
 /**
  * Jeff (2026-11-04, playing Sebastião Souza Pessoa against the Hard Corp): the Corp never trashed any of his
@@ -42,27 +41,7 @@ function position(): GameState {
 
 const title = (s: GameState, id: string) => cardDef(findCardAnywhere(s, id)!).title;
 
-/** The Corp's main actions, best first, as the deck-aware rule-based AI ranks them. */
-function ranked(s: GameState): string[] {
-  return inDecision(s, 'corp', () => new HeuristicCorpAI({ planner: false }).rankMainActions(s)).map(r =>
-    r.action.type === 'TRASH_RESOURCE' ? `trash ${title(s, r.action.cardInstanceId)}` : r.action.type,
-  );
-}
-
-// ownTrashRisk is deleted (F108, 2026-11-25: the tagged rate it switched off for the deciding Corp is gone for both sides)
-const PLANS = ['tagTrashNow', 'hqTrashCost'] as const;
-const before = (list: string[], a: string, b: string) => list.indexOf(a) >= 0 && list.indexOf(a) < list.indexOf(b);
-
 describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow, hqTrashCost)', () => {
-  it('trashing Manuel Lattes de Moura beats a click for a credit or a card', () => {
-    const s = position();
-    const list = ranked(s);
-    expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(true);
-    expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(true);
-    let after = executeAction(s, { type: 'TRASH_RESOURCE', player: 'corp', cardInstanceId: s.runner.rig.resources[0].instanceId });
-    after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
-    expect(after.runner.rig.resources.map(c => cardDef(c).title)).not.toContain('Manuel Lattes de Moura');
-  });
 
   // F120 (tracker): the HQ-payment pick pays Sebastião's cost with Doomscroll, not a spare Ping. Since F114 part P, Doomscroll
   // (an ice) is no tag punisher in the Corp's view, and nothing else in the pick keeps it over a Ping. The spare Ping is the
@@ -70,22 +49,8 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
   it.fails('F120: pays Sebastião with a spare Ping', () => {
     const s = position();
     let after = executeAction(s, { type: 'TRASH_RESOURCE', player: 'corp', cardInstanceId: s.runner.rig.resources[0].instanceId });
-    after = executeAction(after, new HeuristicCorpAI().chooseAction(after));
+    after = executeAction(after, new SimpleCorpAI().chooseAction(after));
     expect(after.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Doomscroll', 'Offworld Office', 'Ping']);
-  });
-
-  // What the two plans change on this board. Under the re-counted run pace Manuel's trash ranks above a credit and a card
-  // on its own price; without the plans Arruaceiras Crew and Lago still rank first
-  it('without tagTrashNow and hqTrashCost, Manuel ranks above a credit and a card, and Arruaceiras Crew and Lago rank first', () => {
-    for (const p of PLANS) tuning.plan[p] = false;
-    try {
-      const list = ranked(position());
-      expect(before(list, 'trash Manuel Lattes de Moura', 'GAIN_CREDIT')).toBe(true);
-      expect(before(list, 'trash Manuel Lattes de Moura', 'DRAW_CARD')).toBe(true);
-      expect(list.slice(0, 2).sort()).toEqual(['trash Arruaceiras Crew', 'trash Lago Paranoá Shelter']);
-    } finally {
-      for (const p of PLANS) tuning.plan[p] = true;
-    }
   });
 });
 
@@ -104,30 +69,12 @@ describe('the Corp trashes a tagged Sebastião’s connections (plan.tagTrashNow
 describe('the Corp pays Sebastião’s HQ cost with its least useful card (plan.hqTrashCost, report-22)', () => {
   it('turn 10: trashes Arruaceiras Crew, paying a spare Brân 1.0', () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
-    const corp = new HeuristicCorpAI();
+    const corp = new SimpleCorpAI();
     const a = corp.chooseAction(s);
     expect(a.type === 'TRASH_RESOURCE' ? title(s, a.cardInstanceId) : a.type).toBe('Arruaceiras Crew');
     let after = executeAction(s, a);
     for (let i = 0; i < 3 && after.pendingPrompts.length; i++) after = executeAction(after, corp.chooseAction(after));
     expect(after.runner.rig.resources.map(c => cardDef(c).title)).not.toContain('Arruaceiras Crew');
     expect(after.corp.hq.map(c => cardDef(c).title).sort()).toEqual(['Brân 1.0', 'Caveat Emptor', 'Sleipnir']);
-  }, 120000);
-
-  // Off is the deletion (U3-del commit 2, a31d1c7) on this tree: fe06b59, the branch with tagFirst deleted, plays Caveat
-  // Emptor here too. a31d1c7's own tree purges instead; it has the money step deleted (ad3768f, since reverted) and
-  // predates beta's U1d, R-146 and I83.
-  // On the re-counted odds, with the money step off as well, the Corp purges here, as a31d1c7's tree did (the support slot
-  // changes nothing); fe06b59 had the money step, so this arm keeps it on
-  it('plan.corpDebts.tagFirst off plays as tagFirst deleted (fe06b59): Caveat Emptor', () => {
-    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/report-22-t10-trash.json', import.meta.url), 'utf8'));
-    const saved = tuning.plan;
-    try {
-      applyPlanOff('corpDebts.tagFirst');
-      applyPlanOff('+corpDebts.moneyStep');
-      const a = new HeuristicCorpAI().chooseAction(s);
-      expect(a.type === 'PLAY_OPERATION_OR_EVENT' ? title(s, a.cardInstanceId) : a.type).toBe('Caveat Emptor');
-    } finally {
-      tuning.plan = saved;
-    }
   }, 120000);
 });

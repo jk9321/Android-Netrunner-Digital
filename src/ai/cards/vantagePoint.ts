@@ -2,13 +2,15 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, damageEachTurn, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth, tagCost } from '../runs';
+import { resolvedSubDamage } from '../tagUse';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
 import type { GameState } from '../../core';
-import { CardAI } from './types';
+import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
 import { K } from '../params';
 
@@ -21,6 +23,9 @@ const READ_WRITE_HOSTS = 4;
  * What the AI knows about each Vantage Point card's worth, one entry per card
  * (see ./types.ts). Adding a set: a file like this one, joined in ./index.ts.
  */
+
+/** Unleash's tag use: the free rez, and the subroutine it may resolve at the tags left once its cost removed one. */
+const UNLEASH_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: (state, n) => ({ freeRez: 1, damage: resolvedSubDamage(state, Math.max(0, n - 1)) }) };
 
 export const VANTAGE_POINT: Record<string, CardAI> = {
   // Chain Reaction
@@ -335,9 +340,12 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Unleash
   '36044': {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
-    // F119: "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs."
-    // (freeRez.ts pendingFreeRezzes reads it; the subroutine it may resolve is not read)
-    tagUse: { from: 'hq', needs: 1, spends: () => 1, does: () => ({ freeRez: 1 }) },
+    // F119: "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
+    // You may resolve 1 subroutine on that ice." (freeRez.ts pendingFreeRezzes reads the rez.) The subroutine resolves
+    // with the tag already removed: the best installed ice's damage at n - 1 tags (runs.ts resolvedSubDamage, Vicsek's X),
+    // on the damage clock as its own-turn damage (corpTurnDamage), so a lethal X is priced as the game there
+    corpTurnDamage: state => (state.runner.tags >= UNLEASH_USE.needs ? (UNLEASH_USE.does(state, state.runner.tags).damage ?? 0) : 0),
+    tagUse: UNLEASH_USE,
   },
   // The Red Room
   '36045': {
@@ -395,9 +403,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [1.5, 0] }, // A free advancement counter after an agenda
-    // Free to rez after an agenda; trash for an advancement counter in this root
-    corp: () => {
-      const counter = P(K.click) + 1;
+    // Free to rez after an agenda; trash for an advancement counter in this root, at its best place (keptCountersWorth)
+    corp: (state, code) => {
+      const counter = keptCountersWorth(state, code);
       return { keep: 0.6 * counter, upgrade: [0.8 * counter, 0] };
     },
   },
@@ -454,7 +462,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // 4 meat damage when the Runner spends credits from outside its pool here
     corp: (state, _code, { cost, slot }) => {
       const hosted = state.runner.rig.hardware.concat(state.runner.rig.programs, state.runner.rig.resources).some(c => (c.tokens.credit ?? 0) > 0 || !!getCardScript(c.cardCode)?.paysDuringRuns);
-      const at = (share: number) => perTurn(state, PACE.runs * share * (hosted ? 0.3 : 0.05) * damageWorth(state, 4), 'corp');
+      const at = (share: number) => damageEachTurn(state, 4, PACE.runs * share * (hosted ? 0.3 : 0.05), 'corp');
       // Installed: the runs its server draws (slot.share); else a remote's, and 0.6 of it on a central
       const value = at(slot?.share ?? PACE.remoteShare);
       return { keep: value - cost, upgrade: [value - cost, (slot ? value : 0.6 * value) - cost] };

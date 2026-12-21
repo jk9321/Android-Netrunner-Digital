@@ -6,7 +6,7 @@ import { runRank } from './helpers/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { asSide } from '../src/ai/pricing';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { HeuristicCorpAI } from '../src/ai/corpAI';
+import { createAgent } from '../src/ai';
 import { cont, giveCard, installIceForTest, installProgramForTest, newGame, passTurn, run, startRunnerTurn } from './helpers';
 
 const S_DOBRADO = '34012';
@@ -153,7 +153,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     s.runner.score = 5;
     s.corp.credits = 0;
     for (let i = 0; i < 5; i++) giveCard(s, 'runner', WINDOW);
-    const ai = { runner: new HeuristicRunnerAI(), corp: new HeuristicCorpAI() };
+    const ai = { runner: new HeuristicRunnerAI(), corp: createAgent('corp') };
     let state = s;
     for (let i = 0; i < 60 && state.activePlayer === 'runner' && !state.winner; i++) state = executeAction(state, ai[actingSide(state) ?? 'runner'].chooseAction(state));
     expect(state.runner.heap.some(c => c.cardCode === WINDOW)).toBe(true);

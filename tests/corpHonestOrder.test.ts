@@ -1,18 +1,15 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameAction, GameState, getLegalActions } from '../src/core';
-import { Agent, HeuristicCorpAI, createAgent } from '../src/ai';
+import '../src/ai';
+import { CardInstance, GameAction, GameState } from '../src/core';
+import { Agent, createAgent } from '../src/ai';
 import { breakerScript, iceSubtypes } from '../src/core/engine/ice';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
-import { inDecision, clearHandCaches } from '../src/ai/handValues';
-import { RankedCandidate, corpCandidates } from '../src/ai/corp/candidates';
-import { isCorpMain } from '../src/ai/corp/lines';
+import { clearHandCaches } from '../src/ai/handValues';
 import { corpSeenGrip } from '../src/ai/oracle';
-import { guessHidden } from '../src/ai/runnerReply';
 import { clearDamageThreats } from '../src/ai/effectValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // A namespace import, so that on a tree without the view (beta decad444) only the tests that read it fail
-import * as planner from '../src/ai/turnPlanner';
 
 /**
  * ai-corp-honest-order (brief rev 2, "Pins"; red team 2026-11-16 findings 1 and 2): the deciding Corp builds its order
@@ -85,50 +82,10 @@ function variants(s: GameState): [string, GameState][] {
   return out;
 }
 
-/** The deciding agent's order (the planner on): action, line and behind flag of each candidate. */
-const agentOrder = (s: GameState): string[] => {
-  reset();
-  return honest(() => new HeuristicCorpAI({ planner: true }).rankMainActions(structuredClone(s)) as RankedCandidate[]).map(r => `${key(r.action)} L${r.line}${r.behind ? ' behind' : ''}`);
-};
-/**
- * The order built on the state the deciding Corp builds it on (its view; before this branch, the real state itself):
- * line, behind flag and keys as well.
- */
-const decidingView = (s: GameState): GameState => ('corpDecisionView' in planner ? planner.corpDecisionView(s) : s);
-const keyed = (s: GameState, view: GameState): string[] =>
-  corpCandidates(view, getLegalActions(s, 'corp'), { held: null, freeExhausted: false }).map(c => `${key(c.action)} L${c.line}${c.behind ? ' behind' : ''} [${c.keys.join(',')}]`);
-const viewOrder = (s: GameState): string[] => {
-  reset();
-  return honest(() => {
-    const view = decidingView(s);
-    return inDecision(view, 'corp', () => keyed(s, view));
-  });
-};
-
 describe("the deciding Corp's order reads no hidden card (rule 10.2.2a)", () => {
-  // One test per fixture and variant, so a failure names its kind (R&D order or grip)
-  for (const [name, make] of FIXTURES) {
-    for (const [variant] of variants(make())) {
-      it(`builds the same order through the agent: ${variant} (${name})`, () => {
-        const s = make();
-        const v = variants(s).find(([n]) => n === variant)![1];
-        expect(agentOrder(v)).toEqual(agentOrder(s));
-      }, 240_000);
 
-      it(`gives every candidate the same line, behind flag and keys on its view: ${variant} (${name})`, () => {
-        const s = make();
-        const v = variants(s).find(([n]) => n === variant)![1];
-        expect(viewOrder(v)).toEqual(viewOrder(s));
-      }, 240_000);
-    }
-  }
-
-  // Every Corp agent (Corp review R1b): createAgent('corp') (SimpleCorpAI while plan.simpleCorp is on) and the old Corp;
-  // the order and key pins above read the old Corp's rankMainActions and stay its own
-  const AGENTS: [string, () => Agent][] = [
-    ['createAgent', () => createAgent('corp')],
-    ['HeuristicCorpAI', () => new HeuristicCorpAI({ planner: true })],
-  ];
+  // The Corp agent (Corp review R1b): createAgent('corp'), SimpleCorpAI (the old Corp was a second entry until its deletion)
+  const AGENTS: [string, () => Agent][] = [['createAgent', () => createAgent('corp')]];
   const pick = (v: GameState, make: () => Agent) => {
     reset();
     return key(honest(() => make().chooseAction(structuredClone(v))));
@@ -149,37 +106,4 @@ describe("the deciding Corp's order reads no hidden card (rule 10.2.2a)", () => 
       }, 600_000);
     }
   }
-
-  it('the variants change the order or its keys built on the real state (the pins test something)', () => {
-    const real = (s: GameState) => {
-      reset();
-      return honest(() => inDecision(s, 'corp', () => keyed(s, s)));
-    };
-    const moved = (s: GameState, kind: string) => variants(s).filter(([n]) => n.startsWith(kind)).some(([, v]) => JSON.stringify(real(v)) !== JSON.stringify(real(s)));
-    expect(moved(drawPlays(), 'R&D')).toBe(true);
-    expect(moved(drawPlays(), 'grip')).toBe(true);
-    expect(moved(shownIce(), 'grip')).toBe(true);
-  }, 240_000);
-
-  // Red team finding 3: one deal per decision, by construction. The view is the deal planTurn's Corp root made before
-  // this branch (guessHidden with the decision's seed, inside the planner's frozen context), so the playouts are unchanged
-  it("is the deal the planner's playouts started from before (every Corp main-phase fixture)", () => {
-    const names = readdirSync(new URL('./fixtures/', import.meta.url)).filter(f => f.endsWith('.json'));
-    let checked = 0;
-    for (const name of names) {
-      let s: GameState;
-      try {
-        s = read(name);
-      } catch {
-        continue;
-      }
-      if (!s?.corp || !isCorpMain(s)) continue;
-      const before = honest(() => withPricing({ frozen: true, decisionSeed: planner.decisionSeedFor(s, 'corp') }, () => guessHidden(s, planner.HIDDEN_DRAW_SAMPLE)));
-      const view = honest(() => planner.corpDecisionView(s));
-      expect(JSON.stringify(view), name).toBe(JSON.stringify(before));
-      expect(honest(() => planner.corpDecisionView(s)), `${name}: kept for the decision`).toBe(view);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(10);
-  });
 });

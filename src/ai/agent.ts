@@ -24,11 +24,9 @@ export interface Agent {
 export interface ScoredAction {
   action: GameAction;
   score: number;
-  /** Moved first by a "now or never" rule (corpAI tagFirst): the planner keeps it. */
-  tagFirst?: boolean;
 }
 
-/** The rule-based agents' options (corpAI.ts, runnerAI.ts). */
+/** The rule-based agents' options (runnerAI.ts; SimpleCorpAI takes its own). */
 export interface HeuristicOptions {
   /** The whole-turn planner while plan.turnPlanner is on (default on; off in the planner's rollouts). */
   planner?: boolean;
