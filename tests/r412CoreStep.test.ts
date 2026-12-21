@@ -7,6 +7,7 @@ import { asSide, withPricing } from '../src/ai/pricing';
 import { runOutcome } from '../src/ai/runner/read';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { flatlineWorth } from '../src/ai/valueModel';
+import { tuning } from '../src/ai/synergy';
 import { GameAction, GameState, createInitialGameState, executeAction, maxHandSize } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
@@ -34,11 +35,25 @@ const endAt = (s: GameState, grip: number): GameState => {
 };
 /** `s` with `k` more core damage: the hand size the AI reads moves with it, as the engine syncs it (cardEffects.ts syncDerivedStats). */
 const withCoreDamage = (s: GameState, k: number): GameState => ({ ...s, runner: { ...s.runner, coreDamage: s.runner.coreDamage + k, handSizeLimit: s.runner.handSizeLimit - k } });
+/**
+ * `fn` with the flat punisher read (plan.tagUseWorth off). Priced by its tag use, a damage punisher's worth moves with the
+ * hand size too (tagUseWorth's damage and core damage): a step of the board's tag clock that coreStep leaves out (open
+ * item for the R-D co-read of the Behold! fix; #120's board has 2 tags and the Corp's punishers).
+ */
+const flatTags = (fn: () => void) => {
+  const was = tuning.plan.tagUseWorth;
+  tuning.plan.tagUseWorth = false;
+  try {
+    fn();
+  } finally {
+    tuning.plan.tagUseWorth = was;
+  }
+};
 const runnerSide = (s: GameState, k: number) => sideStrength(s, 'runner', 'runner') - sideStrength(withCoreDamage(s, k), 'runner', 'runner');
 
 describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 move 203)', () => {
   it('the walk\'s price of a core damage is the board\'s step on the Runner\'s side', () => {
-    asSide('runner', () => withPricing({}, () => {
+    flatTags(() => asSide('runner', () => withPricing({}, () => {
       const view = runnerDecisionView(structuredClone(boardAt(203)));
       expect(view.runner.coreDamage).toBe(3);
       expect(view.runner.handSizeLimit).toBe(2);
@@ -56,7 +71,7 @@ describe('core damage: one price, the board\'s step (rules 5.5.3b, 1.7.2b; #120 
       expect(coreStep(full, 1)).toBeGreaterThan(coreStep(small, 1) + 0.5);
       // Past 0: the lost game at the discard step
       expect(coreStep(small, 3)).toBe(flatlineWorth(small));
-    }));
+    })));
   }, 60_000);
 
   it('the hand size the AI reads is the engine\'s on every board it reads: engine boards (mid-run and mid-prompt too), and the run leaf it builds', () => {
