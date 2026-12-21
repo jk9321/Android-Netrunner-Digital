@@ -11,7 +11,7 @@
 const terms = {
   // Scores (added to a move's score, or the score itself)
   /** REMOVE_TAG's score with a resource installed (scoreMain), while plan.runnerDebts.tag is on. Hand-picked; an L-48
-   * debt covering for the clear's price (tracker F134, F166). */
+   * debt covering for the clear's price. */
   tagRemovalResource: 1.2,
   /** REMOVE_TAG's score with no resource installed (scoreMain), while plan.runnerDebts.tag is on. The same debt. */
   tagRemovalNoResource: 0.3,

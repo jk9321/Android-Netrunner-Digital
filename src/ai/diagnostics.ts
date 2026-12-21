@@ -23,7 +23,7 @@ export interface Diagnostics {
   oracle: { turns: number; hits: number; ms: number };
   /**
    * turnPlanner.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
-   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's (R-270).
+   * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's.
    */
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; supportSlot: number; supportSlotWins: number; moneySlot: number; moneySlotWins: number; purgeSlot: number; purgeSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
   /** A Runner reply is being sampled (runnerReply.ts; scripts/value-owners/log.ts tags values inside it). Set with inReply. */

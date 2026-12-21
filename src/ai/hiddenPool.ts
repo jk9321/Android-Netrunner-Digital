@@ -54,7 +54,7 @@ export function onePool(state: GameState, viewer: SideCode): HiddenPool {
 
 /**
  * The HQ cards the Runner surely knows are there, by code: the agendas and the rest, each class by its sure count
- * (sureInHand, I83), as hqKnown below counts them. Known approximation (step 0's note 2, kept): the count is by class,
+ * (sureInHand), as hqKnown below counts them. Known approximation (step 0's note 2, kept): the count is by class,
  * so the code taken out can be a copy that left; it only removes a code present in a hidden zone, so it never adds a card.
  */
 export function sureHqCodes(state: GameState): string[] {
@@ -65,7 +65,7 @@ export function sureHqCodes(state: GameState): string[] {
 }
 
 /**
- * HQ's size and the HQ cards the Runner surely knows are there (sureInHand, I83; 10.2.2b, 1.12.3): the agendas, all of
+ * HQ's size and the HQ cards the Runner surely knows are there (sureInHand; 10.2.2b, 1.12.3): the agendas, all of
  * them (agendas and the rest, at most HQ's size), and the cards it can't place (`unseen`). The one count of HQ's split
  * into sure and unseen cards: runs.ts's HQ access prices (hqAgendaOdds, hqAgendaWorth, the breach's win chance, the
  * trap price) and zoneAgendas read it.
@@ -123,7 +123,7 @@ export function runnerHidden(state: GameState, channel: 'threat' | 'reply' = 're
 export const poolAgendas = (p: HiddenPool): string[] => p.codes.filter(isAgenda);
 
 /**
- * The unseen central cards (F177): the pool less its facedown installed ice. The hidden ice
+ * The unseen central cards: the pool less its facedown installed ice. The hidden ice
  * are `hiddenIce` of the pool's ice codes (`iceIn`), and the Runner can't tell which, so a central card is ice with the
  * pool's ice share left over: `factor` = (iceIn - hiddenIce) / iceIn (0 with no ice code, or fewer than are hidden: a
  * sure-card removal took one). One denominator for both readings below.
@@ -164,7 +164,7 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
 }
 
 /**
- * The agendas the Runner expects among the cards it can't place, by zone (R-308; step 0 r-d/r308/step0.md), from open
+ * The agendas the Runner expects among the cards it can't place, by zone (step 0 r-d/r308/step0.md), from open
  * facts only: the Corp's decklist (N cards, A agendas; both lists are known, RULE-HIDDEN-INFO), R&D's size (rule 4.2.4,
  * so K = N - |R&D| cards are out of R&D, whatever moved them), HQ's size (4.3.4), and the pool (onePool: the decklist less
  * the public cards and the marks). The one assumption is the rules' own: R&D is shuffled (a random subset of the deck), so
@@ -212,7 +212,7 @@ export function zoneAgendas(state: GameState): { hq: number; hqUnseen: number; r
 }
 
 /**
- * How far the cards the Corp has made public out of its draws count as a random sample of them (R-333). 0: not at all
+ * How far the cards the Corp has made public out of its draws count as a random sample of them. 0: not at all
  * (the Corp chose them, so they say nothing); 1: fully (L(x) as plain sampling odds). Measured on the hidden HQ cards'
  * real agendas at the Runner's turn starts (450 self-play games, 5,655 rows; r-d/r333/fit-report.md): the least
  * log-loss weight is 0.5 overall, 0.30 against a Corp that holds an agenda in HQ (an agenda seen there at 3+ turn
@@ -435,7 +435,7 @@ export function poolIce(p: HiddenPool): CardInstance[] {
 
 /**
  * The share of an unseen central card that `which` keeps (the tag punisher share of an HQ card): its non-ice codes, and its
- * ice codes at the central share of the pool's ice (centralBase, F177), over the unseen central cards; in [0, 1].
+ * ice codes at the central share of the pool's ice (centralBase), over the unseen central cards; in [0, 1].
  */
 export function centralShare(p: HiddenPool, which: (code: string) => boolean): number {
   const { unseen, factor } = centralBase(p);

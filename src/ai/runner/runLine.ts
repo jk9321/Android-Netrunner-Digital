@@ -11,7 +11,7 @@
  * with `keysClicks`, the lock is a constant of the question). Each end board's worth is memoized per question.
  *
  * The question (`runLine`): one run on one server, from the Runner's view only (the dealt view it decides on): from the
- * run's start (Traversal.fromRunStart: the caller's clicks after the run's own, R-14k; the fund, a run event's bonus) or
+ * run's start (Traversal.fromRunStart: the caller's clicks after the run's own; the fund, a run event's bonus) or
  * from where the run under way stands (fromIce, fromMovement). Never the turn walk, never retries. A
  * mid-resolution position is refused.
  *
@@ -129,7 +129,7 @@ export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /**
- * R-264 (brief rd-264-walk-size.md rev 1, item B): the most memo entries one Runner walk question makes before it is
+ * The most memo entries one Runner walk question makes before it is
  * answered at a coarser grain (Reading.budget, WalkGrain). A crash guard, not a learned number and not a share of the
  * Corp's work cap (R-D ruling, brief rev 1 end). Source: the lockstep pool (369 batch, nrdb and human deals, 23.5M walk
  * questions, both sides' searches, at 10,000) has 2 questions over 10,000 entries, both 19,288 (one
@@ -208,11 +208,11 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     jackOut: true,
     orEndTakesEnd: false,
     noStealEnds: false,
-    // R-265: Ansel 1.0's "cannot steal or trash Corp cards for the remainder of this run" ends with that run (CR 6.8.5,
+    // Ansel 1.0's "cannot steal or trash Corp cards for the remainder of this run" ends with that run (CR 6.8.5,
     // 6.9.6d), so a rerun (a new run) may steal. The other marks stay: damage, discards, bounced cards and the Corp-side
     // labels are what the first run did, and the end board prices them once
     newRun: ws => (ws.noSteal ? { ...ws, noSteal: false } : ws),
-    // R-264: the question's memo-entry budget (WALK_BUDGET), then the coarser grains; the last ('jack') has none
+    // The question's memo-entry budget (WALK_BUDGET), then the coarser grains; the last ('jack') has none
     ...(grain !== 'jack' ? { budget: WALK_BUDGET } : {}),
     ...(grain ? { grain } : {}),
     trashForCostBound: false,
@@ -224,7 +224,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
 }
 
 /**
- * R-142: the chance the card Diviner's damage trashed has an odd printed cost. It came at random from the grip as it was
+ * The chance the card Diviner's damage trashed has an odd printed cost. It came at random from the grip as it was
  * (`ws.grip` + 1): the cards bounced to it on the way (each its own cost's parity, `rigOdd`), the rest the grip the run
  * began with (its share `p`, WalkBoard.oddCost). Into an empty grip the bounced card is the one trashed. A bounced card is
  * counted in the grip still (an earlier damage's pick among them is not followed).
@@ -253,7 +253,7 @@ export interface Asked {
   refused?: Refusal;
   /** The best line's end board by its worth's parts (the line pass, the owners' worth): the playout's reading. */
   parts?: EndParts;
-  /** The clicks the run had at its start (the question's, R-14k): with the end board's, what the line spent. */
+  /** The clicks the run had at its start (the question's): with the end board's, what the line spent. */
   startClicks?: number;
   /**
    * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
@@ -301,7 +301,7 @@ export function runLine(state: GameState, server: string, options: RunOptions = 
   // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
   // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
   // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3); at a run-begin prompt
-  // ahead of it (R-174, Knickknack's trash queued first, 6.9.1c) it is still to come, so it is read as planned, once
+  // ahead of it (Knickknack's trash queued first, 6.9.1c) it is still to come, so it is read as planned, once
   if (options.derezOne && (!state.activeRun || derezToCome(state))) {
     const rest = { ...options, derezOne: false };
     let best = askRun(state, server, rest, opts);
@@ -341,11 +341,11 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   // The memo key's marks: the owners' with the labels by their total (C), a caller's own worth all of them. C's tail
   // throws at a label priced off the dyadic grid: then the question is walked with them all
   let tail = own ? marksTail : labelTotal(state);
-  // F199 (a declared approximation): the Corp's trash takes walk the free cards by their loss
+  // A declared approximation: the Corp's trash takes walk the free cards by their loss
   // price as the owners' end board prices them (a free card holds no counters when taken); a caller's own worth walks all
   let prices: number[] | undefined;
   const takePrice = !own ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
-  // R-264 (item B): the grain the question is walked at, kept for its later passes (the line pass, the frame checks'
+  // The grain the question is walked at, kept for its later passes (the line pass, the frame checks'
   // search) as `tail` is: a walk over WALK_BUDGET is answered again with no rerun after a stop, and one over it again by
   // the jack-out line; each a lower bound on the worth, counted (runFire), never a refusal
   let grain: WalkGrain | undefined;
@@ -376,7 +376,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   }
   // The line pass's value is the search's (the same folds, ties aside), so the search is not walked again beside it; with
   // the frame checks on (tests, the fuzzer) it is, and the two must agree. The check walk is not play's work: it is taken
-  // off the work meter (marked before, set back after, F153), so a question counts the same with the checks on or off
+  // off the work meter (marked before, set back after), so a question counts the same with the checks on or off
   const lined = walked(LINED);
   const value = lined.v;
   if (frameChecks.on) {

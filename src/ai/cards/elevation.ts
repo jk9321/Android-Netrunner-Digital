@@ -76,7 +76,7 @@ function sericultureAgenda(state: GameState): number {
 const onePerTurn = (worth: number, card: CardInstance): number => worth * paidOneATurn(counters(card, 'agenda'));
 
 /**
- * Embedded Reporting: 0 until the board can price a known top card of R&D (tracker F211). Its use puts a money
+ * Embedded Reporting: 0 until the board can price a known top card of R&D. Its use puts a money
  * operation on top, which the board doesn't hold, so a priced counter is bought and never cashed. F211 restores the
  * formula (the best money operation left in R&D as the next draw, over an average draw; beta 24d852cc).
  */
@@ -126,7 +126,7 @@ function transactionGain(state: GameState): number {
   return gains.length ? gains.reduce((a, b) => a + b, 0) / gains.length : 0;
 }
 
-/** IP Enforcement's agenda (F119): one in the Runner's score area with printed points X, 1 <= X <= n (the engine's ipTargets,
+/** IP Enforcement's agenda: one in the Runner's score area with printed points X, 1 <= X <= n (the engine's ipTargets,
  * core/scripts/elevation/corp/operations.ts), the most points, then the lowest printed requirement. Public: the score area. */
 function ipPick(state: GameState, n: number): { points: number; cost: number } | undefined {
   let best: { points: number; cost: number } | undefined;
@@ -505,7 +505,7 @@ export const ELEVATION: Record<string, CardAI> = {
     corp: (state, code, { cost, risk }) => ({ keep: perTurn(state, counterWorthOf(state, code, 'power'), risk, 0, 3) - cost }),
     counters: { power: () => 1.5 }, // 1 net damage each, when an agenda is scored or stolen
     counterFormulas: { power: gioanPower },
-    // R-246: the Runner's steal price (runs.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
+    // The Runner's steal price (runs.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
     runFacts: { stealToll: { damage: { kind: 'net', n: 1, plusCounters: { kind: 'power', max: 2 } }, firstEachTurn: true, rezzed: true } },
     // "Do 1 net damage plus 1 net damage for each power counter removed this way" (up to 2). The text read 3 whatever the
     // counters (ai-winnow-reach): 1 and the most counters a copy on the board hosts, up to 2. Counters are placed only when
@@ -540,7 +540,7 @@ export const ELEVATION: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     synergy: { gives: { econ: 0.5 }, wants: { tags: 1.5 }, when: ['ifTagged'] },
     tagUse: {
-      // F119: "[click], remove 1 tag: Gain 2 credits." and "The first time each turn a tag is removed, you may reveal and install 1
+      // "[click], remove 1 tag: Gain 2 credits." and "The first time each turn a tag is removed, you may reveal and install 1
       // card from HQ, ignoring all costs." (the click's tag as the first removal on the Corp's next turn; HQ's size only)
       from: 'identity',
       needs: 1,
@@ -594,7 +594,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35063': {
     damageAtOnce: 2,
     synergy: { gives: { ice: 1, tags: 1, damage: 1 }, wants: { tags: 0.5 }, when: ['ifTagged'] },
-    // F119: "Do 2 net damage if the Runner has at least 2 tags." (a subroutine, during a run)
+    // "Do 2 net damage if the Runner has at least 2 tags." (a subroutine, during a run)
     tagUse: { from: 'run', needs: 2, spends: () => 0, does: () => ({ damage: 2 }) },
   },
   // N-Pot
@@ -603,7 +603,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35065': {
     synergy: { gives: { denial: 1.5 }, wants: { tags: 1.5 }, when: ['ifTagged'] },
     tagUse: {
-      // F119: "Remove any number of tags. The Runner loses 5 credits for each tag removed this way. Gain credits equal to the
+      // "Remove any number of tags. The Runner loses 5 credits for each tag removed this way. Gain credits equal to the
       // number of credits the Runner lost." Tags past ceil(credits / 5) buy nothing (rule 1.10.3b). cardPlans.ts reads it
       from: 'hq',
       needs: 1,
@@ -618,7 +618,7 @@ export const ELEVATION: Record<string, CardAI> = {
     placesCounters: () => 1,
     synergy: { wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: {
-      // F119: "As an additional cost to play this operation, remove X tags. Install 1 agenda from the Runner's score area with a
+      // "As an additional cost to play this operation, remove X tags. Install 1 agenda from the Runner's score area with a
       // printed agenda point value equal to X. If the Runner is still tagged, place 1 advancement counter on that agenda."
       // (X is an additional cost, rules 1.16.10 and 1.16.2c)
       from: 'hq',
@@ -712,7 +712,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Lamplighter
   '35080': {
     synergy: { gives: { ice: 1, tags: 1 }, wants: { tags: 0.5 }, when: ['ifTagged', 'onScore'] },
-    // F119: "End the run if the Runner is tagged." (a subroutine, during a run)
+    // "End the run if the Runner is tagged." (a subroutine, during a run)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: () => ({ endRun: 1 }) },
   },
   // Petty Cash

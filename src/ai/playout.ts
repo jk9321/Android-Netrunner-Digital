@@ -66,7 +66,7 @@ export function rezCandidates(state: GameState, step: 'approach_ice' | 'approach
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!run || !server) return [];
-  // At the server: the root of the server the run will breach (runDestination: HQ on a Maintenance Access run, F158)
+  // At the server: the root of the server the run will breach (runDestination: HQ on a Maintenance Access run)
   const cards = step === 'approach_ice' ? (run.icePosition !== null && server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []) : (state.corp.servers[runDestination(run)]?.root ?? []);
   return cards.filter(c => !c.isRezzed && isLegalAction(state, { type: 'REZ_CARD', player: 'corp', cardInstanceId: c.instanceId }));
 }

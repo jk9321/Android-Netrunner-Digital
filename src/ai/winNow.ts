@@ -87,7 +87,7 @@ function usableSources(state: GameState): CardInstance[] {
  * it costs; an agenda in HQ takes a click to install. The cheapest set of agendas worth the points still needed must
  * fit (rule 1.17.3a: scored at its advancement requirement).
  *
- * F201/F202 (red team 2026-12-04 #1, #2): the target is the Corp's winning score (pointsToWin, rules 1.17.2), and an agenda
+ * #2: the target is the Corp's winning score (pointsToWin, rules 1.17.2), and an agenda
  * whose score now would also lower it (the identity's scoreProgress fact: Issuaq Adaptics' counter) counts that progress
  * too. Each requirement is read on a board with the inputs the Corp's turn can raise at their most (the Runner's tags and
  * core damage, the Corp's bad publicity: Freedom of Information, Ontological Dependence, Regulatory Capture), as
@@ -195,11 +195,11 @@ function canStillKill(state: GameState, sources: CardInstance[], agendas: { card
   return damage > state.runner.grip.length;
 }
 
-/** F201/F202: a root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
+/** A root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
 const agendaKey = (state: GameState, card: CardInstance): string =>
   cardDef(card).type_code === 'agenda' ? `:r${advancementRequirement(state, card) - (card.advancementCounters ?? 0)}:e${scoreProgress(state, card)}` : '';
 
-/** F201: the progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
+/** The progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
 const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
 
 /** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
@@ -429,7 +429,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   }
   const rd = state.corp.rd.map(c => c.instanceId).join();
   const scoredAt = (s: GameState) => s.corp.scoreArea.filter(c => cardDef(c).type_code === 'agenda' && !dividends.has(c.instanceId) && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId));
-  // F196: a line that leaves a newly installed agenda (installed on the score node's
+  // A line that leaves a newly installed agenda (installed on the score node's
   // board, not at the line's start) whose steal wins the game (stealWins, 10.3.1c) in a server that does not hold for the
   // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';

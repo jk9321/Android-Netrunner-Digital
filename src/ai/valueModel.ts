@@ -81,7 +81,7 @@ export function creditSlide(credits: number, need: number, broke = 0): number {
  * fit the Corp to a human's choices; play holds it at 1).
  */
 /**
- * F201: a side's progress to its win, its score read on the 7-point scale the point steps price (rules 1.17.2: a side wins at
+ * A side's progress to its win, its score read on the 7-point scale the point steps price (rules 1.17.2: a side wins at
  * its winning score, 7 changed by its identity; Issuaq Adaptics needs 1 less point per hosted power counter). Equal to the
  * score wherever no identity changes the target. The one owner every read of a score as nearness to the win goes through
  * (registry row "A side's progress to its win"; raw score reads stay only at the classed sites, tests/codeHealth.test.ts).
@@ -135,8 +135,8 @@ const memos = new WeakMap<GameState, MemoEntry>();
 /**
  * A value worked out once per position: the AI prices the same board many
  * times over in one decision (each ice's subroutines price the rig, which
- * prices runs on each server...). Kept on the state object, read only once asked (askedFreeze, R-115): in play an entry
- * hangs on the object alone (L-40); with frameChecks on (tests, fuzzer) it is dropped if the fingerprint moved (a test edits with the freeze off).
+ * prices runs on each server...). Kept on the state object, read only once asked (askedFreeze): in play an entry
+ * hangs on the object alone; with frameChecks on (tests, fuzzer) it is dropped if the fingerprint moved (a test edits with the freeze off).
  */
 export function memo<T>(state: GameState, key: string, work: () => T): T {
   const print = frameChecks.on ? fingerprint(state) : undefined;
@@ -159,7 +159,7 @@ export function memo<T>(state: GameState, key: string, work: () => T): T {
 }
 
 /**
- * On-hit audit of memo (test-only, F117, as threatsAudit is for damageThreat; off in play): with
+ * On-hit audit of memo (test-only, as threatsAudit is for damageThreat; off in play): with
  * `on`, every value served from a memo entry is worked out again on the asking board in the asking frame and compared
  * (numbers bit for bit, objects field by field). A mismatch is a hit the key let through: a value made in another frame
  * (`otherFrame`: the entry was made in a frame whose context key, frameKeys().context, differs from the asker's) or on
@@ -254,7 +254,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 
 /**
- * When the card is played (R-14h): 'now', a card in the hand on
+ * When the card is played: 'now', a card in the hand on
  * the board priced, or lost from it now; 'later', a card that arrives on a later turn and is paid with that turn's
  * money (handValues.ts drawMoney). Required at every call: each reader declares its class (tests/cardRateClass.test.ts).
  */
@@ -298,9 +298,8 @@ export function flatlineWorth(state: GameState): number {
 }
 
 /**
- * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score, F201) (rules 10.3.1c, 1.17.1; a board whose
- * game is already over is priced on the clock). The fact the Runner's steal prices (runs.ts) and the Corp's F173 shares
- * (R-209).
+ * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score) (rules 10.3.1c, 1.17.1; a board whose
+ * game is already over is priced on the clock). The fact the Runner's steal prices (runs.ts) and the Corp's F173 shares.
  */
 export const stealWins = (state: GameState, points: number): boolean => {
   const at = progress(state, 'runner');
@@ -326,7 +325,7 @@ const RD_FLOOR = 1;
  */
 export const runnerFlatlinesAtDiscard = (state: GameState): boolean => state.runner.handSizeLimit < 0;
 /**
- * R-290: the most cards the Corp may draw on the Runner's turn and still cover its next mandatory draw (corpDecksOut's
+ * The most cards the Corp may draw on the Runner's turn and still cover its next mandatory draw (corpDecksOut's
  * floor; 5.6.1e, 1.7.2c): its "may" draws during a run take no more (the Corp AI's answer prices the decked board).
  */
 export const corpDrawRoom = (state: GameState): number => Math.max(0, state.corp.rd.length - RD_FLOOR);
@@ -355,7 +354,7 @@ export const rdAfterDraw = (state: GameState): number => state.corp.rd.length - 
 export const corpPointScale = (viewer: SideCode | null = actingSide()): number => (viewer === 'corp' ? P(K.corpPoints) : 1);
 
 /**
- * Worth of the Runner winning on a steal (R-209): its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
+ * Worth of the Runner winning on a steal: its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
  * and what sampledEndWorth settles a Runner win to. P(K.corpPoints) scales the Corp's points for the Corp's own view only
  * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
@@ -588,7 +587,7 @@ export function sideCreditValue(state: GameState, side: SideCode, viewer: SideCo
 }
 
 /**
- * What `n` credits less cost `side`, as `viewer` prices them (F110): sideCreditValue's
+ * What `n` credits less cost `side`, as `viewer` prices them: sideCreditValue's
  * own difference between the credits now and `n` fewer, with the need read once. Exact: the need does not read the side's
  * credits (the Corp's keep asks its hold count with corpCredits Infinity, corp/rezMoney.ts; the Runner-view boardNeed and
  * buildTarget read none), so both reads of sideCreditValue would work it out on the same number. The money in reach is
@@ -704,7 +703,7 @@ export function stateEntries<V>(maps: WeakMap<GameState, Map<string, V>>, state:
   return entries;
 }
 /**
- * The generation key of the stateEntries maps (tracker L-26): a WeakMap can't be emptied, so its clear helper
+ * The generation key of the stateEntries maps: a WeakMap can't be emptied, so its clear helper
  * (tests, scripts) moves the map to a new generation, and a board's entries from an older one are dropped as it is next
  * asked. The maps stay `const`; in play nothing clears them (generation 0 throughout).
  */

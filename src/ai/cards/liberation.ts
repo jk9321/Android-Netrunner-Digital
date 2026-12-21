@@ -29,7 +29,7 @@ const threat = (state: GameState): number => Math.max(state.corp.score, state.ru
 /** A run on all three centrals in one turn: rare (Wizard's Chest, Jeitinho). */
 const allCentrals = (state: GameState): number => Math.min(0.25, 0.4 * runSuccess(state, 'hq') * runSuccess(state, 'rd') * runSuccess(state, 'archives'));
 
-/** Mindscaping's tag use (F119): "Resolve 1 of the following: Gain 4 credits and draw 2 cards. Add 1 card from HQ to the
+/** Mindscaping's tag use: "Resolve 1 of the following: Gain 4 credits and draw 2 cards. Add 1 card from HQ to the
  * top of R&D. / Do X net damage. X is equal to the number of tags the Runner has, up to 3." Untagged: 2 drawn, 1 back,
  * net 1 card. Today's tag clock does not count it (clock: false, the translation). */
 const MINDSCAPING_USE: TagUse = {
@@ -102,7 +102,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
     runner: (state, code, card) => Math.max(2 * P(K.click) + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (P(K.click) - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
-    // Hannah: the click comes back, on the paid board (R-189); the failure tag is unpriced (tracker row)
+    // Hannah: the click comes back, on the paid board; the failure tag is unpriced (tracker row)
     run: (): RunOptions => {
       return {};
     },
@@ -277,7 +277,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34035': {
     damageAtOnce: 1,
     synergy: { gives: { ice: 1, tags: 1, damage: 1 }, wants: { tags: 0.5 }, when: ['ifTagged', 'threat'] },
-    // F119: "If the Runner is tagged, do 1 core damage." (a subroutine, during a run)
+    // "If the Runner is tagged, do 1 core damage." (a subroutine, during a run)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) },
     // "Threat 4 -> When the Runner encounters this ice, give them 1 tag unless they spend [click]"
     // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
@@ -294,7 +294,7 @@ export const LIBERATION: Record<string, CardAI> = {
     placesCounters: () => 1,
     synergy: { gives: { econ: 1.5, install: 0.5, advance: 0.5 }, wants: { tags: 0.5 } },
     tagUse: {
-      // F119: "Gain 5 credits. You may install 1 card from HQ. You may remove 1 tag to place 1 advancement counter on that card."
+      // "Gain 5 credits. You may install 1 card from HQ. You may remove 1 tag to place 1 advancement counter on that card."
       // (another card in HQ to install; the install is in both modes and cancels). Today's tag clock does not count it
       from: 'hq',
       needs: 1,
@@ -344,7 +344,7 @@ export const LIBERATION: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 1, damage: 0.5 }, wants: { tags: 0.5 } },
     // "Do X net damage. X is equal to the number of tags the Runner has, up to 3." The text's X read as 0 (ai-winnow-reach);
-    // F119: read from its tag use
+    // Read from its tag use
     corpTurnDamage: state => (state.runner.tags >= MINDSCAPING_USE.needs ? (MINDSCAPING_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     tagUse: MINDSCAPING_USE,
   },
@@ -381,7 +381,7 @@ export const LIBERATION: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { tags: 1 }, wants: { tags: 0.5 } },
     tagUse: {
-      // F119: "[click], remove 1 tag: Shuffle this agenda into R&D. The Corp can use this ability only if this agenda is in the
+      // "[click], remove 1 tag: Shuffle this agenda into R&D. The Corp can use this ability only if this agenda is in the
       // Runner's score area." (its points leave the Runner's score area). Today's tag clock does not count it
       from: 'runnerScoreArea',
       needs: 1,
@@ -610,7 +610,7 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, 0.5 * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock()),
     // "The first time you encounter a piece of ice during that run, you may spend [click][click] to bypass it."
     runFacts: { firstIce: { option: 'alarmClock', clicks: 2 } },
-    // "When your turn begins, you may run HQ" (5.7.1d): the run the Corp's next-turn walk offers first (R-33a)
+    // "When your turn begins, you may run HQ" (5.7.1d): the run the Corp's next-turn walk offers first
     holdFacts: { turnStartRun: { server: 'hq' } },
   },
   // Jeitinho
@@ -755,7 +755,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34093': {
     takesFromRd: true,
     // The extra R&D card, taken when the next R&D position is worth something (as Rotary's).
-    // R-181: priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
+    // Priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
     promptAnswer: ({ state, side, prompt, memory }) =>
       side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory) > 0 ? 'yes' : 'no' } : undefined,
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
@@ -893,7 +893,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Capacitor
   '34116': {
     synergy: { gives: { ice: 1, econ: 0.5 }, wants: { tags: 1 }, when: ['ifTagged'] },
-    // F119: "While the Runner is tagged, this ice gets +2 strength. Gain 1 credit for each tag the Runner has." (during a run;
+    // "While the Runner is tagged, this ice gets +2 strength. Gain 1 credit for each tag the Runner has." (during a run;
     // the strength is no kind; the credits at most 10 tags, so the effect is finite at n = Infinity)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: (_state, n) => ({ corpCredits: Math.min(10, n) }) },
   },
