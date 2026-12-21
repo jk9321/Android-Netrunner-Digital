@@ -18,8 +18,9 @@
  *    also put in its owner's hand.
  * 3. Mechanics: a card's declared facts (its entry's keys and synergy.gives themes) map it to mechanics a generic owner
  *    prices: damage (the damage clock), tags (the tag clock), access (the Corp's HQ-agenda exposure), memory (muWorth),
- *    income (the side's credit slide). For each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags
- *    0 -> the tag use's need (at least 1), 0 -> 2 agendas in HQ, 0 -> 5 MU used, the card's side to 0 credits. A mechanic's
+ *    income (the side's credit slide), counters (countersWorth, inside the card's own term: the own move is what the term
+ *    moves beyond countersWorth's price of the counters placed). For each, a driver moves the board the way that owner reads it: grip 5 -> 2, tags
+ *    0 -> the tag use's need (at least 1), 0 -> 2 agendas in HQ, 0 -> 5 MU used, the card's side to 0 credits, 2 counters of each declared type on the installed card. A mechanic's
  *    name keys its driver (the board without the card is priced once per name), so a driver that varies carries it in the name.
  * 4. Flag (a facedown agenda in the Runner's view has no own term: the pool prices it): with the card placed, the card's own bucket (where its placement lands: rig card terms, the Corp's roots or
  *    ice, a hand) AND the generic owner's bucket both respond to the driver, each net of the board's own response
@@ -36,7 +37,7 @@ import { isIcebreaker } from '../../src/core/engine/ice';
 import type { GameState, SideCode } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { CARDS } from '../../src/ai/cards';
-import type { CardAI } from '../../src/ai/cards';
+import type { CardAI, CounterType } from '../../src/ai/cards';
 import { SYNERGY } from '../../src/ai/cards';
 import { coverageWorth, corpBoardValue, evaluate, handAndClicks, hqAgendasExposure, runnerRigValue, sideStrength, tagsWorth, damageClock } from '../../src/ai/evaluate';
 import { iceWorth } from '../../src/ai/iceValues';
@@ -102,19 +103,20 @@ function terms(state: GameState, side: SideCode, viewer: SideCode): Buckets {
 /** The memory a card gives (the engine's count, as runnerEffect reads it). */
 const memoryOf = (code: string): number => getCardScript(code)?.modifiers?.memory ?? 0;
 
+/** `fn` priced as `view` decides (the frame evaluate runs in). */
+const inView = <T>(state: GameState, view: SideCode, fn: () => T): T => inDecision(state, view, () => asSide(view, fn));
+
 /** Both sides' terms in `view`'s evaluate, checked against evaluate itself. */
 function breakdown(state: GameState, view: SideCode): Buckets {
-  return inDecision(state, view, () =>
-    asSide(view, () => {
-      const out = { ...terms(state, 'corp', view), ...terms(state, 'runner', view) };
-      const total = evaluate(state, view);
-      if (Math.abs(total) >= 1000) return { ...out, gameEnd: total };
-      const own = sideStrength(state, view, view) - sideStrength(state, view === 'corp' ? 'runner' : 'corp', view);
-      const sum = Object.entries(out).reduce((n, [k, v]) => n + (k.startsWith(view) ? v : -v), 0);
-      if (Math.abs(sum - total) > 1e-6 || Math.abs(own - total) > 1e-6) throw new Error(`breakdown ${sum} != evaluate ${total}: evaluate.ts sideStrength changed, update terms()`);
-      return out;
-    }),
-  );
+  return inView(state, view, () => {
+    const out = { ...terms(state, 'corp', view), ...terms(state, 'runner', view) };
+    const total = evaluate(state, view);
+    if (Math.abs(total) >= 1000) return { ...out, gameEnd: total };
+    const own = sideStrength(state, view, view) - sideStrength(state, view === 'corp' ? 'runner' : 'corp', view);
+    const sum = Object.entries(out).reduce((n, [k, v]) => n + (k.startsWith(view) ? v : -v), 0);
+    if (Math.abs(sum - total) > 1e-6 || Math.abs(own - total) > 1e-6) throw new Error(`breakdown ${sum} != evaluate ${total}: evaluate.ts sideStrength changed, update terms()`);
+    return out;
+  });
 }
 
 const minus = (a: Buckets, b: Buckets): Buckets => Object.fromEntries(Object.keys({ ...a, ...b }).map(k => [k, (a[k] ?? 0) - (b[k] ?? 0)]));
@@ -215,11 +217,17 @@ interface Mechanic {
   facts: string[];
   /** The board with the driver on. */
   drive: (s: GameState) => GameState;
+  /**
+   * The owner's price of the driver when it sits inside the card's own term (a counter on the card: countersWorth), as
+   * the card's side gains, in `view`. The own response is then what the card's term moves beyond it.
+   */
+  inside?: (driven: GameState, view: SideCode) => number;
 }
 
 const themes = (code: string): string[] => Object.keys(SYNERGY[code]?.gives ?? {});
 
 function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
+  const side = getCardDefinition(code).side_code as SideCode;
   const out: Mechanic[] = [];
   const has = (keys: (keyof CardAI)[]) => keys.filter(k => entry[k] !== undefined) as string[];
   const damageFacts = [
@@ -275,7 +283,6 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
   }
   const incomeFacts = [...has(['turnIncome', 'dividends', 'scoreCredits']), ...(themes(code).includes('econ') ? ['synergy.gives.econ'] : [])];
   if (incomeFacts.length) {
-    const side = getCardDefinition(code).side_code as SideCode;
     out.push({
       name: `income (${side})`,
       owner: `${side}.credits`,
@@ -285,6 +292,30 @@ function mechanicsOf(code: string, entry: CardAI): Mechanic[] {
         const d = structuredClone(s);
         d[side].credits = 0;
         return d;
+      },
+    });
+  }
+  // A profiled card's hosted credits are its payout's (runnerCardValue, corpCardWorth), not countersWorth's; agenda
+  // counters are priced in the score area (sideStrength's scored counters), and no board here scores the card
+  const counterTypes = [...new Set([...Object.keys(entry.counters ?? {}), ...Object.keys(entry.counterFormulas ?? {})])].filter(
+    t => !(t === 'credit' && profileOf(code)) && t !== 'agenda',
+  ) as CounterType[];
+  if (counterTypes.length) {
+    const onCard = (d: GameState) => [...d.corp.servers['remote-2'].root, ...d.corp.servers.hq.ice, ...d.runner.rig.programs, ...d.runner.rig.hardware, ...d.runner.rig.resources].find(c => c.cardCode === code);
+    out.push({
+      name: `counters (${counterTypes.join(', ')})`,
+      owner: `${side}.counters`,
+      facts: counterTypes.map(t => `counters.${t}`),
+      // Two counters of each declared type on the installed card (a card in hand is left as it is)
+      drive: s => {
+        const d = structuredClone(s);
+        const card = onCard(d);
+        if (card) for (const t of counterTypes) card.tokens[t] = (card.tokens[t] ?? 0) + 2;
+        return d;
+      },
+      inside: (driven, view) => {
+        const card = onCard(driven)!;
+        return inView(driven, view, () => counterTypes.reduce((n, t) => n + countersWorth(driven, card, t), 0));
       },
     });
   }
@@ -380,7 +411,10 @@ export function auditCards(opts: { codes?: string[]; grips?: number[] } = {}): A
             const bareOn = bareOf(`${board}:${m.name}`, m.drive(base), view);
             const cardOn = breakdown(m.drive(withCard), view);
             const response = (bucket: string) => (cardOn[bucket] ?? 0) - (card[bucket] ?? 0) - ((bareOn[bucket] ?? 0) - (bare[bucket] ?? 0));
-            responses.get(m.name)!.push({ board, view, place, own: own ? Math.round(response(own) * 100) / 100 : 0, owner: Math.round(response(m.owner) * 100) / 100 });
+            const ownMove = own ? response(own) : 0;
+            const inside = m.inside && place === 'installed' ? m.inside(m.drive(withCard), view) : undefined;
+            const ownerMove = inside ?? response(m.owner);
+            responses.get(m.name)!.push({ board, view, place, own: Math.round((ownMove - (inside ?? 0)) * 100) / 100, owner: Math.round(ownerMove * 100) / 100 });
           }
         }
       }
