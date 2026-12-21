@@ -24,9 +24,10 @@ export const tuning = {
     /**
      * The tag clock prices a tag punisher by what its tag use does (CardAI tagUse.does, evaluate.ts tagUseWorth), and the
      * Corp's view also counts a punisher its next draw may bring (R&D's contents, never the order). Off: a punisher is
-     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ. Jeff 12-20 (Behold!).
+     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ. Jeff 12-20 (Behold!). Off by default:
+     * it lost its Standard pair (-0.5 +- 0.5; Reapality+ -13 of 180, flatline wins 62 to 50), trace open.
      */
-    tagUseWorth: true,
+    tagUseWorth: false,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
     /**
