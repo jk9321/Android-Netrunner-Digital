@@ -800,13 +800,14 @@ const onScoreCard = (code: string): boolean => !!cardSynergy(getCardDefinition(c
 /**
  * Whether the Corp's turn the clock reads can score any agenda still in its decklist (agendaScorable on each): the gate of
  * a card that deals damage as an agenda is scored. Which server the agenda is scored from is not read (a Djupstad Grid's
- * root may be hidden from the Runner), so it errs toward a threat.
+ * root may be hidden from the Runner), so it errs toward a threat; with `serverId`, only an agenda scored from that
+ * server's root (agendaScorable's), the certain read of a card that fires only there (CardAI onScoreOwnServer).
  */
-export function anyAgendaScorable(state: GameState): boolean {
-  return memo(state, 'anyAgendaScorable', () => {
+export function anyAgendaScorable(state: GameState, serverId?: string): boolean {
+  return memo(state, serverId ? `anyAgendaScorable:${serverId}` : 'anyAgendaScorable', () => {
     const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
     const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => c.cardCode));
-    return [...codes].some(code => agendaScorable(state, code));
+    return [...codes].some(code => agendaScorable(state, code, serverId));
   });
 }
 
@@ -819,14 +820,16 @@ export function anyAgendaScorable(state: GameState): boolean {
  * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
  * advanced facedown card counts as a possible copy, which errs toward a threat.
  */
-export function agendaScorable(state: GameState, code: string): boolean {
-  return memo(state, `agendaScorable:${code}`, () => {
+export function agendaScorable(state: GameState, code: string, serverId?: string): boolean {
+  return memo(state, serverId ? `agendaScorable:${code}:${serverId}` : `agendaScorable:${code}`, () => {
     const need = getCardDefinition(code).advancement_cost ?? Infinity;
     const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
-    if (turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
-    const counters = Object.values(state.corp.servers)
-      .filter(sv => sv.isRemote)
-      .flatMap(sv => sv.root)
+    // `serverId`: scored from that server's root only (Djupstad Grid's trigger). A fresh install there only while its
+    // root holds nothing but open upgrades (a facedown card may be an asset or agenda), counters only on its root
+    const roots = serverId ? (state.corp.servers[serverId]?.root ?? []) : Object.values(state.corp.servers).filter(sv => sv.isRemote).flatMap(sv => sv.root);
+    const room = !serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade');
+    if (room && turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
+    const counters = roots
       .filter(c => hiddenFromRunner(c) || c.cardCode === code)
       .map(c => c.advancementCounters ?? 0);
     if (!counters.length) return false;
@@ -1036,15 +1039,17 @@ function certainUsesOf(state: GameState, tags?: number): CertainUse[] {
     }
   }
   // An installed card whose own-turn core damage comes as the Corp scores an agenda (synergy 'onScore', corpTurnCore:
-  // Djupstad Grid) and takes the hand size below 0 (coreLosesGame), on a Corp turn that can score one (anyAgendaScorable,
-  // threatDamage's gate): the Corp's next score is the game, a hit with no click of its own. Short of that, an on-score
-  // hit stays on the hand's odds (threatDamage): "can score" is not "will score", too loose a gate for a certain hit
-  // (the scorable test last: the costliest read, and most boards hold no such card)
+  // Djupstad Grid) and takes the hand size below 0 (coreLosesGame), on a Corp turn that can score one where it fires
+  // (anyAgendaScorable: from its own server's root for a card whose trigger says so, onScoreOwnServer): the next score
+  // is the game, a hit with no click of its own. Short of that, an on-score hit stays on the hand's odds (threatDamage):
+  // "can score" is not "will score", too loose a gate for a certain hit (the scorable test last: the costliest read, and
+  // most boards hold no such card)
   for (const sv of Object.values(state.corp.servers)) {
     for (const c of sv.root) {
       if (!CARDS[c.cardCode]?.corpTurnCore || !openInstalled(c) || !onScoreCard(c.cardCode) || CARDS[c.cardCode]?.boardDamage) continue;
       const damage = ownTurnDamage(read, c.cardCode);
-      if (coreLosesGame(state, damage) && anyAgendaScorable(state)) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core: damage });
+      const scorable = CARDS[c.cardCode]?.onScoreOwnServer ? anyAgendaScorable(state, sv.id) : anyAgendaScorable(state);
+      if (coreLosesGame(state, damage) && scorable) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core: damage });
     }
   }
   if (state.activePlayer === 'runner') {

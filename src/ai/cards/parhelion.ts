@@ -302,6 +302,7 @@ export const PARHELION: Record<string, CardAI> = {
     // On the Corp's turn as it scores here: once a turn (a second score from one root in a turn is not counted)
     corpTurnDamage: 1,
     corpTurnCore: true,
+    onScoreOwnServer: true,
     synergy: { gives: { damage: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [2, 0.3] },
     // A core damage on each agenda scored from its root (a remote's one or two). Open on a board whose damage clock reads

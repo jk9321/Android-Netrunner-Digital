@@ -10,6 +10,7 @@ import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, maxHandSize } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
+import { createCardInstance } from '../src/core';
 
 /**
  * Issue #120 move 233 (Jeff's Corp, Poétrï v the Runner AI's Dewi and the Drones): 5 core damage, maximum hand size 0,
@@ -78,6 +79,26 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
         for (const sv of Object.values(s.corp.servers)) sv.root = sv.root.filter(c => cardDef(c).type_code !== 'agenda');
       });
       expect(anyAgendaScorable(b)).toBe(false);
+      expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
+    });
+  }, 60_000);
+
+  it('Djupstad fires only on a score from its own server: an agenda scorable only in another remote is not certain', () => {
+    read(() => {
+      const atM233 = runnerBoard(233);
+      expect(anyAgendaScorable(atM233, 'remote-1')).toBe(true);
+      const b = runnerBoard(233, s => {
+        // Djupstad's root holds a rezzed Nico Campaign (an asset: no agenda goes in beside it, rule 8.2.x) and nothing
+        // facedown; a facedown card with 4 counters in another remote could be an agenda the Corp scores there
+        const asset = createCardInstance(s, '30037');
+        asset.isRezzed = true;
+        s.corp.servers['remote-1'].root.push(asset);
+        const far = createCardInstance(s, '35070');
+        far.advancementCounters = 4;
+        s.corp.servers['remote-9'] = { id: 'remote-9', name: 'remote-9', isRemote: true, ice: [], root: [far] };
+      });
+      expect(anyAgendaScorable(b)).toBe(true);
+      expect(anyAgendaScorable(b, 'remote-1')).toBe(false);
       expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
     });
   }, 60_000);
