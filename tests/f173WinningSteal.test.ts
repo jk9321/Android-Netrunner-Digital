@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, getCardDefinition } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { GameRunner, rezCandidates } from '../src/ai/playout';
 import { modelRezParts } from '../src/ai/rezModel';
 import { centralStake, certainWin, rdAgendaOdds, runLoss, stake, stealPrice } from '../src/ai/corp/pools';
@@ -132,7 +132,7 @@ describe('F173 commit 1: an access where some stolen set wins is priced by its s
     const sv = s.corp.servers['remote-2'];
     sv.ice = [{ ...sv.ice[0], cardCode: code, isRezzed: false }];
     s.corp.credits = credits;
-    const g = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(s, { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     g.apply({ type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' });
     let at: GameState | undefined;
     for (let i = 0; i < 60 && g.state.activeRun && !at; i++) {

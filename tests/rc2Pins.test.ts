@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, HeuristicRunnerAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI, HeuristicRunnerAI } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 
@@ -83,7 +83,7 @@ describe('issue #77: tagged with a short grip into a scorable Orbital Superiorit
   // red team S7: the tag clock prices a tag it can still clear at its clearing cost), which must keep it passing.
   it('#77 (a) T8: the Runner does not end the turn tagged with fewer than 4 cards', { timeout: 120_000 }, () => {
     const { state, runner } = boardBefore('issue-77.json', I77_AT);
-    const end = playTurn(state, { runner, corp: new HeuristicCorpAI() });
+    const end = playTurn(state, { runner, corp: createAgent('corp') });
     const orbital = end.corp.servers['remote-1']?.root.some(c => cardDef(c).title === 'Orbital Superiority') ?? false;
     const ok = end.winner === 'runner' || !orbital || end.runner.tags === 0 || end.runner.grip.length >= 4;
     expect({ tags: end.runner.tags, grip: end.runner.grip.length, ok }).toMatchObject({ ok: true });
@@ -96,7 +96,7 @@ describe('issue #77: tagged with a short grip into a scorable Orbital Superiorit
     const { state, runner } = boardBefore('issue-77.json', I77_AT);
     const wasted: string[] = [];
     let tread = false;
-    playTurn(state, { runner, corp: new HeuristicCorpAI() }, (a, before, after) => {
+    playTurn(state, { runner, corp: createAgent('corp') }, (a, before, after) => {
       if (a.player === 'runner' && a.type === 'PLAY_OPERATION_OR_EVENT') tread = titleIn(before, a) === 'Tread Lightly';
       if (tread && !before.activeRun && after.activeRun) {
         if (!after.corp.servers[after.activeRun.server].ice.some(c => !c.isRezzed)) wasted.push(after.activeRun.server);
@@ -175,7 +175,7 @@ describe('deal 1041 T10: the reply\'s Runner and the sequence of clicks (plan 4.
   });
 
   it('1041 T10: the deciding Normal Runner (planner on) wins this turn', { timeout: 300_000 }, () => {
-    const end = playTurn(board(), { runner: createAgent('runner', 'normal') as Observer, corp: new HeuristicCorpAI() });
+    const end = playTurn(board(), { runner: createAgent('runner', 'normal') as Observer, corp: createAgent('corp') });
     expect(end.winner).toBe('runner');
   });
 

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { asSide, P, withParams } from '../src/ai/pricing';
@@ -53,7 +53,7 @@ function twoRemotes(credits: number, expensive: string[], known = false): GameSt
 
 /** Plays the side to move until the turn passes; returns the board and the log lines it added. */
 function turn(s0: GameState): { s: GameState; log: string } {
-  const corp = new HeuristicCorpAI(), runner = createAgent('runner');
+  const corp = createAgent('corp'), runner = createAgent('runner');
   let s = s0;
   for (let i = 0; i < 80 && !s.winner && s.turnNumber === s0.turnNumber && s.activePlayer === s0.activePlayer; i++) {
     const p = activePrompt(s);

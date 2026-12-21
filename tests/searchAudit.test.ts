@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { GameRunner, HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, GameRunner, HeuristicCorpAI } from '../src/ai';
 import { SearchRow } from '../src/ai/turnPlanner';
 import { withDiagnostics } from '../src/ai/diagnostics';
 
@@ -19,7 +19,7 @@ function audited(): { s: GameState; rows: SearchRow[] } {
   const corp = ALL_DECKS.filter(d => d.side === 'corp');
   const runner = ALL_DECKS.filter(d => d.side === 'runner');
   const pairing = (SEED - 1001) / 10;
-  const gr = new GameRunner(createInitialGameState(deckGameSetup(SEED, corp[Math.floor(pairing / runner.length)], runner[pairing % runner.length])), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+  const gr = new GameRunner(createInitialGameState(deckGameSetup(SEED, corp[Math.floor(pairing / runner.length)], runner[pairing % runner.length])), { corp: createAgent('corp'), runner: createAgent('runner') });
   for (let i = 0; i < 400 && !gr.state.winner; i++) {
     const s = gr.state;
     if (s.activePlayer === 'corp' && s.corp.clicks > 0 && !s.activeRun && s.pendingPrompts.length === 0 && !(s.priority && s.priority.holder !== 'corp') && s.turnStep?.kind !== 'corp_turn_start') {

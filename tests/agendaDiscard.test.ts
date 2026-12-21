@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { clearHandCaches } from '../src/ai/handValues';
 import { clearDamageThreats } from '../src/ai/effectValues';
@@ -65,7 +65,7 @@ function check(s: GameState, name: string, tally: Tally) {
     // The right exception holds only if the agenda does come back: the Corp's own Normal agent plays the rest of its turn
     // (both sides' Normal agents answer, GameRunner), and every discarded agenda must have left Archives before the turn ends
     let after = executeAction(structuredClone(s), a);
-    const g = new GameRunner(after, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(after, { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     for (let k = 0; k < 40 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && g.step(); k++);
     after = g.state;
     const archived = new Set([...after.corp.archives.faceDown, ...after.corp.archives.faceUp].map(c => c.instanceId));

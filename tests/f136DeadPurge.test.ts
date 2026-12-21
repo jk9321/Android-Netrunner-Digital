@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef } from '../src/core';
 import { allInstalledCards } from '../src/core/engine/cardEffects';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { purgeLive } from '../src/ai/corp/candidates';
@@ -49,7 +49,7 @@ function decide(s: GameState) {
 
 /** The Corp's whole turn from `s` (both sides the Normal AI): each click it spent, whether it purged, and whether it installed an agenda. */
 function corpTurn(s: GameState): { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] {
-  const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   const played: { clicksBefore: number; purge: boolean; agendaInstall: boolean }[] = [];
   for (let i = 0; i < 80 && g.state.activePlayer === 'corp' && g.state.turnNumber === s.turnNumber && !g.state.winner; i++) {
     const before = g.state;

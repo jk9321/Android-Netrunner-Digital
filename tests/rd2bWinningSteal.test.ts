@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, actingSide, createCardInstance, createInitialGameState, executeAction, getCardDefinition } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { onePool, poolAgendas } from '../src/ai/hiddenPool';
 import { iceWorth } from '../src/ai/iceValues';
@@ -224,7 +224,7 @@ describe('R-D 2b rev 1 S1 (red team; ruling: a certain winning steal ends the ga
   ])('S1: with %i clicks and %i credits the Runner takes the winning steal', (clicks, credits) => {
     let s = s1Board(6, clicks, credits);
     const turn = s.turnNumber;
-    const agents = { runner: createAgent('runner', 'normal'), corp: new HeuristicCorpAI() };
+    const agents = { runner: createAgent('runner', 'normal'), corp: createAgent('corp') };
     for (let i = 0; i < 80 && !s.winner && s.turnNumber === turn && s.activePlayer === 'runner'; i++) {
       const side = actingSide(s);
       if (!side) break;

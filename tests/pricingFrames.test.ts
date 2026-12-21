@@ -6,13 +6,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState } from '../src/core';
+import { GameAction, GameState } from '../src/core';
 import { rezCandidates } from '../src/ai/playout';
 import { withDiagnostics } from '../src/ai/diagnostics';
 import { clearDamageThreats } from '../src/ai/effectValues';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { HeuristicCorpAI } from '../src/ai/corpAI';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { anchorAt, clearHandCaches, inDecision } from '../src/ai/handValues';
 import { Pricing, asSide, frameChecks, frameKeys, installTop, plan, pricing, valueSet, withPricing } from '../src/ai/pricing';
@@ -135,13 +136,15 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
   it('two plans in one self-play game: each side ranks with its own plan, and no frame is left between decisions', () => {
     const corp = [...sideOff.corp];
     const runner = [...sideOff.runner];
-    const corpRank = HeuristicCorpAI.prototype.rankMainActions;
+    // The Corp's main-phase choice inside its decision frame (SimpleCorpAI.decide, private: read through the prototype)
+    const corpProto = SimpleCorpAI.prototype as unknown as { decide: (...a: unknown[]) => GameAction };
+    const corpRank = corpProto.decide;
     const runnerRank = HeuristicRunnerAI.prototype.rankMainActions;
     const seen = { corp: new Set<string>(), runner: new Set<string>() };
     try {
       sideOff.corp = ['winNow'];
       sideOff.runner = ['scoreInTwo'];
-      HeuristicCorpAI.prototype.rankMainActions = function (...a) {
+      corpProto.decide = function (...a) {
         seen.corp.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
         return corpRank.apply(this, a);
       };
@@ -149,14 +152,14 @@ describe("asSide's base plan is a frame field (the Corp side's condition 4)", ()
         seen.runner.add(`${String(plan().winNow)}/${String(plan().scoreInTwo)}/${pricing().side}`);
         return runnerRank.apply(this, a);
       };
-      const game = new GameRunner(dealState(1001), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+      const game = new GameRunner(dealState(1001), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
       for (let i = 0; i < 40 && game.step(); i++) expect(pricing().depth, `after step ${i}`).toBe(0);
       // The Corp's ranking (and the Corp's planner rollouts) on the Corp's plan; the Runner's, and the Corp's model of
       // the Runner in its reply, on the Runner's
       expect([...seen.corp]).toEqual(['false/true/corp']);
       expect([...seen.runner]).toEqual(['true/false/runner']);
     } finally {
-      HeuristicCorpAI.prototype.rankMainActions = corpRank;
+      corpProto.decide = corpRank;
       HeuristicRunnerAI.prototype.rankMainActions = runnerRank;
       sideOff.corp = corp;
       sideOff.runner = runner;

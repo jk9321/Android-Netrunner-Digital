@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { CardInstance, GameAction, GameState, cardDef, executeAction, isLegalAction } from '../src/core';
 import { inDecision } from '../src/ai/handValues';
@@ -47,7 +47,7 @@ function board(ice = '35079', on: 'archives' | 'hq' = 'archives', mod?: (s: Game
 function agents(memory?: [string, unknown][]) {
   const runner = createAgent('runner', 'normal') as unknown as { memory?: Map<string, unknown> };
   for (const [k, v] of memory ?? []) runner.memory?.set(k, v);
-  return { corp: new HeuristicCorpAI(), runner: runner as never };
+  return { corp: createAgent('corp'), runner: runner as never };
 }
 
 const rezLegal = (st: GameState, c: CardInstance) => isLegalAction(st, { type: 'REZ_CARD', player: 'corp', cardInstanceId: c.instanceId } as GameAction);

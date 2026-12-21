@@ -9,7 +9,7 @@ import { createInitialGameState, type GameAction, type GameState } from '../src/
 import { ABILITY_ORDER_STEP, abilityOrderHook } from '../src/core/engine/triggers';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { tuning } from '../src/ai/synergy';
 
@@ -27,7 +27,7 @@ function play(seed: number, corpId: string, runnerId: string, off: boolean) {
   tuning.plan.simpleCorp = false;
   try {
     const runner = new GameRunner(createInitialGameState(deckGameSetup(seed, deck(corpId), deck(runnerId))), {
-      corp: new HeuristicCorpAI(),
+      corp: createAgent('corp'),
       runner: createAgent('runner', 'normal'),
     });
     const moves: string[] = [];

@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { GameRunner, HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, GameRunner, HeuristicCorpAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';
 import { installCorpForTest, newGame, passTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -64,7 +64,7 @@ describe('Clearinghouse is rezzed before the Corp turn begins (plan.clearinghous
   // scores Orbital Superiority, and fires at turn 5's start (5 cards to 2). No counter is added in the hold
   it('then the Corp trashes it for the meat damage, by the start of its turn after next', () => {
     const { s } = corpTurnStart(3);
-    const gr = new GameRunner(s, { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const gr = new GameRunner(s, { corp: createAgent('corp'), runner: createAgent('runner') });
     let grip = gr.state.runner.grip.length;
     for (let i = 0; i < 400 && gr.state.corp.servers['remote-1'] && gr.state.turnNumber <= s.turnNumber + 3; i++) {
       grip = gr.state.runner.grip.length;

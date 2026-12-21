@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameAction, GameState, cardDef, createCardInstance } from '../src/core';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { countedRez, rezStops } from '../src/ai/corp/rez';
 import { serverHold } from '../src/ai/corp/hold';
 import { iceCreditNeed } from '../src/ai/runs';
@@ -52,7 +52,7 @@ function rezzes(s: GameState): boolean {
 }
 /** Plays on with GameRunner (Normal against Normal) until the run is over, or (turn) until the Runner's turn is. */
 function playOn(s0: GameState, turn = false) {
-  const g = new GameRunner(structuredClone(s0), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+  const g = new GameRunner(structuredClone(s0), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   const moves: GameAction[] = [];
   for (let i = 0; i < 400 && !g.state.winner; i++) {
     if (turn ? g.state.turnNumber !== s0.turnNumber || g.state.activePlayer !== 'runner' : !g.state.activeRun) break;

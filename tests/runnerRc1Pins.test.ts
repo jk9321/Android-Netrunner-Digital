@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, getCardDefinition, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
@@ -43,7 +43,7 @@ interface TurnLog {
  */
 function playTurn(state: GameState, runner: Observer = createAgent('runner', 'normal') as Observer, see?: (a: GameAction, before: GameState) => void): TurnLog {
   const turn = state.turnNumber;
-  const g = new GameRunner(structuredClone(state), { runner, corp: new HeuristicCorpAI() });
+  const g = new GameRunner(structuredClone(state), { runner, corp: createAgent('corp') });
   let runs = g.state.runsThisTurn;
   for (let k = 0; k < 3000 && g.state.turnNumber === turn && !g.state.winner; k++) {
     runner.observe?.(g.state);
@@ -302,7 +302,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
     const { state, runner } = replayTo('runner-issues/issue-64.json', (s, m) => s.turnNumber === 4 && s.activePlayer === 'runner' && m.type === 'INITIATE_RUN');
     edit(state);
     runner.observe?.(state);
-    const g = new GameRunner(executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' }), { runner: createAgent('runner', 'normal'), corp: new HeuristicCorpAI() });
+    const g = new GameRunner(executeAction(state, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-2' }), { runner: createAgent('runner', 'normal'), corp: createAgent('corp') });
     for (let k = 0; k < 60 && g.state.activeRun; k++) {
       const p = activePrompt(g.state);
       if (p && 'source' in p && p.source.cardCode === '35054') return { at: g.state, runner };

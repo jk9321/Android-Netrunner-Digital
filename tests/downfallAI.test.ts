@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, findCardAnywhere, GameState, PromptChoice } from '../src/core';
 import '../src/ai';
-import { HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, HeuristicCorpAI } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { answerPrompt } from '../src/ai/prompts';
 import { stealTax, subroutineCost, traceNeed } from '../src/ai/runs';
@@ -132,7 +132,7 @@ const FIVE_ONES: [string, 'programs' | 'resources'][] = [[SG.fermenter, 'program
 describe('Downfall pinned boards: the Runner takes the use', () => {
   it('Khusyuk with 5 installed cards of cost 1: the Runner plays it this turn, names cost 1 and takes the agenda set aside', () => {
     const { s } = khusyukBoard(FIVE_ONES);
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
     expect(log.some(m => /to play Khusyuk/.test(m))).toBe(true);
@@ -143,7 +143,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
 
   it('Khusyuk with 1 installed card of cost 1: one card set aside is a plain access for 3 credits more, so it is held', () => {
     const { s, khusyuk } = khusyukBoard(FIVE_ONES.slice(0, 1));
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 80 && !g.state.winner && g.state.activePlayer === 'runner'; i++) if (!g.step()) break;
     expect(g.state.runner.grip.some(c => c.instanceId === khusyuk)).toBe(true);
   });
@@ -169,7 +169,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
     // line held at the encounter spends nothing and jacks out after the ice; the answer is that line's, not a second price
     let s = trebuchetBoard(0);
     s = run(s, 'remote-1');
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 60 && g.state.activeRun; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
     expect(log.some(m => /Runner spent 0 \[credit\]: link strength 0/.test(m))).toBe(true);
@@ -182,7 +182,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
   // passed-up steal on Jeff's watch list; the pin stays as the play it should make
   it.fails('Trebuchet before a facedown 3-advanced card, the Runner at 3 points: one run, the trace paid as the line priced it, the card stolen', () => {
     const s = trebuchetBoard(3);
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
     expect(log.filter(m => /initiated a run on remote-1/.test(m))).toHaveLength(1);
@@ -192,7 +192,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
 
   it('Trebuchet before a facedown 3-advanced agenda, the Runner at match point: one run, the trace paid, the agenda stolen (no run, pay 0, jack out loop)', () => {
     const s = trebuchetBoard(5);
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
     expect(log.filter(m => /initiated a run on remote-1/.test(m))).toHaveLength(1);
@@ -212,7 +212,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
     s.runner.credits = 3;
     s.corp.credits = 0;
     s = run(s, 'remote-1');
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     for (let i = 0; i < 60 && g.state.activeRun; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');
     expect(log.some(m => /cannot steal or trash/.test(m))).toBe(true);
@@ -282,7 +282,7 @@ describe('Downfall pinned boards: the Runner takes the use', () => {
       s.runner.clicks = 1;
       s.corp.credits = 10;
       s.runner.score = 5;
-      const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+      const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
       for (let i = 0; i < 200 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
       // 5 events: the worst case (3 subroutines, each trashing an event) is 6, a flatline; 8 cards of four types: 5 at most
       expect(g.state.winner, `grip ${grip}`).toBe(grip === 5 ? null : 'runner');
@@ -353,7 +353,7 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
     s.activePlayer = 'corp';
     s.phase = 'corp_turn';
     s.corp.clicks = 0;
-    const g = new GameRunner(structuredClone(s), { corp: new HeuristicCorpAI(), runner: createAgent('runner') });
+    const g = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: createAgent('runner') });
     // Through the Runner's turn (The Nihilist's choice at its start) to the Corp's next turn
     for (let i = 0; i < 400 && !g.state.winner && g.state.turnNumber === s.turnNumber; i++) if (!g.step()) break;
     const log = g.state.log.slice(s.log.length).map(l => (l as { message?: string }).message ?? '');

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, executeAction, getLegalActions } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { counters } from '../src/core/engine/cardEffects';
-import { GameRunner, HeuristicCorpAI, createAgent } from '../src/ai';
+import { createAgent, GameRunner } from '../src/ai';
 import { bestBreakPlan, breakPlans, lowerView } from '../src/ai/runs';
 import { serverHold, turnReach } from '../src/ai/corp/hold';
 import { runLine } from '../src/ai/runner/runLine';
@@ -100,7 +100,7 @@ describe('R-D 2d-2: deal 1011 T10, the Runner spends Leech\'s counter (R-232 pin
   });
 
   it('a GameRunner game from the board: the counter is spent and the run gets past Karunā', () => {
-    const g = new GameRunner(board1011(), { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(board1011(), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 40 && g.state.activeRun?.encounter; i++) g.step();
     expect(counters(leechOf(g.state), 'virus')).toBe(0);
     expect(g.state.log.some(l => l.message.startsWith('Runner used Leech'))).toBe(true);
@@ -157,7 +157,7 @@ describe('R-D 2d-2: the walk spends the counters where they pay', () => {
     // One card in the grip, so Karunā's 2 net damage flatlines (rule 10.4.4) and the line must break. With the recorded grip
     // of 3, taking the 2 damage and jacking out now prices above the 3-credit break into a 1-card R&D access
     s0.runner.grip = s0.runner.grip.slice(0, 1);
-    const g = new GameRunner(s0, { corp: new HeuristicCorpAI(), runner: createAgent('runner', 'normal') });
+    const g = new GameRunner(s0, { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
     for (let i = 0; i < 40 && g.state.activeRun?.encounter; i++) g.step();
     const log = g.state.log.slice(s0.log.length).map(l => l.message);
     const used = log.findIndex(m => m.startsWith('Runner used Leech'));
