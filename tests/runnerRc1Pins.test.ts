@@ -6,7 +6,8 @@ import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
-import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { walkStepTerms } from '../src/ai/promptOutcome';
 import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
 import { runWorth } from '../src/ai/runner/read';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';
@@ -381,7 +382,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
 // ------------------------------------------------------------------------------------------------ R-14j: Gemini's boards
 // The R-22 checkpoint's Gemini audit (/mnt/project-files/audits/2026-11-27-rb-checkpoint/gemini-report.md,
 // AI-RUN-REST-WORTH-STALE-ENCOUNTER). runRestWorth (src/ai/runs.ts) is the worth of the rest of the run that every
-// mid-run Runner prompt reads (prompts.ts scoreOutcome).
+// mid-run Runner prompt reads (promptOutcome.ts scoreOutcome).
 describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // Board 1: two Palisades on remote-9 (strength 4 there), a Superconducting Hub the Runner knows in the root, Cleaver
   // (strength 3) and 10 credits, at the outer Palisade's encounter. A boost bought for this encounter does not carry to

@@ -6,7 +6,7 @@
  *   picked, so at its run-begin prompt (6.9.1c: Knickknack's "the first time each turn a run begins") the walk is asked
  *   live from the run's start (the `begin` entry) and its line held.
  *   R-171 (c4): an answer that begins a run (Alarm Clock's "run HQ?", Trick Shot's "you may run a remote server") is
- *   priced with the run it begins (prompts.ts scoreOutcome: the walk's rest of the run, reader 3), a run worth at most
+ *   priced with the run it begins (promptOutcome.ts scoreOutcome: the walk's rest of the run, reader 3), a run worth at most
  *   NOTHING no answer; the Alarm Clock entry's own answer (A6) is gone.
  *   R-180 (c5): Shred, "The first time the Corp would end that run, prevent the run from ending unless the Corp reveals
  *   and trashes X cards from HQ at random. X is equal to the number of cards in the root of the attacked server" (an
@@ -27,7 +27,8 @@ import { pendingAbilitySources } from '../src/core/engine/triggers';
 import { installIceForTest, installProgramForTest, newGame, passTurn } from './helpers';
 import { beginCard, gatherRun } from '../src/ai/runner/walkView';
 import { inRunOptions, runRest, walkPromptStep, type LineHolder } from '../src/ai/runner/inRun';
-import { answerPrompt, scoreOutcome } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { scoreOutcome } from '../src/ai/promptOutcome';
 
 const fx = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/rd3a/${name}.json`, import.meta.url), 'utf8'));
 const asRunner = <T>(s: GameState, fn: () => T): T => asSide('runner', () => inDecision(s, 'runner', fn));

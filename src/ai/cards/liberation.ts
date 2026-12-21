@@ -603,7 +603,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Alarm Clock
   '34078': {
     // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins (R-171:
-    // prompts.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
+    // promptOutcome.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks

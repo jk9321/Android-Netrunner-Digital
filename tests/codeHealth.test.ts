@@ -124,8 +124,8 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
   'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
-  'prompts:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
-  'prompts:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
+  'promptOutcome:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
+  'promptOutcome:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
   'cards/systemGateway:rootRd': "not tripwired: the decision root's R&D, carried to its look-aheads (not a value)",
   'runner/prompt:shownByState': "freezeAsked: the cards the engine's view shows the Runner in its prompt, per board (B3; tripwired since B4a, brief rev 1d)",
   'boards:built': "freezeAsked on the boards it serves: lever G's board after (board, action), the engine's output only (speed pass, addendum-g.md; frozen and seed in the key)",
@@ -527,7 +527,9 @@ describe('AI code health (audit guards)', () => {
     'turnPlanner.ts': ['runnerReply.ts'],
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
-  const PEELED_FROM: Record<string, string> = {};
+  const PEELED_FROM: Record<string, string> = {
+    'promptOutcome.ts': 'prompts.ts',
+  };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
     const as = (f: string) => PEELED_FROM[f] ?? f;
@@ -592,7 +594,7 @@ describe('AI code health (audit guards)', () => {
       // R-149: the rest of a run once the breach has begun (past the run term's bound, the walk's own `past` value, counted
       // as inRunStats.deep; prompts.ts's sibling 0.8 has its own tracker line)
       runRestWorth: {
-        'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
+        'promptOutcome.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
@@ -607,7 +609,7 @@ describe('AI code health (audit guards)', () => {
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The walk pays the Manegarm toll; prompts.ts has no block of its own
-    expect(aiText('prompts.ts')).not.toMatch(/toll\?\.toll /);
+    for (const f of ['prompts.ts', 'promptOutcome.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
   });
 
   // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner

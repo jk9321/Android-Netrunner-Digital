@@ -16,7 +16,8 @@ import { HeuristicRunnerAI, createAgent } from "../src/ai";
 import { paidBoard } from "../src/ai/runnerAI";
 import { evaluate } from "../src/ai/evaluate";
 import { inDecision } from "../src/ai/handValues";
-import { runEventOptions, simulate } from "../src/ai/prompts";
+import { runEventOptions } from "../src/ai/prompts";
+import { simulate } from "../src/ai/promptOutcome";
 import { bestLine, rankRunRows, runRow } from "../src/ai/runner/read";
 import { runClick } from "../src/ai/runs";
 

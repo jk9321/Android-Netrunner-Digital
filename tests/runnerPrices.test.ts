@@ -15,7 +15,7 @@ import { CARDS } from '../src/ai/cards';
 import { deckGameSetup } from '../src/data/decks';
 import { accessDamage, damageWorth } from '../src/ai/effectValues';
 import { cardRate, clickRate, creditsLessCost } from '../src/ai/valueModel';
-import { scoreOutcome, simulate } from '../src/ai/prompts';
+import { scoreOutcome, simulate } from '../src/ai/promptOutcome';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide } from '../src/ai/synergy';
 import { corpCardValue } from '../src/ai/evaluate';

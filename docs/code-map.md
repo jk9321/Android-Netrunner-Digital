@@ -56,8 +56,10 @@ goes in the shared files.
 | Ice against the Runner's rig: remote locked, ice fits, the runner-turn hold count, the central ice order | `iceFit.ts` (`remoteLocked`, `iceFitsRig`, `runnerTurnHold`, `thinnestCentrals`) |
 | The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
-| An action played out with its prompts answered | `prompts.ts` `settled` |
-| How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `prompts.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
+| An AI prompt answer (the entry, the self-deck guard's seam, the generic scored answer, tie rules) | `prompts.ts` `answerPrompt`, `scoredAnswer` |
+| An answer's outcome score (one side's view, the walk's terms in a run, the hand terms: seen arrivals, chosen and chance departures), the free rez's saving | `promptOutcome.ts` `scoreOutcome`, `seenArrivals`, `freeRezSaving` |
+| An action played out with its prompts answered | `promptOutcome.ts` `settled` |
+| How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `promptOutcome.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |

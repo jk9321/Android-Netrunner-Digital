@@ -5,7 +5,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { cardDef, executeAction, getLegalActions, type GameAction, type GameState } from '../src/core';
 import { archivedAgendaLoss, evaluate } from '../src/ai/evaluate';
 import { serverStake } from '../src/ai/iceValues';
-import { simulate } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { inDecision } from '../src/ai/handValues';
 import { asSide } from '../src/ai/pricing';
 import { stolenAgendaCost } from '../src/ai/valueModel';

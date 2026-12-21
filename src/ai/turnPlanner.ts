@@ -13,7 +13,7 @@ import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
-import { arrivalHow, seenArrivals } from './prompts';
+import { arrivalHow, seenArrivals } from './promptOutcome';
 import { withKnownCards } from './handValues';
 
 /**

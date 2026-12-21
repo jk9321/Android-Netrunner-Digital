@@ -1,6 +1,7 @@
 import { CardInstance, GameAction, GameState, activePrompt, findCardAnywhere, getLegalActions, isLegalAction } from '../../core';
 import type { RunnerMemory } from '../runs';
-import { promptAnswers, promptInPlaceIds, scoreAnswer, shownByPrompt, simulate, withChainWork } from '../prompts';
+import { promptAnswers, scoreAnswer, withChainWork } from '../prompts';
+import { promptInPlaceIds, shownByPrompt, simulate } from '../promptOutcome';
 import { freezeAsked } from '../valueModel';
 
 /**
@@ -75,7 +76,7 @@ function todaysAnswer(state: GameState, ports: PromptViewPorts): GameAction {
 }
 
 /**
- * The ids of the cards the engine shows the Runner face up in its active prompt: prompts.ts shownByPrompt (the screen's
+ * The ids of the cards the engine shows the Runner face up in its active prompt: promptOutcome.ts shownByPrompt (the screen's
  * face rule, core/view.ts promptCardFaces, on what the Runner's view shows before its prompts), the cards still in the
  * game, without building the whole view (F117, tracker R-96). The active prompt is the first pending one, so no earlier
  * prompt of the view has shown a card first.

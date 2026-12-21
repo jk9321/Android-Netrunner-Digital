@@ -389,7 +389,7 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
  * R-C1 W2 bar 6, the chain class (batch deal 2181 T13, NRDB deal 2071 T7; boards in tests/fixtures/w2): a Runner prompt
  * inside a subroutine's resolution, where the walk is not asked and the line has no step, is answered by reader 3's
  * chain. A card the answer's board loses to damage is priced by its owner, damageWorth with the draw-back (the walk's
- * damage mark; prompts.ts walkDamage), not by evaluate's grip terms and the half keep (RULE-ONE-OWNER; the Runner rework
+ * damage mark; promptOutcome.ts walkDamage), not by evaluate's grip terms and the half keep (RULE-ONE-OWNER; the Runner rework
  * ruling 22:08Z; tracker F121's in-run half). Karunā (30047, "Do 2 net damage. The Runner may jack out.") with 3
  * clicks to draw back after the run: the Runner stays in (C5, issue #72 T8's prompt). Attini's third subroutine (34042,
  * "Do 1 net damage unless the Runner pays 2"), the Runner at 3 credits and 5 cards: it takes the damage, as the walk's

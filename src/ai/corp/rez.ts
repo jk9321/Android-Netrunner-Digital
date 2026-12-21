@@ -8,7 +8,8 @@ import { serverHold } from './hold';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
 import { evaluate } from '../evaluate';
-import { answerPrompt, simulate } from '../prompts';
+import { answerPrompt } from '../prompts';
+import { simulate } from '../promptOutcome';
 import { P } from '../pricing';
 import { isEconAsset } from '../cardValues';
 
