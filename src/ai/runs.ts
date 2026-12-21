@@ -1242,37 +1242,6 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
 }
 
 /**
- * The most damage one subroutine of the Corp's installed ice does when it resolves with the Runner on `tags` tags (an
- * effect that resolves one subroutine of an installed ice: Unleash). Each subroutine by its facts (subroutineDamage:
- * Vicsek's X is the tags; "unless the Runner pays" against the Runner's credits now). A rezzed ice by its own
- * subroutines; an unrezzed one by the unseen ice it may be (unseenIcePool), each code's best subroutine averaged over the
- * pool (public facts only, both views: RULE-HIDDEN-INFO). The best ice is taken.
- */
-export function resolvedSubDamage(state: GameState, tags: number): number {
-  return memo(state, `resolvedSubDamage:${tags}`, () => {
-    const credits = state.runner.credits;
-    const best = (ice: CardInstance) => Math.max(0, ...plannedSubroutines(state, ice).map(sub => subroutineDamage(subroutineFacts(sub.label), tags, credits)));
-    const ice = Object.values(state.corp.servers).flatMap(sv => sv.ice);
-    let most = Math.max(0, ...ice.filter(c => c.isRezzed).map(best));
-    const unknown = ice.find(c => !c.isRezzed);
-    if (unknown) {
-      const pool = unseenIcePool(state);
-      const byCode = new Map<string, number>();
-      const each = pool.map(c => {
-        const known = byCode.get(c.cardCode);
-        if (known !== undefined) return known;
-        // its own id, as unrezzedDamageRisk's: the subroutine caches are keyed by instance
-        const d = best({ ...unknown, instanceId: `${unknown.instanceId}~${c.cardCode}`, cardCode: c.cardCode, isRezzed: true });
-        byCode.set(c.cardCode, d);
-        return d;
-      });
-      if (each.length) most = Math.max(most, each.reduce((n, d) => n + d, 0) / each.length);
-    }
-    return most;
-  });
-}
-
-/**
  * The Runner's price of an unknown unrezzed ice: icePrice's credit guess, and in its value the run's damage risk
  * (unrezzedDamageRisk). Read by the walk's outside price (walkWorth.ts outsidePrice) and the Corp's stealOdds gate
  * (effectValues.ts seenWayIn, the Runner's view).
@@ -1309,7 +1278,7 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
  * `credits` are below M (the test its price uses), "unless the Runner jacks out" always (to get in, it must be taken;
  * tankDamage reads it as chosen); any other "unless" (Thunderbolt's trash) reads 0.
  */
-function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
+export function subroutineDamage(f: SubFacts, tags: number, credits: number): number {
   if (f.when?.kind === 'runnerTagsAtLeast' && tags < f.when.n) return 0;
   if (f.unless?.netDamage !== undefined) return f.unless.netDamage;
   if (f.unless?.credits !== undefined ? credits >= f.unless.credits : f.unless && !f.unless.jackOut) return 0;
