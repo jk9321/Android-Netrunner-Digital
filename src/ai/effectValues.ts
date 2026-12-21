@@ -1039,14 +1039,12 @@ function certainUsesOf(state: GameState, tags?: number): CertainUse[] {
   // Djupstad Grid) and takes the hand size below 0 (coreLosesGame), on a Corp turn that can score one (anyAgendaScorable,
   // threatDamage's gate): the Corp's next score is the game, a hit with no click of its own. Short of that, an on-score
   // hit stays on the hand's odds (threatDamage): "can score" is not "will score", too loose a gate for a certain hit
-  if (anyAgendaScorable(state)) {
-    for (const sv of Object.values(state.corp.servers)) {
-      for (const c of sv.root) {
-        if (!openInstalled(c) || !onScoreCard(c.cardCode) || CARDS[c.cardCode]?.boardDamage) continue;
-        const damage = ownTurnDamage(read, c.cardCode);
-        const core = coreOf(c.cardCode, damage) ?? 0;
-        if (coreLosesGame(state, core)) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core });
-      }
+  // (the scorable test last: the costliest read, and most boards hold no such card)
+  for (const sv of Object.values(state.corp.servers)) {
+    for (const c of sv.root) {
+      if (!CARDS[c.cardCode]?.corpTurnCore || !openInstalled(c) || !onScoreCard(c.cardCode) || CARDS[c.cardCode]?.boardDamage) continue;
+      const damage = ownTurnDamage(read, c.cardCode);
+      if (coreLosesGame(state, damage) && anyAgendaScorable(state)) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core: damage });
     }
   }
   if (state.activePlayer === 'runner') {
