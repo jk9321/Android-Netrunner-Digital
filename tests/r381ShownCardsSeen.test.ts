@@ -114,6 +114,10 @@ describe('R-381: tutors read the cards they are shown', () => {
     expect(out.runner.stack.map(c => c.instanceId)).toEqual(after.runner.stack.slice(0, -1).map(c => c.instanceId));
     const shuffled = { ...after, runner: { ...after.runner, stack: [...after.runner.stack].reverse() } };
     expect(bottomedOutOfReach(s, shuffled, 'runner')).toBe(shuffled);
+    // a shuffle that happens to put the old bottom card on top does not match either
+    const oldBottom = s.runner.stack[s.runner.stack.length - 1];
+    const lifted = { ...after, runner: { ...after.runner, stack: [oldBottom, ...after.runner.stack.filter(c => c !== oldBottom)] } };
+    expect(bottomedOutOfReach(s, lifted, 'runner')).toBe(lifted);
     expect(bottomedOutOfReach(s, after, 'corp')).toBe(after);
     expect(bottomedOutOfReach(s, s, 'runner')).toBe(s);
   });
