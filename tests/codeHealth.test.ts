@@ -486,27 +486,71 @@ describe('AI code health (audit guards)', () => {
     return out;
   };
 
-  // handValues.ts imports nextTurnMoney.ts (the Runner's next-turn
-  // money, read for a card drawn 'later'), and nextTurnMoney.ts imports cards/ (turnIncomeOf, clickMoneyOf), which is in
-  // the valuation cycle, so nextTurnMoney.ts is in it (R-14h): cardPlans, cardProfiles, cardValues, cards/{elevation, index,
-  // liberation, systemGateway, vantagePoint}, counterValues, effectValues, evaluate, handValues, iceValues, nextTurnMoney,
-  // prompts, runs, threatModel; a copy of the money in handValues would break one owner per quantity. freeRez.ts's
-  // pendingFreeRezzes reads the free-rez tag use from the card entries (cards/, in the cycle), so freeRez.ts is in it too
-  // (F119); a code list in freeRez.ts would leave a new set's free-rez card out. A new set's card file joins the cycle as
-  // the other set files do (cards/index.ts imports it; it reads effectValues and valueModel, which read cards/): one module
-  // more per set file (19 with five sets, 20 with Midnight Sun's, 21 with Downfall's, 22 with Uprising's), whatever the file
-  // imports from the layer: cardPlans, cardProfiles, cardValues, cards/{downfall, elevation, index, liberation, midnightSun,
-  // parhelion, systemGateway, uprising, vantagePoint}, counterValues, effectValues, evaluate, freeRez, handValues, iceValues,
-  // nextTurnMoney, prompts, runs, threatModel. Tracker R-275 takes the set files out of it. placedCounters.ts (the price of
-  // counters an effect places, a valuation owner in its own file beside effectValues.ts) is read by the placers' keeps in
-  // the set files and reads the layer, so it is in it too: 23. tagUse.ts (the tag clock's terms past the first tag,
-  // moved out of evaluate.ts and runs.ts) likewise: 24.
-  it('keeps corp/ and runner/ out of every import cycle, and the largest cycle in src/ai at or under 24 modules (29 before R8, ai-runner-rd-2c)', () => {
+  /**
+   * The value imports inside src/ai's import cycles, by importing file (shrink only). The valuation layer is one cycle by
+   * design (the card entries read the layer, the layer reads the entries: cards/index.ts); what must not grow is the
+   * number of imports holding it together. A new import inside a cycle fails with its edge named: break it (a port, a
+   * type-only import, a helper moved below the cycle) or list it here with the owner's reason in the commit. An edge
+   * listed here that the code no longer has fails until it is removed, so the list only shrinks.
+   * Edges are compared after PEELED_FROM, so a file peeled out of an owner (RULE-OWNER-FILES) inherits its parent's
+   * edges: a peel that only moves code adds no edge, and the parent's import of its own peel is not one. Written from
+   * beta 1df39c6 (the valuation cycle: 24 files, 119 edges; 124 in all cycles).
+   */
+  const CYCLE_EDGES: Record<string, string[]> = {
+    'accessRisk.ts': ['effectValues.ts', 'handValues.ts'],
+    'cardPlans.ts': ['cards/index.ts', 'effectValues.ts', 'evaluate.ts', 'runs.ts'],
+    'cardProfiles.ts': ['cards/index.ts'],
+    'cardValues.ts': ['cardProfiles.ts', 'cards/index.ts', 'effectValues.ts'],
+    'cards/downfall.ts': ['effectValues.ts', 'runs.ts'],
+    'cards/elevation.ts': ['cardPlans.ts', 'cardValues.ts', 'counterValues.ts', 'effectValues.ts', 'runs.ts'],
+    'cards/index.ts': ['cards/downfall.ts', 'cards/elevation.ts', 'cards/liberation.ts', 'cards/midnightSun.ts', 'cards/parhelion.ts', 'cards/systemGateway.ts', 'cards/uprising.ts', 'cards/vantagePoint.ts'],
+    'cards/liberation.ts': ['counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'placedCounters.ts', 'runs.ts'],
+    'cards/midnightSun.ts': ['cardProfiles.ts', 'effectValues.ts', 'placedCounters.ts', 'runs.ts'],
+    'cards/parhelion.ts': ['effectValues.ts'],
+    'cards/systemGateway.ts': ['cardProfiles.ts', 'counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
+    'cards/uprising.ts': ['effectValues.ts'],
+    'cards/vantagePoint.ts': ['effectValues.ts', 'evaluate.ts', 'placedCounters.ts', 'prompts.ts', 'runs.ts', 'tagUse.ts'],
+    'counterValues.ts': ['cardProfiles.ts', 'cards/index.ts', 'runs.ts'],
+    'effectValues.ts': ['accessRisk.ts', 'cardProfiles.ts', 'cards/index.ts', 'counterValues.ts', 'evaluate.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
+    'evaluate.ts': ['accessRisk.ts', 'cardPlans.ts', 'cardProfiles.ts', 'cardValues.ts', 'cards/index.ts', 'counterValues.ts', 'effectValues.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts', 'tagUse.ts'],
+    'freeRez.ts': ['cards/index.ts'],
+    'handValues.ts': ['cardPlans.ts', 'cardProfiles.ts', 'cardValues.ts', 'cards/index.ts', 'counterValues.ts', 'evaluate.ts', 'iceValues.ts', 'nextTurnMoney.ts'],
+    'iceValues.ts': ['accessRisk.ts', 'cardProfiles.ts', 'cardValues.ts', 'cards/index.ts', 'evaluate.ts', 'freeRez.ts', 'handValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
+    'nextTurnMoney.ts': ['cards/index.ts'],
+    'placedCounters.ts': ['cards/index.ts', 'effectValues.ts', 'evaluate.ts', 'handValues.ts', 'runs.ts'],
+    'pricing.ts': ['synergy.ts'],
+    'prompts.ts': ['cardProfiles.ts', 'cards/index.ts', 'counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'handValues.ts', 'iceValues.ts', 'runs.ts'],
+    'runnerReply.ts': ['turnPlanner.ts'],
+    'runs.ts': ['cards/index.ts', 'counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'handValues.ts', 'nextTurnMoney.ts'],
+    'synergy.ts': ['pricing.ts'],
+    'tagUse.ts': ['cards/index.ts', 'effectValues.ts', 'evaluate.ts', 'placedCounters.ts', 'runs.ts'],
+    'turnPlanner.ts': ['runnerReply.ts'],
+  };
+  /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
+  const PEELED_FROM: Record<string, string> = {};
+  const cycleEdges = (): string[] => {
+    const graph = importGraph();
+    const as = (f: string) => PEELED_FROM[f] ?? f;
+    const out = new Set<string>();
+    for (const c of cycles(graph)) {
+      const inCycle = new Set(c);
+      for (const f of c) for (const t of graph[f]) if (inCycle.has(t) && as(f) !== as(t)) out.add(`${as(f)} -> ${as(t)}`);
+    }
+    return [...out].sort();
+  };
+
+  it('keeps corp/ and runner/ out of every import cycle', () => {
     const found = cycles(importGraph());
     expect(found.filter(c => c.some(f => f.startsWith('corp/'))), 'corp/ reads the valuation layer; the layer reads corp/ only through corpPorts.ts').toEqual([]);
     // runner/ holds the order only (tracker R-28)
     expect(found.filter(c => c.some(f => f.startsWith('runner/'))), 'runner/ reads the agent only through its context (runner/core.ts RunnerContext)').toEqual([]);
-    expect(Math.max(...found.map(c => c.length))).toBeLessThanOrEqual(24);
+  });
+
+  it('adds no import inside an import cycle (CYCLE_EDGES, shrink only; a peel inherits its parent\'s edges)', () => {
+    const listed = Object.entries(CYCLE_EDGES).flatMap(([f, ts]) => ts.map(t => `${f} -> ${t}`)).sort();
+    const found = cycleEdges();
+    expect(found.filter(e => !listed.includes(e)), 'new imports inside a cycle: break them or list them in CYCLE_EDGES').toEqual([]);
+    expect(listed.filter(e => !found.includes(e)), 'listed edges the code no longer has: remove them from CYCLE_EDGES').toEqual([]);
   });
 
   // Tracker R-28, ended by R-357: the agents import the planner and the reply, never the other way (the reply's agents and
