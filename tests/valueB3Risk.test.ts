@@ -53,8 +53,9 @@ describe('V-B B3: the measured risk for Corp assets', () => {
     }
     expect(moved.length).toBeGreaterThan(10);
     expect(new Set(moved)).toEqual(new Set(['asset', 'upgrade']));
-    // By name: a third upgrade joining fails and is read again
-    expect(upgrades.sort()).toEqual(['Anoetic Void', 'Malapert Data Vault']);
+    // By name: a third upgrade joining fails and is read again. AMAZE Amusements (its tags on a steal) moves only with
+    // plan.tagUseWorth on, through the tag price (punishers priced by their use, R&D's contents counted)
+    expect(upgrades.sort()).toEqual(['AMAZE Amusements', 'Anoetic Void', 'Malapert Data Vault']);
   });
 
   it('paidOut reads the risk where the card sits, floored at 0', () => {

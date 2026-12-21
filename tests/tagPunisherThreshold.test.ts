@@ -23,8 +23,9 @@ describe('tags against a punisher threshold (hunt n631, F166)', () => {
     expect(s.runner.clicks).toBe(1);
     expect(s.corp.hq.some(c => c.cardCode === '35066')).toBe(true); // IP Enforcement
   });
-  // Known-failing (RULE-PIN-HOLES): the Runner runs R&D with 2 tags into IP Enforcement (F166)
-  it.fails('the Normal Runner clears a tag at k1', () => {
+  // F166: the Runner ran R&D with 2 tags into IP Enforcement; with plan.tagUseWorth on, the tag clock prices IP
+  // Enforcement by its tag use (tagUse.ts), so the Runner clears a tag first
+  it('the Normal Runner clears a tag at k1', () => {
     const pick = createAgent('runner', 'normal').chooseAction(board());
     expect(pick.type).toBe('REMOVE_TAG');
   }, 120000);
