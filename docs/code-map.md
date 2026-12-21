@@ -63,6 +63,7 @@ goes in the shared files.
 | The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
+| What tags past the first cost the Runner: a punisher whose use grows with the tags or needs more (each effect by its owner), held tags on later runs into tag-scaling ice, a resolved subroutine's damage at a tag count | `tagUse.ts` (`tagScaleWorth`, `tagUseWorth`, `tagRunWorth`, `resolvedSubDamage`) |
 
 Any other "how much is X worth" or "does this server hold": `docs/ai-priced-quantities.md` names its one owner.
 Odds, run chance, a steal's price, turns until, next turn's money: the registry's concept rows (C1-C7). A new function that reads a learned (`K.*`) or measured number must be named in the registry (`tests/pricerRegistry.test.ts` fails otherwise and lists the existing readers to check).
