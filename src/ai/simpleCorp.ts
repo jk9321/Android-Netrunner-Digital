@@ -1118,8 +1118,12 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // Something to protect?
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
-      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires)
-      if (stakes && (stops || need > 0 || !blocks)) return rez;
+      // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires), unless this rez only
+      // taxes and its price takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
+      if (stakes && (stops || need > 0 || !blocks)) {
+        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, need))) continue;
+        return rez;
+      }
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1144,6 +1148,21 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
+}
+
+/**
+ * Unrezzed ice further in on this run (below `position`) that stops it, with the Runner on `budgetLeft` after this ice's
+ * toll, and that the Corp can rez now but not once it has paid `price` here: the rez here would spend the stop.
+ */
+function starvesInner(state: GameState, server: ServerState, position: number, price: number, budgetLeft: number): boolean {
+  const credits = state.corp.credits;
+  return server.ice.slice(0, position).some(c => {
+    if (c.isRezzed) return false;
+    const cost = safeRezCost(state, c);
+    if (cost > credits || cost <= credits - price) return false;
+    const need = runIceNeed(state, c);
+    return need === BLOCK || need > budgetLeft;
+  });
 }
 
 /** The credits the Runner gains when `rez` resolves (a hosted Saci's 3, rule 9.2.8), read on the board after it (simulate). */
