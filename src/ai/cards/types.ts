@@ -17,7 +17,12 @@ export interface PromptAsk {
   /** The cards the answering Runner has accessed. */
   memory?: RunnerMemory;
 }
-export type CounterWorth = (state: GameState, card: CardInstance) => number;
+/**
+ * One counter's worth on `card`. `clockReads`: the card is priced on a board whose damage clock reads its damage
+ * (CorpEffectContext.clockReads, the keep's gate); a damage counter then prices only what the clock leaves out. False
+ * everywhere else, the Runner's trash price (`left`) among them: there the counter keeps its whole damage.
+ */
+export type CounterWorth = (state: GameState, card: CardInstance, clockReads?: boolean) => number;
 
 /** What corpEffect works out once for every Corp card, before its own formula. */
 export interface CorpEffectContext {

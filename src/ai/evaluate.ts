@@ -252,16 +252,17 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
   const hosted = counters(card, 'credit');
-  const power = state && card.isRezzed ? countersWorth(state, card, 'power') : 0;
+  // An open card's damage on the Corp's next turn is the damage clock's (certainHit) on this board; as `left` (the
+  // Runner's trash price) the card leaves with its clock, so the whole of it stays there: its keep and its damage counters
+  const clockReads = !left && openInstalled(card);
+  const power = state && card.isRezzed ? countersWorth(state, card, 'power', clockReads) : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
   const at = state ? rootPlace(state, card, viewer, left) : undefined;
   if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
-  // An open card's damage on the Corp's next turn is the damage clock's (certainHit) on this board; as `left` (the
-  // Runner's trash price) the card leaves with its clock, so the whole of it stays there
-  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at, !left && openInstalled(card)) + power;
+  const keep = corpKeepValue(card.cardCode, state, card.isRezzed, at, clockReads) + power;
   // A turn-start placer in the Corp's view (plan.rezPlacement.rootReads): at least the counters it would place on its
   // root's card, less the rez still to pay. The Corp's only: it reads which card its root holds (an agenda or not), which
   // a facedown card hides from the Runner

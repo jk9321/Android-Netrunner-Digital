@@ -47,6 +47,17 @@ describe('an open boardDamage card: one flatline counted once (keep beside the d
     expect(corpEffect(st, CARDS.bladderwort, true)!.keep!).toBeGreaterThan(corpEffect(st, CARDS.bladderwort, true, false, undefined, true)!.keep!);
   });
 
+  for (const name of ['storgotic', 'prana'] as const)
+    it(`${name} with lethal counters at grip 0: the trash price (\`left\`) keeps the counters' whole damage, the board view only their cards`, () => {
+      const { with: s, id } = board(CARDS[name], 0);
+      const card = findCardAnywhere(s, id)!;
+      const W = flatlineWorth(structuredClone(s));
+      // the Runner trashing the card about to kill it: the game, as before (2 counters, each a lethal net damage at grip 0)
+      expect(corpCardValue(card, structuredClone(s), 'runner', true)).toBeGreaterThanOrEqual(W);
+      // on the board the clock carries the game; the card (keep + counters) prices only what it leaves out
+      expect(corpCardValue(card, structuredClone(s), 'runner')).toBeLessThan(0.1 * W);
+    });
+
   it('not lethal: the keep keeps the cards and the later turns, below damageEachTurn by about the next turn', () => {
     const { with: s } = board(CARDS.bladderwort, 5);
     const st = structuredClone(s);
