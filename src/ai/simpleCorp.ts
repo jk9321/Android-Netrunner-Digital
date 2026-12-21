@@ -33,7 +33,7 @@ import { stopReadings } from './corp/rez';
 import { archivesWantsIce, matchPointRez, onRezOnly, rezAllowed } from './rezTiming';
 import { BLOCK, asRezzed, breachAccesses, bypassesAhead, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
 import { CARD_PROFILES } from './cardProfiles';
-import { placedCounterWorth } from './effectValues';
+import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
@@ -561,11 +561,12 @@ function fallback(state: GameState): GameAction {
 
 /**
  * An upgrade is rezzed on the Corp's own turn only when it places a counter as the turn begins (La Costa
- * Grid, turnStartPlacesOf); the rest wait for a run (runRez), as rezzing Tranquility Home Grid, Mercia or Malapert early
- * pays their cost before they do anything.
+ * Grid, turnStartPlacesOf) or fires when the Runner approaches ice (Mitra Aman, effectValues.ts firesOnIceApproach: the
+ * Corp is asked for root cards only at the server, past every ice, 6.9.4e); the rest wait for a run (runRez), as rezzing
+ * Tranquility Home Grid, Mercia or Malapert early pays their cost before they do anything.
  */
 function waitsForRun(card: CardInstance): boolean {
-  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode);
+  return isUpgrade(card) && !turnStartPlacesOf(card.cardCode) && !firesOnIceApproach(card);
 }
 
 /** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
@@ -580,7 +581,8 @@ function turnStart(ctx: Ctx): GameAction {
       // Root rezzes by the card's window (rezTiming.ts rezAllowed, shared with the old Corp): turn-start payers, La Costa
       // Grid, Clearinghouse; other upgrades wait for a run (waitsForRun)
       if (!rezAllowed(s, card, keep) || waitsForRun(card)) continue;
-      if (s.corp.credits - safeRezCost(s, card) >= keep) return a;
+      const cost = safeRezCost(s, card);
+      if (cost === 0 || s.corp.credits - cost >= keep) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
@@ -745,8 +747,9 @@ const STEPS: Record<string, Step> = {
       const card = findInstalled(m.s, a.cardInstanceId);
       if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
       const cost = safeRezCost(m.s, card);
-      // Below the floor only a rez whose use right after it pays back more than the rez (a click-only money asset)
-      if (m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
+      // Below the floor only a rez that costs nothing (Mitra Aman) or whose use right after it pays back more than the rez
+      // (a click-only money asset)
+      if (cost === 0 || m.credits - cost >= m.floor || (cost <= m.credits && rezUsePays(m.s, a, card))) return a;
     }
     return undefined;
   },
@@ -1137,6 +1140,8 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       continue;
     }
     if (isUpgrade(card)) {
+      // One that fires on an ice approach is past every approach here (6.9.4e): it cannot fire on this run
+      if (firesOnIceApproach(card)) continue;
       if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run
