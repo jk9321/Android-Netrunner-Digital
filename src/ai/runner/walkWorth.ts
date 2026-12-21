@@ -54,7 +54,7 @@ export interface EndBoard {
   fund: number;
   hosted: number;
   stealth: number;
-  /** R-284: credits left on the cards that pay only programs' costs (no access money; their spend is priced in counters). */
+  /** Credits left on the cards that pay only programs' costs (no access money; their spend is priced in counters). */
   programs: number;
   grip: number;
   /** Cards damage took (net, meat and core), and of them the core damage. */
@@ -75,11 +75,11 @@ export interface EndBoard {
   up: string[];
   /** The Corp's run stoppers used on the line (WalkState.stop: `${stopper}.${use}` into the target's stoppers). */
   stop?: string[];
-  /** R-261b: the Corp's cards its encounter choices lost on the line (WalkState.lost). */
+  /** The Corp's cards its encounter choices lost on the line (WalkState.lost). */
   lost?: string[];
   /** The line ran the server again after a stopper's end (WalkState.reran): two runs, the first ended. */
   reran?: boolean;
-  /** R-211: the server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
+  /** The server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
   dest?: string;
 }
 
@@ -178,7 +178,7 @@ export function openedStep(state: GameState, clicks: number, landed?: string): n
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
 
 /**
- * R-146: the purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`, and the after-success
+ * The purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`, and the after-success
  * credits `success`, payers of kind `success` the line did not trash, `gone`): the fund with the credits
  * that vanish as the run ends, and each kept credit's worth in the engine's order (runs.ts BreachPurse.keptRates). A part
  * of the end board's sums no payer holds is kept at the default rate (cardCredits.ts cardTakes).
@@ -207,7 +207,7 @@ export function accessPurse(state: GameState): BreachPurse {
   const run = state.activeRun;
   const total = availableCredits(state, 'runner');
   if (!run || run.accessOnly) return { pool: total, runOnly: 0, fund: 0, clicks: state.runner.clicks, keptRates: [] };
-  // R-284: the program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them;
+  // The program-only payers' credits pay no access cost (rules 1.10.4b), and the engine's total holds none of them;
   // the after-success payers are listed only before the success (walk/runCredits.ts successPayers), when the engine's
   // total holds none of them either
   const payers = payersOf(state).filter(p => p.kind !== 'programs' && p.kind !== 'success');
@@ -260,7 +260,7 @@ export interface EndParts {
    */
   corpLoss: number;
   /**
-   * R-193: the run card's success credits (successGain) on a successful end,
+   * The run card's success credits (successGain) on a successful end,
    * at the credit owner's slide from the end's pool (creditCost: the walk's spend owner, so the line's credit effect is
    * slide(have - spent + gain) - slide(have)), less the counters it takes off its card (successFrom, at counterWorth). Raw:
    * endWorth weights it by 1 - win like the spends; runOutcome and the ranking's row give that back and carry the gain on
@@ -269,7 +269,7 @@ export interface EndParts {
    */
   payoff: number;
   /**
-   * R-209: the breach's chance to win the game (10.3.1c), P(at least one winning steal), in [0, 1]; 0
+   * The breach's chance to win the game (10.3.1c), P(at least one winning steal), in [0, 1]; 0
    * on an end with no breach. The parts above are raw: endWorth weights the line's spends by 1 - win.
    */
   win: number;
@@ -294,7 +294,7 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
 }
 
 /**
- * R-281: the run's start-of-run surcharge on its spend, the one owner of the learnable K.runSpend (w): (w - 1) x the
+ * The run's start-of-run surcharge on its spend, the one owner of the learnable K.runSpend (w): (w - 1) x the
  * Runner's own spend on the line, weighted like endWorth's spends by 1 - win, plus the outside price once. The Runner's
  * own spend: the credits it pays (money while the line spends, not a net gain), the clicks, the cards damage takes, the
  * tags, the counters, the rig cards lost, the labels; never the Corp's credits or the gains. Read where a run is started,
@@ -342,7 +342,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     win = kept.win;
   }
   else if (e.kind === 'breach' && !options.noBreach) {
-    // R-211: the server the walk's redirect took the run to (one owner, the walk's node: Traversal.arrive)
+    // The server the walk's redirect took the run to (one owner, the walk's node: Traversal.arrive)
     const id = e.dest ?? options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
     const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
@@ -361,13 +361,13 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // The access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. The
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
-    // R-146: the card credits the line left, in the engine's order: those that vanish with the run join the fund
+    // The card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as the purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     // The credits that pay once the run is successful (Fencer Fueno; rules 1.10.4c, 6.9.5a-b) join the purse here,
     // at the breach, and nowhere in the walk: no ice is met after the success
     const { success, ...left } = leftPurse(state, first, e, gone);
     const purse = { pool, runOnly: e.fund + e.hosted + e.stealth + success, clicks: e.clicks, ...left };
-    // R-204: an end that cannot steal or trash still breaches (the run is successful,
+    // An end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
     if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, { purse, noSteal: true }, e.grip));
@@ -386,7 +386,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     breach += successRiders(state, options);
     if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win });
   } else if (e.kind === 'breach') {
-    // R-204: a run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
+    // A run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
     breach = successRiders(state, options);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
@@ -426,7 +426,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const [si, ui] = u.split('.').map(Number);
     corpLoss += q.target.stoppers![si].uses[ui].loss;
   }
-  // R-261b: ZATO's trashed ice and Anvil's other card, at the reader's price (SearchIce.trashLoss, anvilLoss)
+  // ZATO's trashed ice and Anvil's other card, at the reader's price (SearchIce.trashLoss, anvilLoss)
   for (const l of e.lost ?? []) {
     const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
     corpLoss += (l.endsWith(':z') ? ice?.trashLoss : ice?.anvilLoss) ?? 0;
@@ -447,7 +447,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
 export const cardSucceeded = (e: Pick<EndBoard, 'kind' | 'reran'>): boolean => e.kind === 'breach' && !e.reran;
 
 /**
- * R-193: the credits the run card gains on this end, one number for every reader (the access's
+ * The credits the run card gains on this end, one number for every reader (the access's
  * purse, the payoff, runOutcome's after board, the ranking's row): its successCredits, and its successTake sized at the
  * end's Corp credits (Transfer of Wealth: 2 for each of up to 3 the Corp loses, 6.9.5a); 0 unless the card's run succeeded.
  */
@@ -458,7 +458,7 @@ export function successGain(options: RunOptions, e: Pick<EndBoard, 'kind' | 'rer
 }
 
 /**
- * R-261a: the credits the run card gains on this end, for the payoff, runOutcome's after board and the ranking's row:
+ * The credits the run card gains on this end, for the payoff, runOutcome's after board and the ranking's row:
  * successGain, and its endCredits on every end of its run, successful or not (Raindrops Cut Stone; the run ends, 6.9.6),
  * gained after any breach, so the access's purse holds only successGain.
  */
@@ -466,7 +466,7 @@ export const cardGain = (options: RunOptions, e: Pick<EndBoard, 'kind' | 'reran'
 
 /**
  * A run card's success riders (successBonus, the successDraws; the credits are EndParts.payoff), on every successful
- * end (R-204). R-203: Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
+ * end. R-203: Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
  * at the owner of a drawn card (cardRate, class 'now': drawn mid-turn into the grip), once per question board.
  */
 function successRiders(state: GameState, options: RunOptions): number {

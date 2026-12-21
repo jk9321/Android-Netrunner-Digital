@@ -117,7 +117,7 @@ export const restOfTurn = (s: GameState, credits = s.runner.credits): TurnFrom =
 
 /** Does the server hold, and by how much (see the file comment)? */
 export function serverHold(state: GameState, server: string, opts: HoldOptions): Hold {
-  // F178: a Corp below its line's floor has nothing more to rez, not less than nothing;
+  // A Corp below its line's floor has nothing more to rez, not less than nothing;
   // its callers' corpCredits go below 0 there, which would read every holding
   // rez, even none, as unaffordable
   if (opts.corpCredits !== undefined && opts.corpCredits < 0) opts = { ...opts, corpCredits: 0 };
@@ -224,7 +224,7 @@ export interface WalkStart {
   /** The ice the turn's end derezzes by the Corp's pick (turnEndDerezPicks; a fresh start only). */
   picked: string[];
   /**
-   * R-261b: the server whose first encounter this turn has its subroutines resolve as "Do 1 net damage" (HoldFacts
+   * The server whose first encounter this turn has its subroutines resolve as "Do 1 net damage" (HoldFacts
    * firstEncounterSwap: Tsakhia "Bankhar" Gantulga's chosen server, not yet met), from the board on a turn under way
    * or a run; a fresh start's choice is not made yet, so a caller that assumes one sets it (the Corp's question).
    */
@@ -265,7 +265,7 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const index = new Map(rig.map((c, i) => [c.instanceId, i]));
   const virus = rig.map(c => counters(c, 'virus'));
-  // R-261a: a copy-breaker's faceup hosted copies ride in its power slot (BreakerFacts.breakByHostedCopy: Matryoshka holds
+  // A copy-breaker's faceup hosted copies ride in its power slot (BreakerFacts.breakByHostedCopy: Matryoshka holds
   // no power counters); a turn's start turns every copy faceup (its "when your turn begins", rules 5.7.1d)
   const copies = (c: CardInstance) => (c.hostedCards ?? []).filter(h => h.cardCode === c.cardCode && (runnerTurn && fresh ? true : !h.tokens?.facedown)).length;
   const power = rig.map(c => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? copies(c) : counters(c, 'power')));
@@ -289,7 +289,7 @@ export function walkStart(state: GameState, runnerTurn: boolean, fresh = runnerT
   return { rig, index, virus, power, derezzed, runnerTurn, fresh: runnerTurn && fresh, picked: pick, ...(swap ? { swap } : {}) };
 }
 
-/** R-261b: the server a rig card's first-encounter swap still waits for this turn (WalkStart.swap), or undefined. */
+/** The server a rig card's first-encounter swap still waits for this turn (WalkStart.swap), or undefined. */
 function swapPending(state: GameState, rig: CardInstance[]): string | undefined {
   for (const c of rig) {
     const server = CARDS[c.cardCode]?.holdFacts?.firstEncounterSwap?.(state, c);
@@ -309,7 +309,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
-    // R-261a (the Hush gate): a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
+    // The Hush gate: a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
     const facts = iceFacts(state, c);
     const choices = rezzed ? undefined : facts?.rezChoosesSubtypes;
     // An ice whose subtypes the Corp chooses at its rez is met without an earlier choice (the derez clears it)
@@ -323,7 +323,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     // A turn ahead meets every ice in an encounter of its own (6.9.3): the encounter under way's switches are not read
     const subs = plannedSubroutines(start.runnerTurn ? outsideEncounter(view) : view, up).map(sub => subroutineFacts(sub.label));
     const bioroid = clickBreaks(state, c);
-    // R-261a: the ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
+    // The ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
     const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
     return {
       card: up,
@@ -362,7 +362,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
 }
 
 /**
- * R-261b: the Corp's choice as the Runner encounters `ice` (WalkIce.encounterChoice): its own (`facts`, already empty
+ * The Corp's choice as the Runner encounters `ice` (WalkIce.encounterChoice): its own (`facts`, already empty
  * on a hushed ice: Anvil's, while the Corp has another installed card to trash) and a rezzed root card's of its server
  * that the ice gains (ZATO City Grid's; a hushed ice cannot gain it).
  */
@@ -433,7 +433,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
   }
   const borrows = [...ices.values()].some(i => i.subs.some(f => f.does.some(e => e.kind === 'borrow')));
   const rigHosts = rigHostsOf(start.rig);
-  // R-180: Shred's first end on the run under way (the engine's RunFlag.shredArmed,
+  // Shred's first end on the run under way (the engine's RunFlag.shredArmed,
   // public), for both readings; X, the cards in the attacked server's root
   const run = start.runnerTurn ? undefined : state.activeRun;
   const shred = run && runFlagOf(run, RunFlag.shredArmed) > 0 ? { firstEnd: { x: state.corp.servers[run.server]?.root.length ?? 0 } } : {};
@@ -459,7 +459,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     ...swapOf(state, start),
     firstDraw: [...start.rig, state.runner.identity].reduce((n, c) => Math.max(n, (c && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1), 1),
     runBegins: runBegins(state, start),
-    // R-210 (rules 1.13.13): a rig card taken from the rig takes the cards installed on it, for both readings
+    // Rules 1.13.13: a rig card taken from the rig takes the cards installed on it, for both readings
     ...(rigHosts ? { rigHosts } : {}),
     ...shred,
     // Lucky Charm: the Runner may prevent a Corp card ending the run (WalkBoard.firstEnd.prevent), where Shred's is not armed
@@ -501,7 +501,7 @@ function runCostsOf(state: GameState, targets: WalkTarget[]): Pick<WalkBoard, 'r
   return Object.keys(costs).length ? { runCosts: costs } : {};
 }
 
-/** R-261a: the rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
+/** The rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
 function vialsOf(start: WalkStart): Pick<WalkBoard, 'vials'> {
   const vials = start.rig.flatMap((c, idx) => {
     const f = CARDS[c.cardCode]?.runFacts?.breaksAfterFirst;
@@ -522,7 +522,7 @@ function bypassCards(state: GameState, start: WalkStart): BypassCard[] {
   return out;
 }
 
-/** R-261b: the ice of WalkStart.swap's server and the subroutine each of its subroutines resolves as (WalkBoard.swapFirst). */
+/** The ice of WalkStart.swap's server and the subroutine each of its subroutines resolves as (WalkBoard.swapFirst). */
 function swapOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'swapFirst'> {
   const ice = start.swap ? (state.corp.servers[start.swap]?.ice ?? []) : [];
   return ice.length ? { swapFirst: { ice: ice.map(c => c.instanceId), sub: subroutineFacts(SWAP_LABEL) } } : {};
@@ -536,7 +536,7 @@ function firstIceOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'firstI
 }
 
 /**
- * R-33a: the run a rig card begins as the Runner's turn begins (WalkBoard.turnStart; HoldFacts
+ * The run a rig card begins as the Runner's turn begins (WalkBoard.turnStart; HoldFacts
  * turnStartRun), its first-ice uses runFirstIceUses' (the one owner) on a run that card began. Only on a fresh start
  * asked before 5.7.1d: the Corp's turn, or the window before the Runner's turn formally
  * begins (5.7.1b, `runner_turn_start`); after it the run was declined or is the run under way. One run.
@@ -578,9 +578,9 @@ function runBegins(state: GameState, start: WalkStart): RunBegin[] {
  * checks the grip as it spends (Walk.usable).
  */
 function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number): WalkPlan[] {
-  // R-232: the lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
+  // The lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
   const lowers = lowerView(start.rig, (_, i) => start.virus[i]);
-  // R-261a: the copy-breakers' faceup copies at the walk's start (walkStart's power slot), and a turn's run is not the
+  // The copy-breakers' faceup copies at the walk's start (walkStart's power slot), and a turn's run is not the
   // run under way (its break limits are that run's)
   const copies = new Map(start.rig.flatMap((c, i) => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? [[c.instanceId, start.power[i]] as const] : [])));
   const view = { gripCards: board.runner.grip.length + board.runner.stack.length, lowers, ...(copies.size ? { copies } : {}), ...(start.runnerTurn ? { nextRun: true as const } : {}) };
@@ -633,7 +633,7 @@ const corpReading: Reading<number> = {
   noStealEnds: true,
   trashForCostBound: true,
   chance: (_p, _yes, no) => no(),
-  // F241 (Reading.floor): no value is below 0. breach is 0 and fail, flatline and end are FAIL (+Infinity); gain keeps
+  // Reading.floor: no value is below 0. breach is 0 and fail, flatline and end are FAIL (+Infinity); gain keeps
   // max(0, ..); creditsAtMost and corpRicher take a min of a max over values already >= 0 (n + 1 and ws.corp >= 0);
   // payPool adds n >= 0 (a run's extra cost, 2 for a tag, pay()'s remainder) and lose adds n >= 0 (parsed counts,
   // tolls, and `later`, earn[e] - earn[0], with runnerEarnings nondecreasing in clicks); chance reads `no` alone. Pinned
@@ -662,7 +662,7 @@ function lenders(state: GameState, targets: WalkTarget[], derezzed: Set<string>)
  * server it derezzes still lends.
  */
 function lenderViews(state: GameState, walked: Map<string, WalkIce>, derezzed: Set<string>): { id: string; walked?: Lender; unwalked?: Lender }[] {
-  // R-138: a borrowing subroutine (Mycoweb's own) lends nothing, read from its facts (subroutineFacts' borrow), not its text
+  // A borrowing subroutine (Mycoweb's own) lends nothing, read from its facts (subroutineFacts' borrow), not its text
   const facts = (c: CardInstance) => iceSubroutines(state, c).map(sub => subroutineFacts(sub.label)).filter(f => !f.does.some(e => e.kind === 'borrow'));
   const out: { id: string; walked?: Lender; unwalked?: Lender }[] = [];
   for (const sv of Object.values(state.corp.servers)) {
@@ -696,7 +696,7 @@ function runCredits(state: GameState, start: WalkStart, servers?: string[]): { h
   if (run && !start.runnerTurn) {
     const stealth = stealthCredits(state);
     const pool = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits;
-    // R-284: the credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay
+    // The credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay
     // a program now: Taka during a run, Mantle) are their own sum; the engine's general and stealth sums hold none of them
     const programs = start.rig.filter(c => kindOf(c) === 'programs' && getCardScript(c.cardCode)?.paysFor?.(state, c, { kind: 'program', card: c })).reduce((n, c) => n + counters(c, 'credit'), 0);
     return { hosted: availableCredits(state, 'runner') - pool - run.bonusCredits - (run.badPublicityCredits ?? 0) - stealth, stealth, programs };
@@ -757,7 +757,7 @@ function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], co
 }
 
 /**
- * F241: the Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
+ * The Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
  * question: the size, no more than the largest threshold a reader asks (walk/traversal.ts hqScan names the readers and
  * the changers; tests/f241HqKey.test.ts and tests/r290CorpHqDraw.test.ts pin each), plus, where HQ can shrink before a
  * later read (R-290: Anemone's, Boto's, a stopper's or Shred's trash), the most cards that can leave it, so that a
@@ -787,7 +787,7 @@ function turnNeed(input: TurnInput, targets: SearchTarget[], memo?: Map<string, 
 interface WalkMemos {
   one: Map<string, number>;
   turn: Map<string, number>;
-  /** R-290: the bracketing walks' (needAtMost), per draws mode and kind. */
+  /** The bracketing walks' (needAtMost), per draws mode and kind. */
   bounds: Record<'none' | 'grow', { one: Map<string, number>; turn: Map<string, number> }>;
 }
 const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map(), bounds: { none: { one: new Map(), turn: new Map() }, grow: { one: new Map(), turn: new Map() } } });
@@ -823,7 +823,7 @@ function passes(input: TurnInput, targets: SearchTarget[], budget: number, memos
 function walkNeed(input: TurnInput, walk: Walk, runs: number): number {
   const { earn, first } = input;
   const c = Math.max(0, input.maxClicks);
-  // R-33a: a turn-start run on the first target costs no click, so every click may earn
+  // A turn-start run on the first target costs no click, so every click may earn
   const free = walk.startsTurn ? 1 : 0;
   let need = FAIL;
   for (let e = 0; e + runs - free <= c; e++) {
@@ -871,7 +871,7 @@ export function runTarget(state: GameState, base: WalkIce[], server: string, set
 
 /**
  * The approach tolls of `server` (HoldFacts.approach with a toll; 6.9.4g), plain data for the question: the one collector's
- * (walk/tolls.ts serverApproachTolls, R-139, read by the Runner's prices too). `thisRun` past the approach of the run
+ * (walk/tolls.ts serverApproachTolls, read by the Runner's prices too). `thisRun` past the approach of the run
  * under way on it: only the tolls still to pay; `false` (the Corp's planning, a later run) keeps every toll.
  */
 export function serverTolls(state: GameState, server: string, thisRun: boolean): TollFacts[] {
@@ -928,14 +928,14 @@ export function questionKey(q: unknown): string {
   });
 }
 
-/** walkPick's question (exported for tests/f146HoldQuestion.test.ts: byte-equal to the parent's, F146). */
+/** walkPick's question (exported for tests/f146HoldQuestion.test.ts: byte-equal to the parent's). */
 export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion {
   const all = state.corp.servers[server]?.ice ?? [];
   const start = walkStart(state, true, !from.rest, picked);
   const base = turnIce(state, start, server);
   const n = Math.min(all.length, 10);
   const sets: TurnQuestion['sets'] = [];
-  // F146: runTarget's fits without a board per set where none can fit (bypassModes' count reads the rig alone; a set's
+  // RunTarget's fits without a board per set where none can fit (bypassModes' count reads the rig alone; a set's
   // bypassBoard changes the server's ice); its approach tolls are every set's, asked once below
   const fitting = base.length > 0 && bypassModes(state, []).length > 0;
   // What each set takes from the Corp's pool (rezPayment.ts, the one owner of the ways to pay: a forfeit for Biawak's

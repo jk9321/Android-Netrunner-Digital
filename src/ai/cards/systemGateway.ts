@@ -122,7 +122,7 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
   return best && best.gain >= 2 ? best.ids : [];
 }
 
-/** Orbital Superiority's tag use (F119): "When you score this agenda, if the Runner is tagged, do 4 meat damage; otherwise,
+/** Orbital Superiority's tag use: "When you score this agenda, if the Runner is tagged, do 4 meat damage; otherwise,
  * give the Runner 1 tag." (untagged it gives a tag: not a use) */
 const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: () => ({ damage: 4 }) };
 
@@ -428,7 +428,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: remote, upgrade: [remote, central] };
     },
     // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
-    // (6.9.4g): the toll the walk and the Runner's toll readers read (R-10d)
+    // (6.9.4g): the toll the walk and the Runner's toll readers read
     holdFacts: { approach: { toll: { endRun: true }, unless: { clicks: 2, credits: 5 } } },
   },
   // Jinteki: Restoring Humanity
@@ -489,7 +489,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30051': {
     takesFromRd: true,
     synergy: { wants: { tags: 2 }, when: ['ifTagged'] },
-    // F119: "The first time each turn the Runner takes a tag, gain 2 credits or draw 2 cards." (a tag being given, used by
+    // "The first time each turn the Runner takes a tag, gain 2 credits or draw 2 cards." (a tag being given, used by
     // none; the credits mode stated)
     tagUse: { from: 'tagGiven', needs: 0, spends: () => 0, does: () => ({ corpCredits: 2 }) },
   },
@@ -547,7 +547,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 1 }, wants: { tags: 1 }, when: ['ifTagged'] },
     tagUse: {
-      // F119: "Resolve 1 of the following. If the Runner is tagged, you may resolve both instead. Gain 3 credits. / Draw 3 cards."
+      // "Resolve 1 of the following. If the Runner is tagged, you may resolve both instead. Gain 3 credits. / Draw 3 cards."
       from: 'hq',
       needs: 1,
       spends: () => 0,
@@ -599,7 +599,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Retribution
   '30065': {
     synergy: { wants: { tags: 1.5 }, when: ['ifTagged'] },
-    // F119: "Play only if the Runner is tagged. Trash 1 installed program or piece of hardware." (cardPlans.ts reads it)
+    // "Play only if the Runner is tagged. Trash 1 installed program or piece of hardware." (cardPlans.ts reads it)
     tagUse: { from: 'hq', needs: 1, spends: () => 0, does: () => ({ trashRig: 1 }) },
   },
   // Malapert Data Vault

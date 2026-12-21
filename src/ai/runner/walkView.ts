@@ -54,7 +54,7 @@ export interface RunnerQuestion {
   pool: number;
   /** Aircheck's lock (`poolLocked`): the run cannot spend or lose from the pool (runLine.ts payPool and lose refuse). */
   locked: boolean;
-  /** The clicks the run has from here: the caller's (R-14k; planning: after the run's own click). */
+  /** The clicks the run has from here: the caller's (planning: after the run's own click). */
   clicks: number;
   /** The rig, by the walk's rig index (programs, hardware, resources). */
   rig: CardInstance[];
@@ -92,7 +92,7 @@ function oddCost(state: GameState): number | undefined {
 }
 
 /**
- * R-261b: Nanisivik Grid's approach subroutine as the Runner sees it (WalkBoard.archivesSub; RULE-HIDDEN-INFO): a grid
+ * Nanisivik Grid's approach subroutine as the Runner sees it (WalkBoard.archivesSub; RULE-HIDDEN-INFO): a grid
  * rezzed in the server's root, or one the Runner knows unrezzed that the Corp can pay to rez, and facedown cards in
  * Archives. Which of those are ice the Runner cannot know: each is an unseen Corp card (its pool, onePool), an ice of it
  * with an "End the run" the Corp picks first, else one that does net damage. `p`: the chance one of the facedown count
@@ -152,13 +152,13 @@ function standing(state: GameState, server: string): Entry | Refusal {
   if (run.server !== server) return 'otherServer';
   if (beginCard(state)) return { kind: 'begin' };
   const open = activePrompt(state);
-  // R-211: a redirect's prompt open as the Runner would approach (Baker's, 6.9.4d-g): the walk asks
+  // A redirect's prompt open as the Runner would approach (Baker's, 6.9.4d-g): the walk asks
   // from the redirect's node (Traversal.fromRedirect), so the line's redirect step answers it (walkTranslate)
   if (redirectPrompt(state)) return { kind: 'redirect', pos: -1 };
   if (open && open.side === 'corp') return 'prompt';
   if (open && gathering.subroutineChoice(state)) return 'midResolution';
   const tolls = gathering.serverTolls(state, server, true).length > 0;
-  // R-207: before the approach (6.9.4e: the server not yet approached, no prompt open) the walk is asked from the server
+  // Before the approach (6.9.4e: the server not yet approached, no prompt open) the walk is asked from the server
   // with no toll left too: the rest of the run is its (Baker's choice at 6.9.4g, the 6.9.4e stoppers, the breach)
   const before = approachAhead(state);
   if (before && !tolls) walkApproachAsks.n++;
@@ -190,7 +190,7 @@ function standing(state: GameState, server: string): Entry | Refusal {
 export const walkApproachAsks = { n: 0 };
 
 /**
- * R-207: the run under way is at 6.9.4e, its server not yet approached (6.9.4g ahead), with no prompt open; `noToll`:
+ * The run under way is at 6.9.4e, its server not yet approached (6.9.4g ahead), with no prompt open; `noToll`:
  * and no toll left at its server (where reader 2 has nothing to choose).
  */
 export function approachAhead(state: GameState, noToll = false): boolean {
@@ -200,7 +200,7 @@ export function approachAhead(state: GameState, noToll = false): boolean {
 }
 
 /**
- * R-174: the card whose run-begin prompt is open as the run begins (6.9.1c: Knickknack
+ * The card whose run-begin prompt is open as the run begins (6.9.1c: Knickknack
  * O'Brian's "the first time each turn a run begins" trash), or undefined. Every run reaches it, whatever began the run
  * (a run event, a card's ability, the basic action), so the walk is asked here from the run's start, live.
  */
@@ -210,7 +210,7 @@ export function beginCard(state: GameState): string | undefined {
   return CARDS[open.source.cardCode]?.holdFacts?.firstRunTrashForCost ? open.source.instanceId : undefined;
 }
 
-/** R-211: the open prompt is a redirect's (its source's RunFacts.redirect) on its server, before the approach. */
+/** The open prompt is a redirect's (its source's RunFacts.redirect) on its server, before the approach. */
 export function redirectPrompt(state: GameState): boolean {
   const run = state.activeRun;
   const open = activePrompt(state);
@@ -219,7 +219,7 @@ export function redirectPrompt(state: GameState): boolean {
 }
 
 /**
- * R-211: the run's redirect at `server`'s approach (RunOptions.redirect, the card's RunFacts.redirect), as the
+ * The run's redirect at `server`'s approach (RunOptions.redirect, the card's RunFacts.redirect), as the
  * walk's node reads it (Traversal.arrive), or undefined. Planning: the card's run on its server (Baker's ability run, a
  * Maintenance Access run; a basic run carries no redirect: Baker's text is its ability's run only). Under way: while the
  * redirect is still ahead, the engine's flag not yet spent (approachServer) or its prompt open. Each
@@ -262,14 +262,14 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   if (odd !== undefined) board.oddCost = odd;
   const archives = archivesSubOf(state, server);
   if (archives) board.archivesSub = archives;
-  // A run begun (R-174): the run-begin cards have acted but the one whose prompt is open (the engine placed Side
+  // A run begun: the run-begin cards have acted but the one whose prompt is open (the engine placed Side
   // Hustle's credit, the board holds it), so the walk's run start acts that one only, as the turn's first run
   if (entry.kind === 'begin') {
     const at = start.index.get(beginCard(state)!);
     board.runBegins = board.runBegins.flatMap(b => (b.idx === at && b.trashForCost ? [{ idx: b.idx, trashForCost: { ...b.trashForCost, used: false } }] : []));
   }
   board.rigOdd = start.rig.map(c => (cardDef(c).cost ?? 0) % 2 === 1);
-  // R-180: Shred's first end on a planned run (its entry's fact; on a run under way the shared gathering's,
+  // Shred's first end on a planned run (its entry's fact; on a run under way the shared gathering's,
   // corp/hold.ts walkBoard); X, the cards in the attacked server's root
   if (planning && options.firstEndUnless === 'hqTrashRoot') board.firstEnd = { x: sv.root.length };
   const approach = gathering.serverTolls(state, server, !planning);
@@ -291,7 +291,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(c => c.instanceId)));
   const loss = (c: CardInstance) =>
     iceIds.has(c.instanceId) ? iceWorth(state, c, 'runner') + (CARDS[c.cardCode]?.stopper?.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0) : corpCardValue(c, state, 'runner', true);
-  // R-261b: the Corp's cards an encounter choice loses (WalkIce.encounterChoice), each at `loss`: ZATO's trashed ice, and
+  // The Corp's cards an encounter choice loses (WalkIce.encounterChoice), each at `loss`: ZATO's trashed ice, and
   // Anvil's other card the Corp's cheapest to lose
   const choiceLoss = (w: WalkIce): Partial<SearchIce> => {
     const c = w.encounterChoice;

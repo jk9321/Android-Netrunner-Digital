@@ -5,8 +5,7 @@ import type { BreachPurse, RunOptions, RunnerMemory } from './runs';
  * The one seam where prompts.ts and the card entries read the Runner's walk readers (runner/read.ts,
  * runner/inRun.ts), as corpPorts.ts is the Corp owners'. The readers reach prompts.ts (the translator's `simulate`), so
  * a direct import would put runner/ in an import cycle (tests/codeHealth.test.ts). runnerAI.ts fills it once as it
- * loads. An unset port throws; no fallback. Every port reads the walk and never answers undefined
- * (tracker R-140).
+ * loads. An unset port throws; no fallback. Every port reads the walk and never answers undefined.
  *   runWorth    reader 1: a run's worth on one server (runner/read.ts runWorth); also reader 6, Tāo Salonga's swap
  *   bestServer  reader 1: the best of some servers' worth, the bound exact (runner/read.ts bestServer)
  *   runRest     reader 3: what the rest of the run under way is worth from the board an answer leaves,

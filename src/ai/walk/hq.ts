@@ -5,7 +5,7 @@ export const DRAWS_2 = new Set(['you may draw 1 or 2 cards', 'you may draw 2 car
 /**
  * The Corp's draw a subroutine effect makes (a `corpSide` of DRAWS' or DRAWS_2's draw texts; Drafter's "add 1 card from
  * Archives to HQ" is not a draw): how many cards, at most, and whether it is the Corp's "may". Read where the walk carries
- * HQ's size (R-290) and by endRunIfHqBigger's row. Absent: no draw.
+ * HQ's size and by endRunIfHqBigger's row. Absent: no draw.
  */
 export function corpDraws(e: SubEffect): { n: number; may: boolean } | undefined {
   if (e.kind !== 'corpSide') return undefined;

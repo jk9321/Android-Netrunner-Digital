@@ -8,7 +8,7 @@ import { P } from '../pricing';
 import { K } from '../params';
 
 /**
- * R-146 (trace r-c1/cp2/r146/trace.md): the one owner of which card's credits a run's hosted and stealth spend comes
+ * The one owner of which card's credits a run's hosted and stealth spend comes
  * off, and of what those credits are worth. The walk carries sums (WalkState.hosted, .stealth); this turns a sum spent into the cards it
  * comes off and prices each at its own counterWorth (the registry's owner of a hosted credit), so two cards of one kind at
  * different rates (Touchstone 0.9 and Methuselah's default, both Stealth) are each priced right.
@@ -17,7 +17,7 @@ import { K } from '../params';
  * every payment of the pools): the run's credit hosts first (Aircheck, Trick Shot, Debbie: run.creditHosts), then the
  * cards that pay during runs in rig order (programs, hardware, resources; activeCards' order, as read.ts spendFromCards
  * writes the playout's board). Which card of a kind pays when both could is the engine's default today; if the line ever
- * chooses the split (tracker R-165, rule 1.10.3c), this order follows the line.
+ * chooses the split (rule 1.10.3c), this order follows the line.
  *
  * A credit host not installed (Aircheck's and Trick Shot's event: their credits go back as the run ends, or carry into
  * their second run only) holds credits that vanish: worth 0, as the fund (10.6.3), while they keep their kind for what they
@@ -49,7 +49,7 @@ export function runPayers(state: GameState): CardPayer[] {
   const run = state.activeRun;
   if (run && !run.accessOnly) {
     const rig = new Set(rigOf(state).map(c => c.instanceId));
-    // R-284: the credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay a
+    // The credits that pay only programs' costs (runCreditKind's `programs`, as the engine's paysFor lets them pay a
     // program now: Taka, Mantle) are the walk's `programs` (corp/hold.ts runCredits), after the engine's general payers
     const general: { card: CardInstance; kind: RunCreditKind }[] = creditSources(state, 'runner', { kind: 'other' }).map(card => ({ card, kind: isStealthCard(card) ? 'stealth' : 'hosted' }));
     // Before the success, the after-success cards join the engine's own order: the run's credit hosts first, then the
@@ -119,7 +119,7 @@ export function cardSpendWorth(state: GameState, payers: CardPayer[], hosted: nu
 /**
  * The credits left on the payers after `hosted` and `stealth` were spent, one entry per credit in the engine's order, as
  * the access's purse spends them (runs.ts purseSpend): the worth of each kept credit, and how many vanish with the run.
- * R-284: not the `programs` payers': an access cost is no program's (rules 1.10.4b), so their credits are no purse money.
+ * not the `programs` payers': an access cost is no program's (rules 1.10.4b), so their credits are no purse money.
  * The `success` payers' are, all of them (the walk spends none: no ice is met after the success, 6.9.5a).
  */
 export function leftAfter(state: GameState, payers: CardPayer[], hosted: number, stealth: number): { rates: number[]; vanishing: number } {

@@ -53,7 +53,7 @@ function stopIncome(state: GameState): number {
 }
 
 /**
- * R-216 and R-162: the board as the Corp's ice meets it on later turns, the Runner's next turn,
+ * The board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
  * the engine clears as the turn passes (turn.ts handOver) are cleared, e.g. Marjanah's "If you made a successful run this
  * turn, this ability costs 1 credit less to use"; the Runner has its full turn's clicks (rule 5.7.1a: the clicks left now
@@ -67,7 +67,7 @@ function stopIncome(state: GameState): number {
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
-  const clicks = allottedClicks(state, 'runner'); // F204: a later turn's clicks, Basilar's included, no one-turn bonus
+  const clicks = allottedClicks(state, 'runner'); // a later turn's clicks, Basilar's included, no one-turn bonus
   if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
   return memo(state, 'laterTurns', () => ({ ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
 }
@@ -83,7 +83,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   const limit = state.runner.handSizeLimit;
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
-  // R-216: the ice protects on later turns, so its break price reads the board as they see it
+  // The ice protects on later turns, so its break price reads the board as they see it
   state = laterTurns(state);
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) {
@@ -255,7 +255,7 @@ export function serverStake(state: GameState, server: ServerState): number {
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
-    // An agenda there is found whatever the ice (Jeff 12-15), so the ice protects no agenda stake; in the Runner's frames
+    // An agenda there is found whatever the ice, so the ice protects no agenda stake; in the Runner's frames
     // (pricing.ts runnerFrame) its archivedAgendaLoss, as the frozen Runner reads it
     if (!runnerFrame()) return 0;
     return [...state.corp.archives.faceDown, ...state.corp.archives.faceUp].filter(c => cardDef(c).type_code === 'agenda').reduce((n, c) => n + archivedAgendaLoss(state, cardDef(c).agenda_points ?? 1), 0);
@@ -415,7 +415,7 @@ export const flatIceWorth = (ice: CardInstance): number =>
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 /**
  * Kept for the scripts that call it between games (scripts/cache-clears.ts aiCacheClears, read by every training game,
- * and about 30 measurement scripts; scripts/ is outside tsc): deckIceShare has no map left to empty (R-267).
+ * and about 30 measurement scripts; scripts/ is outside tsc): deckIceShare has no map left to empty.
  */
 export const clearDeckShares = (): void => undefined;
 
