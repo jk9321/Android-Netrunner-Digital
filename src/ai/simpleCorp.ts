@@ -121,20 +121,6 @@ export const SIMPLE = {
   twoTurn: false,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
-  /**
-   * A terminal play (its script ends the action phase whatever clicks are left: Oppo Research; bestClick.ts isTerminalPlay)
-   * is held back while 2+ clicks remain and offered first on the last click, as the engine step would pick it. Off: v1.
-   */
-  terminalLast: true,
-  /**
-   * A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: an
-   * installed agenda short of its requirement to take the counters and an agenda in HQ or facedown in Archives to trade.
-   * The rules then pick the line first (the card's rez, then its use; also with no click left), the look-ahead judging it
-   * against the steps' picks, and answer its prompts for the line (agendaCountersAnswer: trash
-   * HQ agendas, reveal agendas, counters onto the installed agenda nearest its requirement). Off: v1 (the generic ability
-   * step, prompts by the chain).
-   */
-  agendaCounters: true,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
   advanceExtra: false,
   /**
@@ -425,8 +411,8 @@ export class SimpleCorpAI implements Agent {
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
       const score = scoreNowPlan(v);
-      // agendaCounters: the line's answer, unless it gives up points a score-this-turn line takes
-      const line = SIMPLE.agendaCounters ? agendaCountersAnswer(v) : undefined;
+      // Moon Pool's line answers its own prompts (agendaCountersAnswer), unless it gives up points a score-this-turn line takes
+      const line = agendaCountersAnswer(v);
       if (line && isLegalAction(state, line) && (!score || (scoreNowPlan(executeAction(v, line))?.points ?? 0) >= score.points)) return line;
       if (score) return score.first;
       return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
@@ -855,15 +841,17 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
   if (scoreFirst) return one(scoreFirst);
-  // agendaCounters: the line (the card rezzed first when it is not, then its use), the rules' first pick; a free action, so
-  // also with no click left, beside the turn's end
-  const line = SIMPLE.agendaCounters && ctx.freeOk ? agendaCountersLine(ctx) : undefined;
+  // A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: the
+  // card rezzed first when it is not, then its use, the rules' first pick, the look-ahead judging it against the steps'
+  // picks; a free action, so also with no click left, beside the turn's end
+  const line = ctx.freeOk ? agendaCountersLine(ctx) : undefined;
   if (s.corp.clicks <= 0) return line ? (k > 1 ? { actions: [line, endTurn], reflex: false } : one(line)) : one(endTurn);
   const hq = s.corp.hq;
-  // terminalLast: a play that ends the action phase waits for the last click
-  const terminal = SIMPLE.terminalLast ? ctx.legal.filter(a => isTerminalPlay(s, a)) : [];
-  // agendaCounters: such a card's use is the line's alone (below), never a step's generic ability
-  const lineUses = SIMPLE.agendaCounters ? ctx.legal.filter(a => agendaCountersUse(s, a)) : [];
+  // A terminal play (its script ends the action phase whatever clicks are left: Oppo Research; bestClick.ts isTerminalPlay)
+  // waits for the last click, where it is offered first as the engine step would pick it
+  const terminal = ctx.legal.filter(a => isTerminalPlay(s, a));
+  // Such a card's use is the line's alone (above), never a step's generic ability
+  const lineUses = ctx.legal.filter(a => agendaCountersUse(s, a));
   const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
@@ -907,7 +895,7 @@ function agendaCountersUse(s: GameState, a: GameAction): boolean {
 }
 
 /**
- * agendaCounters: the line's next action, when an installed agenda still short of its requirement can take counters and
+ * Moon Pool's line: its next action, when an installed agenda still short of its requirement can take counters and
  * an agenda in HQ or facedown in Archives can be traded: the card's rez when it is unrezzed (rezTiming.ts rezAllowed never
  * rezzes it on its own: the rez serves this use alone), else its use.
  */
@@ -940,7 +928,7 @@ function tradableAgendas(s: GameState, code: string, fact: NonNullable<ReturnTyp
 }
 
 /**
- * agendaCounters: the line's answer to the card's own prompts, when an installed agenda can take the counters: trash HQ's
+ * Moon Pool's line: its answer to the card's own prompts, when an installed agenda can take the counters: trash HQ's
  * agendas, reveal facedown agendas, place each counter on the target agenda. Undefined leaves the prompt to the chain.
  */
 function agendaCountersAnswer(s: GameState): GameAction | undefined {
