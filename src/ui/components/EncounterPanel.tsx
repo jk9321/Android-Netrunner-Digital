@@ -18,7 +18,7 @@ import {
   installedIcebreakers,
 } from '../../core';
 import { legalFor, useSeat } from '../seat';
-import { ChevronRight, Eye, Play } from 'lucide-react';
+import { Check, ChevronRight, Eye, Play } from 'lucide-react';
 import { ClickIcon, Credits, SubroutineIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
@@ -52,11 +52,11 @@ interface EncounterPanelProps {
   onAction: (action: GameAction) => void;
   /** Show the encounter without the Runner's buttons (the Corp is watching). */
   readOnly?: boolean;
-  /** Stack breaker/ability labels above buttons to fit narrow sidebar widths cleanly. */
+  /** Stack breaker/ability labels tightly to fit narrow sidebar widths cleanly. */
   compact?: boolean;
   /**
-   * Pin the merged ice header + subroutines at the top while only the breakers and
-   * abilities scroll underneath (used in the docked sidebar and mobile run sheet).
+   * Pin the merged ice header + checkable subroutines at the top while only the tool/ability
+   * controls scroll underneath (used in the docked sidebar and mobile run sheet).
    */
   pinnedSubroutines?: boolean;
   /** Opens card details for the encountered ice from the merged header. */
@@ -65,17 +65,6 @@ interface EncounterPanelProps {
   renderScrollBody?: (body: React.ReactNode) => React.ReactNode;
   /** Chrome theme matching the host panel (Corp Obsidian Glass vs Runner terminal). */
   corpTheme?: boolean;
-}
-
-/** Every way to pick 1..max subroutines out of `count`, in the engine's order. */
-function subroutineSlots(count: number, max: number): number[][] {
-  const out: number[][] = [];
-  const pick = (start: number, size: number, acc: number[]) => {
-    if (acc.length === size) { out.push(acc); return; }
-    for (let i = start; i < count; i++) pick(i + 1, size, [...acc, i]);
-  };
-  for (let size = 1; size <= Math.min(max, count); size++) pick(0, size, []);
-  return out;
 }
 
 /** Ansel 2.0 loses 2 clicks to break up to 2 subroutines; other bioroids lose 1 click for 1. */
@@ -97,12 +86,47 @@ function sameEncounterAction(a: GameAction, b: GameAction): boolean {
       a.subroutineIndices.every((idx, i) => idx === b.subroutineIndices[i])
     );
   }
+  if (a.type === 'BIOROID_BREAK' && b.type === 'BIOROID_BREAK') {
+    const ai = a.subroutineIndices ?? [a.subroutineIndex];
+    const bi = b.subroutineIndices ?? [b.subroutineIndex];
+    return ai.length === bi.length && ai.every((idx, i) => idx === bi[i]);
+  }
   return false;
 }
 
+function toBioroidAction(indices: number[]): GameAction {
+  const sorted = [...indices].sort((a, b) => a - b);
+  return sorted.length === 1
+    ? { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: sorted[0] }
+    : { type: 'BIOROID_BREAK', player: 'runner', subroutineIndex: sorted[0], subroutineIndices: sorted };
+}
+
+function chunkIndices(indices: number[], maxPerStep: number): number[][] {
+  const size = Math.max(1, maxPerStep);
+  const out: number[][] = [];
+  for (let i = 0; i < indices.length; i += size) out.push(indices.slice(i, i + size));
+  return out;
+}
+
+interface CommitPlan {
+  feasible: boolean;
+  needsBoost: boolean;
+  actions: GameAction[];
+  /** Compact pill cost summary (e.g. "2c", "1 virus", "2 clicks"). */
+  pillCost: React.ReactNode;
+  /** Detailed cost label rendered inside the commit button. */
+  costNode: React.ReactNode;
+  /** Numeric credit cost for auto-selecting the cheapest tool (Infinity for non-credit/infeasible). */
+  rankCost: number;
+  breakMax: number;
+  /** Short explanation when the commit button is disabled. */
+  disabledReason: string | null;
+}
+
 /**
- * Break window for the ice being encountered: shows each subroutine and offers
- * the BREAK / BOOST / BIOROID_BREAK actions the engine reports as legal.
+ * Break window for the ice being encountered: shows checkable subroutines pinned at the top
+ * and a compact unified breaker selector + live commit bar below so every subroutine stays
+ * visible on screen without combinatorial Break 1/2/1+2 button walls.
  */
 export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   state,
@@ -120,19 +144,23 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   const brokenFx = useIceBroken(ice?.instanceId ?? null);
   const subDeltaFx = useSubroutineDelta(ice?.instanceId ?? null);
   const encounterKey = encounter && ice ? `${state.turnNumber}:${ice.instanceId}:${state.activeRun?.icePassed ?? 0}` : '';
-  // Expanding wrong-type breakers is scoped to the current encounter so the next ice starts clean.
+
+  // Scoped per encounter so moving to the next ice starts fresh with no stale selections.
   const [wrongTypeExpandedKey, setWrongTypeExpandedKey] = useState<string | null>(null);
+  const [selectionState, setSelectionState] = useState<{ key: string; indices: number[] }>({ key: '', indices: [] });
+  const [toolChoice, setToolChoice] = useState<{ key: string; id: string | null }>({ key: '', id: null });
+
   const showWrongType = wrongTypeExpandedKey === encounterKey;
-  // Rows that have offered break buttons during this encounter keep every
-  // button slot afterwards (greyed out once used), so nothing slides under the cursor.
-  const shown = useRef<{ key: string; rows: Set<string> }>({ key: '', rows: new Set() });
-  // Sequential action queue for "Boost to match" and "Break all": dispatches one step
-  // per settled state transition so online sockets and Manual Payment stay in lockstep.
+  // Keep bioroid tool visible once offered in this encounter even after clicks/credits run out.
+  const shownBioroidKey = useRef<string>('');
+  // Sequential action queue for "Boost to match", "Break all", and multi-step selective breaks:
+  // dispatches one step per settled state transition so online sockets and Manual Payment stay in lockstep.
   const batchRef = useRef<{ key: string; lastState: GameState; actions: GameAction[] }>({
     key: '',
     lastState: state,
     actions: [],
   });
+
   const legal = useMemo(
     () => (readOnly || !encounter || !ice ? [] : legalFor(seat, 'runner')),
     [readOnly, encounter, ice, seat],
@@ -158,11 +186,31 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   }, [state, encounterKey, readOnly, encounter?.resolvingIndex, legal, onAction]);
 
   if (!encounter || !ice) return null;
-  if (shown.current.key !== encounterKey) shown.current = { key: encounterKey, rows: new Set() };
-  const seen = (row: string, active: boolean) => {
-    if (active) shown.current.rows.add(row);
-    return shown.current.rows.has(row);
+
+  const subs = iceSubroutines(state, ice);
+  const currentIceTypes = iceSubtypes(ice, state);
+  const targetStrength = iceStrength(state, ice);
+  const runnerCredits = availableCredits(state, 'runner');
+  const unbrokenIndices = subs.map((_, i) => i).filter(i => !encounter.broken[i]);
+  const allSubroutinesBroken = subs.length > 0 && unbrokenIndices.length === 0;
+
+  // Prune any checked subroutine that was broken or outside the current encounter
+  const selectedSubs =
+    selectionState.key === encounterKey
+      ? selectionState.indices.filter(i => i >= 0 && i < subs.length && !encounter.broken[i]).sort((a, b) => a - b)
+      : [];
+  const targetIndices = selectedSubs.length > 0 ? selectedSubs : unbrokenIndices;
+
+  const toggleSub = (idx: number) => {
+    if (readOnly || encounter.broken[idx]) return;
+    setSelectionState(prev => {
+      const base = prev.key === encounterKey ? prev.indices.filter(i => !encounter.broken[i]) : [];
+      const next = base.includes(idx) ? base.filter(i => i !== idx) : [...base, idx].sort((a, b) => a - b);
+      return { key: encounterKey, indices: next };
+    });
   };
+  const clearSelection = () => setSelectionState({ key: encounterKey, indices: [] });
+
   const dispatchAction = (action: GameAction) => {
     batchRef.current.actions = [];
     onAction(action);
@@ -174,30 +222,21 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     onAction(first);
   };
 
-  const subs = iceSubroutines(state, ice);
-  const currentIceTypes = iceSubtypes(ice, state);
-  const runnerCredits = availableCredits(state, 'runner');
-  const allSubroutinesBroken = subs.length > 0 && encounter.broken.every(Boolean);
-  const titleOf = (id: string) => {
-    const card = state.runner.rig.programs.find(c => c.instanceId === id);
-    return card ? cardDef(card).title : id;
-  };
-
   const btn =
-    'px-2.5 py-1 rounded-[2px] text-[12px] font-mono font-bold border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all disabled:opacity-40 disabled:active:translate-y-0 disabled:active:border-b-2';
+    'px-2 py-1 rounded-[2px] text-[11px] font-mono font-bold border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all disabled:opacity-40 disabled:active:translate-y-0 disabled:active:border-b-2';
   const abilityActions = legal.filter(
     (a): a is Extract<GameAction, { type: 'USE_ABILITY' }> => a.type === 'USE_ABILITY',
   );
   const breakerIds = new Set(installedIcebreakers(state).map(b => b.instanceId));
+
   // A breaker's own abilities (Hantu: spend a virus counter for +2 strength)
-  // sit in its row, next to its break buttons, rather than under "Card abilities".
+  // sit in its focused bar rather than under "Card abilities".
   const abilityButton = (a: (typeof abilityActions)[number], k: number, compactLabel: boolean) => {
     const card = findCardAnywhere(state, a.cardInstanceId);
     const ability = card && getCardScript(card.cardCode)?.abilities?.[a.abilityIndex];
     if (!card || !ability) return null;
     const warning = ability.warning?.({ state, card, side: cardDef(card).side_code });
     const effect = ability.label.split(':').slice(1).join(':').trim().replace(/\.$/, '');
-    // A card with more than one ability usable here (Arruaceiras Crew) names each one, with its cost
     const shared = !compactLabel && abilityActions.filter(o => o.cardInstanceId === a.cardInstanceId && !breakerIds.has(o.cardInstanceId)).length > 1;
     const cost = [ability.credits ? `${ability.credits} credits` : '', ability.trashSelf ? 'trash' : ''].filter(Boolean).join(', ');
     const counterSuffix = ability.counters
@@ -211,7 +250,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
         ? `Spend ${ability.counters.count} ${ability.counters.type}: ${effect} (${card.tokens[ability.counters.type] ?? 0} left)`
         : ability.label.replace(/\.$/, '');
     return (
-      <button key={`ab${k}`} onClick={() => dispatchAction(a)} className={`${btn} bg-lime-950 border-lime-700 text-lime-200 hover:bg-lime-900`} title={[ability.label, warning].filter(Boolean).join('\n')}>
+      <button key={`ab-${a.cardInstanceId}-${a.abilityIndex}-${k}`} onClick={() => dispatchAction(a)} className={`${btn} bg-lime-950 border-lime-700 text-lime-200 hover:bg-lime-900`} title={[ability.label, warning].filter(Boolean).join('\n')}>
         <Play className="inline w-3 h-3 mr-1 -mt-0.5" />
         {text}
         {warning && <span className="text-amber-300 font-normal" data-testid="ability-warning">{` — ${warning}`}</span>}
@@ -219,30 +258,23 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     );
   };
 
-  // Evaluate each installed breaker once so matching breakers sort stably to the top
-  // and pure wrong-type breakers (no matching subtype, no actions, no abilities) collapse neatly.
+  // Evaluate each installed breaker once so matching breakers sort stably ahead of AI/wrong-type.
   const allBreakerRows = installedIcebreakers(state).map((breaker, order) => {
     const script = breakerScript(breaker);
     const actions = legal.filter(
       a => (a.type === 'BREAK_SUBROUTINE' || a.type === 'BOOST_BREAKER') && a.breakerInstanceId === breaker.instanceId,
     );
-    const breakSlots =
-      !readOnly && script && seen(breaker.instanceId, actions.some(a => a.type === 'BREAK_SUBROUTINE'))
-        ? subroutineSlots(subs.length, script.breakMax)
-        : null;
     const own = abilityActions.filter(a => a.cardInstanceId === breaker.instanceId);
     const bTypes = breakerTypes(breaker);
     const isAiBreaker = script?.breaks === 'any';
     const matchesExactSubtype = !isAiBreaker && bTypes.length > 0 && bTypes.some(t => currentIceTypes.includes(t));
     const matchesType = isAiBreaker || bTypes.length === 0 || matchesExactSubtype;
     const hasBreakAction = actions.some(a => a.type === 'BREAK_SUBROUTINE');
-    // Generic strength boosts stay legal on off-type breakers under Netrunner rules, so collapse
-    // wrong-type breakers unless they can actually break this ice or offer a card-specific ability.
-    const isCollapsibleWrongType = !matchesType && !hasBreakAction && own.length === 0 && !breakSlots;
-    // Static relevance tier keeps row order stable during an encounter (no jumping under the cursor).
+    const isCollapsibleWrongType = !matchesType && !hasBreakAction && own.length === 0;
     const sortTier = matchesExactSubtype ? 0 : matchesType ? 1 : 2;
-    return { breaker, script, actions, breakSlots, own, bTypes, matchesType, isCollapsibleWrongType, sortTier, order };
+    return { breaker, script, actions, own, bTypes, matchesType, isCollapsibleWrongType, sortTier, order };
   });
+
   const primaryBreakerRows = allBreakerRows
     .filter(r => !r.isCollapsibleWrongType)
     .sort((a, b) => a.sortTier - b.sortTier || a.order - b.order);
@@ -250,11 +282,342 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   const wrongTypeNames = wrongTypeBreakerRows.map(r => cardDef(r.breaker).title).join(', ');
 
   const bioroidActions = legal.filter(a => a.type === 'BIOROID_BREAK');
-  const showBioroid = !readOnly && seen('bioroid', bioroidActions.length > 0);
+  if (!readOnly && bioroidActions.length > 0) shownBioroidKey.current = encounterKey;
+  const showBioroid = !readOnly && (bioroidActions.length > 0 || shownBioroidKey.current === encounterKey);
   const otherAbilities = abilityActions.filter(a => !breakerIds.has(a.cardInstanceId));
-  const usedBtn = `${btn} bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed`;
-  const isBroken = (indices: number[]) => indices.every(i => encounter.broken[i]);
-  const labelOf = (indices: number[]) => indices.map(i => i + 1).join('+');
+
+  /** Computes the exact break/boost+break commit plan for one icebreaker against `targetIndices`. */
+  const evaluateBreakerCommit = (row: (typeof allBreakerRows)[number]): CommitPlan => {
+    const { breaker, script, actions, matchesType } = row;
+    const bStr = breakerStrength(state, breaker);
+    const strGap = Math.max(0, targetStrength - bStr);
+    const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
+    const fullPlan = planBreakerEncounter(state, ice, breaker, targetIndices);
+    const breakMax = Math.max(1, script?.breakMax ?? 1);
+
+    if (targetIndices.length === 0) {
+      return {
+        feasible: false,
+        needsBoost: false,
+        actions: [],
+        pillCost: '✓',
+        costNode: 'All broken',
+        rankCost: Infinity,
+        breakMax,
+        disabledReason: 'All broken',
+      };
+    }
+    if (!script || !fullPlan || !matchesType) {
+      return {
+        feasible: false,
+        needsBoost: false,
+        actions: [],
+        pillCost: '—',
+        costNode: 'Wrong type',
+        rankCost: Infinity,
+        breakMax,
+        disabledReason: 'Wrong type',
+      };
+    }
+    if (fullPlan.interfaceBlocked) {
+      return {
+        feasible: false,
+        needsBoost: false,
+        actions: [],
+        pillCost: '—',
+        costNode: fullPlan.interfaceBlocked,
+        rankCost: Infinity,
+        breakMax,
+        disabledReason: fullPlan.interfaceBlocked,
+      };
+    }
+
+    const stepIndices = fullPlan.breakSteps;
+    const breakActions: GameAction[] = stepIndices.map(indices => ({
+      type: 'BREAK_SUBROUTINE',
+      player: 'runner',
+      breakerInstanceId: breaker.instanceId,
+      subroutineIndices: indices,
+    }));
+
+    // Counter-spending breakers (Audrey v2, Revolver, etc.)
+    if (script.breakCounter) {
+      const cType = script.breakCounter;
+      const avail = breaker.tokens[cType] ?? 0;
+      const maxUses = script.breakOrTrashSelf ? avail + 1 : avail;
+      const uses = breakActions.length;
+      const willTrash = Boolean(script.breakOrTrashSelf && uses > avail);
+      const countersSpent = Math.min(avail, uses);
+      const costText = willTrash
+        ? countersSpent > 0
+          ? `${countersSpent} ${cType} + trash`
+          : 'trash'
+        : `${uses} ${cType}`;
+      const pillLabel = willTrash ? 'trash' : `${avail} ${cType}`;
+
+      if (strGap > 0) {
+        // Can boost via credits then spend counters
+        const canBoostAndBreak =
+          Number.isFinite(fullPlan.boostCredits) &&
+          !!boostAction &&
+          runnerCredits >= fullPlan.boostCredits &&
+          uses <= maxUses;
+        if (canBoostAndBreak) {
+          const boostActions: GameAction[] = Array.from({ length: fullPlan.boostsNeeded }, () => ({
+            type: 'BOOST_BREAKER' as const,
+            player: 'runner' as const,
+            breakerInstanceId: breaker.instanceId,
+          }));
+          return {
+            feasible: true,
+            needsBoost: true,
+            actions: [...boostActions, ...breakActions],
+            pillCost: pillLabel,
+            costNode: <><Credits amount={fullPlan.boostCredits} /> + {costText}</>,
+            rankCost: fullPlan.boostCredits + (willTrash ? 50 : 0.1 * uses),
+            breakMax,
+            disabledReason: null,
+          };
+        }
+        return {
+          feasible: false,
+          needsBoost: true,
+          actions: [],
+          pillCost: `-${strGap} str`,
+          costNode: `Needs +${strGap} str`,
+          rankCost: Infinity,
+          breakMax,
+          disabledReason: `Boost +${strGap} str first`,
+        };
+      }
+
+      const firstLegal = breakActions.length > 0 && actions.some(a => sameEncounterAction(a, breakActions[0]));
+      if (firstLegal && uses <= maxUses) {
+        return {
+          feasible: true,
+          needsBoost: false,
+          actions: breakActions,
+          pillCost: pillLabel,
+          costNode: costText,
+          rankCost: willTrash ? 50 : 0.1 * uses,
+          breakMax,
+          disabledReason: null,
+        };
+      }
+      const maxSubs = maxUses * breakMax;
+      return {
+        feasible: false,
+        needsBoost: false,
+        actions: [],
+        pillCost: pillLabel,
+        costNode: costText,
+        rankCost: Infinity,
+        breakMax,
+        disabledReason:
+          maxSubs > 0 && targetIndices.length > maxSubs
+            ? `Select up to ${maxSubs} sub${maxSubs === 1 ? '' : 's'} (${avail} ${cType} left)`
+            : seat.reason(breakActions[0]) ?? `Needs ${cType} counter`,
+      };
+    }
+
+    // Standard credit-breaking icebreakers
+    if (strGap > 0) {
+      const canBoostAndBreak =
+        Number.isFinite(fullPlan.totalCredits) &&
+        !!boostAction &&
+        runnerCredits >= fullPlan.totalCredits &&
+        breakActions.length > 0;
+      if (canBoostAndBreak) {
+        const boostActions: GameAction[] = Array.from({ length: fullPlan.boostsNeeded }, () => ({
+          type: 'BOOST_BREAKER' as const,
+          player: 'runner' as const,
+          breakerInstanceId: breaker.instanceId,
+        }));
+        return {
+          feasible: true,
+          needsBoost: true,
+          actions: [...boostActions, ...breakActions],
+          pillCost: <Credits amount={fullPlan.totalCredits} />,
+          costNode: <Credits amount={fullPlan.totalCredits} />,
+          rankCost: fullPlan.totalCredits,
+          breakMax,
+          disabledReason: null,
+        };
+      }
+      const minBreakCost = breakUseCost(state, breaker, 1);
+      const canAffordOne =
+        Number.isFinite(fullPlan.boostCredits) &&
+        Number.isFinite(minBreakCost) &&
+        runnerCredits >= fullPlan.boostCredits + minBreakCost;
+      const reason = Number.isFinite(fullPlan.totalCredits)
+        ? runnerCredits < fullPlan.totalCredits
+          ? selectedSubs.length === 0 && canAffordOne
+            ? `Tap subs to pick (need ${fullPlan.totalCredits}c for all, have ${runnerCredits}c)`
+            : `Need ${fullPlan.totalCredits}c (have ${runnerCredits}c)`
+          : `Needs +${strGap} str`
+        : row.own.length > 0
+          ? `Boost with ${cardDef(breaker).title} ability first`
+          : `Needs +${strGap} str`;
+      return {
+        feasible: false,
+        needsBoost: true,
+        actions: [],
+        pillCost: Number.isFinite(fullPlan.totalCredits) ? <Credits amount={fullPlan.totalCredits} /> : `-${strGap} str`,
+        costNode: Number.isFinite(fullPlan.totalCredits) ? <Credits amount={fullPlan.totalCredits} /> : `Needs +${strGap} str`,
+        rankCost: Infinity,
+        breakMax,
+        disabledReason: reason,
+      };
+    }
+
+    // Already at strength: verify legality against engine legal actions (respects stealth credits & ice break restrictions)
+    const firstLegal = breakActions.length > 0 && actions.some(a => sameEncounterAction(a, breakActions[0]));
+    const affordable = Number.isFinite(fullPlan.breakCredits) && runnerCredits >= fullPlan.breakCredits;
+    if (firstLegal && affordable) {
+      return {
+        feasible: true,
+        needsBoost: false,
+        actions: breakActions,
+        pillCost: <Credits amount={fullPlan.breakCredits} />,
+        costNode: <Credits amount={fullPlan.breakCredits} />,
+        rankCost: fullPlan.breakCredits,
+        breakMax,
+        disabledReason: null,
+      };
+    }
+
+    const firstReason = breakActions[0] ? seat.reason(breakActions[0]) : null;
+    const minBreakCost = breakUseCost(state, breaker, 1);
+    const reason =
+      !affordable && Number.isFinite(fullPlan.breakCredits)
+        ? selectedSubs.length === 0 && Number.isFinite(minBreakCost) && runnerCredits >= minBreakCost
+          ? `Tap subs to pick (need ${fullPlan.breakCredits}c for all, have ${runnerCredits}c)`
+          : `Need ${fullPlan.breakCredits}c (have ${runnerCredits}c)`
+        : firstReason ?? 'Unavailable';
+    return {
+      feasible: false,
+      needsBoost: false,
+      actions: [],
+      pillCost: Number.isFinite(fullPlan.breakCredits) ? <Credits amount={fullPlan.breakCredits} /> : '—',
+      costNode: Number.isFinite(fullPlan.breakCredits) ? <Credits amount={fullPlan.breakCredits} /> : 'Unavailable',
+      rankCost: Infinity,
+      breakMax,
+      disabledReason: reason,
+    };
+  };
+
+  /** Computes the commit plan for Bioroid click-break or N-Pot credit-break. */
+  const evaluateBioroidCommit = (): CommitPlan => {
+    const creditBreak = iceScript(ice)?.runnerBreakCost;
+    const cb = iceScript(ice)?.clickBreak ?? { clicks: 1, max: 1 };
+    const maxPerUse = creditBreak !== undefined ? 1 : cb.max;
+    const steps = chunkIndices(targetIndices, maxPerUse);
+    const bioActions = steps.map(toBioroidAction);
+    const firstLegal = bioActions.length > 0 && bioroidActions.some(a => sameEncounterAction(a, bioActions[0]));
+
+    if (creditBreak !== undefined) {
+      const totalCredits = bioActions.length * creditBreak;
+      const ok = firstLegal && runnerCredits >= totalCredits;
+      const reason = ok
+        ? null
+        : selectedSubs.length === 0 && runnerCredits >= creditBreak
+          ? `Tap subs to pick (need ${totalCredits}c for all, have ${runnerCredits}c)`
+          : `Need ${totalCredits}c (have ${runnerCredits}c)`;
+      return {
+        feasible: ok,
+        needsBoost: false,
+        actions: bioActions,
+        pillCost: <Credits amount={totalCredits} />,
+        costNode: <Credits amount={totalCredits} />,
+        rankCost: ok ? totalCredits + 0.5 : Infinity,
+        breakMax: 1,
+        disabledReason: reason,
+      };
+    }
+
+    const totalClicks = bioActions.length * cb.clicks;
+    const ok = firstLegal && state.runner.clicks >= totalClicks;
+    const clickText = `${totalClicks} ${totalClicks === 1 ? 'click' : 'clicks'}`;
+    const maxSubsWithClicks = Math.floor(state.runner.clicks / cb.clicks) * cb.max;
+    const reason = ok
+      ? null
+      : selectedSubs.length === 0 && maxSubsWithClicks > 0
+        ? `Select up to ${maxSubsWithClicks} sub${maxSubsWithClicks === 1 ? '' : 's'} (${state.runner.clicks} ${state.runner.clicks === 1 ? 'click' : 'clicks'} left)`
+        : `Need ${clickText} (have ${state.runner.clicks})`;
+    return {
+      feasible: ok,
+      needsBoost: false,
+      actions: bioActions,
+      pillCost: (
+        <span className="inline-flex items-center gap-0.5">
+          {totalClicks}
+          <ClickIcon className="w-2.5 h-2.5" />
+        </span>
+      ),
+      costNode: (
+        <span className="inline-flex items-center gap-0.5">
+          <ClickIcon className="w-3 h-3" />
+          {clickText}
+        </span>
+      ),
+      rankCost: ok ? 100 + totalClicks : Infinity,
+      breakMax: cb.max,
+      disabledReason: reason,
+    };
+  };
+
+  type EncounterTool =
+    | { id: string; kind: 'breaker'; row: (typeof allBreakerRows)[number]; commit: CommitPlan }
+    | { id: 'bioroid'; kind: 'bioroid'; creditBreak: number | undefined; clickBreak: { clicks: number; max: number }; commit: CommitPlan };
+
+  const tools: EncounterTool[] = [
+    ...primaryBreakerRows.map(row => ({
+      id: row.breaker.instanceId,
+      kind: 'breaker' as const,
+      row,
+      commit: evaluateBreakerCommit(row),
+    })),
+    ...(showBioroid
+      ? [
+          {
+            id: 'bioroid' as const,
+            kind: 'bioroid' as const,
+            creditBreak: iceScript(ice)?.runnerBreakCost,
+            clickBreak: iceScript(ice)?.clickBreak ?? { clicks: 1, max: 1 },
+            commit: evaluateBioroidCommit(),
+          },
+        ]
+      : []),
+  ];
+
+  // Auto-select the best matching tool while keeping explicit user choices sticky during the encounter.
+  const defaultToolId = (() => {
+    if (tools.length === 0) return null;
+    const feasible = tools.filter(t => t.commit.feasible);
+    if (feasible.length > 0) {
+      const sorted = [...feasible].sort((a, b) => {
+        const aTier = a.kind === 'breaker' ? a.row.sortTier : 3;
+        const bTier = b.kind === 'breaker' ? b.row.sortTier : 3;
+        return a.commit.rankCost - b.commit.rankCost || aTier - bTier;
+      });
+      return sorted[0].id;
+    }
+    return tools[0].id;
+  })();
+
+  const activeToolId =
+    toolChoice.key === encounterKey && toolChoice.id && tools.some(t => t.id === toolChoice.id)
+      ? toolChoice.id
+      : defaultToolId;
+  const activeTool = tools.find(t => t.id === activeToolId) ?? null;
+
+  // Non-focused breakers with usable paid abilities surface under Card abilities so nothing is hidden behind a pill.
+  const extraBreakerAbilities = primaryBreakerRows
+    .filter(r => r.breaker.instanceId !== activeToolId && r.own.length > 0)
+    .flatMap(r => r.own);
+  const allExtraAbilities = [...otherAbilities, ...extraBreakerAbilities];
+
+  const canCheckSubs = !readOnly && unbrokenIndices.length > 0 && tools.length > 0;
 
   const subDeltaBadge = subDeltaFx && (
     <span
@@ -272,325 +635,483 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   );
 
   const subroutineItems = subs.map((sub, i) => {
+    const isBroken = Boolean(encounter.broken[i]);
     const justBroke = Boolean(brokenFx?.indices.includes(i));
     const justGained = Boolean(subDeltaFx && subDeltaFx.delta > 0 && i >= subs.length - subDeltaFx.delta);
+    const isChecked = !isBroken && selectedSubs.includes(i);
+
+    if (isBroken) {
+      return (
+        <li
+          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          data-testid={`encounter-sub-${i}`}
+          data-broken="true"
+          data-sub-gained={justGained ? 'true' : undefined}
+          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through ${
+            justBroke ? 'fx-sub-broken-flash' : ''
+          }`}
+        >
+          {canCheckSubs && (
+            <span
+              aria-hidden="true"
+              className="w-3.5 h-3.5 rounded-[2px] bg-emerald-800/80 text-emerald-200 inline-flex items-center justify-center shrink-0"
+            >
+              <Check className="w-2.5 h-2.5 stroke-[3]" />
+            </span>
+          )}
+          <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
+          <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+          {justBroke && brokenFx && (
+            <span
+              key={`slash-${brokenFx.seq}-${i}`}
+              data-testid={`sub-break-slash-${i}`}
+              aria-hidden="true"
+              className="fx-sub-slash pointer-events-none absolute inset-x-1 top-1/2 h-[2px] bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.95)]"
+            />
+          )}
+        </li>
+      );
+    }
+
+    if (canCheckSubs) {
+      return (
+        <li
+          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          data-sub-gained={justGained ? 'true' : undefined}
+          className={justGained ? 'fx-sub-gained' : undefined}
+        >
+          <button
+            type="button"
+            data-testid={`encounter-sub-${i}`}
+            aria-pressed={isChecked}
+            onClick={() => toggleSub(i)}
+            title={isChecked ? 'Click to uncheck subroutine' : 'Click to pick this subroutine to break'}
+            className={`w-full text-left flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border transition-colors ${
+              isChecked
+                ? 'border-pink-400 bg-pink-950/55 text-pink-100 ring-1 ring-pink-400/35'
+                : 'border-slate-700/90 bg-black/40 hover:border-slate-500 hover:bg-slate-900/70 text-slate-200'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`w-3.5 h-3.5 rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors ${
+                isChecked
+                  ? 'bg-pink-500 border-pink-300 text-white'
+                  : 'border-slate-600 bg-slate-900/90 text-transparent'
+              }`}
+            >
+              <Check className="w-2.5 h-2.5 stroke-[3]" />
+            </span>
+            <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+            <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+          </button>
+        </li>
+      );
+    }
+
     return (
       <li
         key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+        data-testid={`encounter-sub-${i}`}
         data-sub-gained={justGained ? 'true' : undefined}
-        className={`relative overflow-hidden text-xs font-mono px-2 py-1 rounded-[2px] border ${
-          encounter.broken[i]
-            ? `border-emerald-800 bg-emerald-950/40 text-emerald-400 line-through ${justBroke ? 'fx-sub-broken-flash' : ''}`
-            : `border-slate-700 bg-black/40 text-slate-200 ${justGained ? 'fx-sub-gained' : ''}`
+        className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-slate-700 bg-black/40 text-slate-200 ${
+          justGained ? 'fx-sub-gained' : ''
         }`}
       >
-        <SubroutineIcon className={`inline w-3 h-3 mr-1.5 -mt-0.5 shrink-0 ${encounter.broken[i] ? 'text-emerald-500/70' : 'text-cyan-400'}`} />
-        {sub.label}
-        {justBroke && brokenFx && (
-          <span
-            key={`slash-${brokenFx.seq}-${i}`}
-            data-testid={`sub-break-slash-${i}`}
-            aria-hidden="true"
-            className="fx-sub-slash pointer-events-none absolute inset-x-1 top-1/2 h-[2px] bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.95)]"
-          />
-        )}
+        <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+        <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
       </li>
     );
   });
 
-  const renderBreakerRow = (
-    { breaker, script, actions, breakSlots, own, bTypes, matchesType }: (typeof allBreakerRows)[number],
-    rowIdx: number,
-    suppressFirstTopBorder = false,
-  ) => {
+  /** Compact boost / own-ability row used for wrong-type expanded breakers (or readOnly listing). */
+  const renderCompactBreakerInfo = (row: (typeof allBreakerRows)[number], includeActions: boolean) => {
+    const { breaker, script, actions, own, bTypes, matchesType } = row;
     const bStr = breakerStrength(state, breaker);
-    const targetStrength = iceStrength(state, ice);
     const hasEnoughStrength = bStr >= targetStrength;
     const strGap = Math.max(0, targetStrength - bStr);
     const boostCost = boostCostOf(state, breaker);
-    const breakCost = script ? breakUseCost(state, breaker, 1) : Infinity;
-    const plan = planBreakerEncounter(state, ice, breaker);
     const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
-    const showBoostToMatch =
-      !readOnly &&
-      !!plan?.canBoostToMatch &&
-      !!boostAction &&
-      runnerCredits >= plan.boostCredits;
-    const breakAllActions: GameAction[] =
-      !readOnly && plan?.canBreakAll && runnerCredits >= plan.breakCredits
-        ? plan.breakSteps.map(indices => ({
-            type: 'BREAK_SUBROUTINE',
-            player: 'runner',
-            breakerInstanceId: breaker.instanceId,
-            subroutineIndices: indices,
-          }))
-        : [];
-    const showBreakAll =
-      breakAllActions.length > 1 &&
-      actions.some(a => sameEncounterAction(a, breakAllActions[0]));
-    const showPassPill =
-      !readOnly &&
-      !allSubroutinesBroken &&
-      !!plan &&
-      plan.matchesType &&
-      !plan.interfaceBlocked &&
-      Number.isFinite(plan.totalCredits) &&
-      plan.breakSteps.length > 0;
-    const unusedReason = (() => {
-      if (readOnly) return 'Waiting on Runner';
-      if (allSubroutinesBroken) return 'All broken';
-      if (!matchesType) return 'Wrong type';
-      if (!hasEnoughStrength) {
-        if (Number.isFinite(boostCost) && runnerCredits < boostCost) {
-          return `Needs +${strGap} str (need ${boostCost}c)`;
-        }
-        return `Needs +${strGap} str`;
-      }
-      if (Number.isFinite(breakCost) && runnerCredits < breakCost) {
-        return `Need ${breakCost}c to break`;
-      }
-      return 'Unavailable';
-    })();
-    const boostDisabledTitle =
-      seat.reason({ type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: breaker.instanceId }) ??
-      'Not available';
-    const boostToMatchButton = showBoostToMatch && plan && boostAction && (
-      <button
-        type="button"
-        data-testid={`boost-to-match-${breaker.instanceId}`}
-        onClick={() =>
-          dispatchBatch(
-            Array.from({ length: plan.boostsNeeded }, () => ({
-              type: 'BOOST_BREAKER' as const,
-              player: 'runner' as const,
-              breakerInstanceId: breaker.instanceId,
-            })),
-          )
-        }
-        title={`Boost ${plan.boostsNeeded} times to reach strength ${bStr + plan.boostStrGain}`}
-        className={`${btn} bg-cyan-900/90 border-cyan-400 text-cyan-100 hover:bg-cyan-800`}
-      >
-        <BoostIcon />
-        Boost to match (+{plan.boostStrGain} str, <Credits amount={plan.boostCredits} />)
-      </button>
-    );
-    const breakAllButton = showBreakAll && plan && (
-      <button
-        type="button"
-        data-testid={`break-all-${breaker.instanceId}`}
-        onClick={() => dispatchBatch(breakAllActions)}
-        title={`Break all ${plan.breakSteps.reduce((n, step) => n + step.length, 0)} remaining subroutines in ${breakAllActions.length} steps`}
-        className={`${btn} bg-pink-900/90 border-pink-400 text-pink-100 hover:bg-pink-800`}
-      >
-        <BreakIcon />
-        Break all (<Credits amount={plan.breakCredits} />)
-      </button>
-    );
-    const compactBorder = compact && !(suppressFirstTopBorder && rowIdx === 0) ? 'border-t border-slate-800/80 pt-1.5' : '';
+    const boostLabel = script?.boostDiscard
+      ? 'discard'
+      : script?.boostCounter
+        ? `1 ${script.boostCounter}`
+        : <Credits amount={boostCost} />;
     return (
-      // Buttons wrap within their own column on desktop, and stack cleanly under the breaker name on narrow screens or when sidebar-docked
       <div
         key={breaker.instanceId}
         data-scroll-item-id={`breaker-${breaker.instanceId}`}
-        className={`flex flex-col ${compact ? compactBorder : 'sm:flex-row sm:gap-1.5'} items-start gap-1`}
+        className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded-[2px] bg-slate-950/60 border border-slate-800/80 text-[11px] font-mono"
       >
-        <span className={`text-[12px] font-mono text-slate-400 w-full ${compact ? '' : 'sm:w-40 sm:min-h-[28px]'} shrink-0 min-h-[24px] flex items-center gap-1.5 min-w-0`}>
-          {/* Same icons as on the ice above, so the Runner can check the breaker matches */}
+        <span className="inline-flex items-center gap-1.5 min-w-0">
           <IceTypeIcons types={bTypes} side="breaker" row className="text-[10px] shrink-0" />
-          <span className={`min-w-0 flex flex-1 ${compact ? 'items-baseline justify-between gap-2' : 'sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0'} leading-tight`}>
-            <span className="truncate text-slate-200 font-semibold" title={cardDef(breaker).title}>
-              {cardDef(breaker).title}
-            </span>
-            <span className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
-              <span
-                className={`text-[11px] font-bold transition-colors shrink-0 ${
-                  hasEnoughStrength ? 'text-emerald-400' : 'text-amber-400'
-                }`}
-                title={hasEnoughStrength ? `Meets ice strength (${targetStrength})` : `Below ice strength (${targetStrength})`}
-              >
-                str <StatTumbler value={bStr} />{' '}
-                <span className="font-normal opacity-90">{hasEnoughStrength ? '✓' : `(-${strGap})`}</span>
-              </span>
-              {showPassPill && plan && (
-                <span
-                  data-testid={`breaker-pass-cost-${breaker.instanceId}`}
-                  className={`text-[10.5px] font-bold px-1.5 py-px rounded-[2px] border shrink-0 ${
-                    runnerCredits >= plan.totalCredits
-                      ? 'bg-slate-900/90 border-slate-600/80 text-slate-200'
-                      : 'bg-rose-950/60 border-rose-800/70 text-rose-300'
-                  }`}
-                  title={`Total cost to boost and break all remaining subroutines with ${cardDef(breaker).title}`}
-                >
-                  Pass: <Credits amount={plan.totalCredits} />
-                </span>
-              )}
-            </span>
+          <span className="truncate font-semibold text-slate-200" title={cardDef(breaker).title}>
+            {cardDef(breaker).title}
+          </span>
+          <span className={`font-bold shrink-0 ${hasEnoughStrength ? 'text-emerald-400' : 'text-amber-400'}`}>
+            str <StatTumbler value={bStr} />{' '}
+            <span className="font-normal opacity-90">{hasEnoughStrength ? '✓' : `(-${strGap})`}</span>
           </span>
         </span>
-        <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-0">
-          {own.map((a, k) => abilityButton(a, k, true))}
-          {breakSlots ? (
-            <>
-              {(() => {
-                // No credit boost at all (Hantu boosts only by spending counters).
-                if (!Number.isFinite(boostCost)) return null;
-                return (
-                  <>
-                    <button
-                      onClick={() => boostAction && dispatchAction(boostAction)}
-                      disabled={!boostAction}
-                      title={boostAction ? undefined : boostDisabledTitle}
-                      className={boostAction ? `${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900` : usedBtn}
-                    >
-                      <BoostIcon />
-                      +{script?.boostAmount(state, breaker) ?? 0} strength (<Credits amount={boostCost} />)
-                    </button>
-                    {boostToMatchButton}
-                  </>
-                );
-              })()}
-              {breakAllButton}
-              {breakSlots.map(indices => {
-                const key = labelOf(indices);
-                const action = actions.find(
-                  a => a.type === 'BREAK_SUBROUTINE' && labelOf(a.subroutineIndices) === key,
-                );
-                if (action) {
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => dispatchAction(action)}
-                      className={`${btn} bg-pink-950 border-pink-700 text-pink-200 hover:bg-pink-900`}
-                      title={`Break with ${titleOf(breaker.instanceId)}`}
-                    >
-                      <BreakIcon />
-                      Break {key} (<Credits amount={breakUseCost(state, breaker, indices.length)} />)
-                    </button>
-                  );
+        {includeActions && (
+          <div className="flex flex-wrap items-center gap-1">
+            {own.map((a, k) => abilityButton(a, k, true))}
+            {boostAction && (
+              <button
+                type="button"
+                onClick={() => dispatchAction(boostAction)}
+                className={`${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900`}
+              >
+                <BoostIcon />+{script?.boostAmount(state, breaker) ?? 0} strength ({boostLabel})
+              </button>
+            )}
+            {actions.length === 0 && own.length === 0 && (
+              <span className="text-[11px] text-slate-400" data-testid={`breaker-status-${breaker.instanceId}`}>
+                {readOnly ? 'Waiting on Runner' : allSubroutinesBroken ? 'All broken' : !matchesType ? 'Wrong type' : 'Unavailable'}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /** Unified compact tool & commit card (Layout A: sits cleanly right below the pinned subroutines). */
+  const renderUnifiedToolBox = () => {
+    if (!activeTool) return null;
+
+    // 1. Wrapping tool selector pills (only shown when 2+ tools exist so 1-breaker encounters stay ultra-trim)
+    const toolPills = tools.length > 1 && (
+      <div className="flex flex-wrap gap-1" data-testid="encounter-tool-pills">
+        {tools.map(t => {
+          const isSel = t.id === activeTool.id;
+          if (t.kind === 'bioroid') {
+            const label = t.creditBreak !== undefined ? 'Pay to break' : 'Clicks';
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-testid="encounter-tool-bioroid"
+                aria-pressed={isSel}
+                onClick={() => setToolChoice({ key: encounterKey, id: t.id })}
+                className={`px-1.5 py-0.5 rounded-[2px] border text-[10.5px] font-mono font-bold inline-flex items-center gap-1 transition-colors ${
+                  isSel
+                    ? 'border-amber-400 bg-amber-950/85 text-amber-100 ring-1 ring-amber-400/50'
+                    : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-slate-500'
+                } ${!t.commit.feasible && !isSel ? 'opacity-60' : ''}`}
+              >
+                <span>{label}</span>
+                <span className="opacity-85">{t.commit.pillCost}</span>
+              </button>
+            );
+          }
+
+          const { breaker, bTypes, script } = t.row;
+          const bStr = breakerStrength(state, breaker);
+          const atStr = bStr >= targetStrength;
+          const strGap = Math.max(0, targetStrength - bStr);
+          const isCounter = Boolean(script?.breakCounter);
+          const selectedTone = isCounter
+            ? 'border-emerald-400 bg-emerald-950/85 text-emerald-100 ring-1 ring-emerald-400/50'
+            : 'border-pink-400 bg-pink-950/85 text-pink-100 ring-1 ring-pink-400/50';
+          return (
+            <button
+              key={t.id}
+              type="button"
+              data-testid={`encounter-tool-${t.id}`}
+              data-scroll-item-id={`breaker-${breaker.instanceId}`}
+              aria-pressed={isSel}
+              onClick={() => setToolChoice({ key: encounterKey, id: t.id })}
+              className={`px-1.5 py-0.5 rounded-[2px] border text-[10.5px] font-mono font-bold inline-flex items-center gap-1 transition-colors ${
+                isSel
+                  ? selectedTone
+                  : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-slate-500'
+              } ${!t.commit.feasible && !isSel ? 'opacity-60' : ''}`}
+            >
+              <IceTypeIcons types={bTypes} side="breaker" row className="text-[9px] shrink-0" />
+              <span className="truncate max-w-[7.5rem]">{cardDef(breaker).title}</span>
+              {!readOnly && <span className="opacity-85">{t.commit.pillCost}</span>}
+              <span className={atStr ? 'text-emerald-400' : 'text-amber-300'}>
+                {atStr ? '✓' : `(-${strGap})`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+
+    // 2. Focused tool header + manual boost / own-ability controls
+    let focusedHeader: React.ReactNode;
+    if (activeTool.kind === 'breaker') {
+      const { breaker, script, actions, own, bTypes, matchesType } = activeTool.row;
+      const bStr = breakerStrength(state, breaker);
+      const hasEnoughStrength = bStr >= targetStrength;
+      const strGap = Math.max(0, targetStrength - bStr);
+      const boostCost = boostCostOf(state, breaker);
+      const breakCost = script ? breakUseCost(state, breaker, 1) : Infinity;
+      const plan = planBreakerEncounter(state, ice, breaker);
+      const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
+      const showBoostToMatch =
+        !readOnly &&
+        !!plan?.canBoostToMatch &&
+        !!boostAction &&
+        runnerCredits >= plan.boostCredits;
+      const showPassPill =
+        !readOnly &&
+        !allSubroutinesBroken &&
+        !!plan &&
+        plan.matchesType &&
+        !plan.interfaceBlocked &&
+        Number.isFinite(plan.totalCredits) &&
+        plan.breakSteps.length > 0;
+      const unusedReason = (() => {
+        if (readOnly) return 'Waiting on Runner';
+        if (allSubroutinesBroken) return 'All broken';
+        if (!matchesType) return 'Wrong type';
+        if (!hasEnoughStrength) {
+          if (Number.isFinite(boostCost) && runnerCredits < boostCost) {
+            return `Needs +${strGap} str (need ${boostCost}c)`;
+          }
+          return `Needs +${strGap} str`;
+        }
+        if (Number.isFinite(breakCost) && runnerCredits < breakCost) {
+          return `Need ${breakCost}c to break`;
+        }
+        return activeTool.commit.disabledReason ?? 'Unavailable';
+      })();
+      const boostLabel = script?.boostDiscard
+        ? 'discard'
+        : script?.boostCounter
+          ? `1 ${script.boostCounter}`
+          : <Credits amount={boostCost} />;
+
+      focusedHeader = (
+        <div
+          data-scroll-item-id={tools.length === 1 ? `breaker-${breaker.instanceId}` : undefined}
+          className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono"
+        >
+          <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+            <IceTypeIcons types={bTypes} side="breaker" row className="text-[10px] shrink-0" />
+            <span className="truncate font-semibold text-slate-100" title={cardDef(breaker).title}>
+              {cardDef(breaker).title}
+            </span>
+            <span
+              className={`font-bold shrink-0 ${hasEnoughStrength ? 'text-emerald-400' : 'text-amber-400'}`}
+              title={hasEnoughStrength ? `Meets ice strength (${targetStrength})` : `Below ice strength (${targetStrength})`}
+            >
+              str <StatTumbler value={bStr} />{' '}
+              <span className="font-normal opacity-90">{hasEnoughStrength ? '✓' : `(-${strGap})`}</span>
+            </span>
+            {showPassPill && plan && (
+              <span
+                data-testid={`breaker-pass-cost-${breaker.instanceId}`}
+                className={`text-[10px] font-bold px-1.5 py-px rounded-[2px] border shrink-0 ${
+                  runnerCredits >= plan.totalCredits
+                    ? 'bg-slate-900/90 border-slate-600/80 text-slate-200'
+                    : 'bg-rose-950/60 border-rose-800/70 text-rose-300'
+                }`}
+                title={`Total cost to boost and break all remaining subroutines with ${cardDef(breaker).title}`}
+              >
+                Pass: <Credits amount={plan.totalCredits} />
+              </span>
+            )}
+          </span>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {own.map((a, k) => abilityButton(a, k, true))}
+            {!readOnly && boostAction && (script?.boostDiscard || script?.boostCounter || Number.isFinite(boostCost)) && (
+              <button
+                type="button"
+                onClick={() => dispatchAction(boostAction)}
+                className={`${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900`}
+              >
+                <BoostIcon />+{script?.boostAmount(state, breaker) ?? 0} strength ({boostLabel})
+              </button>
+            )}
+            {showBoostToMatch && plan && (
+              <button
+                type="button"
+                data-testid={`boost-to-match-${breaker.instanceId}`}
+                onClick={() =>
+                  dispatchBatch(
+                    Array.from({ length: plan.boostsNeeded }, () => ({
+                      type: 'BOOST_BREAKER' as const,
+                      player: 'runner' as const,
+                      breakerInstanceId: breaker.instanceId,
+                    })),
+                  )
                 }
-                const broken = isBroken(indices);
-                return (
-                  <button key={key} disabled className={usedBtn} title={broken ? 'Already broken' : 'Not available'}>
-                    <BreakIcon />
-                    {broken ? <span className="line-through">Broken {key}</span> : <>Break {key}</>}
-                  </button>
-                );
-              })}
-            </>
-          ) : (
-            <>
-              {actions.length === 0 && own.length === 0 && (
-                <span className="text-[12px] font-mono text-slate-400" data-testid={`breaker-status-${breaker.instanceId}`}>
-                  {unusedReason}
-                </span>
-              )}
-              {boostToMatchButton}
-              {breakAllButton}
-              {actions.map((a, k) =>
-                a.type === 'BOOST_BREAKER' ? (
-                  <button
-                    key={k}
-                    onClick={() => dispatchAction(a)}
-                    className={`${btn} bg-cyan-950 border-cyan-700 text-cyan-200 hover:bg-cyan-900`}
-                  >
-                    <BoostIcon />
-                    +{script?.boostAmount(state, breaker) ?? 0} strength (<Credits amount={boostCost} />)
-                  </button>
-                ) : a.type === 'BREAK_SUBROUTINE' ? (
-                  <button
-                    key={k}
-                    onClick={() => dispatchAction(a)}
-                    className={`${btn} bg-pink-950 border-pink-700 text-pink-200 hover:bg-pink-900`}
-                    title={`Break with ${titleOf(a.breakerInstanceId)}`}
-                  >
-                    <BreakIcon />
-                    Break {a.subroutineIndices.map(i => i + 1).join('+')} (<Credits amount={breakUseCost(state, breaker, a.subroutineIndices.length)} />)
-                  </button>
-                ) : null,
-              )}
-            </>
-          )}
+                title={`Boost ${plan.boostsNeeded} times to reach strength ${bStr + plan.boostStrGain}`}
+                className={`${btn} bg-cyan-900/90 border-cyan-400 text-cyan-100 hover:bg-cyan-800`}
+              >
+                <BoostIcon />
+                Boost to match (+{plan.boostStrGain} str, <Credits amount={plan.boostCredits} />)
+              </button>
+            )}
+            {actions.length === 0 && own.length === 0 && (
+              <span className="text-[11px] font-mono text-slate-400" data-testid={`breaker-status-${breaker.instanceId}`}>
+                {unusedReason}
+              </span>
+            )}
+          </div>
         </div>
+      );
+    } else {
+      focusedHeader = (
+        <div className="flex items-center justify-between gap-1.5 text-[11px] font-mono text-amber-200">
+          <span>
+            {activeTool.creditBreak !== undefined ? (
+              <>Pay <Credits amount={activeTool.creditBreak} /> per subroutine</>
+            ) : (
+              <>
+                <ClickIcon className="inline w-3 h-3 mr-1 -mt-0.5" />
+                {clickBreakLabel(activeTool.clickBreak)}
+              </>
+            )}
+          </span>
+        </div>
+      );
+    }
+
+    // 3. Selection status / free-slot coaching (only when user has checked specific subroutines)
+    const freeSlotHint =
+      !readOnly &&
+      selectedSubs.length > 0 &&
+      activeTool.commit.breakMax > 1 &&
+      selectedSubs.length % activeTool.commit.breakMax !== 0 &&
+      selectedSubs.length < unbrokenIndices.length;
+
+    const selectionBar = !readOnly && selectedSubs.length > 0 && (
+      <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono">
+        <span className="text-slate-400">
+          {selectedSubs.length} of {unbrokenIndices.length} checked
+        </span>
+        <span className="inline-flex items-center gap-2">
+          {freeSlotHint && (
+            <span data-testid="encounter-free-slot-hint" className="text-emerald-300 font-bold">
+              +1 more sub FREE!
+            </span>
+          )}
+          <button
+            type="button"
+            data-testid="encounter-clear-selection"
+            onClick={clearSelection}
+            className="text-slate-400 hover:text-white underline"
+          >
+            Clear
+          </button>
+        </span>
+      </div>
+    );
+
+    // 4. Primary Live Commit Button (Break all / Boost + Break all / Break N selected)
+    let commitButton: React.ReactNode = null;
+    if (!readOnly && unbrokenIndices.length > 0) {
+      const { commit } = activeTool;
+      const isSubset = selectedSubs.length > 0;
+      const targetText = isSubset
+        ? `Break ${selectedSubs.length} selected`
+        : unbrokenIndices.length === 1
+          ? 'Break subroutine'
+          : 'Break all';
+      const prefix = commit.needsBoost && commit.feasible ? 'Boost + ' : '';
+      const testId =
+        !isSubset && activeTool.kind === 'breaker'
+          ? commit.needsBoost
+            ? `boost-and-break-${activeTool.id}`
+            : `break-all-${activeTool.id}`
+          : 'encounter-break-commit';
+
+      const toneCls =
+        activeTool.kind === 'bioroid'
+          ? 'bg-amber-900/90 border-amber-400 text-amber-100 hover:bg-amber-800'
+          : activeTool.kind === 'breaker' && activeTool.row.script?.breakCounter
+            ? 'bg-emerald-800/90 border-emerald-400 text-emerald-50 hover:bg-emerald-700'
+            : 'bg-pink-800/90 border-pink-400 text-pink-50 hover:bg-pink-700';
+
+      const toolName =
+        activeTool.kind === 'breaker'
+          ? cardDef(activeTool.row.breaker).title
+          : activeTool.creditBreak !== undefined
+            ? cardDef(ice).title
+            : 'Bioroid';
+
+      // Only show the commit button if it's actionable OR if the user checked specific subs OR if no separate status text was shown
+      const hasSeparateStatus =
+        activeTool.kind === 'breaker' &&
+        activeTool.row.actions.length === 0 &&
+        activeTool.row.own.length === 0;
+
+      if (commit.feasible || isSubset || !hasSeparateStatus) {
+        commitButton = (
+          <button
+            type="button"
+            data-testid={testId}
+            disabled={!commit.feasible}
+            onClick={() => commit.feasible && dispatchBatch(commit.actions)}
+            title={
+              commit.feasible
+                ? `Tap subroutines above to select specific ones, or click to ${prefix.toLowerCase()}${targetText.toLowerCase()} with ${toolName}`
+                : commit.disabledReason ?? undefined
+            }
+            className={`w-full py-1.5 px-2.5 rounded-[2px] text-xs font-mono font-bold border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-all disabled:opacity-45 disabled:active:translate-y-0 disabled:active:border-b-2 disabled:cursor-not-allowed ${
+              commit.feasible ? toneCls : 'bg-slate-900 border-slate-700 text-slate-400'
+            }`}
+          >
+            {commit.feasible ? (
+              <>
+                {activeTool.kind === 'bioroid' && activeTool.creditBreak === undefined ? null : <BreakIcon />}
+                {prefix}
+                {targetText} ({commit.costNode})
+                {tools.length > 1 && <span className="font-normal opacity-85"> · {toolName}</span>}
+              </>
+            ) : (
+              commit.disabledReason ?? `Unavailable with ${toolName}`
+            )}
+          </button>
+        );
+      }
+    }
+
+    return (
+      <div
+        data-testid="encounter-commit-box"
+        className={`p-2 rounded-[2px] border space-y-1.5 ${
+          corpTheme
+            ? 'bg-white/[0.03] border-sky-300/20 rounded-[8px]'
+            : 'bg-[#0e1522] border-pink-900/60'
+        }`}
+      >
+        {toolPills}
+        {focusedHeader}
+        {selectionBar}
+        {commitButton}
       </div>
     );
   };
 
   const hasBodyContent =
-    primaryBreakerRows.length > 0 ||
+    tools.length > 0 ||
     wrongTypeBreakerRows.length > 0 ||
-    otherAbilities.length > 0 ||
-    showBioroid;
+    allExtraAbilities.length > 0;
 
-  const hasAboveAbilities = primaryBreakerRows.length > 0;
-  const hasAboveBioroid = primaryBreakerRows.length > 0 || otherAbilities.length > 0;
-  const hasAboveWrongType = primaryBreakerRows.length > 0 || otherAbilities.length > 0 || showBioroid;
+  const hasAboveAbilities = tools.length > 0;
+  const hasAboveWrongType = tools.length > 0 || allExtraAbilities.length > 0;
 
   const encounterBody = (
     <>
-      {primaryBreakerRows.length > 0 && (
-        <div className="space-y-2 sm:space-y-1.5">
-          {primaryBreakerRows.map((row, idx) => renderBreakerRow(row, idx, pinnedSubroutines))}
-        </div>
-      )}
+      {renderUnifiedToolBox()}
 
-      {otherAbilities.length > 0 && (
+      {allExtraAbilities.length > 0 && (
         <div
           className={`flex flex-wrap items-center gap-1.5 ${
             compact && (!pinnedSubroutines || hasAboveAbilities) ? 'border-t border-slate-800/80 pt-1.5' : ''
           }`}
         >
-          <span className={`text-[12px] font-mono text-slate-400 w-full ${compact ? '' : 'sm:w-40'}`}>Card abilities</span>
-          {otherAbilities.map((a, k) => abilityButton(a, k, false))}
+          <span className="text-[11px] font-mono text-slate-400 shrink-0">Card abilities:</span>
+          {allExtraAbilities.map((a, k) => abilityButton(a, k, breakerIds.has(a.cardInstanceId)))}
         </div>
       )}
-
-      {showBioroid && (() => {
-        // N-Pot breaks for credits; bioroids break by losing clicks. Show the real cost.
-        const creditBreak = iceScript(ice)?.runnerBreakCost;
-        const label = (text: React.ReactNode) => creditBreak !== undefined
-          ? <>{text} (<Credits amount={creditBreak} />)</>
-          : <><ClickIcon className="inline w-3 h-3 mr-1 -mt-0.5" />{text}</>;
-        return (
-          <div
-            className={`flex flex-wrap items-center gap-1.5 ${
-              compact && (!pinnedSubroutines || hasAboveBioroid) ? 'border-t border-slate-800/80 pt-1.5' : ''
-            }`}
-          >
-            <span className={`text-[12px] font-mono text-slate-400 w-full ${compact ? '' : 'sm:w-40'}`}>
-              {creditBreak !== undefined ? <>Pay <Credits amount={creditBreak} /> per subroutine</> : clickBreakLabel(iceScript(ice)?.clickBreak)}
-            </span>
-            {subs.map((_, i) => {
-              const action = bioroidActions.find(a => a.type === 'BIOROID_BREAK' && !a.subroutineIndices && a.subroutineIndex === i);
-              if (action) {
-                return (
-                  <button
-                    key={i}
-                    onClick={() => dispatchAction(action)}
-                    className={`${btn} bg-amber-950 border-amber-700 text-amber-200 hover:bg-amber-900`}
-                  >
-                    {label(<>Break {i + 1}</>)}
-                  </button>
-                );
-              }
-              const broken = encounter.broken[i];
-              return (
-                <button key={i} disabled className={usedBtn} title={broken ? 'Already broken' : 'Not available'}>
-                  {label(broken ? <span className="line-through">Broken {i + 1}</span> : <>Break {i + 1}</>)}
-                </button>
-              );
-            })}
-            {bioroidActions.map((a, k) => a.type === 'BIOROID_BREAK' && a.subroutineIndices && (
-              <button
-                key={`multi-${k}`}
-                onClick={() => dispatchAction(a)}
-                className={`${btn} bg-amber-950 border-amber-700 text-amber-200 hover:bg-amber-900`}
-              >
-                {label(<>Break {a.subroutineIndices.map(i => i + 1).join(' + ')}</>)}
-              </button>
-            ))}
-          </div>
-        );
-      })()}
 
       {wrongTypeBreakerRows.length > 0 && (
         <div
@@ -629,8 +1150,8 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             <span className="truncate min-w-0 text-slate-500">· {wrongTypeNames}</span>
           </button>
           {showWrongType && (
-            <div className="mt-1.5 space-y-2 sm:space-y-1.5" data-testid="wrong-type-breakers-list">
-              {wrongTypeBreakerRows.map((row, idx) => renderBreakerRow(row, idx, true))}
+            <div className="mt-1.5 space-y-1" data-testid="wrong-type-breakers-list">
+              {wrongTypeBreakerRows.map(row => renderCompactBreakerInfo(row, !readOnly))}
             </div>
           )}
         </div>
@@ -641,10 +1162,10 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   if (pinnedSubroutines) {
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden" data-testid="encounter-panel">
-        {/* Pinned merged ice header + subroutines stay visible while breakers scroll below */}
+        {/* Pinned merged ice header + checkable subroutines stay visible while tool/ability controls sit below */}
         <div
           data-testid="encounter-pinned-header"
-          className={`${hasBodyContent ? 'shrink-0 max-h-[46%] border-b' : 'flex-1 min-h-0'} flex flex-col gap-1.5 px-2.5 py-2 ${
+          className={`${hasBodyContent ? 'shrink-0 max-h-[54%] border-b' : 'flex-1 min-h-0'} flex flex-col gap-1.5 px-2.5 py-2 ${
             corpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#080d14]'
           }`}
         >
@@ -655,9 +1176,9 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             </span>
             <span
               className="shrink-0 text-[11px] font-bold text-cyan-300 px-1.5 py-px rounded-[2px] border border-cyan-800/70 bg-cyan-950/60"
-              title={`Ice strength: ${iceStrength(state, ice)}`}
+              title={`Ice strength: ${targetStrength}`}
             >
-              <Keyword id="strength">STR</Keyword> {iceStrength(state, ice)}
+              <Keyword id="strength">STR</Keyword> {targetStrength}
             </span>
             {onInspectIce && (
               <button
@@ -708,18 +1229,18 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   }
 
   return (
-    <div className="mt-3 border-t border-pink-900/50 pt-3 space-y-3" data-testid="encounter-panel">
+    <div className="mt-3 border-t border-pink-900/50 pt-3 space-y-2.5" data-testid="encounter-panel">
       <div className="text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
         <Keyword id="encounter">Encountering</Keyword>
         <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px]" />
         <span className="text-pink-300 font-bold">{cardDef(ice).title}</span> —{' '}
         <Keyword id="strength">strength</Keyword>{' '}
-        <span className="text-cyan-300 font-bold">{iceStrength(state, ice)}</span>
+        <span className="text-cyan-300 font-bold">{targetStrength}</span>
         {encounter.resolvingIndex !== null && <span className="text-amber-300"> • <Keyword id="subroutine">subroutines</Keyword> resolving</span>}
         {subDeltaBadge}
       </div>
 
-      <ol className="space-y-1">{subroutineItems}</ol>
+      <ol data-testid="encounter-subroutines" className="space-y-1">{subroutineItems}</ol>
 
       {encounterBody}
     </div>

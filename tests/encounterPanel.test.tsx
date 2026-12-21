@@ -10,7 +10,7 @@ const PHAROS = '30063';
 const MAYFLY = '30032';
 
 describe('Encounter panel', () => {
-  it('keeps a broken subroutine’s button in place, greyed out', () => {
+  it('marks broken subroutines inline and makes remaining subroutines checkable above a unified Break all bar', () => {
     let s = newGame();
     installIceForTest(s, PHAROS, 'hq');
     installProgramForTest(s, MAYFLY);
@@ -21,14 +21,40 @@ describe('Encounter panel', () => {
     for (let i = 0; i < 4; i++) s = executeAction(s, boost);
     s = executeAction(s, { type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: mayfly, subroutineIndices: [0] });
 
-    const html = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
-    const labels = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(m => ({
-      disabled: /\sdisabled=""/.test(m[1]),
-      text: m[2].replace(/<[^>]+>/g, ''),
-    }));
-    const breaks = labels.filter(l => /^(Break \d|Broken \d)/.test(l.text));
-    expect(breaks.map(b => b.text.split(' (')[0])).toEqual(['Broken 1', 'Break 2', 'Break 3']);
-    expect(breaks.map(b => b.disabled)).toEqual([true, false, false]);
+    let viewMayfly = '';
+    const html = renderAs(s, 'runner', seat => {
+      viewMayfly = seat.state.runner.rig.programs[0].instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    // Broken sub #0 is rendered non-interactive with data-broken="true"; remaining subs #1 and #2 are checkable buttons
+    expect(html).toContain('data-testid="encounter-sub-0" data-broken="true"');
+    expect(html).toContain('data-testid="encounter-sub-1" aria-pressed="false"');
+    expect(html).toContain('data-testid="encounter-sub-2" aria-pressed="false"');
+    // No combinatorial Break 1 / Break 2 / Break 1+2 button wall
+    expect(html).not.toContain('Break 1+2');
+    // Single unified Break all commit button covers the remaining 2 subroutines
+    expect(html).toContain(`data-testid="break-all-${viewMayfly}"`);
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Break all (2credit)');
+  });
+
+  it('offers 1-click Boost + Break all when below strength and affordable, and prompts to tap subs when only a subset is affordable', () => {
+    let s = newGame();
+    installIceForTest(s, PHAROS, 'hq'); // str 5, 3 subs
+    installProgramForTest(s, MAYFLY); // str 1, +1 str (1c), 1c/sub -> 4c boost + 3c break = 7c total
+    s.runner.credits = 20;
+    s = runIntoFirstIce(s, 'hq');
+    let viewMayfly = '';
+    const fullHtml = renderAs(s, 'runner', seat => {
+      viewMayfly = seat.state.runner.rig.programs[0].instanceId;
+      return <EncounterPanel state={seat.state} onAction={() => {}} />;
+    });
+    expect(fullHtml).toContain(`data-testid="boost-and-break-${viewMayfly}"`);
+    expect(fullHtml).toContain('Boost + Break all (');
+
+    // With 5c (enough to boost 4c + break 1 sub 1c, not all 3 = 7c), hints to tap specific subs
+    s.runner.credits = 5;
+    const partialHtml = renderAs(s, 'runner', seat => <EncounterPanel state={seat.state} onAction={() => {}} />);
+    expect(partialHtml).toContain('Tap subs to pick (need 7c for all, have 5c)');
   });
 });
 
@@ -40,7 +66,7 @@ describe('Encounter panel: counter-spending breakers', () => {
       m[2].replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'"),
     );
 
-  it('offers Hantu’s virus-counter boost in its own row, then its break buttons (no credit boost)', () => {
+  it('offers Hantu’s virus-counter boost in its focused bar, then checkable subs + Break all (no credit boost)', () => {
     let s = newGame();
     installIceForTest(s, BUMI, 'hq');
     installProgramForTest(s, HANTU);
@@ -52,8 +78,7 @@ describe('Encounter panel: counter-spending breakers', () => {
     expect(buttons(s)).toContain('Spend 1 virus: +2 strength (2 left)');
     s = executeAction(s, { type: 'USE_ABILITY', player: 'runner', cardInstanceId: hantu.instanceId, abilityIndex: 0 });
     const after = buttons(s);
-    expect(after).toContain('Break 1 (1credit)');
-    expect(after).toContain('Break 2 (1credit)');
+    expect(after.some(t => t.includes('Break all (2credit)'))).toBe(true);
     expect(after.some(t => /^\+\d+ strength \(\d+credit\)$/.test(t))).toBe(false);
   });
 
@@ -96,26 +121,26 @@ describe('Encounter panel: the ice’s own break ability shows its real cost', (
       text: m[2].replace(/<[^>]+>/g, ''),
     }));
 
-  it('N-Pot’s break buttons show its credit cost, not a click', () => {
+  it('N-Pot’s break button shows its credit cost, not a click', () => {
     const NPOT = '35064'; // "Pay 3 [credit]: Break 1 subroutine on this ice"
     let s = newGame();
     installIceForTest(s, NPOT, 'hq');
     s.runner.credits = 20;
     s = runIntoFirstIce(s, 'hq');
-    const breaks = buttons(s).filter(b => /^Break \d/.test(b.text));
-    expect(breaks.map(b => b.text)).toEqual(['Break 1 (3credit)', 'Break 2 (3credit)', 'Break 3 (3credit)']);
+    const breaks = buttons(s).filter(b => b.text.includes('Break all'));
+    expect(breaks.map(b => b.text)).toEqual(['Break all (9credit)']);
     expect(breaks.some(b => b.html.includes('aria-label="click"'))).toBe(false);
   });
 
-  it('a bioroid’s break buttons still show a click', () => {
-    const BRAN = '30039'; // Brân 1.0, Barrier - Bioroid
+  it('a bioroid’s break button still shows a click', () => {
+    const BRAN = '30039'; // Brân 1.0, Barrier - Bioroid (2 subs, 1 click each)
     let s = newGame();
     installIceForTest(s, BRAN, 'hq');
     s = runIntoFirstIce(s, 'hq');
-    // The click icon's <title> ("click") is part of the button's text, ahead of "Break N"
-    const breaks = buttons(s).filter(b => /^(click)?Break \d/.test(b.text));
-    expect(breaks.length).toBeGreaterThan(0);
-    expect(breaks.every(b => b.html.includes('aria-label="click"') && !b.text.includes('credit'))).toBe(true);
+    const breaks = buttons(s).filter(b => b.text.includes('Break all'));
+    expect(breaks.length).toBe(1);
+    expect(breaks[0].html.includes('aria-label="click"')).toBe(true);
+    expect(breaks[0].text.includes('credit')).toBe(false);
   });
 });
 
