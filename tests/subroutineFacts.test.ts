@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, getCardScript } from '../src/core';
-import { bestBreakPlan, breakPlans, planCost } from '../src/ai/runs';
+import { bestBreakPlan, breakPlans, planCost } from '../src/ai/breakPlans';
 import { BLOCK, plannedSubroutines, subroutineBlocks, subroutineCost, subroutineFacts } from '../src/ai/subroutineCosts';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';

@@ -69,7 +69,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Banner
   // "2 credits: Subroutines on the barrier you are encountering cannot end the run for the remainder of this encounter."
-  // The Runner prices it only on a barrier whose every subroutine is "End the run" (runs.ts breakPlans)
+  // The Runner prices it only on a barrier whose every subroutine is "End the run" (breakPlans.ts breakPlans)
   '34005': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { noEndRun: { credits: 2, fits: { subtype: 'barrier', allSubsEndTheRun: true } } } } },
   // Monkeywrench
   '34006': {

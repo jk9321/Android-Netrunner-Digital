@@ -23,7 +23,7 @@ import {
 } from "../../../src/ai/prompts";
 import { runnerPorts } from "../../../src/ai/runnerPorts";
 import { runnerDecisionView } from "../../../src/ai/turnPlanner";
-import { runStealthCredits } from "../../../src/ai/runs";
+import { runStealthCredits } from "../../../src/ai/breakPlans";
 import { deckGameSetup } from "../../../src/data/decks";
 import { ALL_DECKS } from "../../nsg-sample-decks";
 import { NRDB_TEST_DECKS } from "../../nrdb-test-decks";

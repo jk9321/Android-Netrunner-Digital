@@ -145,7 +145,7 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit',
  */
 // Manegarm's toll is the card's entry's holdFacts.approach, read through runs.ts approachTolls (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
-  'runs.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
+  'breakPlans.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
     'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
   'subroutineCosts.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
@@ -234,7 +234,7 @@ describe('AI code health (audit guards)', () => {
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
     // runs.ts's peels stay inside this guard
-    const files = ['runs.ts', 'subroutineCosts.ts', 'runnerAI.ts', ...runner];
+    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'runnerAI.ts', ...runner];
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
@@ -529,6 +529,7 @@ describe('AI code health (audit guards)', () => {
   };
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
   const PEELED_FROM: Record<string, string> = {
+    'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
   };
   const cycleEdges = (): string[] => {
@@ -735,6 +736,7 @@ describe('AI code health (audit guards)', () => {
       'runner/walkView.ts': "the Runner-view gathering (searchIce on the open ice; R-C1 W1 commit 2)",
       'runs.ts': "the one approach-toll collector (walk/tolls.ts, R-C1 W2 R-139): the Runner's run prices read the tolls the walk reads",
       'subroutineCosts.ts': "the subroutine rows' facts the walk owns (walk/traversal.ts traceMatch, walk/hq.ts corpDraws and hqEndsRun): runs.ts's reads, moved with its peel",
+      'breakPlans.ts': "the run-credit card filter (walk/runCredits.ts): the break solver's run budget counts the cards the walk counts",
       'runner/read.ts': "the run-credit card filter (walk/runCredits.ts, R-C1 CP1 fix round F3): the playout takes the line's spend off the cards the gathering counted",
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
       'workMeter.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value; the caches that serve a stored answer charge them again (chargeWork)",

@@ -7,7 +7,8 @@ import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory, runFire } from '../runs';
+import { RunnerMemory, runFire } from '../runs';
+import { bestBreakPlan, planCost } from '../breakPlans';
 import { runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../subroutineCosts';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
 import type { RunOptions } from '../runs';
@@ -371,7 +372,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runner: state => cardRate(state, 'runner', 'now') * 0.6,
   },
   // Mayfly
-  // "When this run ends, trash this program." (runs.ts breakPlans prices the trash)
+  // "When this run ends, trash this program." (breakPlans.ts breakPlans prices the trash)
   '30032': { oneUse: true, synergy: { gives: { breakers: 0.5 } }, runFacts: { breaker: { trashedWhenRunEnds: true } } },
   // Smartware Distributor
   '30033': {

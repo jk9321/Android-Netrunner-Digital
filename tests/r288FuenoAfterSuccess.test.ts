@@ -9,7 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { accessPurse } from '../src/ai/runner/walkWorth';
-import { physarumCost, rootCardAccess, runBudget } from '../src/ai/runs';
+import { physarumCost, rootCardAccess } from '../src/ai/runs';
+import { runBudget } from '../src/ai/breakPlans';
 import { runLine } from '../src/ai/runner/runLine';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { type CardInstance, type GameAction, type GameState, activePrompt, createCardInstance, executeAction } from '../src/core';

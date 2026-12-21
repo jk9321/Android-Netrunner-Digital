@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activePrompt, ALL_CARDS, cardDef, createCardInstance, executeAction, GameState, getLegalActions } from '../src/core';
 import { accessWorth } from '../src/ai/effectValues';
 import { answerPrompt, meliesSide, runEventOptions } from '../src/ai/prompts';
-import { bestBreakPlan, runBudget } from '../src/ai/runs';
+import { bestBreakPlan, runBudget } from '../src/ai/breakPlans';
 import { tagCost } from '../src/ai/subroutineCosts';
 import { runRank } from './helpers/pricing';
 import { perfectRecallTarget } from '../src/ai/corp/rez';

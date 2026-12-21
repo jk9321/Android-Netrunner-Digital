@@ -4,7 +4,7 @@ import { turnKey } from '../src/core/engine/helpers';
 import { dealDamage } from '../src/core/engine/damage';
 import '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
-import { bestBreakPlan, breakPlans, breakRoom } from '../src/ai/runs';
+import { bestBreakPlan, breakPlans, breakRoom } from '../src/ai/breakPlans';
 import { clickBreaks, selfBreakCredits } from '../src/ai/subroutineCosts';
 import { accessHit } from '../src/ai/effectValues';
 import { scoredPointsOf, stolenPointsOf } from '../src/ai/cards';

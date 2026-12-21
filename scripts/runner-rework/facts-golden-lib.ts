@@ -22,7 +22,8 @@
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, createCardInstance, executeAction, getLegalActions, isLegalAction, wantsStop } from '../../src/core';
 import { createAgent } from '../../src/ai';
 import { rezCandidates } from '../../src/ai/playout';
-import { approachCost, breakPlans, bypassesAhead, iceCost, iceCreditNeed, isTrap, runBypasses } from '../../src/ai/runs';
+import { approachCost, bypassesAhead, iceCost, iceCreditNeed, isTrap, runBypasses } from '../../src/ai/runs';
+import { breakPlans } from '../../src/ai/breakPlans';
 import { plannedSubroutines } from '../../src/ai/subroutineCosts';
 import { serverHold, restOfTurn } from '../../src/ai/corp/hold';
 import { runnerEarnings, counterCredits } from '../../src/ai/nextTurnMoney';

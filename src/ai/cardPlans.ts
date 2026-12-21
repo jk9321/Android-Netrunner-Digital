@@ -3,7 +3,7 @@ import { threatLevel } from '../core/engine/cardEffects';
 import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, rigCardLost, tagsWorth } from './evaluate';
 import { damageWorth } from './effectValues';
-import { runStealthCredits } from './runs';
+import { runStealthCredits } from './breakPlans';
 import { paysOrPrice, trashedCardCost } from './subroutineCosts';
 import { cardRate, pointGain, progress } from './valueModel';
 import { CARDS } from './cards';

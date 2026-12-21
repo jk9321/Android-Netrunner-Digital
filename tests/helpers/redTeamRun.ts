@@ -1,7 +1,8 @@
 import { GameAction, GameState, getLegalActions } from '../../src/core';
 import { encounteredIce, iceScript, iceSubroutines, isBioroid } from '../../src/core/engine/ice';
 import { availableCredits, counters } from '../../src/core/engine/cardEffects';
-import { approachTolls, bestBreakPlan, creditsAhead, iceCreditNeed, iceCreditsAhead, planCost } from '../../src/ai/runs';
+import { approachTolls, creditsAhead, iceCreditNeed, iceCreditsAhead } from '../../src/ai/runs';
+import { bestBreakPlan, planCost } from '../../src/ai/breakPlans';
 import { botulusBreaks, onlyEndsTheRun, subroutineCost, tankDamage } from '../../src/ai/subroutineCosts';
 import { CARDS } from '../../src/ai/cards';
 import { inDecision } from './pricing';

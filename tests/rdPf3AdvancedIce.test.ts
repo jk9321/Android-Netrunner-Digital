@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createCardInstance, findCardAnywhere, type GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
 import '../src/ai';
-import { breakPlans, breakRoom } from '../src/ai/runs';
+import { breakPlans, breakRoom } from '../src/ai/breakPlans';
 import { asRezzed, knownSubroutineCost, plannedSubroutines, subroutineRowsFor, tagCost, trashedCardCost } from '../src/ai/subroutineCosts';
 import { walkIce, walkStart } from '../src/ai/corp/hold';
 import { iceStrength } from '../src/core/engine/ice';

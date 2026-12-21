@@ -159,7 +159,7 @@ export interface HoldFacts {
   resolvingNoSpend?: { threatAtLeast: number };
   /**
    * Ice: credits the Runner loses for each printed subroutine on it that it breaks (Gold Farmer: "Whenever the Runner
-   * breaks a printed subroutine on this ice, they lose 1 [credit]"): runs.ts breakPlans adds them to each plan's credits.
+   * breaks a printed subroutine on this ice, they lose 1 [credit]"): breakPlans.ts breakPlans adds them to each plan's credits.
    */
   breakLoses?: number;
   /** Trashed when the Corp purges virus counters (Physarum Entangler). */
