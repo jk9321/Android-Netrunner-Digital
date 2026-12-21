@@ -670,7 +670,10 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
     const keepCost = corpTurn ? P(K.tagClockTaggedShare) * floor + P(K.tagClockTaggedExtra) * (tags - 1) : P(K.tagClockShare) * floor + P(K.tagClockExtra) * (tags - 1);
     if (keepCost >= tags * clear) return tags * clear;
   }
-  const punish = parts.punisher === undefined ? parts.flat : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
+  // The punishers' part is the Corp's next turn's too, priced at each use's floor (no tag count): read once per decision on
+  // its root board, as tagScaleWorth and tagRunWorth above (the same stated approximation: the root's HQ, deck and rig)
+  const punish =
+    parts.punisher === undefined ? parts.flat : home ? memo(home, `tagPunisher:${viewer}`, () => punisherPart(home, viewer)) : keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer));
   const perTurn = parts.rig + punish + parts.identity;
   const loss = perTurn + scale + runs + damage;
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
