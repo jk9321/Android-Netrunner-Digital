@@ -4,7 +4,9 @@ import '../src/ai';
 import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
 import { certainHit, flatlineOdds, lifeGrip, ownTurnDamage } from '../src/ai/effectValues';
 import { resolvedSubDamage } from '../src/ai/runs';
-import { damageClock, tagRunWorth, tagScaleWorth, tagTaken, tagUseWorth } from '../src/ai/evaluate';
+import { damageClock, tagRunWorth, tagScaleWorth, tagTaken, tagUseWorth, tagsWorth } from '../src/ai/evaluate';
+import { inDecision } from '../src/ai/handValues';
+import { pricing } from '../src/ai/pricing';
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -116,5 +118,28 @@ describe('R-414 commit 2: held tags cost the Runner on later runs into ice whose
     const s = board(5, 3, true, false);
     expect(tagRunWorth(s, 'runner', 6)).toBe(0);
     expect(tagRunWorth(s, 'corp', 6)).toBe(0);
+  });
+});
+
+describe("R-414: inside a decision both terms are read on the root board, at the board's own tag count", () => {
+  it("a look-ahead board's tag count, not the root's, sets the price: the same as the board read on its own", () => {
+    const root = board(5, 3);
+    /** A look-ahead board: a copy of the root (as the planner's boards are) where the Runner has taken 2 more tags. */
+    const leaf = () => {
+      const s = structuredClone(root);
+      s.runner.tags = 5;
+      return s;
+    };
+    const alone = leaf();
+    const outside = [5, 6, 7].map(t => tagsWorth(alone, 'runner', t));
+    clearBuildTargets();
+    const inside = inDecision(root, 'runner', () => {
+      expect(pricing().anchor?.root).toBe(root);
+      const s = leaf();
+      return [5, 6, 7].map(t => tagsWorth(s, 'runner', t));
+    });
+    inside.forEach((v, i) => expect(v).toBeCloseTo(outside[i], 6));
+    expect(tagRunWorth(root, 'runner', 6)).toBeGreaterThan(tagRunWorth(root, 'runner', 5));
+    expect(inside[1]).toBeGreaterThan(inside[0]);
   });
 });

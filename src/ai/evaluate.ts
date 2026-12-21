@@ -636,12 +636,17 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
     ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
     : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
   // A punisher whose use grows with the tags held, or needs more than one, adds what `tags` buy over one tag (tagScaleWorth),
-  // on top of the flat per-punisher price in the per-turn loss
-  const scale = tags > 1 ? (memoHome ? memo(memoHome, `tagScale:${viewer}:${tags}:c${state.runner.clicks}`, () => tagScaleWorth(state, viewer, tags)) : memo(state, `tagScale:${viewer}:${tags}`, () => tagScaleWorth(state, viewer, tags))) : 0;
+  // on top of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
+  // against ice whose damage grows with them (tagRunWorth). Both are a later turn's price, read on the decision's root
+  // board (the anchor's, as iceServers and rootDeckAverage read) at this board's tag count: a stated approximation (the
+  // root's grip, ice and HQ, not the line's), as the tag clock is read on every board a decision prices
+  const home = pricing().anchor?.root;
+  const later = (key: string, work: (at: GameState) => number) =>
+    tags <= 1 ? 0 : home ? memo(home, `${key}:${viewer}:${tags}`, () => work(home)) : memoHome ? memo(memoHome, `${key}:${viewer}:${tags}:c${state.runner.clicks}`, () => work(state)) : memo(state, `${key}:${viewer}:${tags}`, () => work(state));
+  const scale = later('tagScale', at => tagScaleWorth(at, viewer, tags));
+  const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  // And what they add to the Runner's runs on its later turns against ice whose damage grows with the tags (tagRunWorth)
-  const runs = tags > 1 ? (memoHome ? memo(memoHome, `tagRun:${viewer}:${tags}:c${state.runner.clicks}`, () => tagRunWorth(state, viewer, tags)) : memo(state, `tagRun:${viewer}:${tags}`, () => tagRunWorth(state, viewer, tags))) : 0;
   const loss = perTurn + scale + runs + (actual ? 0 : tagDamage(state, tags));
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
