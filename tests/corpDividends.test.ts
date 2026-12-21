@@ -14,7 +14,7 @@ import { installCorpForTest, installIceForTest, newGame } from './helpers';
  * 1.17.3b (the Corp need not score at once), 1.17.3c (scoring costs no click). Each card's "when your discard phase
  * ends, you may remove 1 hosted agenda counter" is its own text, so at most one counter a discard phase.
  *
- * Item 1: the discard-phase answer follows a Dividends card's "use" to its own target question (prompts.ts followChain),
+ * Item 1: the discard-phase answer follows a Dividends card's "use" to its own target question (promptChain.ts followChain),
  * so "use" is judged on the same footing as "no". Item 2: Sericulture's counter is worth its best installed target, and
  * every Dividends counter waits its turn (paidOneATurn).
  */

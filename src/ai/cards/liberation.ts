@@ -856,7 +856,7 @@ export const LIBERATION: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     takesFromRd: true,
     placesOn: 'any',
-    chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
+    chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (promptChain.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
     turnIncome: { credits: state => (state.corp.hq.length > 0 ? 2 : 0), may: true }, // its first mode, for a card from HQ
     value: { keep: 2, econ: 1.5, draws: 0.5 },

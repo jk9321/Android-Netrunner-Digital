@@ -1,6 +1,6 @@
 /**
  * Stage D item 1 follow-up 3 (found-list row 13; followup3-run-answers/design-answer.md sections 3, 7.6 and 8.6): the
- * Corp's answers to its own prompts during a run, priced with the run under way (prompts.ts runAnswer: the hold owner's
+ * Corp's answers to its own prompts during a run, priced with the run under way (promptChain.ts runAnswer: the hold owner's
  * run stand, runStands in corp/hold.ts, says whether the Runner gets in after each answer; runLoss prices the access).
  * Rules: 1.14.5 (the Corp, the ice's controller, makes the choices of its subroutines), 6.9.3c and 9.8.7b-c (subroutines
  * resolve in order; the end of the encounter stops the rest), 6.9.4 (Movement Phase), 6.9.2b (rez on approach), 1.7.2a
@@ -20,7 +20,8 @@ import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { corpBoardValue } from '../src/ai/evaluate';
 import { iceWorth } from '../src/ai/iceValues';
-import { answerPrompt, runTermStats, settledStand } from '../src/ai/prompts';
+import { answerPrompt, runTermStats } from '../src/ai/prompts';
+import { settledStand } from '../src/ai/promptChain';
 import { scoreOutcome } from '../src/ai/promptOutcome';
 import { runStands, serverHold } from '../src/ai/corp/hold';
 import { runRestWorth } from '../src/ai/runs';
@@ -59,7 +60,7 @@ describe('the run term: Ballista, Boto, Shred, Anoetic Void (recorded boards)', 
 
   // Was known-failing (ruling 5, found-list row 48): the Corp's board priced a lone barrier breaker at 20.8 against a 16
   // steal, so it traded the steal for the breaker. Passes since V-C item 1 (Jeff 2026-11-19, `ai-run-term-once`): the run
-  // term prices a program trash by the rig's movement alone (prompts.ts rigMove). The owner fix (V5 and V22 one owner:
+  // term prices a program trash by the rig's movement alone (promptChain.ts rigMove). The owner fix (V5 and V22 one owner:
   // the Runner rework and the learned rounds) is still owed; see the two guards in "the run term's correction" below.
   it('deal 2873 T8, Ballista with Bumi behind: ends the run (fails on beta b450b50: row 48)', () => {
     expect(pick(corpMove(fixture('deal-2873-t8-30062')))).toBe('end');
@@ -798,7 +799,7 @@ describe('the run reads of the audit of 2026-11-18 (AI-RUN-POSITION-EMPTY, AI-SO
 /**
  * V-C item 1 (found rows 72b, 73b; Jeff 2026-11-19 18:15Z "Build the in-run correction"; brief
  * stage-vc/item1-breaker-double-count/build/brief.md, Tests 2 to 6): the run term prices a program trash by the rig's
- * movement alone (prompts.ts rigMove: the Corp-view board's movement as the program leaves is taken back out). Rules:
+ * movement alone (promptChain.ts rigMove: the Corp-view board's movement as the program leaves is taken back out). Rules:
  * 1.14.5 (the Corp makes the choices of its ice's subroutines: Ballista's "or end the run" is the Corp's), 6.9.3c and
  * 9.8.7b-c (subroutines resolve in order), 6.1.4 (an ended run goes to its Run Ends Phase). Cards (src/data): Ballista
  * 30062 "[subroutine] Trash 1 installed program or end the run."; Palisade 30072 "While this ice is protecting a remote
@@ -859,7 +860,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
   });
 
   // Red team S2 (adversarial/2026-11-19-run-term-once): a two-answer Ballista board cannot test a trash that keeps the
-  // server held (the run term is silent when every answer reads "out", prompts.ts runAnswer). Three answers: trashing
+  // server held (the run term is silent when every answer reads "out", promptChain.ts runAnswer). Three answers: trashing
   // Cleaver keeps the Runner out at Palisade, trashing Unity lets it in, the end is out. The margin for Cleaver over the
   // end falls from 30.5 to 9.4 with the correction: the board shape to watch.
   it("three answers, Palisade inside Ballista, Cleaver and Unity at 8 credits: the Corp trashes Cleaver and nothing is stolen; the 'in' answer (Unity) still loses, though the correction raises its price (both)", { timeout: 60_000 }, () => {
@@ -965,7 +966,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     clearCaches();
     const now = inCorp(s, () => iceWorth(s, ballista, 'corp'));
     const gone = inCorp(without, () => iceWorth(without, ballista, 'corp'));
-    expect(gone, "cause 2 is fixed at its owner (Ballista's 'or end the run' price no longer jumps with the last program). Delete the run term's correction (prompts.ts rigMove) ONLY if the cause 1 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
+    expect(gone, "cause 2 is fixed at its owner (Ballista's 'or end the run' price no longer jumps with the last program). Delete the run term's correction (promptChain.ts rigMove) ONLY if the cause 1 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
   });
 
   it("guard, cause 1 (iceCost reads the rig, src/ai/iceValues.ts iceWorthOf): on deal 1601 T6 R&D's Palisade (no 'or end the run' ice) rises on the Corp's view when Marjanah, its fracter, leaves and Sang Kancil stays", () => {
@@ -978,7 +979,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     clearCaches();
     const now = inCorp(s, () => iceWorth(s, palisade, 'corp'));
     const gone = inCorp(without, () => iceWorth(without, palisade, 'corp'));
-    expect(gone, "cause 1 is fixed at its owner (an ice's worth no longer moves with the Runner's breakers that the rig's own value prices). Delete the run term's correction (prompts.ts rigMove) ONLY if the cause 2 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
+    expect(gone, "cause 1 is fixed at its owner (an ice's worth no longer moves with the Runner's breakers that the rig's own value prices). Delete the run term's correction (promptChain.ts rigMove) ONLY if the cause 2 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
   });
 
   // Red team M6: the correction reads installed programs (public) and the Corp-view board only, never the grip, the stack or

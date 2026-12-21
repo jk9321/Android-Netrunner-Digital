@@ -375,7 +375,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33054': {
     placesOn: 'advanceable',
     synergy: { gives: { ice: 1, tags: 1, advance: 0.5 } },
-    chainUse: true, // "Pay 1?" opens the card to advance: judged after it (prompts.ts followChain)
+    chainUse: true, // "Pay 1?" opens the card to advance: judged after it (promptChain.ts followChain)
     placesAdvancement: { when: 'encounter', credits: 1 }, // "you may pay 1. If you do, place 1 advancement counter"
   },
   // Backroom Machinations: a tag removed for 1 agenda point (its card plan, cardPlans.ts)

@@ -396,7 +396,7 @@ export const PARHELION: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { draw: 0.5 }, wants: { operations: 1 } },
     value: { keep: 1.5, draws: 1 },
-    chainUse: true, // "Trash this asset?" opens the search: judged after it (prompts.ts followChain)
+    chainUse: true, // "Trash this asset?" opens the search: judged after it (promptChain.ts followChain)
     // An operation found as a turn begins, the asset trashed
     corp: (_state, _code, { cost, card }) => ({ keep: Math.max(0.3, card + 0.5 - cost) }),
   },

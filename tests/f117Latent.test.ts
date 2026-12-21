@@ -31,7 +31,8 @@ import {
   useAbility,
 } from "./helpers";
 import { inDecision } from "./helpers/pricing";
-import { CHAIN_BUDGET, chainStats, scoreAnswer, withChainWork } from "../src/ai/prompts";
+import { chainStats } from "../src/ai/prompts";
+import { CHAIN_BUDGET, scoreAnswer, withChainWork } from "../src/ai/promptChain";
 import { arrivalHow, scoreOutcome, seenArrivals, simulate } from "../src/ai/promptOutcome";
 
 const WIZARDS_CHEST = "34070";

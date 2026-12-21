@@ -1,6 +1,7 @@
 import { CardInstance, GameAction, GameState, activePrompt, findCardAnywhere, getLegalActions, isLegalAction } from '../../core';
 import type { RunnerMemory } from '../runs';
-import { promptAnswers, scoreAnswer, withChainWork } from '../prompts';
+import { promptAnswers } from '../prompts';
+import { scoreAnswer, withChainWork } from '../promptChain';
 import { promptInPlaceIds, shownByPrompt, simulate } from '../promptOutcome';
 import { freezeAsked } from '../valueModel';
 

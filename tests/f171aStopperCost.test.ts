@@ -1,7 +1,7 @@
 /**
  * F171a (brief netrunner-ai/untangle/briefs/f171-stopper-cost-priced.md, rev 1 ruling; red team
  * adversarial/2026-12-02-f171/findings.md): where a run stakes nothing (runLoss 0), a Corp run stopper's answer is
- * scored on its paid board (prompts.ts stopperPaidScore), so Anoetic Void's stop is declined when its cost buys nothing.
+ * scored on its paid board (promptChain.ts stopperPaidScore), so Anoetic Void's stop is declined when its cost buys nothing.
  * Card text (src/data): Anoetic Void 30050 "Whenever the Runner approaches this server, you may pay 2 credits and trash
  * 2 cards from HQ. If you do, end the run." Regolith Mining License 30071 "When you rez this asset, load 15 credits onto
  * it. When it is empty, trash it." Rules (Comprehensive Rules v26.03): 6.9.4g (the approach to the server, when Anoetic
@@ -18,7 +18,7 @@ import { GameAction, GameState, activePrompt, cardDef } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { CARDS } from '../src/ai/cards';
 import { runLoss } from '../src/ai/corp/pools';
-import { stopperStats } from '../src/ai/prompts';
+import { stopperStats } from '../src/ai/promptChain';
 
 const T = 60_000;
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f171/av-${name}.json`, import.meta.url), 'utf8')) as GameState;

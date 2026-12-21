@@ -123,7 +123,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
-  'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
+  'promptChain:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
   'promptOutcome:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
   'promptOutcome:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
   'cards/systemGateway:rootRd': "not tripwired: the decision root's R&D, carried to its look-aheads (not a value)",
@@ -529,6 +529,7 @@ describe('AI code health (audit guards)', () => {
   /** A file peeled out of an owner -> that owner (the peel's step adds its line). */
   const PEELED_FROM: Record<string, string> = {
     'promptOutcome.ts': 'prompts.ts',
+    'promptChain.ts': 'prompts.ts',
   };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
@@ -609,7 +610,7 @@ describe('AI code health (audit guards)', () => {
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The walk pays the Manegarm toll; prompts.ts has no block of its own
-    for (const f of ['prompts.ts', 'promptOutcome.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
+    for (const f of ['prompts.ts', 'promptOutcome.ts', 'promptChain.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
   });
 
   // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner

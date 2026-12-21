@@ -58,6 +58,7 @@ goes in the shared files.
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An AI prompt answer (the entry, the self-deck guard's seam, the generic scored answer, tie rules) | `prompts.ts` `answerPrompt`, `scoredAnswer` |
 | An answer's outcome score (one side's view, the walk's terms in a run, the hand terms: seen arrivals, chosen and chance departures), the free rez's saving | `promptOutcome.ts` `scoreOutcome`, `seenArrivals`, `freeRezSaving` |
+| An answer followed through its card's next questions under one budget; the Corp's run term on its prompts during a run (where the run stands after each answer, its price less the access) | `promptChain.ts` `scoreAnswer`, `followChain`, `CHAIN_BUDGET`, `runAnswer`, `settledStand` |
 | An action played out with its prompts answered | `promptOutcome.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `promptOutcome.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |

@@ -421,7 +421,7 @@ export interface CardAI {
    * may over-advance it; counted scoring leaves it to the Corp at its requirement: winNow.ts). */
   dividends?: number;
   /** Card whose yes/no "use" prompt opens its own next question that names no card (Gaslight: "trash this asset" then
-   * "search R&D for an operation"): prompts.ts followChain follows it like a Dividends agenda's, so "use" is judged
+   * "search R&D for an operation"): promptChain.ts followChain follows it like a Dividends agenda's, so "use" is judged
    * after that answer (its seen arrival priced by the chain's owner) on the same footing as "no". F210 keeps the general
    * yes/no case. */
   chainUse?: true;

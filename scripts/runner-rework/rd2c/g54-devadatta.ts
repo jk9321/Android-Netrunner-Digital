@@ -12,7 +12,7 @@ import { inDecision } from '../../../src/ai/handValues';
 import { extraAccessWorth } from '../../../src/ai/runs';
 import { counterWorthOf } from '../../../src/ai/effectValues';
 import { evaluate } from '../../../src/ai/evaluate';
-import { scoreAnswer, withChainWork } from '../../../src/ai/prompts';
+import { scoreAnswer, withChainWork } from '../../../src/ai/promptChain';
 import { scoreOutcome, simulate } from '../../../src/ai/promptOutcome';
 import { runRestWorth } from '../../../src/ai/runs';
 import { deckGameSetup } from '../../../src/data/decks';
