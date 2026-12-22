@@ -58,12 +58,14 @@ function atCounters(state: GameState, ice: CardInstance, subs: Subroutine[]): Su
  * This ice as it will be once rezzed: the one place an unrezzed ice is read as rezzed (the Corp's rez and its ice worth,
  * the walk's rez sets, the Runner's known unrezzed ice). A rezzed ice is itself; `counters` reads it at that many hosted
  * advancement counters instead of its own (an advance asked about ahead). An unrezzed ice gains the counters it places on
- * itself as it is rezzed (IceScript.countersOnRez, by the state now: Logjam), none while it has lost its abilities (Hush).
+ * itself as it is rezzed (IceScript.countersOnRez, by the state now: Logjam's advancement counters, Envelopment's and Echo's
+ * power counters, each its "End the run."), none while it has lost its abilities (Hush).
  */
 export function asRezzed(state: GameState, ice: CardInstance, counters?: number): CardInstance {
   if (ice.isRezzed && counters === undefined) return ice;
-  const onRez = ice.isRezzed ? 0 : (activeIceScript(state, ice)?.countersOnRez?.(state, ice) ?? 0);
-  return { ...ice, isRezzed: true, advancementCounters: (counters ?? ice.advancementCounters) + onRez };
+  const onRez = ice.isRezzed ? undefined : activeIceScript(state, ice)?.countersOnRez?.(state, ice);
+  const up = { ...ice, isRezzed: true, advancementCounters: (counters ?? ice.advancementCounters) + (onRez?.kind === 'advancement' ? onRez.count : 0) };
+  return onRez?.kind === 'power' ? { ...up, tokens: { ...ice.tokens, power: (ice.tokens.power ?? 0) + onRez.count } } : up;
 }
 const NET_DAMAGE = /^Do (\d+) net damage\.$/;
 /**
