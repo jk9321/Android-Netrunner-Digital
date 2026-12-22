@@ -275,6 +275,8 @@ interface Ctx {
   /** find() asks this instead of searching `legal`, with the same answer: only where `legal` is worked out on demand (rulesIceServers). */
   first?: (pred: (a: GameAction) => boolean) => GameAction | undefined;
   freeOk: boolean;
+  /** In a look-ahead playout: the win and score searches stay near (winNow.ts winNowAction). */
+  near: boolean;
   /** Successful Runner runs on HQ and R&D over its last two turns (what the Runner is hitting). */
   hits: { hq: number; rd: number };
 }
@@ -397,8 +399,11 @@ export class SimpleCorpAI implements Agent {
   /** The steps' top SIMPLE.lookahead candidates ranked by beta's look-ahead (turnPlanner planTurn, Runner reply), off in playouts. */
   private readonly search: boolean;
   private planMemory: PlanMemory = { line: [] };
-  constructor(options: { search?: boolean } = {}) {
-    this.search = options.search ?? true;
+  /** The look-ahead's own agent, playing its lines on. */
+  private readonly playout: boolean;
+  constructor(options: { search?: boolean; playout?: boolean } = {}) {
+    this.playout = options.playout ?? false;
+    this.search = options.search ?? !this.playout;
   }
   private freeKey = '';
   private freeCount = 0;
@@ -443,7 +448,7 @@ export class SimpleCorpAI implements Agent {
     if (prompt && prompt.side === 'runner') return answerPrompt(view, 'runner');
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
-      const score = scoreNowPlan(v);
+      const score = scoreNowPlan(v, this.playout);
       if (score) return score.first;
       // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
       const line = agendaCountersAnswer(v);
@@ -454,7 +459,7 @@ export class SimpleCorpAI implements Agent {
     if (!legal.length) return fallback(state);
     const key = `${state.turnNumber}|${state.corp.clicks}`;
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
-    const ctx: Ctx = { state, view, legal, freeOk, hits: this.hits(state) };
+    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state) };
     if (view.turnStep?.kind === 'corp_turn_start') return turnStart(ctx);
     if (!this.search || SIMPLE.lookahead < 2) return mainStep(ctx);
     const c = mainCandidates(ctx, SIMPLE.lookahead);
@@ -463,7 +468,7 @@ export class SimpleCorpAI implements Agent {
     // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand (Fable 12-19)
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
-    const rollout = new SimpleCorpAI({ search: false });
+    const rollout = new SimpleCorpAI({ playout: true });
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
     // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
@@ -479,7 +484,7 @@ export class SimpleCorpAI implements Agent {
       if (activePrompt(state) || state.corp.clicks <= 0 && !getLegalActions(state, 'corp').some(a => a.type === 'SCORE_AGENDA')) return [];
       const legal = keptActions(state, getLegalActions(state, 'corp'));
       if (!legal.length) return [];
-      const ctx: Ctx = { state, view: state, legal, freeOk: true, hits: this.hits(state) };
+      const ctx: Ctx = { state, view: state, legal, freeOk: true, near: this.playout, hits: this.hits(state) };
       // The playout plays the rules' own pick (the first): one candidate is enough
       const c = mainCandidates(ctx, 1);
       return c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
@@ -505,7 +510,7 @@ export class SimpleCorpAI implements Agent {
  */
 function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number {
   if (end.winner || end.activePlayer !== 'corp') return leaf(end);
-  const gr = new GameRunner(end, { corp: new SimpleCorpAI({ search: false }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
+  const gr = new GameRunner(end, { corp: new SimpleCorpAI({ playout: true }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
   try {
     for (let i = 0; i < SIMPLE.depth2Steps && !gr.state.winner; i++) {
       if (!gr.step()) break;
@@ -887,6 +892,7 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     },
     first: pred => findLegalAction(view, 'corp', pred),
     freeOk: true,
+    near: true,
     hits,
   };
   const hq = view.corp.hq;
@@ -924,11 +930,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const endTurn = find(ctx, a => a.type === 'END_TURN') ?? fallback(ctx.state);
   const one = (a: GameAction) => ({ actions: [a], reflex: true });
   // Reflexes
-  const win = winNowAction(s);
+  const win = winNowAction(s, ctx.near);
   if (win && isLegalAction(ctx.state, win)) return one(win);
   const scoreNow = find(ctx, a => a.type === 'SCORE_AGENDA');
   if (scoreNow) return one(scoreNow);
-  const score = scoreNowPlan(s);
+  const score = scoreNowPlan(s, ctx.near);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
   if (scoreFirst) return one(scoreFirst);
