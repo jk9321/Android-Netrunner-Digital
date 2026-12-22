@@ -158,5 +158,8 @@ export function counterSteps(state: GameState, card: CardInstance, type: Counter
   return first === undefined ? n * later : first + (n - 1) * later;
 }
 
+/** Whether the first counter of `type` on this card has its own price (firstCounter): its count is then part of a trash's price. */
+export const firstCounterPriced = (code: string, type?: CounterType): boolean => (type ? FIRST_COUNTER[code]?.[type] !== undefined : FIRST_COUNTER[code] !== undefined);
+
 /** Worth of all the counters of `type` on `card`. With type credit, owner of hosted credits on a card (registry). */
 export const countersWorth = (state: GameState, card: CardInstance, type: CounterType, clockReads = false): number => counterSteps(state, card, type, 0, counters(card, type), clockReads);

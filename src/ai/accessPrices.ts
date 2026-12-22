@@ -13,7 +13,7 @@ import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, pointsWin, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, stolenPointsOf } from './cards';
-import { counterSteps, counterWorth } from './counterValues';
+import { counterSteps, counterWorth, firstCounterPriced } from './counterValues';
 import type { AccessToll } from './cards/types';
 import { isCentral, successCredits } from './walk/runCredits';
 import { K } from './params';
@@ -597,7 +597,7 @@ function trashHit(state: GameState, card: CardInstance, grip: number, tag: () =>
   fire('toll');
   return { price: hurtPrice(state, n, core, tags, grip, tag), used };
 }
-/** What a trash gives the Runner (trashGain): its worth, the credits it adds to the purse, the first-each-turn codes it uses. */
+/** What a trash gives the Runner (trashGain): its worth, the credits it adds to the purse, the codes whose first-each-turn reward or first counter it uses. */
 export interface TrashGain { worth: number; credits: number; used: string[] }
 /**
  * The one owner of what trashing an accessed Corp card gives the Runner: each trashReward fact (cards/types.ts) on its
@@ -626,7 +626,11 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
     }
     credits += reward.credits ?? 0;
     draws += reward.draws ?? 0;
-    if (reward.counter) worth += counterSteps(state, card, reward.counter, counters(card, reward.counter), 1);
+    if (reward.counter) {
+      // The breach's later trashes start from the counter this one places (`tolled`), so the first counter is paid once
+      worth += counterSteps(state, card, reward.counter, counters(card, reward.counter) + (tolled?.has(card.cardCode) ? 1 : 0), 1);
+      if (firstCounterPriced(card.cardCode, reward.counter)) used.push(card.cardCode);
+    }
   }
   // On the board the trash leaves (a copy board: kept per board and credit count, as accessTag's)
   if (credits) worth += memo(state, `trashGainCredits:${creditsAfter}:${credits}`, () => gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits));

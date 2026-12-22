@@ -34,7 +34,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { runnerEffect } from '../effectValues';
 import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
-import { counterSteps, counterWorth, countersWorth } from '../counterValues';
+import { counterSteps, counterWorth, countersWorth, firstCounterPriced } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
@@ -284,6 +284,8 @@ export interface EndParts {
    * so the planner's playout ends the game there (runner/read.ts runOutcome sets the winner).
    */
   sure: boolean;
+  /** The known root cards the breach trashes on the line's purse (breachWorth.ts purseTrashes): the counters they place go on the after board (read.ts). */
+  trashes: number;
 }
 
 /**
@@ -320,14 +322,23 @@ export function runSpendSurcharge(p: EndParts): number {
  * cards gone, Corp credits, grip and the purse's parts (the fund, hosted and stealth credits apart), with the question's
  * constants, so it is kept by those fields (breachMemoKey), with its chance to win the game (EndParts.win).
  */
-export type BreachMemo = Map<string, { breach: number; win: number }>;
+export type BreachMemo = Map<string, { breach: number; win: number; trashes: number }>;
 
 /**
  * The breach memo's key: the end board's fields the breach part reads (audit AI-V3-MEMO-KEYS-MISS-FUND: the
  * purse's parts apart, since the purse prices the fund apart from the hosted and stealth credits, accessPrices.ts purseSpend).
- * And `reran`, since the purse holds the card's success credits only on its own run's success (successGain).
+ * And `reran`, since the purse holds the card's success credits only on its own run's success (successGain). With a rig card
+ * whose first counter has its own price (steppedCards), its counters too: a trash is priced from the ones the line leaves.
  */
-export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
+export const breachMemoKey = (e: EndBoard, stepped: readonly number[] = []): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}${stepped.length ? `|c${stepped.map(i => `${e.virus[i]}.${e.power[i]}`)}` : ''}`;
+
+const steppedByRig = new WeakMap<readonly CardInstance[], number[]>();
+/** The places in the question's rig of the cards whose first counter has its own price (counterValues.ts firstCounterPriced). */
+export function steppedCards(rig: readonly CardInstance[]): number[] {
+  let at = steppedByRig.get(rig);
+  if (!at) steppedByRig.set(rig, (at = rig.flatMap((c, i) => (firstCounterPriced(c.cardCode) ? [i] : []))));
+  return at;
+}
 
 /**
  * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
@@ -341,17 +352,28 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const rig = q.rig;
   let breach = 0;
   let win = 0;
-  const breachKey = breaches && breachMemoKey(e);
+  let trashes = 0;
+  const stepped = steppedCards(rig);
+  const breachKey = breaches && breachMemoKey(e, stepped);
   const kept = breachKey !== undefined ? breaches!.get(breachKey) : undefined;
   if (kept !== undefined && e.kind === 'breach' && !e.noSteal && !options.noBreach) {
     breach = kept.breach;
     win = kept.win;
+    trashes = kept.trashes;
   }
   else if (e.kind === 'breach' && !options.noBreach) {
     // The server the walk's redirect took the run to (one owner, the walk's node: Traversal.arrive)
     const id = e.dest ?? options.breachAs ?? q.server;
     const gone = new Set(e.gone.map(i => rig[i].instanceId));
-    const keep = (list: CardInstance[]) => (gone.size ? list.filter(c => !gone.has(c.instanceId)) : list);
+    // A card whose first counter has its own price holds the counters the line left it, so a trash is priced from them
+    const held = (c: CardInstance): CardInstance => {
+      const i = stepped.find(j => rig[j].instanceId === c.instanceId);
+      return i === undefined ? c : { ...c, tokens: { ...c.tokens, virus: e.virus[i], power: e.power[i] } };
+    };
+    const keep = (list: CardInstance[]) => {
+      const left = gone.size ? list.filter(c => !gone.has(c.instanceId)) : list;
+      return stepped.length ? left.map(held) : left;
+    };
     const r = state.runner;
     // A run card's "if successful" credits are gained as the run becomes successful (rules
     // 6.7.4 and 6.9.5a), before the breach (6.9.5b), so the access's pool holds them; their worth stays the gain below
@@ -383,16 +405,18 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       const priced = offeredValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, extra.offered, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
+      trashes = priced.trashes;
       // A rig card's arrange instead of the breach, then its click breach of the card put on top (accessPrices.ts arrangeLineWorth),
       // where it beats the breach: the same comparison the arrange prompt's answer makes (breachWorth.ts accessAnswer)
       const arranged = arrangeLineWorth(board, id, e.clicks);
       if (arranged !== undefined && arranged > breach) {
         breach = arranged;
         win = 0;
+        trashes = 0;
       }
     }
     breach += successRiders(state, options);
-    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win });
+    if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win, trashes });
   } else if (e.kind === 'breach') {
     // A run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
     breach = successRiders(state, options);
@@ -448,7 +472,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
     if (from) payoff -= g * counterWorth(state, from, 'credit');
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure };
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes };
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */
