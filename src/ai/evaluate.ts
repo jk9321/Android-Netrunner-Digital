@@ -638,9 +638,9 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const corp = state.corp;
   const trashNow = plan().tagTrashNow && state.activePlayer === 'corp' && !state.activeRun && state.runner.tags > 0 && corp.clicks >= 1 && corp.credits >= 2;
   const skip = trashNow ? 1 : 0;
-  const perTurn = memoHome
-    ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
-    : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
+  const keep = <T>(key: string, work: () => T): T =>
+    memoHome ? memo(memoHome, `${key}:c${state.runner.clicks}`, work) : memo(state, key, work);
+  const parts = keep(`tagLoss:${viewer}:${skip}`, () => tagLossParts(state, viewer, skip));
   // A punisher whose use grows with the tags held adds what `tags` buy over the fewest it needs (tagScaleWorth), on top
   // of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
   // against ice whose damage grows with them (tagRunWorth). Both are a later turn's price, read on the decision's root
@@ -653,34 +653,73 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const loss = perTurn + scale + runs + (actual ? 0 : tagDamage(state, tags));
+  const damage = actual ? 0 : tagDamage(state, tags);
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
   const runner = state.runner;
   const stuck = !(state.activePlayer === 'runner' && runner.clicks >= 1 && runner.credits >= 2);
+  const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
+  const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
+  // The punishers' part (plan.tagUseWorth's priced uses) is worked out only when it can change the answer: it is never
+  // below 0, so when the loss without it already makes keeping cost more than clearing (an unstuck Runner, or the Corp's
+  // trash turn), the answer is the clearing cost, the same number to the last bit (the sums keep their order; adding a
+  // part at least 0 never makes a sum smaller). A stuck Runner off the Corp's trash turn, or an identity's own clearing
+  // (tagClear), reads the loss whole
+  if (parts.punisher !== undefined && (corpTurn || !stuck) && !clearing) {
+    const floor = parts.rig + 0 + parts.identity + scale + runs + damage;
+    const keepCost = corpTurn ? P(K.tagClockTaggedShare) * floor + P(K.tagClockTaggedExtra) * (tags - 1) : P(K.tagClockShare) * floor + P(K.tagClockExtra) * (tags - 1);
+    if (keepCost >= tags * clear) return tags * clear;
+  }
+  const perTurn = tagLossPerTurn(state, viewer, skip, parts, () => keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer)));
+  const loss = perTurn + scale + runs + damage;
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
   // plan.tagTrashNow (Jeff's rule): on the Corp's turn, this turn's loss is what its trash action takes, and the action is scored by
   // that (counted in the tag as well, keeping the tag would look as good as using it). Only the turns after count (the Runner may keep the tag through its turn). Tags priced as if
   // given (by ice during a run, by an operation) keep the full clock: the Corp trashes with them on a later turn.
-  const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
   const worth = corpTurn
     ? Math.min(tags * clear, P(K.tagClockTaggedShare) * loss + P(K.tagClockTaggedExtra) * (tags - 1))
     : Math.min((stuck ? loss : 0) + tags * clear, P(K.tagClockShare) * loss + P(K.tagClockExtra) * (tags - 1));
-  const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
   return clearing ? Math.min(worth, clearing(state, tags, loss)) : worth;
 }
 
-/** What a tagged Runner stands to lose each Corp turn, as `viewer` sees it (exported for tests/tagLossTime.test.ts). */
-export function tagLossPerTurn(state: GameState, viewer: SideCode, skip = 0): number {
+/**
+ * What a tagged Runner stands to lose each Corp turn, as `viewer` sees it: the one sum of its parts (tagLossParts), read by
+ * tagClock with its kept parts and punishers' read, and by tests/tagLossTime.test.ts whole.
+ */
+export function tagLossPerTurn(
+  state: GameState,
+  viewer: SideCode,
+  skip = 0,
+  parts: TagLossParts = tagLossParts(state, viewer, skip),
+  punish: () => number = () => punisherPart(state, viewer),
+): number {
   // The tag clock is pricing the rig: tags are the flat rate in there (a copy of the position, so it is not a value loop).
   // The trash's cost (part C) is read in here too, inside the frame: read outside it, its need (creditNeed -> the keep
   // -> the hold walk -> tagCost -> tagsWorth) re-entered the clock on new boards without end (F110 step 9, NRDB deal
   // 1281; tests/tagClockInput.test.ts). Inside, tagsWorth is the flat rate and the walk ends
-  return withPricing({ pricingTagLoss: true }, () => tagLoss({ ...state }, viewer, skip));
+  return parts.rig + (parts.punisher === undefined ? parts.flat : punish()) + parts.identity;
 }
 
-function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
+/**
+ * The per-turn loss in its parts, summed as rig + punishers + identity (tagLossPerTurn, tagClock): `rig`, the best
+ * resource's trash net of its cost (at least 0); `identity`, a punishing identity's 1; the punishers' part either `flat`
+ * (the flat read) or, with plan.tagUseWorth, left to punisherPart (`punisher` set), which tagClock reads only when it
+ * can change the clock.
+ */
+type TagLossParts = { rig: number; identity: number; flat: number; punisher?: true };
+function tagLossParts(state: GameState, viewer: SideCode, skip: number): TagLossParts {
+  return withPricing({ pricingTagLoss: true }, () => tagLoss({ ...state }, viewer, skip));
+}
+/** plan.tagUseWorth's punishers' part of the per-turn loss (punisherWorth), inside the tag clock's frame as the rest. */
+function punisherPart(state: GameState, viewer: SideCode): number {
+  return withPricing({ pricingTagLoss: true }, () => {
+    const copy = { ...state };
+    return punisherWorth(copy, viewer, c => tagPunisher(c, viewer, copy));
+  });
+}
+
+function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts {
   const corp = state.corp;
   const owned = state.runner.rig.resources;
   // The best resource the Corp would trash, net of what trashing costs it (the basic action "[click], 2[credit]: Trash 1
@@ -708,7 +747,8 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
   const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
-  if (plan().tagUseWorth) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
+  const identity = punishes(corp.identity) ? 1 : 0;
+  if (plan().tagUseWorth) return { rig: Math.max(trash, 0), identity, flat: 0, punisher: true };
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -717,8 +757,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
     const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
     held = 1 - (1 - share) ** corp.hq.length;
   }
-  const punish = held * trashedCardCost(state);
-  return Math.max(trash, 0) + punish + (punishes(corp.identity) ? 1 : 0);
+  return { rig: Math.max(trash, 0), identity, flat: held * trashedCardCost(state) };
 }
 
 /**
