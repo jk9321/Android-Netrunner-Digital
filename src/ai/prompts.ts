@@ -307,7 +307,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // iff one more access of the breached server (accessPrices.ts breachedServer) beats the counter it spends (7.3.5b)
   const access = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun && 'source' in prompt ? breachAccessOf(prompt.source.cardCode) : undefined;
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
-  const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
+  const drone = access && breached && access.servers.includes(breached) && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
   if (access && drone && breached && prompt.kind === 'effect_choice' && ['use', 'no'].every(id => prompt.options.some(o => o.id === id))) {
     return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
   }

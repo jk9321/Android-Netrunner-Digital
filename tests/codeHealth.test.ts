@@ -324,7 +324,7 @@ describe('AI code health (audit guards)', () => {
       'valueModel.ts': [2, "fingerprint's frameChecks key (with pointsToWin beside it)"],
       'winNow.ts': [4, "the win target (pointsToWin - score), the search key's score (with pointsToWin), the win test score >= pointsToWin, and the kill side's modelled score (canStillKill: the points it scores this turn added for the threat gates)"],
       'subroutineCosts.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
-      'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
+      'cards/liberation.ts': [2, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'damageClock.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
@@ -381,10 +381,9 @@ describe('AI code health (audit guards)', () => {
     const REZ_WINDOW = 'a rez window only, and the engine allows no rez at an empty position (src/core/engine/actions/corp.ts, iceAtPosition)';
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
-      ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['rezTiming.ts', 'const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : [])', `rezForRun: ${INWARD}`],
       ['simpleCorp.ts', 'if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
-      ['simpleCorp.ts', 'starvesInner(state, server, run.icePosition, price,', `runRez's starvesInner: ${INWARD}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length || stoppers.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
@@ -607,7 +606,7 @@ describe('AI code health (audit guards)', () => {
         'promptOutcome.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
-      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
+      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)", 'runner/walkWorth.ts#outsidePrice': "the known ice's tanks, so the unknown ice's damage risk reads the grip they leave (R-374)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'iceCosts.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
@@ -632,7 +631,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#iceCost': 'its total',
         'accessPrices.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'iceCosts.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
+        'iceCosts.ts#unknownRoutePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with their damage risk together (R-374); read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,
@@ -810,7 +809,7 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'simpleCorp.ts': 'the Corp agent: corp/legal.ts keptActions and corp/rez.ts stopReadings',
       'iceFit.ts': "runnerTurnHold (remoteLocked / iceFitsRig) reads the hold owner (corp/hold.ts serverHold), the Corp's money on the Runner's turn (corp/rezMoney.ts) and the stake (corp/pools.ts)",
-      'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
+      'rezTiming.ts': "the Corp's rez timing for every Corp agent: rezForRun reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };

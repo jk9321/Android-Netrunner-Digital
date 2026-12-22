@@ -202,6 +202,9 @@ export const ELEVATION: Record<string, CardAI> = {
     },
     counters: { power: () => 1.2 }, // 2 counters sabotage 3
     counterFormulas: { power: cacophonyPower },
+    // Its first-each-turn count includes steals, which a breach takes before its trashes: a steal earlier in the same
+    // breach uses it without the trash price knowing (in no Standard list)
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, counter: 'power' } },
   },
   // Rent Rioters
   '35011': {
@@ -352,7 +355,7 @@ export const ELEVATION: Record<string, CardAI> = {
     counters: { power: () => 1.2 }, // 1 more card accessed on an R&D breach
     counterFormulas: { power: devadattaPower },
     // "Whenever you breach R&D, you may remove 1 hosted power counter to access 1 additional card"
-    breachAccess: { server: 'rd', counter: 'power' },
+    breachAccess: { servers: ['rd'], counter: 'power' },
   },
   // Principia
   '35032': { synergy: { gives: { breakers: 1 }, wants: { breakers: 1 } } },
@@ -441,7 +444,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Nanomanagement
   '35043': { synergy: { gives: { advance: 1 } }, clicksGiven: 1 },
   // Top-Down Solutions
-  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } } },
+  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } }, installsFromHq: 2 },
   // Mercia B4LL4RD
   '35045': {
     usableFrom: ['HQ'],
@@ -534,7 +537,7 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Nebula Talent Management
-  '35057': { takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
+  '35057': { clicksGiven: 1, takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
   // Synapse Global
   '35058': {
     usableFrom: ['HQ'],

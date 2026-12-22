@@ -3,7 +3,7 @@ import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
-import { runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
+import { runnerCannotTrash, runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
 import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
 import { drawCardsAndNotify, takeBadPublicity } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
@@ -61,7 +61,7 @@ export const chainReaction: CardScript = {
       ? null
       : 'Play only if you made a successful run on HQ, R&D and Archives this turn',
   onPlay: ctx => {
-    const targets = installedCorpCards(ctx.state);
+    const targets = installedCorpCards(ctx.state).filter(c => !runnerCannotTrash(c));
     if (targets.length === 0) {
       chainReactionCorpTrash(ctx);
       return;

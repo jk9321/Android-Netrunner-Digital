@@ -265,6 +265,9 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // with 12 credits, 3.46 -> 2.46)
   // R-282 (a steal that stops the Corp winning next turn, 10.3.1c): re-recorded, 1 of 127 moves, bug-report-2-turn17's
   // remote-2 (Corp on 5, a facedown card with 3 counters) 14.80 -> 20.99
+  // The access trash price reads the Runner's trash rewards (accessPrices.ts trashGain): re-recorded, 2 of 127 move, both on
+  // the one René "Loup" Arcemont board with his reward live (bug-report-4-turn13: R&D 4.42 -> 6.86, its rezzed root
+  // upgrade now worth trashing; remote-2 0 -> 1.39)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

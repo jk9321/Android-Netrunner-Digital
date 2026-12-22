@@ -27,8 +27,12 @@ const PART_OF: Record<number, number> = {
  * Agency vs Prick Thyself takes 411 to 419 s under the full-Standard tables (beta CI and alone), against the shared 420 s.
  * Pork Chops vs Stolen Goods (seed 100 + its index) runs to turn 21 with the run gate on the Runner's breach worth (348 s
  * alone, 451 s under vitest; about 14 s a Corp turn, as before): the Corp's flatline on turn 8 no longer happens.
+ * Discretion Advised vs Party Hard takes another course once the unknown ice on a route are priced together: the Runner's
+ * last click on turn 18 (no credits, R&D behind Tithe and 2 unknown ice) goes to Smartware Distributor instead of an R&D
+ * run, and the game runs to turn 30 (28 before; Bun trace), the late Corp turns up to 42 s; the moves up to turn 18 take the
+ * same time. Under vitest alone: 287 s before, 668 s after (2026-12-22).
  */
-const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 600_000, Agency: 600_000, 'Pork Chops': 600_000 };
+const LONG_GAMES: Record<string, number> = { 'Discretion Advised': 900_000, Agency: 600_000, 'Pork Chops': 600_000 };
 
 const corpDecks = DECKS.filter(d => d.side === 'corp');
 const runnerDecks = DECKS.filter(d => d.side === 'runner');
