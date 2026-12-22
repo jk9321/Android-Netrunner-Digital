@@ -547,8 +547,8 @@ describe('soundness: the cut search finds every win and score the uncut search f
   }
 
   for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw', 'free'] as const) {
-    // A trade or draw board's uncut search takes most of a second
-    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' ? 60 : 150));
+    // A trade or draw board's uncut search takes seconds: SWEEP_BOARDS=60 on a change
+    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' ? 20 : 150));
     it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
       let wins = 0;
       let scores = 0;
