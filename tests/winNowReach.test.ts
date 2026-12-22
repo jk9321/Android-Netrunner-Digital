@@ -454,8 +454,8 @@ describe('soundness: the cut search finds every win and score the uncut search f
   // 'trade': Moon Pool (33042) installed or in HQ, beside Kingmaking (34113: a 1-point agenda from HQ rides along) and cheap agendas
   const TRADE_AGENDAS = ['34113', '30070', '30052', '34049', '30070'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' | 'draw' | 'beside' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : family === 'trade' ? 4 : family === 'draw' ? 5 : 6));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' | 'draw' | 'beside' | 'free' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : family === 'trade' ? 4 : family === 'draw' ? 5 : family === 'beside' ? 6 : 7));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -500,11 +500,32 @@ describe('soundness: the cut search finds every win and score the uncut search f
       else giveCard(s, 'corp', '33042');
       for (let i = int(1, 2); i > 0; i--) giveCard(s, 'corp', pick(TRADE_AGENDAS));
     }
-    // The Holo Man alone in one remote's root, rezzed or not, and an agenda in HQ to install beside it
+    // An upgrade that places counters alone in one remote's root (The Holo Man, Hype Machine, a Vladisibirsk City Grid that holds 2),
+    // rezzed or not, and an agenda in HQ to install beside it
     if (family === 'beside') {
-      installCorpForTest(s, '34120', 'remote-9', r() < 0.5);
+      const helper = installCorpForTest(s, pick(['34120', '34120', '36055', '33056']), 'remote-9', r() < 0.5);
+      const card = s.corp.servers['remote-9'].root.find(x => x.instanceId === helper)!;
+      if (card.cardCode === '33056') card.advancementCounters = 2;
       if (r() < 0.3) installCorpForTest(s, '34120', 'remote-8', r() < 0.5);
       giveCard(s, 'corp', pick(AGENDAS));
+    }
+    // Counters for no click: an agenda short of its requirement beside Hype Machine or a Vladisibirsk City Grid that holds 2, and
+    // Remastered Edition in the score area with its counter
+    if (family === 'free') {
+      s.corp.clicks = int(0, 2);
+      s.corp.score = int(4, 6);
+      const agenda = installCorpForTest(s, pick(AGENDAS), 'remote-9');
+      s.corp.servers['remote-9'].root.find(x => x.instanceId === agenda)!.advancementCounters = int(0, 2);
+      const grid = r() < 0.5;
+      const helper = installCorpForTest(s, grid ? '33056' : '36055', 'remote-9', true);
+      if (grid) s.corp.servers['remote-9'].root.find(x => x.instanceId === helper)!.advancementCounters = int(1, 2);
+      if (r() < 0.3) {
+        const id = installCorpForTest(s, '26047', 'remote-8');
+        const [card] = s.corp.servers['remote-8'].root.splice(s.corp.servers['remote-8'].root.findIndex(x => x.instanceId === id), 1);
+        card.tokens = { ...card.tokens, agenda: 1 };
+        s.corp.scoreArea.push(card);
+        delete s.corp.servers['remote-8'];
+      }
     }
     // Nebula, flipped or not, with operations that draw and also install, play a card or give a click
     if (family === 'draw') {
@@ -517,9 +538,9 @@ describe('soundness: the cut search finds every win and score the uncut search f
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw', 'beside'] as const) {
-    // A trade or draw board's uncut search takes most of a second
-    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' ? 60 : 150));
+  for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw', 'beside', 'free'] as const) {
+    // A trade, draw or beside board's uncut search takes most of a second
+    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' || family === 'beside' ? 60 : 150));
     it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
       const scorePlan = family === 'beside' ? scoreBesidePlan : scoreNowPlan;
       let wins = 0;

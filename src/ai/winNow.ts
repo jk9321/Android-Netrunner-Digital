@@ -125,7 +125,11 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   // double is discounted
   const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
   if (reach === 'discount' && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
-  // The 'rd' search: an installed trade card's use takes no click, so its first counter is one more; each needs an agenda to trade
+  // A card whose use takes no click (Hype Machine and Vladisibirsk City Grid installed, Remastered Edition once scored): no click
+  // covers its first counter, so that is one more. A trade card's only in the 'rd' search, which alone uses it, and each needs an
+  // agenda to trade
+  const scored = corp.scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0);
+  budget += [...installed, ...corp.hq.filter(c => cardDef(c).type_code === 'agenda'), ...scored].filter(c => freeCounters(c) && !isTrade(c)).length;
   if (reach === 'rd') budget += Math.min(tradable(state), installed.filter(isTrade).length);
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
@@ -231,13 +235,20 @@ const countsIced = (state: GameState): boolean => usableSources(state).some(c =>
  */
 const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
 
-/** Whether `server` is a remote whose root holds upgrades alone, one of them with a click ability of its own (The Holo Man: upgradeClickUse). */
+/** An upgrade that places counters on cards in its server (CardAI placesCounters: The Holo Man, Hype Machine, Vladisibirsk City Grid). */
+const placesBeside = (card: CardInstance): boolean => cardDef(card).type_code === 'upgrade' && !!placesCountersOf(card.cardCode);
+
+/** Whether `server` is a remote whose root holds upgrades alone, one of them such an upgrade. */
 const helpsRoot = (server: { isRemote: boolean; root: CardInstance[] }): boolean =>
-  server.isRemote && server.root.some(upgradeClickUse) && server.root.every(c => cardDef(c).type_code === 'upgrade');
+  server.isRemote && server.root.some(placesBeside) && server.root.every(c => cardDef(c).type_code === 'upgrade');
 
 /** Whether the turn is worth the 'beside' search: an agenda in HQ could be installed beside such an upgrade. */
 const besideTurn = (state: GameState): boolean =>
   state.corp.hq.some(c => cardDef(c).type_code === 'agenda') && Object.values(state.corp.servers).some(helpsRoot);
+
+/** A card that places counters by an ability that takes no click. */
+const freeCounters = (card: CardInstance): boolean =>
+  !!placesCountersOf(card.cardCode) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
 
 /** A card whose use trades agendas for advancement counters (CardAI agendaCounters: Moon Pool). */
 const isTrade = (card: CardInstance): boolean => !!agendaCountersOf(card.cardCode);
@@ -387,7 +398,7 @@ export function steps(state: GameState, reach: Reach = 'base', first = false): G
       // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
       case 'REZ_CARD': {
         const card = id ? findCardAnywhere(state, id) : undefined;
-        return !!card && upgradeClickUse(card);
+        return !!card && (upgradeClickUse(card) || (reach === 'beside' && placesBeside(card)));
       }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
@@ -464,7 +475,7 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
-    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'beside' && s.root.some(upgradeClickUse) ? `:${s.id}` : ''}${reach === 'rd' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
+    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'beside' && s.root.some(placesBeside) ? `:${s.id}` : ''}${reach === 'rd' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
     .sort()
     .join(',');
   // With the card an open install question places: the same question about another card is another position
@@ -581,9 +592,9 @@ export function scoreNowLine(state: GameState): GameAction | null {
 }
 
 /**
- * A score this turn by an agenda installed beside an upgrade with a click ability (The Holo Man's counters), where no other line
- * scores: a candidate for the look-ahead, not a reflex, since its price (a click and 4 credits a use) can be more than
- * a small agenda is worth. winNowAction takes such a line when it wins.
+ * A score this turn by an agenda installed beside an upgrade that places counters there (placesBeside), where no other line scores: a
+ * candidate for the look-ahead, not a reflex, since its price (The Holo Man: a click and 4 credits a use) can be more than a
+ * small agenda is worth. winNowAction takes such a line when it wins.
  */
 export function scoreBesidePlan(state: GameState): ScoreLine | null {
   if (!plan().scoreNow || state.winner || state.activePlayer !== 'corp' || state.activeRun || activePrompt(state) || !besideTurn(state)) return null;
