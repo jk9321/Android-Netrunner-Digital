@@ -15,7 +15,7 @@
  * Nothing here reads a card the Runner cannot see: the encountered ice is rezzed (and an ice it resolves a subroutine on,
  * the open prompt's card), the rest are the Runner's own cards.
  */
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, paymentQuote } from '../../core';
+import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, paymentQuote } from '../../core';
 import { availableCredits, counters, EncounterFlag, encounterFlag, installedIce } from '../../core/engine/cardEffects';
 import { breakUseCost, encounteredIce, iceSubroutines } from '../../core/engine/ice';
 import { activeIceScript } from '../../core/engine/lostAbilities';
@@ -262,6 +262,8 @@ function fits(state: GameState, s: LineStep, d: Did, rig: string[], a: GameActio
       return bypassFits(state, s, d, rig);
     case 'break':
       return d.broke.length > 0 && d.broke.every(i => s.broken.includes(i));
+    case 'charm':
+      return d.gone.includes(rig[s.card]);
     case 'trashForCost':
       return s.card === null ? !d.gone.length : d.gone.includes(rig[s.card]);
     default:
@@ -285,6 +287,7 @@ function promptStep(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
         return !!r && (r.sub === null ? s.after.startsWith(`${r.ice.instanceId}#`) : s.after === `${r.ice.instanceId}#${r.sub}`);
       case 'toll':
         return s.ice === ice || s.ice === source || (!!run && s.ice.startsWith(`${run.server}^`) && !ice);
+      case 'charm':
       case 'bypass':
       case 'break':
         return s.ice === ice;
@@ -344,6 +347,25 @@ function planOf(state: GameState, at: LineAt, s: Extract<LineStep, { kind: 'brea
   // is the plan at the ice as now lowered; the encounter's -1s are in iceStrength, 3.9.5b's duration)
   const view = { gripCards: state.runner.grip.length + state.runner.stack.length, lowers: lowerView(rigOf(state), c => counters(c, 'virus')) };
   return breakPlans(state, ice, z, view).find(p => p.plan.breaker.instanceId === breaker && !!p.spends.oncePerRun === wp.spike && (p.spends.lowers?.n ?? 0) === (s.lowers ?? 0))?.plan;
+}
+
+/** The line's ways past an encountered ice: a bypass, a break, the ice trashed. */
+const passesIce = (s: LineStep): s is Extract<LineStep, { kind: 'bypass' | 'break' | 'trashIce' }> => s.kind === 'bypass' || s.kind === 'break' || s.kind === 'trashIce';
+
+/**
+ * A trash step's next action: the tags its `lowers` cards take, then the lowering counters, then the trash. The line is
+ * asked again after each, from the ice as it then stands, so the first of them is always the one to play.
+ */
+function trashAction(state: GameState, legal: GameAction[], at: LineAt, s: Extract<LineStep, { kind: 'trashIce' }>): GameAction | undefined {
+  const rig = rigOf(state);
+  // The card's abilities in printed order: its once-a-turn lowering, then the trash
+  const uses = (id: string, once: boolean) => legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id && !!getCardScript(rig.find(c => c.instanceId === id)!.cardCode)?.abilities?.[a.abilityIndex]?.oncePerTurn === once);
+  if (s.lowers.length) return uses(at.rig[s.lowers[0]], true);
+  if (s.counters > 0) {
+    const lower = lowerView(rig, c => counters(c, 'virus'))?.cards.find(id => counters(rig.find(c => c.instanceId === id)!, 'virus') > 0);
+    return lower === undefined ? undefined : uses(lower, false);
+  }
+  return uses(at.rig[s.card], false);
 }
 
 /** A break step's next action: Botulus's counters, the ice's own clicks or credits, then the plan (tryBreaking). */
@@ -435,10 +457,10 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
     if (list.length === 1) return { action: list[0].a, step: null };
     const hit = promptStep(state, at, list);
     if (hit) return hit;
-    // A bypass offer the line does not take (6.5.8a): where the line passes this ice another way (another
-    // card's bypass, a break) the line's answer is no; its step stays for the way it names
+    // A bypass or Devil Charm offer the line does not take (6.5.8a): where the line passes this ice another way (another
+    // card's bypass, a break, the ice trashed) the line's answer is no; its step stays for the way it names
     const ice = encounteredIce(state)?.instanceId;
-    const way = ice && isOffer(state, list) ? at.line.find(x => (x.kind === 'bypass' || x.kind === 'break') && x.ice === ice) : undefined;
+    const way = ice && isOffer(state, list) ? at.line.find(x => passesIce(x) && x.ice === ice) : undefined;
     const no = way && list.find(x => !x.d.flatline && lets(state, x.d, at.line));
     if (way && no) return { action: no.a, step: way, keep: true };
     // No step for it: the walk let the effect happen
@@ -450,12 +472,16 @@ export function translate(state: GameState, legal: GameAction[], at: LineAt): Tr
   }
   const ice = encounteredIce(state);
   if (run.phase === 'encounter_ice' && ice && run.encounter && run.encounter.resolvingIndex === null) {
-    const s = at.line.find(x => (x.kind === 'break' || x.kind === 'bypass') && x.ice === ice.instanceId);
+    const s = at.line.find(x => passesIce(x) && x.ice === ice.instanceId);
     if (!s) return cont && { action: cont, step: null };
     if (s.kind === 'bypass') {
       const card = s.card === 'run' ? undefined : at.rig[s.card];
       const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card);
       return use ? { action: use, step: s } : undefined;
+    }
+    if (s.kind === 'trashIce') {
+      const action = trashAction(state, legal, at, s);
+      return action && { action, step: s };
     }
     if (s.kind !== 'break') return undefined;
     const b = breakAction(state, legal, at, s);

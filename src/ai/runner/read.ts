@@ -1,10 +1,12 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
+import { installedRunnerCards } from '../../core/engine/damage';
 import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, type RunOptions } from '../runs';
 import { runClick } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
+import { loweringFlag } from '../iceTrash';
 import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
@@ -196,9 +198,12 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // used (stopsOn)
   const corp0 = trashedOn({ ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) }, a.lostCards ?? []);
   const stopped = e.stop?.length ? stopsOn(corp0, onto.turnFlags, a.stoppers!, e.stop) : null;
+  // The once-a-turn lowerings the line's ice trashes used, spent for a later run this turn
+  const lowered = a.line.flatMap(x => (x.kind === 'trashIce' ? x.lowers : [])).map(i => loweringFlag(installedRunnerCards(onto).find(c => c.instanceId === a.rig[i])!));
+  const flags = stopped ? stopped.turnFlags : onto.turnFlags;
   const after: GameState = {
     ...onto,
-    ...(stopped ? { turnFlags: stopped.turnFlags } : {}),
+    turnFlags: lowered.length ? { ...flags, ...Object.fromEntries(lowered.map(k => [k, 1])) } : flags,
     // A line whose winning steal is certain once it gets in ends the game (10.3.1c): the board
     // is terminal, so the playout's leaf reads evaluate's win and the rest of the turn is not planned on it
     ...(p.sure ? { winner: 'runner' as const, winReason: `Runner scored ${WINNING_SCORE} agenda points!` } : {}),

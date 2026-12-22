@@ -2,9 +2,9 @@ import { CardInstance, GameState } from '../core';
 import { runDestination } from '../core/engine/priority';
 import { RunFlag, runFlagOf } from '../core/engine/flags';
 import type { RedirectFacts } from './cards/types';
-import { BLOCK, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
+import { BLOCK, BLOCKED, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
 import { runBudget } from './breakPlans';
-import { approachCost, bioroidClicks, bypassesAhead, icePrice, unrezzedRouteRisk } from './iceCosts';
+import { approachCost, bioroidClicks, bypassesAhead, icePrice, iceTrashOn, unrezzedRouteRisk } from './iceCosts';
 import { breachAccesses, breachedServer } from './accessPrices';
 import { breachRest, offeredValueWin } from './breachWorth';
 
@@ -73,10 +73,17 @@ export interface RunOptions {
 /**
  * Each ice's way past on one run, with the tanks together survived (rules 9.8.7b, 10.4.4): icePrice, and while the
  * rezzed ice's tank damage adds up to more than the grip, the tank whose break costs least more per card saved is
- * broken instead (its `noDamage` price). Null when no choice leaves the damage within the grip.
+ * broken instead (its `noDamage` price). Null when no choice leaves the damage within the grip. First, the ice the
+ * Runner's trashers take at the largest saving in price (iceTrashOn), an ice whose own tank is a flatline counted as no
+ * way past; not one of `bypassed`, which the run skips.
  */
-export function runPrices(state: GameState, ices: CardInstance[]): Map<string, IcePrice> | null {
+export function runPrices(state: GameState, ices: CardInstance[], bypassed?: Set<string>): Map<string, IcePrice> | null {
   const prices = new Map(ices.map(ice => [ice.instanceId, icePrice(state, ice)] as const));
+  const trashed = iceTrashOn(state, bypassed?.size ? ices.filter(i => !bypassed.has(i.instanceId)) : ices, (ice, trash) => {
+    const price = prices.get(ice.instanceId)!;
+    return ((price.damage ?? 0) > state.runner.grip.length ? total(price.noDamage ?? BLOCKED) : total(price)) - total(trash);
+  });
+  for (const [id, trash] of trashed) prices.set(id, { ...trash, trash: true });
   const damageOf = () => ices.reduce((n, ice) => n + (ice.isRezzed ? prices.get(ice.instanceId)!.damage ?? 0 : 0), 0);
   for (let damage = damageOf(); damage > state.runner.grip.length; damage = damageOf()) {
     const options = ices
@@ -110,10 +117,11 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // Ice not yet passed: further in, and the one being approached (an encounter in progress is priced by its own answer).
   // With the Runner's position empty, server.ice[pos] is the ice just outward of it, already passed (rules 6.2.4, 6.2.6b)
   const ahead = server.ice.filter((_, i) => pos === null || i < pos || (i === pos && run.phase === 'approach_ice' && !run.positionEmpty));
+  const skip = ahead.some(ice => ice.isRezzed) ? bypassesAhead({ ...state, activeRun: { ...run, encounter: null } }, ahead, !!run.encounter) : new Set<string>();
   let credits = 0;
   let lost = 0;
   let damage = 0;
-  const prices = runPrices(state, ahead);
+  const prices = runPrices(state, ahead, skip);
   if (!prices) return 0; // a flatline on the way in whatever is broken (10.4.4)
   for (const ice of ahead) {
     const price = prices.get(ice.instanceId)!;
@@ -131,7 +139,6 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // approach toll from what is left (approachCost, the clicks after the bioroids' click breaks). The ice the run bypasses
   // (bypassesAhead, as iceCreditsAhead reads it) takes nothing. So the rest of a run is priced on money the Runner has, and
   // never falls as the bank grows
-  const skip = ahead.some(ice => ice.isRezzed) ? bypassesAhead({ ...state, activeRun: { ...run, encounter: null } }, ahead, !!run.encounter) : new Set<string>();
   const rezzed = ahead.filter(ice => ice.isRezzed && !skip.has(ice.instanceId));
   let left = runBudget(state);
   for (const ice of [...rezzed].reverse()) {
@@ -143,7 +150,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
     lost += way.value - price.value;
     damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
-  if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
+  if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed.filter(ice => !prices.get(ice.instanceId)!.trash)), left, true)) return 0;
   // The unrezzed ice ahead together, on the grip the rezzed ice's tanks leave (unrezzedRouteRisk)
   lost += unrezzedRouteRisk(state, ahead.filter(ice => !ice.isRezzed), damage);
   // The server the run breaches (breachedServer), not the attacked one; before the breach, with the rig's and cards' extra

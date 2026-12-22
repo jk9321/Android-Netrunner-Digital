@@ -1,6 +1,8 @@
 import { CardInstance, GameState, getCardDefinition, getCardScript } from '../core';
 import { runDestination } from '../core/engine/priority';
-import { iceScript, iceSubtypes, installedIcebreakers } from '../core/engine/ice';
+import { runnerCannotTrash } from '../core/engine/actions/run';
+import { installedRunnerCards } from '../core/engine/damage';
+import { iceScript, iceStrength, iceSubtypes, installedIcebreakers } from '../core/engine/ice';
 import { counters, threatLevel } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
 import { onePool, poolIce } from './hiddenPool';
@@ -11,9 +13,11 @@ import { modelling, P } from './pricing';
 import { CARDS } from './cards';
 import { countersWorth } from './counterValues';
 import type { BoardWhen, FirstIceBypass, UseCost } from './cards/types';
+import { loweringSpent } from './iceTrash';
 import { serverApproachTolls } from './walk/tolls';
+import { smallestMixes } from './walk/trashMix';
 import { K } from './params';
-import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tankDamage, tankOf, total } from './subroutineCosts';
+import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
 import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
 import type { RunOptions } from './runs';
 
@@ -230,33 +234,114 @@ export function counterBreaks(state: GameState, ice: CardInstance): boolean {
   const creditless = breakPlans(state, ice, blocking).filter(({ plan }) => plan.credits === 0);
   return creditless.length > 0 && creditless.every(({ spends }) => (spends.counters?.n ?? 0) > 0);
 }
+/** An installed Runner card used up as a cost (trashed or removed): its rig worth (runnerEffect) with the counters it holds (countersWorth, as addRigCard sums); BLOCK without a runner formula. */
+function usedUpPrice(state: GameState, card: CardInstance): number {
+  const fx = runnerEffect(state, card.cardCode, card);
+  return fx === undefined ? BLOCK : fx + countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
+}
+/**
+ * The ice of `ices` the Runner's trashers take, each with its price (RunFacts.trashIce: Arruaceiras Crew, helped by
+ * lowerForTrash, its own -2 for a tag and Devil Charm's -6, and by Leech): the credits, and as `value` the tags, the
+ * counters and the cards used up at their owners' prices. A trasher takes one ice, so a reader that adds up ice asks once
+ * with all of it: the ice with the largest `saving` first (what the reader's own sum loses by this trash, in its unit; 0 or
+ * less: not taken), so an ice with no other way past before any other. An ice the reader leaves out (bypassed) is not
+ * to be in the list, which runs inward first as a server's does. `met`: the ice being encountered, past Devil Charm's moment. The walk has the same option on its own
+ * state (walk/traversal.ts trashMixes); both read walk/trashMix.ts. Empty without a trasher, before any price is asked.
+ */
+export function iceTrashOn(state: GameState, ices: CardInstance[], saving: (ice: CardInstance, trash: IcePrice) => number, met?: CardInstance | null): Map<string, IcePrice> {
+  const out = new Map<string, IcePrice>();
+  const rig = installedRunnerCards(state);
+  const crews = rig.filter(c => runFactsOf(c.cardCode)?.trashIce);
+  if (!crews.length) return out;
+  const { credits, atStrength } = runFactsOf(crews[0].cardCode)!.trashIce!;
+  const own = runFactsOf(crews[0].cardCode)?.lowerForTrash?.strength ?? 0;
+  const charms = rig.filter(c => runFactsOf(c.cardCode)?.lowerForTrash?.pay === 'removed');
+  const lowering = rig.find(c => runFactsOf(c.cardCode)?.lowerPerCounter);
+  let fresh = crews.filter(c => !loweringSpent(state, c)).length;
+  let left = lowering ? counters(lowering, 'virus') : 0;
+  type Way = IcePrice & { lowers: number; counters: number; charm: boolean };
+  // An ice is met with the ice trashed outward of it gone (Scatter Field left alone gets its +4); `ices` run inward first
+  const strengthMet = (ice: CardInstance, trashed: (id: string) => boolean): number => {
+    const outer = new Set(ices.slice(ices.indexOf(ice) + 1).flatMap(i => (trashed(i.instanceId) ? [i.instanceId] : [])));
+    if (!outer.size) return iceStrength(state, ice);
+    const servers = Object.fromEntries(Object.entries(state.corp.servers).map(([id, sv]) => [id, { ...sv, ice: sv.ice.filter(i => !outer.has(i.instanceId)) }]));
+    return iceStrength({ ...state, corp: { ...state.corp, servers } }, ice);
+  };
+  const cheapest = (ice: CardInstance): Way | undefined => {
+    if (ices.some(i => out.has(i.instanceId) && strengthMet(i, id => out.has(id) || id === ice.instanceId) > strengthMet(i, id => out.has(id)))) return undefined;
+    const over = strengthMet(ice, id => out.has(id)) - atStrength;
+    const ways = [undefined, ice === met ? undefined : charms[0]].flatMap((charm, i): Way[] => {
+      if (i && !charm) return [];
+      return smallestMixes(over, own, fresh, left, charm ? runFactsOf(charm.cardCode)!.lowerForTrash!.strength : 0).map(m => ({
+        ...m,
+        charm: !!charm,
+        credits,
+        value: spendCost(state, credits) - credits + usedUpPrice(state, crews[0]) + (m.lowers ? tagCost(state, m.lowers) : 0) + (m.counters ? m.counters * counterWorthOf(state, lowering!.cardCode, 'virus') : 0) + (charm ? usedUpPrice(state, charm) : 0),
+      }));
+    });
+    return ways.reduce<Way | undefined>((best, w) => (!best || w.value < best.value ? w : best), undefined);
+  };
+  // No trash once the encountered ice's subroutines resolve (6.9.3c)
+  const resolving = state.activeRun?.encounter?.resolvingIndex != null;
+  const open = ices.filter(i => i.isRezzed && !runnerCannotTrash(i) && !(resolving && i === met));
+  while (crews.length && open.length) {
+    let pick: { ice: CardInstance; way: Way; saves: number } | undefined;
+    for (const ice of open) {
+      const way = cheapest(ice);
+      const saves = way ? saving(ice, way) : 0;
+      if (way && saves > 0 && (!pick || saves > pick.saves)) pick = { ice, way, saves };
+    }
+    if (!pick) break;
+    const { ice, way } = pick;
+    out.set(ice.instanceId, { credits: way.credits, value: way.value });
+    open.splice(open.indexOf(ice), 1);
+    // The trasher that lowered is the one trashed, or one whose own lowering is used; a fresh one goes only when all are
+    fresh -= way.lowers || (fresh === crews.length ? 1 : 0);
+    crews.shift();
+    left -= way.counters;
+    if (way.charm) charms.shift();
+  }
+  return out;
+}
+/** What `ices` still ask of the Runner's credits, each ice's need by id (iceCreditNeed, `need`), an ice its trashers take at the trash's credits (`trashed`). */
+export function creditNeeds(state: GameState, ices: CardInstance[], need = (ice: CardInstance) => iceCreditNeed(state, ice), met?: CardInstance | null): { needs: Map<string, number>; trashed: Map<string, IcePrice> } {
+  const needs = new Map(ices.map(ice => [ice.instanceId, need(ice)] as const));
+  const trashed = iceTrashOn(state, ices, (ice, t) => needs.get(ice.instanceId)! - t.credits, met);
+  for (const [id, t] of trashed) needs.set(id, t.credits);
+  return { needs, trashed };
+}
 /**
  * Credits to keep for the rezzed ice the Runner still has to pass further
  * in on this run, from the position it is at now (BLOCK: some of it can't
  * be got past). Breaker boosts bought for the current encounter don't
- * carry over, so the ice ahead is costed without them.
+ * carry over, so the ice ahead is costed without them. `now`: the ice being
+ * approached or encountered and the credits it still needs, added to the sum
+ * (the Runner's trashers take one ice each, of all of these).
  */
-export function creditsAhead(state: GameState): number {
+export function creditsAhead(state: GameState, now?: { ice: CardInstance; need: number }): number {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
   if (!run || !server || run.icePosition === null) return 0;
-  const ice = iceCreditsAhead(state);
+  const { ahead: ice, current, trashed } = iceCreditsAhead(state, now);
   // Manegarm Skunkworks: 5 credits on approach unless the clicks cover it. The server the run will
   // approach (runDestination: HQ's tolls on a Maintenance Access run, not Archives', 6.9.4g)
   // A toll is paid from what is left once the ice is paid for (runBudget, 1.16.1: a cost that can't be paid in full is not
   // paid); one the Runner can pay neither way ends the run there, so the ice ahead can't be got past
-  const approach = approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, server.ice.slice(0, run.icePosition)), runBudget(state) - ice, true);
-  return approach ? ice + approach.credits : BLOCK;
+  const inner = server.ice.slice(0, run.icePosition).filter(c => !trashed?.has(c.instanceId));
+  const approach = approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, inner), runBudget(state) - ice, true);
+  return approach ? ice + approach.credits + current : BLOCK + current;
 }
-/** creditsAhead without the server's approach costs: just the rezzed ice further in. */
-export function iceCreditsAhead(state: GameState): number {
+/** creditsAhead without the server's approach costs: just the rezzed ice further in (`ahead`; `current`: `now`'s need; `trashed`: the ice the Runner's trashers take, creditNeeds). */
+export function iceCreditsAhead(state: GameState, now?: { ice: CardInstance; need: number }): { ahead: number; current: number; trashed?: Map<string, IcePrice> } {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
-  if (!run || !server || run.icePosition === null) return 0;
+  if (!run || !server || run.icePosition === null) return { ahead: 0, current: now?.need ?? 0 };
   const outside: GameState = { ...state, activeRun: { ...run, encounter: null } };
   const inner = server.ice.slice(0, run.icePosition);
   const skip = bypassesAhead(outside, inner, !!run.encounter);
-  return inner.reduce((sum, ice) => sum + (ice.isRezzed && !skip.has(ice.instanceId) ? iceCreditNeed(outside, ice) : 0), 0);
+  const ices = inner.filter(ice => ice.isRezzed && !skip.has(ice.instanceId));
+  const { needs, trashed } = creditNeeds(state, now ? [...ices, now.ice] : ices, ice => (ice === now?.ice ? now.need : iceCreditNeed(outside, ice)), run.encounter ? now?.ice : null);
+  return { ahead: ices.reduce((sum, ice) => sum + needs.get(ice.instanceId)!, 0), current: now ? needs.get(now.ice.instanceId)! : 0, trashed };
 }
 /** The entry that declares a first-ice option (exactly one each; tests/runnerFacts.test.ts), read when first asked (load order). */
 const firstIceByOption = new Map<FirstIceBypass['option'], FirstIceBypass>();
@@ -490,11 +575,9 @@ export function runBypasses(state: GameState, serverId: string, options: RunOpti
     const mode = modes.find(m => m.id === card.instanceId && m.met && (!m.cost.counter || m.held >= m.cost.counter.n) && m.free && m.fits.length > 0);
     if (!mode) continue;
     const counter = mode.cost.counter;
-    // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card at its rig worth (runnerEffect:
-    // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken), with the counters it
-    // holds (countersWorth, as addRigCard sums)
-    const fx = counter ? undefined : runnerEffect(state, card.cardCode, card);
-    const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : fx === undefined ? BLOCK : fx + countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
+    // A counter use is priced at its counters' worth (counterWorthOf); a trashed or removed card used up (usedUpPrice:
+    // every such entry has a runner formula, tests/runnerFacts.test.ts; without one the use is not taken)
+    const price = counter ? counter.n * counterWorthOf(state, card.cardCode, counter.kind) : usedUpPrice(state, card);
     // Once a run or turn, or used up on use: one use; else as many as the counters pay for (Curupira: 3 a use)
     const n = counter && !mode.cost.once ? Math.floor(mode.held / counter.n) : 1;
     const fit = new Set(mode.fits);

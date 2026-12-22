@@ -299,6 +299,11 @@ export interface CardBreaks {
   afterFirst?: true;
   chosenIce?: true;
 }
+/** RunFacts.trashIce: a card trashed to trash the encountered ice, for `credits`, while its strength is `atStrength` or less. */
+export interface TrashIce {
+  credits: number;
+  atStrength: number;
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -324,6 +329,17 @@ export interface RunFacts {
    * (hold.ts breakCardsOf, WalkBoard.breakCards) and by the ice's credit need (iceCosts.ts cardBreaksOn).
    */
   cardBreaks?: CardBreaks;
+  /**
+   * "[trash]: Trash the ice you are encountering if its strength is 0 or less" (Arruaceiras Crew). Read by the walk as a
+   * way past the ice (hold.ts iceTrashersOf, WalkBoard.iceTrashers) and by the credit readers (iceCosts.ts iceTrashOn).
+   */
+  trashIce?: TrashIce;
+  /**
+   * What lowers the encountered ice toward `trashIce`: `strength`, for a tag once a turn (Arruaceiras Crew's own) or for the
+   * card itself removed from the game as the encounter begins (Devil Charm). Read with `trashIce` only: no break plan is
+   * offered the lowered ice (it opens almost nothing the trash doesn't).
+   */
+  lowerForTrash?: { strength: number; pay: 'tag' | 'removed' };
   /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
    * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
    * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */

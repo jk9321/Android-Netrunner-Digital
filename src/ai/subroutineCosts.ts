@@ -765,6 +765,8 @@ export interface IcePrice {
   damage?: number;
   /** When the tank is the cheaper way past: the cheapest way that lets no damage through (break it), for a run whose tanks together are more damage than the grip. */
   noDamage?: IcePrice;
+  /** The way past is a trasher's (iceCosts.ts iceTrashOn): no subroutine resolves, and a bioroid takes no clicks. */
+  trash?: true;
 }
 export const BLOCKED: IcePrice = { credits: BLOCK, value: BLOCK };
 export const total = (p: IcePrice): number => p.credits + p.value;

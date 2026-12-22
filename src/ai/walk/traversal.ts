@@ -13,6 +13,7 @@
 import type { CardInstance } from '../../core';
 import type { SubEffect, SubFacts } from '../subroutineCosts';
 import { corpDraws, corpInstalls, hqEndsRun } from './hq';
+import { smallestMixes } from './trashMix';
 import type { HoldFacts, TollFacts } from '../cards/types';
 
 /**
@@ -60,6 +61,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
   }
   for (const c of board.bypasses) out.add(c.idx);
   for (const c of board.breakCards ?? []) out.add(c.idx);
+  for (const c of [...(board.iceTrashers?.crews ?? []), ...(board.iceTrashers?.charms ?? [])]) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
     if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
@@ -182,8 +184,14 @@ export interface WalkIce {
    * (SearchIce.trashLoss, anvilLoss; WalkState.lost). Absent: none.
    */
   encounterChoice?: { resolve?: true; unbreakable?: true };
-  /** With `resolve`: the rig indexes of the programs it hosts, trashed with it (rules 1.13.13). */
+  /** The rig indexes of the programs it hosts, trashed with it (rules 1.13.13); where the walk can trash it (`resolve`, `trash`). */
   hosts?: number[];
+  /**
+   * Its strength as an ice trasher meets it (WalkBoard.iceTrashers), and `alone` where that differs with every other ice of
+   * the server gone (Scatter Field; the break plans keep the first strength). Absent: no trasher, or an ice the Runner
+   * cannot trash (rules 1.2.2).
+   */
+  trash?: { strength: number; alone?: number };
   /** The reader's price of the Corp's cards lost to encounterChoice: this ice (`resolve`), its cheapest other card (`unbreakable`). */
   trashLoss?: number;
   anvilLoss?: number;
@@ -333,6 +341,15 @@ export interface WalkBoard {
    * that card's plan alone (the engine's brokeAllWith). Absent: none.
    */
   fullBreakGains?: { idx: number; subtype?: string }[];
+  /**
+   * The rig's cards that trash an encountered ice (RunFacts.trashIce) and what lowers it for them (lowerForTrash, the
+   * lowerPerCounter cards), by rig index. `spent`: the card's own lowering was used this turn. Absent: no such card.
+   */
+  iceTrashers?: {
+    crews: { idx: number; credits: number; atStrength: number; lower: number; spent: boolean }[];
+    charms: { idx: number; lower: number }[];
+    counters: number[];
+  };
   badPublicity: number;
   threat: number;
   hq: number;
@@ -501,6 +518,8 @@ export interface WalkState {
 /** A break plan as the walk spends it: breakPlans' credits and its spends, by rig index. */
 /** The virus counters the lowering cards `lower.idxs` hold on the carried state (a card gone holds none). */
 export const lowerable = (ws: WalkState, lower: { idxs: number[] }): number => lower.idxs.reduce((n, i) => n + (ws.gone.includes(i) ? 0 : ws.virus[i]), 0);
+/** A trasher's own lowering as a spent once-a-turn use (WalkState.used): below 0, apart from the bypass modes' places. */
+const trasherUse = (idx: number): number => -1 - idx;
 /** The virus counts after `lower.n` counters are spent from the lowering cards in their order (the executor's order). */
 export function spendLower(ws: WalkState, lower: { idxs: number[]; n: number }): number[] {
   const virus = [...ws.virus];
@@ -833,6 +852,10 @@ export type LineStep =
   /** A trace subroutine's answer (10.8.6d): `pay`, the least that beats the trace; else nothing spent. */
   | { kind: 'trace'; ice: string; sub: number; pay: boolean }
   | { kind: 'jack'; after: string }
+  /** A card removed as the encounter begins to lower the ice for the trash (Devil Charm). */
+  | { kind: 'charm'; ice: string; card: number }
+  /** The ice trashed by `card` (WalkBoard.iceTrashers) after the `lowers` cards' tags and `counters` lowering counters. */
+  | { kind: 'trashIce'; ice: string; card: number; lowers: number[]; counters: number }
   | { kind: 'trashForCost'; card: number | null }
   /** The run is made again after a stopper's end; the steps after it are the new run's (the readers cut the line here). */
   | { kind: 'rerun'; server: string }
@@ -951,9 +974,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
         k++;
       }
     }
-    this.keyUse = once;
+    // The trashers' own lowerings used on the way are kept with the once uses (trasherUse): read where one may be left after a use
+    this.keyUse = once || (board.iceTrashers?.crews.length ?? 0) > 1;
     // A lowering card's counters are keyed only where some plan of this walk can spend them
     for (const list of Object.values(board.plans)) for (const p of list) for (const i of p.lower?.idxs ?? []) counterUse.add(i);
+    for (const i of board.iceTrashers?.counters ?? []) counterUse.add(i);
     this.counted = board.rig.flatMap((r, i) => (r.counted || counterUse.has(i) ? [i] : []));
     const facts = targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)));
     const effects = facts.flatMap(f => f.does);
@@ -979,7 +1004,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), 0);
     const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
     const tagsOf = (f: SubFacts) => sum(f.does.map(e => (e.kind === 'tags' && typeof e.n === 'number' ? e.n : 0)));
-    const tagGains = [...targets.flatMap(t => t.ice.map(i => (i.rezFacts?.tags ?? 0))), ...encounters.map(e => (e.toll?.tags ?? 0) + (e.unless?.tags ?? 0))];
+    const tagGains = [...targets.flatMap(t => t.ice.map(i => (i.rezFacts?.tags ?? 0))), ...encounters.map(e => (e.toll?.tags ?? 0) + (e.unless?.tags ?? 0)), board.iceTrashers?.crews.length ?? 0];
     const tagsMost = board.tags + sum(tagGains) + sum(facts.map(tagsOf)) + borrows * most(lent.map(tagsOf));
     const gripOf = (f: SubFacts) => sum(f.does.map(e => (e.kind === 'damage' ? (e.n === 'runnerTags' ? tagsMost : e.n) : 0))) + (f.unless?.netDamage ?? 0);
     const gripMost = sum(facts.map(gripOf)) + sum(encounters.map(e => e.unless?.netDamage ?? 0)) + borrows * most(lent.map(gripOf));
@@ -1570,7 +1595,69 @@ export class Traversal<V, S extends WalkState = WalkState> {
         }
       }
     }
-    return this.atFloor(best) ? best : this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
+    best = this.atFloor(best) ? best : this.r.runner(best, this.corpEncounter(ws, ice, types, w => this.tolls(w, ice, x => this.breaks(x, ice, types, next, at), at), next, at));
+    // Devil Charm is removed as the encounter begins (6.9.3a), before the ice's tolls and the Corp's choice, and only where
+    // the trash that follows needs it
+    const charm = ice.begun ? undefined : this.board.iceTrashers?.charms.find(c => !ws.gone.includes(c.idx));
+    if (charm && !this.atFloor(best) && this.trashMixes(ws, ice, charm.lower).length) {
+      const w0: S = { ...ws, gone: this.taken(ws.gone, [charm.idx]) };
+      const v = this.corpEncounter(w0, ice, types, w => this.tolls(w, ice, x => this.trashIce(x, ice, next, charm.lower), at), next, at);
+      best = this.r.runner(best, this.st ? this.r.step!({ kind: 'charm', ice: ice.id, card: charm.idx }, v) : v);
+    }
+    return best;
+  }
+
+  /**
+   * The mixes (trashMix.ts smallestMixes) that let a trasher trash the ice on this state, `off` lowered by Devil Charm
+   * (0: not used). The trash is paid by a card whose own lowering is used, when there is one, so the others keep theirs.
+   */
+  private trashMixes(ws: S, ice: SearchIce, off: number): { card: number; credits: number; lowers: number[]; counters: number }[] {
+    const t = this.board.iceTrashers;
+    if (!t || !ice.trash) return [];
+    const live = t.crews.filter(c => !ws.gone.includes(c.idx));
+    if (!live.length) return [];
+    // One printed ability on every trasher (tests/iceTrash.test.ts): the first card's numbers are all of theirs
+    const { atStrength, lower, credits } = live[0];
+    const strength = ice.trash.alone !== undefined && this.lastIce(ws, ice) ? ice.trash.alone : ice.trash.strength;
+    const fresh = live.filter(c => !this.lowered(ws, c));
+    const used = live.find(c => this.lowered(ws, c)) ?? live[0];
+    return smallestMixes(strength - atStrength, lower, fresh.length, lowerable(ws, { idxs: t.counters }), off).map(m => {
+      const lowers = fresh.slice(0, m.lowers).map(c => c.idx);
+      return { card: lowers[0] ?? used.idx, credits, lowers, counters: m.counters };
+    });
+  }
+
+  /** The encountered ice trashed by each mix (trashMixes): passed with no subroutine resolved (6.2.7c, 8.5.10), gone for the turn. */
+  private trashIce(ws: S, ice: SearchIce, next: (w: S) => V, off: number): V {
+    let best = this.r.fail;
+    for (const m of this.trashMixes(ws, ice, off)) {
+      if (this.atFloor(best)) break;
+      const left = m.lowers.filter(i => i !== m.card);
+      const w: S = {
+        ...ws,
+        ...(m.counters ? { virus: spendLower(ws, { idxs: this.board.iceTrashers!.counters, n: m.counters }) } : {}),
+        tags: ws.tags + m.lowers.length,
+        gone: this.taken(ws.gone, [m.card, ...(ice.hosts ?? []).filter(i => !ws.gone.includes(i))]),
+        ...(left.length ? { used: ascending([...ws.used, ...left.map(trasherUse)]) } : {}),
+        trashed: [...ws.trashed, ice.id].sort(),
+        lost: [...(ws.lost ?? []), `${ice.id}:z`].sort(),
+        moved: true,
+      };
+      const v = this.pay(w, m.credits, next);
+      best = this.r.runner(best, this.st ? this.r.step!({ kind: 'trashIce', ice: ice.id, card: m.card, lowers: m.lowers, counters: m.counters }, v) : v);
+    }
+    return best;
+  }
+
+  /** Whether a trasher's own lowering is used this turn, before the walk or on it. */
+  private lowered(ws: S, c: { idx: number; spent: boolean }): boolean {
+    return c.spent || ws.used.includes(trasherUse(c.idx));
+  }
+
+  /** Whether every other ice of the server `ice` protects is trashed on this state. */
+  private lastIce(ws: S, ice: SearchIce): boolean {
+    const t = this.targets.find(x => x.ice.some(i => i.id === ice.id));
+    return !!t && t.ice.every(i => i.id === ice.id || ws.trashed.includes(i.id));
   }
 
   /**
@@ -1674,7 +1761,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
   /** The Runner's choice of the subroutines to break and how (a plan, Botulus's counters, the ice's own ability). */
   private breaks(ws: S, ice: SearchIce, types: string[], next: (w: S) => V, at: Step): V {
     const subs = ice.subs;
-    let best = this.r.fail;
+    // Trashing the ice is a way past it while its subroutines are open to break (6.9.3b)
+    let best = ice.resolving || !this.board.iceTrashers ? this.r.fail : this.trashIce(ws, ice, next, 0);
     // An inert subroutine resolves to nothing (breaking it never helps): left out of the choice and of the resolution
     // (row 2, the reading's cut)
     // A Corp draw that moves HQ before a read resolves (it is open), and is the Runner's to break unless the walk
