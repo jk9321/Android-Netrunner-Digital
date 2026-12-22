@@ -29,8 +29,6 @@ export const tuning = {
      * +0.4 +- 0.5 for the Corp.
      */
     tagUseWorth: true,
-    /** Scratch upper-bound arm (never merged; on in this arm, PLAN_OFF=runnerDeals turns it off): the Runner's planner plays every open row on its deal, then a second deal for the rows within 1.0 of the best, and picks on their mean. */
-    runnerDeals: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
     /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). Remove after learned round 1's ablations. */
