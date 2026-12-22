@@ -131,8 +131,8 @@
   "backing": "corp-lessons O1",
   "board": "T1 corp clicks C3/R0 credits C5/R5 score C0/R0 tags 0 | HQ: Charlotte Caçador, Event Horizon, Pharos, Tocsin, Measured Response, The Basalt Spire | grip: Clean Getaway, Clean Getaway, Bravado, Dr. Nuka Vrolyck, Sure Gamble | rig:  | hq:[]{} rd:[]{} archives:[]{}",
   "result": "pass",
-  "rights": 5,
-  "oneLook": "pass"
+  "rights": 4,
+  "oneLook": "known-fail"
  },
  {
   "id": "nd-match-701332-T2",

@@ -234,9 +234,9 @@
   "why": "T4, Svyatogor's trash: Ping is HQ's only ice and four agendas sit behind it. Trash a Nihilo Agent (three on the table) or nothing.",
   "backing": "corp-lessons H2; pilot's notes (Svyatogor is for Nihilo).",
   "board": "T4 corp clicks C3/R0 credits C5/R0 score C0/R2 tags 0 | HQ: Tomorrowʼs Headline, Next Big Thing, Orbital Superiority, Unsmiling Tsarevna, Orbital Superiority, Reaper Function, Federal Fundraising | grip: Urban Art Vernissage, Environmental Testing, DZMZ Optimizer, Self-modifying Code, Coalescence | rig: Muse, Slap Vandal, DZMZ Optimizer | hq:[u:Ping]{} rd:[]{} archives:[]{} remote-1:[]{Nihilo Agent} remote-2:[]{Nihilo Agent} remote-3:[]{Nihilo Agent} remote-4:[]{Svyatogor Excavator}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "reapality-ydl-first-700547",
