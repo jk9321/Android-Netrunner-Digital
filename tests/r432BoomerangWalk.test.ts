@@ -12,6 +12,7 @@ import { createAgent } from '../src/ai';
 import { inDecision } from '../src/ai/handValues';
 import { asSide } from '../src/ai/pricing';
 import { iceCreditNeed, icePrice } from '../src/ai/iceCosts';
+import { iceWorth } from '../src/ai/iceValues';
 import { runnerTurnHold } from '../src/ai/iceFit';
 import { stealOdds } from '../src/ai/effectValues';
 import { walkIce, walkStart } from '../src/ai/corp/hold';
@@ -19,6 +20,7 @@ import { breakCardSplit } from '../src/ai/walk/traversal';
 import { BLOCK } from '../src/ai/subroutineCosts';
 import { CARDS } from '../src/ai/cards';
 import { positionKey } from '../src/ai/turnPlanner';
+import { aimedAtSeen } from '../src/ai/prompts';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
@@ -169,7 +171,7 @@ describe('R-432 guard board (Vic v Still No Targets, seed 700619 #157): Boomeran
   });
 });
 
-describe('R-432 commit 2: the ice Boomerang chooses is read from the walk; a Boomerang with no ice left is worth nothing', () => {
+describe('R-432 commit 2: the board chooses Boomerang\'s ice and the walk breaks its ties; a Boomerang with no ice left is worth nothing', () => {
   /** board()'s Kessleroid remote, Boomerang in the grip with credits to install it; the install's choice prompt open. */
   const installed = (seen = true) => {
     const { s, ice } = board(KESSLEROID, 10);
@@ -180,7 +182,7 @@ describe('R-432 commit 2: the ice Boomerang chooses is read from the walk; a Boo
     return { at, ice, b: b.instanceId };
   };
 
-  it('of the seen ice, the one where its break opens a server: the remote\'s Kessleroid, not a central Capacitor', () => {
+  it('the board holds every ice equal; the walk\'s tie: the remote\'s Kessleroid, where its break opens a server, not a central Capacitor', () => {
     const { at, ice } = installed();
     const p = activePrompt(at)!;
     expect(p.kind === 'effect_cards' && p.source.step).toBe('target');
@@ -189,11 +191,33 @@ describe('R-432 commit 2: the ice Boomerang chooses is read from the walk; a Boo
     expect(a.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [ice] });
   });
 
-  it('no ice seen: the card leaves the choice to the default answer (unseen ice is not aimed at)', () => {
+  it('only seen ice is aimed at (rule 10.2.2a, this version): one rezzed Capacitor among unrezzed ice is the answer; none seen, the first', () => {
     const { at } = installed(false);
     const p = activePrompt(at)!;
-    const own = cardAiOf(BOOMERANG).promptAnswer!({ state: at, side: 'runner', prompt: p, memory: new Map() });
-    expect(own).toBeUndefined();
+    const ids = p.kind === 'effect_cards' ? p.candidateIds : [];
+    const answer = (s: GameState) => (createAgent('runner').chooseAction(structuredClone(s)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice;
+    expect(answer(at)).toEqual({ kind: 'effect_cards', cardInstanceIds: [ids[0]] });
+    const one = structuredClone(at);
+    const last = one.corp.servers.archives.ice.at(-1)!;
+    last.isRezzed = true;
+    expect(ids).toContain(last.instanceId);
+    expect(answer(one)).toEqual({ kind: 'effect_cards', cardInstanceIds: [last.instanceId] });
+    // The generic answer's filter: the rezzed ice and an unrezzed one named in memory pass, the rest don't
+    const pick = (id: string): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: [id] } });
+    const named = ids.find(id => id !== last.instanceId)!;
+    const aimed = aimedAtSeen(one, 'runner', activePrompt(one)!, new Map([[named, { cardCode: CAPACITOR }]]) as never)!;
+    expect(ids.filter(id => aimed(pick(id)))).toEqual(ids.filter(id => id === last.instanceId || id === named));
+    expect(aimedAtSeen(one, 'corp', activePrompt(one)!, undefined)).toBeUndefined();
+  });
+
+  it('the ice\'s standing worth counts Boomerang as spent at its first use; this run\'s price still counts it', () => {
+    const { s, ice } = board(KESSLEROID);
+    const kess = () => s.corp.servers.remote1.ice.find(c => c.instanceId === ice)!;
+    const before = iceWorth(structuredClone(s), kess(), 'runner');
+    const runBefore = icePrice(structuredClone(s), kess());
+    boomerang(s, ice);
+    expect(iceWorth(structuredClone(s), kess(), 'runner')).toBeCloseTo(before, 6);
+    expect(icePrice(structuredClone(s), kess()).credits).toBeLessThan(runBefore.credits);
   });
 
   it('its board worth: 2 with an ice to break at, 0 once the choice is gone (the ice trashed clears it)', () => {
