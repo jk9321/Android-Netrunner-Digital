@@ -352,17 +352,30 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (r1.grip.length < r0.grip.length || r1.tags > r0.tags || r1.credits < r0.credits || rig(r1) < rig(r0)) return true;
   if (after.corp.credits > before.corp.credits) return true;
   if (after.corp.score > before.corp.score) return true;
-  // Counters placed on the Corp's own installed cards
-  const tokens = (s: GameState) =>
-    Object.values(s.corp.servers)
-      .flatMap(v => [...v.ice, ...v.root])
-      .reduce((n, c) => n + c.advancementCounters + Object.values(c.tokens ?? {}).reduce((m, x) => m + (x ?? 0), 0), 0);
-  if (tokens(after) > tokens(before)) return true;
   const installed = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
   if (installed(after) > installed(before)) return true;
   // Cards drawn or fetched into HQ (the played card itself left)
   if (after.corp.hq.length >= before.corp.hq.length) return true;
-  return false;
+  return countersDoSomething(before, after);
+}
+
+/**
+ * Whether the Corp's installed cards hold more counters in all, some of them where they are worth something: advancement
+ * counters by the placed-counter owner (effectValues.ts placedCounterWorth: 0 on ice that does nothing with them), any
+ * other kind wherever a card's own text put it.
+ */
+function countersDoSomething(before: GameState, after: GameState): boolean {
+  const installed = (s: GameState) => Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]);
+  const others = (c: CardInstance) => Object.values(c.tokens ?? {}).reduce((n, x) => n + (x ?? 0), 0);
+  const total = (s: GameState) => installed(s).reduce((n, c) => n + c.advancementCounters + others(c), 0);
+  if (total(after) <= total(before)) return false;
+  const was = new Map(installed(before).map(c => [c.instanceId, c]));
+  return installed(after).some(c => {
+    const old = was.get(c.instanceId);
+    if (!old) return c.advancementCounters + others(c) > 0;
+    const placed = c.advancementCounters - old.advancementCounters;
+    return others(c) > others(old) || (placed > 0 && placedCounterWorth(before, old, placed) > 0);
+  });
 }
 
 /** Whether `ice` fits the rig on `server` (a new remote when none): iceFit.ts iceFitsRig, the one owner. */
