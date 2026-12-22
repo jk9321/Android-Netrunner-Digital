@@ -164,7 +164,10 @@ function tollOf(state: GameState, s: Extract<LineStep, { kind: 'toll' }>): TollF
   if (s.ice.includes('^')) return prompt && 'source' in prompt ? CARDS[prompt.source.cardCode]?.holdFacts?.approach?.toll : undefined;
   const run = state.activeRun;
   const ice = run ? state.corp.servers[run.server]?.ice.find(c => c.instanceId === s.ice) : undefined;
-  return ice ? iceFacts(state, ice)?.encounter?.toll : undefined;
+  const met = ice ? iceFacts(state, ice)?.encounter?.toll : undefined;
+  // A run stopper's end the Runner may pay off (M.I.C., its own prompt: the card trashed to use it)
+  const stop = prompt && 'source' in prompt && prompt.source.instanceId === s.ice ? CARDS[prompt.source.cardCode]?.stopper?.effect : undefined;
+  return met ?? (stop?.kind === 'endRun' && stop.unless ? { endRun: true } : undefined);
 }
 
 /**

@@ -51,7 +51,7 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
     if (once.length && once.every(i => state.turnFlags[abilityUsedKey(card.instanceId, i)])) continue;
     const flag = once.length ? abilityUsedKey(card.instanceId, once[0]) : undefined;
     const use = (c: CardInstance): StopUse => ({ card: c.instanceId, ice: isIce(c), rezzed: c.isRezzed, loss: loss(c) });
-    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}) };
+    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}), ...(f.effect.unless ? { unless: f.effect.unless } : {}) };
     const cost = f.cost;
     switch (cost.kind) {
       case 'trashBioroid': {

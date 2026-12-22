@@ -285,7 +285,10 @@ export const LIBERATION: Record<string, CardAI> = {
     holdFacts: { encounter: { threatAtLeast: 4, toll: { tags: 1 }, unless: { clicks: 1 } } },
   },
   // M.I.C.
-  '34036': { synergy: { gives: { ice: 1, denial: 1 } } },
+  '34036': {
+    stopper: { cost: { kind: 'trashSelf' }, effect: { kind: 'endRun', unless: { clicks: 1 } }, where: 'thisServer' },
+    synergy: { gives: { ice: 1, denial: 1 } },
+  },
   // Greasing the Palm
   '34037': {
     printedGain: 5,

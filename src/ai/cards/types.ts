@@ -621,14 +621,14 @@ export interface CardAI {
 export interface StopperFacts {
   cost: StopperCost;
   effect: StopperEffect;
-  /** Which server the card may be used on, by its text: the attacked server is its own (`thisServer`, Event Horizon,
+  /** Which server the card may be used on, by its text: the attacked server is its own (`thisServer`, Event Horizon, M.I.C.,
    * Anoetic Void), another (`anotherServer`, The Red Room, B-1001), or any. A fact for later readers, not a gate. */
   where: 'thisServer' | 'anotherServer' | 'any';
 }
 /** What one use spends, by the card text. */
 export type StopperCost =
   | { kind: 'counter'; counter: 'power' | 'agenda'; n: number } // a hosted counter (The Red Room, Perfect Recall, Proprionegation)
-  | { kind: 'trashSelf' } // the card itself (Event Horizon)
+  | { kind: 'trashSelf' } // the card itself (Event Horizon, M.I.C.)
   | { kind: 'removeSelf' } // the card itself, removed from the game (Spin Doctor)
   | { kind: 'trashBioroid'; n: number } // rezzed bioroids in the root of or protecting the attacked server (LEO Construction)
   | { kind: 'removeTag'; n: number } // the Runner's tags (B-1001)
@@ -636,7 +636,7 @@ export type StopperCost =
 /** What the use does to the run. `protectedTitles` and the redirect's target keep the words of the run flags they set
  * (RunState.protectedTitles; RunState.redirectToHq for a redirect to HQ), so the run/turn flags change maps one to one. */
 export type StopperEffect =
-  | { kind: 'endRun' }
+  | { kind: 'endRun'; unless?: { clicks: number } } // `unless`: the Runner may spend this instead and the run goes on (M.I.C.)
   | { kind: 'redirect'; to: 'archives' | 'hq' } // the Runner moves to the outermost position of that server (Proprionegation)
   | { kind: 'protectedTitles' } // the Runner cannot steal or trash copies of a revealed card this run (Perfect Recall)
   | { kind: 'shuffleArchives'; n: number }; // up to n Archives cards shuffled into R&D before the breach (Spin Doctor)

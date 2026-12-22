@@ -255,6 +255,8 @@ export interface WalkStopper {
   /** What the playout's after-board also takes (runner/read.ts runOutcome): the once-per-turn flag set, a hosted counter spent. */
   flag?: string;
   counter?: { kind: 'power' | 'agenda'; n: number };
+  /** What the Runner may spend instead of the end, the run then going on (M.I.C.: "unless the Runner spends [click]"). */
+  unless?: { clicks: number };
 }
 /** One way to pay a stopper: the card it trashes (LEO's bioroid, Event Horizon itself), if any. */
 export interface StopUse {
@@ -887,7 +889,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // The turn-start run's uses only where the first target is its server (no other walk pays the key)
     this.startsTurn = !!board.turnStart && targets[0]?.server === board.turnStart.server;
     const firstClicks = !!board.firstIce?.uses.some(u => u.clicks > 0) || (this.startsTurn && !!board.turnStart?.uses.some(u => u.clicks > 0));
-    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined || i.subs.some(f => f.unless?.clicks !== undefined)) || [t.approach, ...(t.redirect?.to.map(d => d.approach) ?? [])].some(list => !!list?.some(a => a.unless?.clicks !== undefined)));
+    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined || i.subs.some(f => f.unless?.clicks !== undefined)) || !!t.stoppers?.some(s => s.unless) || [t.approach, ...(t.redirect?.to.map(d => d.approach) ?? [])].some(list => !!list?.some(a => a.unless?.clicks !== undefined)));
     // The rig bypass modes that fit some target ice: a card joins the counters keyed only with a counter mode that fits
     // one, and the once flags are keyed only with a once mode that fits one (keys only where read)
     const fit = targets.reduce((m, t) => t.ice.reduce((n, i) => n | (i.fits ?? 0), m), 0);
@@ -1203,6 +1205,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * fold (the Runner's, the min: the worst case, as Boto's row 18). A use's cost is carried (`stop`; the Corp's credits,
    * the Runner's tags) and its end goes through `ended` with the run going on as `on` (Shred's first end: the cost
    * stays paid and the Corp may use another). Each is used once a walk; after its end, one rerun (`reopen`).
+   * An end the Runner may pay off (`unless`) is a toll it meets (`toll`): paid, the run goes on in the same window.
    */
   private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V): V {
     const list = this.targets[j].stoppers;
@@ -1227,7 +1230,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
         const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
-        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next));
+        const on = (x: S) => this.stops({ ...x, reopen: false }, j, window, next);
+        const v0 = s.unless ? this.toll(w, { toll: { endRun: true }, unless: s.unless }, on, { key: '', j }, s.id) : this.ended(w, j, on);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
       });

@@ -98,7 +98,8 @@ const stopCost = (use: StopperUse): number => (use.stopper.cost.kind === 'trashS
  * Archives run read as a breach, M3's stated limit). `gate` (S3, the priced uses): with a Runner click left, the server
  * open for the rest of the turn (serverHold restOfTurn) and no other stopper use left for this server this turn, the
  * use only delays a breach that still comes: gain 0 (F195's gate, LEO's since corp-cp-fix), unless the Runner back
- * there can't pay to steal anything (canStealOnReturn). `value`: the after-board
+ * there can't pay to steal anything (canStealOnReturn). An end the Runner may pay off (`unless`: M.I.C.): the worse for the
+ * Corp of its answers, the run ended (gated so) and, the cost paid, the run let in on that board. `value`: the after-board
  * less the cost. A run that breaches nothing (Burner) takes nothing to stop: gain 0.
  */
 function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: number; value: number } {
@@ -107,22 +108,32 @@ function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: num
   if (!after) return { gain: -Infinity, value: -Infinity };
   const at = stakeServer(state.activeRun!);
   if (!at || !state.corp.servers[at]) return { gain: 0, value: -Infinity };
-  if (gate && use.stopper.effect.kind === 'endRun' && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at) && canStealOnReturn(after, at)) return { gain: 0, value: -Infinity };
+  const effect = use.stopper.effect;
+  // The boards the use may leave, and whether the run goes on there
+  const asked = effect.kind === 'endRun' && effect.unless ? runnerAnswers(after) : [];
+  const boards = asked.length ? asked.map(board => ({ board, on: !!board.activeRun })) : [{ board: after, on: effect.kind !== 'endRun' }];
+  const delays = ({ board, on }: { board: GameState; on: boolean }) => !on && board.runner.clicks > 0 && !serverHold(board, at, { when: 'restOfTurn' }).holds && !otherStopLeft(board, at) && canStealOnReturn(board, at);
+  if (gate && boards.some(delays)) return { gain: 0, value: -Infinity };
   const letIn = letInValue(state)!;
-  const going = use.stopper.effect.kind !== 'endRun' ? letInValue(after) : undefined;
-  const value = (going ?? evaluate(next(after), 'corp')) - stopCost(use);
+  const value = Math.min(...boards.map(({ board, on }) => (on ? letInValue(board) : undefined) ?? evaluate(next(board), 'corp'))) - stopCost(use);
   return { gain: value - letIn, value };
+}
+
+/** The boards the Runner's answers to its open prompt leave; none without one (M.I.C. with no click to spend ends the run). */
+function runnerAnswers(state: GameState): GameState[] {
+  if (activePrompt(state)?.side !== 'runner') return [];
+  return getLegalActions(state, 'runner').flatMap(a => (a.type === 'RESOLVE_PROMPT' ? simulate(state, a) ?? [] : []));
 }
 
 /**
  * S3 (part 2 rev 1, the red team's option 2): another stopper use left for this run's server this turn on the
- * after-board, the run over: an end the stopper gather reads (walk/stoppers.ts serverStoppers: the once-per-turn flags,
- * the counters, LEO's targets), or a rezzed card or scored agenda with a redirect or titles counter still hosted.
+ * after-board, the run over: a sure end the stopper gather reads (walk/stoppers.ts serverStoppers: the once-per-turn flags,
+ * the counters, LEO's targets; not one the Runner may pay off, M.I.C.'s), or a rezzed card or scored agenda with a redirect or titles counter still hosted.
  */
 function otherStopLeft(after: GameState, server: string): boolean {
   const board: GameState = { ...after, activeRun: null };
   const facts = (c: CardInstance) => CARDS[c.cardCode]?.stopper;
-  if (serverStoppers(board, server, false, facts, () => 0, () => 0).length > 0) return true;
+  if (serverStoppers(board, server, false, facts, () => 0, () => 0).some(s => !s.unless)) return true;
   const hosted = [...Object.values(board.corp.servers).flatMap(v => v.root.filter(c => c.isRezzed)), ...board.corp.scoreArea];
   return hosted.some(c => {
     const f = facts(c);
