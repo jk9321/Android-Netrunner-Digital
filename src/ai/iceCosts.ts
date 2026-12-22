@@ -146,12 +146,22 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
   return credits <= runBudget(state, findInstalledCorpCard(state, ice.instanceId)?.server.id) ? credits : undefined;
 }
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
-  // Botulus breaks the worst subroutines for free; the rest are tanked or broken (the tank on resolvingBoard)
-  const resolving = resolvingBoard(state, ice.cardCode);
-  const { kept, funhouse } = encounterSubs(resolving, ice);
+  // Botulus breaks the worst subroutines for free; the rest are tanked or broken (the tank on resolvingBoard), or the worst of them broken first by
+  // the break cards (cardBreaksOn) at the cards' worth
+  const { kept, funhouse } = encounterSubs(resolvingBoard(state, ice.cardCode), ice);
+  const plain = keptPrice(state, ice, kept, funhouse);
+  const by = cardBreaksOn(state, ice, kept.length);
+  if (!by.breaks) return plain;
+  const worth = by.cards.reduce((n, c) => n + (runnerEffect(state, c.cardCode, c) ?? 0), 0);
+  const rest = keptPrice(state, ice, kept.slice(by.breaks), funhouse);
+  const paid = (p: IcePrice): IcePrice => ({ ...p, value: p.value + worth });
+  return cheaper(plain, rest.noDamage ? { ...paid(rest), noDamage: paid(rest.noDamage) } : paid(rest));
+}
+/** The way past an ice whose subroutines `kept` (dearest first) are still to be broken or let through. */
+function keptPrice(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
   const subs = kept.map(p => p.cost);
   if (subs.length === 0) return { credits: 0, value: funhouse };
-  const tank = tankOf(resolving, kept, funhouse);
+  const tank = tankOf(resolvingBoard(state, ice.cardCode), kept, funhouse);
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
@@ -392,12 +402,38 @@ function breakWays(state: GameState, ice: CardInstance, subCount: number, toll =
  */
 const breakClicksLeft = (state: GameState): number => (state.activePlayer !== 'runner' ? Infinity : state.activeRun ? state.runner.clicks : state.runner.clicks - 1);
 /**
- * The run-ending subroutines of an ice not yet broken (`broken`), less those Botulus breaks for free: the subroutines
- * iceCreditNeed and bioroidClicks must break (the price rules' own condition, subroutineBlocks).
+ * The run-ending subroutines of an ice not yet broken (`broken`), less those Botulus breaks for free and those the
+ * break cards break for no credits (cardBreaksOn): the subroutines iceCreditNeed and bioroidClicks must break (the price
+ * rules' own condition, subroutineBlocks).
  */
 function runEndingSubs(state: GameState, ice: CardInstance, broken: boolean[] = []): number {
   const subs = plannedSubroutines(state, ice);
-  return Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
+  const left = Math.max(0, subs.filter((s, i) => !broken[i] && subroutineBlocks(state, s.label, ice)).length - botulusBreaks(state, ice));
+  return left - cardBreaksOn(state, ice, left).breaks;
+}
+/**
+ * Of `count` subroutines, those the Runner's break cards may break on this ice with no first break and no credits, and
+ * the cards that break them, in rig order: RunFacts.cardBreaks paid by trashing the card (the walk's break source too,
+ * WalkBoard.breakCards: Boomerang on its chosen ice), each card asked with itself against the ice's break limit (breakRoom;
+ * the engine's Trieste and Hafrún locks). Under a limit a card counts only when it breaks all `count` alone (the walk's
+ * bound, WalkIce.room). Not counted: a card that needs a first break (Poison Vial: a break plan here breaks all the
+ * subroutines, so none comes first) and one paid by counters with no first break (none in the card pool).
+ */
+function cardBreaksOn(state: GameState, ice: CardInstance, count: number): { breaks: number; cards: CardInstance[] } {
+  let breaks = 0;
+  let cards: CardInstance[] | undefined;
+  const { programs, hardware, resources } = state.runner.rig;
+  for (const list of [programs, hardware, resources])
+    for (const c of list) {
+      const f = CARDS[c.cardCode]?.runFacts?.cardBreaks;
+      if (!f || breaks >= count || f.afterFirst || f.pay !== 'trash' || (f.chosenIce && c.chosenCardId !== ice.instanceId)) continue;
+      const room = breakRoom(state, ice, c);
+      if (room === Infinity || Math.min(f.per, room) >= count) {
+        breaks += f.per;
+        (cards ??= []).push(c);
+      }
+    }
+  return { breaks: Math.min(breaks, count), cards: cards ?? [] };
 }
 /** The ice on a run the Runner bypasses (rules 6.5.8a: no subroutines resolve), and what the bypasses cost it in credits' worth. */
 export interface Bypasses {

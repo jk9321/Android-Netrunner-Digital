@@ -1,0 +1,167 @@
+/**
+ * Boomerang ("[trash]: Break up to 2 subroutines", only during encounters with the ice it chose as it was installed) is
+ * a break source of the run model: one card fact (RunFacts.cardBreaks, widened from Poison Vial's) read by the walk
+ * (hold.ts breakCardsOf, traversal.ts breakCardSplit) and by the ice's credit need and price (iceCosts.ts cardBreaksOn),
+ * so the Corp's readers and the walk give one answer about a server. Each break card is asked against the ice's break
+ * limit with itself (breakRoom: Trieste Model Bioroids' lock), Poison Vial too.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { createAgent } from '../src/ai';
+import { inDecision } from '../src/ai/handValues';
+import { asSide } from '../src/ai/pricing';
+import { iceCreditNeed, icePrice } from '../src/ai/iceCosts';
+import { runnerTurnHold } from '../src/ai/iceFit';
+import { stealOdds } from '../src/ai/effectValues';
+import { walkIce, walkStart } from '../src/ai/corp/hold';
+import { breakCardSplit } from '../src/ai/walk/traversal';
+import { BLOCK } from '../src/ai/subroutineCosts';
+import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { deckGameSetup } from '../src/data/decks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
+
+const BOOMERANG = '26075', KESSLEROID = '35075', VIAL = '33077', TSAREVNA = '33117', AGENDA = '30044', CAPACITOR = '34116';
+const TRIESTE = '33034', BUMI = '35041';
+
+const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
+/** Boomerang in the rig, its ice chosen (the install's answer). */
+function boomerang(s: GameState, iceId: string): string {
+  const b = createCardInstance(s, BOOMERANG);
+  b.chosenCardId = iceId;
+  s.runner.rig.hardware.push(b);
+  return b.instanceId;
+}
+/** Poison Vial in the rig with `n` power counters. */
+function vial(s: GameState, n = 3): string {
+  const v = createCardInstance(s, VIAL);
+  v.tokens = { ...v.tokens, power: n };
+  s.runner.rig.hardware.push(v);
+  return v.instanceId;
+}
+/** `ice` (rezzed) alone on an agenda in remote1, no breaker, every central behind 2 Capacitors; the Runner's turn. */
+function board(ice: string, credits = 0): { s: GameState; ice: string } {
+  const s = newGame(3); blankRig(s); s.runner.credits = credits;
+  const id = installIceForTest(s, ice, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+  for (const sv of ['hq', 'rd', 'archives']) { installIceForTest(s, CAPACITOR, sv, true); installIceForTest(s, CAPACITOR, sv, true); }
+  startRunnerTurn(s);
+  return { s, ice: id };
+}
+/** Plays the side to move until the turn passes; returns the board and the log lines it added. */
+function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
+  const corp = createAgent('corp'), runner = createAgent('runner');
+  let s = s0;
+  const t0 = s0.turnNumber, side0 = s0.activePlayer;
+  for (let i = 0; i < max && !s.winner && s.turnNumber === t0 && s.activePlayer === side0; i++) {
+    const p = activePrompt(s);
+    const side = p ? p.side : (s.priority?.holder ?? s.activePlayer);
+    s = executeAction(s, (side === 'corp' ? corp : runner).chooseAction(structuredClone(s)));
+  }
+  return { s, log: s.log.slice(s0.log.length).map(l => (l as { message?: string }).message ?? '') };
+}
+const remoteRun = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' });
+const iceOf = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id)!;
+
+describe('R-432: Boomerang is one card fact, read by the walk and the ice prices', () => {
+  it('on the remote\'s ice the walk gets in and the credit need is 0; on another ice, or none, both say shut', () => {
+    const { s: bare, ice } = board(KESSLEROID);
+    const on = structuredClone(bare); boomerang(on, ice);
+    const elsewhere = structuredClone(bare); boomerang(elsewhere, bare.corp.servers.hq.ice[0].instanceId);
+    const read = (s: GameState) => inDecision(s, 'corp', () => ({
+      holds: runnerTurnHold(s, 'remote1').holds,
+      need: iceCreditNeed(s, iceOf(s, ice)),
+      steal: stealOdds(s, 'remote1'),
+    }));
+    const [b, o, e] = [read(bare), read(on), read(elsewhere)];
+    expect(b.holds).toBe(true);
+    expect(b.need).toBe(BLOCK);
+    expect(o.holds).toBe(false);
+    expect(o.need).toBe(0);
+    // The Corp's steal gate reads the ice price (runPrices): the server it can't pass is one it now can
+    expect(o.steal).toBeGreaterThan(b.steal);
+    expect(e).toEqual(b);
+    // The Runner's price: no credits, the card's worth (its board value) for the trash
+    const price = asSide('runner', () => icePrice(on, iceOf(on, ice)));
+    expect(price.credits).toBe(0);
+    expect(price.value).toBeGreaterThan(0);
+    expect(price.value).toBeLessThan(BLOCK);
+  });
+
+  it('the real run follows the walk: Boomerang trashed for both subroutines, the agenda stolen', () => {
+    const { s, ice } = board(KESSLEROID);
+    boomerang(s, ice);
+    const { s: after, log } = turn(remoteRun(s));
+    expect(log.join('\n')).toMatch(/trashed Boomerang to break 2 subroutine/);
+    expect(after.runner.score, log.join('\n')).toBeGreaterThan(0);
+    // The successful run's free shuffle back is taken
+    expect(log.join('\n')).toMatch(/shuffled Boomerang from the heap into the stack/);
+    expect(after.runner.stack.some(c => c.cardCode === BOOMERANG)).toBe(true);
+  });
+
+  it('with Poison Vial on 3 subroutines and no breaker: Boomerang breaks first, then a Vial counter the third', () => {
+    const { s, ice } = board(TSAREVNA); // rezzed before the run: no gift, no limit
+    boomerang(s, ice);
+    vial(s);
+    const { s: after, log } = turn(remoteRun(s));
+    const text = log.join('\n');
+    const b = log.findIndex(l => /trashed Boomerang/.test(l)), v = log.findIndex(l => /Poison Vial/.test(l));
+    expect(b, text).toBeGreaterThanOrEqual(0);
+    expect(v, text).toBeGreaterThan(b);
+    expect(after.runner.score, text).toBeGreaterThan(0);
+  });
+
+  it('the split: a first break spends the Vial while it covers all; else Boomerang breaks its most, the Vial the rest', () => {
+    expect(breakCardSplit(2, true, 2, 4)).toEqual({ free: 0, after: 2 });
+    expect(breakCardSplit(3, false, 2, 4)).toEqual({ free: 2, after: 1 });
+    expect(breakCardSplit(1, false, 2, 4)).toEqual({ free: 1, after: 0 });
+    expect(breakCardSplit(2, false, 0, 4)).toBeUndefined(); // the Vial alone needs a first break
+    expect(breakCardSplit(5, true, 0, 4)).toBeUndefined();
+  });
+
+  it('a break card is asked against the ice\'s limit with itself: Trieste Model Bioroids stops Boomerang and the Vial', () => {
+    const { s, ice } = board(BUMI);
+    const b = boomerang(s, ice), v = vial(s);
+    const stoppedOf = (x: GameState) => {
+      const start = walkStart(x, true);
+      const at = (id: string) => start.rig.findIndex(c => c.instanceId === id);
+      const w = walkIce(x, start, [iceOf(x, ice)])[0];
+      return { stopped: w.stopped ?? [], b: at(b), v: at(v) };
+    };
+    expect(stoppedOf(s).stopped).toEqual([]);
+    const locked = structuredClone(s);
+    const trieste = installCorpForTest(locked, TRIESTE, 'remote2', true);
+    Object.values(locked.corp.servers).flatMap(x => x.root).find(c => c.instanceId === trieste)!.chosenCardId = ice;
+    const r = stoppedOf(locked);
+    expect(r.stopped.sort()).toEqual([r.b, r.v].sort());
+  });
+});
+
+describe('R-432 guard board (Vic v Still No Targets, seed 700619 #157): Boomerang opens the server only on the ice that stops it', () => {
+  type Recorded = { seed: number; corp: string; runner: string; moves: GameAction[] };
+  const g = JSON.parse(readFileSync(new URL('./fixtures/r432/vic-700619.json', import.meta.url), 'utf8')) as Recorded;
+  const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
+  const at157 = (): GameState => {
+    let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+    for (const m of g.moves) s = executeAction(s, m);
+    return s;
+  };
+
+  // Tree Line ends the run; Event Horizon's end is paid off for 3 (23 credits, no breaker). Whether installing Boomerang
+  // and running is the right play here (played forward: no, -0.8 +- 0.4 points) is the install's question, not the walk's
+  it('on Tree Line the remote is open (Event Horizon paid); on Event Horizon it stays shut', () => {
+    const s = at157();
+    const [tree, horizon] = s.corp.servers['remote-1'].ice;
+    expect([tree, horizon].map(c => cardDef(c).title)).toEqual(['Tree Line', 'Event Horizon']);
+    expect(s.runner.grip.some(c => cardDef(c).title === 'Boomerang')).toBe(true);
+    const holds = (on?: string) => {
+      const x = structuredClone(s);
+      if (on) boomerang(x, on);
+      return inDecision(x, 'corp', () => runnerTurnHold(x, 'remote-1').holds);
+    };
+    expect(holds()).toBe(true);
+    expect(holds(tree.instanceId)).toBe(false);
+    expect(holds(horizon.instanceId)).toBe(true);
+  });
+});
