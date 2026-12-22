@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { createAgent } from '../src/ai';
 import { inDecision } from '../src/ai/handValues';
-import { asSide } from '../src/ai/pricing';
+import { asSide, withPricing } from '../src/ai/pricing';
 import { iceCreditNeed, icePrice } from '../src/ai/iceCosts';
 import { iceWorth } from '../src/ai/iceValues';
 import { runnerTurnHold } from '../src/ai/iceFit';
@@ -20,7 +20,7 @@ import { breakCardSplit } from '../src/ai/walk/traversal';
 import { BLOCK } from '../src/ai/subroutineCosts';
 import { CARDS } from '../src/ai/cards';
 import { positionKey } from '../src/ai/turnPlanner';
-import { aimedAtSeen } from '../src/ai/prompts';
+import { aimedAtSeen, answerPrompt } from '../src/ai/prompts';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
@@ -46,8 +46,8 @@ function vial(s: GameState, n = 3): string {
   return v.instanceId;
 }
 /** `ice` (rezzed) alone on an agenda in remote1, no breaker, every central behind 2 Capacitors; the Runner's turn. */
-function board(ice: string, credits = 0): { s: GameState; ice: string } {
-  const s = newGame(3); blankRig(s); s.runner.credits = credits;
+function board(ice: string, credits = 0, seed = 3): { s: GameState; ice: string } {
+  const s = newGame(seed); blankRig(s); s.runner.credits = credits;
   const id = installIceForTest(s, ice, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
   for (const sv of ['hq', 'rd', 'archives']) { installIceForTest(s, CAPACITOR, sv, true); installIceForTest(s, CAPACITOR, sv, true); }
   startRunnerTurn(s);
@@ -208,6 +208,22 @@ describe('R-432 commit 2: the board chooses Boomerang\'s ice and the walk breaks
     const aimed = aimedAtSeen(one, 'runner', activePrompt(one)!, new Map([[named, { cardCode: CAPACITOR }]]) as never)!;
     expect(ids.filter(id => aimed(pick(id)))).toEqual(ids.filter(id => id === last.instanceId || id === named));
     expect(aimedAtSeen(one, 'corp', activePrompt(one)!, undefined)).toBeUndefined();
+  });
+
+  it('install, aim and run in one turn: the imagined install aims at the ice in the way, not the first seen (Capacitor), and the agenda is stolen', () => {
+    const { s, ice } = board(KESSLEROID, 10, 1);
+    s.corp.servers.remote1.root[0].advancementCounters = 2; // advanced: the Runner reads it as likely an agenda
+    const b = createCardInstance(s, BOOMERANG);
+    s.runner.grip = [b, ...[1, 2, 3, 4].map(() => createCardInstance(s, BOOMERANG))]; // a grip to take damage with
+    const at = executeAction(structuredClone(s), { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: b.instanceId });
+    const p = activePrompt(at)!;
+    expect(p.kind === 'effect_cards' && p.candidateIds[0]).not.toBe(ice);
+    expect(p.kind === 'effect_cards' && p.candidateIds).toContain(ice);
+    // In a turn the planner plays out (no walk tie-break there) the answer's own score already sees the run it opens
+    expect(withPricing({ frozen: true }, () => answerPrompt(at, 'runner', new Map()))).toMatchObject({ choice: { cardInstanceIds: [ice] } });
+    const { s: end, log } = turn(s);
+    expect(end.runner.rig.hardware.some(c => c.chosenCardId === ice) || log.some(l => /trashed Boomerang/.test(l))).toBe(true);
+    expect(end.runner.scoreArea.map(c => c.cardCode)).toContain(AGENDA);
   });
 
   it('the ice\'s standing worth counts Boomerang as spent at its first use; this run\'s price still counts it', () => {
