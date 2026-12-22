@@ -4,7 +4,7 @@ import { CARDS, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
 import { runLoss, stakeServer } from './pools';
 import { stealWins } from '../valueModel';
-import { fixedAgendas } from '../accessRisk';
+import { breachPool, fixedAgendas } from '../accessRisk';
 import { canPaySteal, stealSet } from '../accessPrices';
 import { serverHold } from './hold';
 import { serverStoppers } from '../walk/stoppers';
@@ -97,7 +97,8 @@ const stopCost = (use: StopperUse): number => (use.stopper.cost.kind === 'trashS
  * protected titles (Perfect Recall) leave the run going on, valued by the let-in on the after-board (rev 0 item 2; an
  * Archives run read as a breach, M3's stated limit). `gate` (S3, the priced uses): with a Runner click left, the server
  * open for the rest of the turn (serverHold restOfTurn) and no other stopper use left for this server this turn, the
- * use only delays a breach that still comes: gain 0 (F195's gate, LEO's since corp-cp-fix). `value`: the after-board
+ * use only delays a breach that still comes: gain 0 (F195's gate, LEO's since corp-cp-fix), unless the Runner back
+ * there can't pay to steal anything (canStealOnReturn). `value`: the after-board
  * less the cost. A run that breaches nothing (Burner) takes nothing to stop: gain 0.
  */
 function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: number; value: number } {
@@ -106,7 +107,7 @@ function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: num
   if (!after) return { gain: -Infinity, value: -Infinity };
   const at = stakeServer(state.activeRun!);
   if (!at || !state.corp.servers[at]) return { gain: 0, value: -Infinity };
-  if (gate && use.stopper.effect.kind === 'endRun' && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at)) return { gain: 0, value: -Infinity };
+  if (gate && use.stopper.effect.kind === 'endRun' && after.runner.clicks > 0 && !serverHold(after, at, { when: 'restOfTurn' }).holds && !otherStopLeft(after, at) && canStealOnReturn(after, at)) return { gain: 0, value: -Infinity };
   const letIn = letInValue(state)!;
   const going = use.stopper.effect.kind !== 'endRun' ? letInValue(after) : undefined;
   const value = (going ?? evaluate(next(after), 'corp')) - stopCost(use);
@@ -127,6 +128,20 @@ function otherStopLeft(after: GameState, server: string): boolean {
     const f = facts(c);
     return !!f && f.cost.kind === 'counter' && f.effect.kind !== 'endRun' && (c.tokens?.[f.cost.counter] ?? 0) >= f.cost.n;
   });
+}
+
+/**
+ * Could a second run on this server, on the after-board with the run over, still steal: some agenda its breach can reach
+ * (breachPool's 'real' view: the root's or Archives', HQ's as the Corp holds it, R&D's by the deck list, never its cards)
+ * whose additional cost the Runner could pay then (canPaySteal: its clicks and credits after that run; 1.16.10b)? True
+ * with no agenda to ask about: the delay is what the gate reads there. False where the server went with the use.
+ */
+function canStealOnReturn(after: GameState, server: string): boolean {
+  if (!after.corp.servers[server]) return false;
+  const board: GameState = { ...after, activeRun: null };
+  const { fixed, drawn } = breachPool(board, server, 'real');
+  const agendas = [...fixed, ...(drawn?.agendas ?? [])];
+  return agendas.length === 0 || agendas.some(c => canPaySteal(board, server, c));
 }
 
 /** Out of clicks, the Runner can't come back this turn: the Corp moves next (protects or scores the agenda). */

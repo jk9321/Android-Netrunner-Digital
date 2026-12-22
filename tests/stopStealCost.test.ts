@@ -32,6 +32,37 @@ const leo = (s: GameState) => {
 };
 const letIn = (s: GameState) => asSide('corp', () => inDecision(s, 'corp', () => letInValue(s)))!;
 
+describe('the rerun gate: a second run that can\'t pay to steal is no second chance', () => {
+  // The Runner at 5 points with 1 click left: the click pays for Méliès, HQ's only card, now, or for another run, not both
+  it('700283 move 209: the winning Méliès in HQ, 1 click left: LEO ends the run', { timeout: T }, () => {
+    expect(leo(load('700283-m209'))).toMatchObject({ fires: true, played: true });
+  });
+  it('700049 move 116: Méliès in the remote, 1 click left: LEO ends the run', { timeout: T }, () => {
+    const r = leo(load('700049-m116'));
+    expect(r).toMatchObject({ fires: true, played: true });
+    expect(r.gain).toBeGreaterThan(5);
+  });
+  it('700049\'s board with Offworld Office in Méliès\'s place (no cost to steal): the stop only delays, LEO is kept', { timeout: T }, () => {
+    const s = edited('700049-m116', b => {
+      for (const c of b.corp.servers['remote-1'].root) c.cardCode = OFFWORLD;
+    });
+    expect(leo(s)).toEqual({ gain: 0, fires: false, played: false });
+  });
+  it('700049\'s board with clicks and credits enough for the run and the steal: LEO is kept', { timeout: T }, () => {
+    const s = edited('700049-m116', b => {
+      b.runner.clicks = 3;
+      b.runner.credits = 40;
+    });
+    expect(leo(s)).toEqual({ gain: 0, fires: false, played: false });
+  });
+  it('700283\'s board with an Offworld Office beside Méliès in HQ: one agenda the Runner can still steal, LEO is kept', { timeout: T }, () => {
+    const s = edited('700283-m209', b => {
+      b.corp.hq.push(createCardInstance(b, OFFWORLD));
+    });
+    expect(leo(s)).toEqual({ gain: 0, fires: false, played: false });
+  });
+});
+
 describe('the let-in: an agenda the Runner can\'t pay to steal stays', () => {
   it('700495 move 146: Méliès in the remote, no click left: nothing to stop, LEO is kept', { timeout: T }, () => {
     const r = leo(load('700495-m146'));
