@@ -136,3 +136,31 @@ describe('Demolisher: the turn\'s first trash of a Corp card pays 1 credit', () 
     expect(trashAt(afterTrash(s), id).used).toEqual([DEMOLISHER]);
   });
 });
+
+describe('a steal that stops the Corp winning (stealSaves, rule 10.3.1c) and a trash reward in one breach', () => {
+  // Corp on 5, Runner on 2, remote-1: a facedown card with `counters` advancement counters (R&D holds a 1-, 2- and 3-point
+  // agenda, so a 2-counter card at Corp 5 is a save) and a rezzed Manegarm Skunkworks (upgrade, trash 3) beside it
+  const HUB = '30070', OFFWORLD = '30067', MESSAGE = '30069', HEDGE_FUND = '30075', MANEGARM = '30042';
+  const value = (counters: number, spent: boolean): number => {
+    const s = bare(10);
+    s.corp.score = 5;
+    s.runner.score = 2;
+    s.corp.credits = 5;
+    s.corp.hq = s.corp.hq.map(c => ({ ...c, cardCode: HEDGE_FUND }));
+    s.corp.rd = s.corp.rd.map((c, i) => ({ ...c, cardCode: [HUB, OFFWORLD, MESSAGE][i] ?? HEDGE_FUND }));
+    for (const [id, sv] of Object.entries(s.corp.servers)) if (sv.isRemote) delete s.corp.servers[id];
+    const facedown = installCorpForTest(s, HEDGE_FUND, 'remote-1');
+    s.corp.servers['remote-1'].root.find(c => c.instanceId === facedown)!.advancementCounters = counters;
+    installCorpForTest(s, MANEGARM, 'remote-1', true);
+    const at = spent ? afterTrash(s) : s;
+    return inDecision(at, 'runner', () => serverValue(at, 'remote-1'));
+  };
+  it('the save adds the same with Loup\'s reward live or spent, and the reward the same with or without the save', () => {
+    const save = (spent: boolean) => value(2, spent) - value(0, spent);
+    const reward = (counters: number) => value(counters, false) - value(counters, true);
+    expect(save(false)).toBeGreaterThan(0);
+    expect(save(false)).toBeCloseTo(save(true), 9);
+    expect(reward(2)).toBeGreaterThan(0);
+    expect(reward(2)).toBeCloseTo(reward(0), 9);
+  });
+});
