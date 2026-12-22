@@ -3,7 +3,7 @@ import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { breachPool, fixedAgendas } from '../accessRisk';
 import { evaluate } from '../evaluate';
-import { breachedServer, canPaySteal, stealSet } from '../accessPrices';
+import { breachAccessesTaken, breachedServer, canPaySteal, stealSet } from '../accessPrices';
 import { CARDS, stolenPointsOf } from '../cards';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { cardBreachAccesses } from '../../core/engine/actions/run';
@@ -101,6 +101,19 @@ export function breachRoutes(state: GameState): BreachRoute[] {
 }
 
 /**
+ * The accesses a breach of `server` makes by the Corp's knowledge: 1, the run's own (the run under way's, or a breach
+ * route's `own`), and the Runner's cards' (breachAccessesTaken, offers taken: the Corp fears the access the Runner may
+ * take; Eru's on the server the run attacks). A run it expects on its own turn reads the Runner's next turn (Docklands
+ * Pass back). A breach under way reads the run's own only: the engine has counted the cards into it.
+ */
+function breachCount(state: GameState, server: string, own: number, runServer = server): number {
+  const run = state.activeRun;
+  if (run?.breached) return 1 + own;
+  const frame = run ? { runServer, before: own } : { runServer, before: own, nextTurn: state.activePlayer === 'corp' };
+  return 1 + own + breachAccessesTaken(state, server, frame);
+}
+
+/**
  * What one successful run on `server` stakes, by the Corp's own knowledge (see the file comment). Off a run, with no
  * access count given, a server some breach route attacks (breachRoutes) stakes the larger of its own breach and
  * the route's (the route's server at 1 + its extraAccesses), by loss then points, both fields from the same choice: the
@@ -108,13 +121,15 @@ export function breachRoutes(state: GameState): BreachRoute[] {
  */
 export function stake(state: GameState, server: string, opts: StakeOptions = {}): Stake {
   const run = state.activeRun;
-  const accesses = opts.accesses ?? (run && stakeServer(run) === server ? 1 + run.extraAccesses : 1);
+  const accesses = opts.accesses ?? (run && stakeServer(run) === server ? breachCount(state, server, run.extraAccesses, run.server) : breachCount(state, server, 0));
   const view = opts.leaving ? { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== opts.leaving) } } : state;
   let best: Stake = { points: points(view, server, accesses), loss: loss(view, server, accesses) };
   if (run || opts.accesses !== undefined) return best;
   for (const r of breachRoutes(state)) {
     if (r.attacks !== server) continue;
-    const via: Stake = { points: points(view, r.breaches, 1 + r.extraAccesses), loss: loss(view, r.breaches, 1 + r.extraAccesses) };
+    // The route's extraAccesses hold what its run on `attacks` adds over a direct breach (breachRoutes); the cards' direct count adds the rest
+    const n = breachCount(state, r.breaches, r.extraAccesses);
+    const via: Stake = { points: points(view, r.breaches, n), loss: loss(view, r.breaches, n) };
     if (via.loss > best.loss || (via.loss === best.loss && via.points > best.points)) best = via;
   }
   return best;
@@ -129,7 +144,7 @@ export function reachablePoints(state: GameState): number {
   const run = state.activeRun;
   const at = run && stakeServer(run);
   if (!run || !at || !state.corp.servers[at]) return 0;
-  return points(state, at, 1 + run.extraAccesses);
+  return points(state, at, breachCount(state, at, run.extraAccesses, run.server));
 }
 
 function points(state: GameState, id: string, accesses: number): number {
@@ -155,8 +170,9 @@ export function runLoss(state: GameState): number {
   const at = run && stakeServer(run);
   if (!run || !at || !state.corp.servers[at]) return 0;
   // A certain win once the Runner gets in is the lost game (evaluate's sentinel), not a price on the clock
-  if (certainWin(state, at, 1 + run.extraAccesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
-  return loss(state, at, 1 + run.extraAccesses);
+  const accesses = breachCount(state, at, run.extraAccesses, run.server);
+  if (certainWin(state, at, accesses)) return evaluate(state, 'corp') - evaluate({ ...state, winner: 'runner' }, 'corp');
+  return loss(state, at, accesses);
 }
 
 /** A stolen set of `points`: the game where it wins (stealWinWorth, the Corp's view), else the points' gain on the clock. */

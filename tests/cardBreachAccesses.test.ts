@@ -13,6 +13,7 @@ import { breachAccesses } from '../src/ai/accessPrices';
 import { breachRest, offeredValueWin, serverValue, serverValueWin } from '../src/ai/breachWorth';
 import { hqRunBreach } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
+import { stake } from '../src/ai/corp/pools';
 import { runLine } from '../src/ai/runner/runLine';
 import { breachMemoKey, type EndBoard } from '../src/ai/runner/walkWorth';
 import { inDecision } from './helpers/pricing';
@@ -205,5 +206,16 @@ describe('the walk prices the extra accesses on its end board', () => {
     const e = { kind: 'breach', pool: 3, tags: 0, clicks: 1, gone: [0], corp: 5, grip: 4, fund: 0, hosted: 0, stealth: 0, programs: 0, up: [] } as unknown as EndBoard;
     expect(breachMemoKey(e)).not.toBe(breachMemoKey({ ...e, gone: [1] }));
     expect(breachMemoKey(e)).not.toBe(breachMemoKey({ ...e, gone: [] }));
+  });
+});
+
+describe('the Corp\'s stake of a breach counts the Runner\'s cards\' accesses (corp/pools.ts)', () => {
+  it('Docklands Pass: a run the Corp expects on HQ takes its two best agendas, one without it', () => {
+    const s = newGame();
+    s.corp.hq = ['30069', '30067', NICO].map(code => createCardInstance(s, code));
+    expect(asSide('corp', () => stake(s, 'hq')).points).toBe(3);
+    rig(s, DOCKLANDS, 'hardware');
+    expect(s.activePlayer).toBe('corp');
+    expect(asSide('corp', () => stake(s, 'hq')).points).toBe(5);
   });
 });
