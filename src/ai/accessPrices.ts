@@ -656,10 +656,12 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return { net: 0, used: [] };
   fire('trash');
   // Inside a draw's average the trashed card at its listed keep (averagedCardValue: the board price would loop there)
-  const gain = trashGain(state, state.runner.credits - cost, grip, state.runner.clicks, tolled);
-  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost) + gain.worth;
   // The pool pays what the other credits that can pay a trash do not (spendCredits pays those first); the ice took its part first
-  const left = pool - Math.max(0, cost - Math.max(0, purse - pool)) + gain.credits;
+  const paid = pool - Math.max(0, cost - Math.max(0, purse - pool));
+  // The reward on the pool the trash leaves, as accessTrash prices it on the purse's pool
+  const gain = trashGain(state, paid, grip, state.runner.clicks, tolled);
+  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost) + gain.worth;
+  const left = paid + gain.credits;
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
   const hit = trashHit(state, card, grip, tag, tolled);
   return { net: Math.max(0, net - hit.price), used: [...hit.used, ...gain.used] };
