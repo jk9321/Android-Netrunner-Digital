@@ -304,6 +304,10 @@ export interface RunFacts {
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };
+  /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
+   * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
+   * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */
+  fullBreakGains?: { fits?: Pick<IceFits, 'subtype'> };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan

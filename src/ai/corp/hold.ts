@@ -453,6 +453,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
       return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst || /icebreaker/i.test(keywords) };
     }),
     ...vialsOf(start),
+    ...fullBreakGainsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
     types,
@@ -511,6 +512,15 @@ function vialsOf(start: WalkStart): Pick<WalkBoard, 'vials'> {
     return f ? [{ idx, per: f.per }] : [];
   });
   return vials.length ? { vials } : {};
+}
+
+/** The rig's cards that gain a power counter by a full break (WalkBoard.fullBreakGains: Curupira, Lobisomem), by rig index. */
+function fullBreakGainsOf(start: WalkStart): Pick<WalkBoard, 'fullBreakGains'> {
+  const gains = start.rig.flatMap((c, idx) => {
+    const f = CARDS[c.cardCode]?.runFacts?.fullBreakGains;
+    return f ? [{ idx, ...(f.fits?.subtype ? { subtype: f.fits.subtype } : {}) }] : [];
+  });
+  return gains.length ? { fullBreakGains: gains } : {};
 }
 
 /** The rig's bypass cards (WalkBoard.bypasses): bypassModes on the board, by rig index. */
