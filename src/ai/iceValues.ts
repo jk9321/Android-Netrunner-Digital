@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
-import { rezCost } from '../core/engine/cardEffects';
+import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
 import { asRezzed } from './subroutineCosts';
@@ -54,6 +54,43 @@ function stopIncome(state: GameState): number {
   return memo(board, 'runnerTurnIncome', () => runnerTurnIncome(board));
 }
 
+/** More counters than one ice takes to break, so a standing price reads a stocked breaker's later counters only. */
+const STOCKED = 8;
+
+/**
+ * The board with `to` counters on each breaker that spends its own counters and earns them back (its first counter priced
+ * apart, CardAI firstCounter: Audrey v2), where `when` its count holds; itself where none does.
+ */
+function recounted(state: GameState, to: number, key: string, when: (held: number) => boolean): GameState {
+  const kindOf = (c: CardInstance): 'virus' | 'power' | undefined => {
+    const entry = CARDS[c.cardCode];
+    const kind = entry?.firstCounter ? entry.runFacts?.breaker?.breakByCounter?.kind : undefined;
+    return kind && entry.firstCounter?.[kind] !== undefined && when(counters(c, kind)) ? kind : undefined;
+  };
+  if (!state.runner.rig.programs.some(kindOf)) return state;
+  return memo(state, `recounted:${key}`, () => {
+    const programs = state.runner.rig.programs.map(c => {
+      const kind = kindOf(c);
+      return kind ? { ...c, tokens: { ...c.tokens, [kind]: to } } : c;
+    });
+    return { ...state, runner: { ...state.runner, rig: { ...state.runner.rig, programs } } };
+  });
+}
+
+/**
+ * The board a standing price of ice reads: such a breaker holds enough counters. They are priced on the card, so an ice's
+ * standing price must not move with the count as well. An empty one is stocked in the Runner's view of its own rig
+ * (`emptyToo`); in the Corp's view its ice stands until the Runner refills.
+ */
+function stocked(state: GameState, emptyToo: boolean): GameState {
+  // The ones that hold some first, so with none empty both views share one board and its caches
+  const held = recounted(state, STOCKED, 'held', n => n > 0 && n < STOCKED);
+  return emptyToo ? recounted(held, STOCKED, 'empty', n => n === 0) : held;
+}
+
+/** The board a standing price of another card's break reads (Botulus): such a breaker is empty, since what the other card saves is its counters. */
+export const emptied = (state: GameState): GameState => recounted(state, 0, 'none', n => n > 0);
+
 /**
  * The board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
@@ -68,6 +105,7 @@ function stopIncome(state: GameState): number {
  * board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
+  state = stocked(state, false);
   const r = state.runner;
   const clicks = allottedClicks(state, 'runner'); // a later turn's clicks, Basilar's included, no one-turn bonus
   if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
@@ -83,6 +121,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
   const limit = state.runner.handSizeLimit;
+  state = stocked(state, viewer === 'runner');
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
   // The ice protects on later turns, so its break price reads the board as they see it
@@ -172,6 +211,7 @@ export function iceCounterStep(state: GameState, ice: CardInstance, count = 1): 
 export function placedIceWorth(state: GameState, ice: CardInstance, server: ServerState | null, install: number): number {
   const at = { ...ice, isRezzed: false };
   return logValue('ice', 'placedIceWorth', state, guardLoop(state, `placed ice ${cardDef(ice).title} ${server?.id ?? 'new'}`, () => flatIceWorth(at), () => {
+    state = stocked(state, false);
     const original = state;
     const limit = state.runner.handSizeLimit;
     state = laterTurns(state);

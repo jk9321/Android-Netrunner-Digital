@@ -40,6 +40,8 @@
  * (30047, 30073, 34043, 35054, 35076); re-recorded the same way.
  * R-390 S7(b) (subroutineCosts.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it):
  * 6 rows move (30038, 34100, 34101, 36028, 36051, 36058); re-recorded the same way.
+ * R-446 (Audrey v2's first counter priced 10, later ones 0, was 1.5 each): every row she breaks on moves (38 rows); re-recorded
+ * the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

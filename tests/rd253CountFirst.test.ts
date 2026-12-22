@@ -120,7 +120,8 @@ describe('R-253 item 2: Lobisomem\'s power counter at the walk\'s price of a spe
 
 describe('R-253 item 3: Audrey v2\'s counters and discards at the walk\'s prices', () => {
   it('Tithe (printed 1, Audrey 0): one discard (+3) and one counter (2 subroutines); value = the walk\'s counter + its discard as damage', () => {
-    const { s, ice } = board('runner', TITHE, [{ code: AUDREY, tokens: { virus: 2 } }], [CARMEN, OVERCLOCK, CARMEN, OVERCLOCK, CARMEN]);
+    // One counter, so the break spends her last (a later counter is priced 0: tests/firstCounter.test.ts)
+    const { s, ice } = board('runner', TITHE, [{ code: AUDREY, tokens: { virus: 1 } }], [CARMEN, OVERCLOCK, CARMEN, OVERCLOCK, CARMEN]);
     const p = planOf(s, ice, AUDREY);
     expect(p.plan.boostsNeeded).toBe(1);
     expect(p.spends).toMatchObject({ counters: { kind: 'virus', n: 1 }, gripCards: 1 });
@@ -170,13 +171,13 @@ describe('R-253 item 3: Audrey v2\'s counters and discards at the walk\'s prices
       const [withFlag, without] = inDecision(s, side, () => modelling('runner', () => [damageWorth(s, 1, true), damageWorth(s, 1, false)]));
       expect(withFlag).toBe(without);
       expect(value).toBeCloseTo(counter + without, 9);
-      expect(value).toBeGreaterThan(5);
+      expect(value).toBeGreaterThan(4);
     }
   });
 
   // C1 follow-up 2: the tank side of plainIcePrice still prices its damage with ownRun (frame-dependent by design), so
   // the Corp's frame can choose differently between tanking and breaking. Recorded, not fixed (bar 1's Corp list)
-  it('C1 follow-up 2: Tithe with Audrey on the Runner\'s turn: the Runner tanks; the Corp\'s frame breaks (the tank side\'s known split)', () => {
+  it('C1 follow-up 2: Tithe with Audrey on the Runner\'s turn: both frames break on a later counter; on her last the Runner tanks', () => {
     const { s, ice } = board('runner', TITHE, [{ code: AUDREY, tokens: { virus: 2 } }], [CARMEN, OVERCLOCK, CARMEN, OVERCLOCK, CARMEN]);
     // Its own game id: the tank's Corp credit is priced at creditsLessCost (R-390 S12), whose need reads buildTarget and
     // corpIceMean, cached once per game id; this file's boards share one id, so the first board's decklist would serve here
@@ -184,10 +185,13 @@ describe('R-253 item 3: Audrey v2\'s counters and discards at the walk\'s prices
     const asRunner = inDecision(s, 'runner', () => icePrice(s, ice));
     const asCorp = inDecision(s, 'corp', () => icePrice(s, ice));
     const audrey = planOf(s, ice, AUDREY).plan;
-    // The Runner's frame: the tank (1 net damage, drawn back, and the Corp's credit at its owner) is cheaper than Audrey's
-    // counter and discard (2.73 against 2.75 on this board)
-    expect(asRunner.credits).toBe(0);
-    expect(asRunner.damage).toBe(1);
+    // The Runner's frame: a later counter is priced 0, so the break costs its discard (1.25) against the tank's 2.73 (1 net
+    // damage, drawn back, and the Corp's credit at its owner)
+    expect(asRunner.damage ?? 0).toBe(0);
+    expect(asRunner.value).toBeCloseTo(audrey.value, 9);
+    const last = structuredClone(s);
+    Object.assign(last.runner.rig.programs[0], { tokens: { virus: 1 } });
+    expect(inDecision(last, 'runner', () => icePrice(last, last.corp.servers.hq.ice[0])).damage).toBe(1);
     // The Corp's frame: the tank's damage has no draw-back, so Audrey's break (the same plan, the Runner's price) is cheaper
     expect(asCorp.damage ?? 0).toBe(0);
     expect(asCorp.value).toBeCloseTo(audrey.value, 9);

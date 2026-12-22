@@ -105,8 +105,8 @@ describe('Audrey v2: every access trash places a virus counter', () => {
   };
   it('adds its counter\'s worth to a trash after the turn\'s first', () => {
     const [off, on] = [board(URTICA, false), board(URTICA, true)];
-    expect(trashAt(on.s, on.id).net - trashAt(off.s, off.id).net).toBeCloseTo(1.5, 9);
-    expect(trashAt(on.s, on.id).used).toEqual([]);
+    expect(trashAt(on.s, on.id).net - trashAt(off.s, off.id).net).toBeCloseTo(10, 9);
+    expect(trashAt(on.s, on.id).used).toEqual([AUDREY]);
   });
   it('turns a Clearinghouse trash from a pass into a take', () => {
     expect(trashAt(board(CLEARINGHOUSE, false).s, board(CLEARINGHOUSE, false).id).net).toBe(0);
