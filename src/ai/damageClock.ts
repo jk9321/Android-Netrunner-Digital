@@ -285,7 +285,7 @@ export function anyAgendaScorable(state: GameState, serverId?: string): boolean 
 }
 
 /**
- * Whether an agenda of `code` could be scored on the Corp's turn the clock reads (rule 7.1: advanced to its requirement,
+ * Whether an agenda of `code` could be scored on the Corp's turn the clock reads (rule 1.17.3a: advanced to its requirement,
  * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
  * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
  * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to

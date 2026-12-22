@@ -460,8 +460,8 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
  * What one more access in this server's zone is worth on this board: serverWorth with the access
  * limit one higher, less at the limit (rules 7.3.5b: an additional access applies as the breach begins). In a breach the
  * limit is the breach's own (`zoneLeft`), so an R&D access is the next position down (7.4.7a) and HQ's is capped by the
- * cards not yet chosen; before it, the run's extra accesses. The one price the extra-access answers read (Mary, Rotary),
- * the same the generic breach chain reads through runRestWorth (Mercury, Devadatta Drone, Cupellation).
+ * cards not yet chosen; before it, the run's extra accesses. The one price the extra-access answers read (Mary and Mercury:
+ * cards/liberation.ts freeExtraAccess; Rotary; Devadatta Drone, prompts.ts), the same the breach chain reads via runRestWorth.
  */
 export function extraAccessWorth(state: GameState, serverId: string, memory?: RunnerMemory): number {
   const extra = state.activeRun?.extraAccesses ?? 0;

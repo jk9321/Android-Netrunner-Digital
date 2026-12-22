@@ -13,7 +13,7 @@ import { inDecision } from './helpers/pricing';
 /**
  * R-282 (red team adversarial/2026-12-22-r282): a steal that stops the Corp from winning on its next turn is worth at
  * least that win. Rule 10.3.1c: "If the agendas in either player's score area total 7 or more agenda points, that player
- * wins the game." Scoring: the Corp may score an installed agenda with advancement counters equal to its requirement (7.1).
+ * wins the game." Scoring: the Corp may score an installed agenda with advancement counters equal to its requirement (1.17.3a).
  */
 const HUB = '30070'; // Superconducting Hub: 1 point, requirement 3
 const OFFWORLD = '30067'; // Offworld Office: 2 points, requirement 4
@@ -70,7 +70,7 @@ describe('R-282: the price of a steal that stops the Corp winning (stealWorth, `
 });
 
 describe('R-282: which cards are a steal that stops the Corp (stealSaves)', () => {
-  it('the points must reach 7 (10.3.1c) and the counters the requirement on the Corp\'s next turn (7.1)', () => {
+  it('the points must reach 7 (10.3.1c) and the counters the requirement on the Corp\'s next turn (1.17.3a)', () => {
     const saves = (corp: number, code: string, counters: number, credits = 5) => {
       const s = board(corp, 0, undefined, credits);
       return stealSaves(s, install(s, code, counters));

@@ -674,7 +674,9 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const isChecked = !isBroken && selectedSubs.includes(i);
 
     const corpWatch = corpTheme && readOnly;
-    const subCascadeDelay = { animationDelay: `${45 + Math.min(i, 5) * 50}ms` };
+    const subDelayMs = corpTheme ? 45 + Math.min(i, 5) * 50 : 55 + Math.min(i, 5) * 55;
+    const subCascadeDelay = { animationDelay: `${subDelayMs}ms` };
+    const subEnterClass = corpTheme ? 'fx-enc-sub-in' : 'fx-runner-stdout';
     const subKey = justGained && subDeltaFx ? `sub-${encounterKey}-${i}-gained-${subDeltaFx.seq}` : `sub-${encounterKey}-${i}`;
 
     if (isBroken) {
@@ -689,8 +691,15 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             corpWatch
               ? 'rounded-[5px] border-rose-500/30 bg-rose-950/25 text-rose-300/80'
               : 'rounded-[2px] border-emerald-800/80 bg-emerald-950/40 text-emerald-400'
-          } ${justBroke ? 'fx-sub-broken-flash' : 'fx-enc-sub-in'}`}
+          } ${justBroke ? 'fx-sub-broken-flash' : subEnterClass}`}
         >
+          {!corpTheme && !justBroke && (
+            <span
+              aria-hidden="true"
+              style={subCascadeDelay}
+              className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-emerald-400 fx-runner-stdout-tick z-10"
+            />
+          )}
           {canCheckSubs && <TerminalSubBox state="broken" />}
           {corpWatch ? (
             <span className="text-[10px] font-bold tracking-wider text-rose-400 shrink-0">BROKEN</span>
@@ -716,8 +725,15 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
           key={subKey}
           data-sub-gained={justGained ? 'true' : undefined}
           style={justGained ? undefined : subCascadeDelay}
-          className={justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}
+          className={`relative ${justGained ? 'fx-sub-gained' : subEnterClass}`}
         >
+          {!corpTheme && !justGained && (
+            <span
+              aria-hidden="true"
+              style={subCascadeDelay}
+              className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-cyan-400 fx-runner-stdout-tick z-10"
+            />
+          )}
           <button
             type="button"
             data-testid={`encounter-sub-${i}`}
@@ -748,8 +764,15 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
           corpWatch
             ? 'rounded-[5px] border-sky-400/35 bg-sky-950/35 text-slate-100'
             : 'rounded-[2px] border-slate-700 bg-black/40 text-slate-200'
-        } ${justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}`}
+        } ${justGained ? 'fx-sub-gained' : subEnterClass}`}
       >
+        {!corpTheme && !justGained && (
+          <span
+            aria-hidden="true"
+            style={subCascadeDelay}
+            className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-cyan-400 fx-runner-stdout-tick z-10"
+          />
+        )}
         {corpWatch ? (
           <span className="text-[10px] font-bold tracking-wider text-sky-300 shrink-0">ARMED</span>
         ) : (
@@ -1114,15 +1137,27 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       }
     }
 
+    const commitDelayMs = 65 + Math.min(subs.length, 4) * 55;
+    const commitDelay = { animationDelay: `${commitDelayMs}ms` };
+
     return (
       <div
+        key={`commit-${encounterKey}`}
         data-testid="encounter-commit-box"
-        className={`p-2 rounded-[2px] border space-y-1.5 ${
+        style={commitDelay}
+        className={`relative p-2 rounded-[2px] border space-y-1.5 ${
           corpTheme
-            ? 'bg-white/[0.03] border-sky-300/20 rounded-[8px]'
-            : 'bg-[#0e1522] border-pink-900/60'
+            ? 'fx-enc-sub-in bg-white/[0.03] border-sky-300/20 rounded-[8px]'
+            : 'fx-runner-stdout bg-[#0e1522] border-pink-900/60'
         }`}
       >
+        {!corpTheme && (
+          <span
+            aria-hidden="true"
+            style={commitDelay}
+            className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-pink-400 fx-runner-stdout-tick z-10"
+          />
+        )}
         {toolPills}
         {focusedHeader}
         {selectionBar}
@@ -1210,7 +1245,20 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             corpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#080d14]'
           }`}
         >
-          <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono">
+          <div
+            key={`enc-hdr-${encounterKey}`}
+            style={corpTheme ? undefined : { animationDelay: '15ms' }}
+            className={`relative flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono ${
+              corpTheme ? 'fx-enc-header-in' : 'fx-runner-stdout pl-1.5'
+            }`}
+          >
+            {!corpTheme && (
+              <span
+                aria-hidden="true"
+                style={{ animationDelay: '15ms' }}
+                className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-pink-500 fx-runner-stdout-tick z-10"
+              />
+            )}
             <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px] shrink-0" />
             <span
               className={`font-bold truncate min-w-0 flex-1 ${corpTheme ? 'text-sky-200 font-corp font-semibold' : 'text-pink-300'}`}
@@ -1277,7 +1325,20 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       className={`mt-3 border-t pt-3 space-y-2.5 ${corpTheme ? 'border-sky-300/15' : 'border-pink-900/50'}`}
       data-testid="encounter-panel"
     >
-      <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
+      <div
+        key={`enc-hdr-${encounterKey}`}
+        style={corpTheme ? undefined : { animationDelay: '15ms' }}
+        className={`relative text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1 ${
+          corpTheme ? 'fx-enc-header-in' : 'fx-runner-stdout pl-1.5'
+        }`}
+      >
+        {!corpTheme && (
+          <span
+            aria-hidden="true"
+            style={{ animationDelay: '15ms' }}
+            className="pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] bg-pink-500 fx-runner-stdout-tick z-10"
+          />
+        )}
         <Keyword id="encounter">Encountering</Keyword>
         <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px]" />
         <span className={`font-bold ${corpTheme ? 'text-sky-200' : 'text-pink-300'}`}>{cardDef(ice).title}</span> —{' '}
