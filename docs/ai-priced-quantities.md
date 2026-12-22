@@ -222,7 +222,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:129`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:48`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:259`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:448`), `drawWorth` (`src/ai/handValues.ts:334`), `drawMoney` (`src/ai/handValues.ts:326`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:384`), `deckPlayedWorth` (`src/ai/handValues.ts:168`), `placedIce` (`src/ai/handValues.ts:121`), `rulesIceServers` (`src/ai/simpleCorp.ts:868`), `placedIceWorth` (`src/ai/iceValues.ts:170`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:259`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:448`), `drawWorth` (`src/ai/handValues.ts:334`), `drawMoney` (`src/ai/handValues.ts:326`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:384`), `deckPlayedWorth` (`src/ai/handValues.ts:168`), `placedIce` (`src/ai/handValues.ts:121`), `rulesIceServers` (`src/ai/simpleCorp.ts:871`), `placedIceWorth` (`src/ai/iceValues.ts:170`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:455`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
