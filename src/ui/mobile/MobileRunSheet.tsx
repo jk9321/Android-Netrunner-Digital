@@ -3,7 +3,7 @@ import { CardInstance } from '../../core';
 import { runDestinationLabel } from '../cardLabels';
 import type { GameController } from '../useGameController';
 import { runOverlayPropsFromController } from '../components/GameOverlays';
-import { RunOverlay } from '../components/RunOverlay';
+import { RunOverlay, RunnerPhasePrint } from '../components/RunOverlay';
 import { AbilityBar, abilityActionKey } from '../components/AbilityBar';
 import { CreditHoldBar } from '../components/CreditHoldBar';
 import { MobileBottomSheet } from './MobileBottomSheet';
@@ -54,20 +54,53 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
   // During an interactive encounter, EncounterPanel already lists all legal Runner USE_ABILITY buttons
   const runnerAbilitiesInEncounter = runnerCanAct && !!run.encounter && gameState.priority?.holder !== 'corp';
 
+  const themeSide: 'corp' | 'runner' =
+    (ctl.humanSide ?? (ctl.viewer === 'corp' || ctl.viewer === 'runner' ? ctl.viewer : gameState.activePlayer)) === 'corp'
+      ? 'corp'
+      : 'runner';
+  const isCorpTheme = themeSide === 'corp';
+  const isBreach = run.phase === 'access' || run.phase === 'approach_server';
+  const isCorpBreach = isCorpTheme && isBreach;
+  const isRunnerBreach = !isCorpTheme && isBreach;
+  const allSubsBroken =
+    run.phase === 'encounter_ice' &&
+    Boolean(run.encounter && run.encounter.broken.length > 0 && run.encounter.broken.every(Boolean));
+
   return (
     <MobileBottomSheet
       open
       title={
-        <span className="inline-flex items-center gap-1.5 font-cyber text-cyber-neonPink">
-          <span className="w-2 h-2 rounded-full bg-cyber-neonPink animate-pulse shrink-0" />
-          RUN // {serverName.toUpperCase()}
-        </span>
+        isCorpTheme ? (
+          <span className="inline-flex items-center gap-1.5 font-corp font-semibold text-slate-100">
+            <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isCorpBreach ? 'bg-rose-500' : 'bg-amber-400'}`} />
+            Intrusion · {serverName}
+          </span>
+        ) : (
+          <span className={`inline-flex items-center gap-1.5 font-cyber ${isRunnerBreach ? 'text-emerald-300' : 'text-cyber-neonPink'}`}>
+            <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-cyber-neonPink'}`} />
+            RUN // {serverName.toUpperCase()}
+          </span>
+        )
       }
-      subtitle={phaseLabel}
-      accentClass="border-cyber-neonPink"
+      subtitle={
+        isCorpTheme ? (
+          phaseLabel
+        ) : (
+          <RunnerPhasePrint phase={run.phase} label={phaseLabel} allBroken={allSubsBroken} />
+        )
+      }
+      accentClass={
+        isCorpTheme
+          ? isCorpBreach
+            ? 'border-rose-400/80'
+            : 'border-sky-300/45'
+          : isRunnerBreach
+            ? 'border-emerald-500/80'
+            : 'border-cyber-neonPink'
+      }
       peeking={peeking}
       onTogglePeek={() => setPeeking(p => !p)}
-      peekLabel="Run"
+      peekLabel={isCorpTheme ? 'Intrusion' : 'Run'}
       keepMountedWhilePeeking
       zIndexClass="z-[45]"
       contentClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
@@ -78,6 +111,7 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
           {...runOverlayPropsFromController(ctl, onInspectCard)}
           docked
           embeddedInSheet
+          themeSide={themeSide}
           className="flex-1 min-h-0 border-0 rounded-none shadow-none bg-transparent"
         />
         <div className="shrink-0 max-h-[22dvh] overflow-y-auto px-2.5 py-2 border-t border-slate-800 bg-[#070b12] flex flex-col gap-1.5 empty:hidden">

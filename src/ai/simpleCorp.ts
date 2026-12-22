@@ -8,6 +8,7 @@ import {
   cardDef,
   executeAction,
   availableCredits,
+  findLegalAction,
   getLegalActions,
   isLegalAction,
   rezCostOf,
@@ -274,13 +275,15 @@ interface Ctx {
   state: GameState;
   view: GameState;
   legal: GameAction[];
+  /** find() asks this instead of searching `legal`, with the same answer: only where `legal` is worked out on demand (rulesIceServers). */
+  first?: (pred: (a: GameAction) => boolean) => GameAction | undefined;
   freeOk: boolean;
   /** Successful Runner runs on HQ and R&D over its last two turns (what the Runner is hitting). */
   hits: { hq: number; rd: number };
 }
 
 function find(ctx: Ctx, pred: (a: GameAction) => boolean): GameAction | undefined {
-  return ctx.legal.find(pred);
+  return ctx.first ? ctx.first(pred) : ctx.legal.find(pred);
 }
 
 /**
@@ -878,7 +881,17 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     view = { ...view, activePlayer: 'corp', phase: 'corp_turn', activeRun: null, pendingPrompts: [], turnStep: null, priority: null, corp: { ...view.corp, clicks: Math.max(1, view.corp.clicks) } } as GameState;
   const runs = view.runnerLastTurnRuns ?? [];
   const hits = { hq: runs.filter(r => r.successful && r.server === 'hq').length, rd: runs.filter(r => r.successful && r.server === 'rd').length };
-  const ctx: Ctx = { state: view, view, legal: getLegalActions(view, 'corp'), freeOk: true, hits };
+  const ctx: Ctx = {
+    state: view,
+    view,
+    // The ice steps look up single installs (find): the whole list, a board built per move, only if a step reads it
+    get legal() {
+      return getLegalActions(view, 'corp');
+    },
+    first: pred => findLegalAction(view, 'corp', pred),
+    freeOk: true,
+    hits,
+  };
   const hq = view.corp.hq;
   const m: Main = {
     ctx,
