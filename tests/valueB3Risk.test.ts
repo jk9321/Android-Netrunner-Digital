@@ -5,15 +5,14 @@ import { CARDS } from '../src/ai/cards';
 import { assetRisk, bareAssetRisk } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { corpEffect, perTurn } from '../src/ai/effectValues';
-import { paidOut } from '../src/ai/counterValues';
-import { installCorpForTest, installIceForTest, newGame } from './helpers';
+import { newGame } from './helpers';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 
 /**
  * V-B B3 (brief rev 2, ruling 5 and the mechanism ruling in stage-vb/labels.md): a Corp asset's formula reads the measured
- * risk (assetRisk: bare before install), every other Corp card keeps P(K.payoutCorpBare) until Stage V-C measures one, and
- * the hosted credits of Nico Campaign, Otto Campaign and Anthill Excavation Contract read the risk where the card sits.
+ * risk (assetRisk: bare before install), every other Corp card keeps P(K.payoutCorpBare) until Stage V-C measures one.
+ * The credits hosted on a rezzed load asset: tests/loadAssetPrice.test.ts.
  */
 describe('V-B B3: the measured risk for Corp assets', () => {
   it("perTurn at the number corpBare is perTurn at 'corp'", () => {
@@ -56,18 +55,5 @@ describe('V-B B3: the measured risk for Corp assets', () => {
     // By name: a third upgrade joining fails and is read again. AMAZE Amusements (its tags on a steal) moves only with
     // plan.tagUseWorth on, through the tag price (punishers priced by their use, R&D's contents counted)
     expect(upgrades.sort()).toEqual(['AMAZE Amusements', 'Anoetic Void', 'Malapert Data Vault']);
-  });
-
-  it('paidOut reads the risk where the card sits, floored at 0', () => {
-    const state = newGame();
-    const bare = installCorpForTest(state, '30037', 'remote1', true);
-    const iced = installCorpForTest(state, '30037', 'remote2', true);
-    installIceForTest(state, '30072', 'remote2');
-    const card = (id: string) => Object.values(state.corp.servers).flatMap(s => s.root).find(c => c.instanceId === id)!;
-    expect(paidOut(state, card(iced))).toBeCloseTo(1 - 2 * PAYOUT_RISK.moneyIced, 12);
-    expect(paidOut(state, card(bare))).toBeCloseTo(1 - 2 * bareAssetRisk(state), 12);
-    state.bareAssets = { exposed: 4, trashed: 4 };
-    expect(bareAssetRisk(state)).toBeGreaterThan(0.5);
-    expect(paidOut(state, card(bare))).toBe(0);
   });
 });
