@@ -677,11 +677,13 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // The Runner's cap, asked before each candidate and after every step of its playout; once over, it stays over. The
   // Corp's is its reply budget's `over` (replyRounds)
   let runnerCapped = false;
-  const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
+  const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter(), PLANNER.workCap.runner * (plan().runnerDeals ? 3 : 1))) : undefined;
   // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
-  const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  // plan.runnerDeals (scratch arm): the Runner's planner plays every open row
+  const wide = side === 'runner' && plan().runnerDeals;
+  const candidates = wide ? open : open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
@@ -728,6 +730,22 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       // A line the budget gave no sample by design is scored by its leaf, as a line with no reply (ReplyBudget)
       else scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
       scored[r.at].reply = got;
+    }
+    // plan.runnerDeals: a second deal for the rows within 1.0 of the best on the first, each row then at the mean of its two
+    if (wide && !capped) {
+      const top = Math.max(...scored.map(x => x.value));
+      const near = scored.filter(x => Number.isFinite(x.value) && x.value >= top - 1.0);
+      if (near.length > 1) {
+        const seed1 = (Math.imul(decisionSeed ^ 0x9e3779b9, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0;
+        withPricing({ decisionSeed: seed1 }, () => {
+          const root1 = freezeAsked(guessRunnerView(state, HIDDEN_DRAW_SAMPLE, ai.known));
+          for (const x of near) {
+            if (runnerStop?.()) break;
+            const played = playLine(root1, side, x.action, ai, [], undefined, 'rule', runnerStop);
+            if (played) x.value = (x.value + played.leaf(played.state) + played.bonus) / 2;
+          }
+        });
+      }
     }
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);
