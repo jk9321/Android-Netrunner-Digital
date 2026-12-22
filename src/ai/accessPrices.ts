@@ -13,7 +13,7 @@ import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, pointsWin, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, stolenPointsOf } from './cards';
-import { counterWorth } from './counterValues';
+import { counterSteps, counterWorth } from './counterValues';
 import type { AccessToll } from './cards/types';
 import { isCentral, successCredits } from './walk/runCredits';
 import { K } from './params';
@@ -605,7 +605,7 @@ export interface TrashGain { worth: number; credits: number; used: string[] }
  * reward: the turn's access trashes, run.ts trashAccessedCard; a 'corpCard' one: firstsThisTurn of the card) and no earlier
  * trash of this breach used it (`tolled`, the codes a breach's tolls and rewards used). Every reader prices a trash of a
  * card being accessed, so both kinds apply. Credits at gainWorth on the board after the trash is paid (`creditsAfter`),
- * the cards drawn at effectDrawWorth (`grip` at the access, `clicks` left), a counter at its card's counterWorth (V9).
+ * the cards drawn at effectDrawWorth (`grip` at the access, `clicks` left), a counter at the step from the ones its card holds (counterSteps, V9).
  * Approximations: a reward this trash uses is not kept for a better trash later the same turn outside this breach; Loup
  * draws before a trash toll's damage (the engine fires trashed_on_access first), which trashHit prices at the grip before
  * the draw (errs safe).
@@ -626,7 +626,7 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
     }
     credits += reward.credits ?? 0;
     draws += reward.draws ?? 0;
-    if (reward.counter) worth += counterWorth(state, card, reward.counter);
+    if (reward.counter) worth += counterSteps(state, card, reward.counter, counters(card, reward.counter), 1);
   }
   // On the board the trash leaves (a copy board: kept per board and credit count, as accessTag's)
   if (credits) worth += memo(state, `trashGainCredits:${creditsAfter}:${credits}`, () => gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits));

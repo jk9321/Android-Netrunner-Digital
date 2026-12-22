@@ -12,7 +12,7 @@
  *                    discards' owner, which the plans' value reads too), and
  *                    coreStep for the core damage (its hand size at the end's grip and clicks; SUB_RULES' core rule's form)
  *   tags             tagCost a tag taken
- *   counters         counterWorth a counter spent, by rig card
+ *   counters         the counters spent (counterValues.ts counterSteps), by rig card
  *   rig cards        runnerEffect for a card trashed (runBypasses' price of a card used up; trashedCardCost where the
  *                    entry has none), bouncedCardPrice for a card bounced (Lethe: a reinstall, not a loss; SUB_ROWS' toGrip)
  *   labels           SUB_RULES' price of each effect the walk cannot carry (knownSubroutineCost, 2 when unknown)
@@ -34,7 +34,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { runnerEffect } from '../effectValues';
 import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
-import { counterWorth, countersWorth } from '../counterValues';
+import { counterSteps, counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
@@ -413,8 +413,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];
-    if (v > 0) counters += v * counterWorth(afterEncounter(state), rig[i], 'virus');
-    if (p > 0) counters += p * counterWorth(afterEncounter(state), rig[i], 'power');
+    if (v > 0) counters += counterSteps(afterEncounter(state), rig[i], 'virus', e.virus[i], v);
+    if (p > 0) counters += counterSteps(afterEncounter(state), rig[i], 'power', e.power[i], p);
   }
   let lostCards = 0;
   for (const i of e.gone) {

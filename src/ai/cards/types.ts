@@ -396,6 +396,11 @@ export interface CardAI {
   shuffleWhenFull?: { hosts: number };
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
+  /**
+   * The first counter of a type on it, in credits, where it is worth more than the later ones (`counters`): it turns an
+   * empty breaker back into one that breaks. Read by the step (counterValues.ts counterSteps).
+   */
+  firstCounter?: Partial<Record<CounterType, number>>;
   /** One counter on it worked out from what it turns into. */
   counterFormulas?: Partial<Record<CounterType, CounterWorth>>;
   /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth). */

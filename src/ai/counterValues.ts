@@ -5,7 +5,7 @@ import { logValue } from './valueModel';
 
 import { assetRisk, inIcedServer } from './cardProfiles';
 import type { CounterType } from './cards';
-import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH } from './cards';
+import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH, FIRST_COUNTER } from './cards';
 import { unseenIcePool } from './iceCosts';
 import { hostedTrojans, plannedSubroutines } from './subroutineCosts';
 import { mean, memo } from './valueModel';
@@ -137,14 +137,26 @@ export function defaultWorth(card: CardInstance, type: CounterType): number {
   }
 }
 
-/** Worth of one counter of `type` on `card` (either side prices it the same). Owner of a counter (registry). */
+/**
+ * Worth of one counter of `type` on `card` (either side prices it the same); a later one where the first is worth more
+ * (counterSteps). Owner of a counter (registry).
+ */
 export function counterWorth(state: GameState, card: CardInstance, type: CounterType, clockReads = false): number {
   const entry = COUNTER_FORMULAS[card.cardCode]?.[type] ?? COUNTER_WORTH[card.cardCode]?.[type];
   return logValue('counter', 'counterWorth', state, entry ? entry(state, card, clockReads) : defaultWorth(card, type), card, type, clockReads);
 }
 
+/**
+ * What `n` counters of `type` more on `card` are worth when it holds `from`: each at counterWorth, the first one at the
+ * entry's `firstCounter` where it has one. What the card holds (from 0), what a trash earns and what a line or a break
+ * spends (from what it leaves) are all this step, so earning a counter and spending it again nets nothing.
+ */
+export function counterSteps(state: GameState, card: CardInstance, type: CounterType, from: number, n: number, clockReads = false): number {
+  if (n <= 0) return 0;
+  const later = counterWorth(state, card, type, clockReads);
+  const first = from <= 0 ? FIRST_COUNTER[card.cardCode]?.[type] : undefined;
+  return first === undefined ? n * later : first + (n - 1) * later;
+}
+
 /** Worth of all the counters of `type` on `card`. With type credit, owner of hosted credits on a card (registry). */
-export const countersWorth = (state: GameState, card: CardInstance, type: CounterType, clockReads = false): number => {
-  const n = counters(card, type);
-  return n > 0 ? n * counterWorth(state, card, type, clockReads) : 0;
-};
+export const countersWorth = (state: GameState, card: CardInstance, type: CounterType, clockReads = false): number => counterSteps(state, card, type, 0, counters(card, type), clockReads);
