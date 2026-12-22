@@ -10,6 +10,7 @@ import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } fr
 // A breaker in the deck average is priced by the rig's owner (evaluate.ts coverageWorth): what it adds to the coverage of
 // the breakers installed now, less its cost and the click
 const C = { audrey: '34004', mayfly: '30032', slap: '34026', propeller: '33027', palisade: '30072', whitespace: '30074', tatuBola: '34044' };
+const MADANI = '35028';
 
 function board(installed: string[] = []): GameState {
   const s = newGame(7);
@@ -71,5 +72,15 @@ describe('a breaker in the deck average is worth what it adds to the rig', () =>
       expect(spent[1]).toBeCloseTo(spent[0], 9);
       expect(spent[2]).toBeCloseTo(spent[0], 9);
     }
+  });
+
+  it('hosted on Madani: priced as from the grip, not as a spare of itself', () => {
+    const hosted = board();
+    const madani = { ...createCardInstance(hosted, MADANI), hostedCards: [createCardInstance(hosted, C.audrey)] };
+    hosted.runner.rig.hardware.push(madani);
+    const empty = structuredClone(hosted);
+    const card = empty.runner.rig.hardware.find(c => c.instanceId === madani.instanceId)!.hostedCards!.pop()!;
+    const price = (s: GameState) => inDecision(s, 'runner', () => playedWorth(s, card));
+    expect(price(hosted)).toBeCloseTo(price(empty), 9);
   });
 });
