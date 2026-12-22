@@ -158,7 +158,8 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 1 } },
     counters: { power: () => 1 }, // 3 bypass a barrier
     // "Whenever you encounter a barrier, you may spend 3 hosted power counters to bypass it."
-    runFacts: { bypass: [{ fits: { subtype: 'barrier' }, cost: { counter: { kind: 'power', n: 3 } } }] },
+    // "Whenever this program fully breaks a piece of ice, place 1 power counter on this program."
+    runFacts: { bypass: [{ fits: { subtype: 'barrier' }, cost: { counter: { kind: 'power', n: 3 } } }], fullBreakGains: {} },
   },
   // Laser Pointer
   '34016': {
@@ -748,7 +749,8 @@ export const LIBERATION: Record<string, CardAI> = {
     installLoads: { n: 1, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     // "X credits, hosted power counter: Break X barrier subroutines."
-    runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } } },
+    // "... whenever it fully breaks a code gate, place 1 power counter on this program."
+    runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } }, fullBreakGains: { fits: { subtype: 'code gate' } } },
     counters: { power: () => 1.5 }, // Breaks barrier subroutines
   },
   // Muse
@@ -886,7 +888,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Bring Them Home
   '34112': { synergy: { gives: { denial: 1 }, when: ['threat'] } },
   // Kingmaking
-  '34113': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] } },
+  '34113': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] }, scoresHqAgenda: 1 },
   // Stoke the Embers
   '34114': { placesOn: 'any', synergy: { gives: { econ: 1, advance: 1 }, when: ['onScore'] }, scoreCredits: 3 },
   // Janaína "JK" Dumont Kindelán

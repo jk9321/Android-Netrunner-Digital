@@ -40,6 +40,9 @@
  * (30047, 30073, 34043, 35054, 35076); re-recorded the same way.
  * R-390 S7(b) (subroutineCosts.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with it):
  * 6 rows move (30038, 34100, 34101, 36028, 36051, 36058); re-recorded the same way.
+ * One-ice breakers (evaluate.ts oneIceBreaker: Slap Vandal covers its rezzed host's subtypes, not every subtype): 12 rows move
+ * (30038, 30047, 30073, 34043, 34100, 34101, 34109, 35054, 35076, 36028, 36051, 36058),
+ * 98 of 5,336 lines, all with Slap Vandal as the breaker; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

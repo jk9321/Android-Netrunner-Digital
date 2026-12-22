@@ -16,7 +16,6 @@ const marked = (has: (e: CardAI) => boolean) => corp.filter(c => CARDS[c.code] &
 const UNMARKED: Record<string, string> = {
   '30036': 'Luminal Transubstantiation: its clicks come as it is scored, and no agenda can be scored after that this turn',
   '35040': 'Otto Campaign: its clicks come when it empties, as the turn begins, not in the action phase',
-  '35057': "Nebula Talent Management: an identity's flip side, not a card one use of which gives the click",
   '35049': 'Sericulture Expansion: places in the discard phase, on a card that cannot be scored this turn',
   '34059': 'Tree Line: places on ice only',
   '33046': 'Mitosis: its counters go on cards that cannot be scored this turn',
@@ -26,7 +25,7 @@ describe('card-entry marks for the scoring bound and the two-turn line', () => {
   it('lists the cards that carry each mark', () => {
     expect(marked(e => e.clicksGiven !== undefined)).toEqual([
       '26037 Red Level Clearance', '26098 Bass CH1R180G4', '34033 Wage Workers', '34119 Sudden Commandment', '35043 Nanomanagement',
-      '35081 Petty Cash', '36026 Méliès City Luxury Line',
+      '35057 Nebula Talent Management: Making Stars', '35081 Petty Cash', '36026 Méliès City Luxury Line',
     ]);
     expect(marked(e => !!e.placesCounters)).toEqual([
       '26047 Remastered Edition', '26052 Focus Group', '26111 Kakurenbo', '30040 Seamless Launch', '33038 Big Deal', '33042 Moon Pool',

@@ -6,7 +6,6 @@ import {
   activePrompt,
   advancementRequirement,
   cardDef,
-  executeAction,
   availableCredits,
   findLegalAction,
   getLegalActions,
@@ -25,7 +24,7 @@ import { inDecision } from './handValues';
 import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
-import { scoreNowPlan, winNowAction } from './winNow';
+import { scoreBesidePlan, scoreNowPlan, winNowAction } from './winNow';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
@@ -35,10 +34,10 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
+import { type OwnTurnTrigger, archivesWantsIce, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
 import { breachAccesses } from './accessPrices';
 import { isTrap } from './serverOdds';
-import { bypassesAhead, iceCreditNeed } from './iceCosts';
+import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
@@ -278,6 +277,8 @@ interface Ctx {
   /** find() asks this instead of searching `legal`, with the same answer: only where `legal` is worked out on demand (rulesIceServers). */
   first?: (pred: (a: GameAction) => boolean) => GameAction | undefined;
   freeOk: boolean;
+  /** In a look-ahead playout: the win and score searches stay near (winNow.ts winNowAction). */
+  near: boolean;
   /** Successful Runner runs on HQ and R&D over its last two turns (what the Runner is hitting). */
   hits: { hq: number; rd: number };
 }
@@ -434,8 +435,11 @@ export class SimpleCorpAI implements Agent {
   /** The steps' top SIMPLE.lookahead candidates ranked by beta's look-ahead (turnPlanner planTurn, Runner reply), off in playouts. */
   private readonly search: boolean;
   private planMemory: PlanMemory = { line: [] };
-  constructor(options: { search?: boolean } = {}) {
-    this.search = options.search ?? true;
+  /** The look-ahead's own agent, playing its lines on. */
+  private readonly playout: boolean;
+  constructor(options: { search?: boolean; playout?: boolean } = {}) {
+    this.playout = options.playout ?? false;
+    this.search = options.search ?? !this.playout;
   }
   private freeKey = '';
   private freeCount = 0;
@@ -480,18 +484,21 @@ export class SimpleCorpAI implements Agent {
     if (prompt && prompt.side === 'runner') return answerPrompt(view, 'runner');
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
-      const score = scoreNowPlan(v);
-      // Moon Pool's line answers its own prompts (agendaCountersAnswer), unless it gives up points a score-this-turn line takes
-      const line = agendaCountersAnswer(v);
-      if (line && isLegalAction(state, line) && (!score || (scoreNowPlan(executeAction(v, line))?.points ?? 0) >= score.points)) return line;
+      // A line that wins this turn first, as at the main step: a card's own question can stand in the middle of one
+      const win = winNowAction(v, this.playout);
+      if (win && isLegalAction(state, win)) return win;
+      const score = scoreNowPlan(v, this.playout);
       if (score) return score.first;
+      // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
+      const line = agendaCountersAnswer(v);
+      if (line && isLegalAction(state, line)) return line;
       return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
     }
     const legal = keptActions(view, getLegalActions(state, 'corp'));
     if (!legal.length) return fallback(state);
     const key = `${state.turnNumber}|${state.corp.clicks}`;
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
-    const ctx: Ctx = { state, view, legal, freeOk, hits: this.hits(state) };
+    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state) };
     if (view.turnStep?.kind === 'corp_turn_start') return turnStart(ctx);
     if (!this.search || SIMPLE.lookahead < 2) return mainStep(ctx);
     const c = mainCandidates(ctx, SIMPLE.lookahead);
@@ -500,7 +507,7 @@ export class SimpleCorpAI implements Agent {
     // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand (Fable 12-19)
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
-    const rollout = new SimpleCorpAI({ search: false });
+    const rollout = new SimpleCorpAI({ playout: true });
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
     // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
@@ -516,7 +523,7 @@ export class SimpleCorpAI implements Agent {
       if (activePrompt(state) || state.corp.clicks <= 0 && !getLegalActions(state, 'corp').some(a => a.type === 'SCORE_AGENDA')) return [];
       const legal = keptActions(state, getLegalActions(state, 'corp'));
       if (!legal.length) return [];
-      const ctx: Ctx = { state, view: state, legal, freeOk: true, hits: this.hits(state) };
+      const ctx: Ctx = { state, view: state, legal, freeOk: true, near: this.playout, hits: this.hits(state) };
       // The playout plays the rules' own pick (the first): one candidate is enough
       const c = mainCandidates(ctx, 1);
       return c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
@@ -542,7 +549,7 @@ export class SimpleCorpAI implements Agent {
  */
 function secondTurnLeaf(end: GameState, leaf: (b: GameState) => number): number {
   if (end.winner || end.activePlayer !== 'corp') return leaf(end);
-  const gr = new GameRunner(end, { corp: new SimpleCorpAI({ search: false }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
+  const gr = new GameRunner(end, { corp: new SimpleCorpAI({ playout: true }), runner: new HeuristicRunnerAI({ planner: false }) }, true);
   try {
     for (let i = 0; i < SIMPLE.depth2Steps && !gr.state.winner; i++) {
       if (!gr.step()) break;
@@ -947,6 +954,7 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     },
     first: pred => findLegalAction(view, 'corp', pred),
     freeOk: true,
+    near: true,
     hits,
   };
   const hq = view.corp.hq;
@@ -984,11 +992,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const endTurn = find(ctx, a => a.type === 'END_TURN') ?? fallback(ctx.state);
   const one = (a: GameAction) => ({ actions: [a], reflex: true });
   // Reflexes
-  const win = winNowAction(s);
+  const win = winNowAction(s, ctx.near);
   if (win && isLegalAction(ctx.state, win)) return one(win);
   const scoreNow = find(ctx, a => a.type === 'SCORE_AGENDA');
   if (scoreNow) return one(scoreNow);
-  const score = scoreNowPlan(s);
+  const score = scoreNowPlan(s, ctx.near);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
   if (scoreFirst) return one(scoreFirst);
@@ -1022,6 +1030,10 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  /** Behind the steps' picks, whatever their number. */
+  const addExtra = (a: GameAction) => {
+    if (!out.some(b => sameAction(a, b))) out.push(a);
+  };
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
   for (const name of SIMPLE.steps) {
@@ -1033,8 +1045,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
+  // A score beside an upgrade that helps it (The Holo Man), for the look-ahead to price
+  const beside = k > 1 ? scoreBesidePlan(s)?.first : undefined;
+  if (beside && isLegalAction(ctx.state, beside)) addExtra(beside);
   // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
-  if (k > 1) for (const a of extraCandidates(m)) if (!out.some(b => sameAction(a, b))) out.push(a);
+  if (k > 1) extraCandidates(m).forEach(addExtra);
   return { actions: out, reflex: false };
 }
 
@@ -1233,10 +1248,10 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
-      // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
-      const atMatch = matchPointRez(state, card);
-      if (atMatch === 'rez') return rez;
-      if (atMatch === 'pass') continue;
+      // The stop at match point is made, and a rez that would spend the run's stop is not (rezTiming.ts rezForRun)
+      const forRun = rezForRun(state, card);
+      if (forRun === 'rez') return rez;
+      if (forRun === 'pass') continue;
       // Ice the run bypasses once rezzed (iceCosts.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
@@ -1254,12 +1269,9 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
-      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
-      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
-        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
-        return rez;
-      }
+      // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
+      // counters)
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) return rez;
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1278,7 +1290,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // one elsewhere only for a stake here
       const copies = sameNameUniques(state, card);
       if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
-      if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
+      if (credits - price >= reserve && (stakes || isCentral(serverId)) && rezForRun(state, card) !== 'pass') return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
     // active copy is no bar: its own draw is spent, and the new one pays again
@@ -1291,21 +1303,6 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
-}
-
-/**
- * Unrezzed ice further in on this run (below `position`) that stops it, with the Runner on `budgetLeft` after this ice's
- * toll, and that the Corp can rez now but not once it has paid `price` here: the rez here would spend the stop.
- */
-function starvesInner(state: GameState, server: ServerState, position: number, price: number, budgetLeft: number): boolean {
-  const credits = state.corp.credits;
-  return server.ice.slice(0, position).some(c => {
-    if (c.isRezzed) return false;
-    const cost = safeRezCost(state, c);
-    if (cost > credits || cost <= credits - price) return false;
-    const need = runIceNeed(state, c);
-    return need === BLOCK || need > budgetLeft;
-  });
 }
 
 /**

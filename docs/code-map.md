@@ -48,7 +48,7 @@ goes in the shared files.
 | What a card's printed text says (steal damage, one-use, run-timed, printed gain, install loads, damage at once, usable from HQ/Archives, reaches R&D, mulligan keep) | facts on its entry in `src/ai/cards/<set>.ts` (`cards/types.ts` CardAI; AI code never reads card text, `tests/cardTextFacts.test.ts` checks them against the text); printed gain by code: `printedGains.ts` |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
-| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break) | `evaluate.ts` `breakerTypesNow` |
+| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break; a one-ice breaker, Slap Vandal: its host's) | `evaluate.ts` `breakerTypesNow`, `oneIceShares` (its share of the ice of a type to expect, `iceValues.ts` `iceTypeCounts`) |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
@@ -66,9 +66,9 @@ goes in the shared files.
 | What a run is worth to the Runner as a whole (`runPrices`, `runRestWorth`), the run options and Runner memory types | `runs.ts` |
 | What an ice's subroutines, tolls and encounters cost the Runner (damage, tags, trashed cards, the end of the run; a tank or pay) | `subroutineCosts.ts` (`subroutineCost`, `payOrTank`, `tankDamage`, `tagCost`) |
 | How a breaker gets past one ice: break plans, boosts, copy and stealth credits | `breakPlans.ts` (`breakPlans`, `bestBreakPlan`, `planCost`) |
-| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownIcePrice`, `breakWays`) |
+| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownRoutePrice`, `unrezzedRouteRisk`, `breakWays`) |
 | What the Runner can tell of a server's cards: agenda and trap odds, deny shares | `serverOdds.ts` (`hqAgendaOdds`, `remoteAgendaOdds`, `isTrap`, `rootDeny`) |
-| What one access is worth to the Runner: steals and the steal set, traps, trashes, the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSet`, `trashNet`, `breachedServer`) |
+| What one access is worth to the Runner: steals and the steal set, traps, trashes, the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSaves`, `stealSet`, `trashNet`, `breachedServer`) |
 | What a breach of a server is worth to the Runner, summed over its accesses, and the access answer with its tolls | `breachWorth.ts` (`serverWorth`, `serverValue`, `accessAnswer`, `extraAccessWorth`) |
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |
 | The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |

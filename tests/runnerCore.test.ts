@@ -251,10 +251,15 @@ describe('the context each caller hands the order (table (a))', () => {
     }
     return [...contexts.seen];
   };
+  /** 'dealt', the deciding Runner's own deal of a state, or 'given', the state as handed in (RunnerContext.view). */
+  const viewKind = (ctx: RunnerContext) => {
+    const s = mainState();
+    return ctx.view(s) === s ? 'given' : 'dealt';
+  };
   /** The context an agent builds is the agent's own fields, not copies. */
   const isOwn = (ctx: RunnerContext, r: HeuristicRunnerAI) => {
     const o = own(r);
-    expect(ctx.view).toBe(o.planner ? 'dealt' : 'given');
+    expect(viewKind(ctx)).toBe(o.planner ? 'dealt' : 'given');
     expect(ctx.memory).toBe(r.knownCards());
     expect(ctx.counted).toBe(readWriteFullShuffle);
     // R-C2 Part 3 F5: the agent no longer hands `debug` (its one reader, the nudge's log, is deleted); the field went in
@@ -268,12 +273,12 @@ describe('the context each caller hands the order (table (a))', () => {
     const mine = seen.filter(x => x.ctx.memory === ai.knownCards());
     expect(mine).toHaveLength(1);
     isOwn(mine[0].ctx, ai);
-    expect([mine[0].ctx.view, !!mine[0].ctx.lookahead]).toEqual(['dealt', true]);
+    expect([viewKind(mine[0].ctx), !!mine[0].ctx.lookahead]).toEqual(['dealt', true]);
     // the rollout answers prompts only, so on this state it is never handed the order; its context is built the same way
     const rollout = new HeuristicRunnerAI({ planner: false });
     const ctx = rollout.runnerContext();
     isOwn(ctx, rollout);
-    expect([ctx.view, !!ctx.lookahead]).toEqual(['given', false]);
+    expect([viewKind(ctx), !!ctx.lookahead]).toEqual(['given', false]);
   });
   it('the Normal Runner off-turn: the same context (fresh: false)', () => {
     const ai = new HeuristicRunnerAI();
@@ -284,7 +289,7 @@ describe('the context each caller hands the order (table (a))', () => {
   it("the reply's Runners: given view, no look-ahead, one map per sample starting empty", () => {
     const seen = record(() => new SimpleCorpAI().chooseAction(corpMain()));
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(x => x.ctx.view === 'given' && !x.ctx.lookahead && !('debug' in x.ctx))).toBe(true);
+    expect(seen.every(x => viewKind(x.ctx) === 'given' && !x.ctx.lookahead && !('debug' in x.ctx))).toBe(true);
     const firsts = new Map<unknown, number>();
     for (const x of seen) if (!firsts.has(x.ctx.memory)) firsts.set(x.ctx.memory, x.size);
     expect(firsts.size).toBeGreaterThan(1);
@@ -330,8 +335,9 @@ describe('bar 2: each planted fault changes its input', () => {
   it("oraclePlanner: the oracle's Runner with its planner off reads the given state and has no look-ahead", () => {
     const on = new HeuristicRunnerAI({}).runnerContext();
     const off = new HeuristicRunnerAI({ planner: false }).runnerContext();
-    expect([on.view, !!on.lookahead]).toEqual(['dealt', true]);
-    expect([off.view, !!off.lookahead]).toEqual(['given', false]);
+    const s = mainState();
+    expect([on.view(s) !== s, !!on.lookahead]).toEqual([true, true]);
+    expect([off.view(s) === s, !!off.lookahead]).toEqual([true, false]);
   });
 });
 

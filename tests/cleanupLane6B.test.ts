@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { CardInstance, GameAction, GameState, isLegalAction } from '../src/core';
-import { matchPointRez } from '../src/ai/rezTiming';
+import { rezForRun } from '../src/ai/rezTiming';
 import { reachablePoints, runLoss, stakeServer } from '../src/ai/corp/pools';
 
 type Hunt = { state: GameState; memory?: [string, unknown][] };
@@ -101,12 +101,12 @@ describe('F169: the Corp reads the server the run breaches', () => {
     expect(reachablePoints(window!)).toBe(reachablePoints(rdView));
   });
 
-  it('match point: a Maintenance Access run that can win from HQ is a match-point rez (B-S2, rezTiming.ts matchPointRez)', () => {
+  it('match point: a Maintenance Access run that can win from HQ is a match-point rez (B-S2, rezTiming.ts rezForRun)', () => {
     const { s, memory } = board('35079', 'archives', st => {
       st.runner.score = 5;
     });
     const { window } = play(s, memory, maRun(s));
-    expect(matchPointRez(window!, approached(window!)!)).toBe('rez');
+    expect(rezForRun(window!, approached(window!)!)).toBe('rez');
   });
 
   it('C-S1: runLoss reads a faceup agenda in Archives as a facedown one (the red team\'s arch1 board, 22.00 both)', () => {

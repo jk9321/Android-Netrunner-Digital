@@ -90,9 +90,9 @@
   "why": "La Costa Grid is already in the remote. Installing the second copy there trashes the first: a click and a card for nothing.",
   "backing": "Rule 3.6.5 (one region a server; installing another trashes the one there); lesson A3",
   "board": "T2 corp clicks C2/R0 credits C13/R10 score C0/R0 tags 0 | HQ: Charlotte Caçador, Neurospike, La Costa Grid | grip: Devil Charm, Katorga Breakout, Devil Charm, Pinhole Threading | rig:  | hq:[]{} rd:[]{} archives:[]{} remote-1:[u:Vampyronassa]{u:La Costa Grid}",
-  "result": "unsteady",
-  "rights": 2,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "flower-safety-void-saves-game",

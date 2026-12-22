@@ -4,8 +4,7 @@ import { nextInt } from '../../../rng';
 import { addLog } from '../../../engine/log';
 import { findCardAnywhere, findInstalledCorpCard, illegal, removeCard } from '../../../engine/helpers';
 import { endRun, SHRED_STEP, ShredData } from '../../../engine/runEnd';
-import { getCardScript } from '../../index';
-import { runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
+import { runnerCannotTrash, runnerTrashInstalledCorpCard, runBlocked, startRun } from '../../../engine/actions/run';
 import { giveTags } from '../../../engine/damage';
 import { corpTrashFromHQ, drawForEffect, removeTags } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
@@ -27,7 +26,7 @@ function anyServerQuestion(ctx: EffectContext, title: string): ChoiceQuestion {
 const charmTargets = (state: GameState, titles: Set<string>) =>
   Object.values(state.corp.servers)
     .flatMap(s => [...s.ice, ...s.root])
-    .filter(c => c.isRezzed && titles.has(cardDef(c).title) && !getCardScript(c.cardCode)?.runnerCannotTrash);
+    .filter(c => c.isRezzed && titles.has(cardDef(c).title) && !runnerCannotTrash(c));
 
 const charmFlow = prompts({
   trash: cards(({ state }, a) => {
