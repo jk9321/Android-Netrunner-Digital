@@ -216,7 +216,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - Grip only: `lifeCards` (`src/ai/evaluate.ts:827`) takes the `handCore` extra back out of the …
   - Grip only: `digValue` (`src/ai/evaluate.ts:68`) on a draw is V17 (not comparable: a draw's extra, not a card held); an L-48 debt since R-C2 Part 3 F6 (`plan.runnerDebts.dig`).
 - **Counts:** HQ 5 prices (the owner, `handValue`, `keepValue`, `hqTrashCardsLoss`, `scoreOutcome`) … [names `lifeCards`, `digValue`]
-- **Readers:** `ownHandValue` (`src/ai/evaluate.ts:796`); [at `heldWorth` (`src/ai/evaluate.ts:220`), `drawnWorth` (`src/ai/handValues.ts:298`), `heldWorth` (`src/ai/accessPrices.ts:655`), `handValue` (`src/ai/evaluate.ts:811`), `ownHandValue` (`src/ai/promptOutcome.ts:223`), `handCount` (`src/ai/promptOutcome.ts:225`), `byChance` (`src/ai/promptOutcome.ts:406`); names `scoreOutcome`, `damageWorth`, `installFilter`, `playedWorth`]
+- **Readers:** `ownHandValue` (`src/ai/evaluate.ts:796`); [at `heldWorth` (`src/ai/evaluate.ts:220`), `drawnWorth` (`src/ai/handValues.ts:298`), `heldWorth` (`src/ai/accessPrices.ts:656`), `handValue` (`src/ai/evaluate.ts:811`), `ownHandValue` (`src/ai/promptOutcome.ts:223`), `handCount` (`src/ai/promptOutcome.ts:225`), `byChance` (`src/ai/promptOutcome.ts:406`); names `scoreOutcome`, `damageWorth`, `installFilter`, `playedWorth`]
 - **Caches, context:** none of its own; an unseen card reads V4's caches. [names `playedWorth`, `breakerTypeWorth`]
 - **Known debt (Jeff 2026-11-16 14:28Z):** the hand's two prices, the flat count (`handValue`) and …
 - DEBT (V-C item 2, counted 2026-11-19, nothing built; ruling …) [names `heldWorth`, `keepValue`]
@@ -230,7 +230,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - The flat 1.6 per card beyond the first three in `handValue`, `K.drawnCard` … [at `K.drawnCard` (`src/ai/evaluate.ts:48`); names `cardRate`]
   - `drawBonus` (`src/ai/cardValues.ts:33`): `RATES.cardDrawn` 0.5 for each card a card's `draws` field says it draws, added to its flat worth. Asks counted. Comparable: 0.5 against `cardRate(state, the card's side)`.
-- **Readers:** 14 outside cards/: `cardRate` (`src/ai/damageClock.ts:95`), `cardRate` … [at `cardRate` (`src/ai/effectValues.ts:579`), `cardRate` (`src/ai/cardProfiles.ts:119`), `cardRate` (`src/ai/cardValues.ts:79`), `cardRate` (`src/ai/evaluate.ts:267`), `cardRate` (`src/ai/cardPlans.ts:161`), `cardRate` (`src/ai/handValues.ts:67`), `cardRate` (`src/ai/accessPrices.ts:657`), `cardRate` (`src/ai/runner/walkView.ts:314`); names `corpEffect`]
+- **Readers:** 14 outside cards/: `cardRate` (`src/ai/damageClock.ts:95`), `cardRate` … [at `cardRate` (`src/ai/effectValues.ts:579`), `cardRate` (`src/ai/cardProfiles.ts:119`), `cardRate` (`src/ai/cardValues.ts:79`), `cardRate` (`src/ai/evaluate.ts:267`), `cardRate` (`src/ai/cardPlans.ts:161`), `cardRate` (`src/ai/handValues.ts:67`), `cardRate` (`src/ai/accessPrices.ts:658`), `cardRate` (`src/ai/runner/walkView.ts:314`); names `corpEffect`]
 - **Cards an effect draws for the Runner now (one owner):** kept while grip + drawn - clicks left stays within the hand size (rules 5.7.2a, 4.3.6), each at `cardRate` 'now'; the first over at `handFilter`; the rest 0; none from an empty stack. Takes the walk's grip, not the board's. [at `effectDrawWorth` (`src/ai/effectDraw.ts:17`); names `cardRate`, `handFilter`]
 - **Caches, context:** `deckAverage` (`src/ai/handValues.ts:269`): by position (F3, 2026-11-26 …) [names `rootDeckAverage`]
 
@@ -288,7 +288,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V9. A counter
 - **Owner:** `counterWorth` (`src/ai/counterValues.ts:141`): one counter of a type on a card, by the card's `counterFormulas`, then its `counters` entry, then the step-1 default by type (`defaultWorth` (`src/ai/counterValues.ts:127`)).
 - **Copies:** `counterWorthOf` (`src/ai/effectValues.ts:672`), for a card not on the board: reads …
-- **Readers:** `counterWorth` (`src/ai/counterValues.ts:149`) (`countersWorth`), `counterWorth` … [at `counterWorth` (`src/ai/handValues.ts:152`), `counterWorth` (`src/ai/accessPrices.ts:762`), `counterWorth` (`src/ai/runner/cardCredits.ts:106`); names `takeRate`]
+- **Readers:** `counterWorth` (`src/ai/counterValues.ts:149`) (`countersWorth`), `counterWorth` … [at `counterWorth` (`src/ai/handValues.ts:152`), `counterWorth` (`src/ai/accessPrices.ts:763`), `counterWorth` (`src/ai/runner/cardCredits.ts:106`); names `takeRate`]
 - **Dividends agendas (brief netrunner-ai/fixes/dividends rev 1, 2026-12-05):** the four …
 - **Counters an effect places (one owner, for the keeps' placesCounters facts):** … [at `countersPlacedWorth` (`src/ai/placedCounters.ts:29`), `hqAgendaInstallWorth` (`src/ai/handValues.ts:46`); names `playedWorth`]
 - **A turn-start placer (support build 2 loop 2, `plan.rezPlacement.rootReads`):** … [at `turnStartPlacerWorth` (`src/ai/effectValues.ts:709`); names `clickPrice`, `creditsLessCost`, `assetRisk`, `corpCardWorth`]
@@ -304,7 +304,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V11. A Corp card's worth on the board
 - **Owner:** `corpCardValue` (`src/ai/evaluate.ts:230`) with its body `corpCardWorth` … [at `corpCardWorth` (`src/ai/evaluate.ts:232`); names `corpKeepValue`]
 - **Copies:** the loop fallback with no state, `corpKeepValue(card.cardCode)` (`src/ai/evaluate.ts:231`): the card's flat CARD_VALUES worth. Asks counted (site `corpCardValue flat (loop)`). Comparable: against `corpCardValue(card, state, viewer, left)`.
-- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:253`) (the worth, or inside a draw's average …) [at `corpCardValue` (`src/ai/evaluate.ts:544`), `corpCardValue` (`src/ai/accessPrices.ts:622`), `corpCardValue` (`src/ai/cardPlans.ts:143`); names `corpKeepValue`, `serverWorth`]
+- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:253`) (the worth, or inside a draw's average …) [at `corpCardValue` (`src/ai/evaluate.ts:544`), `corpCardValue` (`src/ai/accessPrices.ts:623`), `corpCardValue` (`src/ai/cardPlans.ts:143`); names `corpKeepValue`, `serverWorth`]
 - **Caches, context:** `guardLoop`'s key (title, instance, `left`). Context: `viewer`, `left`.
 
 ### V12. A Corp card's worth before it is installed
@@ -463,7 +463,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30073 |
+| lines of src/ai | 30074 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

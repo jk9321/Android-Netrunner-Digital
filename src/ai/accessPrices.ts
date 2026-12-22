@@ -614,7 +614,8 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
     draws += reward.draws ?? 0;
     if (reward.counter) worth += counterWorth(state, card, reward.counter);
   }
-  if (credits) worth += gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits);
+  // On the board the trash leaves (a copy board: kept per board and credit count, as accessTag's)
+  if (credits) worth += memo(state, `trashGainCredits:${creditsAfter}:${credits}`, () => gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits));
   if (draws) worth += effectDrawWorth(state, draws, grip, clicks);
   return { worth, credits, used };
 }
