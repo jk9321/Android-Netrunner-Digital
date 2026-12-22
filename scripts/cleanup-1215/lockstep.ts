@@ -11,7 +11,7 @@
  * game (every action, the final board and the work) and, if not, the first step that differs.
  *
  *   ARGS="BASE=<sha> BASE_PLAN_OFF=tollStops,corp:rezPlacement.assetRisk POOL=batch,std GAMES=1" SHARD=0/256 bun scripts/cleanup-1215/lockstep.ts
- *   POOL: batch (the shipped decks, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
+ *   POOL: batch (the starter + sample pool, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
  *   comma-separated for several. GAMES per pairing (default 1), SEED_BASE (default 1000, corp-losses' seeds),
  *   MAX_STEPS (default 6000), MAX_MS (a shard's wall budget), DEALS=seed,seed (only those), DECK=<deck id substring>.
  * Summed by scripts/cleanup-1215/lockstep-sum.mjs <out dir or files>.
@@ -52,6 +52,14 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 // ------------------------------------------------------------------------------------------------ the trees
 function makeTrees(): { base: string; next: string } {
   if (!/^[0-9a-f]{7,40}$/.test(BASE)) throw new Error('BASE=<commit sha> is required');
+  // git fetch origin <sha> needs the full SHA: a short one fails on every runner, so stop here unless it is already local
+  if (BASE.length < 40) {
+    try {
+      execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
+    } catch {
+      throw new Error(`BASE=${BASE} is a short SHA not in this checkout: give all 40 characters (git rev-parse ${BASE})`);
+    }
+  }
   const base = join(root, 'base');
   const next = join(root, 'new');
   for (const d of [base, next]) {

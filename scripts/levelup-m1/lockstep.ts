@@ -11,7 +11,7 @@
  * whether the two games are the same game (every action and the final board) and, if not, the first step that differs.
  *
  *   ARGS="BASE=<sha> POOL=batch GAMES=1" SHARD=0/64 npx vite-node scripts/levelup-m1/lockstep.ts
- *   POOL: batch (the shipped decks, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
+ *   POOL: batch (the starter + sample pool, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
  *   comma-separated for several. GAMES per pairing (default 1), SEED_BASE (default 1000, corp-losses' seeds),
  *   MAX_STEPS (default 6000), MAX_MS (a shard's wall budget), DEALS=seed,seed (only those), DECK=<deck id substring>,
  *   AUDIT=1 (the new arm checks every taken board against a fresh build; costs time, so off for a timing run).
