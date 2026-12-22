@@ -174,7 +174,7 @@ describe('R-C1 CP2 O: a free action that improves the board is taken (floor 0)',
     const v = structuredClone(s);
     agent.freeActions.start(v, v.runner.clicks);
     const use = getLegalActions(structuredClone(s), 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === id)!;
-    return { s, id, score: agent.scoreMain(v, use, evaluate(v, 'runner'), v) };
+    return { s, id, score: agent.scoreMain(v, use, evaluate(v, 'runner')) };
   }
 
   // R-C2 Part 1d (R-143): Coalescence's hook no longer prices its counters a second time (countersWorth does), so a counter

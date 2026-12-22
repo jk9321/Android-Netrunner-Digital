@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
 import { clearBuildTargets } from '../src/ai/valueModel';
-import { flatlineOdds, ownTurnDamage, threatReach } from '../src/ai/damageClock';
+import { certainHit, damageThreat, flatlineOdds, handThreatCounts, ownTurnDamage, threatReach } from '../src/ai/damageClock';
 import { runOutcome } from '../src/ai/runner/read';
 import { giveCard, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -90,5 +90,19 @@ describe('R-451: the threat bound counts the Runner\'s own steal only where one 
     const shut = inDecision(fresh, 'runner', () => flatlineOdds(fresh, 3, true));
     expect(shut).toBeLessThan(open);
     expect(inDecision(s, 'runner', () => flatlineOdds(s, 3, true))).toBe(shut);
+  });
+
+  // One read per by-position map, each made with no root first: a map whose key drops the root's part serves it back
+  it.each<[string, (s: GameState) => number]>([
+    ['damageThreat', s => damageThreat(s, true).burst],
+    ['taggedThreat', s => damageThreat(s, true, 1).burst],
+    ['handThreatCounts', s => handThreatCounts(s, true).one],
+    ['certainUsesOf', s => certainHit(s, 0).hit],
+  ])('%s keeps the open read and the shut one apart', (_name, read) => {
+    const s = board(0, [RD]);
+    s.corp.knownToRunner = s.corp.hq.filter(c => c.cardCode === MR).slice(0, 1).map(c => ({ id: c.instanceId, code: c.cardCode }));
+    const open = read(s);
+    const shut = inDecision(s, 'runner', () => read(s));
+    expect(shut).toBeLessThan(open);
   });
 });

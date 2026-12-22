@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { readFileSync } from 'node:fs';
-import { Position, boardPrint, boardsOf, loadPositions, lookRight, playOn } from '../scripts/deck-positions/gate';
+import type { GameAction, GameState } from '../src/core';
+import { Position, boardPrint, boardsOf, fits, loadPositions, lookRight, playOn } from '../scripts/deck-positions/gate';
 
 /**
  * The test-position ratchet (tracker F323; netrunner-ai/deck-pass/position-gate.md "After the merge"): every accepted
@@ -34,6 +35,17 @@ describe('deck test positions keep their stored results', () => {
       expect(look.right ? 'pass' : 'known-fail', `pick ${look.pick}`).toBe(p.oneLook);
     });
   }
+});
+
+describe('matching a pick', () => {
+  const discard = (...cardInstanceIds: string[]) => ({ type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'p', choice: { kind: 'discard', cardInstanceIds } }) as unknown as GameAction;
+  const board = {} as GameState;
+  it('takes a discard in any order, and no other set of cards', () => {
+    const right = { choice: { kind: 'discard', cardInstanceIds: ['a', 'b'] } };
+    expect(fits(board, discard('b', 'a'), right)).toBe(true);
+    expect(fits(board, discard('a', 'c'), right)).toBe(false);
+    expect(fits(board, discard('a'), right)).toBe(false);
+  });
 });
 
 describe('the pattern readout', () => {
