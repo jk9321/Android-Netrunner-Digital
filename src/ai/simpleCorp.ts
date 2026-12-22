@@ -19,7 +19,8 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt, settled, simulate } from './prompts';
+import { answerPrompt } from './prompts';
+import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
 import { scoreNowPlan, winNowAction } from './winNow';
 
@@ -307,7 +308,7 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
 }
 
 /**
- * The board after `a` with its prompts answered (prompts.ts settled), once per board, action and pricing frame: one
+ * The board after `a` with its prompts answered (promptOutcome.ts settled), once per board, action and pricing frame: one
  * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
  * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
  */

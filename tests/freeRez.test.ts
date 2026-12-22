@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, activePrompt, executeAction } from '../src/core';
-import { answerPrompt, freeRezSaving, simulate } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { freeRezSaving, simulate } from '../src/ai/promptOutcome';
 import { iceWorth } from '../src/ai/iceValues';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { damageClock } from '../src/ai/evaluate';
-import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip } from '../src/ai/effectValues';
+import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip } from '../src/ai/damageClock';
 import { corpKeepValue } from '../src/ai/cardValues';
 import { flatlineWorth } from '../src/ai/valueModel';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -17,7 +17,7 @@ import { createCardInstance } from '../src/core';
  * Djupstad Grid rezzed in remote-1 ("Whenever you score an agenda from the root of this server, do 1 core damage"), the
  * Corp able to score. The Corp's next score takes the hand size to -1, a flatline at the Runner's discard step (rule
  * 1.7.2b). An installed card whose core damage comes as the Corp scores (synergy 'onScore', CardAI corpTurnCore) and
- * takes the hand size below 0 is a certain hit on a Corp turn that can score (effectValues.ts certainUsesOf), a sure
+ * takes the hand size below 0 is a certain hit on a Corp turn that can score (damageClock.ts certainUsesOf), a sure
  * flatline (coreLosesGame, coreStep's test). Short of the game it stays on the hand's odds, as before ("can score" is
  * not "will score": R-D 12-21, option C).
  */

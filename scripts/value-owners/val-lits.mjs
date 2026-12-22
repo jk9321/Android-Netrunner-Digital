@@ -1,11 +1,12 @@
-// Copied unchanged from /mnt/project-files/audits/2026-11-16-ai-valuation/probes/val-lits.mjs (valuation audit 2026-11-16; V-A red-team ruling 15),
-// so the V-A checkpoint counts and the independent audit recount run the same code. Run: node scripts/value-owners/val-lits.mjs .
+// Copied from /mnt/project-files/audits/2026-11-16-ai-valuation/probes/val-lits.mjs (valuation audit 2026-11-16; V-A red-team ruling 15),
+// so the V-A checkpoint counts and the independent audit recount run the same code; the one change is the file list, which
+// follows code peeled out of a listed file (damageClock.ts from effectValues.ts), so the same literals are counted. Run: node scripts/value-owners/val-lits.mjs .
 // Hand-set literals (other than 0 and 1) in the valuation layer, per file; method of audits/2026-11-15-stage-c/probes/lits.mjs
 // (comments and strings stripped). Also splits literals inside a top-level `export const X = {...}` / `const X = ...` rate table
 // from those scattered in function bodies. Usage: node val-lits.mjs <repo root> [--list]
 import fs from 'fs'; import path from 'path';
 const root = process.argv[2]; const list = process.argv.includes('--list');
-const files = ['evaluate','valueModel','handValues','effectValues','iceValues','counterValues','threatModel','cardPlans','cardProfiles','cardValues','pricing','payoutRisk','synergyTags','synergy'].map(f=>`src/ai/${f}.ts`)
+const files = ['evaluate','valueModel','handValues','effectValues','damageClock','iceValues','counterValues','threatModel','cardPlans','cardProfiles','cardValues','pricing','payoutRisk','synergyTags','synergy'].map(f=>`src/ai/${f}.ts`)
   .concat(fs.readdirSync(path.join(root,'src/ai/cards')).map(f=>'src/ai/cards/'+f));
 let total=0, tTable=0;
 for (const f of files) {

@@ -9,7 +9,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { writeFileSync } from 'node:fs';
 import { activePrompt, getCardDefinition, getLegalActions, type GameState } from '../../../src/core';
-import { simulate } from '../../../src/ai/prompts';
+import { simulate } from '../../../src/ai/promptOutcome';
 import { asSide } from '../../../src/ai/pricing';
 import { inDecision } from '../../../src/ai/handValues';
 import { runLine } from '../../../src/ai/runner/runLine';

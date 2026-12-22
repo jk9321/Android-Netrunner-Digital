@@ -13,7 +13,8 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { HiddenPool, anyPlacerSeen, archivesAgendaShare, hqMix, onePool, poolAgendas, poolIce, poolTraps, rootAgendaBelief, rootAgendaChance, rootCounts, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { averagedCardValue, corpCardValue, coverageLost, coverageWorth, tagTaken } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreStep, counterWorthOf, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, counterWorthOf, placedBeforeAccess, runnerEffect, stealDamage } from './effectValues';
+import { coreStep, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit } from './damageClock';
 import { clickPrice, heldWorth } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { modelling, P, plan, pricing, withPricing } from './pricing';
@@ -1960,7 +1961,7 @@ function liveThreat(state: GameState, p: HiddenPool): boolean {
  * advances (advancesFrom, 5.2.6a, f), or one click spent on an operation in the Runner's unseen pool that places
  * counters (Seamless Launch: 2, its printed cost paid first) and the rest on advances. The operation's own play
  * conditions are not read, so it errs toward a threat. Read by liveThreat and the damage clock's scorable test
- * (effectValues.ts agendaScorable).
+ * (damageClock.ts agendaScorable).
  */
 export function advanceReach(state: GameState, p: HiddenPool, { clicks, credits }: { clicks: number; credits: number }): number {
   let reach = advancesFrom(clicks, credits);
@@ -3017,7 +3018,7 @@ export function extraAccessWorth(state: GameState, serverId: string, memory?: Ru
   return serverValue(state, serverId, extra + 1, memory) - serverValue(state, serverId, extra, memory);
 }
 
-/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (prompts.ts scoreOutcome). */
+/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (promptOutcome.ts scoreOutcome). */
 export const NOTHING = 1e-9;
 
 export interface RunOptions {

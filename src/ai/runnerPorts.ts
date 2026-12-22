@@ -17,7 +17,7 @@ import type { BreachPurse, RunOptions, RunnerMemory } from './runs';
 export interface RunnerPorts {
   runWorth(state: GameState, server: string, options: RunOptions): number;
   bestServer(state: GameState, servers: string[], options: (server: string) => RunOptions): { server: string | null; worth: number };
-  /** `lost`: grip cards the board lost by chance before it (prompts.ts walkDamage), priced by the walk's damage mark. */
+  /** `lost`: grip cards the board lost by chance before it (promptOutcome.ts walkDamage), priced by the walk's damage mark. */
   runRest(state: GameState, memory: RunnerMemory | undefined, lost?: number): number;
   /** The purse a live access board holds (runner/walkWorth.ts accessPurse). */
   accessPurse(state: GameState): BreachPurse;

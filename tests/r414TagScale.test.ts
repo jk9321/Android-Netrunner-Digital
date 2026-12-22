@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createCardInstance, GameState } from '../src/core';
 import '../src/ai';
 import { clearBuildTargets, flatlineWorth } from '../src/ai/valueModel';
-import { certainHit, flatlineOdds, lifeGrip, ownTurnDamage } from '../src/ai/effectValues';
+import { certainHit, flatlineOdds, lifeGrip, ownTurnDamage } from '../src/ai/damageClock';
 import { resolvedSubDamage, tagRunWorth, tagScaleWorth, tagUseWorth } from '../src/ai/tagUse';
 import { damageClock, tagTaken, tagsWorth } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';

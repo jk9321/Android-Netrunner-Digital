@@ -8,7 +8,8 @@ import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } fro
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { damageAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
@@ -482,7 +483,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
     // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
-    // A prompt, not a paid ability: its decision stays in prompts.ts runAnswer; the cost is for F171's compare
+    // A prompt, not a paid ability: its decision stays in promptChain.ts runAnswer; the cost is for F171's compare
     stopper: { cost: { kind: 'creditsAndHq', credits: 2, hqCards: 2 }, effect: { kind: 'endRun' }, where: 'thisServer' },
   },
   // NBN: Reality Plus

@@ -270,7 +270,7 @@ export interface LineOptions {
   line?: boolean;
   /** Replaces the end-board worth and the outside price (the poison test: the walk without the owners). */
   worth?: (e: EndBoard) => number;
-  /** Grip cards the asked board lost by chance before the walk (reader 3, prompts.ts walkDamage): priced with the line's damage (damageMark). */
+  /** Grip cards the asked board lost by chance before the walk (reader 3, promptOutcome.ts walkDamage): priced with the line's damage (damageMark). */
   lost?: number;
 }
 

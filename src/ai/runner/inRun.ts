@@ -1,5 +1,6 @@
 import { GameAction, GameState, activePrompt, getLegalActions } from '../../core';
-import { abilityOrderAnswer, runEventOptions, simulate, walkStepTerms } from '../prompts';
+import { abilityOrderAnswer, runEventOptions } from '../prompts';
+import { simulate, walkStepTerms } from '../promptOutcome';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
@@ -149,7 +150,7 @@ export function runRest(state: GameState, memory: RunnerMemory | undefined, lost
 }
 
 /**
- * `lost`: the grip cards lost by chance on the way to `state` (prompts.ts walkDamage), priced once by the
+ * `lost`: the grip cards lost by chance on the way to `state` (promptOutcome.ts walkDamage), priced once by the
  * walk's damage mark: inside the line's end board where a line is asked (its clicks left to draw back), else on `state`.
  */
 function rest(state: GameState, memory: RunnerMemory | undefined, depth: number, lost: number): number {

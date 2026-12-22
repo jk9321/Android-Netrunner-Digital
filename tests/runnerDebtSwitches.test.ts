@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { activePrompt, createCardInstance, GameState, getLegalActions } from '../src/core';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { answerPrompt, simulate } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { digValue, evaluate } from '../src/ai/evaluate';
 import { CARDS } from '../src/ai/cards';
 import { asSide, plan, withPricing } from '../src/ai/pricing';

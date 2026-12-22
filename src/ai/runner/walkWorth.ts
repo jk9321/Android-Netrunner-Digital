@@ -32,7 +32,8 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { coreStep, damageWorth, flatlineOdds, lifeGrip, runnerEffect } from '../effectValues';
+import { runnerEffect } from '../effectValues';
+import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
@@ -156,7 +157,7 @@ function drawBackBoard(state: GameState, clicks: number, landed?: string): GameS
 }
 /**
  * The walk's damage mark, the one owner of a grip card lost to damage or by chance in the run under way:
- * `cards` lost on the line and `lost` before it (prompts.ts walkDamage; still counted in the grip the damage lands on),
+ * `cards` lost on the line and `lost` before it (promptOutcome.ts walkDamage; still counted in the grip the damage lands on),
  * drawn back with the clicks the line leaves (`clicks`, drawBackBoard).
  */
 export function damageMark(state: GameState, cards: number, clicks: number, lost = 0, landed?: string): number {

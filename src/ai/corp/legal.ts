@@ -1,5 +1,6 @@
 import { GameAction, GameState, findCardAnywhere, getLegalActions } from '../../core';
-import { corpDecks, takesFromRd } from '../prompts';
+import { takesFromRd } from '../prompts';
+import { corpDecks } from '../promptOutcome';
 import { memo } from '../valueModel';
 import { frameKeys, pricing } from '../pricing';
 import { tally } from '../diagnostics';
@@ -23,7 +24,7 @@ function mayDraw(state: GameState, action: GameAction): boolean {
 
 /**
  * Whether the Corp may take `action` on `state` by the guard: false when, played out with the prompts it opens answered
- * (prompts.ts corpDecks), it decks the Corp (valueModel.ts selfDecks: rules 1.7.2c, 4.2.7b, 5.6.1d-e) and does not win
+ * (promptOutcome.ts corpDecks), it decks the Corp (valueModel.ts selfDecks: rules 1.7.2c, 4.2.7b, 5.6.1d-e) and does not win
  * first. Read
  * on the deciding Corp's view (R&D's size is public, rule 10.2.2a), remembered per board and pricing frame (memo).
  */

@@ -10,7 +10,7 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { corpSeenGrip } from '../src/ai/oracle';
 import { knownRdSlots } from '../src/ai/runnerReply';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // Namespace imports, so that on a tree without this branch (beta 8fbc771) only the tests that read the new exports fail
 import * as planner from '../src/ai/turnPlanner';
