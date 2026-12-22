@@ -24,6 +24,7 @@ const END_OF_THE_LINE = '33125';
 const CLEARINGHOUSE = '30061';
 const REAPER = '33107';
 const BLADDERWORT = '33041';
+const ANGELIQUE = '34063'; // 1 meat damage from HQ, threat 3
 const STORGOTIC = '26043';
 const GREENMAIL = '35070'; // 1 point, advancement requirement 2
 const SURE_GAMBLE = '30030';
@@ -266,6 +267,8 @@ describe('R-322: "a successful run during their last turn" is read from this tur
   it('game 8 shape: Measured Response sure in HQ, grip 3, 1 credit: no hit until a run lands this turn', () => {
     const at = (ran: boolean, known: boolean) => {
       const b = board(3, 1, ran);
+      // A small hit that can come from HQ, for the bare odds: Clearinghouse's can't on the turn ahead (answers.ts turnStartDamage)
+      b.corp.rd.find(c => c.cardCode === CLEARINGHOUSE)!.cardCode = ANGELIQUE;
       if (known) knownInHq(b, MR);
       b.runner.clicks = 0;
       return b;
@@ -274,8 +277,10 @@ describe('R-322: "a successful run during their last turn" is read from this tur
     expect(ownTurnDamage(s, MR)).toBe(0);
     expect(certainHit(s, 1).hit).toBe(0);
     const bare = at(false, false);
-    expect(flatlineOdds(s, lifeGrip(s), true)).toBe(0);
-    expect(flatlineOdds(bare, lifeGrip(bare), true)).toBe(0);
+    const bareOdds = flatlineOdds(bare, lifeGrip(bare), true);
+    expect(bareOdds).toBeGreaterThan(0);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(2 * bareOdds);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(0.05);
     const t = at(true, true);
     expect(certainHit(t, 1).hit).toBe(4);
     expect(flatlineOdds(t, lifeGrip(t), true)).toBe(1);

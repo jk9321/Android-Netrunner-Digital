@@ -160,7 +160,7 @@ describe('AI with Vantage Point cards', () => {
   // second Methuselah is. The bare chain on the true state (answerPrompt with no agent) would feed the Touchstone in both.
   // A dead second Methuselah is held and kept at 0, below the floor a held Touchstone keeps (handValues.ts deadCopy), so
   // the two no longer tie in hand
-  it('Methuselah: feeds it only a copy of installed hardware, never a card it still wants (Jeff, Sourdough)', () => {
+  it('Methuselah: is not fed a card it still wants (Jeff, Sourdough)', () => {
     let s = newGame();
     startRunnerTurn(s);
     [s] = runnerInstall(s, V.methuselah);
@@ -168,16 +168,19 @@ describe('AI with Vantage Point cards', () => {
     s.runner.credits = 10;
     giveCard(s, 'runner', '36021');
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    let a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([]);
-    s = newGame();
+  });
+
+  it('Methuselah: a dead second copy is fed, the live Touchstone beside it kept (Jeff, Sourdough)', () => {
+    let s = newGame();
     startRunnerTurn(s);
     [s] = runnerInstall(s, V.methuselah);
     s.runner.grip = [];
     giveCard(s, 'runner', '36021');
     const copy = giveCard(s, 'runner', V.methuselah);
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([copy]);
   });
 
