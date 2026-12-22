@@ -15,5 +15,6 @@ describe('Room fuzzer', () => {
       expect(res.sizes.length).toBeGreaterThan(0);
     }
     expect(failures).toEqual([]);
-  }, 120_000);
+    // The two AI games' Runner plans 10 rows a decision: about 140 s alone on a 4-core container, so the bound is 300 s
+  }, 300_000);
 });
