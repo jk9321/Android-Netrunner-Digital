@@ -11,6 +11,7 @@ import {
   getLegalActions,
   isLegalAction,
   rezCostOf,
+  sameNameUniques,
   virusCountersInPlay,
   iceSubtypes,
   iceStrength,
@@ -1095,6 +1096,10 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
   return find(ctx, a => a.type === 'GAIN_CREDIT');
 }
 
+/** `server`'s root already holds a copy of this unique card, rezzed or not: only one of the two can ever be active (10.1.1). */
+const holdsSameUnique = (server: ServerState, card: CardInstance): boolean =>
+  !!cardDef(card).uniqueness && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
+
 /** Step 5: econ assets, upgrades into the scoring remote, other cards that do something, keeping the floor. */
 function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const s = ctx.view;
@@ -1106,7 +1111,8 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const a = (remote && installTo(ctx, c, remote)) || installTo(ctx, c, s.corp.servers.hq);
+    const into = (v: ServerState) => (holdsSameUnique(v, c) ? undefined : installTo(ctx, c, v));
+    const a = (remote && into(remote)) || into(s.corp.servers.hq);
     if (a) return a;
   }
   // Other assets into their own remote (not traps: those wait as bluffs below)
@@ -1194,9 +1200,14 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (isUpgrade(card)) {
       // One that fires on an ice approach is past every approach here (6.9.4e): it cannot fire on this run
       if (firesOnIceApproach(card)) continue;
+      // The rez trashes an active copy of the same unique card (10.1.1): never one in this server, which defends it already;
+      // one elsewhere only for a stake here
+      const copies = sameNameUniques(state, card);
+      if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
       if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
     }
-    // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run
+    // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
+    // active copy is no bar: its own draw is spent, and the new one pays again
     if (isAsset(card) && onRezOnly(card) && credits - price >= reserve) return rez;
   }
   // Run stoppers at the approach to the server (LEO, Event Horizon, Perfect Recall...): beta's priced stopper readings
