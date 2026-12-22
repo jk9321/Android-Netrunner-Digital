@@ -1,6 +1,7 @@
 /**
- * R-427 Esâ pair (count-only, never merges; a copy of R-399's std-pair.ts reading DEALS, default esa-deals.json: Esâ strike back v
- * each of the 15 Standard Corps, 90 new seeds each, 1,350 deals). R-399 Standard-pool pair: today's Normal Corp v today's Normal Runner on the Standard pool
+ * R-427 Esâ pair (count-only, never merges; a copy of R-399's std-pair.ts reading DEALS, default pair-deals.json: Esâ strike back v
+ * each of the 15 Standard Corps, 90 new seeds each (1,350, esa-deals.json), then the 80 other pairings with a counted R-427 fire in
+ * lockstep 50967494761 (r-d/r427/fires), 12 new seeds each from 730000 (960); 2,310 deals). R-399 Standard-pool pair: today's Normal Corp v today's Normal Runner on the Standard pool
  * deal list (scripts/r399/std-deals.json = scripts/simple-corp/std-deals.json on ai-corp-simple-std: 2,700 deals, 15 v 15
  * std decks). One JSON line a game: winner, scores, turns, per-side agent ms, value loops. Base and arm run this same
  * script on their own trees.
@@ -25,7 +26,7 @@ const deckNamed = (name: string) => {
   if (!d) throw new Error('no deck ' + name);
   return d;
 };
-const deals = JSON.parse(readFileSync(new URL(`./${process.env.DEALS ?? 'esa-deals.json'}`, import.meta.url), 'utf8')) as [number, string, string][];
+const deals = JSON.parse(readFileSync(new URL(`./${process.env.DEALS ?? 'pair-deals.json'}`, import.meta.url), 'utf8')) as [number, string, string][];
 type Agent = ReturnType<typeof createAgent>;
 /** Every choose* call of `agent` timed (outermost only). */
 function timed(agent: Agent): { agent: Agent; clock: { ms: number } } {
