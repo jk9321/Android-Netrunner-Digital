@@ -239,6 +239,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
   const one = (f: keyof Pricing, v: unknown, base: Partial<Pricing> = {}): Case => [`${f}=${String(v)}`, base, { [f]: v } as Partial<Pricing>];
   return {
     side: [one('side', 'corp'), one('side', 'runner')],
+    ownHand: [one('ownHand', true, { side: 'corp' })],
     basePlan: [['basePlan, read by a leaf of the base plan', { plan: planWith(tuning.plan, []), leaves: [{ side: 'corp', plan: p }] }, { basePlan: p }]],
     frozen: [one('frozen', true)],
     known: [

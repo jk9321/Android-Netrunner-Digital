@@ -202,6 +202,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
   // A trashed breaker priced at least at the coverage the rig loses (subroutineCosts.ts trashedCardCost; the rig's run cards
   // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
+  // Bladderwort's keep reads its fire test only for a rezzed copy (cards/midnightSun.ts bladderwortFires; a copy not on
+  // the board at the flat share): 2 of 2,332 boards move (report-99 boards 11 and 12, down 1.1% and 0.7%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
