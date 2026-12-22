@@ -132,7 +132,13 @@ const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: 
 
 export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Loup
-  '30001': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } } },
+  // René "Loup" Arcemont: the first time each turn it trashes a card it is accessing, 1 credit and 1 card
+  '30001': {
+    takesFromRd: true,
+    mulliganKeep: true,
+    synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } },
+    runFacts: { trashReward: { on: 'access', firstEachTurn: true, credits: 1, draws: 1 } },
+  },
   // Wildcat Strike
   '30002': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1, draw: 1 } } },
   // Carnivore

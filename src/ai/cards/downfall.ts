@@ -51,6 +51,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
     runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, credits: 1 } },
   },
   // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
   '26003': {
