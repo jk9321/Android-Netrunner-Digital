@@ -10,7 +10,10 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cardDef, createInitialGameState, type GameState } from '../../src/core';
-import { deckGameSetup } from '../../src/data/decks';
+import { deckCodes, deckGameSetup } from '../../src/data/decks';
+import { getCardDefinition } from '../../src/core';
+import { subroutineDamage, subroutineFacts } from '../../src/ai/subroutineCosts';
+import { CARDS } from '../../src/ai/cards';
 import { GameRunner } from '../../src/ai/playout';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
@@ -114,8 +117,17 @@ function game(seed: number, corpName: string, runnerName: string, out: string) {
 }
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const outFile = join(process.env.OUT_DIR ?? '.', 'rows.jsonl');
-const from = Number(process.env.FROM ?? 0), n = Number(process.env.N ?? deals.length);
-deals.slice(from, from + n).forEach((d, j) => {
+const from = Number(process.env.FROM ?? 0), n = Number(process.env.N ?? 1e9);
+// R-374's arm (DMG=1): only the deals whose Corp list has an ice that damages (a subroutine whose facts do damage, or
+// damage on rez); the base's rows are read for the same deals
+const damages = (name: string): boolean => [...new Set(deckCodes(deckNamed(name) as never).cards)].some(c => {
+  const def = getCardDefinition(c);
+  if (def.type_code !== 'ice') return false;
+  const subs = (def.stripped_text ?? '').split(/Subroutine/).slice(1);
+  return subs.some(t => subroutineDamage(subroutineFacts(t.trim()), 0, 0) > 0) || (CARDS[c]?.holdFacts?.rezDuringRun?.netDamage ?? 0) > 0;
+});
+const picked = process.env.DMG === '1' ? deals.filter(d => damages(d[1])) : deals;
+picked.slice(from, from + n).forEach((d, j) => {
   if (j % shards !== shard) return;
   for (const clear of Object.values(aiCacheClears)) clear();
   game(d[0], d[1], d[2], outFile);
