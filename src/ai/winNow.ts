@@ -221,6 +221,11 @@ const discountTurn = (state: GameState): boolean => Object.values(state.corp.ser
 export function steps(state: GameState, wide = false): GameAction[] {
   const legal = getLegalActions(state, 'corp');
   if (activePrompt(state)) return legal;
+  if (wide) {
+    // The rez as soon as it can be paid, before anything else: it takes no click, and a line without it is the first search's
+    const rez = legal.find(a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
+    if (rez) return [rez];
+  }
   const keep = legal.filter(a => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     switch (a.type) {
@@ -232,11 +237,10 @@ export function steps(state: GameState, wide = false): GameAction[] {
       case 'ADVANCE_CARD':
         return typeOf(state, id) === 'agenda';
       // An upgrade with a click ability of its own (The Holo Man's counters): rezzed on the line that uses it, so a score
-      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse); on the
-      // `wide` search also a card that takes a click off a double in HQ (Synchrocyclotron: playDiscountUse)
+      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
       case 'REZ_CARD': {
         const card = id ? findCardAnywhere(state, id) : undefined;
-        return !!card && (upgradeClickUse(card) || (wide && playDiscountUse(state, card)));
+        return !!card && upgradeClickUse(card);
       }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
