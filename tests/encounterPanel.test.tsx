@@ -434,5 +434,74 @@ describe('PromptPanel subroutine break checklist (Boomerang / Botulus)', () => {
   });
 });
 
+describe('Corp Run Panel intrusion chyron & command-center POV', () => {
+  it('renders static chyron across approach, encounter (ARMED/BROKEN), and Server Breached phases without showing it for Runner POV', () => {
+    let s = newGame();
+    installIceForTest(s, PHAROS, 'hq', true);
+    s = runIntoFirstIce(s, 'hq');
+    s.activeRun!.encounter!.broken[0] = true;
+
+    const baseProps = {
+      onContinueRun: () => {},
+      onJackOut: () => {},
+      runnerControls: false,
+      canPeekCorp: true,
+      onAction: () => {},
+      onInspectCard: () => {},
+      docked: true,
+      themeSide: 'corp' as const,
+    };
+
+    // 1. Encounter stage: Ice Engaged + 2/3 ARMED + ARMED/BROKEN subroutine telemetry + staggered cascade
+    const encHtml = renderAs(s, 'corp', seat => <RunOverlay state={seat.state} {...baseProps} />);
+    expect(encHtml).toContain('Intrusion · HQ');
+    expect(encHtml).toContain('data-testid="corp-intrusion-chyron"');
+    expect(encHtml).toContain('data-stage="encounter"');
+    expect(encHtml).toContain('ICE ENGAGED · PHAROS');
+    expect(encHtml).toContain('2/3 ARMED');
+    expect(encHtml).toContain('fx-enc-header-in');
+    expect(encHtml).toContain('fx-enc-sub-in');
+    expect(encHtml).toContain('>BROKEN<');
+    expect(encHtml).toContain('>ARMED<');
+
+    // 2. Approach / Rez window stage
+    const sApp = structuredClone(s);
+    sApp.activeRun!.phase = 'approach_ice';
+    sApp.activeRun!.encounter = null;
+    sApp.corp.servers.hq.ice[0].isRezzed = false;
+    const appHtml = renderAs(sApp, 'corp', seat => (
+      <RunOverlay
+        state={seat.state}
+        {...baseProps}
+        rezCards={[seat.state.corp.servers.hq.ice[0]]}
+        onRez={() => {}}
+        onDoneRezzing={() => {}}
+      />
+    ));
+    expect(appHtml).toContain('data-stage="approach"');
+    expect(appHtml).toContain('INTRUSION DETECTED · REZ WINDOW');
+    expect(appHtml).toContain('REZ OPEN');
+
+    // 3. Breach stage uses "Server breached" wording
+    const sBreach = structuredClone(s);
+    sBreach.activeRun!.phase = 'access';
+    sBreach.activeRun!.icePosition = null;
+    sBreach.activeRun!.encounter = null;
+    const breachHtml = renderAs(sBreach, 'corp', seat => <RunOverlay state={seat.state} {...baseProps} />);
+    expect(breachHtml).toContain('data-stage="breach"');
+    expect(breachHtml).toContain('SERVER BREACHED · ACCESSING HQ');
+    expect(breachHtml).toContain('Server breached — Runner accessing files.');
+    expect(breachHtml).not.toContain('Perimeter bypassed');
+
+    // 4. Runner POV does not show Corp chyron
+    const runnerHtml = renderAs(s, 'runner', seat => (
+      <RunOverlay state={seat.state} {...baseProps} runnerControls themeSide="runner" />
+    ));
+    expect(runnerHtml).not.toContain('data-testid="corp-intrusion-chyron"');
+    expect(runnerHtml).toContain('RUN // HQ');
+  });
+});
+
+
 
 
