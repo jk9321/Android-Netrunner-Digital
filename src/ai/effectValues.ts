@@ -1,3 +1,4 @@
+import { counters } from '../core/engine/cardEffects';
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
@@ -132,6 +133,11 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
   for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
   return logValue('effectOverTurns', 'perTurn', state, value, x, owner, minTurns, maxTurns, wait, lock, risk);
 }
+
+/** Hosted credits at which Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu ask for their upkeep as the Runner's turn ends (their text). */
+const UPKEEP_AT = 3;
+/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep (no card: a copy not installed yet, empty). */
+export const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
 
 /*
  * Run openness (Jeff's rule): cards that pay off on
