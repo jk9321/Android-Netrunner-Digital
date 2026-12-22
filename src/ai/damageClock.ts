@@ -1,4 +1,4 @@
-import { GameState, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, cardDef, getCardDefinition } from '../core';
 import { certainHandCards, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { threatLevel } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
@@ -291,16 +291,17 @@ export function anyAgendaScorable(state: GameState, serverId?: string): boolean 
  * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
  * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By printed
  * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
- * advanced facedown card counts as a possible copy, which errs toward a threat.
+ * advanced facedown card counts as a possible copy, which errs toward a threat. With `card`, an installed root card: only
+ * whether that very card, if it is `code`, could be scored, from its own counters.
  */
-export function agendaScorable(state: GameState, code: string, serverId?: string): boolean {
-  return memo(state, serverId ? `agendaScorable:${code}:${serverId}` : `agendaScorable:${code}`, () => {
+export function agendaScorable(state: GameState, code: string, serverId?: string, card?: CardInstance): boolean {
+  return memo(state, card ? `agendaScorable:${code}::${card.instanceId}` : serverId ? `agendaScorable:${code}:${serverId}` : `agendaScorable:${code}`, () => {
     const need = getCardDefinition(code).advancement_cost ?? Infinity;
     const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
     // `serverId`: scored from that server's root only (Djupstad Grid's trigger). A fresh install there only while its
     // root holds nothing but open upgrades (a facedown card may be an asset or agenda), counters only on its root
-    const roots = serverId ? (state.corp.servers[serverId]?.root ?? []) : Object.values(state.corp.servers).filter(sv => sv.isRemote).flatMap(sv => sv.root);
-    const room = !serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade');
+    const roots = card ? [card] : serverId ? (state.corp.servers[serverId]?.root ?? []) : Object.values(state.corp.servers).filter(sv => sv.isRemote).flatMap(sv => sv.root);
+    const room = !card && (!serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade'));
     if (room && turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
     const counters = roots
       .filter(c => hiddenFromRunner(c) || c.cardCode === code)
