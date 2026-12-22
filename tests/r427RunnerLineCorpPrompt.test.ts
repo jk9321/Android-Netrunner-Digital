@@ -10,7 +10,11 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { inDecision } from '../src/ai/handValues';
 import { withPricing } from '../src/ai/pricing';
-import { HeuristicRunnerAI } from '../src/ai/runnerAI';
+import { runEventOptions } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
+import { runOutcome } from '../src/ai/runner/read';
+import type { RunnerMemory } from '../src/ai/runs';
+import { HeuristicRunnerAI, openAnswered, paidBoard } from '../src/ai/runnerAI';
 import { decisionSeedFor, playout, positionKey, runnerDecisionView, type PlannerAI } from '../src/ai/turnPlanner';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, getLegalActions, isLegalAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
@@ -29,10 +33,19 @@ function boardAt(at: number, g: Recorded = game): GameState {
 const titled = (s: GameState, a: GameAction, title: string) => 'cardInstanceId' in a && [...s.runner.grip].some(c => c.instanceId === a.cardInstanceId && cardDef(c).title === title);
 const zones = (s: GameState) => [s.corp.hq.length, s.corp.rd.length, s.corp.archives.faceUp.length + s.corp.archives.faceDown.length];
 
-/** The look-ahead's line from `first` on the decision's deal, as runnerAI.ts plan() plays it (no run priced: runs are left out). */
-function line(s: GameState, first: GameAction): { end: GameState; steps: number } {
+/**
+ * The look-ahead's line from `first` on the decision's deal, as runnerAI.ts plan() plays it; with `runs`, a run a card
+ * begins is priced by plan()'s runOutcome port (the questions the play left open answered first), else runs are left out.
+ */
+function line(s: GameState, first: GameAction, runs = false): { end: GameState; steps: number } {
   const rollout = new HeuristicRunnerAI({ planner: false });
   const ai: PlannerAI = { rank: b => rollout.rankMainActions(b), answer: b => rollout.chooseAction(b) };
+  const memory: RunnerMemory = new Map();
+  if (runs)
+    ai.runOutcome = (b, id, code, onto) => {
+      const answered = onto ? openAnswered(onto, memory) : onto;
+      return runOutcome(code && onto ? paidBoard(b, onto, answered) : b, id, code ? { ...runEventOptions(code, b, id), memory } : { memory }, answered);
+    };
   return inDecision(s, 'runner', () =>
     withPricing({ frozen: true, decisionSeed: decisionSeedFor(s, 'runner') }, () => {
       const root = runnerDecisionView(s);
@@ -101,5 +114,31 @@ describe("R-427: the Runner's line answers the Corp's question its own play asks
     // Outside a run (seed 700017, T1, Marrow's install) it says yes, as today
     const t = boardAt(13);
     expect((new HeuristicRunnerAI().chooseAction(t) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+  });
+
+  it("Finality's run is priced with Esâ's question (asked as the run begins) answered first: the draw and the sabotage", () => {
+    const s = boardAt(20, recorded('esa-700152.json'));
+    const finality = getLegalActions(s, 'runner').find(a => a.type === 'PLAY_OPERATION_OR_EVENT' && titled(s, a, 'Finality'))!;
+    expect(finality).toBeDefined();
+    const { end } = line(s, finality, true);
+    const [, , archives] = zones(runnerDecisionView(s));
+    // 2 cards sabotaged into Archives on the line's deal (R&D's 4 accesses take none there: R&D is not Archives)
+    expect(zones(end)[2] - archives).toBe(2);
+    expect(activePrompt(end)).toBeUndefined();
+  });
+
+  it('paidBoard is the same board when the play left nothing open; answered, the Corp side is the answered one', () => {
+    const s = boardAt(20, recorded('esa-700152.json'));
+    const finality = getLegalActions(s, 'runner').find(a => a.type === 'PLAY_OPERATION_OR_EVENT' && titled(s, a, 'Finality'))!;
+    const after = simulate(s, finality)!;
+    expect(activePrompt(after)?.side).toBe('runner');
+    expect(paidBoard(s, after, after)).toEqual(paidBoard(s, after));
+    const answered = openAnswered(after, new Map());
+    expect(answered).not.toBe(after);
+    expect(answered.activeRun?.server).toBe('rd');
+    const paid = paidBoard(s, after, answered);
+    expect(paid.corp).toBe(answered.corp);
+    expect(paid.runner.grip.length).toBe(after.runner.grip.length + 1);
+    expect(paid.turnFlags).toBe(s.turnFlags);
   });
 });

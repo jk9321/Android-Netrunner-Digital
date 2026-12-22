@@ -39,14 +39,37 @@ const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
  * Readers of this shape (RULE-SEAM-READERS): scoreMain's server prompt and its run begun, the planner's runOutcome; Window
  * of Opportunity's, prompts.ts's server prompt and the in-run readers already ask on a board after the play.
  */
-export const paidBoard = (state: GameState, after: GameState): GameState => {
-  const left = new Set(after.runner.stack.map(c => c.instanceId));
+export const paidBoard = (state: GameState, after: GameState, answered: GameState = after): GameState => {
+  const left = new Set(answered.runner.stack.map(c => c.instanceId));
   const was = new Set(state.runner.stack.map(c => c.instanceId));
-  const stack = [...state.runner.stack.filter(c => left.has(c.instanceId)), ...after.runner.stack.filter(c => !was.has(c.instanceId))];
+  const stack = [...state.runner.stack.filter(c => left.has(c.instanceId)), ...answered.runner.stack.filter(c => !was.has(c.instanceId))];
   // The clicks the play left plus the run's own one (the walk takes one click off a board with no run, so
   // it plans on exactly the clicks the cost left: Maintenance Access's extra click, a run ability's clicks, Hannah's gain)
-  return { ...state, runner: { ...after.runner, clicks: after.runner.clicks + 1, stack } };
+  const paid = { ...state, runner: { ...answered.runner, clicks: answered.runner.clicks + 1, stack } };
+  // Questions the play left open, answered before the run is priced (openAnswered): the Corp's answer (Esâ's sabotage)
+  // is the answered board's. The turn's flags stay the pre-play board's: the walk reads only the Corp stoppers' used
+  // abilities there (walk/stoppers.ts), never a Runner card's first-time count
+  return answered === after ? paid : { ...paid, corp: answered.corp };
 };
+
+/**
+ * The board a card's play left, with the questions already open on it answered, each by its own side, before the run the
+ * play began is priced: Finality's core damage asks Esâ's question as its run begins (then the Corp's sabotage pick),
+ * and runner/read.ts runOutcome's board drops open prompts. Read by the line's run start (plan's runOutcome) and
+ * scoreMain's run begun, each with paidBoard's answered board. `after` itself when nothing is open, when an answer fails
+ * or when the answers end the run.
+ */
+export function openAnswered(after: GameState, memory: RunnerMemory): GameState {
+  let board = after;
+  for (let i = 0; i < 6 && !board.winner; i++) {
+    const asked = activePrompt(board);
+    if (!asked) break;
+    const next = simulate(board, answerPrompt(board, asked.side, asked.side === 'runner' ? memory : undefined));
+    if (!next) return after;
+    board = next;
+  }
+  return board === after || !board.activeRun || activePrompt(board) ? after : board;
+}
 
 /** The server a rig card's ability at `index` breaches outside a run (CardAI.abilityBreach), or undefined. */
 function abilityBreachUse(state: GameState, cardId: string, index: number): string | undefined {
@@ -175,7 +198,16 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      {
+        rank: s => rollout.rankMainActions(s),
+        answer: s => rollout.chooseAction(s),
+        runOutcome: (s, id, code, onto) => {
+          const answered = onto ? openAnswered(onto, rollout.memory) : onto;
+          return runOutcome(code && onto ? paidBoard(s, onto, answered) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, answered);
+        },
+        memory: this.planMemory,
+        known: this.memory,
+      },
     );
   }
 
@@ -350,7 +382,9 @@ export class HeuristicRunnerAI implements Agent {
       }
     }
     if (!state.activeRun && after.activeRun) {
-      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state, after.activeRun.server), memory: this.memory }), paidView);
+      const answered = openAnswered(after, this.memory);
+      const board = answered === after ? paidView : paidBoard(view, after, answered);
+      return freeRunCut(runRow(board, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state, after.activeRun.server), memory: this.memory }), board);
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
