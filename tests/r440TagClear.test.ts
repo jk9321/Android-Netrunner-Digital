@@ -1,0 +1,88 @@
+/**
+ * A card's tag clear in the basic clear's place (R-440). Where the Runner picks the basic action "[click], 2[credit]: Remove
+ * 1 tag" (rules 5.2.7g), a card ability that clears the tag on a better board is played instead (runner/core.ts decide,
+ * runnerAI.ts clearInstead): Vic ("Once per turn -> [click], 1[credit]: Draw 1 card and remove 1 tag") is a credit cheaper
+ * and a card better. Only that place: a clear the Runner would not otherwise make is scored as any move (its board, the
+ * free-action cut), so it displaces nothing else, and REMOVE_TAG keeps its flat (the L-48 debt plan.runnerDebts.tag).
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import '../src/ai';
+import { HeuristicRunnerAI, createAgent } from '../src/ai';
+import { RUNNER_TERMS } from '../src/ai/runner/terms';
+import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, isLegalAction } from '../src/core';
+import { createCardInstance } from '../src/core/engine/gameState';
+import { deckGameSetup } from '../src/data/decks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { newGame, startRunnerTurn } from './helpers';
+
+const NO_FREE_LUNCH = '33020';
+type Recorded = { seed: number; corp: string; runner: string; moves: GameAction[] };
+const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
+
+/** The recorded board after its moves, and a Runner agent that watched every board on the way (its memory). */
+function recorded(name: string): { s: GameState; ai: HeuristicRunnerAI } {
+  const g = JSON.parse(readFileSync(new URL(`./fixtures/r440/${name}.json`, import.meta.url), 'utf8')) as Recorded;
+  const ai = createAgent('runner') as HeuristicRunnerAI;
+  let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+  for (const m of g.moves) {
+    ai.observe(s);
+    s = executeAction(s, m);
+  }
+  ai.observe(s);
+  return { s, ai };
+}
+const title = (s: GameState, a: GameAction) => ('cardInstanceId' in a && a.cardInstanceId ? cardDef(findCardAnywhere(s, a.cardInstanceId)!).title : '');
+const flatOf = (s: GameState) => (s.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource);
+
+const isVic = (s: GameState, a: GameAction) => a.type === 'USE_ABILITY' && title(s, a).startsWith('Virtual Intelligence');
+
+describe('R-440: a card clear goes in the basic clear\'s place, and nowhere else', () => {
+  // Deck-pass positions vic-clears-tag-1 (700394 #19: T1, 3 clicks, 11 credits, 1 tag) and -2 (700289 #188: T10, 4 clicks,
+  // 7 credits, 1 tag): the ranking's pick is REMOVE_TAG; Vic's clear is played in its place
+  for (const name of ['vic-700394', 'vic-700289']) {
+    it(`${name}: REMOVE_TAG stays the flat; the agent plays Vic's clear, then its turn goes on legally`, () => {
+      const { s, ai } = recorded(name);
+      expect(s.runner.tags).toBeGreaterThan(0);
+      const ranked = ai.rankMainActions(structuredClone(s));
+      expect(ranked.find(r => r.action.type === 'REMOVE_TAG')!.score).toBe(flatOf(s));
+      let at = structuredClone(s);
+      const pick = ai.chooseAction(at);
+      expect(isVic(at, pick)).toBe(true);
+      // The rest of the turn (the turn planner's kept line no longer meets its position after the swap): every pick legal
+      const turn = at.turnNumber;
+      for (let k = 0, a = pick; k < 40 && at.turnNumber === turn && !at.winner && a.type !== 'END_TURN'; k++) {
+        expect(isLegalAction(at, a), JSON.stringify(a)).toBe(true);
+        at = executeAction(at, a);
+        if (at.turnNumber !== turn || at.winner || getLegalActions(at, 'runner').length === 0) break;
+        a = ai.chooseAction(structuredClone(at));
+      }
+      expect(at.runner.tags).toBe(s.runner.tags - 1);
+    });
+  }
+
+  it('Ribbon Factory 700378 #158 (T10, 3 clicks, 20 credits, 1 tag): no basic clear picked, so Vic\'s clear displaces no run', () => {
+    const { s, ai } = recorded('ribbon-700378');
+    expect(s.runner.tags).toBe(1);
+    expect(getLegalActions(s, 'runner').some(a => isVic(s, a))).toBe(true);
+    const pick = ai.chooseAction(structuredClone(s));
+    expect(pick.type).not.toBe('REMOVE_TAG');
+    expect(isVic(s, pick)).toBe(false);
+  });
+
+  it('No Free Lunch\'s clear (no click) keeps the free-action cut in the ranking, and REMOVE_TAG its flat', () => {
+    const s = newGame(3);
+    startRunnerTurn(s);
+    const nfl = createCardInstance(s, NO_FREE_LUNCH);
+    s.runner.rig.resources.push(nfl);
+    s.runner.tags = 1;
+    s.runner.credits = 5;
+    const ai = createAgent('runner') as HeuristicRunnerAI;
+    ai.observe(s);
+    const ranked = ai.rankMainActions(structuredClone(s));
+    expect(ranked.find(r => r.action.type === 'REMOVE_TAG')!.score).toBe(RUNNER_TERMS.tagRemovalResource);
+    const clear = ranked.find(r => r.action.type === 'USE_ABILITY' && r.action.cardInstanceId === nfl.instanceId && executeAction(structuredClone(s), r.action).runner.tags === 0)!;
+    // Scored as any free move: its board's difference, cut where that does not improve the board (no flat of its own)
+    expect(clear.score).toBe(-Infinity);
+  });
+});
