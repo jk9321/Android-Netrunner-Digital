@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions } from '../core';
-import { upgradeClickUse } from './rezTiming';
+import { playDiscountUse, upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
@@ -93,7 +93,7 @@ function usableSources(state: GameState): CardInstance[] {
  * core damage, the Corp's bad publicity: Freedom of Information, Ontological Dependence, Regulatory Capture), as
  * canStillKill reads its facts, since a requirement is the one when the agenda is scored (2.4) and can drop later in the turn.
  */
-function canStillWin(state: GameState, need?: number): boolean {
+function canStillWin(state: GameState, need?: number, wide = false): boolean {
   if (winNowBound.uncut) return true;
   const corp = state.corp;
   const target = need ?? pointsToWin(state, 'corp') - corp.score;
@@ -112,6 +112,11 @@ function canStillWin(state: GameState, need?: number): boolean {
     budget += gives;
     own.set(card.instanceId, gives);
   }
+  // The `wide` search: a Double played for one click (Synchrocyclotron, rezzed or rezzed on the line) has no second click to
+  // cover the one more counter an agenda installed into an iced remote gives it (places): one more, once, as only the first
+  // double is discounted
+  const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
+  if (wide && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
   const lowered = [...corp.hq, ...installed].some(c => cardDef(c).type_code === 'agenda' && !!getCardScript(c.cardCode)?.advancementRequirement);
@@ -205,8 +210,15 @@ const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[
 /** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
 const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
 
-/** The actions worth trying, most direct first (exported for tests/winNowReach.test.ts). */
-export function steps(state: GameState): GameAction[] {
+/**
+ * Whether the turn is worth a second, `wide` search once the first found nothing: an installed card takes, or would take once
+ * rezzed, a click off a double in HQ (playDiscountUse). The wide search tries that rez and counts that click (canStillWin). A
+ * search of its own, so its extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ */
+const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
+
+/** The actions worth trying, most direct first; `wide` adds the rez of discountTurn (exported for tests/winNowReach.test.ts). */
+export function steps(state: GameState, wide = false): GameAction[] {
   const legal = getLegalActions(state, 'corp');
   if (activePrompt(state)) return legal;
   const keep = legal.filter(a => {
@@ -220,10 +232,11 @@ export function steps(state: GameState): GameAction[] {
       case 'ADVANCE_CARD':
         return typeOf(state, id) === 'agenda';
       // An upgrade with a click ability of its own (The Holo Man's counters): rezzed on the line that uses it, so a score
-      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
+      // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse); on the
+      // `wide` search also a card that takes a click off a double in HQ (Synchrocyclotron: playDiscountUse)
       case 'REZ_CARD': {
         const card = id ? findCardAnywhere(state, id) : undefined;
-        return !!card && upgradeClickUse(card);
+        return !!card && (upgradeClickUse(card) || (wide && playDiscountUse(state, card)));
       }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
@@ -291,7 +304,7 @@ export function key(state: GameState, runner = false): string {
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
-    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}`))
+    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
     .sort()
     .join(',');
   const prompt = activePrompt(state);
@@ -310,7 +323,12 @@ export function winNowAction(state: GameState): GameAction | null {
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  if (!canStillWin(state)) return null;
+  return winLine(state, false) ?? (discountTurn(state) ? winLine(state, true) : null);
+}
+
+/** winNowAction's search (`wide`: discountTurn). */
+function winLine(state: GameState, wide: boolean): GameAction | null {
+  if (!canStillWin(state, undefined, wide)) return null;
   const rd = state.corp.rd.map(c => c.instanceId).join();
   // Nothing hidden on the Runner's side either (found-list row 27): a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
@@ -327,11 +345,11 @@ export function winNowAction(state: GameState): GameAction | null {
   const search = (s: GameState, depth: number): boolean => {
     if (s.winner === 'corp') return s.corp.score >= pointsToWin(s, 'corp') || blind(s);
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return false;
-    if (!canStillWin(s)) return false;
+    if (!canStillWin(s, undefined, wide)) return false;
     const k = key(s, true);
     if (seen.has(k)) return false;
     seen.add(k);
-    for (const action of steps(s)) {
+    for (const action of steps(s, wide)) {
       nodes++;
       let next: GameState;
       try {
@@ -347,7 +365,7 @@ export function winNowAction(state: GameState): GameAction | null {
     }
     return false;
   };
-  for (const action of steps(state)) {
+  for (const action of steps(state, wide)) {
     nodes++;
     let next: GameState;
     try {
@@ -404,7 +422,12 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  if (!canStillWin(state, 1)) return null;
+  return scoreLine(state, count, false) ?? (discountTurn(state) ? scoreLine(state, count, true) : null);
+}
+
+/** bestScoreLine's search (`wide`: discountTurn). */
+function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine | null {
+  if (!canStillWin(state, 1, wide)) return null;
   if (count) tally('scoreNow', 'searches');
   const points = (a: GameAction) => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
@@ -444,11 +467,11 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   const search = (s: GameState, depth: number, first: GameAction, points: number) => {
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return;
     // Only lines that can still match the best found go on (an upper bound, as for the win)
-    if (!canStillWin(s, Math.max(1, best.points - points))) return;
+    if (!canStillWin(s, Math.max(1, best.points - points), wide)) return;
     const k = key(s);
     if (seen.has(k)) return;
     seen.add(k);
-    for (const action of steps(s)) {
+    for (const action of steps(s, wide)) {
       nodes++;
       let next: GameState;
       try {
@@ -470,7 +493,7 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
       if (nodes >= WIN_NOW.nodes) return;
     }
   };
-  for (const action of steps(state)) {
+  for (const action of steps(state, wide)) {
     nodes++;
     let next: GameState;
     try {
