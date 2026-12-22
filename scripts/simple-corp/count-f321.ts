@@ -20,6 +20,7 @@ import { inDecision } from '../../src/ai/handValues';
 import { corpRezzes } from '../../src/ai/iceCosts';
 import { corpTurnIncome } from '../../src/ai/nextTurnMoney';
 import { GameRunner } from '../../src/ai/playout';
+import { onRezOnly } from '../../src/ai/rezTiming';
 import { agentDecision } from '../../src/ai/pricing';
 import { settled } from '../../src/ai/promptOutcome';
 import { REPLY, replySampled } from '../../src/ai/runnerReply';
@@ -36,7 +37,7 @@ const SCORED: Record<Need, number> = {
   ice: 0.12,
   money: 0.18,
   agenda: 0.25,
-  payoff: 1,
+  payoff: 0.15,
 };
 const SAMPLES = 24;
 
@@ -86,7 +87,11 @@ function needsOf(s: GameState): Partial<Record<Need, Read>> {
   const iced = Object.values(corp.servers).filter(v => v.isRemote && v.ice.length && v.root.length).length;
   const hqIce = corp.hq.some(c => typ(c) === 'ice');
   if (corp.hq.some(c => countsIcedRootsOf(c.cardCode)) && iced < 2 && !hqIce) out.payoff = { why: 'icedRemotes', answers: c => typ(c) === 'ice' };
-  else if (corp.hq.some(c => CARDS[c.cardCode]?.tagUse?.from === 'hq' && (CARDS[c.cardCode]?.tagUse?.needs ?? 0) > 0) && !s.runner.tags && ![...corp.hq, ...installed].some(c => gives(c, 'tags')))
+  else if (
+    corp.hq.some(c => CARDS[c.cardCode]?.tagUse?.from === 'hq' && (CARDS[c.cardCode]?.tagUse?.needs ?? 0) > 0 && !CARDS[c.cardCode]?.tagUse?.without) &&
+    !s.runner.tags &&
+    ![...corp.hq, ...installed].some(c => gives(c, 'tags'))
+  )
     out.payoff = { why: 'tagSource', answers: c => gives(c, 'tags') };
   else if (corp.hq.some(c => typ(c) === 'operation' && !!CARDS[c.cardCode]?.placesOn && CARDS[c.cardCode]?.placesOn !== 'ice') && !held && !installed.some(agenda))
     out.payoff = { why: 'agendaForCounters', answers: agenda };
@@ -114,7 +119,9 @@ const couldDig = (s: GameState, a: GameAction): boolean => {
   if (a.type === 'DRAW_CARD') return true;
   if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'REZ_CARD') return false;
   const card = findCardAnywhere(s, a.cardInstanceId);
-  return !!card && (cardSynergy(cardDef(card)).gives?.draw ?? 0) > 0;
+  // Spin Doctor draws on its rez, not on its use
+  if (!card || (a.type === 'USE_ABILITY' && onRezOnly(card))) return false;
+  return (cardSynergy(cardDef(card)).gives?.draw ?? 0) > 0;
 };
 interface Dig {
   action: GameAction;
@@ -348,7 +355,8 @@ function readGame(id: string, start: GameState, step: () => { state: GameState; 
         if (!needs[n] || !o) continue;
         o.row.clicks[name] = (o.row.clicks[name] ?? 0) + 1;
         o.row.proposed.push(...offered.filter(x => !o.row.proposed.includes(x)));
-        if (offered.length && !digs) o.row.turnedDown++;
+        // A modal draw card played for its other mode is not a dig turned down
+        if (offered.length && !digs && !offered.includes(name)) o.row.turnedDown++;
         if (digs) o.row.dug.push(name);
         if (!digs && rd.size > 3 && getLegalActions(before, 'corp').some(x => x.type === 'DRAW_CARD')) {
           const at = hash(`${id}|${n}|${turn}|${before.corp.clicks}|${i}`);
