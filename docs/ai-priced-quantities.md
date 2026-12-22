@@ -278,7 +278,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Tags past the first against a punisher whose use grows with them (R-414, additive):** … [at `tagScaleWorth` (`src/ai/tagUse.ts:59`), `resolvedSubDamage` (`src/ai/tagUse.ts:27`), `tagDamagePossible` (`src/ai/evaluate.ts:664`), `tagRunWorth` (`src/ai/tagUse.ts:89`); names `creditsLessCost`, `cardRate`, `agendaWorth`, `damageWorth`, `rootDeckAverage`]
 
 ### V8. n damage (the Corp's view and the Runner's)
-- **Owner:** `damageWorth` (`src/ai/damageClock.ts:93`): the cards lost (`cardRate`) and the step …
+- **Owner:** `damageWorth` (`src/ai/damageClock.ts:84`): the cards lost (`cardRate`) and the step …
 - **Copies:** none since untangle U1c commit 2 (`runScore`'s empty-grip term was deleted with runScore); asks not counted. No copy in the eight files: the board's clock is V18, core damage V19, the damage a Corp card can deal V20.
 - **Readers:** 11 outside cards/ (R-C1 S: the subroutine rows' net damage, "unless suffers" and …) [at `damageWorth` (`src/ai/subroutineCosts.ts:194`), `damageWorth` (`src/ai/cardPlans.ts:134`)]
 - **Caches, context:** `damageThreat`'s map (V20): by position (F3, 2026-11-26: valueModel …)
@@ -338,9 +338,9 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
 - **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:106`), `digValue` (`src/ai/runnerAI.ts:368`)]
-- **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:403`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:903`), `damageClock` (`src/ai/evaluate.ts:625`), `handThreatOdds` (`src/ai/damageClock.ts:330`), `handThreatCounts` (`src/ai/damageClock.ts:340`), `payOff` (`src/ai/damageClock.ts:431`), `ranSuccessfully` (`src/ai/damageClock.ts:375`), `openedStep` (`src/ai/runner/walkWorth.ts:178`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
-- **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:668`) … [at `coreStep` (`src/ai/damageClock.ts:683`); names `handValue`, `flatlineOdds`]
-- **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:180`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:205`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:385`), `agendaScorable` (`src/ai/damageClock.ts:297`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:279`)]
+- **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:406`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:903`), `damageClock` (`src/ai/evaluate.ts:625`), `handThreatOdds` (`src/ai/damageClock.ts:333`), `handThreatCounts` (`src/ai/damageClock.ts:343`), `payOff` (`src/ai/damageClock.ts:434`), `ranSuccessfully` (`src/ai/damageClock.ts:378`), `openedStep` (`src/ai/runner/walkWorth.ts:178`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
+- **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:688`) … [at `coreStep` (`src/ai/damageClock.ts:703`); names `handValue`, `flatlineOdds`]
+- **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:183`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:208`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:388`), `agendaScorable` (`src/ai/damageClock.ts:300`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:282`), `threatReach` (`src/ai/damageClock.ts:664`), `ownStealOpen` (`src/ai/damageClock.ts:647`)]
 
 ### V21 to V25 (rows the V-A recount found missing, added in V-B B1; ruling 12)
 - **V21, a point on the clock:** `pointValue` (`src/ai/valueModel.ts:96`) (the sum of the point steps) [at `pointGain` (`src/ai/valueModel.ts:276`), `pointsTerm` (`src/ai/valueModel.ts:372`)]
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30341 |
+| lines of src/ai | 30361 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
