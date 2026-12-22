@@ -254,6 +254,9 @@ export function averagedCardValue(card: CardInstance, state: GameState, viewer: 
   return pricing().averaging ? corpKeepValue(card.cardCode) : corpCardValue(card, state, viewer, left);
 }
 
+/** Pair arm gate (never merges): F356's price (a rezzed load asset at payoutWorth) inside this side's decisions only, beta's in the other side's. */
+const F356_ON = 'runner';
+
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
@@ -264,7 +267,7 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const power = state && card.isRezzed ? countersWorth(state, card, 'power', clockReads) : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
   const at = state ? rootPlace(state, card, viewer, left) : undefined;
-  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
+  if (state && profile && (pricing().rootSide === F356_ON || !(card.isRezzed && hosted > 0))) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
