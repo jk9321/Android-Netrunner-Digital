@@ -1,4 +1,4 @@
-import { cardDef, GameState, getCardScript } from '../../core';
+import { cardDef, GameState, getCardScript, PromptChoice } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES } from '../valueModel';
@@ -7,8 +7,9 @@ import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../breachWorth';
+import { breachedServer } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
-import { CardAI, TagUse } from './types';
+import { CardAI, PromptAsk, TagUse } from './types';
 import { cardTag } from '../evaluate';
 import { P } from '../pricing';
 import { K } from '../params';
@@ -41,6 +42,16 @@ const MINDSCAPING_USE: TagUse = {
   without: () => ({ corpCredits: 4, corpCards: 1 }),
   clock: false,
 };
+
+/**
+ * A free "you may access 1 additional card" prompt (Mercury, "Pretty" Mary; rules 7.3.5b): yes when one more access of
+ * the server (`server`: the one breached, or the card's own) is worth something, priced as the access price prices it
+ * (extraAccessWorth: the breach's limit + 1 less the limit, traps in). `step`: the card's prompt step.
+ */
+function freeExtraAccess({ state, side, prompt, memory }: PromptAsk, step: string, server: (state: GameState) => string | undefined): PromptChoice | undefined {
+  const at = side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === step ? server(state) : undefined;
+  return at ? { kind: 'effect_choice', optionId: extraAccessWorth(state, at, memory) > 0 ? 'yes' : 'no' } : undefined;
+}
 
 export const LIBERATION: Record<string, CardAI> = {
   // Strike Fund
@@ -117,7 +128,8 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, 0.6 * 0.5 * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Mercury: Chrome Libertador
-  '34010': { takesFromRd: true, synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
+  // The free extra access of the breached central, as "Pretty" Mary's (freeExtraAccess)
+  '34010': { takesFromRd: true, promptAnswer: ask => freeExtraAccess(ask, 'access', state => (state.activeRun ? breachedServer(state.activeRun) : undefined)), synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
   // Chrysopoeian Skimming
   '34011': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, rd: 0.5 } } },
   // S-Dobrado
@@ -758,10 +770,8 @@ export const LIBERATION: Record<string, CardAI> = {
   // "Pretty" Mary da Silva
   '34093': {
     takesFromRd: true,
-    // The extra R&D card, taken when the next R&D position is worth something (as Rotary's).
-    // Priced as the access price prices it (extraAccessWorth: the breach's limit + 1 less the limit, traps in)
-    promptAnswer: ({ state, side, prompt, memory }) =>
-      side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'extra' ? { kind: 'effect_choice', optionId: extraAccessWorth(state, 'rd', memory) > 0 ? 'yes' : 'no' } : undefined,
+    // The extra R&D card, taken when the next R&D position is worth something (as Rotary's): freeExtraAccess
+    promptAnswer: ask => freeExtraAccess(ask, 'extra', () => 'rd'),
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more
