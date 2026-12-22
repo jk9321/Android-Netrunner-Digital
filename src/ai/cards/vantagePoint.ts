@@ -281,7 +281,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Sleipnir
   '36030': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1, bioroid: 0.5, draw: 0.5 } } },
   // Vertigo
-  '36031': { synergy: { gives: { ice: 1, bioroid: 0.5 } } },
+  // Vertigo: "When the Runner passes this ice, if they have no [click] remaining, they cannot steal or trash Corp cards for
+  // the remainder of this run" (the walk's pass fact)
+  '36031': { synergy: { gives: { ice: 1, bioroid: 0.5 } }, holdFacts: { pass: { if: { clicksAtMost: 0 }, does: [{ kind: 'cannotStealOrTrash' }] } } },
   // Caveat Emptor
   '36032': { synergy: { gives: { econ: 2 } } },
   // realloc()
