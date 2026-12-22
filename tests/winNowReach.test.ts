@@ -364,7 +364,7 @@ describe('win-now rezzes a card that takes a click off a double in HQ', () => {
   const SYNCHRO = '36027';
   const FLOOD = '36053';
   const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/f331-butts-700140-t14.json', import.meta.url), 'utf8'));
-  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, true)).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
+  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, 'discount')).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
 
   it('butts in seats, seed 700140, turn 14, 6-6 on the last click: the rez, Flood the Market, an advance and the score win', () => {
     const s = board();
@@ -451,9 +451,11 @@ describe('soundness: the cut search finds every win and score the uncut search f
   const ISSUAQ_AGENDAS = ['30067', '30052', '30060', '30070', '34040']; // Offworld Office 4/2, + the base 3/2s, Hub 3/1, 5/3
   // 'discount': Synchrocyclotron (36027), rezzed or not, beside Flood the Market and empty iced remotes
   const DISCOUNT_OPERATIONS = ['36053', '36053', '36053', '30075'];
+  // 'trade': Moon Pool (33042) installed or in HQ, beside Kingmaking (34113: a 1-point agenda from HQ rides along) and cheap agendas
+  const TRADE_AGENDAS = ['34113', '30070', '30052', '34049', '30070'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : 3));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : 4));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -462,7 +464,7 @@ describe('soundness: the cut search finds every win and score the uncut search f
     s.corp.clicks = int(1, 4);
     s.corp.credits = int(0, 15);
     s.corp.score = int(2, 6);
-    const agendaPool = family === 'issuaq' ? ISSUAQ_AGENDAS : family === 'requirement' ? REQUIREMENT_AGENDAS : AGENDAS;
+    const agendaPool = family === 'issuaq' ? ISSUAQ_AGENDAS : family === 'requirement' ? REQUIREMENT_AGENDAS : family === 'trade' ? TRADE_AGENDAS : AGENDAS;
     if (family === 'issuaq') {
       setIdentity(s, 'corp', '33104');
       const counters = int(0, 3);
@@ -493,11 +495,17 @@ describe('soundness: the cut search finds every win and score the uncut search f
     }
     for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(family === 'discount' ? DISCOUNT_OPERATIONS : OPERATIONS));
     if (family === 'discount') installCorpForTest(s, '36027', 'remote-9', r() < 0.5);
+    if (family === 'trade') {
+      if (r() < 0.7) installCorpForTest(s, '33042', 'remote-9', r() < 0.5);
+      else giveCard(s, 'corp', '33042');
+      for (let i = int(1, 2); i > 0; i--) giveCard(s, 'corp', pick(TRADE_AGENDAS));
+    }
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement', 'discount'] as const) {
-    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? 150);
+  for (const family of ['issuaq', 'requirement', 'discount', 'trade'] as const) {
+    // A trade board's uncut search takes most of a second
+    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' ? 60 : 150));
     it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
       let wins = 0;
       let scores = 0;

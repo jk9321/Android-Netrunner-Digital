@@ -472,6 +472,9 @@ export interface CardAI {
   /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
    * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
   scoresArchivedAgenda?: true;
+  /** An agenda that, as it is scored, may add an agenda from HQ worth up to this many points to the score area (Kingmaking):
+   * read by winNow.ts's count of what this turn can still score. */
+  scoresHqAgenda?: number;
   /** An advancement counter the Corp may place on an installed card before the Runner accesses it (Pravdivost: the
    * Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`; Syailendra: each encounter at
    * `minHosted` or more hosted advancement counters, and a `subroutine`; Akhet: a subroutine): read once per server by

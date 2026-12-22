@@ -111,6 +111,8 @@ export const stolenPointsOf = (code: string, serverId: string): number =>
   (serverId !== 'archives' ? CARDS[code]?.stolenPoints : undefined) ?? getCardDefinition(code).agenda_points ?? 0;
 /** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
 export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
+/** The most points of an agenda from HQ that scoring this one may add (CardAI scoresHqAgenda: Kingmaking), or undefined. */
+export const scoresHqAgendaOf = (code: string): number | undefined => CARDS[code]?.scoresHqAgenda;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

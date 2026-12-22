@@ -6,7 +6,6 @@ import {
   activePrompt,
   advancementRequirement,
   cardDef,
-  executeAction,
   availableCredits,
   findLegalAction,
   getLegalActions,
@@ -445,10 +444,10 @@ export class SimpleCorpAI implements Agent {
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
       const score = scoreNowPlan(v);
-      // Moon Pool's line answers its own prompts (agendaCountersAnswer), unless it gives up points a score-this-turn line takes
-      const line = agendaCountersAnswer(v);
-      if (line && isLegalAction(state, line) && (!score || (scoreNowPlan(executeAction(v, line))?.points ?? 0) >= score.points)) return line;
       if (score) return score.first;
+      // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
+      const line = agendaCountersAnswer(v);
+      if (line && isLegalAction(state, line)) return line;
       return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
     }
     const legal = keptActions(view, getLegalActions(state, 'corp'));
