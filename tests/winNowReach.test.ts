@@ -565,7 +565,7 @@ describe('soundness: the cut search finds every win and score the uncut search f
       }
       console.log(`soundness sweep '${family}': ${FAMILY_BOARDS} boards, ${wins} with a win, ${scores} with a score`);
       expect(misses).toEqual([]);
-      expect(wins).toBeGreaterThan(5);
+      expect(wins).toBeGreaterThan(FAMILY_BOARDS / 30);
     }, 300_000);
   }
 
