@@ -125,7 +125,11 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   // double is discounted
   const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
   if (reach === 'discount' && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
-  // The 'rd' search: an installed trade card's use takes no click, so its first counter is one more; each needs an agenda to trade
+  // A card whose use takes no click (Hype Machine and Vladisibirsk City Grid installed, Remastered Edition once scored): no click
+  // covers its first counter, so that is one more. A trade card's only in the 'rd' search, which alone uses it, and each needs an
+  // agenda to trade
+  const scored = corp.scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0);
+  budget += [...installed, ...corp.hq.filter(c => cardDef(c).type_code === 'agenda'), ...scored].filter(c => freeCounters(c) && !isTrade(c)).length;
   if (reach === 'rd') budget += Math.min(tradable(state), installed.filter(isTrade).length);
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
@@ -230,6 +234,10 @@ const countsIced = (state: GameState): boolean => usableSources(state).some(c =>
  * HQ (playDiscountUse). It tries that rez and counts that click (canStillWin).
  */
 const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
+
+/** A card that places counters by an ability that takes no click. */
+const freeCounters = (card: CardInstance): boolean =>
+  !!placesCountersOf(card.cardCode) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
 
 /** A card whose use trades agendas for advancement counters (CardAI agendaCounters: Moon Pool). */
 const isTrade = (card: CardInstance): boolean => !!agendaCountersOf(card.cardCode);
