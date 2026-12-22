@@ -402,7 +402,9 @@ export interface CardAI {
   counters?: Partial<Record<CounterType, CounterWorth>>;
   /**
    * The first counter of a type on it, in credits, where it is worth more than the later ones (`counters`): it turns an
-   * empty breaker back into one that breaks. Read by the step (counterValues.ts counterSteps).
+   * empty breaker back into one that breaks. Read by the step (counterValues.ts counterSteps). Each side pays for it once:
+   * the Runner on the card (its ice prices don't move with the count), the Corp in its ice, which reads the real count (its
+   * board takes no price for these counters; iceValues.ts stocked, evaluate.ts addRigCard).
    */
   firstCounter?: Partial<Record<CounterType, number>>;
   /** One counter on it worked out from what it turns into. */
