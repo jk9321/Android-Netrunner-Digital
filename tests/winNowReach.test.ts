@@ -360,6 +360,23 @@ describe('win-now installs into an empty iced remote while a card counts iced re
  * Synchrocyclotron (36027): "The first double operation you play each turn costs [click] less to play." Unrezzed, its rez
  * (no click; rule 5.6.2a, a paid ability window) belongs to the line that then plays a double: Flood the Market on the last click.
  */
+// A counter for no click (Hype Machine) widens the second search's bound alone: a win that does without it is still found in time
+it('I Ship It, seed 701388, turn 17, with Hype Machine installed: the win that takes most of the positions is found', () => {
+  const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/free-counters-iship-701388-t17.json', import.meta.url), 'utf8'));
+  expect(winNow(s)).not.toBeNull();
+  expect(followWinNow(structuredClone(s)).winner).toBe('corp');
+});
+
+// Flood the Market has left HQ while it asks for its target, and counts the iced remotes then: an agenda installed into an iced
+// remote and one into a new remote are still two positions
+it.each([
+  ['butts in seats, seed 702161, turn 14', 'f366-butts-702161-t14'],
+  ['High Speed Rail, seed 702176, turn 10', 'f366-hsr-702176-t10'],
+])('%s: the agenda goes into the iced remote, and Flood the Market finishes it for 3 points', (_, name) => {
+  const s: GameState = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
+  expect(scoreNowPlan(s)?.points).toBe(3);
+});
+
 describe('win-now rezzes a card that takes a click off a double in HQ', () => {
   const SYNCHRO = '36027';
   const FLOOD = '36053';
@@ -452,8 +469,8 @@ describe('soundness: the cut search finds every win and score the uncut search f
   // 'discount': Synchrocyclotron (36027), rezzed or not, beside Flood the Market and empty iced remotes
   const DISCOUNT_OPERATIONS = ['36053', '36053', '36053', '30075'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : 3));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'free' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : 7));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -493,10 +510,28 @@ describe('soundness: the cut search finds every win and score the uncut search f
     }
     for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(family === 'discount' ? DISCOUNT_OPERATIONS : OPERATIONS));
     if (family === 'discount') installCorpForTest(s, '36027', 'remote-9', r() < 0.5);
+    // Counters for no click: an agenda short of its requirement beside Hype Machine or a Vladisibirsk City Grid that holds 2, and
+    // Remastered Edition in the score area with its counter
+    if (family === 'free') {
+      s.corp.clicks = int(0, 2);
+      s.corp.score = int(4, 6);
+      const agenda = installCorpForTest(s, pick(AGENDAS), 'remote-9');
+      s.corp.servers['remote-9'].root.find(x => x.instanceId === agenda)!.advancementCounters = int(0, 2);
+      const grid = r() < 0.5;
+      const helper = installCorpForTest(s, grid ? '33056' : '36055', 'remote-9', true);
+      if (grid) s.corp.servers['remote-9'].root.find(x => x.instanceId === helper)!.advancementCounters = int(1, 2);
+      if (r() < 0.3) {
+        const id = installCorpForTest(s, '26047', 'remote-8');
+        const [card] = s.corp.servers['remote-8'].root.splice(s.corp.servers['remote-8'].root.findIndex(x => x.instanceId === id), 1);
+        card.tokens = { ...card.tokens, agenda: 1 };
+        s.corp.scoreArea.push(card);
+        delete s.corp.servers['remote-8'];
+      }
+    }
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement', 'discount'] as const) {
+  for (const family of ['issuaq', 'requirement', 'discount', 'free'] as const) {
     const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? 150);
     it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
       let wins = 0;
