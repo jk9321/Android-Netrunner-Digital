@@ -138,9 +138,9 @@ export function bruteWith(factsOf: FactsOf) {
       const moved: Next = w => this.approach(w, j, pos - 1);
       const end: Next = w => this.ended(w, j);
       // Passing the ice met rezzed (6.9.4a; bypassed too, 6.5.8a): its pass facts while their click condition holds
-      // (Vertigo); an unrezzed ice passed has no abilities
+      // (Vertigo); an unrezzed ice passed has no abilities, an ice trashed in its own encounter is not passed
       const f = ice.passFacts;
-      const next: Next = f ? w => (f.if?.clicksAtMost === undefined || w.clicks <= f.if.clicksAtMost ? this.effects(w, ice.card, f.does, 0, moved, end) : moved(w)) : moved;
+      const next: Next = f ? w => (!w.trashed.includes(ice.card.instanceId) && (f.if?.clicksAtMost === undefined || w.clicks <= f.if.clicksAtMost) ? this.effects(w, ice.card, f.does, 0, moved, end) : moved(w)) : moved;
       // An ice that trashed itself on an earlier run is not there
       if (ws.trashed.includes(ice.card.instanceId)) return moved(ws);
       if (!ice.rezzed && !ws.up.includes(ice.card.instanceId)) {
