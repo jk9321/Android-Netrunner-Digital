@@ -6,6 +6,7 @@
  * stolen on the Runner turn after. On a sample of boards fixed by a hash of the deal and turn, the look-ahead scores the
  * pick against each dig at 24 reply samples.
  *   DEALS=scripts/simple-corp/std-deals.json SHARD=0/4 bun scripts/simple-corp/count-f321.ts
+ *   RECORDS=games.jsonl reads recorded games (record.ts) instead of playing, asking the rules at each need what they offer
  *   ARGS="human" reads the recorded human games with an AI Corp instead (needs and picks only)
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -22,16 +23,21 @@ import { GameRunner } from '../../src/ai/playout';
 import { agentDecision } from '../../src/ai/pricing';
 import { settled } from '../../src/ai/promptOutcome';
 import { REPLY, replySampled } from '../../src/ai/runnerReply';
-import { SimpleCorpAI, creditFloor, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, creditFloor, locked, scoringRemote } from '../../src/ai/simpleCorp';
 import { cardSynergy } from '../../src/ai/synergyTags';
 import { PLANNER, corpDecisionView, planTurn } from '../../src/ai/turnPlanner';
 
 const ARGS = process.env.ARGS ?? '';
-const HELD_BACK = /^(A Perfect Flag|nobody has to drown!|Twink by the Pool|KhusYUM|Up in Arms|goodstuff MuslihaT)/i;
+const HELD_BACK = /^(A Perfect Flag|nobody has to drown!|Twink by the Pool|KhusYUM|Up in Arms|goodstuff MuslihaT|BLUE TSUNAMI)/i;
 const NEEDS = ['ice', 'money', 'agenda', 'payoff'] as const;
 type Need = (typeof NEEDS)[number];
 /** Share of games whose sampled board is scored, by need; fixed from how often each need occurs, before any score was read. */
-const SCORED: Record<Need, number> = { ice: 0.12, money: 0.18, agenda: 0.25, payoff: 1 };
+const SCORED: Record<Need, number> = {
+  ice: 0.12,
+  money: 0.18,
+  agenda: 0.25,
+  payoff: 1,
+};
 const SAMPLES = 24;
 
 const typ = (c: CardInstance) => cardDef(c).type_code;
@@ -68,7 +74,11 @@ function needsOf(s: GameState): Partial<Record<Need, Read>> {
   const noIce = !corp.hq.some(usable);
   if (noIce) {
     const bare = ['hq', 'rd'].filter(id => !corp.servers[id].ice.length);
-    if (bare.length || (held && !shut)) out.ice = { why: [...bare, held && !shut ? 'agendaWaits' : ''].filter(Boolean).join('+'), answers: usable };
+    if (bare.length || (held && !shut))
+      out.ice = {
+        why: [...bare, held && !shut ? 'agendaWaits' : ''].filter(Boolean).join('+'),
+        answers: usable,
+      };
   }
   if (corp.credits < creditFloor(s) && !corp.hq.some(econ)) out.money = { why: 'underFloor', answers: econ };
   const installed = Object.values(corp.servers).flatMap(v => v.root);
@@ -83,20 +93,28 @@ function needsOf(s: GameState): Partial<Record<Need, Read>> {
   return out;
 }
 
-/** Cards an action brings from R&D to HQ, its prompts answered by the AI. */
+/** The engine's first legal answer: cheap, so a modal card's draw may be missed (digsOf counts the card as 1 then). */
+const firstAnswer = (b: GameState) => getLegalActions(b, activePrompt(b)!.side).find(a => a.type === 'RESOLVE_PROMPT');
+/** Cards an action brings from R&D to HQ. */
 function drawnBy(s: GameState, a: GameAction): number {
+  const after = settled(s, a, 'countF321', undefined, firstAnswer);
+  return after ? toHq(s, after) : 0;
+}
+/** Cards that were in R&D on `s` and are in HQ on `after`. */
+function toHq(s: GameState, after: GameState): number {
   const rd = new Set(s.corp.rd.map(c => c.instanceId));
-  const had = new Set(s.corp.hq.map(c => c.instanceId));
-  return settled(s, a, 'countF321')?.corp.hq.filter(c => rd.has(c.instanceId) && !had.has(c.instanceId)).length ?? 0;
+  return after.corp.hq.filter(c => rd.has(c.instanceId)).length;
 }
 const label = (s: GameState, a: GameAction): string => {
   const card = 'cardInstanceId' in a && typeof a.cardInstanceId === 'string' ? findCardAnywhere(s, a.cardInstanceId) : null;
   return card ? `${a.type} ${cardDef(card).title}` : a.type;
 };
+/** A click draw, or a play, use or rez of a card marked as one that draws (synergy fact). */
 const couldDig = (s: GameState, a: GameAction): boolean => {
-  if (a.type === 'DRAW_CARD' || a.type === 'PLAY_OPERATION_OR_EVENT' || a.type === 'USE_ABILITY') return true;
-  const card = a.type === 'REZ_CARD' ? findCardAnywhere(s, a.cardInstanceId) : null;
-  return !!card && typ(card) === 'asset';
+  if (a.type === 'DRAW_CARD') return true;
+  if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && a.type !== 'REZ_CARD') return false;
+  const card = findCardAnywhere(s, a.cardInstanceId);
+  return !!card && (cardSynergy(cardDef(card)).gives?.draw ?? 0) > 0;
 };
 interface Dig {
   action: GameAction;
@@ -118,8 +136,8 @@ const digsOf = (s: GameState): Dig[] => {
   for (const action of getLegalActions(s, 'corp')) {
     if (!couldDig(s, action)) continue;
     const name = label(s, action);
-    const n = drawnBy(s, action);
-    if (n > 0 && (seen.get(name)?.n ?? 0) < n) seen.set(name, { action, name, n });
+    const n = Math.max(1, drawnBy(s, action));
+    if ((seen.get(name)?.n ?? 0) < n) seen.set(name, { action, name, n });
   }
   return [...seen.values()];
 };
@@ -134,7 +152,11 @@ diag.onCandidates = (side, values, actions) => {
 
 /** Every candidate's look-ahead value at SAMPLES uniform reply samples, by name. */
 function score(s: GameState, actions: GameAction[]): Record<string, number> {
-  const keep = { top: REPLY.top, samples: REPLY.samples, candidates: PLANNER.candidates };
+  const keep = {
+    top: REPLY.top,
+    samples: REPLY.samples,
+    candidates: PLANNER.candidates,
+  };
   proposed = null;
   Object.assign(REPLY, { top: null, samples: SAMPLES });
   PLANNER.candidates = 9;
@@ -145,7 +167,19 @@ function score(s: GameState, actions: GameAction[]): Record<string, number> {
       return inDecision(view, 'corp', () => {
         const rules = new SimpleCorpAI({ search: false });
         const reply: NonNullable<Parameters<typeof planTurn>[3]['reply']> = (b, leaf, call) => replySampled(b, leaf, call);
-        return planTurn(copy, 'corp', actions.map((action, i) => ({ action, score: 9 - i })), { rank: b => rules.rankMain(b), answer: b => rules.chooseAction(b), reply, memory: { line: [] } }) ?? actions[0];
+        return (
+          planTurn(
+            copy,
+            'corp',
+            actions.map((action, i) => ({ action, score: 9 - i })),
+            {
+              rank: b => rules.rankMain(b),
+              answer: b => rules.chooseAction(b),
+              reply,
+              memory: { line: [] },
+            },
+          ) ?? actions[0]
+        );
       });
     });
     const got = proposed as { values: number[]; actions: GameAction[] } | null;
@@ -155,6 +189,28 @@ function score(s: GameState, actions: GameAction[]): Record<string, number> {
     PLANNER.candidates = keep.candidates;
     proposed = null;
   }
+}
+
+/** What the rules offer the look-ahead on this board: the first three distinct picks of the steps in order (mainCandidates). */
+function offersOf(s: GameState): GameAction[] {
+  const copy = structuredClone(s);
+  const steps = SIMPLE.steps;
+  const rules = new SimpleCorpAI({ search: false });
+  const out: GameAction[] = [];
+  try {
+    for (const name of steps) {
+      if (out.length >= SIMPLE.lookahead) break;
+      SIMPLE.steps = [name];
+      const a = rules.rankMain(copy)[0]?.action;
+      // A step with nothing to offer falls back to a credit
+      if (!a || (a.type === 'GAIN_CREDIT' && !['money', 'solvent'].includes(name)) || out.some(b => JSON.stringify(a) === JSON.stringify(b))) continue;
+      out.push(a);
+      if (a.type === 'SCORE_AGENDA') break;
+    }
+  } finally {
+    SIMPLE.steps = steps;
+  }
+  return out;
 }
 
 interface NeedTurn {
@@ -188,8 +244,12 @@ interface Pending {
 }
 
 /** One game, stepped by `step` (null at the end): the need turns, and the hash-picked board of each need. */
-function readGame(id: string, start: GameState, step: () => { state: GameState; last: GameAction } | null) {
+function readGame(id: string, start: GameState, step: () => { state: GameState; last: GameAction } | null, ask = false, drew?: () => number) {
   const turns: NeedTurn[] = [];
+  /** R&D cards gone by the start of each Corp turn, and the turns a draw card sat in HQ v was used, by title */
+  const seen: number[] = [];
+  const engine: Record<string, [number, number]> = {};
+  const deckSize = start.corp.rd.length + start.corp.hq.length;
   const boards: Partial<Record<Need, Pending>> = {};
   let s = start;
   let open = new Map<Need, { row: NeedTurn; answers: (c: CardInstance) => boolean }>();
@@ -232,6 +292,9 @@ function readGame(id: string, start: GameState, step: () => { state: GameState; 
         turn = before.turnNumber;
         corpTurns++;
         dugNoNeedThisTurn = false;
+        seen.push(deckSize - before.corp.rd.length);
+        for (const t of new Set(before.corp.hq.filter(c => typ(c) !== 'agenda' && typ(c) !== 'ice' && (cardSynergy(cardDef(c)).gives?.draw ?? 0) > 0).map(c => cardDef(c).title)))
+          (engine[t] ??= [0, 0])[0]++;
       }
       const fresh = NEEDS.filter(n => needs[n] && !open.has(n));
       const ways = fresh.length ? asCorp(before, copy => Object.fromEntries(digsOf(copy).map(d => [d.name, d.n]))) : {};
@@ -239,22 +302,43 @@ function readGame(id: string, start: GameState, step: () => { state: GameState; 
         const r = needs[n]!;
         const hits = before.corp.rd.filter(r.answers).length;
         const size = before.corp.rd.length;
-        const row: NeedTurn = { need: n, turn, why: r.why, cr: before.corp.credits, rich: before.corp.credits >= asCorp(before, creditFloor) + 4, hits, rd: size, odds: [1, 2, 3].map(k => oddsIn(k, hits, size)), ways, clicks: {}, proposed: [], turnedDown: 0, dug: [], met: false };
+        const row: NeedTurn = {
+          need: n,
+          turn,
+          why: r.why,
+          cr: before.corp.credits,
+          rich: before.corp.credits >= asCorp(before, creditFloor) + 4,
+          hits,
+          rd: size,
+          odds: [1, 2, 3].map(k => oddsIn(k, hits, size)),
+          ways,
+          clicks: {},
+          proposed: [],
+          turnedDown: 0,
+          dug: [],
+          met: false,
+        };
         turns.push(row);
         open.set(n, { row, answers: r.answers });
       }
     }
     proposed = null;
+    const asked = main && ask && Object.keys(needs).length ? offersOf(before) : null;
+    const drawn = main ? drew?.() : undefined;
     const next = step();
     if (!next) break;
     s = next.state;
     const a = next.last;
     if (main && a.player === 'corp') {
-      const got = proposed as { values: number[]; actions: GameAction[] } | null;
+      const got = asked ? { actions: asked } : (proposed as { values: number[]; actions: GameAction[] } | null);
+      if ('cardInstanceId' in a && (a.type === 'INSTALL_CARD' || a.type === 'PLAY_OPERATION_OR_EVENT')) {
+        const t = cardDef(findCardAnywhere(before, a.cardInstanceId)!).title;
+        if (engine[t]) engine[t][1]++;
+      }
       const rd = new Set(before.corp.rd.map(c => c.instanceId));
       const name = label(before, a);
-      const digs = couldDig(before, a) && asCorp(before, copy => drawnBy(copy, a)) > 0;
-      const offered = (got?.actions ?? [a]).filter(x => couldDig(before, x) && (x.type === 'DRAW_CARD' || asCorp(before, copy => drawnBy(copy, x)) > 0)).map(x => label(before, x));
+      const digs = drawn === undefined ? couldDig(before, a) && asCorp(before, copy => drawnBy(copy, a)) > 0 : drawn > 0;
+      const offered = (got?.actions ?? [a]).filter(x => couldDig(before, x)).map(x => label(before, x));
       if (digs && !Object.keys(needs).length) {
         digNoNeed++;
         dugNoNeedThisTurn = true;
@@ -295,7 +379,21 @@ function readGame(id: string, start: GameState, step: () => { state: GameState; 
     w.row.stolenHq = stolenHq;
     w.row.stolenRd = stolenRd;
   }
-  return { state: s, turns, boards, corpTurns, decisions, digNeed, digNoNeed, discardAfterNoNeed, quietTurns, quietHq, quietRd };
+  return {
+    state: s,
+    turns,
+    boards,
+    corpTurns,
+    decisions,
+    digNeed,
+    digNoNeed,
+    discardAfterNoNeed,
+    quietTurns,
+    quietHq,
+    quietRd,
+    seen,
+    engine,
+  };
 }
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -312,26 +410,109 @@ function playStandard() {
   for (const [seed, corpName, runnerName] of deals.slice(from, from + n).filter((_, i) => i % shards === shard)) {
     const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
     const gr = new GameRunner({ ...s0, stops: { corp: 'ai', runner: 'ai' } }, { corp: new SimpleCorpAI(), runner: createAgent('runner', 'normal') });
-    const { state, boards, ...rest } = readGame(String(seed), gr.state, () => (gr.step() && gr.last ? { state: gr.state, last: gr.last } : null));
-    const heldBack = HELD_BACK.test(corpName) || HELD_BACK.test(runnerName);
-    const scored = NEEDS.flatMap(need => {
-      const b = boards[need];
-      if (!b || heldBack || hash(`score|${need}|${seed}`) >= SCORED[need]) return [];
-      const digs = asCorp(b.state, digsOf).filter(d => d.name !== label(b.state, b.pick)).sort((x, y) => Number(y.action.type === 'DRAW_CARD') - Number(x.action.type === 'DRAW_CARD') || y.n - x.n).slice(0, 4);
-      const draw = getLegalActions(b.state, 'corp').find(a => a.type === 'DRAW_CARD')!;
-      const actions = [b.pick, draw, ...digs.map(d => d.action).filter(a => a.type !== 'DRAW_CARD')];
-      const c = b.state.corp;
-      return [{ need, turn: b.turn, clicks: c.clicks, cr: c.credits, hq: c.hq.length, agendas: c.hq.filter(agenda).length, hqIce: c.servers.hq.ice.length, rdIce: c.servers.rd.ice.length, remoteIce: scoringRemote(b.state)?.ice.length ?? 0, why: asCorp(b.state, needsOf)[need]?.why, pick: label(b.state, b.pick), values: score(b.state, actions), cards: Object.fromEntries(digs.map(d => [d.name, d.n])) }];
-    });
-    console.log(JSON.stringify({ seed, corp: corpName, runner: runnerName, heldBack, winner: state.winner, turn: state.turnNumber, ...rest, scored }));
+    report(
+      seed,
+      corpName,
+      runnerName,
+      readGame(String(seed), gr.state, () => (gr.step() && gr.last ? { state: gr.state, last: gr.last } : null)),
+    );
+  }
+}
+
+function report(seed: number, corpName: string, runnerName: string, game: ReturnType<typeof readGame>) {
+  const { state, boards, ...rest } = game;
+  const heldBack = HELD_BACK.test(corpName) || HELD_BACK.test(runnerName);
+  const scored = NEEDS.flatMap(need => {
+    const b = boards[need];
+    if (!b || heldBack || process.env.SCORE === '0' || hash(`score|${need}|${seed}`) >= SCORED[need]) return [];
+    const digs = asCorp(b.state, digsOf)
+      .filter(d => d.name !== label(b.state, b.pick))
+      .sort((x, y) => Number(y.action.type === 'DRAW_CARD') - Number(x.action.type === 'DRAW_CARD') || y.n - x.n)
+      .slice(0, 4);
+    const draw = getLegalActions(b.state, 'corp').find(a => a.type === 'DRAW_CARD')!;
+    const actions = [b.pick, draw, ...digs.map(d => d.action).filter(a => a.type !== 'DRAW_CARD')];
+    const c = b.state.corp;
+    return [
+      {
+        need,
+        turn: b.turn,
+        clicks: c.clicks,
+        cr: c.credits,
+        hq: c.hq.length,
+        agendas: c.hq.filter(agenda).length,
+        hqIce: c.servers.hq.ice.length,
+        rdIce: c.servers.rd.ice.length,
+        remoteIce: scoringRemote(b.state)?.ice.length ?? 0,
+        why: asCorp(b.state, needsOf)[need]?.why,
+        pick: label(b.state, b.pick),
+        values: score(b.state, actions),
+        cards: Object.fromEntries(digs.map(d => [d.name, d.n])),
+      },
+    ];
+  });
+  console.log(
+    JSON.stringify({
+      seed,
+      corp: corpName,
+      runner: runnerName,
+      heldBack,
+      winner: state.winner,
+      turn: state.turnNumber,
+      ...rest,
+      scored,
+    }),
+  );
+}
+
+/** Games recorded by record.ts, rebuilt move by move. */
+function readRecords(file: string) {
+  const lines = readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .filter((_, i) => i % shards === shard);
+  for (const line of lines) {
+    const g = JSON.parse(line) as {
+      config: { seed: number; corp: string; runner: string };
+      startStops: GameState['stops'];
+      moves: GameAction[];
+    };
+    const { seed, corp, runner } = g.config;
+    let s: GameState = {
+      ...createInitialGameState(deckGameSetup(seed, deckNamed(corp) as never, deckNamed(runner) as never)),
+      stops: g.startStops,
+    };
+    const start = s;
+    let k = 0;
+    const step = () => {
+      const last = g.moves[k++];
+      if (!last) return null;
+      s = executeAction(s, last);
+      return { state: s, last };
+    };
+    // Cards the next move brings to HQ by the Corp's next decision, or its turn's end
+    const drew = () => {
+      let after = s;
+      let j = k;
+      do after = executeAction(after, g.moves[j++]);
+      while (g.moves[j] && after.activePlayer === 'corp' && after.turnNumber === s.turnNumber && !isMain(after) && after.corp.clicks > 0);
+      return toHq(s, after);
+    };
+    report(seed, corp, runner, readGame(String(seed), start, step, true, drew));
   }
 }
 
 /** Recorded games whose Corp was the AI: the same needs on the moves as played (the AI of that day, so no proposals). */
 function readHuman() {
   const dir = 'tests/fixtures/human-games';
-  for (const f of readdirSync(dir).filter(x => x.endsWith('.json')).sort()) {
-    const g = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) as { config: { seed: number; ai: string; corpDeck: never; runnerDeck: never }; startsAt?: number; startStops?: GameState['stops']; moves: GameAction[] };
+  for (const f of readdirSync(dir)
+    .filter(x => x.endsWith('.json'))
+    .sort()) {
+    const g = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) as {
+      config: { seed: number; ai: string; corpDeck: never; runnerDeck: never };
+      startsAt?: number;
+      startStops?: GameState['stops'];
+      moves: GameAction[];
+    };
     const name = (g.config.corpDeck as { name: string }).name;
     if (g.config.ai !== 'corp' || g.startsAt || HELD_BACK.test(name) || HELD_BACK.test((g.config.runnerDeck as { name: string }).name)) continue;
     let s = createInitialGameState(deckGameSetup(g.config.seed, g.config.corpDeck, g.config.runnerDeck));
@@ -350,9 +531,24 @@ function readHuman() {
       return { state: s, last };
     };
     const { state, turns, corpTurns, decisions, digNeed, digNoNeed, discardAfterNoNeed } = readGame(f, s, step);
-    console.log(JSON.stringify({ game: f, corp: name, winner: state.winner, turn: state.turnNumber, error, corpTurns, decisions, digNeed, digNoNeed, discardAfterNoNeed, turns }));
+    console.log(
+      JSON.stringify({
+        game: f,
+        corp: name,
+        winner: state.winner,
+        turn: state.turnNumber,
+        error,
+        corpTurns,
+        decisions,
+        digNeed,
+        digNoNeed,
+        discardAfterNoNeed,
+        turns,
+      }),
+    );
   }
 }
 
-if (/\bhuman\b/.test(ARGS)) readHuman();
+if (process.env.RECORDS) readRecords(process.env.RECORDS);
+else if (/\bhuman\b/.test(ARGS)) readHuman();
 else playStandard();
