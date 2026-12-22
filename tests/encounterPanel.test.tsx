@@ -493,15 +493,35 @@ describe('Corp Run Panel intrusion chyron & command-center POV', () => {
     expect(breachHtml).toContain('Server breached — Runner accessing files.');
     expect(breachHtml).not.toContain('Perimeter bypassed');
 
-    // 4. Runner POV does not show Corp chyron
+    // 4. Runner POV does not show Corp chyron or Corp vertical cascade; uses Terminal Line-Print + Terminal Stdout Print
     const runnerHtml = renderAs(s, 'runner', seat => (
       <RunOverlay state={seat.state} {...baseProps} runnerControls themeSide="runner" />
     ));
     expect(runnerHtml).not.toContain('data-testid="corp-intrusion-chyron"');
+    expect(runnerHtml).not.toContain('fx-enc-header-in');
+    expect(runnerHtml).not.toContain('fx-enc-sub-in');
     expect(runnerHtml).toContain('RUN // HQ');
+    expect(runnerHtml).toContain('fx-runner-phase-wipe');
+    expect(runnerHtml).toContain('fx-runner-phase-in');
+    expect(runnerHtml).toContain('fx-runner-phase-caret');
+    expect(runnerHtml).toContain('fx-runner-stdout');
+    expect(runnerHtml).toContain('fx-runner-stdout-tick');
+    expect(runnerHtml).toContain('Encounter Ice');
+
+    // 5. Runner POV shows "Ice Broken" in emerald once all subroutines are broken, and Terminal Stdout Print on breach
+    const sAllBroken = structuredClone(s);
+    sAllBroken.activeRun!.encounter!.broken = [true, true, true];
+    const brokenHtml = renderAs(sAllBroken, 'runner', seat => (
+      <RunOverlay state={seat.state} {...baseProps} runnerControls themeSide="runner" />
+    ));
+    expect(brokenHtml).toContain('Ice Broken');
+
+    const runnerBreachHtml = renderAs(sBreach, 'runner', seat => (
+      <RunOverlay state={seat.state} {...baseProps} runnerControls themeSide="runner" />
+    ));
+    expect(runnerBreachHtml).toContain('Breaching Server');
+    expect(runnerBreachHtml).toContain('border-emerald-500/80');
+    expect(runnerBreachHtml).toContain('fx-runner-stdout');
+    expect(runnerBreachHtml).not.toContain('fx-run-stage-enter');
   });
 });
-
-
-
-
