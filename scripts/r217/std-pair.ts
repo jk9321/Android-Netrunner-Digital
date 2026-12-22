@@ -18,6 +18,11 @@ import { valueLoops } from '../../src/ai/valueModel';
 import { TurnFlag, turnFlag } from '../../src/core/engine/cardEffects';
 import { activePrompt } from '../../src/core';
 import { aiCacheClears } from '../cache-clears';
+import { applyPlanOff, sideOff } from '../../src/ai/synergy';
+
+// The arms differ by PLAN_OFF (corp:trashReward, runner:trashReward): applied here, as every batch script does
+applyPlanOff(process.env.PLAN_OFF ?? '');
+console.log('PLAN_OFF', process.env.PLAN_OFF ?? '', 'sideOff', JSON.stringify(sideOff));
 
 const deckNamed = (name: string) => {
   const d = STANDARD_POOL_DECKS.find(x => x.name === name);
