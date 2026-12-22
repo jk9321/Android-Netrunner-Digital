@@ -260,6 +260,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)
   // R-400 (the trap share is the access traps; Clearinghouse and the other hostile assets are assets to trash): re-recorded,
   // 10 of 127 move, all remotes with a facedown root card, all up (by up to 0.26)
+  // R-282 (a steal that stops the Corp winning next turn, 10.3.1c): re-recorded, 1 of 127 moves, bug-report-2-turn17's
+  // remote-2 (Corp on 5, a facedown card with 3 counters) 14.80 -> 20.99
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

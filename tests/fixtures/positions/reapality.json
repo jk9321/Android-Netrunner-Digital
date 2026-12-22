@@ -154,9 +154,9 @@
   "why": "T12 discard at 11 tags, 15 credits, grip 5: keep End of the Line and the three Reapers; Oppo Research and Spin Doctor go.",
   "backing": "Both answers played forward on the same 24 deals of the unseen cards: this won 11/24, the recorded discard 0/24 (46 points, SE 10).",
   "board": "T12 corp clicks C0/R0 credits C15/R1 score C6/R2 tags 11 | HQ: Reaper Function, Reaper Function, Reaper Function, End of the Line, Oppo Research, Spin Doctor, Next Big Thing | grip: Daily Casts, Daily Casts, “Knickknack” O’Brian, DZMZ Optimizer, Hermes | rig: Muse, Propeller, Azimat, Touchstone, DZMZ Optimizer, Simulchip | hq:[]{} rd:[]{} archives:[]{} remote-2:[Ping/u:Doomscroll]{u:Orbital Superiority+1} remote-5:[]{Svyatogor Excavator} remote-6:[]{Gaslight} remote-7:[]{Federal Fundraising} remote-8:[]{Spin Doctor} remote-9:[]{u:Federal Fundraising}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":0,"hqAgendas":0,"corpCredits":14,"corpScore":6,"runnerScore":7,"turn":12}
  },
  {
@@ -174,9 +174,9 @@
   "why": "T7 discard at 24 credits, 5 tags, Runner on 1 credit, grip 5: two End of the Line are the win next turn. Any six without them, Next Big Thing or Oracle Thinktank.",
   "backing": "Both answers played forward on the same 24 deals of the unseen cards: this won 9/24, the recorded discard 0/24 (38 points, SE 10).",
   "board": "T7 corp clicks C0/R0 credits C24/R1 score C2/R5 tags 5 | HQ: Oppo Research, Reaper Function, End of the Line, Oracle Thinktank, Spin Doctor, Reaper Function, Federal Fundraising, End of the Line, Nihilo Agent, Next Big Thing, Spin Doctor | grip: Rigging Up, The Tungsten Tailor, Daily Casts, Daily Casts, Gachapon | rig: Rising Tide | hq:[Unsmiling Tsarevna]{} rd:[u:Unsmiling Tsarevna]{} archives:[]{} remote-2:[]{Svyatogor Excavator} remote-4:[]{Spin Doctor} remote-7:[]{Nihilo Agent}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":2,"hqAgendas":4,"corpCredits":27,"corpScore":2,"runnerScore":5,"turn":8}
  },
  {
@@ -367,9 +367,9 @@
   "why": "T6 discard of four at 3 tags, 8 credits, Runner on 0 credits, grip 5, nine cards in HQ. Keep End of the Line and the one agenda; any four of the other seven may go.",
   "backing": "Card text: End of the Line is 4 of the 6 damage this deck needs, and the Runner can't clear three tags on 0 credits by itself. Same class as the 700545 and 701440 discards, which were played forward (11 v 0 and 9 v 0 of 24); this one was not",
   "board": "T6 corp clicks C0/R0 credits C8/R0 score C3/R0 tags 3 | HQ: Oppo Research, End of the Line, Federal Fundraising, Behold!, Nihilo Agent, Nihilo Agent, Oracle Thinktank, The Holo Man, Ping | grip: Botulus, Rising Tide, Sure Gamble, Paladin Poemu, Fermenter | rig: Rising Tide, Fermenter, Hermes, Dr. Nuka Vrolyck, The Twinning, Fencer Fueno | hq:[]{} rd:[]{} archives:[]{} remote-1:[Ping/Virtual Service Agent/Unsmiling Tsarevna]{}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":0,"hqAgendas":0,"corpCredits":6,"corpScore":3,"runnerScore":0,"turn":7}
  },
  {

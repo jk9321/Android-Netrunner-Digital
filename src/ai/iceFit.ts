@@ -10,7 +10,7 @@
  * tax). Plans decide lock and fit with remoteLocked / iceFitsRig, and the lock's money with lockRezCost.
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
-import { breakerTypesNow } from './evaluate';
+import { breakerTypesNow, oneIceBreaker } from './evaluate';
 import { iceCreditNeed, rezzableAside } from './iceCosts';
 import { BLOCK, asRezzed } from './subroutineCosts';
 import { withIceInstalled } from './board';
@@ -97,10 +97,14 @@ export function lockRezCost(s: GameState, serverId: string): number {
   }
 }
 
-/** The subtypes the Runner's installed icebreakers break now ('any' for an AI breaker). A fast pre-check only. */
+/**
+ * The subtypes the Runner's installed icebreakers break now on an ice still to be installed ('any' for an AI breaker; a
+ * one-ice breaker sits on other ice, so it breaks none of it). A fast pre-check only.
+ */
 export function rigTypes(s: GameState): Set<string> | 'any' {
   const out = new Set<string>();
   for (const c of installedIcebreakers(s)) {
+    if (oneIceBreaker(c)) continue;
     const t = breakerTypesNow(s, c);
     if (t === 'any') return 'any';
     for (const x of t ?? []) out.add(x);

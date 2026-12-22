@@ -160,8 +160,13 @@ const titleOf = (s: GameState, a: GameAction) => {
   return c ? cardDef(c).title : undefined;
 };
 export const actionText = (s: GameState, a: GameAction): string => JSON.stringify({ title: titleOf(s, a), ...a });
+/** A discard is the same whatever order its cards are named in; every other choice compares as written. */
+const unordered = (v: unknown): unknown => {
+  const c = v as { kind?: string; cardInstanceIds?: string[] } | undefined;
+  return c?.kind === 'discard' && c.cardInstanceIds ? { ...c, cardInstanceIds: [...c.cardInstanceIds].sort() } : v;
+};
 export const fits = (s: GameState, a: GameAction, m: Match): boolean =>
-  Object.entries(m).every(([k, v]) => JSON.stringify(k === 'title' ? titleOf(s, a) : (a as unknown as Match)[k]) === JSON.stringify(v));
+  Object.entries(m).every(([k, v]) => JSON.stringify(unordered(k === 'title' ? titleOf(s, a) : (a as unknown as Match)[k])) === JSON.stringify(unordered(v)));
 
 // ---- asking ----
 

@@ -1,19 +1,19 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
+import { advancementRequirement, counters, installedIce, rezCost } from '../core/engine/cardEffects';
 import { findInstalledCorpCard, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
-import { coreSlotWorth, flatlineOdds, lifeGrip, tagsMoveClock } from './damageClock';
+import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccesses } from './accessPrices';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
@@ -116,12 +116,18 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
+ * A breaker that breaks on its host ice only (oneIceBreaker: Slap Vandal) covers the subtypes that one ice has now
+ * (oneIceHost), none with no such ice; how much of a subtype that is, is oneIceShares'.
  * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
 export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
   const script = breakerScript(card);
   if (!script) return null;
+  if (oneIceBreaker(card)) {
+    const host = oneIceHost(state, card);
+    return host ? iceSubtypes(host, state) : [];
+  }
   if (script.breaks === 'any') return 'any';
   const types = new Set<IceSubtype>([script.breaks]);
   const also = script.alsoBreaks?.(state, card);
@@ -132,17 +138,61 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
   return [...types];
 }
 
-/** Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now). */
-export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number } {
+/** A breaker that works on its host ice only, once an encounter (Slap Vandal; the entry's breaksPerEncounter). */
+export const oneIceBreaker = (card: CardInstance): boolean => CARDS[card.cardCode]?.runFacts?.breaker?.breaksPerEncounter !== undefined;
+
+/**
+ * The rezzed ice a one-ice breaker works on: its host once installed. Else, of the rezzed ice that hosts none yet (it is
+ * installed on a piece of ice), the first with a subtype no other installed breaker covers for good (an AI or one-use
+ * breaker does not), or the first with none such. None on facedown ice: which subtypes it will have there is not known.
+ */
+export function oneIceHost(state: GameState, card: CardInstance): CardInstance | undefined {
+  const up = installedIce(state).filter(i => i.isRezzed);
+  if (card.hostedOnId) return up.find(i => i.instanceId === card.hostedOnId);
+  const programs = state.runner.rig.programs;
+  const taken = new Set(programs.filter(p => p.hostedOnId && oneIceBreaker(p)).map(p => p.hostedOnId));
+  const free = up.filter(i => !taken.has(i.instanceId));
+  const lasting = programs.filter(p => !oneIceBreaker(p) && !isOneUse(p)).map(p => breakerTypesNow(state, p));
+  const covered = new Set(lasting.flatMap(t => (t && t !== 'any' ? t : [])));
+  return free.find(i => iceSubtypes(i, state).some(t => !covered.has(t))) ?? free[0];
+}
+
+/**
+ * The share of the ice of each subtype the Runner should expect to meet (iceTypeCounts) that the one-ice breakers among
+ * `cards` work on; empty with none. More of the subtype can come while the decklist holds any, so another breaker of it
+ * still adds the rest.
+ */
+export function oneIceShares(state: GameState, cards: CardInstance[]): Map<string, number> {
+  const shares = new Map<string, number>();
+  const tied = cards.filter(oneIceBreaker);
+  if (!tied.length) return shares;
+  const hosts = new Set(tied.map(c => oneIceHost(state, c)));
+  const expected = iceTypeCounts(state);
+  for (const t of ICE_TYPES) {
+    const on = [...hosts].filter(i => i && iceSubtypes(i, state).includes(t)).length;
+    // A subtype an effect gives the host is not in the count of printed ones: at most all of it
+    if (on > 0) shares.set(t, Math.min(1, on / expected[t]));
+  }
+  return shares;
+}
+
+/**
+ * Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now).
+ * `covered` the subtypes broken wherever they stand; `shares` the part of each subtype the one-ice breakers cover (oneIceShares),
+ * never in `covered`, so the Runner keeps looking for a breaker of the subtype.
+ */
+export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number; shares: Map<string, number> } {
   const covered = new Set<string>();
   let anyBreakers = 0;
+  const shares = oneIceShares(state, cards);
   for (const card of cards) {
+    if (oneIceBreaker(card)) continue;
     const types = breakerTypesNow(state, card);
     if (!types || !covers(card, grip)) continue;
     if (types === 'any') anyBreakers++;
     else for (const t of types) covered.add(t);
   }
-  return { covered, anyBreakers };
+  return { covered, anyBreakers, shares };
 }
 
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
@@ -150,12 +200,12 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
 export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?.oneUse;
 
-/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount. */
+/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount, a one-ice breaker its share. */
 export function coverageWorth(state: GameState, programs: CardInstance[]): number {
-  const { covered, anyBreakers } = rigCoverage(state, programs, state.runner.grip);
-  const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
+  const { covered, anyBreakers, shares } = rigCoverage(state, programs, state.runner.grip);
+  const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && !oneIceBreaker(p) && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
-  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : Math.max(aiShare, shares.get(t) ?? 0)) * breakerTypeWorth(state, t, odds), 0);
 }
 
 /**
@@ -569,20 +619,21 @@ export function tagsWorth(state: GameState, viewer: SideCode, count?: number, me
 
 /**
  * The damage clock (Jeff's rule): a small grip against the Corp's damage is a step toward a flatline. evaluate's board
- * clock, and tagDamage's read of the same clock on a board with more tags. Registry V18.
+ * clock, and tagDamage's read of the same clock on a board with more tags. The Corp, deciding, reads its own HQ
+ * (ownHandRead); every other read is what the Runner can know. Registry V18.
  */
-export function damageClock(state: GameState): number {
-  return flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true);
+export function damageClock(state: GameState, viewer: SideCode): number {
+  return flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true, { ownHand: ownHandRead(viewer) });
 }
 
 /**
  * What `tags` tags priced as if given (the count the tag clock prices as held) add to the damage clock: its read with
  * that many tags held less its read on the board as it is (a Runner already tagged gains no Orbital Superiority hit). Only where the Corp's live cards hold a tag use whose damage the damage clock carries
  * (damageClockUse: Orbital Superiority, End of the Line, Hypoxia); every other board is 0 without a read. The clock is
- * view-free, so both views read the same number. Inside its own read (pricingTagDamage) a tag has no damage part: a
+ * `viewer`'s, as damageClock's: the Corp's own hand counts only while the Corp decides (ownHandRead). Inside its own read (pricingTagDamage) a tag has no damage part: a
  * re-entry is counted as a value loop (valueModel valueLoops). Exported for tests/rd388OrbitalTagClock.test.ts.
  */
-export function tagDamage(state: GameState, tags: number): number {
+export function tagDamage(state: GameState, tags: number, viewer: SideCode): number {
   if (tags <= 0 || !tagDamagePossible(state)) return 0;
   if (pricing().pricingTagDamage) {
     valueLoops.set('tagDamage > tagDamage', (valueLoops.get('tagDamage > tagDamage') ?? 0) + 1);
@@ -595,11 +646,12 @@ export function tagDamage(state: GameState, tags: number): number {
   // Memoized by board and count held (memo keys carry the pricing frame): a tag's price reads it on every tag subroutine.
   // The clock's own read with the tags held (ClockAt.tags): only the threats' damage reads them, the rest of the board's
   // reads (the pool, HQ, the money) are this board's, already worked out for its own clock
-  return memo(state, `tagDamage:${held}`, () => withPricing({ pricingTagDamage: true }, () => {
+  const ownHand = ownHandRead(viewer);
+  return memo(state, `tagDamage:${held}${ownHand ? ':own' : ''}`, () => withPricing({ pricingTagDamage: true }, () => {
     // No tag-use card's hit and no certain use moves with the tags held: the clock reads the same, a step of 0
-    if (!tagsMoveClock(state, held)) return 0;
+    if (!tagsMoveClock(state, held, ownHand)) return 0;
     const grip = lifeGrip(state);
-    return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held }) - flatlineOdds(state, grip, true));
+    return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held, ownHand }) - flatlineOdds(state, grip, true, { ownHand }));
   }));
 }
 
@@ -656,7 +708,7 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const damage = actual ? 0 : tagDamage(state, tags);
+  const damage = actual ? 0 : tagDamage(state, tags, viewer);
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
@@ -848,7 +900,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     tagsWorth(state, viewer) -
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
-    logValue('damage', 'board clock', state, damageClock(state) + lifeCards(runner.grip.length)) +
+    logValue('damage', 'board clock', state, damageClock(state, viewer) + lifeCards(runner.grip.length)) +
     runnerRigValue(state)
   );
 }

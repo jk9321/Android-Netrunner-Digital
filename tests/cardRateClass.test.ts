@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
  */
 const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'cardPlans.ts': [
+    ['now', "Measured Response in HQ, its damage counted by the damage clock: a held card's floor (as playedWorth, #17)"],
     ['now', 'Sell Out: 2 cards with the play (#24)'],
     ['now', 'principiaFuel: Knickknack fuel (#23)'],
   ],
