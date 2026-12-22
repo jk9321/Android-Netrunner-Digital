@@ -50,13 +50,22 @@ export function unseenIcePool(state: GameState): CardInstance[] {
   return poolIce(onePool(state, 'runner'));
 }
 /**
+ * The board an ice's subroutines resolve on: with no credits for the Runner where the ice's threat ability stops any credit
+ * being spent while they resolve (holdFacts.resolvingNoSpend, Attini from threat 3; 1.16.11, 9.3.6f), so no "unless the
+ * Runner pays" is paid; else the board itself. Read by every tank of a known or pool ice (plainIcePrice, limitedBreak,
+ * poolDamages); breaking is not resolving, so a break plan still pays.
+ */
+function resolvingBoard(state: GameState, code: string): GameState {
+  const noSpend = CARDS[code]?.holdFacts?.resolvingNoSpend;
+  return noSpend && threatLevel(state) >= noSpend.threatAtLeast ? memo(state, 'resolvingNoSpendBoard', () => ({ ...state, runner: { ...state.runner, credits: 0 } })) : state;
+}
+/**
  * The damage each ice still unseen in the Corp's decklist (unseenIcePool: HQ, R&D, facedown Archives and installed ice
  * the Runner hasn't seen; no hand or order read) does as this unrezzed ice, rezzed on approach (6.9.2c) by a Corp that
  * can pay its rez cost: the damage its subroutines let through in order (tankDamage) when the Runner can't pay to break
  * them, plus the net damage its rez may do (holdFacts.rezDuringRun.netDamage, Anemone: the Corp trashes a card from HQ,
- * so only while HQ holds one). Where its subroutines resolve with no credit spent at this threat
- * (holdFacts.resolvingNoSpend, Attini; 1.16.11, 9.3.6f) the tank reads a Runner with no credits, so no "unless the
- * Runner pays" is paid. Rules 9.8.7b, 10.4.4. A seen card is not in the pool: a known or rezzed ice is priced as itself.
+ * so only while HQ holds one); its tank on resolvingBoard (Attini's threat ability). Rules 9.8.7b, 10.4.4. A seen card
+ * is not in the pool: a known or rezzed ice is priced as itself.
  * One list per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
  */
 function poolDamages(state: GameState, ice: CardInstance): number[] {
@@ -71,11 +80,8 @@ function poolDamages(state: GameState, ice: CardInstance): number[] {
       const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
       const plan = bestBreakPlan(state, as, subs.length);
       const rezzable = corpRezzes(state, getCardDefinition(c.cardCode).cost ?? 0);
-      const facts = CARDS[c.cardCode]?.holdFacts;
-      const noSpend = facts?.resolvingNoSpend !== undefined && threatLevel(state) >= facts.resolvingNoSpend.threatAtLeast;
-      const tankBoard = noSpend ? { ...state, runner: { ...state.runner, credits: 0 } } : state;
-      const subDamage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(tankBoard, subs).damage;
-      const rezDamage = rezzable && state.corp.hq.length > 0 ? (facts?.rezDuringRun?.netDamage ?? 0) : 0;
+      const subDamage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(resolvingBoard(state, c.cardCode), subs).damage;
+      const rezDamage = rezzable && state.corp.hq.length > 0 ? (CARDS[c.cardCode]?.holdFacts?.rezDuringRun?.netDamage ?? 0) : 0;
       byCode.set(c.cardCode, subDamage + rezDamage);
       return subDamage + rezDamage;
     });
@@ -140,11 +146,12 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
   return credits <= runBudget(state, findInstalledCorpCard(state, ice.instanceId)?.server.id) ? credits : undefined;
 }
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
-  // Botulus breaks the worst subroutines for free; the rest are tanked or broken
-  const { kept, funhouse } = encounterSubs(state, ice);
+  // Botulus breaks the worst subroutines for free; the rest are tanked or broken (the tank on resolvingBoard)
+  const resolving = resolvingBoard(state, ice.cardCode);
+  const { kept, funhouse } = encounterSubs(resolving, ice);
   const subs = kept.map(p => p.cost);
   if (subs.length === 0) return { credits: 0, value: funhouse };
-  const tank = tankOf(state, kept, funhouse);
+  const tank = tankOf(resolving, kept, funhouse);
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
@@ -166,7 +173,7 @@ function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number;
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);
   const value = rest.reduce((n, p) => n + p.cost, 0);
-  const { damage, lethal, tagEnd } = tankDamage(state, rest);
+  const { damage, lethal, tagEnd } = tankDamage(resolvingBoard(state, ice.cardCode), rest);
   return value === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
 }
 /**

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState, cardDef, createCardInstance, findCardAnywhere } from '../src/core';
 import { createAgent } from '../src/ai';
-import { unrezzedRouteRisk, unseenIcePool } from '../src/ai/iceCosts';
+import { icePrice, unrezzedRouteRisk, unseenIcePool } from '../src/ai/iceCosts';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { outsidePrice } from '../src/ai/runner/walkWorth';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
@@ -84,6 +84,16 @@ describe('R-374: the unknown ice of a route priced together', () => {
     expect(risk(position(ATTINI, 1, 5, { score: 3, credits: 10 }))).toBeGreaterThan(0);
   });
 
+  it('a rezzed Attini read the same way (icePrice, so runPrices and the grip the unknown ice meet): at threat 3 its tank is 3 net, at threat 2 none', () => {
+    const at = (score: number) => {
+      const s = position(ATTINI, 0, 5, { score, credits: 10 });
+      const id = installIceForTest(s, ATTINI, 'remote-9', true);
+      return asSide('runner', () => icePrice(s, s.corp.servers['remote-9'].ice.find(c => c.instanceId === id)!));
+    };
+    expect(at(2).damage ?? 0).toBe(0);
+    expect(at(3).damage).toBe(3);
+  });
+
   it("Anemone's rez damage (rezDuringRun.netDamage: a card trashed from HQ) counts only while HQ holds a card", () => {
     expect(risk(position(ANEMONE, 1, 3))).toBeGreaterThan(risk(position(ANEMONE, 1, 3, { hq: false })));
   });
@@ -104,6 +114,12 @@ describe('R-374 boards', () => {
   it('Bling Seb v Flower in a Hurricane 700007 #72 (T5, grip 2, threat 3, remote-1 behind 2 unknown ice: Attini and Anemone in the list): the Runner draws instead of running remote-1', () => {
     const s = fixture('r374-seb-flower-700007-72');
     expect(s.runner.grip).toHaveLength(2);
+    expect(pick(s)).not.toMatch(/^INITIATE_RUN remote-1/);
+  }, 60_000);
+
+  it("Jeff's board 700232 #125 (Bling Seb v Flower, T9, threat 3, 22 credits, grip 5): remote-1 behind a rezzed Attini, one unknown ice and a rezzed Tatu-Bola; at threat 3 no credit pays Attini's three \"unless\" (resolvingBoard), so its 3 net come off the grip first and the Runner does not run remote-1", () => {
+    const s = fixture('r374-seb-flower-700232-125');
+    expect(Math.max(s.corp.score, s.runner.score)).toBe(3);
     expect(pick(s)).not.toMatch(/^INITIATE_RUN remote-1/);
   }, 60_000);
 
