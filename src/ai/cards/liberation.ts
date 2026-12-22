@@ -129,7 +129,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Mercury: Chrome Libertador
   // The free extra access of the breached central, as "Pretty" Mary's (freeExtraAccess)
-  '34010': { takesFromRd: true, promptAnswer: ask => freeExtraAccess(ask, 'access', state => state.activeRun && breachedServer(state.activeRun)), synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
+  '34010': { takesFromRd: true, promptAnswer: ask => freeExtraAccess(ask, 'access', state => (state.activeRun ? breachedServer(state.activeRun) : undefined)), synergy: { gives: { hq: 1, rd: 1 }, wants: { runs: 1 } } },
   // Chrysopoeian Skimming
   '34011': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 0.5, rd: 0.5 } } },
   // S-Dobrado
