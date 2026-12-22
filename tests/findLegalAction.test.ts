@@ -42,6 +42,8 @@ describe('findLegalAction', () => {
         expect(legalActionsWhere(fresh, side, pred)).toEqual(legal.filter(pred));
         expect(legalActionsWhere(listed, side, pred)).toEqual(legal.filter(pred));
       }
+      // Neither changes the board it is asked about
+      expect(fresh).toEqual(board(name));
     }
   });
 
