@@ -151,10 +151,13 @@ export function positionKey(state: GameState, side: SideCode): string {
   if (side === 'corp') return key;
   // The Runner's plan is followed only from the position it planned, and a
   // run's worth now reads the tags, the rig's counters, the Corp's credits and the ice with its rez state (the walk's
-  // inputs), so they are in the Runner's key; the Corp's key leaves them out
+  // inputs), so they are in the Runner's key; the Corp's key leaves them out. The sizes of HQ, R&D and Archives too: a
+  // line that met the Corp's question (a sabotage) planned on the Corp's modelled answer, and a real answer that took
+  // other cards drops the plan
   const counters = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => Object.entries(c.tokens ?? {}).filter(([, n]) => n).map(([t, n]) => `${t}${n}`).join('.'));
   const ice = Object.values(state.corp.servers).map(s => s.id + ':' + s.ice.map(c => c.instanceId + (c.isRezzed ? 'r' : '')).join(','));
-  return `${key}|${state.runner.tags}|${counters.join(';')}|${state.corp.credits}|${ice.join(';')}`;
+  const zones = `${state.corp.hq.length}.${state.corp.rd.length}.${state.corp.archives.faceUp.length + state.corp.archives.faceDown.length}`;
+  return `${key}|${state.runner.tags}|${counters.join(';')}|${state.corp.credits}|${ice.join(';')}|${zones}`;
 }
 
 /**

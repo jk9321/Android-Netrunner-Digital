@@ -250,7 +250,11 @@ export class HeuristicRunnerAI implements Agent {
    */
   private promptAnswer(state: GameState): GameAction {
     const view = this.ownView(state);
-    if (view === state) return answerPrompt(state, 'runner', this.memory);
+    // The rollout Runner's state is its line's deal. A question its own play put to the Corp (a sabotage, Wildcat
+    // Strike's choice, Reality Plus on a tag) is answered as the Corp would on that deal, so the line plays the turn on
+    // (the Corp's agent answers a Runner's question in its line the same way: simpleCorp.ts decide). The deciding Runner
+    // is never asked the Corp's question: the side that acts answers (priority.ts actingSide)
+    if (view === state) return activePrompt(state)?.side === 'corp' ? answerPrompt(state, 'corp') : answerPrompt(state, 'runner', this.memory);
     const ports = { view, slots: (s: GameState) => runnerUnknownSlots(s, this.memory), memory: this.memory, answer: (s: GameState) => answerPrompt(s, 'runner', this.memory) };
     return honestPromptAnswer(state, ports).action;
   }
