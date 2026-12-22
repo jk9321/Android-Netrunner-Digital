@@ -585,7 +585,6 @@ function trashHit(state: GameState, card: CardInstance, grip: number, tag: () =>
 }
 /** What a trash gives the Runner (trashGain): its worth, the credits it adds to the purse, the first-each-turn codes it uses. */
 export interface TrashGain { worth: number; credits: number; used: string[] }
-const NO_GAIN: TrashGain = { worth: 0, credits: 0, used: [] };
 /**
  * The one owner of what trashing an accessed Corp card gives the Runner: each trashReward fact (cards/types.ts) on its
  * identity and its installed rig cards. A first-each-turn reward is live while the engine's own count is 0 (an 'access'
@@ -598,7 +597,7 @@ const NO_GAIN: TrashGain = { worth: 0, credits: 0, used: [] };
  * the draw (errs safe).
  */
 function trashGain(state: GameState, creditsAfter: number, grip: number, clicks: number, tolled?: ReadonlySet<string>): TrashGain {
-  if (!plan().trashReward) return NO_GAIN;
+  if (!plan().trashReward) return { worth: 0, credits: 0, used: [] };
   const r = state.runner;
   let worth = 0;
   let credits = 0;
@@ -616,7 +615,6 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
     draws += reward.draws ?? 0;
     if (reward.counter) worth += counterWorth(state, card, reward.counter);
   }
-  if (!used.length && !credits && !draws && !worth) return NO_GAIN;
   if (credits) worth += gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits);
   if (draws) worth += effectDrawWorth(state, draws, grip, clicks);
   return { worth, credits, used };
@@ -630,19 +628,18 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
 export function trashNet(state: GameState, card: CardInstance, serverId: string, at: BreachPurse | undefined, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
   if (!at) return trashNetNoPurse(state, card, serverId, grip, tolled);
   const t = accessTrash(state, card, at, grip, tolled);
-  return t ? { net: t.net, used: t.used } : NO_TRASH;
+  return t ? { net: t.net, used: t.used } : { net: 0, used: [] };
 }
-const NO_TRASH = { net: 0, used: [] as string[] };
 /**
  * trashNet without a purse (runRestWorth and accessCredits: no purse). `used`: the first-each-turn tolls and rewards the
  * trash uses, which a root's later trashes must not use again (serverWorth threads them).
  */
 function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
   const cost = trashCost(state, card);
-  if (cost == null || cannotStealOrTrash(state, card)) return NO_TRASH;
+  if (cost == null || cannotStealOrTrash(state, card)) return { net: 0, used: [] };
   // The credits left at the access, after the run's ice (accessCredits), not the purse before the run
   const { left: purse, pool } = accessCredits(state, serverId, card);
-  if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return NO_TRASH;
+  if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return { net: 0, used: [] };
   fire('trash');
   // Inside a draw's average the trashed card at its listed keep (averagedCardValue: the board price would loop there)
   const gain = trashGain(state, state.runner.credits - cost, grip, state.runner.clicks, tolled);
@@ -651,7 +648,7 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
   const left = pool - Math.max(0, cost - Math.max(0, purse - pool)) + gain.credits;
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
   const hit = trashHit(state, card, grip, tag, tolled);
-  return { net: Math.max(0, net - hit.price), used: plan().trashReward ? [...hit.used, ...gain.used] : NO_TRASH.used };
+  return { net: Math.max(0, net - hit.price), used: plan().trashReward ? [...hit.used, ...gain.used] : [] };
 }
 /**
  * The Corp's loss when the Runner trashes this accessed card, read
