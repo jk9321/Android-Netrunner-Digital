@@ -345,6 +345,9 @@ function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
   return memo(state, 'laterMoney', () => state.runner.credits + runnerEarnings(state, nextTurn(state))[Math.max(0, nextTurn(state).clicks - 2)]);
 }
 
+/** R-416 part 1 scratch switch (count branch only). */
+export const R416P1 = { on: process.env.R416P1 === '1', passes: 0 };
+
 /** Average held worth of the cards left in a side's deck (what a draw is expected to bring), each card tested against the money it is played with (drawMoney). */
 function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   // plan.oracle.rd: the Corp's next draw is R&D's top card itself
@@ -367,7 +370,12 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   if (cached !== undefined && !drawAudit.on) return cached;
   // While the average is worked out, a card's worth that needs the average card (cardRate) gets the flat rate:
   // the deck's average card can't depend on itself (a value loop otherwise, valueModel.ts guardLoop)
-  const value = withPricing({ averaging: true }, () => (deck.length ? deckSum(state, deck, money) / deck.length : P(K.drawnCard)));
+  const flat = withPricing({ averaging: true }, () => (deck.length ? deckSum(state, deck, money) / deck.length : P(K.drawnCard)));
+  // R-416 part 1 (scratch arm, R416P1.on): in the Runner's own decisions, a second pass reads the first pass's average
+  // as the average card (one step, not a fixed point: a card that reads the average several times would not converge)
+  const value = R416P1.on && side === 'runner' && actingSide() === 'runner' && deck.length
+    ? (R416P1.passes++, withPricing({ averaging: true, innerRate: flat }, () => deckSum(state, deck, money) / deck.length))
+    : flat;
   if (cached !== undefined) {
     // The audit (test-only): a value served from the map, worked out again on the asking board
     drawAudit.checked++;
@@ -460,7 +468,7 @@ function priceAtRoot(root: GameState, card: CardInstance, price: (state: GameSta
 }
 
 /** The deck's average card for valueModel's cardRate; the flat rate while it is being worked out. */
-setDeckCard((state, side, when) => (pricing().averaging ? P(K.drawnCard) : drawWorth(state, side, when)));
+setDeckCard((state, side, when) => (pricing().averaging ? (pricing().innerRate ?? P(K.drawnCard)) : drawWorth(state, side, when)));
 
 /**
  * Worth of a side's own hand: the best `limit` cards by held worth, the

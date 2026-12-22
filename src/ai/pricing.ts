@@ -81,6 +81,11 @@ export interface Pricing {
   /** The deck's average card is being worked out (handValues.ts drawWorth): no card plans, no rig pricing inside. */
   readonly averaging: boolean;
   /**
+   * The rate the deck's average card is read at while it is worked out (handValues.ts drawWorth's second pass): the
+   * first pass's average, a finished number; null for the flat drawnCard.
+   */
+  readonly innerRate: number | null;
+  /**
    * A deck card's played worth is being priced on the decision's root (handValues.ts priceAtRoot): what it asks for
    * is priced per board, not from the root's prices.
    */
@@ -196,6 +201,7 @@ let current: Pricing = {
   anchor: null,
   leaves: [],
   averaging: false,
+  innerRate: null,
   pricingRootDeck: false,
   pricingTagLoss: false,
   pricingTagDamage: false,
@@ -442,6 +448,7 @@ function buildKeys(c: Pricing): FrameKeys {
     leafHandByCard('corp') ? 'lc' : '',
     leafHandByCard('runner') ? 'lr' : '',
     c.averaging ? 'a' : '',
+    c.innerRate !== null ? `r${c.innerRate}` : '',
     c.pricingRootDeck ? 'd' : '',
     c.pricingTagLoss ? 't' : '',
     c.pricingTagDamage ? 'g' : '',
