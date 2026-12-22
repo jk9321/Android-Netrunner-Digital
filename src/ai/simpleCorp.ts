@@ -7,6 +7,7 @@ import {
   advancementRequirement,
   cardDef,
   executeAction,
+  findCardAnywhere,
   availableCredits,
   getLegalActions,
   isLegalAction,
@@ -204,6 +205,29 @@ export function scoringRemote(s: GameState): ServerState | undefined {
 }
 
 /**
+ * The remote a non-agenda root card leaves out: the open scoring remote, kept for the next agenda (a remote's root holds
+ * one agenda or asset, rules 3.3.1, 8.5.6a, so an asset there makes the build step start a remote from zero). Under
+ * assetIced (an asset may sit behind ice) only while an agenda waits in HQ. One rule for the main phase's asset install
+ * (assetInstall) and an effect's install prompt (reservedAnswer).
+ */
+export function reservedRemote(s: GameState): ServerState | undefined {
+  const r = scoringRemote(s);
+  if (!r || !openRemote(r)) return undefined;
+  return !SIMPLE.assetIced || s.corp.hq.some(isAgenda) ? r : undefined;
+}
+
+/** An effect's install prompt for an asset: an answer into the reserved remote (reservedRemote) becomes a new remote. */
+function reservedAnswer(s: GameState, pick: GameAction): GameAction {
+  const p = activePrompt(s);
+  if (!p || p.side !== 'corp' || p.kind !== 'effect_choice' || !p.source.data?.install || pick.type !== 'RESOLVE_PROMPT') return pick;
+  const id = p.source.data.cardId;
+  const card = typeof id === 'string' ? findCardAnywhere(s, id) : undefined;
+  const reserved = reservedRemote(s);
+  if (!card || typeOf(card) !== 'asset' || !reserved || (pick.choice as { optionId?: string }).optionId !== reserved.id) return pick;
+  return getLegalActions(s, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && (a.choice as { optionId?: string }).optionId === 'new') ?? pick;
+}
+
+/**
  * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
  * `creditsAfter`: beta's Runner-turn hold walk (iceFit.ts remoteLocked, the one owner).
  */
@@ -295,7 +319,7 @@ const deckCountsIcedRoots = (s: GameState): boolean =>
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
   if (SIMPLE.assetIced) {
     const s = ctx.view;
-    const keep = s.corp.hq.some(isAgenda) ? scoringRemote(s) : undefined;
+    const keep = reservedRemote(s);
     const homes = remotes(s)
       .filter(v => !bareBonusOf(card.cardCode) && v.ice.length > 0 && v.root.length === 0 && v !== keep)
       .sort((a, b) => a.ice.length - b.ice.length);
@@ -442,7 +466,7 @@ export class SimpleCorpAI implements Agent {
       const line = agendaCountersAnswer(v);
       if (line && isLegalAction(state, line) && (!score || (scoreNowPlan(executeAction(v, line))?.points ?? 0) >= score.points)) return line;
       if (score) return score.first;
-      return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
+      return keepStrengthAnswer(v, reservedAnswer(v, answerPrompt(v, 'corp')));
     }
     const legal = keptActions(view, getLegalActions(state, 'corp'));
     if (!legal.length) return fallback(state);
