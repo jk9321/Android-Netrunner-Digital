@@ -163,6 +163,43 @@ const CorpChyronBar: React.FC<{ info: CorpChyronSnapshot; docked: boolean }> = (
   );
 };
 
+/** Runner inline phase label with Terminal Line-Print phosphor wipe + brief block cursor on phase change. */
+export const RunnerPhasePrint: React.FC<{
+  phase: string;
+  label: string;
+  allBroken?: boolean;
+  keywordId?: string;
+  testId?: string;
+}> = ({ phase, label, allBroken = false, keywordId, testId }) => {
+  const isBreach = phase === 'access' || phase === 'approach_server';
+  const isBrokenState = phase === 'encounter_ice' && allBroken;
+  const isCyan = phase === 'approach_ice' || phase === 'movement';
+  const displayLabel = isBrokenState ? 'Ice Broken' : label;
+  const toneClass = isBreach || isBrokenState ? 'text-emerald-300' : isCyan ? 'text-cyan-300' : 'text-pink-300';
+  const wipeClass = isBreach || isBrokenState ? 'bg-emerald-400/25' : isCyan ? 'bg-cyan-400/25' : 'bg-pink-500/25';
+  const phaseKey = `${phase}|${displayLabel}`;
+  return (
+    <span
+      data-testid={testId}
+      className={`relative inline-flex items-center gap-1 overflow-hidden px-0.5 text-[11px] sm:text-xs font-mono font-semibold min-w-0 ${toneClass}`}
+    >
+      <span
+        key={`wipe-${phaseKey}`}
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${wipeClass} fx-runner-phase-wipe`}
+      />
+      <span key={`txt-${phaseKey}`} className="relative truncate fx-runner-phase-in">
+        {keywordId ? <Keyword id={keywordId}>{displayLabel}</Keyword> : displayLabel}
+      </span>
+      <span
+        key={`caret-${phaseKey}`}
+        aria-hidden="true"
+        className="relative inline-block w-1.5 h-3 bg-current fx-runner-phase-caret shrink-0"
+      />
+    </span>
+  );
+};
+
 export const RunOverlay: React.FC<RunOverlayProps> = ({
   state,
   onContinueRun,
@@ -459,17 +496,30 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
 
   const corpChyronStrip = corpIntrusion ? <CorpChyronBar info={corpIntrusion} docked={docked} /> : null;
 
-  const inlinePhase = (
+  const totalSubs = activeRun.encounter?.broken.length ?? 0;
+  const allSubsBroken = activeRun.phase === 'encounter_ice' && totalSubs > 0 && unbrokenCount === 0;
+  const isRunnerBreach = !isCorpTheme && (activeRun.phase === 'access' || activeRun.phase === 'approach_server');
+  const runnerStageTickClass = isRunnerBreach
+    ? 'bg-emerald-400'
+    : activeRun.phase === 'approach_ice' || activeRun.phase === 'movement'
+      ? 'bg-cyan-400'
+      : 'bg-pink-500';
+
+  const inlinePhase = isCorpTheme && corpIntrusion ? (
     <span
       data-testid="run-phase-inline"
-      className={`text-[11px] sm:text-xs truncate ${
-        isCorpTheme && corpIntrusion
-          ? `font-corp font-medium px-1.5 py-px rounded-full border ${corpIntrusion.badgeClass}`
-          : 'font-mono font-semibold text-pink-300'
-      }`}
+      className={`text-[11px] sm:text-xs truncate font-corp font-medium px-1.5 py-px rounded-full border ${corpIntrusion.badgeClass}`}
     >
       <Keyword id={PHASE_KEYWORD[activeRun.phase] ?? 'run'}>{phaseLabel}</Keyword>
     </span>
+  ) : (
+    <RunnerPhasePrint
+      phase={activeRun.phase}
+      label={phaseLabel}
+      allBroken={allSubsBroken}
+      keywordId={PHASE_KEYWORD[activeRun.phase] ?? 'run'}
+      testId="run-phase-inline"
+    />
   );
 
   const btnPad = docked ? 'px-3 py-1.5' : 'px-4 sm:px-5 py-2';
@@ -693,10 +743,10 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
     return (
       <div
         data-testid="run-overlay"
-        className={`min-h-0 flex flex-col border-2 shadow-2xl overflow-hidden ${
+        className={`min-h-0 flex flex-col border-2 shadow-2xl overflow-hidden transition-colors duration-300 ${
           isCorpTheme
             ? `corp-glass-panel border ${corpIntrusion?.borderClass ?? 'border-sky-300/35'} rounded-[12px] font-corp tabular-nums`
-            : 'bg-[#090d15] border-cyber-neonPink rounded-[2px] font-mono'
+            : `bg-[#090d15] ${isRunnerBreach ? 'border-emerald-500/80' : 'border-cyber-neonPink'} rounded-[2px] font-mono`
         } ${className}`}
       >
         {embeddedInSheet ? (
@@ -726,15 +776,15 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
                     <span className={`inline-flex rounded-full h-2 w-2 shrink-0 animate-pulse ${corpIntrusion?.dotClass ?? 'bg-amber-400'}`} />
                   ) : (
                     <span className="relative flex h-2.5 w-2.5 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyber-neonPink"></span>
+                      <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-pink-400'}`}></span>
+                      <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-cyber-neonPink'}`}></span>
                     </span>
                   )}
                   <h3
                     className={`text-xs shrink-0 ${
                       isCorpTheme
                         ? 'font-corp font-semibold text-slate-100'
-                        : 'font-cyber font-bold text-cyber-neonPink tracking-wider'
+                        : `font-cyber font-bold tracking-wider ${isRunnerBreach ? 'text-emerald-300' : 'text-cyber-neonPink'}`
                     }`}
                   >
                     {isCorpTheme
@@ -812,14 +862,35 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
             {currentIce ? (
               <div
                 key={`stage-${activeRun.phase}-${currentIce.instanceId}-${currentIce.isRezzed ? 1 : 0}`}
-                className={`fx-run-stage-enter p-2.5 border ${
-                  isCorpTheme ? 'bg-white/[0.03] rounded-[8px] border-sky-300/15' : 'bg-[#080d14] rounded-[2px] border-slate-800'
+                style={isCorpTheme ? undefined : { animationDelay: '30ms' }}
+                className={`relative p-2.5 border ${
+                  isCorpTheme
+                    ? 'fx-run-stage-enter bg-white/[0.03] rounded-[8px] border-sky-300/15'
+                    : 'fx-runner-stdout bg-[#080d14] rounded-[2px] border-slate-800'
                 }`}
               >
+                {!isCorpTheme && (
+                  <span
+                    aria-hidden="true"
+                    style={{ animationDelay: '30ms' }}
+                    className={`pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] ${runnerStageTickClass} fx-runner-stdout-tick z-10`}
+                  />
+                )}
                 {iceSummaryText}
               </div>
             ) : (
-              <div key={`stage-${activeRun.phase}-root`} className="fx-run-stage-enter">
+              <div
+                key={`stage-${activeRun.phase}-root`}
+                style={isCorpTheme ? undefined : { animationDelay: '30ms' }}
+                className={`relative ${isCorpTheme ? 'fx-run-stage-enter' : 'fx-runner-stdout'}`}
+              >
+                {!isCorpTheme && (
+                  <span
+                    aria-hidden="true"
+                    style={{ animationDelay: '30ms' }}
+                    className={`pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] ${runnerStageTickClass} fx-runner-stdout-tick z-10`}
+                  />
+                )}
                 {iceSummaryText}
               </div>
             )}
@@ -844,8 +915,20 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
       testId="run-overlay"
       zIndexClass="z-40"
       corpTheme={isCorpTheme}
-      accentClass={isCorpTheme ? (corpIntrusion?.borderClass ?? 'border-sky-300/40') : 'border-cyber-neonPink'}
-      dotClass={isCorpTheme ? (corpIntrusion?.dotClass ?? 'bg-amber-400') : 'bg-pink-400'}
+      accentClass={
+        isCorpTheme
+          ? (corpIntrusion?.borderClass ?? 'border-sky-300/40')
+          : isRunnerBreach
+            ? 'border-emerald-500/80'
+            : 'border-cyber-neonPink'
+      }
+      dotClass={
+        isCorpTheme
+          ? (corpIntrusion?.dotClass ?? 'bg-amber-400')
+          : isRunnerBreach
+            ? 'bg-emerald-400'
+            : 'bg-pink-400'
+      }
       defaultPlacement="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       minimizedPlacement="left-1/2 top-32 -translate-x-1/2"
       widthClass="w-[50rem]"
@@ -883,15 +966,15 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
               <span className={`inline-flex rounded-full h-2.5 w-2.5 shrink-0 animate-pulse ${corpIntrusion?.dotClass ?? 'bg-amber-400'}`} />
             ) : (
               <span className="relative flex h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 sm:h-3.5 sm:w-3.5 bg-cyber-neonPink"></span>
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-pink-400'}`}></span>
+                <span className={`relative inline-flex rounded-full h-3 w-3 sm:h-3.5 sm:w-3.5 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-cyber-neonPink'}`}></span>
               </span>
             )}
             <h3
               className={`shrink-0 ${
                 isCorpTheme
                   ? 'font-corp font-semibold text-slate-100 text-sm'
-                  : 'font-cyber font-bold text-cyber-neonPink text-xs sm:text-sm tracking-wider'
+                  : `font-cyber font-bold text-xs sm:text-sm tracking-wider ${isRunnerBreach ? 'text-emerald-300' : 'text-cyber-neonPink'}`
               }`}
             >
               {isCorpTheme
@@ -915,10 +998,21 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-5 my-2">
         {currentIce ? (
           <div
-            className={`flex items-center gap-3 sm:gap-4 p-2.5 sm:p-3 border flex-1 min-w-0 ${
-              isCorpTheme ? 'bg-white/[0.03] rounded-[8px] border-sky-300/15' : 'bg-[#080d14] rounded-[2px] border-slate-800'
+            key={`stage-${activeRun.phase}-${currentIce.instanceId}-${currentIce.isRezzed ? 1 : 0}`}
+            style={isCorpTheme ? undefined : { animationDelay: '30ms' }}
+            className={`relative flex items-center gap-3 sm:gap-4 p-2.5 sm:p-3 border flex-1 min-w-0 ${
+              isCorpTheme
+                ? 'fx-run-stage-enter bg-white/[0.03] rounded-[8px] border-sky-300/15'
+                : 'fx-runner-stdout bg-[#080d14] rounded-[2px] border-slate-800'
             }`}
           >
+            {!isCorpTheme && (
+              <span
+                aria-hidden="true"
+                style={{ animationDelay: '30ms' }}
+                className={`pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] ${runnerStageTickClass} fx-runner-stdout-tick z-10`}
+              />
+            )}
             <CardView
               card={currentIce}
               isFaceDown={!currentIce.isRezzed && !currentIce.faceUp}
@@ -931,7 +1025,20 @@ export const RunOverlay: React.FC<RunOverlayProps> = ({
             {iceSummaryText}
           </div>
         ) : (
-          iceSummaryText
+          <div
+            key={`stage-${activeRun.phase}-root`}
+            style={isCorpTheme ? undefined : { animationDelay: '30ms' }}
+            className={`relative flex-1 flex ${isCorpTheme ? 'fx-run-stage-enter' : 'fx-runner-stdout'}`}
+          >
+            {!isCorpTheme && (
+              <span
+                aria-hidden="true"
+                style={{ animationDelay: '30ms' }}
+                className={`pointer-events-none absolute left-0 top-0.5 bottom-0.5 w-[3px] ${runnerStageTickClass} fx-runner-stdout-tick z-10`}
+              />
+            )}
+            {iceSummaryText}
+          </div>
         )}
 
         {/* Action buttons */}
