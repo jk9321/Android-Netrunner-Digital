@@ -65,7 +65,7 @@ export interface RootSlot {
 /**
  * What a card does at the points of a Runner's turn the hold count walks, as its text says:
  * facts the walk applies to the state it carries (counters, rez flags, tags, credits), never a worth. Read by the hold
- * count (corp/hold.ts). The Runner's run prices (runs.ts) read four of them too, so both
+ * count (corp/hold.ts). The Runner's run prices (subroutineCosts.ts, iceCosts.ts) read four of them too, so both
  * sides read one place: `breaksHostSubroutine` (botulusBreaks), `runnerTurnStart.counters` (runnerTurnStartCountersOf:
  * botulusBreaks on a Corp-turn board), `hostBypass` (physarumCost)
  * and `encounter` in Funhouse's shape only (a toll that ends the run unless N tags, no threat line: plainIcePrice). The
@@ -141,7 +141,7 @@ export interface HoldFacts {
   /**
    * R-10d: when the Runner approaches this card's server (6.9.4g; also with no ice, 6.9.1 "the run moves
    * directly to the Movement Phase"), on a rezzed root card: the same shape as `encounter` (Manegarm Skunkworks: the run
-   * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (runs.ts approachTolls) read only an
+   * ends unless the Runner spends 2 clicks or pays 5 credits). The Runner's readers (iceCosts.ts approachTolls) read only an
    * entry with a `toll`, in the one shape tests/approachFacts.test.ts pins. Room is left for a `corpMay` (a Corp choice
    * at the approach, Anoetic Void), not a member yet.
    */
@@ -159,7 +159,7 @@ export interface HoldFacts {
   resolvingNoSpend?: { threatAtLeast: number };
   /**
    * Ice: credits the Runner loses for each printed subroutine on it that it breaks (Gold Farmer: "Whenever the Runner
-   * breaks a printed subroutine on this ice, they lose 1 [credit]"): runs.ts breakPlans adds them to each plan's credits.
+   * breaks a printed subroutine on this ice, they lose 1 [credit]"): breakPlans.ts breakPlans adds them to each plan's credits.
    */
   breakLoses?: number;
   /** Trashed when the Corp purges virus counters (Physarum Entangler). */
@@ -212,8 +212,9 @@ export interface TollFacts {
 /**
  * The condition vocabulary of the Runner's run model.
  * Facts only, as the card's text states them: a number, a flag, a named kind; no worth, no function (a credit or click
- * count is what the text charges). Every price stays in the code that reads the field: runs.ts and runnerAI.ts, and,
- * through breakPlans, runBypasses, bypassesAhead, iceCost and isTrap, the Corp too.
+ * count is what the text charges). Every price stays in the code that reads the field: the run owners (runs.ts and
+ * the files peeled from it, docs/code-map.md) and runnerAI.ts, and, through breakPlans, runBypasses, bypassesAhead,
+ * iceCost and isTrap, the Corp too.
  */
 /** Checked on each ice. `keywordAny`: one of these words, whole and in any case, in the ice's printed keywords;
  * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run"; `onMark`: it protects the
@@ -281,7 +282,7 @@ export interface RunFacts {
   lowerPerCounter?: { kind: 'virus'; strength: number };
   /**
    * Ice: each card of a type the Corp chooses as the encounter begins, trashed by net damage from this ice's subroutines,
-   * does 1 more net damage (Saisentan). Read by runs.ts plannedSubroutines as each "Do N net damage" doing up to N more
+   * does 1 more net damage (Saisentan). Read by subroutineCosts.ts plannedSubroutines as each "Do N net damage" doing up to N more
    * while the grip holds cards of its largest type (the worst case, 10.4.4).
    */
   damageByGripType?: true;
@@ -291,11 +292,11 @@ export interface RunFacts {
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
-   * Baotixita). Read by the steal's owner (runs.ts stealHit). */
+   * Baotixita). Read by the steal's owner (accessPrices.ts stealHit). */
   stealToll?: AccessToll;
   /** R-247: what the Runner suffers when it trashes a Corp card while this one is active: `self`, this card only (Public
    * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
-   * owner (runs.ts trashHit). */
+   * owner (accessPrices.ts trashHit). */
   trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
@@ -371,12 +372,12 @@ export interface CardAI {
   archived?: (state: GameState) => number;
   /** Rezzed ice that gains subroutines when the Runner encounters it, by the state now (Starlit Knight): the ones it
    * would gain on the next encounter this run, after its other subroutines, or none if it already has them. Run
-   * planning reads them through runs.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
+   * planning reads them through subroutineCosts.ts plannedSubroutines, so a run is priced against the ice as it will be met. */
   gainsOnEncounter?: (state: GameState, ice: CardInstance) => Subroutine[];
   /**
    * Ice whose printed subroutines say more at a count of hosted advancement counters (Colossus: "If there are 3 or more
    * hosted advancement counters, instead ..."): at `atLeast` or more, the printed subroutines in order read as `labels`,
-   * the card's text at that count. Read in one place, runs.ts plannedSubroutines, so the walk and the subroutine prices see
+   * the card's text at that count. Read in one place, subroutineCosts.ts plannedSubroutines, so the walk and the subroutine prices see
    * the ice at its counters (counters are open information, rules 10.2.3a).
    */
   subroutinesAtCounters?: { atLeast: number; labels: string[] };
@@ -403,18 +404,18 @@ export interface CardAI {
    * a nested cost the Runner chooses to pay, 1.16.11b): read by damageClock.ts certainHit. */
   unlessPays?: number;
   /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
-   * (Devadatta Drone on R&D): runs.ts breachAccesses counts the access on a run there while a counter is left, and charges the
+   * (Devadatta Drone on R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
    * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
   breachAccess?: { server: string; counter: CounterType; most?: number };
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,
-   * runs.ts abilityBreachWorth). */
+   * breachWorth.ts abilityBreachWorth). */
   abilityBreach?: { server: string; ability: number; counter: CounterType };
   /** Runner rig card that, on a successful run on `server`, may spend a hosted counter to look at and arrange the top `seen`
    * cards instead of breaching (Cataloguer, R&D, 4). With its own abilityBreach on that server still payable after (a
-   * counter and a click left), the line is the best of the `seen` cards accessed by that breach: runs.ts arrangeLineWorth,
+   * counter and a click left), the line is the best of the `seen` cards accessed by that breach: accessPrices.ts arrangeLineWorth,
    * read by the walk's breach end and the arrange prompt's answer alike. */
   arrangeInstead?: { server: string; seen: number; counter: CounterType };
   /** Agenda with Dividends N: agenda counters placed for each excess advancement counter when it is scored (the Corp
@@ -604,7 +605,7 @@ export interface CardAI {
   scoredPoints?: (state: GameState, card: CardInstance) => number;
   /** An agenda worth this many points to the Runner as it is stolen from anywhere but Archives (Project Vacheron: 0 while
    * its 4 counters last, rule 10.3.1 counts the score area as it stands): cards/index.ts stolenPointsOf, read where a
-   * steal's points are counted (runs.ts, corp/rez.ts, winNow.ts). */
+   * steal's points are counted (accessPrices.ts, breachWorth.ts, corp/rez.ts, winNow.ts). */
   stolenPoints?: number;
 }
 

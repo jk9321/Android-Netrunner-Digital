@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { subroutineFacts } from '../../../src/ai/runs';
+import { subroutineFacts } from '../../../src/ai/subroutineCosts';
 import { labelSet } from './labels';
 import { gridRows } from './grid';
 

@@ -8,7 +8,7 @@ import type { WalkBoard, WalkIce, WalkState, WalkTarget } from './traversal';
  * Runner's reading (runner/walkView.ts) reads the shared gathering, so runner/ imports nothing of corp/hold.ts and no
  * play path through the Runner's question can close a `runs -> runner -> corp/hold -> runs` cycle.
  *
- * A port, not a move: the gathering reads valuation-layer values (runs.ts breakPlans,
+ * A port, not a move: the gathering reads valuation-layer values (breakPlans.ts breakPlans,
  * bypassModes, plannedSubroutines, subroutineFacts, runFirstIceUses, bioroidBreakClicks; valueModel's memo; pricing's
  * plan; nextTurnMoney's hosted), and src/ai/walk imports no value from the rest of src/ai (tests/codeHealth.test.ts). The
  * bodies stay in corp/hold.ts, which registers them once as it loads (as corpPortOwners.ts fills corpPorts). An

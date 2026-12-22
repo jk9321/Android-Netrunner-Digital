@@ -11,7 +11,7 @@ import { makeTable } from '../../../src/ai/params';
 import { asSide, setTables } from '../../../src/ai/pricing';
 import { runRow } from '../../../src/ai/runner/read';
 import { runnerPorts } from '../../../src/ai/runnerPorts';
-import { accessFires } from '../../../src/ai/runs';
+import { accessFires } from '../../../src/ai/accessPrices';
 import { walkWork } from '../../../src/ai/walk/traversal';
 import { learnJobs } from '../../learn/jobs';
 import { readStepFile } from '../../learn/stepfile';

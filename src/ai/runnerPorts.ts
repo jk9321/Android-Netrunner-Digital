@@ -1,5 +1,6 @@
 import type { GameState } from '../core';
-import type { BreachPurse, RunOptions, RunnerMemory } from './runs';
+import type { RunOptions, RunnerMemory } from './runs';
+import type { BreachPurse } from './accessPrices';
 
 /**
  * The one seam where prompts.ts and the card entries read the Runner's walk readers (runner/read.ts,
@@ -11,7 +12,7 @@ import type { BreachPurse, RunOptions, RunnerMemory } from './runs';
  *   runRest     reader 3: what the rest of the run under way is worth from the board an answer leaves,
  *               on the walk
  *   accessPurse the live access board's purse, read by the access
- *               decision (prompts.ts -> runs.ts accessAnswer; runner/walkWorth.ts accessPurse)
+ *               decision (prompts.ts -> breachWorth.ts accessAnswer; runner/walkWorth.ts accessPurse)
  */
 
 export interface RunnerPorts {

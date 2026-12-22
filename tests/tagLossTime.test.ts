@@ -36,7 +36,7 @@ const { K } = await import('../src/ai/params');
 const { creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
 const { cardSynergy } = await import('../src/ai/synergyTags');
-const { trashedCardCost } = await import('../src/ai/runs');
+const { trashedCardCost } = await import('../src/ai/subroutineCosts');
 
 /**
  * tagLoss as on beta 8e28403 (before arm 0): the full rig and every copy priced whatever the answer. Its owners follow

@@ -14,7 +14,10 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, tagsMoveClock } from './damageClock';
-import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
+import { breachAccesses } from './accessPrices';
+import { corpRezzes, rezzableAside } from './iceCosts';
+import { remoteAgendaOdds } from './serverOdds';
+import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -69,7 +72,7 @@ export function digValue(state: GameState, side: SideCode): number {
     const corp = state.corp;
     const runnerAt = progress(state, 'runner');
     const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? P(K.digPressureMid) : 0;
-    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside)
+    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside)
     const iced = (id: string) => !!corp.servers[id]?.ice.some(c => c.isRezzed || rezzableAside(state, c));
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, corpTurnIncome(state));
@@ -113,7 +116,7 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
- * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (runs.ts) check
+ * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
 export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
@@ -158,7 +161,7 @@ export function coverageWorth(state: GameState, programs: CardInstance[]): numbe
 /**
  * The coverage the rig loses with `card` (coverageWorth with and without it, `coverage` = with): 0 for hardware, a
  * resource and a program whose ice types another breaker still covers. Read by rigCardLost and the subroutines'
- * trashed-card price (runs.ts trashedCardCost).
+ * trashed-card price (subroutineCosts.ts trashedCardCost).
  */
 export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
   const programs = state.runner.rig.programs;
@@ -219,7 +222,7 @@ function addRigCard(state: GameState, card: CardInstance, value: number): number
 }
 
 /**
- * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, runs.ts
+ * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, breachWorth.ts
  * serverWorth): what the card still pays the Corp if it is left alone, its payouts not discounted by the chance the
  * Runner trashes it (RUNNER-ASSET-TRASH; the hold count reads the default, the expected worth). Owner of a Corp card's
  * worth on the board (docs/ai-priced-quantities.md, valuation table).
@@ -245,7 +248,7 @@ export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): 
  * listed keep (corpKeepValue): a card whose own worth reads a draw prices the cards drawn into its server, and their
  * prices read this card again (an agenda's steal odds price the Runner's breach trashing it), so the board price would
  * loop there. A valuation rule, not a loop guard: it holds inside every draw's average, where a loop would fire or not.
- * Read by rootAssetKeep and runs.ts trashNetNoPurse.
+ * Read by rootAssetKeep and accessPrices.ts trashNetNoPurse.
  */
 export function averagedCardValue(card: CardInstance, state: GameState, viewer: SideCode, left = false): number {
   return pricing().averaging ? corpKeepValue(card.cardCode) : corpCardValue(card, state, viewer, left);
@@ -530,7 +533,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
-        // The price of checking this card (runs.ts remoteAgendaOdds, the check view: by slot, none where the root allows
+        // The price of checking this card (serverOdds.ts remoteAgendaOdds, the check view: by slot, none where the root allows
         // none, 3.6.1, 3.2.1, 3.3.1); what it is worth if an agenda or not reads the pool (hiddenCardOdds)
         const agenda = remoteAgendaOdds(state, server, card);
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;
@@ -638,9 +641,9 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const corp = state.corp;
   const trashNow = plan().tagTrashNow && state.activePlayer === 'corp' && !state.activeRun && state.runner.tags > 0 && corp.clicks >= 1 && corp.credits >= 2;
   const skip = trashNow ? 1 : 0;
-  const perTurn = memoHome
-    ? memo(memoHome, `tagLoss:${viewer}:${skip}:c${state.runner.clicks}`, () => tagLossPerTurn(state, viewer, skip))
-    : memo(state, `tagLoss:${viewer}:${skip}`, () => tagLossPerTurn(state, viewer, skip));
+  const keep = <T>(key: string, work: () => T): T =>
+    memoHome ? memo(memoHome, `${key}:c${state.runner.clicks}`, work) : memo(state, key, work);
+  const parts = keep(`tagLoss:${viewer}:${skip}`, () => tagLossParts(state, viewer, skip));
   // A punisher whose use grows with the tags held adds what `tags` buy over the fewest it needs (tagScaleWorth), on top
   // of the flat per-punisher price in the per-turn loss; and the tags add to the Runner's runs on its later turns
   // against ice whose damage grows with them (tagRunWorth). Both are a later turn's price, read on the decision's root
@@ -653,34 +656,73 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const loss = perTurn + scale + runs + (actual ? 0 : tagDamage(state, tags));
+  const damage = actual ? 0 : tagDamage(state, tags);
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
   const runner = state.runner;
   const stuck = !(state.activePlayer === 'runner' && runner.clicks >= 1 && runner.credits >= 2);
+  const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
+  const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
+  // The punishers' part (plan.tagUseWorth's priced uses) is worked out only when it can change the answer: it is never
+  // below 0, so when the loss without it already makes keeping cost more than clearing (an unstuck Runner, or the Corp's
+  // trash turn), the answer is the clearing cost, the same number to the last bit (the sums keep their order; adding a
+  // part at least 0 never makes a sum smaller). A stuck Runner off the Corp's trash turn, or an identity's own clearing
+  // (tagClear), reads the loss whole
+  if (parts.punisher !== undefined && (corpTurn || !stuck) && !clearing) {
+    const floor = parts.rig + 0 + parts.identity + scale + runs + damage;
+    const keepCost = corpTurn ? P(K.tagClockTaggedShare) * floor + P(K.tagClockTaggedExtra) * (tags - 1) : P(K.tagClockShare) * floor + P(K.tagClockExtra) * (tags - 1);
+    if (keepCost >= tags * clear) return tags * clear;
+  }
+  const perTurn = tagLossPerTurn(state, viewer, skip, parts, () => keep(`tagPunisher:${viewer}`, () => punisherPart(state, viewer)));
+  const loss = perTurn + scale + runs + damage;
   // Kept, a tag costs this turn's loss and maybe the next; the Runner clears the ones that cost more than clearing
   // plan.tagTrashNow (Jeff's rule): on the Corp's turn, this turn's loss is what its trash action takes, and the action is scored by
   // that (counted in the tag as well, keeping the tag would look as good as using it). Only the turns after count (the Runner may keep the tag through its turn). Tags priced as if
   // given (by ice during a run, by an operation) keep the full clock: the Corp trashes with them on a later turn.
-  const corpTurn = plan().tagTrashNow && actual && state.activePlayer === 'corp' && !state.activeRun;
   const worth = corpTurn
     ? Math.min(tags * clear, P(K.tagClockTaggedShare) * loss + P(K.tagClockTaggedExtra) * (tags - 1))
     : Math.min((stuck ? loss : 0) + tags * clear, P(K.tagClockShare) * loss + P(K.tagClockExtra) * (tags - 1));
-  const clearing = CARDS[state.runner.identity.cardCode]?.tagClear;
   return clearing ? Math.min(worth, clearing(state, tags, loss)) : worth;
 }
 
-/** What a tagged Runner stands to lose each Corp turn, as `viewer` sees it (exported for tests/tagLossTime.test.ts). */
-export function tagLossPerTurn(state: GameState, viewer: SideCode, skip = 0): number {
+/**
+ * What a tagged Runner stands to lose each Corp turn, as `viewer` sees it: the one sum of its parts (tagLossParts), read by
+ * tagClock with its kept parts and punishers' read, and by tests/tagLossTime.test.ts whole.
+ */
+export function tagLossPerTurn(
+  state: GameState,
+  viewer: SideCode,
+  skip = 0,
+  parts: TagLossParts = tagLossParts(state, viewer, skip),
+  punish: () => number = () => punisherPart(state, viewer),
+): number {
   // The tag clock is pricing the rig: tags are the flat rate in there (a copy of the position, so it is not a value loop).
   // The trash's cost (part C) is read in here too, inside the frame: read outside it, its need (creditNeed -> the keep
   // -> the hold walk -> tagCost -> tagsWorth) re-entered the clock on new boards without end (F110 step 9, NRDB deal
   // 1281; tests/tagClockInput.test.ts). Inside, tagsWorth is the flat rate and the walk ends
-  return withPricing({ pricingTagLoss: true }, () => tagLoss({ ...state }, viewer, skip));
+  return parts.rig + (parts.punisher === undefined ? parts.flat : punish()) + parts.identity;
 }
 
-function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
+/**
+ * The per-turn loss in its parts, summed as rig + punishers + identity (tagLossPerTurn, tagClock): `rig`, the best
+ * resource's trash net of its cost (at least 0); `identity`, a punishing identity's 1; the punishers' part either `flat`
+ * (the flat read) or, with plan.tagUseWorth, left to punisherPart (`punisher` set), which tagClock reads only when it
+ * can change the clock.
+ */
+type TagLossParts = { rig: number; identity: number; flat: number; punisher?: true };
+function tagLossParts(state: GameState, viewer: SideCode, skip: number): TagLossParts {
+  return withPricing({ pricingTagLoss: true }, () => tagLoss({ ...state }, viewer, skip));
+}
+/** plan.tagUseWorth's punishers' part of the per-turn loss (punisherWorth), inside the tag clock's frame as the rest. */
+function punisherPart(state: GameState, viewer: SideCode): number {
+  return withPricing({ pricingTagLoss: true }, () => {
+    const copy = { ...state };
+    return punisherWorth(copy, viewer, c => tagPunisher(c, viewer, copy));
+  });
+}
+
+function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts {
   const corp = state.corp;
   const owned = state.runner.rig.resources;
   // The best resource the Corp would trash, net of what trashing costs it (the basic action "[click], 2[credit]: Trash 1
@@ -708,7 +750,8 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
   }
   // A tag punisher in HQ: known to the Corp, the decklist's odds to the Runner (tagPunisher, by view)
   const punishes = (c: CardInstance) => tagPunisher(c, viewer, state);
-  if (plan().tagUseWorth) return Math.max(trash, 0) + punisherWorth(state, viewer, punishes) + (punishes(corp.identity) ? 1 : 0);
+  const identity = punishes(corp.identity) ? 1 : 0;
+  if (plan().tagUseWorth) return { rig: Math.max(trash, 0), identity, flat: 0, punisher: true };
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
@@ -717,8 +760,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
     const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
     held = 1 - (1 - share) ** corp.hq.length;
   }
-  const punish = held * trashedCardCost(state);
-  return Math.max(trash, 0) + punish + (punishes(corp.identity) ? 1 : 0);
+  return { rig: Math.max(trash, 0), identity, flat: held * trashedCardCost(state) };
 }
 
 /**

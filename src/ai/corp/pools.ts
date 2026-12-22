@@ -3,7 +3,7 @@ import { pointGain, stealWinWorth, stealWins, progress } from '../valueModel';
 import { corpRd } from '../hiddenPool';
 import { breachPool, fixedAgendas } from '../accessRisk';
 import { evaluate } from '../evaluate';
-import { breachedServer, canPaySteal, stealSet } from '../runs';
+import { breachedServer, canPaySteal, stealSet } from '../accessPrices';
 import { CARDS, stolenPointsOf } from '../cards';
 import { installedRunnerCards } from '../../core/engine/damage';
 
@@ -64,7 +64,7 @@ export interface Stake {
 
 /**
  * The server the run under way stakes: the one its breach takes cards from. The Runner's
- * in-run owner `breachedServer` (runs.ts: Eru's and Beatriz's breachInstead, else runDestination, Maintenance Access's HQ
+ * in-run owner `breachedServer` (accessPrices.ts: Eru's and Beatriz's breachInstead, else runDestination, Maintenance Access's HQ
  * once the attacked server changes, 6.9.4d-g); null for a run that breaches nothing (breachInstead 'none': Burner,
  * Privileged Access), which stakes nothing. Every Corp read of what a run takes reads it; the ice being approached is
  * still `run.server`'s.
@@ -200,7 +200,7 @@ function setLoss(state: GameState, id: string, accesses: number): number {
 
 /**
  * The Runner wins for certain once it gets in: the steals of the
- * breach as one set, through the Runner's owner `stealSet` (runs.ts): the fixed set (the root's agendas, or Archives' whole set
+ * breach as one set, through the Runner's owner `stealSet` (accessPrices.ts): the fixed set (the root's agendas, or Archives' whole set
  * from the Corp's view, 7.3.2), then with a pool (HQ, R&D) its k lowest-point cards on the purse and grip the fixed set
  * left (a non-agenda adds nothing, so only the agendas among them are passed). Certain only when that set is won (some
  * order reaches 7: 10.3.1c; each step's additional cost paid on what the steps before it left, 1.16.10; damage past the

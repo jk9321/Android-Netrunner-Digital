@@ -372,7 +372,7 @@ describe('bar 2 (b): a built state on which each unseen fault changes a rank lis
   });
   // B4a 7(d) (brief b4-hidden-zones): unseenTraps reads HQ, R&D and facedown Archives from the engine's marks, not the map,
   // so a carried entry for an R&D card no longer changes the list; the fault's door left is an installed card's entry.
-  it("replyMemory: a reply Runner's map carrying another sample's entry for an installed card changes its rank list (runs.ts unseenTraps); one for an R&D card no longer does", () => {
+  it("replyMemory: a reply Runner's map carrying another sample's entry for an installed card changes its rank list (serverOdds.ts unseenTraps); one for an R&D card no longer does", () => {
     const s = newGame(1);
     startRunnerTurn(s);
     const root = installCorpForTest(s, '30045', 'remote-1', false);

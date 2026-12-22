@@ -38,8 +38,13 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { arrangeLineWorth, asRezzed, bouncedCardPrice, corpRezzes, breachAccesses, creditCost, iceCreditNeed, knownSubroutineCost, runBudget, runClick, serverValue, serverValueWin, spendCost, tagCost, trashedCardCost, unknownIcePrice } from '../runs';
-import type { BreachPurse, RunOptions } from '../runs';
+import { serverValue, serverValueWin } from '../breachWorth';
+import { arrangeLineWorth, breachAccesses } from '../accessPrices';
+import { corpRezzes, iceCreditNeed, unknownIcePrice } from '../iceCosts';
+import { runBudget } from '../breakPlans';
+import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
+import type { RunOptions } from '../runs';
+import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
@@ -181,7 +186,7 @@ const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers',
 /**
  * The purse's parts for the card credits an end board left (`e.hosted`, `e.stealth`, and the after-success
  * credits `success`, payers of kind `success` the line did not trash, `gone`): the fund with the credits
- * that vanish as the run ends, and each kept credit's worth in the engine's order (runs.ts BreachPurse.keptRates). A part
+ * that vanish as the run ends, and each kept credit's worth in the engine's order (accessPrices.ts BreachPurse.keptRates). A part
  * of the end board's sums no payer holds is kept at the default rate (cardCredits.ts cardTakes).
  */
 function leftPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard, gone: ReadonlySet<string>): { fund: number; keptRates: number[]; success: number } {
@@ -197,7 +202,7 @@ function leftPurse(state: GameState, first: { hosted: number; stealth: number },
 
 /**
  * The purse of a live access board, read by the access decision
- * (runs.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
+ * (breachWorth.ts accessAnswer, through runnerPorts) as the walk's end board's purse is built above (endParts, leftPurse): the pool
  * the engine lets pay (none while Aircheck locks it: availableCredits less the rest), the run-only credits that may still pay
  * (the bonus credits and the bad publicity fund, rules 10.6.2; the hosts' and the run payers' credits, cardCredits.ts
  * runPayers: the engine's creditSources), the part that vanishes as the run ends (the fund, an event's hosted credits),
@@ -319,7 +324,7 @@ export type BreachMemo = Map<string, { breach: number; win: number }>;
 
 /**
  * The breach memo's key: the end board's fields the breach part reads (audit AI-V3-MEMO-KEYS-MISS-FUND: the
- * purse's parts apart, since the purse prices the fund apart from the hosted and stealth credits, runs.ts purseSpend).
+ * purse's parts apart, since the purse prices the fund apart from the hosted and stealth credits, accessPrices.ts purseSpend).
  * And `reran`, since the purse holds the card's success credits only on its own run's success (successGain).
  */
 export const breachMemoKey = (e: EndBoard): string => `${e.pool}|${e.tags}|${e.clicks}|${e.gone}|${e.corp}|${e.grip}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.up}|${e.dest ?? ''}${e.reran ? '|r' : ''}`;
@@ -361,7 +366,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const extra = e.noSteal ? { accesses: 0, cost: 0 } : breachAccesses(state, id);
     // The access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. The
-    // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (runs.ts purseSpend)
+    // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (accessPrices.ts purseSpend)
     // The card credits the line left, in the engine's order: those that vanish with the run join the fund
     // (free, as the purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     // The credits that pay once the run is successful (Fencer Fueno; rules 1.10.4c, 6.9.5a-b) join the purse here,
@@ -376,8 +381,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
-      // A rig card's arrange instead of the breach, then its click breach of the card put on top (runs.ts arrangeLineWorth),
-      // where it beats the breach: the same comparison the arrange prompt's answer makes (runs.ts accessAnswer)
+      // A rig card's arrange instead of the breach, then its click breach of the card put on top (accessPrices.ts arrangeLineWorth),
+      // where it beats the breach: the same comparison the arrange prompt's answer makes (breachWorth.ts accessAnswer)
       const arranged = arrangeLineWorth(board, id, e.clicks);
       if (arranged !== undefined && arranged > breach) {
         breach = arranged;

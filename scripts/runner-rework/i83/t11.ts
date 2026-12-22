@@ -9,7 +9,7 @@ import { GameAction, GameState, createInitialGameState, executeAction } from '..
 import { deckGameSetup } from '../../../src/data/decks';
 import { createAgent } from '../../../src/ai';
 import { HeuristicRunnerAI } from '../../../src/ai/runnerAI';
-import { serverValue } from '../../../src/ai/runs';
+import { serverValue } from '../../../src/ai/breachWorth';
 import { withDiagnostics } from '../../../src/ai/diagnostics';
 
 const report = JSON.parse(readFileSync('tests/fixtures/human-games/report-83.json', 'utf8'));

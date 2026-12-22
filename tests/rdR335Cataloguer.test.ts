@@ -9,7 +9,7 @@ import { answer, installIceForTest, newGame, runnerInstall, startRunnerTurn } fr
  * turn, and "the first time each turn you make a successful run on R&D, you may remove 1 hosted power counter: instead
  * of breaching, look at the top 4 cards of R&D and arrange them". The ability's breach is outside a run (rule 6.9.5, no
  * ice passed), priced by the breach owner on the paid board (CardAI.abilityBreach, runnerAI scoreMain); the arrange's
- * worth is the best of the 4 seen, then the ability's breach (CardAI.arrangeInstead, runs.ts arrangeLineWorth, read by the
+ * worth is the best of the 4 seen, then the ability's breach (CardAI.arrangeInstead, accessPrices.ts arrangeLineWorth, read by the
  * arrange answer and the walk alike).
  */
 

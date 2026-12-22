@@ -35,7 +35,7 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // remote-1 behind the unrezzed Attini (no end-the-run) reads 0.383 stolen next turn (the Runner prices the unknown ice at
   // 1.5 credits against a 27% agenda read; was 0.045 while Attini read as a wall), so the Corp draws (look-ahead: draw
   // -5.05, install -5.76) and keeps building money. Since the gate prices the unknown ice as the Runner's walk does
-  // (runs.ts unknownIcePrice: 1.5 credits and 11.8 damage risk at the 3-card grip) the gate closes (0.038), and with the
+  // (iceCosts.ts unknownIcePrice: 1.5 credits and 11.8 damage risk at the 3-card grip) the gate closes (0.038), and with the
   // Runner's next-turn money read (nextTurnMoney.ts runnerMoney) the Corp installs it: the Normal Runner did not run it in
   // the played-out turns, Attini unrezzed or rezzed (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
   // R-396 (an agenda's damage as it is scored counts on the damage clock only when the Corp can score it): the pick moves

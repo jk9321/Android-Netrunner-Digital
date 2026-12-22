@@ -33,7 +33,11 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
-import { BLOCK, asRezzed, breachAccesses, bypassesAhead, clickBreaks, iceCreditNeed, isTrap, plannedSubroutines, runBudget, subroutineBlocks } from './runs';
+import { breachAccesses } from './accessPrices';
+import { isTrap } from './serverOdds';
+import { bypassesAhead, iceCreditNeed } from './iceCosts';
+import { runBudget } from './breakPlans';
+import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
@@ -164,7 +168,7 @@ function swallowed(where: string, err: unknown): void {
   if (typeof process !== 'undefined' && process.env?.VITEST && !process.env?.SIMPLE_SWALLOW_OK) throw err;
 }
 
-/** Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (runs.ts iceCreditNeed; BLOCK: it can't). */
+/** Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (iceCosts.ts iceCreditNeed; BLOCK: it can't). */
 function runIceNeed(state: GameState, ice: CardInstance): number {
   try {
     return iceCreditNeed(state, asRezzed(state, ice));
@@ -1153,7 +1157,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const atMatch = matchPointRez(state, card);
       if (atMatch === 'rez') return rez;
       if (atMatch === 'pass') continue;
-      // Ice the run bypasses once rezzed (runs.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
+      // Ice the run bypasses once rezzed (iceCosts.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
       // A rez that pays the Runner (Saci: 3 credits when its host ice is rezzed, rule 9.2.8, before the encounter) is read
@@ -1228,7 +1232,7 @@ function runnerGift(state: GameState, rez: GameAction): number {
   return after ? Math.max(0, availableCredits(after, 'runner') - availableCredits(state, 'runner')) : 0;
 }
 
-/** The run bypasses `ice` once it is rezzed (runs.ts bypassesAhead over the ice up to the one approached, read rezzed). */
+/** The run bypasses `ice` once it is rezzed (iceCosts.ts bypassesAhead over the ice up to the one approached, read rezzed). */
 function bypassedOnRez(state: GameState, server: ServerState, position: number, ice: CardInstance): boolean {
   const up = asRezzed(state, ice);
   const view: GameState = { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server.id]: { ...server, ice: server.ice.map(c => (c.instanceId === ice.instanceId ? up : c)) } } } };

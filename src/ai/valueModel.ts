@@ -299,7 +299,7 @@ export function flatlineWorth(state: GameState): number {
 
 /**
  * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score) (rules 10.3.1c, 1.17.1; a board whose
- * game is already over is priced on the clock). The fact the Runner's steal prices (runs.ts) and the Corp's F173 shares.
+ * game is already over is priced on the clock). The fact the Runner's steal prices (accessPrices.ts) and the Corp's F173 shares.
  */
 export const stealWins = (state: GameState, points: number): boolean => {
   const at = progress(state, 'runner');
@@ -356,7 +356,7 @@ export const corpPointScale = (viewer: SideCode | null = actingSide()): number =
 /**
  * Worth of the Runner winning on a steal: its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
  * and what sampledEndWorth settles a Runner win to. P(K.corpPoints) scales the Corp's points for the Corp's own view only
- * (as sideStrength). Read by stealWorth (runs.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
+ * (as sideStrength). Read by stealWorth (accessPrices.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
   return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);

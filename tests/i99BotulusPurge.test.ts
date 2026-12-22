@@ -5,7 +5,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { withDiagnostics } from '../src/ai/diagnostics';
-import { botulusBreaks } from '../src/ai/runs';
+import { botulusBreaks } from '../src/ai/subroutineCosts';
 
 /**
  * GitHub issue #99 (netrunner-ai/bug-reports/issue-99-triage.md, ruling issue-99-ruling.md; F243, F244). Jeff's game:
@@ -16,7 +16,7 @@ import { botulusBreaks } from '../src/ai/runs';
  * your turn begins, place 1 virus counter on this program") before it takes any action (5.7.1f). So on the Corp's turn
  * the Runner always meets Sleipnir with one more counter than Botulus holds now, and after a purge with 1.
  *
- * F243: runs.ts botulusBreaks counts that counter on a Corp-turn board (the hold walk's own read). F244: a purge of
+ * F243: subroutineCosts.ts botulusBreaks counts that counter on a Corp-turn board (the hold walk's own read). F244: a purge of
  * counters alone goes back to the order's credit test (a purge a card reacts to keeps F225's exemption). F245: a
  * Botulus counter is worth the subroutine it breaks, not a flat 3.
  * Move numbers index the fixture's moves (the board before that move): 122 T9 (5 counters), 135 T10 (1), 159 T12 (2).

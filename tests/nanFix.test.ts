@@ -17,7 +17,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
-import { bestBreakPlan } from '../src/ai/runs';
+import { bestBreakPlan } from '../src/ai/breakPlans';
 import { FUZZ_CORPS, FUZZ_RUNNERS, fuzzEngineGame, pairing } from '../scripts/engine-fuzz-check';
 
 const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-47.json', import.meta.url), 'utf8'));

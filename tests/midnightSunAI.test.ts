@@ -5,7 +5,9 @@ import { actingSide, createCardInstance, executeAction, findCardAnywhere, GameSt
 import { createAgent } from '../src/ai';
 import { answerPrompt, runEventOptions } from '../src/ai/prompts';
 import { sabotagePick } from '../src/ai/promptCards';
-import { breakPlans, breakRoom, clickBreaks, rootCardAccess, runBudget } from '../src/ai/runs';
+import { breakPlans, breakRoom, runBudget } from '../src/ai/breakPlans';
+import { clickBreaks } from '../src/ai/subroutineCosts';
+import { rootCardAccess } from '../src/ai/accessPrices';
 import { accessHit, placedBeforeAccess } from '../src/ai/effectValues';
 import { winNowAction } from '../src/ai/winNow';
 import { corpDecksOut } from '../src/ai/valueModel';

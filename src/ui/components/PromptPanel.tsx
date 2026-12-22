@@ -774,7 +774,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                   <span className="inline-flex items-center gap-2">
                     {freeSlotsLeft > 0 && (
                       <span data-testid="prompt-sub-free-hint" className="text-emerald-300 font-bold">
-                        +{freeSlotsLeft} more FREE!
+                        +{freeSlotsLeft} available
                       </span>
                     )}
                     {activePicks.length > 0 && (

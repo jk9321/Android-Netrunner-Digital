@@ -13,7 +13,7 @@ import { simulate } from '../../../src/ai/promptOutcome';
 import { asSide } from '../../../src/ai/pricing';
 import { inDecision } from '../../../src/ai/handValues';
 import { runLine } from '../../../src/ai/runner/runLine';
-import { accessTrash } from '../../../src/ai/runs';
+import { accessTrash } from '../../../src/ai/accessPrices';
 import { corpCardValue } from '../../../src/ai/evaluate';
 import { runnerDecisionView } from '../../../src/ai/turnPlanner';
 import { ALL_DECKS } from '../../nsg-sample-decks';

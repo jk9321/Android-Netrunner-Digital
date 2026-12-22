@@ -19,7 +19,7 @@ import { inDecision } from "../src/ai/handValues";
 import { runEventOptions } from "../src/ai/prompts";
 import { simulate } from "../src/ai/promptOutcome";
 import { runRow } from "../src/ai/runner/read";
-import { runClick } from "../src/ai/runs";
+import { runClick } from "../src/ai/subroutineCosts";
 import { type PlannerAI, playout } from "../src/ai/turnPlanner";
 
 const t15 = (): GameState =>

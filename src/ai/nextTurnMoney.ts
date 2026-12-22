@@ -141,7 +141,7 @@ export const nextClicks = (state: GameState) => nextTurnClicks(state, 'corp');
  * The Corp's advances (rule 5.2.6: a click and a credit each; 5.2.6a, f: a click for a credit where credits run short):
  * the one count of them. `advancesFrom`: how many `clicks` and `credits` pay for, min(c, floor((c + cr) / 2)), -1 where
  * `credits` can't be paid at all; `advanceClicks`: the clicks `need` advances take on `credits`, its inverse. Read by
- * runs.ts liveThreat (on corpNextTurn) and evaluate.ts agendaRunnerTurns.
+ * serverOdds.ts liveThreat (on corpNextTurn) and evaluate.ts agendaRunnerTurns.
  */
 export const advancesFrom = (clicks: number, credits: number): number => (clicks + credits < 0 ? -1 : Math.max(0, Math.min(clicks, Math.floor((clicks + credits) / 2))));
 export const advanceClicks = (need: number, credits: number): number => need + Math.max(0, need - credits);

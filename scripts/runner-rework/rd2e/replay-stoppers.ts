@@ -10,7 +10,7 @@ import { activePrompt, type GameState } from '../../../src/core';
 import { migrateState } from '../../../src/core/migrateState';
 import { createAgent } from '../../../src/ai';
 import { GameRunner } from '../../../src/ai/playout';
-import { serverValue } from '../../../src/ai/runs';
+import { serverValue } from '../../../src/ai/breachWorth';
 import { inDecision } from '../../../src/ai/handValues';
 
 const raw = JSON.parse(readFileSync(process.env.BOARD!, 'utf8'));

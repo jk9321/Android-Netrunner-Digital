@@ -1,7 +1,7 @@
 /**
  * R-C1 W0b commit 0 (brief runner-rework/briefs/rc1-w0b-walk-misreads.md rev 1, items 1-4; R-10d): the approach toll as a
  * card fact (HoldFacts.approach, the same shape as HoldFacts.encounter) and the pins its readers rely on.
- *  - The shape the Runner's four toll readers can express (runs.ts approachTolls: approachCost, runShortfall,
+ *  - The shape the Runner's four toll readers can express (iceCosts.ts approachTolls: approachCost, runShortfall,
  *    approachClickReserve, prompts.ts's answer) is pinned here over CARDS, not by a throw in play (red team M9): every
  *    `approach` entry with a `toll` has exactly `toll: { endRun: true }` and `unless: { clicks, credits }`.
  *  - The engine's flow (src/core/scripts/corpCards.ts manegarmFlow) offers exactly the option ids prompts.ts maps
@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { APPROACH_OPTIONS } from '../src/ai/prompts';
-import { approachCost, approachTolls } from '../src/ai/runs';
+import { approachCost, approachTolls } from '../src/ai/iceCosts';
 import { SearchIce, Walk, WalkBoard, WalkState } from '../src/ai/corp/hold';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
