@@ -126,7 +126,9 @@ const damages = (name: string): boolean => [...new Set(deckCodes(deckNamed(name)
   const subs = (def.stripped_text ?? '').split(/Subroutine/).slice(1);
   return subs.some(t => subroutineDamage(subroutineFacts(t.trim()), 0, 0) > 0) || (CARDS[c]?.holdFacts?.rezDuringRun?.netDamage ?? 0) > 0;
 });
-const picked = process.env.DMG === '1' ? deals.filter(d => damages(d[1])) : deals;
+// DMG=1 as an env var (local) or in ai-script's args (ARGS)
+const dmgOnly = process.env.DMG === '1' || /(^|\s)DMG=1(\s|$)/.test(process.env.ARGS ?? '');
+const picked = dmgOnly ? deals.filter(d => damages(d[1])) : deals;
 picked.slice(from, from + n).forEach((d, j) => {
   if (j % shards !== shard) return;
   for (const clear of Object.values(aiCacheClears)) clear();
