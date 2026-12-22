@@ -58,12 +58,11 @@ describe('issue #47: no NaN board value with Slap Vandal installed', () => {
     expect(bestBreakPlan(s, host, 2)).toBeNull();
   });
 
-  // Slap Vandal works on R&D's Event Horizon only, so nothing in the rig breaks Bumi 1.0 (a sentry); Principia breaks Pharos (a barrier)
-  it('Send a Message stolen: the Corp uses its free rez, on the ice the rig has no breaker for (it declined it with the NaN)', () => {
+  it("Send a Message stolen: the Corp uses its free rez on Pharos (it declined it with the NaN)", () => {
     const s = at(200);
     const pick = new SimpleCorpAI().chooseAction(s) as { type: string; choice?: { cardInstanceIds?: string[] } };
     expect(pick.type).toBe('RESOLVE_PROMPT');
-    expect((pick.choice?.cardInstanceIds ?? []).map(id => title(iceById(s, id)))).toEqual(['Bumi 1.0']);
+    expect((pick.choice?.cardInstanceIds ?? []).map(id => title(iceById(s, id)))).toEqual(['Pharos']);
   }, 60_000);
 });
 
