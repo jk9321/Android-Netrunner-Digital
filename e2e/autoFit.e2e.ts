@@ -89,7 +89,16 @@ test('auto fit shrinks cards to avoid scrolling and can be switched off', async 
       ),
     )
     .toBe(true);
-  expect(await cardWidth()).toBeGreaterThanOrEqual(floor - 1); // never below the floor
+  // Never below the floor of the Normal size, which is as far as Large shrinks when that makes the board fit
+  const normalFloor = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.width = 'var(--card-w-normal)';
+    document.body.appendChild(probe);
+    const normal = probe.getBoundingClientRect().width;
+    probe.remove();
+    return Math.max(normal * 0.5, 44);
+  });
+  expect(await cardWidth()).toBeGreaterThanOrEqual(normalFloor - 1);
 
   // Stop sampling only once the shrink has settled, so the whole glide was recorded
   const seen = await page.evaluate(() => {
@@ -186,3 +195,70 @@ test('cards start larger on 1080p with a single-row rig, while narrower screens 
 
   expect(errors).toEqual([]);
 });
+
+// Under Auto fit the hand strip and the Runner's rig keep their Normal height on Large, so they never take
+// room from the Corp's servers: Large grows the servers when there is room and leaves a full board alone
+for (const { ice, grows } of [
+  { ice: 0, grows: true },
+  { ice: 2, grows: false },
+  { ice: 4, grows: false },
+]) {
+  test(`Large never shrinks the board cards under auto fit (${ice} ice on HQ)`, async ({ page }) => {
+    await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+    await page.goto('/');
+    await page.getByTestId('mode-computer').click();
+    await page.getByTestId('opponent-ai-corp').click();
+    await page.getByTestId('start-game').click();
+    await page.getByRole('button', { name: 'Keep hand' }).click({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 60_000 });
+    // The same board every time: only HQ has ice, whatever the Corp just did
+    await page.evaluate(count => {
+      const key = 'netrunner.savedGame.v1';
+      const saved = JSON.parse(window.localStorage.getItem(key)!);
+      const { corp, runner } = saved.state;
+      for (const bucket of [runner.rig.programs, runner.rig.hardware, runner.rig.resources]) {
+        if (bucket.length === 0) bucket.push(runner.stack.pop());
+      }
+      for (const id of Object.keys(corp.servers)) {
+        if (corp.servers[id].isRemote) delete corp.servers[id];
+        else corp.servers[id].ice = [];
+      }
+      corp.servers.hq.ice = corp.rd.splice(0, count);
+      for (const card of corp.servers.hq.ice) Object.assign(card, { cardCode: '30072', isRezzed: true, faceUp: true });
+      window.localStorage.setItem(key, JSON.stringify(saved));
+    }, ice);
+    await page.reload();
+    await expect(page.getByRole('button', { name: '+1 Credit' })).toBeEnabled({ timeout: 30_000 });
+
+    const read = () =>
+      page.evaluate(() => {
+        const areas = [...document.querySelectorAll<HTMLElement>('[data-testid=auto-fit-area]')];
+        return {
+          widths: areas.map(el => parseFloat(getComputedStyle(el).getPropertyValue('--card-w'))),
+          hand: document.querySelector('[data-testid=hand-dock-runner]')!.getBoundingClientRect().height,
+        };
+      });
+    // Settled: the same reading twice, each taken 0.6 s after the one before (a refit and its glide take about 0.3 s)
+    const settled = async () => {
+      let last = await read();
+      await expect(async () => {
+        const before = last;
+        await page.waitForTimeout(600);
+        last = await read();
+        expect(last).toEqual(before);
+      }).toPass({ timeout: 15_000, intervals: [0] });
+      return last;
+    };
+    const size = page.getByTestId('card-size');
+    await size.getByRole('button', { name: 'Normal' }).click();
+    const normal = await settled();
+    await size.getByRole('button', { name: 'Large' }).click();
+    await expect(size.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true');
+    const large = await settled();
+
+    expect(large.hand).toBe(normal.hand);
+    expect(large.widths).toHaveLength(2);
+    large.widths.forEach((w, i) => expect(w).toBeGreaterThanOrEqual(normal.widths[i] - 0.01));
+    if (grows) expect(large.widths[0]).toBeGreaterThan(normal.widths[0] + 10);
+  });
+}

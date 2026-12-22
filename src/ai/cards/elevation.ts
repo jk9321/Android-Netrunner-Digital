@@ -3,7 +3,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { isIcebreaker } from '../../core/engine/ice';
 
 import { corpKeepValue } from '../cardValues';
-import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterValues';
+import { mean, paidOneATurn, paidOutRate, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
@@ -432,7 +432,6 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 4, econ: 3.5 },
     profile: { load: 6, pay: 2, every: 'turn', perTurn: 1, clicksAtEnd: 2 }, // Otto Campaign
     counters: { credit: () => paidOutRate() }, // 2 a turn, no click
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Bumi 1.0
   // "When you rez this ice during a run against this server, you may trash 1 installed trojan program"
@@ -664,7 +663,6 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 5, econ: 4 },
     profile: { load: 8, pay: 4, every: 'turn', perTurn: 1, drawEach: 1 }, // Anthill Excavation Contract
     counters: { credit: () => paidOutRate() }, // 4 a turn and a card
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Plutus
   '35073': {
