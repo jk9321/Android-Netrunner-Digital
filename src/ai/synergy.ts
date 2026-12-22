@@ -70,6 +70,12 @@ export const tuning = {
      */
     hqRunsByIce: true,
     /**
+     * R&D's runs a Runner turn read whether R&D has ice (accessRisk.ts runRate, RD_RUNS: bare 0.62, iced 0.20, measured),
+     * for every reader of runRate('rd') (what R&D's ice protects, breachChance), still times the pass odds. Off: PACE's
+     * flat share (0.23), iced or bare.
+     */
+    rdRunsByIce: true,
+    /**
      * The planner plays its candidate turns from a guess of R&D, not R&D itself, so a playout that draws (a click to draw,
      * Hedge Fund's riders, Petty Cash) never draws the real top cards (rule 10.2.2a: the cards in R&D are hidden
      * information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal for every

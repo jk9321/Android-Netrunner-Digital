@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
 import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
-import { HQ_RUNS, centralAccess, runRate } from '../src/ai/accessRisk';
+import { HQ_RUNS, RD_RUNS, centralAccess, runRate } from '../src/ai/accessRisk';
 import { PACE, runSuccess } from '../src/ai/effectValues';
 import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost } from '../src/ai/valueModel';
 import { asSide, valueSet, withPricing } from '../src/ai/pricing';
@@ -144,6 +144,20 @@ describe('HQ’s runs a turn read whether HQ has ice (plan.hqRunsByIce)', () => 
     }
   });
 
+  it('R&D the same (plan.rdRunsByIce): bare RD_RUNS.bare, iced RD_RUNS.iced; switch off: PACE’s flat share', () => {
+    const s = board();
+    expect(runRate('rd', s)).toBe(RD_RUNS.bare);
+    installIceForTest(s, PALISADE, 'rd');
+    expect(runRate('rd', s)).toBe(RD_RUNS.iced);
+    const was = tuning.plan.rdRunsByIce;
+    tuning.plan.rdRunsByIce = false;
+    try {
+      expect(runRate('rd', s)).toBeCloseTo(PACE.runs * PACE.rdShare, 9);
+    } finally {
+      tuning.plan.rdRunsByIce = was;
+    }
+  });
+
   it('a bare HQ stakes more than an iced one in the HQ exposure, before the ice’s pass odds', () => {
     const bare = board();
     const iced = board({ iced: true });
@@ -176,7 +190,7 @@ describe('one statement for HQ’s run stake and a stolen agenda’s cost (play-
       const hqRuns = runRate('hq', s);
       expect(hqRunStake(s, 'runner')).toBeCloseTo(hqRuns * hqNow, 9);
       expect(serverStake(s, s.corp.servers.hq)).toBeCloseTo(hqRuns * (hqNow + density * Math.max(0, turns - 1)), 9);
-      expect(serverStake(s, s.corp.servers.rd)).toBeCloseTo(PACE.runs * PACE.rdShare * density * turns, 9);
+      expect(serverStake(s, s.corp.servers.rd)).toBeCloseTo(runRate('rd', s) * density * turns, 9);
     }
   });
 });

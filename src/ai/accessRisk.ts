@@ -94,8 +94,15 @@ export function centralAccess(state: GameState, price: StealPrice | 'held'): { h
 export const HQ_RUNS = { bare: 0.86, iced: 0.32 };
 
 /**
+ * The Runner's runs a turn on R&D by whether R&D has ice (plan.rdRunsByIce), from the same recording: every Runner turn
+ * that ended, R&D runs that turn. Bare 0.616 (5,107 turns), one or more ice 0.199 (29,354): x3.1 (x4.6 in turns 1-3,
+ * x3.3 from turn 7).
+ */
+export const RD_RUNS = { bare: 0.62, iced: 0.2 };
+
+/**
  * The Runner's runs on `id` a turn, each server by its own rule: HQ, with `state` and plan.hqRunsByIce, HQ_RUNS by
- * whether HQ has ice, else PACE's runs a turn at hqShare; R&D PACE's runs a turn at rdShare; Archives holding facedown
+ * whether HQ has ice, else PACE's runs a turn at hqShare; R&D the same with plan.rdRunsByIce (RD_RUNS) and rdShare; Archives holding facedown
  * cards its measured breach rate (PACE.facedownBreach, breaches rather than runs); a remote holding an agenda the entry
  * stealRun (measured on agenda turns behind ice the Runner can afford; `id` undefined: a remote not made yet).
  * PACE.remoteShare stays the generic share of runs on any remote (effectValues runShare, anySuccess). Read alone by what
@@ -105,7 +112,7 @@ export const HQ_RUNS = { bare: 0.86, iced: 0.32 };
 export function runRate(id?: string, state?: GameState): number {
   if (id === 'archives') return PACE.facedownBreach;
   if (id === 'hq') return state && plan().hqRunsByIce ? (state.corp.servers.hq.ice.length ? HQ_RUNS.iced : HQ_RUNS.bare) : PACE.runs * PACE.hqShare;
-  if (id === 'rd') return PACE.runs * PACE.rdShare;
+  if (id === 'rd') return state && plan().rdRunsByIce ? (state.corp.servers.rd.ice.length ? RD_RUNS.iced : RD_RUNS.bare) : PACE.runs * PACE.rdShare;
   return P(K.stealRun);
 }
 
