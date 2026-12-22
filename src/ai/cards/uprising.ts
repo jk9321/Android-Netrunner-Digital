@@ -4,8 +4,7 @@ import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
 import { accessWorth, perTurn } from '../effectValues';
 import { coreStep, damageCardsAfterClock, damageWorth } from '../damageClock';
-import type { RunOptions, RunnerMemory } from '../runs';
-import { runnerPorts } from '../runnerPorts';
+import type { RunOptions } from '../runs';
 import { CardAI } from './types';
 
 /**
@@ -87,18 +86,15 @@ export const UPRISING: Record<string, CardAI> = {
     run: (): RunOptions => ({ endCredits: 7 }),
   },
   // Boomerang: "[trash]: Break up to 2 subroutines", only during encounters with the ice chosen as it was installed
-  // (the walk's break source and the ice's credit need). The ice it chooses is read from the walk (boomerangIce); its
-  // board worth is a flat 2 while it has an ice to break at, 0 once that ice is gone (the engine clears the choice)
+  // (the walk's break source and the ice's credit need; an ice's standing worth counts it spent at its first use,
+  // iceValues.ts spentAtFirstUse). The ice it chooses is the generic answer's among the ice the Runner has seen, the walk
+  // breaking the board's ties (prompts.ts aimedAtSeen, aimedIceTie); its board worth is a flat 2 while it has an ice to
+  // break at, 0 once that ice is gone (the engine clears the choice)
   '26075': {
     synergy: { gives: { breakers: 0.5 } },
     runFacts: { cardBreaks: { per: 2, pay: 'trash', chosenIce: true } },
-    promptAnswer: ({ state, side, prompt, memory }) => {
-      if (side !== 'runner' || prompt.kind !== 'effect_cards') return undefined;
-      // "If [the run] was successful, you may shuffle 1 copy of Boomerang from your heap into your stack": a free card back
-      if (prompt.source.step === 'again') return { kind: 'effect_cards', cardInstanceIds: prompt.candidateIds.slice(0, 1) };
-      const ice = prompt.source.step === 'target' ? boomerangIce(state, prompt.source.instanceId, prompt.candidateIds, memory) : undefined;
-      return ice ? { kind: 'effect_cards', cardInstanceIds: [ice] } : undefined;
-    },
+    // "If [the run] was successful, you may shuffle 1 copy of Boomerang from your heap into your stack": a free card back
+    promptAnswer: ({ side, prompt }) => (side === 'runner' && prompt.kind === 'effect_cards' && prompt.source.step === 'again' ? { kind: 'effect_cards', cardInstanceIds: prompt.candidateIds.slice(0, 1) } : undefined),
     value: { rig: 1 },
     runner: (_state, _code, card) => (card && !card.chosenCardId ? 0 : 2),
   },
@@ -396,23 +392,3 @@ export const UPRISING: Record<string, CardAI> = {
   '26130': { synergy: { gives: { denial: 1.5 } } },
 };
 
-/**
- * Boomerang's ice ("choose 1 installed piece of ice"): of the ice the Runner has seen (rezzed, or named in its memory;
- * rule 10.2.2a: unseen ice is not aimed at in this version), the one whose choice leaves the best run on its own server,
- * by the walk (runnerPorts.runWorth on the board with the choice made). Boomerang breaks only at the chosen ice, so the
- * runs on every other server are the same whichever ice is chosen, and the best run on the board is the best of these.
- * None seen: undefined, the prompt's default answer.
- */
-function boomerangIce(state: GameState, boomerang: string, candidates: string[], memory: RunnerMemory | undefined): string | undefined {
-  let best: { id?: string; worth: number } = { worth: -Infinity };
-  for (const server of Object.values(state.corp.servers)) {
-    for (const c of server.ice) {
-      if (!candidates.includes(c.instanceId) || !(c.isRezzed || memory?.has(c.instanceId))) continue;
-      const hardware = state.runner.rig.hardware.map(h => (h.instanceId === boomerang ? { ...h, chosenCardId: c.instanceId } : h));
-      const board: GameState = { ...state, pendingPrompts: [], runner: { ...state.runner, rig: { ...state.runner.rig, hardware } } };
-      const worth = runnerPorts.runWorth(board, server.id, { memory });
-      if (worth > best.worth) best = { id: c.instanceId, worth };
-    }
-  }
-  return best.id;
-}
