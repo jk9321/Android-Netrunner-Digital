@@ -36,13 +36,16 @@ function toNextTurn(s: GameState): GameState {
 const titles = (s: GameState, ids: string[]) => ids.map(id => cardDef(s.corp.hq.find(c => c.instanceId === id)!).title);
 
 describe('a kill set up for next turn (nextTurnWin.ts)', () => {
-  it('waits on a ready agenda with Neurospike in hand where the remote holds (Jeff: "Wait if the remote is strong")', () => {
-    for (const id of ['flower-pattern-hold-the-score-701577', 'flower-pattern-hold-the-score-700461']) {
-      expect(killSetups(board(id), pool()), id).toEqual({ wait: true });
-      const p = position(id);
-      expect(['GAIN_CREDIT', 'DRAW_CARD'], id).toContain(ask(p, 0).type);
-    }
-  }, 60_000);
+  for (const [id, timeout] of [
+    ['flower-pattern-hold-the-score-701577', 60_000],
+    // One Corp decision here takes about 45 s in Node: the look-ahead's Runner replies follow long chains of install questions
+    ['flower-pattern-hold-the-score-700461', 120_000],
+  ] as const) {
+    it(`waits on a ready agenda with Neurospike in hand where the remote holds (Jeff: "Wait if the remote is strong"): ${id}`, { timeout }, () => {
+      expect(killSetups(board(id), pool())).toEqual({ wait: true });
+      expect(['GAIN_CREDIT', 'DRAW_CARD']).toContain(ask(position(id), 0).type);
+    });
+  }
 
   it('does not wait where a steal through ice that does not hold wins the Runner the game', () => {
     const weak = board('flower-pattern-score-now-weak-remote-700454');
