@@ -752,7 +752,7 @@ export const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'i
  * `rerun`, a line that ran the server again after a stopper's end (the walk's rerun, traversal.ts `ended`; runner/runLine.ts);
  * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap: the swap reads the walk's worth);
  * `walkCoarse`, a Runner question over its memo budget answered with no rerun after a stop, `walkJack` by the
- * jack-out line after that (runner/runLine.ts WALK_BUDGET).
+ * jack-out line after that (walk/traversal.ts WALK_BUDGET).
  */
 export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse' | 'walkJack') => fire(k);
 /**

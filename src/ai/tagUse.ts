@@ -37,7 +37,7 @@ export function resolvedSubDamage(state: GameState, tags: number): number {
       const each = pool.map(c => {
         const known = byCode.get(c.cardCode);
         if (known !== undefined) return known;
-        // its own id, as unrezzedDamageRisk's: the subroutine caches are keyed by instance
+        // its own id, as poolDamages': the subroutine caches are keyed by instance
         const d = best({ ...unknown, instanceId: `${unknown.instanceId}~${c.cardCode}`, cardCode: c.cardCode, isRezzed: true });
         byCode.set(c.cardCode, d);
         return d;
