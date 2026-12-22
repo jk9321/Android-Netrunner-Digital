@@ -22,6 +22,8 @@
  * every other board, line, end and end-board count as before.
  * The trashed breaker at the coverage the rig loses with it (subroutineCosts.ts trashedCardCost, the walk's breaker): ballista1/2
  * -8.25 to -16.81 (Cleaver, the sole fracter, taken); every other board, line, end and end-board count as before.
+ * A rezzed payout card at payoutWorth (corpCardWorth): savedRemote2 -1.72 to -2.72, its root a rezzed Regolith with 15 credits;
+ * every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

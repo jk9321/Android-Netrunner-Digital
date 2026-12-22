@@ -52,6 +52,9 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
         probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--card-w);height:0';
         el.appendChild(probe);
         const base = probe.getBoundingClientRect().width;
+        probe.style.width = 'var(--card-w-normal)';
+        // Below base only while Large is on
+        const normal = Math.min(base, probe.getBoundingClientRect().width || base);
         el.removeChild(probe);
         const tracks = () => el.querySelectorAll<HTMLElement>('[data-auto-fit-track]');
         const overflows = () => {
@@ -64,12 +67,24 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
         if (base > 0) {
           setSize(el, base);
           if (overflows()) {
-            const floor = autoFitFloor(base);
-            let lo = floor;
-            let hi = base;
-            setSize(el, floor);
-            // If even the floor does not fit, stay at the floor and let it scroll
-            if (!overflows()) {
+            // Large searches above Normal only once Normal fits. Otherwise it runs the very search Normal
+            // would, so in the same space Large never ends up smaller than Normal.
+            let lo = autoFitFloor(normal);
+            let hi = normal;
+            let fits = false;
+            if (normal < base) {
+              setSize(el, normal);
+              fits = !overflows();
+              if (fits) {
+                lo = normal;
+                hi = base;
+              }
+            }
+            if (!fits) {
+              setSize(el, lo);
+              fits = !overflows();
+            }
+            if (fits) {
               for (let i = 0; i < 7 && hi - lo > 1; i++) {
                 const mid = (lo + hi) / 2;
                 setSize(el, mid);
@@ -77,6 +92,9 @@ export function useAutoFit(ref: RefObject<HTMLElement | null>): void {
                 else lo = mid;
               }
               setSize(el, lo);
+            } else {
+              // If even the floor does not fit, stay at the chosen size's floor and let it scroll
+              setSize(el, autoFitFloor(base));
             }
           }
         }

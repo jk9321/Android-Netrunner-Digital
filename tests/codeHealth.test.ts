@@ -510,7 +510,7 @@ describe('AI code health (audit guards)', () => {
     'cards/systemGateway.ts': ['cardProfiles.ts', 'counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
     'cards/uprising.ts': ['effectValues.ts'],
     'cards/vantagePoint.ts': ['effectValues.ts', 'evaluate.ts', 'placedCounters.ts', 'prompts.ts', 'runs.ts', 'tagUse.ts'],
-    'counterValues.ts': ['cardProfiles.ts', 'cards/index.ts', 'runs.ts'],
+    'counterValues.ts': ['cards/index.ts', 'runs.ts'],
     'effectValues.ts': ['accessRisk.ts', 'cardProfiles.ts', 'cards/index.ts', 'counterValues.ts', 'evaluate.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
     'evaluate.ts': ['accessRisk.ts', 'cardPlans.ts', 'cardProfiles.ts', 'cardValues.ts', 'cards/index.ts', 'counterValues.ts', 'effectValues.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts', 'tagUse.ts'],
     'freeRez.ts': ['cards/index.ts'],
