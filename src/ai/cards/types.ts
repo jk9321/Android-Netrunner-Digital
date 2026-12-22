@@ -29,6 +29,8 @@ export type CounterWorth = (state: GameState, card: CardInstance, clockReads?: b
 export interface CorpEffectContext {
   /** Its rez cost, or 0 once rezzed. */
   cost: number;
+  /** Priced as an installed card that is rezzed, or about to be (rezzedWorth's rez gate); false in HQ, R&D or the pool. */
+  rezzed?: boolean;
   /** Worth to the Corp of scoring a typical agenda from its deck. */
   agenda: number;
   /** Worth of a card in HQ. */
