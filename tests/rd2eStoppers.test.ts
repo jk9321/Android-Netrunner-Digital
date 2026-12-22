@@ -241,3 +241,38 @@ describe("Tāo Salonga's swap reads each server's worth from the walk (red team 
     expect(asSide('runner', () => taoSwap(structuredClone(s)))).toEqual([]);
   });
 });
+
+describe('LEO Construction trashing a root bioroid the Runner knows but the Corp has not rezzed (6.9.4e: rezzed in the same window)', () => {
+  const MERCIA = '35045'; // Mercia B4LL4RD, rez cost 2
+  /** remote-4 with no ice, Mercia unrezzed in its root, one click: LEO's end can't be run again. */
+  const board = (known: boolean, credits: number): { s: GameState; memory?: RunnerMemory; mercia: string } => {
+    const b = fixture('leo-125-t5');
+    const s = structuredClone(withClicks(b, 1));
+    s.corp.credits = credits;
+    s.corp.servers['remote-4'].ice = [];
+    const c = createCardInstance(s, MERCIA);
+    c.runnerKnows = known;
+    s.corp.servers['remote-4'].root.push(c);
+    return { s, memory: memoryOf(b), mercia: c.instanceId };
+  };
+
+  it('is a use that costs the Corp its rez cost, and ends the run', () => {
+    const { s, memory, mercia } = board(true, 2);
+    const list = asRunner(s, () => serverStoppers(s, 'remote-4', false, c => CARDS[c.cardCode]?.stopper, () => 1, () => 1));
+    expect(list[0].uses).toEqual([{ card: mercia, ice: false, rezzed: false, loss: 1, rez: 2 }]);
+    const a = asRunner(s, () => runLine(s, 'remote-4', { memory }));
+    expect(a.reaches).toBe(false);
+    expect(a.end?.stop).toEqual(['0.0']);
+    expect(a.end?.corp).toBe(0);
+    const o = asRunner(s, () => runOutcome(s, 'remote-4', { memory }))!;
+    expect(o.after.corp.credits).toBe(0);
+    expect(o.after.corp.archives.faceUp.map(c => c.instanceId)).toContain(mercia);
+  }, 300_000);
+
+  it.each([['the Corp can\'t pay the rez', true, 1], ['the Runner does not know the card', false, 2]] as const)('is none when %s', (_, known, credits) => {
+    const { s, memory } = board(known, credits);
+    const a = asRunner(s, () => runLine(s, 'remote-4', { memory }));
+    expect(a.reaches).toBe(true);
+    expect(a.end?.stop).toBeUndefined();
+  }, 300_000);
+});
