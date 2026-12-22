@@ -313,7 +313,7 @@ export interface RunFacts {
    * power counter ('counter': Poison Vial, "When it is empty, trash it") or the card itself ('trash': Boomerang, one use).
    * `afterFirst`: only once a subroutine was broken this encounter (Poison Vial). `chosenIce`: only during encounters with
    * the ice the card chose as it was installed (CardInstance.chosenCardId: Boomerang). Read by the walk as a break source
-   * (hold.ts breakCardsOf, WalkBoard.breakCards) and by the ice's credit need (subroutineCosts.ts chosenIceBreaks).
+   * (hold.ts breakCardsOf, WalkBoard.breakCards) and by the ice's credit need (iceCosts.ts cardBreaksOn).
    */
   cardBreaks?: CardBreaks;
   /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
