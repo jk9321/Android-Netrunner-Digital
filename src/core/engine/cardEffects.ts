@@ -705,12 +705,17 @@ export function corpTrashFromHQ(state: GameState, ids: string[], revealed = fals
   return trashed;
 }
 
-/** The Corp trashes the top `count` cards of R&D (sabotage). */
-export function corpTrashFromRD(state: GameState, count: number): number {
-  const trashed = state.corp.rd.splice(0, count);
-  state.corp.archives.faceDown.push(...trashed);
-  noteArchived(state, trashed.length);
-  return trashed.length;
+/**
+ * The Corp trashes these cards from R&D, facedown into Archives, and fires "rd_trashed" (Nuvem SA). Cards an effect looks at
+ * and trashes one of (Cultivate) are trashed from R&D too, although set aside meanwhile (rules 4.8.3, 8.3.3b).
+ */
+export function corpTrashFromRD(state: GameState, cards: CardInstance[]): number {
+  if (cards.length === 0) return 0;
+  for (const card of cards) removeCard(state.corp.rd, card);
+  state.corp.archives.faceDown.push(...cards);
+  noteArchived(state, cards.length);
+  fireTrigger(state, { type: 'rd_trashed', count: cards.length });
+  return cards.length;
 }
 
 // --- Derived stats ----------------------------------------------------------

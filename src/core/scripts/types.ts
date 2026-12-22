@@ -264,6 +264,8 @@ export type TriggerEvent =
   | { type: 'damage_dealt'; damage: 'net' | 'meat' | 'core'; amount: number; byCorp: boolean }
   /** The Corp trashed cards from HQ (Hansei Review, sabotage, ...). */
   | { type: 'hq_trashed'; count: number }
+  /** The Corp trashed cards from R&D (Cultivate, sabotage, ...). */
+  | { type: 'rd_trashed'; count: number }
   /** A player gained credits through an ability on `source` (The Zwicky Group). */
   | { type: 'credits_gained'; side: SideCode; amount: number; source: Card }
   /** A player spent hosted credits from one of their installed cards (The Twinning). */
