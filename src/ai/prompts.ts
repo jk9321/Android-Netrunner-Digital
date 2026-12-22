@@ -645,8 +645,10 @@ function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best
  * A tie rule: on an exact tie between the ice a chosen-ice break card aims at (aimedAtSeen's prompts: the board holds every
  * ice equal, iceValues.ts spentAtFirstUse), the ice whose server's run is best with the choice made (the walk, on that
  * server alone: the runs on the others don't change with the choice) wins. Every other tie keeps the list's order. Not
- * inside a turn the planner plays out (pricing().frozen): the line's board is the same whichever ice, so its score doesn't
- * move, and the walk per ice cost the Runner 7% of its time for no changed pick on 300 boards; the real answer takes it.
+ * inside a turn the planner plays out (pricing().frozen): there a tie means the line's board is the same whichever ice,
+ * so its score doesn't move, and with clicks left the answer's own score already sees the run the choice opens (the
+ * install-and-run line aims at the ice in the way); the walk per ice cost the Runner 7% of its time for no changed pick
+ * on 300 boards. The real answer takes it.
  */
 function aimedIceTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined, memory: RunnerMemory | undefined): boolean {
   if (!best || pricing().frozen || !aimedAtSeen(state, prompt.side, prompt, memory)) return false;
