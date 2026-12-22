@@ -252,7 +252,7 @@ function usedUpPrice(state: GameState, card: CardInstance): number {
  */
 export function iceTrashOn(state: GameState, ices: CardInstance[], saving: (ice: CardInstance, trash: IcePrice) => number, met?: CardInstance | null, creditsOnly = false): Map<string, IcePrice> {
   const out = new Map<string, IcePrice>();
-  if (!ices.length) return out;
+  if (!ices.length || !(globalThis as any).R418) return out;
   const rig = installedRunnerCards(state);
   const crews = rig.filter(c => runFactsOf(c.cardCode)?.trashIce);
   if (!crews.length) return out;

@@ -397,7 +397,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   // The run under way locks the Runner's pool (Aircheck), for this run only
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   const breakCards = start.rig.flatMap((r, i) => (CARDS[r.cardCode]?.runFacts?.cardBreaks ? [i] : []));
-  const trashers = start.rig.some(r => CARDS[r.cardCode]?.runFacts?.trashIce);
+  const trashers = !!(globalThis as any).R418 && start.rig.some(r => CARDS[r.cardCode]?.runFacts?.trashIce);
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
     // The Hush gate: a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
@@ -630,7 +630,7 @@ function iceTrashersOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'ice
     if (!facts?.trashIce) return [];
     return [{ idx, ...facts.trashIce, lower: facts.lowerForTrash?.strength ?? 0, spent: loweringSpent(state, card) }];
   });
-  if (!crews.length) return {};
+  if (!crews.length || !(globalThis as any).R418) return {};
   return {
     iceTrashers: {
       crews,
