@@ -1,5 +1,6 @@
 import { type CardInstance, type GameState, getCardScript } from '../../core';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
+import { rezCost } from '../../core/engine/cardEffects';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { pendingAbilitySources } from '../../core/engine/triggers';
@@ -15,7 +16,7 @@ import type { StopUse, WalkStopper } from './traversal';
  *
  * Read: the cards whose entry ends the run (`effect` endRun), able to act as the Runner sees them: the Corp's identity,
  * a scored agenda, a rezzed installed card, and an ice of this server the Runner knows (rezzed, or known and rezzed by the walk: its
- * use waits for `up`). Never an unrezzed root card, an unknown ice or a card in HQ (those stay a price). `where`:
+ * use waits for `up`). Never an unrezzed root card as the stopper itself, an unknown card or a card in HQ (those stay a price). `where`:
  * `thisServer` installed in or protecting it, `anotherServer` installed in another server, `any`. Spent: every
  * once-per-turn ability of the card used this turn (the engine's turn flag, priority.ts; tests/rd2eStoppers.test.ts
  * holds each stopper card to one ability), a hosted counter short, no target (LEO: no bioroid in the root of or
@@ -55,10 +56,10 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
     const cost = f.cost;
     switch (cost.kind) {
       case 'trashBioroid': {
-        // "Trash 1 rezzed bioroid card in the root of or protecting the attacked server": the root's rezzed ones, the
-        // ice the Runner knows (rezzed now or by the walk)
-        const targets = [...sv.root.filter(c => c.isRezzed), ...sv.ice.filter(c => c.isRezzed || !hiddenFromRunner(c))].filter(isBioroid);
-        if (targets.length) out.push({ ...base, uses: targets.map(use) });
+        // "Trash 1 rezzed bioroid card in the root of or protecting the attacked server": those the Runner knows, an ice
+        // rezzed now or by the walk, a root card rezzed now or in the same window (6.9.4e) for its cost (`rez`)
+        const targets = [...sv.root, ...sv.ice].filter(c => (c.isRezzed || !hiddenFromRunner(c)) && isBioroid(c));
+        if (targets.length) out.push({ ...base, uses: targets.map(c => ({ ...use(c), ...(c.isRezzed || isIce(c) ? {} : { rez: rezCost(state, c) }) })) });
         break;
       }
       case 'trashSelf':

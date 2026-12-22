@@ -283,6 +283,8 @@ export interface StopUse {
   ice: boolean;
   rezzed: boolean;
   loss: number;
+  /** What the Corp pays to rez the card first (a known root card not yet rezzed; the walk's `corp`). Absent: none. */
+  rez?: number;
 }
 export const searchTarget = (t: WalkTarget): SearchTarget => ({ server: t.server, ice: t.ice.map(searchIce), ...(t.approach ? { approach: t.approach } : {}), ...(t.redirect ? { redirect: t.redirect } : {}) });
 export function searchIce(w: WalkIce): SearchIce {
@@ -1268,12 +1270,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let letIn: V | undefined;
     list.forEach((s, si) => {
       if (!asked(s) || used.some(u => u.startsWith(`${si}.`))) return;
-      if (ws.corp < s.credits || this.hqNow(ws) < s.hq || ws.tags < s.tags) return;
+      if (this.hqNow(ws) < s.hq || ws.tags < s.tags) return;
       s.uses.forEach((u, ui) => {
+        const credits = s.credits + (u.rez ?? 0);
+        if (ws.corp < credits) return;
         if (u.card && (gone.has(u.card) || (u.ice && (ws.trashed.includes(u.card) || !(u.rezzed || ws.up.includes(u.card)))))) return;
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
-        const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
+        const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
         letIn ??= next(ws);
         const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next), letIn);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
