@@ -12,6 +12,7 @@ import { isPsiStep, isTraceStep } from '../core/scripts/effects';
 import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { frameChecks, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
+import { memo } from './valueModel';
 import { playedWorth } from './handValues';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { tally } from './diagnostics';
@@ -632,15 +633,20 @@ function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best
 /**
  * A tie rule: on an exact tie between the ice a chosen-ice break card aims at (aimedAtSeen's prompts: the board holds every
  * ice equal, iceValues.ts spentAtFirstUse), the ice whose server's run is best with the choice made (the walk, on that
- * server alone: the runs on the others don't change with the choice) wins. Every other tie keeps the list's order.
+ * server alone: the runs on the others don't change with the choice) wins. Every other tie keeps the list's order. Not
+ * inside a turn the planner plays out (pricing().frozen): the line's board is the same whichever ice, so its score doesn't
+ * move, and the walk per ice cost the Runner 7% of its time for no changed pick on 300 boards; the real answer takes it.
  */
 function aimedIceTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined, memory: RunnerMemory | undefined): boolean {
-  if (!best || !aimedAtSeen(state, prompt.side, prompt, memory)) return false;
+  if (!best || pricing().frozen || !aimedAtSeen(state, prompt.side, prompt, memory)) return false;
+  // One walk per answer on this board (memo: the comparisons ask the best answer again)
   const run = (a: GameAction): number => {
     const id = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds[0] : undefined;
-    const server = id ? findInstalledCorpCard(state, id)?.server.id : undefined;
-    const after = server ? answerBoard(state, a) : undefined;
-    return server && after ? runnerPorts.runWorth(after, server, { memory }) : -Infinity;
+    return memo(state, `aimedIceTie:${id}:${memory ? [...memory.keys()].join(',') : ''}`, () => {
+      const server = id ? findInstalledCorpCard(state, id)?.server.id : undefined;
+      const after = server ? answerBoard(state, a) : undefined;
+      return server && after ? runnerPorts.runWorth(after, server, { memory }) : -Infinity;
+    });
   };
   return run(action) > run(best);
 }
