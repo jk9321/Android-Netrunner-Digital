@@ -106,7 +106,7 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 | Where the Runner will run (next turn) | not decided: the next Runner branch picks it | 1: the Runner's own reading of the walk (`rankRunRows` / `runLine`, src/ai/runner/read.ts) [names `stealOdds`] | (ai-runner-fixes, AI Coordinator 2026-11-14; ai-threat-delete 2026-11-16) |  |
 | Share of the Runner's runs on a server (what a card there does on runs, Corp view) | `runShare` (src/ai/effectValues.ts:628, F268): PACE's measured shares, HQ and R&D theirs, Archives … | single owner since F268 (2026-12-14): downfall.ts's `runShareOf` (Cold Site Server's counter) … [names `upgradeValue`] |
 | A run toll on a root card's server (what the toll takes on one run there, Corp view) | no owner: `tollWorth` (F270) went with plan.tollStops (switch cleanup 2026-12-15, played off in the …) | | | F270 |
-| Where a program or resource goes | the install's own outcome (`evaluate`) | 2: `makeRoomInstalls` (runnerAI.ts:387), the generic prompt answer (prompts.ts:353-364). [names `trojanHostWorth`] | RUNNER-FLAT-NUMBERS |  |
+| Where a program or resource goes | the install's own outcome (`evaluate`) | 2: `makeRoomInstalls` (runnerAI.ts:425), the generic prompt answer (prompts.ts:353-364). [names `trojanHostWorth`] | RUNNER-FLAT-NUMBERS |  |
 | A trojan's counters on its host (B3b, issue #68) | `trojanHostWorth` (`src/ai/counterValues.ts:66`), the entry's per-counter formula for a host; read … | 0. | | **DEBT for R-D:** encounters per horizon (a lone trojan's counters kept for later encounters are …) |
 | The Runner's estimate of the Corp's need (credits to rez what guards the centrals and the agenda remotes) | `boardNeed`'s Runner branch (src/ai/valueModel.ts; ai-honest-runner-view; every Runner view in any …) [names `buildTarget`] | single. | VAL-RUNNER-BOARDNEED | ai-honest-runner-view |
 | The Runner's guess of the Corp's hidden cards (which Corp card is where, for a view) | `runnerUnknownSlots` + `dealRunnerUnknowns` (src/ai/runnerReply.ts; ai-honest-runner-view) … | single (determinize's own deal was lifted into the owner). | VAL-OPP-DECK-AVERAGE (Runner half) | ai-honest-runner-view |
@@ -119,10 +119,10 @@ Move scores and thresholds of the Runner's ranking (`scoreMain`, `rankMainAction
 
 | Term | In the table | Read at | What it scores | Status |
 |---|---|---|---|---|
-| tagRemovalResource | `tagRemovalResource` (`src/ai/runner/terms.ts:15`) | `RUNNER_TERMS.tagRemovalResource` (`src/ai/runnerAI.ts:289`) | REMOVE_TAG's score with a resource installed | hand-picked; L-48 DEBT `plan.runnerDebts.tag` (R-C2 Part 3 F5; F134, F166) |
-| tagRemovalNoResource | `tagRemovalNoResource` (`src/ai/runner/terms.ts:17`) | `RUNNER_TERMS.tagRemovalNoResource` (`src/ai/runnerAI.ts:289`) | REMOVE_TAG's score with no resource installed | hand-picked; L-48 DEBT `plan.runnerDebts.tag` (R-C2 Part 3 F5; F134, F166) |
-| facedownTrojanHost | `facedownTrojanHost` (`src/ai/runner/terms.ts:9`) | `K.facedownTrojanHost` (`src/ai/runnerAI.ts:373`) | a trojan installed on a facedown host (B3b: the -3 trojanHostValue's caller added, named; equal …) | hand-picked; DEBT for R-D (the registry's trojan host row) |
-| the dig draw | valuation row V17, `digValue` (`src/ai/evaluate.ts:68`) | `digValue` (`src/ai/runnerAI.ts:368`) | a draw's chance to answer what the grip can't (a breaker for a shown ice type nothing breaks, money …) | **L-48 DEBT** `plan.runnerDebts.dig` (R-C2 Part 3 F6): its deletion lost people's draws |
+| tagRemovalResource | `tagRemovalResource` (`src/ai/runner/terms.ts:15`) | `RUNNER_TERMS.tagRemovalResource` (`src/ai/runnerAI.ts:336`) | REMOVE_TAG's score with a resource installed | hand-picked; L-48 DEBT `plan.runnerDebts.tag` (R-C2 Part 3 F5; F134, F166) |
+| tagRemovalNoResource | `tagRemovalNoResource` (`src/ai/runner/terms.ts:17`) | `RUNNER_TERMS.tagRemovalNoResource` (`src/ai/runnerAI.ts:336`) | REMOVE_TAG's score with no resource installed | hand-picked; L-48 DEBT `plan.runnerDebts.tag` (R-C2 Part 3 F5; F134, F166) |
+| facedownTrojanHost | `facedownTrojanHost` (`src/ai/runner/terms.ts:9`) | `K.facedownTrojanHost` (`src/ai/runnerAI.ts:411`) | a trojan installed on a facedown host (B3b: the -3 trojanHostValue's caller added, named; equal …) | hand-picked; DEBT for R-D (the registry's trojan host row) |
+| the dig draw | valuation row V17, `digValue` (`src/ai/evaluate.ts:68`) | `digValue` (`src/ai/runnerAI.ts:406`) | a draw's chance to answer what the grip can't (a breaker for a shown ice type nothing breaks, money …) | **L-48 DEBT** `plan.runnerDebts.dig` (R-C2 Part 3 F6): its deletion lost people's draws |
 
 Deleted in R-C2 Part 3 F6 (the same brief): `digDraw` (+1.2, a draw while no run paid on a rig …) [names `digValue`]
 
@@ -200,7 +200,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - 40 more raw `CLICK` reads in src/ai outside cards/ and 36 in cards/ (the tag clear `CLICK + 2` …) [names `damageWorth`]
 - **Not a copy:** `K.agendaClick` is V16 (a different quantity: what an advancing click could have built).
 - **Readers:** `clickPrice` (`src/ai/evaluate.ts:802`), `clickPrice` (`src/ai/subroutineCosts.ts:714`).
-- **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:269`), `runRow` (`src/ai/runner/read.ts:65`)]
+- **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:270`), `runRow` (`src/ai/runner/read.ts:65`)]
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:42`)]
 - **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:311`)]
 - **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1326`)]
@@ -341,7 +341,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
-- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:108`), `digValue` (`src/ai/runnerAI.ts:368`)]
+- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:108`), `digValue` (`src/ai/runnerAI.ts:406`)]
 - **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:406`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:905`), `damageClock` (`src/ai/evaluate.ts:627`), `handThreatOdds` (`src/ai/damageClock.ts:333`), `handThreatCounts` (`src/ai/damageClock.ts:343`), `payOff` (`src/ai/damageClock.ts:434`), `ranSuccessfully` (`src/ai/damageClock.ts:378`), `openedStep` (`src/ai/runner/walkWorth.ts:185`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
 - **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:688`) … [at `coreStep` (`src/ai/damageClock.ts:703`); names `handValue`, `flatlineOdds`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:183`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:208`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:388`), `agendaScorable` (`src/ai/damageClock.ts:300`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:282`), `threatReach` (`src/ai/damageClock.ts:664`), `ownStealOpen` (`src/ai/damageClock.ts:647`)]
@@ -465,7 +465,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 8, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 31289 |
+| lines of src/ai | 31332 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
