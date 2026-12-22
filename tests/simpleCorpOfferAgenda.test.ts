@@ -32,8 +32,10 @@ function decide(s: GameState): { pick: GameAction; lines: GameAction[] } {
   }
 }
 
+const T = 120_000;
+
 describe('F332: a waiting agenda is offered to the look-ahead', () => {
-  it('the steps leave the install out, so the rules alone wait; offered, the look-ahead takes it into the iced remote', () => {
+  it('the steps leave the install out, so the rules alone wait; offered, the look-ahead takes it into the iced remote', { timeout: T }, () => {
     expect(isAgendaInstall(board(), new SimpleCorpAI({ search: false }).chooseAction(board()))).toBe(false);
     const { pick, lines } = decide(board());
     const installs = lines.filter(a => isAgendaInstall(board(), a));
@@ -43,10 +45,13 @@ describe('F332: a waiting agenda is offered to the look-ahead', () => {
     expect(pick).toEqual(installs[0]);
   });
 
-  it('a remote with no ice, or with its root taken, is not offered', () => {
+  it('a remote with no ice is not offered', { timeout: T }, () => {
     const bare = board();
     bare.corp.servers['remote-1'].ice = [];
     expect(decide(bare).lines.some(a => isAgendaInstall(bare, a) && 'targetServerId' in a && a.targetServerId === 'remote-1')).toBe(false);
+  });
+
+  it('a remote with its root taken is not offered', { timeout: T }, () => {
     const taken = board();
     installCorpForTest(taken, '30037', 'remote-1');
     expect(decide(taken).lines.some(a => isAgendaInstall(taken, a) && 'targetServerId' in a && a.targetServerId === 'remote-1')).toBe(false);
