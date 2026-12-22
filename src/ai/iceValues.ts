@@ -21,7 +21,7 @@ import { allottedClicks, corpTurnIncome, runnerTurnIncome } from './nextTurnMone
 /**
  * Ice priced in credits, as what it costs the Runner to get past it with
  * the rig they have (Jeff's rule),
- * subroutine costs included (runs.ts prices clicks, tags, damage, trashed
+ * subroutine costs included (subroutineCosts.ts prices clicks, tags, damage, trashed
  * cards and the end of the run). Ice they can't get past counts as a full
  * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's rule), and the Runner, who can't see it, values it by the odds.
  */

@@ -65,7 +65,7 @@ export interface RootSlot {
 /**
  * What a card does at the points of a Runner's turn the hold count walks, as its text says:
  * facts the walk applies to the state it carries (counters, rez flags, tags, credits), never a worth. Read by the hold
- * count (corp/hold.ts). The Runner's run prices (runs.ts) read four of them too, so both
+ * count (corp/hold.ts). The Runner's run prices (subroutineCosts.ts, iceCosts.ts) read four of them too, so both
  * sides read one place: `breaksHostSubroutine` (botulusBreaks), `runnerTurnStart.counters` (runnerTurnStartCountersOf:
  * botulusBreaks on a Corp-turn board), `hostBypass` (physarumCost)
  * and `encounter` in Funhouse's shape only (a toll that ends the run unless N tags, no threat line: plainIcePrice). The
@@ -212,8 +212,9 @@ export interface TollFacts {
 /**
  * The condition vocabulary of the Runner's run model.
  * Facts only, as the card's text states them: a number, a flag, a named kind; no worth, no function (a credit or click
- * count is what the text charges). Every price stays in the code that reads the field: runs.ts and runnerAI.ts, and,
- * through breakPlans, runBypasses, bypassesAhead, iceCost and isTrap, the Corp too.
+ * count is what the text charges). Every price stays in the code that reads the field: the run owners (runs.ts and
+ * the files peeled from it, docs/code-map.md) and runnerAI.ts, and, through breakPlans, runBypasses, bypassesAhead,
+ * iceCost and isTrap, the Corp too.
  */
 /** Checked on each ice. `keywordAny`: one of these words, whole and in any case, in the ice's printed keywords;
  * `allSubsEndTheRun`: it has subroutines (plannedSubroutines) and each is exactly "End the run"; `onMark`: it protects the
@@ -604,7 +605,7 @@ export interface CardAI {
   scoredPoints?: (state: GameState, card: CardInstance) => number;
   /** An agenda worth this many points to the Runner as it is stolen from anywhere but Archives (Project Vacheron: 0 while
    * its 4 counters last, rule 10.3.1 counts the score area as it stands): cards/index.ts stolenPointsOf, read where a
-   * steal's points are counted (runs.ts, corp/rez.ts, winNow.ts). */
+   * steal's points are counted (accessPrices.ts, breachWorth.ts, corp/rez.ts, winNow.ts). */
   stolenPoints?: number;
 }
 

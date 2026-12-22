@@ -656,7 +656,7 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4),
     // "Whenever you encounter host ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do,
     // bypass that ice. When the Corp purges virus counters, trash this program." (6.5.8a)
-    // hostBypass is read by both sides: the walk, and the Runner's physarumCost (runs.ts); trashedOnPurge Corp-only
+    // hostBypass is read by both sides: the walk, and the Runner's physarumCost (iceCosts.ts); trashedOnPurge Corp-only
     holdFacts: { hostBypass: { creditsPerSubroutine: 1, unlessSubtype: 'barrier' }, trashedOnPurge: true },
   },
   // Amelia Earhart

@@ -362,7 +362,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Divested Trust: forfeited on a steal of another agenda for 5 credits and that agenda back to HQ
   '26055': { runTimed: true, synergy: { gives: { econ: 1, denial: 1 } } },
-  // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by runs.ts
+  // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by accessPrices.ts
   // stealTax); a program trashed as it is scored
   '26056': { synergy: { gives: { denial: 1.5 }, when: ['onScore'] } },
   // Roughneck Repair Squad: [click][click][click]: 6 credits, a bad publicity removed

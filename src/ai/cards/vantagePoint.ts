@@ -344,7 +344,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
     // "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
     // You may resolve 1 subroutine on that ice." (freeRez.ts pendingFreeRezzes reads the rez.) The subroutine resolves
-    // with the tag already removed: the best installed ice's damage at n - 1 tags (runs.ts resolvedSubDamage, Vicsek's X),
+    // with the tag already removed: the best installed ice's damage at n - 1 tags (tagUse.ts resolvedSubDamage, Vicsek's X),
     // on the damage clock as its own-turn damage (corpTurnDamage), so a lethal X is priced as the game there
     corpTurnDamage: state => (state.runner.tags >= UNLEASH_USE.needs ? (UNLEASH_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     tagUse: UNLEASH_USE,

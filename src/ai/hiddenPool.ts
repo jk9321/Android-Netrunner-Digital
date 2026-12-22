@@ -67,7 +67,7 @@ export function sureHqCodes(state: GameState): string[] {
 /**
  * HQ's size and the HQ cards the Runner surely knows are there (sureInHand; 10.2.2b, 1.12.3): the agendas, all of
  * them (agendas and the rest, at most HQ's size), and the cards it can't place (`unseen`). The one count of HQ's split
- * into sure and unseen cards: runs.ts's HQ access prices (hqAgendaOdds, hqAgendaWorth, the breach's win chance, the
+ * into sure and unseen cards: the HQ access prices (serverOdds.ts hqAgendaOdds, breachWorth.ts hqAgendaWorth, the breach's win chance, the
  * trap price) and zoneAgendas read it.
  */
 export function hqKnown(state: GameState): { size: number; agendas: number; known: number; unseen: number } {
@@ -374,7 +374,7 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
  * BARE_REMOTE_AGENDA_SHARE in a remote with no ice and ICED_REMOTE_AGENDA_FACTOR behind ICED_REMOTE_MIN_ICE or more ice
  * (capped at 1). The views:
  * - 'belief' (where the agendas are: zoneAgendas, boardNeed, rootCardAccess; rootAgendaBelief);
- * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; runs.ts
+ * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; serverOdds.ts
  *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
  *   serverOdds.ts bareLiveThreat: the Corp could score from it on its next turn), so no agenda left bare is a free score (red
  *   team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
@@ -423,7 +423,7 @@ export function rootCardOdds(p: HiddenPool, keep: (code: string) => number): { a
   return { ...poolAgendaMean(p), other: meanOf(others.map(d => keep(d.code)), 1) };
 }
 
-/** The pool's traps (codes, by `isTrap`: runs.ts owns what a trap is) and its agendas (count). */
+/** The pool's traps (codes, by `isTrap`: serverOdds.ts owns what a trap is) and its agendas (count). */
 export function poolTraps(p: HiddenPool, isTrap: (code: string) => boolean): { traps: string[]; agendas: number } {
   return { traps: p.codes.filter(isTrap), agendas: poolAgendas(p).length };
 }

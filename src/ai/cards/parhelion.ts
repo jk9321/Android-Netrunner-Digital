@@ -255,7 +255,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Nova Initiumia: Catalyst & Impetus (identity: a deck-building rule only)
   '33093': { synergy: {} },
-  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (runs.ts
+  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (breakPlans.ts
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
   '33094': {
     synergy: { gives: { breakers: 1 } },

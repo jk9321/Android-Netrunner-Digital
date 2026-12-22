@@ -116,7 +116,7 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
- * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (runs.ts) check
+ * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
 export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
@@ -222,7 +222,7 @@ function addRigCard(state: GameState, card: CardInstance, value: number): number
 }
 
 /**
- * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, runs.ts
+ * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, breachWorth.ts
  * serverWorth): what the card still pays the Corp if it is left alone, its payouts not discounted by the chance the
  * Runner trashes it (RUNNER-ASSET-TRASH; the hold count reads the default, the expected worth). Owner of a Corp card's
  * worth on the board (docs/ai-priced-quantities.md, valuation table).

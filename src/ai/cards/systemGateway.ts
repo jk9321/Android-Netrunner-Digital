@@ -51,7 +51,7 @@ const BOTULUS_TURN_START = 1;
  * in), one each, then those of a later encounter in the same order; each is worth the lesser of letting it resolve and
  * breaking it otherwise (3 if nothing breaks it). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
  * rule 5.7.1d), which the entry's own per-turn worth already counts, so on the Corp's turn the counters held now break the
- * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; runs.ts
+ * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; subroutineCosts.ts
  * runTargetNow) is met at most once a turn, and the fresh counter covers it: only the first counter there counts.
  * So on Sleipnir the first counter is its end-the-run, the next two its optional draw and shuffle. A standing price, so the
  * subroutines are priced on the Runner's next turn (iceValues.ts laterTurns): the same at every click count.
@@ -147,7 +147,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
-    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
+    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (subroutineCosts.ts, its ice prices)
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: BOTULUS_TURN_START } }, breaksHostSubroutine: { counter: 'virus' } },
     // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
