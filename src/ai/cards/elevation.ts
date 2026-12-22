@@ -697,8 +697,8 @@ export const ELEVATION: Record<string, CardAI> = {
   '35077': { usableFrom: ['HQ'], takesFromRd: true, placesOn: 'advanceable', synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
-  // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
-  // approximation); the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
+  // successful run on the Runner's last turn: on its own turn, one it made this turn or the line added (ranSuccessfully);
+  // the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
   '35078': {
     damageAtOnce: 4,
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },

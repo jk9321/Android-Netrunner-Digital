@@ -12,7 +12,7 @@ import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
 import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
 import { eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
@@ -286,6 +286,7 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  *  - A subtype an installed icebreaker breaks now (evaluate.ts breakerTypesNow: its script's `breaks`, a second subtype
  *    while it holds, a counter break while usable; 'any' breaks all) is covered: a line the rig covers
  *    gives 1. What the rig pays to break, and its strength, are the hold walk's (corp/hold.ts), not this.
+ *  - A one-ice breaker (evaluate.ts oneIceBreaker) covers its host in the line and no other ice.
  *  - A list card covers each subtype it breaks (breakerTypesNow) if the Runner can pay its install (runnerInstallCost, rules 8.5) from its credits
  *    and its next turn's start money (runnerEarnings with no click spent); one it cannot pay covers nothing.
  *  - A grip card the Corp has seen is found. The rest (the grip's unseen cards and the stack, as the Corp's guesses deal
@@ -296,10 +297,12 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  *    over the subtypes left uncovered).
  */
 export function breakerOdds(state: GameState, ice: CardInstance[]): { chance: number; rig: boolean } {
-  const rig = installedIcebreakers(state).map(c => breakerTypesNow(state, c));
+  const installed = installedIcebreakers(state);
+  const hosts = new Set(installed.filter(oneIceBreaker).map(c => c.hostedOnId));
+  const rig = installed.filter(c => !oneIceBreaker(c)).map(c => breakerTypesNow(state, c));
   const any = rig.includes('any');
   const covered = new Set(rig.flatMap(t => (t && t !== 'any' ? t : [])));
-  const open = new Set<IceSubtype>(any ? [] : ice.flatMap(c => iceSubtypes(c, state)).filter(t => !covered.has(t)));
+  const open = new Set<IceSubtype>(any ? [] : ice.filter(c => !hosts.has(c.instanceId)).flatMap(c => iceSubtypes(c, state)).filter(t => !covered.has(t)));
   return open.size ? { chance: listChance(state, open), rig: false } : { chance: 1, rig: true };
 }
 
@@ -580,7 +583,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
-  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
+  const fx = corpFormula(state, code, { cost, rezzed, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
   logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced);
   return fx;
 }

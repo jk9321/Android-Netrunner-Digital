@@ -129,7 +129,7 @@ describe('R&D trashes into Archives: looked or blind (10.2.2b)', () => {
   });
 
   it("the engine's sites that move an R&D card facedown into Archives are the ones above", () => {
-    // Per file: the calls that trash from R&D (trashTopOfRD, the sabotage helpers) and the direct facedown pushes. A new
+    // Per file: the calls that trash from R&D (trashTopOfRD, corpTrashFromRD, sabotage) and the direct facedown pushes. A new
     // site needs a case above, with whether the Corp looked (10.2.2b), and then its count here
     const sites = /trashTopOfRD\(|resolveSabotage\(|corpTrashFromRD\(|archives\.faceDown\.push\(/g;
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
@@ -141,14 +141,14 @@ describe('R&D trashes into Archives: looked or blind (10.2.2b)', () => {
     );
     expect(found).toEqual({
       'src/core/engine/actions/prompt.ts': 1, // the Corp's hand-size discard: from HQ, chosen
-      'src/core/engine/cardEffects.ts': 2, // corpTrashFromRD and its facedown push (sabotage's R&D part: blind)
+      'src/core/engine/cardEffects.ts': 2, // corpTrashFromRD itself
       'src/core/engine/helpers.ts': 1, // an installed card trashed unrezzed: from the board
       'src/core/scripts/downfall/runner/resources.ts': 1, // The Nihilist: blind
       'src/core/scripts/effects.ts': 3, // resolveSabotage: blind from R&D
       'src/core/scripts/elevation/corp/identities.ts': 1, // AU Co.: looked
       'src/core/scripts/elevation/runner/resources.ts': 1, // Cacophony: sabotage, blind
       'src/core/scripts/liberation/corp/agendas.ts': 1, // The Basalt Spire: blind
-      'src/core/scripts/liberation/corp/helpers.ts': 2, // trashTopOfRD itself
+      'src/core/scripts/liberation/corp/helpers.ts': 2, // trashTopOfRD itself, through corpTrashFromRD
       'src/core/scripts/liberation/corp/identities.ts': 1, // Nuvem SA: looked
       'src/core/scripts/midnightSun/runner/events.ts': 1, // Chastushka: sabotage, blind
       'src/core/scripts/midnightSun/runner/hardware.ts': 1, // Marrow: sabotage, blind

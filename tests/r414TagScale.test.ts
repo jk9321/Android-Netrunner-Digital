@@ -67,7 +67,7 @@ describe('R-414: Unleash resolves a rezzed Vicsek at the tags its cost leaves', 
     expect(ownTurnDamage(s, UNLEASH)).toBe(5);
     expect(certainHit(s, 0).hit).toBe(5);
     expect(flatlineOdds(s, lifeGrip(s), true)).toBe(1);
-    expect(damageClock(s)).toBeCloseTo(flatlineWorth(s), 6);
+    expect(damageClock(s, 'runner')).toBeCloseTo(flatlineWorth(s), 6);
   });
 
   it('3 tags, grip 3: 2 net damage does not flatline', () => {

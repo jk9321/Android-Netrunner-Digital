@@ -159,6 +159,8 @@ export interface WalkIce {
   rezFacts?: HoldFacts['rezDuringRun'];
   /** What the Runner meets as the encounter begins (6.9.3a: Funhouse, Seraph, Jaguarundi; Paywall). */
   encounterFacts?: HoldFacts['encounter'];
+  /** What passing it does (6.9.4a, a bypass too: Vertigo), read as the walk leaves the rezzed ice (Traversal.passed). */
+  passFacts?: HoldFacts['pass'];
   /**
    * The Corp's choice as the encounter begins (Traversal.corpEncounter): `resolve` (ZATO City Grid's gained
    * ability: the ice trashed to resolve 1 subroutine of the Corp's choice, the encounter over), `unbreakable` (Anvil: another
@@ -761,6 +763,8 @@ export interface Reading<V, S extends WalkState = WalkState> {
   readonly floor?: V extends number ? number : never;
   /** The coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
   readonly grain?: WalkGrain;
+  /** A way's value as a number, the one the folds compare: a rerun that cannot matter is not walked (`ended`). Absent: every rerun is walked. */
+  value?(v: V): number;
   /**
    * A new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
    * the end of a run are gone, expired at 6.9.6d (CR 6.8.5). Absent: the reading carries no such mark.
@@ -887,7 +891,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // The turn-start run's uses only where the first target is its server (no other walk pays the key)
     this.startsTurn = !!board.turnStart && targets[0]?.server === board.turnStart.server;
     const firstClicks = !!board.firstIce?.uses.some(u => u.clicks > 0) || (this.startsTurn && !!board.turnStart?.uses.some(u => u.clicks > 0));
-    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined || i.subs.some(f => f.unless?.clicks !== undefined)) || [t.approach, ...(t.redirect?.to.map(d => d.approach) ?? [])].some(list => !!list?.some(a => a.unless?.clicks !== undefined)));
+    this.clicksRead = targets.map((t, j) => r.keysClicks || retries || firstClicks || j < targets.length - 1 || t.ice.some(i => i.bioroid || i.encounterFacts?.unless?.clicks !== undefined || i.passFacts?.if?.clicksAtMost !== undefined || i.subs.some(f => f.unless?.clicks !== undefined)) || [t.approach, ...(t.redirect?.to.map(d => d.approach) ?? [])].some(list => !!list?.some(a => a.unless?.clicks !== undefined)));
     // The rig bypass modes that fit some target ice: a card joins the counters keyed only with a counter mode that fits
     // one, and the once flags are keyed only with a once mode that fits one (keys only where read)
     const fit = targets.reduce((m, t) => t.ice.reduce((n, i) => n | (i.fits ?? 0), m), 0);
@@ -1219,6 +1223,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (card) gone.add(card);
     }
     let end: V | undefined;
+    let letIn: V | undefined;
     list.forEach((s, si) => {
       if (!asked(s) || used.some(u => u.startsWith(`${si}.`))) return;
       if (ws.corp < s.credits || this.hqNow(ws) < s.hq || ws.tags < s.tags) return;
@@ -1227,14 +1232,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
         const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
-        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next));
+        letIn ??= next(ws);
+        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next), letIn);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
       });
     });
-    if (end === undefined) return next(ws);
-    const on = next(ws);
-    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list.find(asked)!.id, choice: 'x' }, on) : on);
+    if (end === undefined || letIn === undefined) return next(ws);
+    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list.find(asked)!.id, choice: 'x' }, letIn) : letIn);
   }
 
   /**
@@ -1290,8 +1295,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain. All else a run changes (a click, tags, damage, credits, counters
    * or cards spent) leaves the Runner no better off than at its start, where every way on was open already, so a retry
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
+   *
+   * `letIn`: a stopper's end, and what the run is worth if the Corp does not stop it. The Corp keeps the lower of the
+   * two and a rerun can only raise the end, so an end already above `letIn` loses to it unwalked. A tie is walked: the
+   * line keeps the stop there. Not read with firstEnd, where the end is not the only way on.
    */
-  private ended(ws: S, j: number, on?: (w: S) => V): V {
+  private ended(ws: S, j: number, on?: (w: S) => V, letIn?: V): V {
     // WalkBoard.firstEnd: Shred's first end, the run going on (`on`, the way on from where the end came) or the
     // Corp's choice of the end and the run going on
     const f = this.board.firstEnd;
@@ -1313,6 +1322,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // worth is the run it opens
       // No rerun at a coarse grain (WalkGrain)
       if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
+      if (letIn !== undefined && !f && this.r.value && this.r.value(out) > this.r.value(letIn)) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
     }
@@ -1356,19 +1366,21 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // it moves inward or approaches the server (6.1.5a; before the server's approach tolls, 6.9.4g)
     // At the 'jack' grain the Runner jacks out after the first ice it meets (WalkGrain)
     const jackOnly = this.r.jackOut && this.r.grain === 'jack';
-    const next = jackOnly ? (w: S) => this.jacked(w, ice.id) : this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
+    const moved = jackOnly ? (w: S) => this.jacked(w, ice.id) : this.r.jackOut ? (w: S) => this.r.runner(this.approach(w, j, pos - 1), this.jacked(w, ice.id)) : (w: S) => this.approach(w, j, pos - 1);
+    // An unrezzed ice passed has no abilities: its pass facts are read only where it is met rezzed (passed)
+    const next = ice.passFacts ? (w: S) => this.passed(w, ice, moved, { key: at, j }) : moved;
     let v: V;
     // An ice that trashed itself on an earlier run of the turn is not there (passed as if it were not installed, so with
     // no Movement Phase of its own)
     if (ws.trashed.includes(ice.id)) v = this.approach(ws, j, pos - 1);
-    else if (ice.corpMay && !ice.rezzed && !ws.up.includes(ice.id)) v = this.corpMayRez(ws, ice, next, { key: at, j });
+    else if (ice.corpMay && !ice.rezzed && !ws.up.includes(ice.id)) v = this.corpMayRez(ws, ice, next, moved, { key: at, j });
     else if (!ice.rezzed && !ws.up.includes(ice.id)) {
       // 6.9.2c: unrezzed ice the Corp does not rez is passed; 6.4.3: ice of S is rezzed as it is approached
       const paid = ws.corp - ice.rezCost;
       // A hosted card that pays the Runner as its host is rezzed (Saci) pays before the encounter: the pool needed before
       // the rez is that much less (a card the walk has trashed pays nothing)
       const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
-      v = ice.inS && paid >= 0 ? this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, { key: at, j }))) : next(ws);
+      v = ice.inS && paid >= 0 ? this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, { key: at, j }))) : moved(ws);
     } else v = this.encounter(ws, ice, next, { key: at, j });
     // Row 13: a bypass is an option of the encounter, for every reading
     this.remember(key, v);
@@ -1376,17 +1388,31 @@ export class Traversal<V, S extends WalkState = WalkState> {
   }
 
   /**
+   * The Runner passes a rezzed ice (6.9.4a; after its encounter, or bypassed, 6.5.8a): its pass facts (SearchIce.passFacts)
+   * while their condition holds on the clicks left then, in the subroutine vocabulary (effects, no subroutine: -1); then
+   * the Movement Phase (`then`). Vertigo's "cannot steal or trash" is effects' row 19.
+   */
+  private passed(ws: S, ice: SearchIce, then: (w: S) => V, at: Step): V {
+    const f = ice.passFacts!;
+    // An ice trashed in its own encounter (ZATO City Grid, its own trashThisIce) is not passed: no pass abilities
+    if (ws.trashed.includes(ice.id)) return then(ws);
+    const holds = f.if?.clicksAtMost === undefined || ws.clicks <= f.if.clicksAtMost;
+    return holds ? this.effects(ws, ice.id, f.does, -1, 0, then, at) : then(ws);
+  }
+
+  /**
    * The Runner's reading (SearchIce.corpMay): the Corp's choice at a known unrezzed ice's approach, rez it or
    * not (6.9.2b-c), folded as the Corp's (Reading.corp: the worse for the Runner). A rez the Corp cannot pay in full is not
    * an option (1.16.1): the ice is passed. The rez as the S path makes it (above): its cost from `ws.corp`, the liability
-   * choice, Saci's pay, the rez-time facts; the Corp's S path is left as it was (its lines unchanged).
+   * choice, Saci's pay, the rez-time facts; the Corp's S path is left as it was (its lines unchanged). `next`: on past the
+   * ice rezzed (its pass facts read, passed); `unrezzed`: on past it unrezzed, an ice with no abilities.
    */
-  private corpMayRez(ws: S, ice: SearchIce, next: (w: S) => V, at: Step): V {
+  private corpMayRez(ws: S, ice: SearchIce, next: (w: S) => V, unrezzed: (w: S) => V, at: Step): V {
     const paid = ws.corp - ice.rezCost + (ws.reran ? this.targets[at.j].rezTax ?? 0 : 0);
-    if (paid < 0) return next(ws);
+    if (paid < 0) return unrezzed(ws);
     const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
     const rez = this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, at)));
-    const pass = next(ws);
+    const pass = unrezzed(ws);
     if (!this.st) return this.r.corp(rez, pass);
     return this.r.corp(this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'rez' }, rez), this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'pass' }, pass));
   }
