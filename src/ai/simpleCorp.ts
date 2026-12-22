@@ -36,7 +36,7 @@ import { stopReadings } from './corp/rez';
 import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
 import { breachAccesses } from './accessPrices';
 import { isTrap } from './serverOdds';
-import { bypassesAhead, iceCreditNeed } from './iceCosts';
+import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
@@ -1187,9 +1187,10 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
-      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
-      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
+      // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
+      // counters), unless this rez only taxes and its price takes the money for ice further in that stops the run
+      // (starvesInner: pass this one, 6.9.2c)
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) {
         if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
         return rez;
       }
