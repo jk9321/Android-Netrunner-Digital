@@ -5,12 +5,11 @@ import { addLog } from '../../../engine/log';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import { addCounters, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, corpTrashFromRD, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
 import { ids, installable, hasKeyword, onceKey, type } from './helpers';
-import { noteArchived } from '../../../engine/helpers';
 
 // LEO Construction: Once per turn -> Trash 1 rezzed bioroid card in the root of or
 // protecting the attacked server: End the run.
@@ -101,14 +100,12 @@ const auCoFlow = prompts({
     auCoFlow.ask(ctx, 'trash', cardsQuestion('corp', 'AU Co.: trash 1 of the top 3 cards of R&D; the rest go to HQ.', ids(ctx.state.corp.rd.slice(0, 3)), 1, 1));
   }),
   trash: cards(({ state }, a) => {
-    const top = state.corp.rd.splice(0, 3);
+    const top = state.corp.rd.slice(0, 3);
+    corpTrashFromRD(state, top.filter(c => c.instanceId === a.ids[0]));
+    const rest = top.filter(c => c.instanceId !== a.ids[0]);
+    state.corp.rd.splice(0, rest.length);
     noteRdPrivate(state, top.length); // which one was trashed is not declared
-    for (const card of top) {
-      if (card.instanceId === a.ids[0]) {
-        state.corp.archives.faceDown.push(card);
-        noteArchived(state);
-      } else state.corp.hq.push(card);
-    }
+    state.corp.hq.push(...rest);
     addLog(state, 'corp', `Corp trashed 1 card and added ${top.length - 1} to HQ (AU Co.).`);
   }),
 });
