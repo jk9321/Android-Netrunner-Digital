@@ -16,6 +16,7 @@ import { GameAction, GameState, cardDef, findCardAnywhere, rezCostOf } from '../
 import { createCardInstance } from '../src/core/engine/gameState';
 import { createAgent } from '../src/ai';
 import { serverHold } from '../src/ai/corp/hold';
+import { corpCreditsOnRunnerTurn } from '../src/ai/corp/rezMoney';
 import { inDecision } from '../src/ai/handValues';
 import { runnerTurnHold } from '../src/ai/iceFit';
 import { asSide } from '../src/ai/pricing';
@@ -117,6 +118,14 @@ describe('what the Corp plays with its root defences counted', () => {
   ])('%s: the agenda goes in behind them', { timeout: T }, (name, server, play) => {
     expect(lock(load(name), server)).toBe(true);
     expect(played(load(name))).toBe(play);
+  });
+
+  it('f345-flower-701126-t13: the largest walk of the recorded boards stays inside its budget (WALK_BUDGET) and holds', { timeout: T }, () => {
+    const s = load('f345-flower-701126-t13');
+    inDecision(s, 'corp', () => {
+      expect(serverHold(s, 'remote-1', { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(s) }).holds).toBe(false);
+      expect(runnerTurnHold(s, 'remote-1')).toMatchObject({ holds: true, rezCost: 0 });
+    });
   });
 
   // The remote holds, but paying Void leaves HQ as little more than Fujii: 25 points worse played forward than trashing Arruaceiras Crew

@@ -13,7 +13,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { corpDrawRoom, memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
+import { FAIL, Traversal, WALK_BUDGET, WalkBudget, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
@@ -150,7 +150,8 @@ const stopsHere = (card: CardInstance): boolean => {
  * Void), the unrezzed ones as the Corp could rez them (6.9.4e, before both act at the approach, 6.9.4g). The Corp's own
  * question: it knows its unrezzed cards. Each set of them the Corp can pay for is marked rezzed on a copy of the board
  * and the ice sets are asked with what is left of its money; the cheapest set that holds, root and ice together, is the
- * answer, else the count without them. A set holds one active copy of a unique card (10.1.1: a second trashes the first).
+ * answer, else the count without them. A walk over its budget (WALK_BUDGET) ends the asking with the best answer so far,
+ * so no server is called held for a walk given up. A set holds one active copy of a unique card (10.1.1: a second trashes the first).
  */
 function defendedTurn(state: GameState, server: string, corpCredits: number): Hold {
   const plain = walkRunnerTurn(state, server, corpCredits);
@@ -166,7 +167,13 @@ function defendedTurn(state: GameState, server: string, corpCredits: number): Ho
     const up = new Set(set.map(c => c.instanceId));
     const sv = state.corp.servers[server];
     const board: GameState = set.length ? { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, root: root.map(c => (up.has(c.instanceId) ? { ...c, isRezzed: true } : c)) } } } } : state;
-    const h = walkRunnerTurn(board, server, corpCredits - cost, undefined, true);
+    let h: Hold;
+    try {
+      h = walkRunnerTurn(board, server, corpCredits - cost, undefined, true);
+    } catch (e) {
+      if (e instanceof WalkBudget) return best;
+      throw e;
+    }
     if (h.holds && (!best.holds || h.rezCost + cost < best.rezCost)) best = { ...h, rez: [...(h.rez ?? []), ...up], rezCost: h.rezCost + cost };
   }
   return best;
@@ -698,8 +705,8 @@ const corpReading: Reading<number> = {
   floor: 0,
 };
 
-/** The Corp's reading where a stopper can end the run: the rerun after it reads the clicks left, so the memo keys carry them. */
-const stopperReading: Reading<number> = { ...corpReading, keysClicks: true };
+/** The Corp's reading where a stopper can end the run: the rerun after it reads the clicks left, so the memo keys carry them, and makes the walk large enough to need a budget. */
+const stopperReading: Reading<number> = { ...corpReading, keysClicks: true, budget: WALK_BUDGET };
 
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference): the traversal under the Corp's reading. */
 export class Walk extends Traversal<number> {
@@ -966,6 +973,8 @@ interface TurnAnswer {
   need: number;
   /** The walk work the answer cost (charged back when asked again: walk/traversal.ts walkWork). */
   work: WalkWork;
+  /** No answer: a walk went over its budget (WalkBudget), thrown again when asked again. */
+  over?: WalkBudget;
   /** The run sequence as far as it has been walked (sequenceTo), each step's verdict and walk work kept. */
   steps?: SequenceStep[];
 }
@@ -1133,9 +1142,16 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
   let a = cache?.get(key);
   if (a) chargeWork(a.work);
   else {
-    a = solveTurn(q);
+    const from = workMark();
+    try {
+      a = solveTurn(q);
+    } catch (e) {
+      if (!(e instanceof WalkBudget)) throw e;
+      a = { holds: false, set: -1, need: 0, work: workSince(from), over: e };
+    }
     cache?.set(key, a);
   }
+  if (a.over) throw a.over;
   return questionHold(q, a);
 }
 
