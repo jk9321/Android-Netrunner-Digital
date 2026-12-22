@@ -3,7 +3,8 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
-import { accessWorth, coreSlotWorth, coreStep, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, sabotageWorth, survivesClock } from '../effectValues';
+import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { coreSlotWorth, coreStep, damageAfterClock, damageWorth, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
@@ -254,7 +255,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Nova Initiumia: Catalyst & Impetus (identity: a deck-building rule only)
   '33093': { synergy: {} },
-  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (runs.ts
+  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (breakPlans.ts
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
   '33094': {
     synergy: { gives: { breakers: 1 } },
@@ -265,7 +266,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
 
   // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
-  // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)
+  // 2[credit]" (R-246: the Runner's steal price, accessPrices.ts stealHit; its prompt, accessAnswer's tollPays)
   '33095': { runTimed: true, damageAtOnce: 1, synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
@@ -282,7 +283,7 @@ export const PARHELION: Record<string, CardAI> = {
     corp: (state, _code, { agenda }) => ({ keep: Math.max(0.3, 0.5 * Math.min(coreHit(state), 0.5 * agenda)) }),
   },
   // Bloop
-  // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: runs.ts rezzableAside)
+  // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: iceCosts.ts rezzableAside)
   '33098': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1 } }, rezPayment: { additional: [{ derezHarmonic: 1 }] } },
   // Pulse
   '33099': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
@@ -306,7 +307,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { damage: 1 }, when: ['onScore'] },
     value: { keep: 1.5, upgrade: [2, 0.3] },
     // A core damage on each agenda scored from its root (a remote's one or two). Open on a board whose damage clock reads
-    // its next hit (clockReads: effectValues certainUsesOf), only if the Runner lives through that turn (survivesClock)
+    // its next hit (clockReads: damageClock certainUsesOf), only if the Runner lives through that turn (survivesClock)
     corp: (state, _code, { cost, clockReads }) => {
       const remote = Math.max(0.3, 1.5 * (clockReads ? survivesClock(state) : 1) * coreHit(state) - cost);
       return { keep: remote, upgrade: [remote, 0.3] };
@@ -396,7 +397,7 @@ export const PARHELION: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { draw: 0.5 }, wants: { operations: 1 } },
     value: { keep: 1.5, draws: 1 },
-    chainUse: true, // "Trash this asset?" opens the search: judged after it (prompts.ts followChain)
+    chainUse: true, // "Trash this asset?" opens the search: judged after it (promptChain.ts followChain)
     // An operation found as a turn begins, the asset trashed
     corp: (_state, _code, { cost, card }) => ({ keep: Math.max(0.3, card + 0.5 - cost) }),
   },
@@ -430,7 +431,7 @@ export const PARHELION: Record<string, CardAI> = {
     damageAtOnce: 2,
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
-    // R-247: the Runner's trash price (runs.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
+    // R-247: the Runner's trash price (accessPrices.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
     runFacts: { trashToll: { of: 'anyInstalled', damage: { kind: 'meat', n: 2 }, firstEachTurn: true, rezzed: true } },
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 2 },

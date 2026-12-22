@@ -2,8 +2,11 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, PACE, perTurn, ranSuccessfully, rootRunShare } from '../effectValues';
-import { bestOfRdWorth, tagCost, type RunOptions } from '../runs';
+import { accessWorth, PACE, perTurn, rootRunShare } from '../effectValues';
+import { coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
+import { bestOfRdWorth } from '../accessPrices';
+import { tagCost } from '../subroutineCosts';
+import { type RunOptions } from '../runs';
 import { CardAI } from './types';
 
 /**
@@ -359,7 +362,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   },
   // Divested Trust: forfeited on a steal of another agenda for 5 credits and that agenda back to HQ
   '26055': { runTimed: true, synergy: { gives: { econ: 1, denial: 1 } } },
-  // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by runs.ts
+  // SDS Drone Deployment: an installed program trashed to steal it (the engine's stealCost programs, read by accessPrices.ts
   // stealTax); a program trashed as it is scored
   '26056': { synergy: { gives: { denial: 1.5 }, when: ['onScore'] } },
   // Roughneck Repair Squad: [click][click][click]: 6 credits, a bad publicity removed

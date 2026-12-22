@@ -4,7 +4,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { HeuristicRunnerAI } from '../src/ai';
 import { inDecision, ownHandValue } from '../src/ai/handValues';
 import { isLegalAction } from '../src/core';
-import { simulate } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
 describe('the whole-turn planner (Jeff, 2026-10-28; plan.turnPlanner)', () => {

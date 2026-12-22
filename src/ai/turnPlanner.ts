@@ -3,7 +3,8 @@ import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
 import { evaluate } from './evaluate';
 import { THIRDS, workNow } from './workMeter';
-import { RunnerMemory, runClick } from './runs';
+import { RunnerMemory } from './runs';
+import { runClick } from './subroutineCosts';
 import { turnSeed } from './threatModel';
 import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
@@ -13,7 +14,7 @@ import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
-import { arrivalHow, seenArrivals } from './prompts';
+import { arrivalHow, seenArrivals } from './promptOutcome';
 import { withKnownCards } from './handValues';
 
 /**

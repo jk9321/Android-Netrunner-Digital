@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { RunQuestion, runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
-import { iceCost } from '../src/ai/runs';
+import { iceCost } from '../src/ai/iceCosts';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';

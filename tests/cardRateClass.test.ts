@@ -88,11 +88,13 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['later', 'Read-Write Share (#13)'],
     ['later', 'Word on the Street (#14)'],
   ],
-  'effectValues.ts': [
+  'damageClock.ts': [
     ['now', "damageAfterClock: the cards an open card's hit takes, beside the damage clock (R-409; damageWorth's card part)"],
     ['now', "damageCardsAfterClock: a hosted damage counter's card (R-409; damageWorth's card part)"],
     ['now', 'damageWorth: a card lost to damage (#20)'],
     ['now', 'coreSlotWorth: a hand slot lost (#21)'],
+  ],
+  'effectValues.ts': [
     ['now', 'sabotageWorth: cards the Corp loses to sabotage (Time Bomb, Chastushka)'],
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
@@ -115,12 +117,10 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   'runner/walkView.ts': [['now', "gatherRun: an HQ card Anoetic Void's use trashes"]],
   'runner/walkWorth.ts': [['now', "successRiders: a run card's success draws (Jailbreak)"]],
   // R-D 2g (tracker R-225): the card the Corp draws in place of an accessed R&D card the Runner trashes, on a later turn
-  'prompts.ts': [['now', 'sabotagePick: a card off the top of R&D the Corp trashes instead of an HQ card']],
+  'promptCards.ts': [['now', 'sabotagePick: a card off the top of R&D the Corp trashes instead of an HQ card']],
   // R-390 S12: a draw subroutine's card is in HQ now (Jailbreak's success draws' class)
-  'runs.ts': [
-    ['now', 'corpDrawPrice: the cards a draw subroutine gives the Corp'],
-    ['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"],
-  ],
+  'subroutineCosts.ts': [['now', 'corpDrawPrice: the cards a draw subroutine gives the Corp']],
+  'accessPrices.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');

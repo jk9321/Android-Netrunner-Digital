@@ -1,4 +1,4 @@
-import type { SubEffect } from '../runs';
+import type { SubEffect } from '../subroutineCosts';
 
 /** The Corp's own draw texts of two cards (a subroutine's `corpSide`, lower case): Vampyronassa, Unsmiling Tsarevna. */
 export const DRAWS_2 = new Set(['you may draw 1 or 2 cards', 'you may draw 2 cards']);

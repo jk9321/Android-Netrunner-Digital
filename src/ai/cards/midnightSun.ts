@@ -2,9 +2,12 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
-import { rootCardAccess, tagCost, type RunOptions } from '../runs';
+import { type RunOptions } from '../runs';
+import { rootCardAccess } from '../accessPrices';
+import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
 import { CardAI, TagUse } from './types';
 
@@ -111,12 +114,12 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Carpe Diem: 4 credits and a run on the mark
   '33012': { mulliganKeep: true, synergy: { gives: { econ: 1.5, runs: 0.5 } } },
   // Pinhole Threading: run any server; on success, 1 card in another server's root accessed instead of a breach (an
-  // agenda there can't be stolen or trashed): the Runner picks the best such card (runs.ts rootCardAccess)
+  // agenda there can't be stolen or trashed): the Runner picks the best such card (accessPrices.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
     run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId).value : 1 }),
     // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
-    // Runner by then, runs.ts accessCredits)
+    // Runner by then, accessPrices.ts accessCredits)
     promptAnswer: ({ state, side, prompt }) => {
       if (side !== 'runner' || prompt.kind !== 'effect_cards' || prompt.source.step !== 'access' || !state.activeRun) return undefined;
       const card = bestRootElsewhere(state, state.activeRun.server).card;
@@ -287,7 +290,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d): the Corp orders its turn-begin abilities (9.2.8d), so
     // at worst for the Runner this one resolves first, on the Corp's credits and its own 1
     boardDamage: state => (state.corp.credits + 1 <= 4 ? [{ damage: 1, clicks: 0 }] : []),
-    // Hostile, but nothing happens on access: not a trap (runs.ts isTrap)
+    // Hostile, but nothing happens on access: not a trap (serverOdds.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
     value: { keep: 2 },
@@ -375,7 +378,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33054': {
     placesOn: 'advanceable',
     synergy: { gives: { ice: 1, tags: 1, advance: 0.5 } },
-    chainUse: true, // "Pay 1?" opens the card to advance: judged after it (prompts.ts followChain)
+    chainUse: true, // "Pay 1?" opens the card to advance: judged after it (promptChain.ts followChain)
     placesAdvancement: { when: 'encounter', credits: 1 }, // "you may pay 1. If you do, place 1 advancement counter"
   },
   // Backroom Machinations: a tag removed for 1 agenda point (its card plan, cardPlans.ts)

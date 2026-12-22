@@ -5,9 +5,11 @@
  */
 import { CardInstance, GameState, SideCode } from '../core';
 import { agendaWorth } from './evaluate';
-import { PACE, coreSlotWorth, damageWorth } from './effectValues';
+import { PACE } from './effectValues';
+import { coreSlotWorth, damageWorth } from './damageClock';
 import { countersPlacedWorth } from './placedCounters';
-import { plannedSubroutines, subroutineDamage, subroutineFacts, trashedCardCost, unseenIcePool } from './runs';
+import { unseenIcePool } from './iceCosts';
+import { plannedSubroutines, subroutineDamage, subroutineFacts, trashedCardCost } from './subroutineCosts';
 import { cardRate, creditsLessCost, logValue, memo, pointGain, progress, sideCards } from './valueModel';
 import { withPricing } from './pricing';
 import { centralShare, onePool } from './hiddenPool';

@@ -7,9 +7,10 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, counterWorthOf, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { ranSuccessfully, threatReach, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
-import { tagCost } from '../runs';
+import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
 import { P, runnerFrame } from '../pricing';
 import { K } from '../params';
@@ -505,7 +506,7 @@ export const ELEVATION: Record<string, CardAI> = {
     corp: (state, code, { cost, risk }) => ({ keep: perTurn(state, counterWorthOf(state, code, 'power'), risk, 0, 3) - cost }),
     counters: { power: () => 1.5 }, // 1 net damage each, when an agenda is scored or stolen
     counterFormulas: { power: gioanPower },
-    // The Runner's steal price (runs.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
+    // The Runner's steal price (accessPrices.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
     runFacts: { stealToll: { damage: { kind: 'net', n: 1, plusCounters: { kind: 'power', max: 2 } }, firstEachTurn: true, rezzed: true } },
     // "Do 1 net damage plus 1 net damage for each power counter removed this way" (up to 2). The text read 3 whatever the
     // counters (ai-winnow-reach): 1 and the most counters a copy on the board hosts, up to 2. Counters are placed only when
@@ -568,7 +569,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35061': {
     synergy: { gives: { econ: 1, denial: 1.5 }, wants: { advance: 1 } },
     turnIncome: { credits: (_state, card) => 3 * card.advancementCounters, may: true }, // trashing itself
-    // Hostile, but it does nothing when accessed or left: not a trap (runs.ts isTrap, read by both sides)
+    // Hostile, but it does nothing when accessed or left: not a trap (serverOdds.ts isTrap, read by both sides)
     runFacts: { hostileNotTrap: true },
     value: { keep: 2.5 }, // 3 credits for the Corp and -2 for the Runner per counter
     placedCounter: () => 0.6 * 5, // A placed counter
@@ -634,7 +635,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Touch-ups: 2
   '35067': { placesOn: 'advanceable', synergy: { gives: { advance: 2 } }, placesCounters: () => 2 },
   // BANGUN
-  // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (runs.ts serverWorth)
+  // "Whenever the Runner accesses a faceup installed agenda, do 2 meat damage and give the Runner 1 tag." (breachWorth.ts serverWorth)
   '35068': {
     runTimed: true,
     damageAtOnce: 2,
@@ -699,7 +700,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
   // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
-  // approximation); the Runner stops it by paying 8 (unlessPays, effectValues.ts certainHit)
+  // approximation); the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
   '35078': {
     damageAtOnce: 4,
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },

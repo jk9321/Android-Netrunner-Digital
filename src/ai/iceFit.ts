@@ -11,7 +11,8 @@
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
 import { breakerTypesNow } from './evaluate';
-import { BLOCK, asRezzed, iceCreditNeed, rezzableAside } from './runs';
+import { iceCreditNeed, rezzableAside } from './iceCosts';
+import { BLOCK, asRezzed } from './subroutineCosts';
 import { withIceInstalled } from './board';
 import { noteSwallowed } from './stepCounts';
 import { serverHold } from './corp/hold';
@@ -27,7 +28,7 @@ export function runnerTurnHold(state: GameState, server: string, cost = 0, board
   return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
 }
 
-/** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside). */
+/** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside). */
 export const coverOf = (s: GameState, id: string): number => s.corp.servers[id].ice.filter(c => c.isRezzed || rezzableAside(s, c)).length;
 
 /**

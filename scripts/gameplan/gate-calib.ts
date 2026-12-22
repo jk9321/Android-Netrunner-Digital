@@ -13,7 +13,7 @@ import { deckGameSetup } from '../../src/data/decks';
 import { GameRunner } from '../../src/ai/playout';
 import { inDecision } from '../../src/ai/handValues';
 import { runSuccess, stealOdds } from '../../src/ai/effectValues';
-import { breachAccesses } from '../../src/ai/runs';
+import { breachAccesses } from '../../src/ai/accessPrices';
 import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';

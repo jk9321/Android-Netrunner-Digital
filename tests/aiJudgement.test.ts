@@ -1,8 +1,9 @@
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
-import { serverValue, subroutineCost } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
+import { subroutineCost } from '../src/ai/subroutineCosts';
 import { runRank } from './helpers/pricing';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { inDecision } from './helpers/pricing';

@@ -9,6 +9,7 @@ import { PsiChip, TraceRoute } from './ChallengeFx';
 import { TRACE_FLIP_STEP, isPsiStep, isTraceStep, linkValue } from '../../core/scripts/effects';
 import { useChallengeFx } from '../tableFx';
 import { Credits, MuIcon, SubroutineIcon } from './CreditIcon';
+import { TerminalSubBox } from './EncounterPanel';
 import { FloatingPanel } from './FloatingPanel';
 import { cardPositionLabel, isInstalledCard } from '../cardLabels';
 import { runCreditPools } from '../liveValues';
@@ -709,16 +710,11 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                       key={i}
                       data-testid={`prompt-sub-${i}`}
                       data-broken="true"
-                      className="flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through"
+                      className="flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="w-3.5 h-3.5 rounded-[2px] bg-emerald-800/80 text-emerald-200 inline-flex items-center justify-center shrink-0"
-                      >
-                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      </span>
+                      {maxPick > 1 && <TerminalSubBox state="broken" />}
                       <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
-                      <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+                      <span className="min-w-0 flex-1 leading-snug line-through">{sub.label}</span>
                     </li>
                   );
                 }
@@ -753,18 +749,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                             : 'border-slate-700/90 bg-black/45 hover:border-pink-400/80 hover:bg-pink-950/30 text-slate-100'
                       }`}
                     >
-                      {maxPick > 1 && (
-                        <span
-                          aria-hidden="true"
-                          className={`w-3.5 h-3.5 rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors ${
-                            isChecked
-                              ? 'bg-pink-500 border-pink-300 text-white'
-                              : 'border-slate-600 bg-slate-900/90 text-transparent'
-                          }`}
-                        >
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </span>
-                      )}
+                      {maxPick > 1 && <TerminalSubBox state={isChecked ? 'checked' : 'unchecked'} />}
                       <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
                       <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
                       {maxPick === 1 && (
@@ -789,7 +774,7 @@ export const PromptPanel: React.FC<PromptPanelProps> = ({
                   <span className="inline-flex items-center gap-2">
                     {freeSlotsLeft > 0 && (
                       <span data-testid="prompt-sub-free-hint" className="text-emerald-300 font-bold">
-                        +{freeSlotsLeft} more FREE!
+                        +{freeSlotsLeft} available
                       </span>
                     )}
                     {activePicks.length > 0 && (

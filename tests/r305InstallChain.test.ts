@@ -1,6 +1,6 @@
 /**
  * R-305 (ruling runner-rework/r305/ruling-step0.md, Corp co-sign r305/corp-cosign.md): the Corp run term's settle stands
- * an install chain under a run prompt by the answers that can meet the run (prompts.ts installChainAnswers), not every
+ * an install chain under a run prompt by the answers that can meet the run (promptChain.ts installChainAnswers), not every
  * card x server. Boards: the Corp's Drafter "add 1 card from Archives to HQ" answer mid-run, deal 2351 std (Butts in
  * Seats v I Love Hate), where the settle walked the second subroutine's install pick and every server under each
  * answer (up to 1,088 boards an ask). installChainAudit (on in tests/setup.ts) answers every pruned ask with the full

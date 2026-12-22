@@ -4,7 +4,8 @@ import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and 
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { BLOCK, iceCost, iceCreditNeed, plannedSubroutines } from '../src/ai/runs';
+import { iceCost, iceCreditNeed } from '../src/ai/iceCosts';
+import { BLOCK, plannedSubroutines } from '../src/ai/subroutineCosts';
 import { runRank } from './helpers/pricing';
 import { CARDS } from '../src/ai/cards';
 import { iceSubroutines } from '../src/core/engine/ice';
@@ -17,7 +18,7 @@ import { installIceForTest, installProgramForTest, newGame, runIntoFirstIce, sta
  * Rules: the threat N flag is active only at threat level >= N (9.3.6f), threat level = the greatest score (1.17.1a);
  * subroutines an ability gains "after its other subroutines" come after the printed ones (9.8.3e).
  * The engine adds the X subroutines only once the encounter starts, so the Runner AI priced the run against the two
- * printed tag subroutines and ran into it tagged. runs.ts plannedSubroutines adds the ones it would gain.
+ * printed tag subroutines and ran into it tagged. subroutineCosts.ts plannedSubroutines adds the ones it would gain.
  */
 const STARLIT = '34053';
 

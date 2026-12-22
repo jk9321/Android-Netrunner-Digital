@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState } from '../src/core';
-import { damageWorth, flatlineOdds, lifeGrip } from '../src/ai/effectValues';
+import { damageWorth, flatlineOdds, lifeGrip } from '../src/ai/damageClock';
 import { cardRate, flatlineWorth } from '../src/ai/valueModel';
 import { K } from '../src/ai/params';
 import { P } from '../src/ai/pricing';

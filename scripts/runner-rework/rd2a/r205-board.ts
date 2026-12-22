@@ -7,7 +7,7 @@
  */
 import { GameState, actingSide, activePrompt, createCardInstance, executeAction, getLegalActions } from '../../../src/core';
 import { createAgent } from '../../../src/ai';
-import { serverValue } from '../../../src/ai/runs';
+import { serverValue } from '../../../src/ai/breachWorth';
 import { newGame, startRunnerTurn, installCorpForTest } from '../../../tests/helpers';
 
 const ZONE = process.env.ZONE ?? 'hq';

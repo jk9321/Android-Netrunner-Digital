@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import '../../../src/ai';
-import { answerPrompt, simulate } from '../../../src/ai/prompts';
+import { answerPrompt } from '../../../src/ai/prompts';
+import { simulate } from '../../../src/ai/promptOutcome';
 import { corpBoardValue, evaluate, handAndClicks, handCount, sideStrength } from '../../../src/ai/evaluate';
 import { countersWorth } from '../../../src/ai/counterValues';
 import { counterWorth } from '../../../src/ai/counterValues';

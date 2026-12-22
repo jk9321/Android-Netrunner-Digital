@@ -1,6 +1,8 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
 import { rezCost } from '../core/engine/cardEffects';
-import { asRezzed, iceCost, isTrap, rezzableAside } from './runs';
+import { isTrap } from './serverOdds';
+import { iceCost, rezzableAside } from './iceCosts';
+import { asRezzed } from './subroutineCosts';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost } from './valueModel';
@@ -19,7 +21,7 @@ import { allottedClicks, corpTurnIncome, runnerTurnIncome } from './nextTurnMone
 /**
  * Ice priced in credits, as what it costs the Runner to get past it with
  * the rig they have (Jeff's rule),
- * subroutine costs included (runs.ts prices clicks, tags, damage, trashed
+ * subroutine costs included (subroutineCosts.ts prices clicks, tags, damage, trashed
  * cards and the end of the run). Ice they can't get past counts as a full
  * stop. Unrezzed ice counts only while the Corp can pay to rez it (Jeff's rule), and the Runner, who can't see it, values it by the odds.
  */
@@ -79,7 +81,7 @@ export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode):
 
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
-  // the rest is discarded at the end of the turn), as the damage clock reads it (effectValues lifeGrip)
+  // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
   const limit = state.runner.handSizeLimit;
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
@@ -328,7 +330,7 @@ export function hqRunStake(state: GameState, price: StealPrice | 'held'): number
  * rezzed, per credit of rez): the ice the pool covers gets the entry rezNowShare, the ice a turn's income more would cover
  * rezNextShare, the rest nothing (else 3 credits "protect" a 3-credit ice on a remote and another on HQ at once).
  * Ice a coming free rez pays for (Send a Message, Unleash) is covered
- * without drawing on the pool. Ice no money can rez on this board (runs.ts rezzableAside: Bloop with no other rezzed
+ * without drawing on the pool. Ice no money can rez on this board (iceCosts.ts rezzableAside: Bloop with no other rezzed
  * harmonic ice) gets no share.
  */
 export function rezBudget(state: GameState, placed?: { ice: CardInstance; install: number }): Map<string, number> {

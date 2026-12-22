@@ -86,7 +86,7 @@ const { K } = await import('../src/ai/params');
 const { creditsLessCost } = await import('../src/ai/valueModel');
 const { clickPrice } = await import('../src/ai/handValues');
 const { cardSynergy } = await import('../src/ai/synergyTags');
-const { trashedCardCost } = await import('../src/ai/runs');
+const { trashedCardCost } = await import('../src/ai/subroutineCosts');
 
 /**
  * tagLoss as on beta fddc803 (arm 0 in, before BP): each resource priced by the whole rig less the rig without it. Its
@@ -177,9 +177,9 @@ function recordedRigValues(): Record<string, number[]> {
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
   // run pace (scripts/odds-recount.ts), then the bare-remote belief (hiddenPool.ts rootAgendaBelief: bare root cards hold
-  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit); no ice
+  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (damageClock.ts certainHit); no ice
   // bump (R-325): 5 of 1,883 boards move (report-103, by at most 1.23%), the rig's access cards reading an iced remote's
-  // unseen card at the pool's share. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 63 of
+  // unseen card at the pool's share. The damage clock on the Corp's hand chance (damageClock.ts handThreatOdds): 63 of
   // 1,986 boards move (median 1.7%); report-38 board 8 23.7 -> 47.4 (Rotary 4.3 -> 25.7: HQ empty and R&D's top seen, so
   // the hand chance is 0)
   // runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices; canTank gone): 372 of
@@ -190,7 +190,7 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // Rising Tide read it)
   // R-397 (the clock pays drawn hits off from the credits the certain ones leave, payOff): 17 of 2,424 boards move
   // (median 1.8%); report-33 board 40 85.7 -> 81.0
-  // R-390 S12 (runs.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
+  // R-390 S12 (subroutineCosts.ts corpGainPrice, corpDrawPrice: the Corp's gains and draws at creditsLessCost and cardRate outside the
   // hold count; tagLoss itself keeps the flats): 25 of 2,204 boards move (at most 8.1%), the rig's run cards reading gain and
   // draw ice at the owners
   // stealOdds' run gate on the Runner's view (passOdds `view`; the rig's agenda worths read it): 9 of 2,204 boards move
@@ -198,9 +198,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // The memory a card gives read once (effectValues.ts runnerEffect: modifiers.memory × muWorth): 298 of 2,424 boards move
   // (7 reports, all up, at most 33%): Aniccam (report-92, -94, -105, -118) and Marrow (report-112) gain the memory their
   // entries left out, LilyPAD (report-47, -101) its full 2 MU (0.6 dropped)
-  // A tank the encounter's own tag ends (runs.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
+  // A tank the encounter's own tag ends (subroutineCosts.ts tankDamage `tagEnd`: Lamplighter's tag, then its end) is no way past:
   // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
-  // A trashed breaker priced at least at the coverage the rig loses (runs.ts trashedCardCost; the rig's run cards
+  // A trashed breaker priced at least at the coverage the rig loses (subroutineCosts.ts trashedCardCost; the rig's run cards
   // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);

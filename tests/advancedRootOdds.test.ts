@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState } from '../src/core';
-import { advancedShares, remoteAgendaOdds, rootTrapShare, trapOdds } from '../src/ai/runs';
+import { advancedShares, remoteAgendaOdds, rootTrapShare, trapOdds } from '../src/ai/serverOdds';
 import { newGame, startRunnerTurn } from './helpers';
 
 const OFFWORLD = '30067', BYTE = '35050', REGOLITH = '30071', HEDGE_FUND = '30075', URTICA = '30045', DRAGO = '33051';

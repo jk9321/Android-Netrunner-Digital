@@ -8,8 +8,10 @@ import { deckProfile } from '../src/ai/synergy';
 import { CONDITIONS, Condition, SYNERGY, THEMES } from '../src/ai/synergyTags';
 import { newGame } from './helpers';
 import { revealInHand } from '../src/core/engine/helpers';
-import { isTrap, serverValue, trapOdds } from '../src/ai/runs';
-import { answerPrompt, untaianPick } from '../src/ai/prompts';
+import { isTrap, trapOdds } from '../src/ai/serverOdds';
+import { serverValue } from '../src/ai/breachWorth';
+import { answerPrompt } from '../src/ai/prompts';
+import { untaianPick } from '../src/ai/promptCards';
 import { taoSwap } from '../src/ai/cards/systemGateway';
 import { REPLY } from '../src/ai/runnerReply';
 

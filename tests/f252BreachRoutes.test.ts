@@ -65,7 +65,7 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     expect(archives.loss).toBeGreaterThan(corp(s, () => stake(s, 'archives', { accesses: 1 })).loss);
   });
 
-  it('the shipped decks (the default batch pool) hold no card with a route, so their play is unchanged by construction', () => {
+  it('the starter + sample decks (the default batch pool) hold no card with a route, so their play is unchanged by construction', () => {
     const titles = new Set(Object.keys(CARDS).filter(c => CARDS[c].runFacts?.attacks).map(c => cardDef({ cardCode: c } as never).title));
     expect(ALL_DECKS.flatMap(d => Object.keys(d.cards).filter(t => titles.has(t)))).toEqual([]);
   });

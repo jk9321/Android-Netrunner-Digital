@@ -13,7 +13,7 @@ import { CardInstance, GameState, executeAction, getLegalActions } from '../src/
 import { createCardInstance } from '../src/core/engine/gameState';
 import { counters } from '../src/core/engine/cardEffects';
 import { createAgent, GameRunner } from '../src/ai';
-import { bestBreakPlan, breakPlans, lowerView } from '../src/ai/runs';
+import { bestBreakPlan, breakPlans, lowerView } from '../src/ai/breakPlans';
 import { serverHold, turnReach } from '../src/ai/corp/hold';
 import { runLine } from '../src/ai/runner/runLine';
 import { inRunOptions } from '../src/ai/runner/inRun';

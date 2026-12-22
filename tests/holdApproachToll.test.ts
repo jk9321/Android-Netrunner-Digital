@@ -14,7 +14,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { runStands, serverHold, serverTolls } from '../src/ai/corp/hold';
-import { approachTolls } from '../src/ai/runs';
+import { approachTolls } from '../src/ai/iceCosts';
 import { CARDS } from '../src/ai/cards';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';

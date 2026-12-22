@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalActions } from '../core';
-import { accessTrap } from './runs';
+import { accessTrap } from './serverOdds';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
 import { agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
@@ -8,7 +8,7 @@ import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
 import { rezSetCost } from './rezPayment';
 import { digValue } from './evaluate';
-import { simulate } from './prompts';
+import { simulate } from './promptOutcome';
 import { CARD_PROFILES } from './cardProfiles';
 import { isEconAsset } from './cardValues';
 

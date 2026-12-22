@@ -18,13 +18,13 @@ import { ALL_CARDS, type GameState, type Prompt, createCardInstance, executeActi
 import { actingSide } from '../src/core/engine/priority';
 import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { asSide } from '../src/ai/pricing';
 import { runEventOptions } from '../src/ai/prompts';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun, redirectPrompt } from '../src/ai/runner/walkView';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { answer, giveCard, installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';

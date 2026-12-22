@@ -14,16 +14,11 @@ import { createAgent } from "../../../src/ai";
 import { GameRunner } from "../../../src/ai/playout";
 import { asSide } from "../../../src/ai/pricing";
 import { inDecision } from "../../../src/ai/handValues";
-import {
-  answerPrompt,
-  promptAnswers,
-  scoreOutcome,
-  simulate,
-  walkBoardTerms,
-} from "../../../src/ai/prompts";
+import { answerPrompt, promptAnswers } from "../../../src/ai/prompts";
+import { scoreOutcome, simulate, walkBoardTerms } from "../../../src/ai/promptOutcome";
 import { runnerPorts } from "../../../src/ai/runnerPorts";
 import { runnerDecisionView } from "../../../src/ai/turnPlanner";
-import { runStealthCredits } from "../../../src/ai/runs";
+import { runStealthCredits } from "../../../src/ai/breakPlans";
 import { deckGameSetup } from "../../../src/data/decks";
 import { ALL_DECKS } from "../../nsg-sample-decks";
 import { NRDB_TEST_DECKS } from "../../nrdb-test-decks";

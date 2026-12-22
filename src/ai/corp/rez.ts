@@ -8,7 +8,8 @@ import { serverHold } from './hold';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
 import { evaluate } from '../evaluate';
-import { answerPrompt, simulate } from '../prompts';
+import { answerPrompt } from '../prompts';
+import { simulate } from '../promptOutcome';
 import { P } from '../pricing';
 import { isEconAsset } from '../cardValues';
 
@@ -30,7 +31,7 @@ type StopStep = { cost: StopperCost['kind'] } & ({ priced: true } | { priced: fa
  *    re-priced first, then they join the compare.
  * Which one (Jeff's ruling, "price them, LEO wins ties"): every use that fires is priced by stopGain and the highest
  * fires; LEO wins a tie (the array's order is otherwise the legal-action order). No step for `creditsAndHq` (Anoetic
- * Void, a prompt: prompts.ts runAnswer). No card code: a new stopper is a card entry.
+ * Void, a prompt: promptChain.ts runAnswer). No card code: a new stopper is a card entry.
  */
 export const STOPPER_POLICY: StopStep[] = [
   { cost: 'trashBioroid', priced: true },

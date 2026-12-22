@@ -4,7 +4,7 @@ import { knownInRd, noteRdPrivate, rdSharesKnownToRunner, runnerSeesRd, shuffleR
 import { certainInArchives, updateHandKnowledge } from '../src/core/engine/helpers';
 import { answer, cont, newGame, passTurn, run, startRunnerTurn } from './helpers';
 import { getCardDefinition } from '../src/core';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { onePool } from '../src/ai/hiddenPool';
 
 // The Runner remembers R&D cards they saw (rules 7.4.7a: R&D is accessed top

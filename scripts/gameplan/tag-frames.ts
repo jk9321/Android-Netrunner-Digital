@@ -9,7 +9,8 @@ import { GameState, cardDef } from '../../src/core';
 import '../../src/ai';
 import { inDecision } from '../../src/ai/handValues';
 import { modelling } from '../../src/ai/pricing';
-import { asRezzed, icePrice, tagCost } from '../../src/ai/runs';
+import { icePrice } from '../../src/ai/iceCosts';
+import { asRezzed, tagCost } from '../../src/ai/subroutineCosts';
 import { stealOdds } from '../../src/ai/effectValues';
 import { creditNeed } from '../../src/ai/valueModel';
 

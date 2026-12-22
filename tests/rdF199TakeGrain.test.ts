@@ -20,7 +20,7 @@
  * run cards read the servers' new odds); every other board, line, end and end-board count as before.
  * R-400 (the trap share is the access traps; the core deck's Clearinghouse is an asset to trash): D1 -8.310 to -8.199;
  * every other board, line, end and end-board count as before.
- * The trashed breaker at the coverage the rig loses with it (runs.ts trashedCardCost, the walk's breaker): ballista1/2
+ * The trashed breaker at the coverage the rig loses with it (subroutineCosts.ts trashedCardCost, the walk's breaker): ballista1/2
  * -8.25 to -16.81 (Cleaver, the sole fracter, taken); every other board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';

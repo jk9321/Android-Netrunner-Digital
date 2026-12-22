@@ -26,7 +26,7 @@ const diag = installDiagnostics();
 const clock = agentClock(diag);
 
 // DECKS naming a std- prefix plays the Standard pool (src/data/testDecks/standardPool.ts) narrowed as corp-losses.ts
-// narrows its pool (prefixes, corp=x / runner=x for one side); otherwise the shipped decks, as always
+// narrows its pool (prefixes, corp=x / runner=x for one side); otherwise the starter + sample pool (ALL_DECKS: the two starters and NSG's sample decks; main offers only the starters), as always
 const entries = (process.env.DECKS ?? '').split(',').filter(Boolean);
 const sidePrefixes = (side: 'corp' | 'runner') => {
   const own = entries.filter(e => e.startsWith(side + '=')).map(e => e.slice(side.length + 1));

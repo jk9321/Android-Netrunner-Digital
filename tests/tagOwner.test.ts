@@ -19,7 +19,7 @@ import { CardInstance, GameState, createCardInstance } from '../src/core';
 import { runnerEffect, corpEffect } from '../src/ai/effectValues';
 import { evaluate, handAndClicks, runnerRigValue, sideStrength, tagLossPerTurn, tagsWorth, corpBoardValue } from '../src/ai/evaluate';
 import { sideCreditValue } from '../src/ai/valueModel';
-import { tagCost } from '../src/ai/runs';
+import { tagCost } from '../src/ai/subroutineCosts';
 import { creditsLessCost } from '../src/ai/valueModel';
 import { clickPrice } from '../src/ai/handValues';
 import { withPricing } from '../src/ai/pricing';

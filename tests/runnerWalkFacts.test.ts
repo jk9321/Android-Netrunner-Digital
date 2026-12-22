@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { addCounters } from '../src/core/engine/cardEffects';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { createAgent } from '../src/ai';
 import type { HeuristicRunnerAI } from '../src/ai/runnerAI';
@@ -254,7 +254,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // Spin Doctor's remote: the trash is worth less than its cost, so 4 fall to 0 and the iced one 2.88 -> 0.82
   // The played cards weigh in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): re-recorded with WRITE_SERVER_VALUES=1,
   // 32 of 127 move (by at most 31%), the HQ and R&D values and the serverWorth reads over them
-  // The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): re-recorded the same way, 13 of 127 move (all up, by up to 19%)
+  // The damage clock on the Corp's hand chance (damageClock.ts handThreatOdds): re-recorded the same way, 13 of 127 move (all up, by up to 19%)
   // R-388 (Orbital Superiority no longer a tag punisher): re-recorded, 2 of 127 move, the planogram board's HQ and R&D
   // (2.2966 -> 2.3177, 2.3423 -> 2.3844), whose Corp holds Orbital
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)
@@ -389,7 +389,7 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
  * R-C1 W2 bar 6, the chain class (batch deal 2181 T13, NRDB deal 2071 T7; boards in tests/fixtures/w2): a Runner prompt
  * inside a subroutine's resolution, where the walk is not asked and the line has no step, is answered by reader 3's
  * chain. A card the answer's board loses to damage is priced by its owner, damageWorth with the draw-back (the walk's
- * damage mark; prompts.ts walkDamage), not by evaluate's grip terms and the half keep (RULE-ONE-OWNER; the Runner rework
+ * damage mark; promptOutcome.ts walkDamage), not by evaluate's grip terms and the half keep (RULE-ONE-OWNER; the Runner rework
  * ruling 22:08Z; tracker F121's in-run half). Karunā (30047, "Do 2 net damage. The Runner may jack out.") with 3
  * clicks to draw back after the run: the Runner stays in (C5, issue #72 T8's prompt). Attini's third subroutine (34042,
  * "Do 1 net damage unless the Runner pays 2"), the Runner at 3 credits and 5 cards: it takes the damage, as the walk's

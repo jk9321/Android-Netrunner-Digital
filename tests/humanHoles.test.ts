@@ -21,7 +21,7 @@ const holdCost = (s: GameState, ice: CardInstance[], corpCredits: number): numbe
 
 describe('Part A: an installed bypass card is Runner capability (folded plan.bypassHold)', () => {
   // #48 #76, turn 7, Corp 1 credit: remote-1 has a lone rezzed Ping; Malandragem is installed with power counters
-  // (bypass ice of strength 3 or less for a counter, runs.ts runBypasses; 6.5.8a: its subroutines never resolve)
+  // (bypass ice of strength 3 or less for a counter, iceCosts.ts runBypasses; 6.5.8a: its subroutines never resolve)
   it('#48 #76: lone Ping does not hold remote-1 against an installed Malandragem', () => {
     const s = read('holes-48-76.json');
     const ice = s.corp.servers['remote-1'].ice;

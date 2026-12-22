@@ -4,7 +4,7 @@ import { createAgent } from '../src/ai';
 import { activePrompt, executeAction, GameState, getCardScript } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { tsakhiaChosenKey, tsakhiaUsedKey } from '../src/core/engine/flags';
-import { plannedSubroutines } from '../src/ai/runs';
+import { plannedSubroutines } from '../src/ai/subroutineCosts';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { runRow } from '../src/ai/runner/read';

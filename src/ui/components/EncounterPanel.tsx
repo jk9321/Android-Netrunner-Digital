@@ -18,13 +18,46 @@ import {
   installedIcebreakers,
 } from '../../core';
 import { legalFor, useSeat } from '../seat';
-import { Check, ChevronRight, Eye, Play } from 'lucide-react';
+import { ChevronRight, Eye, Play } from 'lucide-react';
 import { ClickIcon, Credits, SubroutineIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
 import { planBreakerEncounter } from '../encounterPlan';
 import { useIceBroken, useSubroutineDelta } from '../tableFx';
+
+/** Retro terminal bracketed indicator: `[ ]` empty, `[■]` filled square when selected, `[×]` when broken. */
+export function TerminalSubBox({ state }: { state: 'unchecked' | 'checked' | 'broken' }) {
+  const bracketTone =
+    state === 'checked'
+      ? 'text-pink-300'
+      : state === 'broken'
+        ? 'text-emerald-500/80'
+        : 'text-slate-500';
+  return (
+    <span
+      aria-hidden="true"
+      data-terminal-box={state}
+      className={`inline-flex items-center justify-center font-mono text-[11px] leading-none shrink-0 select-none transition-colors ${bracketTone}`}
+    >
+      <span>[</span>
+      {state === 'broken' ? (
+        <span className="mx-[2px] w-[7px] h-[7px] inline-flex items-center justify-center text-[9px] font-bold leading-none text-emerald-400">
+          ×
+        </span>
+      ) : (
+        <span
+          className={`mx-[2px] w-[7px] h-[7px] rounded-[1px] transition-colors ${
+            state === 'checked'
+              ? 'bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.85)]'
+              : 'bg-transparent'
+          }`}
+        />
+      )}
+      <span>]</span>
+    </span>
+  );
+}
 
 /** Crisp up-arrow icon for icebreaker strength boosts. */
 function BoostIcon({ className = 'inline w-3 h-3 mr-1 -mt-0.5' }: { className?: string }) {
@@ -640,27 +673,31 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const justGained = Boolean(subDeltaFx && subDeltaFx.delta > 0 && i >= subs.length - subDeltaFx.delta);
     const isChecked = !isBroken && selectedSubs.includes(i);
 
+    const corpWatch = corpTheme && readOnly;
+    const subCascadeDelay = { animationDelay: `${45 + Math.min(i, 5) * 50}ms` };
+    const subKey = justGained && subDeltaFx ? `sub-${encounterKey}-${i}-gained-${subDeltaFx.seq}` : `sub-${encounterKey}-${i}`;
+
     if (isBroken) {
       return (
         <li
-          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          key={subKey}
           data-testid={`encounter-sub-${i}`}
           data-broken="true"
           data-sub-gained={justGained ? 'true' : undefined}
-          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 line-through ${
-            justBroke ? 'fx-sub-broken-flash' : ''
-          }`}
+          style={justBroke ? undefined : subCascadeDelay}
+          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 border ${
+            corpWatch
+              ? 'rounded-[5px] border-rose-500/30 bg-rose-950/25 text-rose-300/80'
+              : 'rounded-[2px] border-emerald-800/80 bg-emerald-950/40 text-emerald-400'
+          } ${justBroke ? 'fx-sub-broken-flash' : 'fx-enc-sub-in'}`}
         >
-          {canCheckSubs && (
-            <span
-              aria-hidden="true"
-              className="w-3.5 h-3.5 rounded-[2px] bg-emerald-800/80 text-emerald-200 inline-flex items-center justify-center shrink-0"
-            >
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
+          {canCheckSubs && <TerminalSubBox state="broken" />}
+          {corpWatch ? (
+            <span className="text-[10px] font-bold tracking-wider text-rose-400 shrink-0">BROKEN</span>
+          ) : (
+            <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
           )}
-          <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
-          <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
+          <span className="min-w-0 flex-1 leading-snug line-through">{sub.label}</span>
           {justBroke && brokenFx && (
             <span
               key={`slash-${brokenFx.seq}-${i}`}
@@ -676,32 +713,24 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     if (canCheckSubs) {
       return (
         <li
-          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          key={subKey}
           data-sub-gained={justGained ? 'true' : undefined}
-          className={justGained ? 'fx-sub-gained' : undefined}
+          style={justGained ? undefined : subCascadeDelay}
+          className={justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}
         >
           <button
             type="button"
             data-testid={`encounter-sub-${i}`}
             aria-pressed={isChecked}
             onClick={() => toggleSub(i)}
-            title={isChecked ? 'Click to uncheck subroutine' : 'Click to pick this subroutine to break'}
+            title={isChecked ? 'Click to unselect subroutine' : 'Click to pick this subroutine to break'}
             className={`w-full text-left flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border transition-colors ${
               isChecked
                 ? 'border-pink-400 bg-pink-950/55 text-pink-100 ring-1 ring-pink-400/35'
                 : 'border-slate-700/90 bg-black/40 hover:border-slate-500 hover:bg-slate-900/70 text-slate-200'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`w-3.5 h-3.5 rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors ${
-                isChecked
-                  ? 'bg-pink-500 border-pink-300 text-white'
-                  : 'border-slate-600 bg-slate-900/90 text-transparent'
-              }`}
-            >
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
+            <TerminalSubBox state={isChecked ? 'checked' : 'unchecked'} />
             <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
             <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
           </button>
@@ -711,14 +740,21 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
 
     return (
       <li
-        key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+        key={subKey}
         data-testid={`encounter-sub-${i}`}
         data-sub-gained={justGained ? 'true' : undefined}
-        className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-slate-700 bg-black/40 text-slate-200 ${
-          justGained ? 'fx-sub-gained' : ''
-        }`}
+        style={justGained ? undefined : subCascadeDelay}
+        className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 border ${
+          corpWatch
+            ? 'rounded-[5px] border-sky-400/35 bg-sky-950/35 text-slate-100'
+            : 'rounded-[2px] border-slate-700 bg-black/40 text-slate-200'
+        } ${justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}`}
       >
-        <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+        {corpWatch ? (
+          <span className="text-[10px] font-bold tracking-wider text-sky-300 shrink-0">ARMED</span>
+        ) : (
+          <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+        )}
         <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
       </li>
     );
@@ -973,23 +1009,28 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       );
     }
 
-    // 3. Selection status / free-slot coaching (only when user has checked specific subroutines)
-    const freeSlotHint =
+    // 3. Selection status / extra break slot hint (only when user has selected specific subroutines)
+    const extraSlots =
       !readOnly &&
       selectedSubs.length > 0 &&
       activeTool.commit.breakMax > 1 &&
       selectedSubs.length % activeTool.commit.breakMax !== 0 &&
-      selectedSubs.length < unbrokenIndices.length;
+      selectedSubs.length < unbrokenIndices.length
+        ? Math.min(
+            unbrokenIndices.length - selectedSubs.length,
+            activeTool.commit.breakMax - (selectedSubs.length % activeTool.commit.breakMax),
+          )
+        : 0;
 
     const selectionBar = !readOnly && selectedSubs.length > 0 && (
       <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono">
         <span className="text-slate-400">
-          {selectedSubs.length} of {unbrokenIndices.length} checked
+          {selectedSubs.length} of {unbrokenIndices.length} selected
         </span>
         <span className="inline-flex items-center gap-2">
-          {freeSlotHint && (
+          {extraSlots > 0 && (
             <span data-testid="encounter-free-slot-hint" className="text-emerald-300 font-bold">
-              +1 more sub FREE!
+              +{extraSlots} available
             </span>
           )}
           <button
@@ -1169,9 +1210,12 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             corpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#080d14]'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono">
+          <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono">
             <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px] shrink-0" />
-            <span className="text-pink-300 font-bold truncate min-w-0 flex-1" title={cardDef(ice).title}>
+            <span
+              className={`font-bold truncate min-w-0 flex-1 ${corpTheme ? 'text-sky-200 font-corp font-semibold' : 'text-pink-300'}`}
+              title={cardDef(ice).title}
+            >
               {cardDef(ice).title}
             </span>
             <span
@@ -1185,10 +1229,10 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
                 type="button"
                 onClick={onInspectIce}
                 data-testid="encounter-ice-details"
-                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-mono text-amber-300 hover:text-amber-100 border ${
+                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] border ${
                   corpTheme
-                    ? 'rounded-[6px] bg-white/[0.04] hover:bg-white/[0.1] border-sky-300/20'
-                    : 'rounded-[2px] bg-slate-900/80 hover:bg-slate-800 border-slate-700/80'
+                    ? 'rounded-[6px] font-corp text-sky-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.1] border-sky-300/20'
+                    : 'rounded-[2px] font-mono text-amber-300 hover:text-amber-100 bg-slate-900/80 hover:bg-slate-800 border-slate-700/80'
                 }`}
                 title="Inspect card art and rules text"
               >
@@ -1229,11 +1273,14 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   }
 
   return (
-    <div className="mt-3 border-t border-pink-900/50 pt-3 space-y-2.5" data-testid="encounter-panel">
-      <div className="text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
+    <div
+      className={`mt-3 border-t pt-3 space-y-2.5 ${corpTheme ? 'border-sky-300/15' : 'border-pink-900/50'}`}
+      data-testid="encounter-panel"
+    >
+      <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
         <Keyword id="encounter">Encountering</Keyword>
         <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px]" />
-        <span className="text-pink-300 font-bold">{cardDef(ice).title}</span> —{' '}
+        <span className={`font-bold ${corpTheme ? 'text-sky-200' : 'text-pink-300'}`}>{cardDef(ice).title}</span> —{' '}
         <Keyword id="strength">strength</Keyword>{' '}
         <span className="text-cyan-300 font-bold">{targetStrength}</span>
         {encounter.resolvingIndex !== null && <span className="text-amber-300"> • <Keyword id="subroutine">subroutines</Keyword> resolving</span>}

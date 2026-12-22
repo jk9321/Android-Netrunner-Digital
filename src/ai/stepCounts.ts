@@ -26,7 +26,7 @@ export const runnerOtherKinds = new Map<string, number>();
 
 /**
  * The install chain settle's exact gate (on in the tests and the gate script, off in play): every run term ask whose settle stood an
- * install chain with fewer answers (prompts.ts installChainAnswers) is answered a second time with the settle branching every
+ * install chain with fewer answers (promptChain.ts installChainAnswers) is answered a second time with the settle branching every
  * answer (`full`), on a copy of the chain work, with the counts and the run term's one-step boards put back after, and
  * the two returned answer lists compared. `asks` the asks, `pruned` those compared, `cut` the install answers left out,
  * `diffs` the asks that differ (the prompt's card and step, both lists).

@@ -1,6 +1,6 @@
 /**
  * R-D 2a (brief netrunner-ai/runner-rework/briefs/rd-2a-trash-steal-tax.md rev 1, section 10): the trash and the steal at
- * an access on one owner each (runs.ts accessTrash, accessSteal), read by the walk and by the access decision.
+ * an access on one owner each (accessPrices.ts accessTrash, accessSteal), read by the walk and by the access decision.
  * Rules (Comprehensive Rules v26.03): 1.16.10a (a forced effect's additional cost may be declined), 1.16.10b (all the
  * costs at once or none), 1.17.3d (an accessed agenda must be stolen unless an additional cost can't or won't be paid),
  * 7.1.6a; the trash 1.19.2, 7.1.5.
@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai'; // the walk's gathering is registered by src/ai/corp/hold.ts
 import { GameAction, GameState, actingSide, activePrompt, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { availableCredits } from '../src/core/engine/cardEffects';
-import { accessSteal, accessTrash, serverValue, type BreachPurse } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
+import { accessSteal, accessTrash, type BreachPurse } from '../src/ai/accessPrices';
 import { accessPurse, endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';

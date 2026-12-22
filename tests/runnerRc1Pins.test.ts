@@ -6,8 +6,10 @@ import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
-import { answerPrompt, walkStepTerms } from '../src/ai/prompts';
-import { RunnerMemory, iceCreditNeed, iceCreditsAhead, runRestWorth } from '../src/ai/runs';
+import { answerPrompt } from '../src/ai/prompts';
+import { walkStepTerms } from '../src/ai/promptOutcome';
+import { RunnerMemory, runRestWorth } from '../src/ai/runs';
+import { iceCreditNeed, iceCreditsAhead } from '../src/ai/iceCosts';
 import { runWorth } from '../src/ai/runner/read';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';
 import { corpBoardValue } from '../src/ai/evaluate';
@@ -381,7 +383,7 @@ describe('R-14j, the O2 red team boards (guards: right on 0b9d44a)', () => {
 // ------------------------------------------------------------------------------------------------ R-14j: Gemini's boards
 // The R-22 checkpoint's Gemini audit (/mnt/project-files/audits/2026-11-27-rb-checkpoint/gemini-report.md,
 // AI-RUN-REST-WORTH-STALE-ENCOUNTER). runRestWorth (src/ai/runs.ts) is the worth of the rest of the run that every
-// mid-run Runner prompt reads (prompts.ts scoreOutcome).
+// mid-run Runner prompt reads (promptOutcome.ts scoreOutcome).
 describe('R-14j, Gemini\'s two runRestWorth boards', () => {
   // Board 1: two Palisades on remote-9 (strength 4 there), a Superconducting Hub the Runner knows in the root, Cleaver
   // (strength 3) and 10 credits, at the outer Palisade's encounter. A boost bought for this encounter does not carry to
@@ -482,7 +484,7 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
 describe('R-14k, a run event\'s server prompt is priced one click short', () => {
   // O3 finding 6 (probe/callers.ts): Brân 1.0 on HQ, 4 clicks, Jailbreak ("Run HQ or R&D") in the grip. The ranking's
   // view before the play prices HQ with the run's click still to spend; the prompt is answered after the event's click
-  // is spent (rule 1.5: playing an event costs a click) and icePrice's click-break test (runs.ts plainIcePrice) takes the run's click off again, so Brân reads
+  // is spent (rule 1.5: playing an event costs a click) and icePrice's click-break test (iceCosts.ts plainIcePrice) takes the run's click off again, so Brân reads
   // barred and HQ -Infinity. The two must agree: the clicks a run has come from the caller, not from activeRun.
   const jailbreak = () => {
     const s = newGame();

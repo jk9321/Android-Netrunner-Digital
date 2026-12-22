@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent, GameRunner } from '../src/ai';
-import { subroutineBlocks } from '../src/ai/runs';
+import { subroutineBlocks } from '../src/ai/subroutineCosts';
 import { iceSubroutines } from '../src/core/engine/ice';
 import { holdAt, made, mismatches, questions } from './helpers/holdHq';
 import { Walk, serverHold } from '../src/ai/corp/hold';

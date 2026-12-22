@@ -4,7 +4,8 @@ import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import '../src/ai';
 import { inDecision } from '../src/ai/handValues';
-import { answerPrompt, chainStats, simulate } from '../src/ai/prompts';
+import { answerPrompt, chainStats } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 

@@ -1,7 +1,8 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
 import { WINNING_SCORE } from '../../core/engine/helpers';
-import { NOTHING, runClick, type RunOptions } from '../runs';
+import { NOTHING, type RunOptions } from '../runs';
+import { runClick } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';

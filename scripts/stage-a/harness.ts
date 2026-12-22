@@ -1,7 +1,7 @@
 /**
  * Step 4 Stage A: the recorded states every identity table is read on (spec-step4-corp-core.md section 4 and 9).
  *
- *  - The 56 local deals: seeds 1001 + 40k (k = 0..55), batch pairings (seed 1001 + 10 * pairing, the shipped decks),
+ *  - The 56 local deals: seeds 1001 + 40k (k = 0..55), batch pairings (seed 1001 + 10 * pairing, the starter + sample pool),
  *    Normal v Normal, each played out by the AI. DEALS=1001,1041 picks some; DEALS=none skips them.
  *  - Every game in tests/fixtures/human-games/: the recorded moves replayed (a split game's part from its state); at
  *    each state where the Corp acts (its main phase, its prompts, a rez window of a run) a fresh Normal Corp is asked
@@ -25,7 +25,7 @@ import { Agent } from '../../src/ai/agent';
 import { GameRunner, rezCandidates } from '../../src/ai/playout';
 import { valueLoops } from '../../src/ai/valueModel';
 import { clearHandCaches } from '../../src/ai/handValues';
-import { clearDamageThreats } from '../../src/ai/effectValues';
+import { clearDamageThreats } from '../../src/ai/damageClock';
 
 export const clearCaches = () => {
   clearHandCaches();

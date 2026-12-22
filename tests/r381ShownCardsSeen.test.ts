@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { bottomedOutOfReach, promptInPlaceIds } from '../src/ai/prompts';
+import { bottomedOutOfReach, promptInPlaceIds } from '../src/ai/promptOutcome';
 import { honestPromptView } from '../src/ai/runner/prompt';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { runnerUnknownSlots } from '../src/ai/runnerReply';
-import { answerPrompt, seenArrivals } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { seenArrivals } from '../src/ai/promptOutcome';
 import { GameAction, GameState, cardDef, createCardInstance, executeAction } from '../src/core';
 import { giveCard, newGame, passTurn, play, runnerInstall, setIdentity, startRunnerTurn, useAbility } from './helpers';
 

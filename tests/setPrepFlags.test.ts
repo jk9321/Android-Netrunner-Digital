@@ -9,7 +9,7 @@ import { stateFromView } from '../src/core/view/reconstruct';
 import { migrateState, migrateTree } from '../src/core/migrateState';
 import { RunFlag, bumpRunFlag, clearRunFlag, runFlag, setRunFlag } from '../src/core/engine/flags';
 import { TableCore } from '../src/core/table';
-import { shufflesArchivesIntoRD } from '../src/ai/prompts';
+import { shufflesArchivesIntoRD } from '../src/ai/promptCards';
 import type { Prompt } from '../src/core/types/prompts';
 import { RoomCore } from '../server/room';
 import type { RoomSnapshot } from '../server/room';

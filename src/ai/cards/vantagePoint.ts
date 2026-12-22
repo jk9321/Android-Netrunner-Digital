@@ -2,10 +2,12 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, damageEachTurn, damageWorth, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { damageEachTurn, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth, tagCost } from '../runs';
+import { extraAccessWorth } from '../breachWorth';
+import { tagCost } from '../subroutineCosts';
 import { resolvedSubDamage } from '../tagUse';
 import { cardTag, onBoard } from '../evaluate';
 import { badPublicityWorth } from '../prompts';
@@ -342,7 +344,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { wants: { tags: 1.5, ice: 1 }, when: ['ifTagged'] },
     // "As an additional cost to play this operation, remove 1 tag. Rez 1 installed piece of ice, ignoring all costs.
     // You may resolve 1 subroutine on that ice." (freeRez.ts pendingFreeRezzes reads the rez.) The subroutine resolves
-    // with the tag already removed: the best installed ice's damage at n - 1 tags (runs.ts resolvedSubDamage, Vicsek's X),
+    // with the tag already removed: the best installed ice's damage at n - 1 tags (tagUse.ts resolvedSubDamage, Vicsek's X),
     // on the damage clock as its own-turn damage (corpTurnDamage), so a lethal X is priced as the game there
     corpTurnDamage: state => (state.runner.tags >= UNLEASH_USE.needs ? (UNLEASH_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     tagUse: UNLEASH_USE,

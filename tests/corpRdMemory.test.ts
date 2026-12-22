@@ -7,7 +7,7 @@ import { knownInRd, knownToCorpInRd, shuffleRD, updateRdKnowledge } from '../src
 import { HeuristicRunnerAI } from '../src/ai';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { corpKnownRdSlots, guessHidden, guessRunnerView } from '../src/ai/runnerReply';
 import { corpDecisionView } from '../src/ai/turnPlanner';

@@ -7,8 +7,12 @@ import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
-import { bestBreakPlan, planCost, RunnerMemory, runFire, runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../runs';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, damageAfterClock, damageWorth, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { bestBreakPlan, planCost } from '../breakPlans';
+import { RunnerMemory } from '../runs';
+import { runFire } from '../accessPrices';
+import { runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../subroutineCosts';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
+import { damageAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
@@ -43,11 +47,11 @@ const BOTULUS_TURN_START = 1;
 
 /**
  * One of `n` Botulus counters on its host, on average. The counters break the
- * host's dearest subroutines to let resolve first (runs.ts subroutinesDearestFirst, the order plainIcePrice breaks them
+ * host's dearest subroutines to let resolve first (subroutineCosts.ts subroutinesDearestFirst, the order plainIcePrice breaks them
  * in), one each, then those of a later encounter in the same order; each is worth the lesser of letting it resolve and
  * breaking it otherwise (3 if nothing breaks it). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
  * rule 5.7.1d), which the entry's own per-turn worth already counts, so on the Corp's turn the counters held now break the
- * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; runs.ts
+ * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; subroutineCosts.ts
  * runTargetNow) is met at most once a turn, and the fresh counter covers it: only the first counter there counts.
  * So on Sleipnir the first counter is its end-the-run, the next two its optional draw and shuffle. A standing price, so the
  * subroutines are priced on the Runner's next turn (iceValues.ts laterTurns): the same at every click count.
@@ -143,7 +147,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1, breakers: 0.5 } },
     // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
-    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (runs.ts, its ice prices)
+    // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (subroutineCosts.ts, its ice prices)
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: BOTULUS_TURN_START } }, breaksHostSubroutine: { counter: 'virus' } },
     // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
@@ -370,7 +374,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runner: state => cardRate(state, 'runner', 'now') * 0.6,
   },
   // Mayfly
-  // "When this run ends, trash this program." (runs.ts breakPlans prices the trash)
+  // "When this run ends, trash this program." (breakPlans.ts breakPlans prices the trash)
   '30032': { oneUse: true, synergy: { gives: { breakers: 0.5 } }, runFacts: { breaker: { trashedWhenRunEnds: true } } },
   // Smartware Distributor
   '30033': {
@@ -482,7 +486,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
     // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
-    // A prompt, not a paid ability: its decision stays in prompts.ts runAnswer; the cost is for F171's compare
+    // A prompt, not a paid ability: its decision stays in promptChain.ts runAnswer; the cost is for F171's compare
     stopper: { cost: { kind: 'creditsAndHq', credits: 2, hqCards: 2 }, effect: { kind: 'endRun' }, where: 'thisServer' },
   },
   // NBN: Reality Plus

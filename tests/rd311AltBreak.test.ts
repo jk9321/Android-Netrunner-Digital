@@ -1,6 +1,6 @@
 /**
  * R-311: the Runner pays what its plan priced for a 0-credit second break ability (the script's altBreak: Euler the turn
- * it is installed, Odore with 3 virtual resources). The plan (runs.ts breakCredits) prices those subroutines at 0; the
+ * it is installed, Odore with 3 virtual resources). The plan (breakPlans.ts breakCredits) prices those subroutines at 0; the
  * translator (src/ai/runner/walkTranslate.ts) picks the break use by the engine's own charge (breakUseCost) per
  * subroutine, so the run played in the engine (tests/helpers/walkJudge.ts) ends with the walk's purse.
  */

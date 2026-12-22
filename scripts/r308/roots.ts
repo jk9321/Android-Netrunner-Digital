@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, getCardDefinition } from '../../src/core';
 import { hiddenFromRunner, runnerRootKinds } from '../../src/core/engine/helpers';
 import { deckGameSetup } from '../../src/data/decks';
-import { remoteAgendaOdds } from '../../src/ai/runs';
+import { remoteAgendaOdds } from '../../src/ai/serverOdds';
 import { onePool, rootAgendaOdds } from '../../src/ai/hiddenPool';
 const dir = 'tests/fixtures/human-games';
 const isTurnStart = (s: GameState) => s.activePlayer === 'runner' && !s.activeRun && !activePrompt(s) && s.pendingPrompts.length === 0 && s.runner.clicks >= 4;

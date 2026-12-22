@@ -1,6 +1,6 @@
 /**
  * The Corp's guess whether the Runner runs a remote (effectValues.ts stealOdds, passOdds' view gate) reads the Runner's own
- * breach worth (runs.ts serverValue under the Runner's table), so the gate says run where the Runner's own approach read
+ * breach worth (breachWorth.ts serverValue under the Runner's table), so the gate says run where the Runner's own approach read
  * (runs.ts runRestWorth: the breach less the way in) is positive, and a root the Runner would run only to trash reads as
  * run-worthy when the trash pays.
  * Rules (Comprehensive Rules v26.03): 6.5.8 (breaking), 7.4.1 (breach), 7.3.3 (trashing an accessed card).

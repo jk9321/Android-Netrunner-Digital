@@ -1,7 +1,7 @@
 /**
  * F254 fire count (issue #105; brief netrunner-ai/fixes/f254-unique-rez/brief.md). Measurement only; nothing in src.
  *
- * Each tree (BASE, TIP: full SHAs) plays the shipped pool's every pairing GAMES times in self-play (GameRunner, so the
+ * Each tree (BASE, TIP: full SHAs) plays the starter + sample pool's every pairing GAMES times in self-play (GameRunner, so the
  * Corp's rez windows are asked), seeds as head-to-head's (1000 + pairing * 10 + game + 1 is not needed: one seed per
  * deal, the same for both trees). Per game: the Corp's picks (chooseAction, chooseRez) that rez a second copy of an
  * active unique card (rule 10.1.1: a rezzed installed Corp card of the same title, the engine's sameNameUniques for the

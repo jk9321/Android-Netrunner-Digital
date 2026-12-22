@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardDef, GameState } from '../src/core';
 import { revealInHand } from '../src/core/engine/helpers';
-import { serverValue } from '../src/ai/runs';
+import { serverValue } from '../src/ai/breachWorth';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { rdAgendaOdds } from '../src/ai/corp/pools';
 import { newGame } from './helpers';

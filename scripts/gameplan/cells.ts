@@ -11,7 +11,8 @@ import type { CardInstance, GameAction, GameState } from '../../src/core';
 import { cardDef } from '../../src/core';
 import { iceSubtypes } from '../../src/core/engine/ice';
 import { rigCoverage } from '../../src/ai/evaluate';
-import { asRezzed, iceCreditNeed } from '../../src/ai/runs';
+import { iceCreditNeed } from '../../src/ai/iceCosts';
+import { asRezzed } from '../../src/ai/subroutineCosts';
 import { stealOdds } from '../../src/ai/effectValues';
 import { inDecision } from '../../src/ai/handValues';
 

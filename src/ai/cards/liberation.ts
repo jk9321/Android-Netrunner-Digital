@@ -2,11 +2,12 @@ import { cardDef, GameState, getCardScript } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES } from '../valueModel';
-import { accessWorth, centralSuccess, threatReach, counterWorthOf, damageWorth, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
+import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth } from '../runs';
-import { tagCost } from '../runs';
+import { extraAccessWorth } from '../breachWorth';
+import { tagCost } from '../subroutineCosts';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
 import { P } from '../pricing';
@@ -69,7 +70,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Banner
   // "2 credits: Subroutines on the barrier you are encountering cannot end the run for the remainder of this encounter."
-  // The Runner prices it only on a barrier whose every subroutine is "End the run" (runs.ts breakPlans)
+  // The Runner prices it only on a barrier whose every subroutine is "End the run" (breakPlans.ts breakPlans)
   '34005': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { noEndRun: { credits: 2, fits: { subtype: 'barrier', allSubsEndTheRun: true } } } } },
   // Monkeywrench
   '34006': {
@@ -479,7 +480,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 1, upgrade: [1, 1] },
     // A trap: pay 2 on access for meat damage. Her worth is that threat on a later access, read at the grip the Runner
     // comes back with (its hand size: it draws first); the damage of an access under way, a flatline included, is the
-    // access's own price (runs.ts trapCost, effectValues.ts accessHit). At a hand size of 1 the flatline threat is real
+    // access's own price (accessPrices.ts trapCost, effectValues.ts accessHit). At a hand size of 1 the flatline threat is real
     corp: state => {
       const value = Math.max(0.3, 0.5 * (damageWorth(state, 2, false, state.runner.handSizeLimit ?? 5) - 2));
       return { keep: value, upgrade: [value, value] };
@@ -603,7 +604,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Alarm Clock
   '34078': {
     // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins (R-171:
-    // prompts.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
+    // promptOutcome.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks
@@ -655,7 +656,7 @@ export const LIBERATION: Record<string, CardAI> = {
     runner: state => perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4),
     // "Whenever you encounter host ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do,
     // bypass that ice. When the Corp purges virus counters, trash this program." (6.5.8a)
-    // hostBypass is read by both sides: the walk, and the Runner's physarumCost (runs.ts); trashedOnPurge Corp-only
+    // hostBypass is read by both sides: the walk, and the Runner's physarumCost (iceCosts.ts); trashedOnPurge Corp-only
     holdFacts: { hostBypass: { creditsPerSubroutine: 1, unlessSubtype: 'barrier' }, trashedOnPurge: true },
   },
   // Amelia Earhart
@@ -856,7 +857,7 @@ export const LIBERATION: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     takesFromRd: true,
     placesOn: 'any',
-    chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (prompts.ts followChain)
+    chainUse: true, // its mode opens its own next question (the HQ card, the Archives card): judged after it (promptChain.ts followChain)
     synergy: { gives: { econ: 0.5, draw: 0.5, advance: 0.5 }, wants: { discard: 0.5 } },
     turnIncome: { credits: state => (state.corp.hq.length > 0 ? 2 : 0), may: true }, // its first mode, for a card from HQ
     value: { keep: 2, econ: 1.5, draws: 0.5 },

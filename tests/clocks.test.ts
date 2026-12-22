@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { damageThreat, damageWorth, flatlineOdds } from '../src/ai/effectValues';
+import { damageThreat, damageWorth, flatlineOdds } from '../src/ai/damageClock';
 import { tagsWorth } from '../src/ai/evaluate';
-import { tagCost } from '../src/ai/runs';
+import { tagCost } from '../src/ai/subroutineCosts';
 import { cardRate, flatlineWorth } from '../src/ai/valueModel';
 import { createCardInstance, GameState } from '../src/core';
 import { abilityUsedKey } from '../src/core/engine/actions/ability';
