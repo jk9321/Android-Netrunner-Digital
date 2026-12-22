@@ -2,6 +2,8 @@
  * F319 + F321 count (Corp coordinator 12-22): on Standard deals, SimpleCorpAI v today's Runner, one JSON line a game.
  * F319: Corp turns ending in a hand-size discard: cards discarded (ice, agendas among them), the cards drawn that turn
  *   beyond the mandatory draw and what drew them (the action's card, or the prompt's source).
+ * F327: at each Corp main-phase decision, board.ts scoringRemote (as iceValues plannedRemote reads it: the asset form
+ *   while an agenda is in HQ) v simpleCorp.ts scoringRemote, disagreements by cause.
  * F321: Corp turn starts with an agenda and no ice in HQ: how many, whether anything drew extra that turn, and HQ
  *   agendas stolen on the Runner turn after.
  *   DEALS=scripts/simple-corp/std-deals.json SHARD=0/4 bun scripts/simple-corp/count-f319.ts
@@ -15,7 +17,8 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
-import { SimpleCorpAI } from '../../src/ai/simpleCorp';
+import { SimpleCorpAI, scoringRemote as simpleRemote } from '../../src/ai/simpleCorp';
+import { scoringRemote as boardRemote } from '../../src/ai/board';
 
 const ARGS = process.env.ARGS ?? '';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -46,11 +49,27 @@ for (const [seed, corpName, runnerName] of jobs) {
   let lastRunnerTurn = -1;
   let lastCorpTurn = -1;
   let watch: string[] = [];
+  const f327: Record<string, number> = { decisions: 0, agree: 0 };
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
     if (s.winner) break;
     const prompt = activePrompt(s);
+    if (s.activePlayer === 'corp' && !prompt && !s.activeRun && !s.turnStep && s.corp.clicks > 0) {
+      f327.decisions++;
+      const b = boardRemote(s, s.corp.hq.some(c => typeOf(c) === 'agenda'));
+      const r = simpleRemote(s);
+      let cause = 'agree';
+      if ((b?.id ?? null) !== (r?.id ?? null)) {
+        if (r && r.ice.length === 0) cause = 'simpleUniced';
+        else if (!r) cause = 'simpleNone';
+        else if (r.root.some(c => typeOf(c) === 'agenda') && (b?.ice.length ?? 0) > r.ice.length) cause = 'agendaLessIce';
+        else if (b && b.root.some(c => typeOf(c) === 'asset')) cause = 'boardAssetForm';
+        else if (b && b.ice.length === r.ice.length) cause = 'tie';
+        else cause = 'other';
+      }
+      f327[cause] = (f327[cause] ?? 0) + 1;
+    }
     const hqBefore = new Set(s.corp.hq.map(c => c.instanceId));
     const rdBefore = new Set(s.corp.rd.map(c => c.instanceId));
     if (!gr.step()) break;
@@ -108,5 +127,5 @@ for (const [seed, corpName, runnerName] of jobs) {
       }
     }
   }
-  console.log(JSON.stringify({ seed, corp: corpName, runner: runnerName, winner: gr.state.winner, steps, corpTurns, discardTurns, discarded, discardedIce, discardedAgenda, discardTurnsExtraDraw, extraDrawn, extraSources, discardTurnSources, noIceTurns, noIceExtraDraw, noIceHqSteals }));
+  console.log(JSON.stringify({ seed, corp: corpName, runner: runnerName, winner: gr.state.winner, steps, corpTurns, discardTurns, discarded, discardedIce, discardedAgenda, discardTurnsExtraDraw, extraDrawn, extraSources, discardTurnSources, noIceTurns, noIceExtraDraw, noIceHqSteals, f327 }));
 }
