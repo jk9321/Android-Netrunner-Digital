@@ -17,6 +17,8 @@ import { stealOdds } from '../src/ai/effectValues';
 import { walkIce, walkStart } from '../src/ai/corp/hold';
 import { breakCardSplit } from '../src/ai/walk/traversal';
 import { BLOCK } from '../src/ai/subroutineCosts';
+import { CARDS } from '../src/ai/cards';
+import { positionKey } from '../src/ai/turnPlanner';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
@@ -62,6 +64,7 @@ function turn(s0: GameState, max = 80): { s: GameState; log: string[] } {
   return { s, log: s.log.slice(s0.log.length).map(l => (l as { message?: string }).message ?? '') };
 }
 const remoteRun = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' });
+const cardAiOf = (code: string) => CARDS[code]!;
 const iceOf = (s: GameState, id: string) => Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id)!;
 
 describe('R-432: Boomerang is one card fact, read by the walk and the ice prices', () => {
@@ -163,5 +166,51 @@ describe('R-432 guard board (Vic v Still No Targets, seed 700619 #157): Boomeran
     expect(holds()).toBe(true);
     expect(holds(tree.instanceId)).toBe(false);
     expect(holds(horizon.instanceId)).toBe(true);
+  });
+});
+
+describe('R-432 commit 2: the ice Boomerang chooses is read from the walk; a Boomerang with no ice left is worth nothing', () => {
+  /** board()'s Kessleroid remote, Boomerang in the grip with credits to install it; the install's choice prompt open. */
+  const installed = (seen = true) => {
+    const { s, ice } = board(KESSLEROID, 10);
+    if (!seen) for (const c of Object.values(s.corp.servers).flatMap(v => v.ice)) c.isRezzed = false;
+    const b = createCardInstance(s, BOOMERANG);
+    s.runner.grip.push(b);
+    const at = executeAction(s, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: b.instanceId });
+    return { at, ice, b: b.instanceId };
+  };
+
+  it('of the seen ice, the one where its break opens a server: the remote\'s Kessleroid, not a central Capacitor', () => {
+    const { at, ice } = installed();
+    const p = activePrompt(at)!;
+    expect(p.kind === 'effect_cards' && p.source.step).toBe('target');
+    expect(p.kind === 'effect_cards' && p.candidateIds.length).toBe(7);
+    const a = createAgent('runner').chooseAction(structuredClone(at)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+    expect(a.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [ice] });
+  });
+
+  it('no ice seen: the card leaves the choice to the default answer (unseen ice is not aimed at)', () => {
+    const { at } = installed(false);
+    const p = activePrompt(at)!;
+    const own = cardAiOf(BOOMERANG).promptAnswer!({ state: at, side: 'runner', prompt: p, memory: new Map() });
+    expect(own).toBeUndefined();
+  });
+
+  it('its board worth: 2 with an ice to break at, 0 once the choice is gone (the ice trashed clears it)', () => {
+    const { s, ice } = board(KESSLEROID);
+    const id = boomerang(s, ice);
+    const card = s.runner.rig.hardware.find(c => c.instanceId === id)!;
+    expect(cardAiOf(BOOMERANG).runner!(s, BOOMERANG, card)).toBe(2);
+    delete card.chosenCardId;
+    expect(cardAiOf(BOOMERANG).runner!(s, BOOMERANG, card)).toBe(0);
+  });
+
+  it('the Runner\'s plan key tells the chosen ice apart', () => {
+    const { s, ice } = board(KESSLEROID);
+    const other = structuredClone(s);
+    boomerang(s, ice);
+    boomerang(other, other.corp.servers.hq.ice[0].instanceId);
+    other.nextInstanceId = s.nextInstanceId;
+    expect(positionKey(s, 'runner')).not.toBe(positionKey(other, 'runner'));
   });
 });
