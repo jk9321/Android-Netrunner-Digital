@@ -74,7 +74,7 @@ goes in the shared files.
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |
 | The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
 | The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |
-| Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
+| Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts`, a kill set up for next turn `nextTurnWin.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
 | The Runner's damage clock: the Corp's damage threats (installed, in hand, opened by tags), its certain hits next turn, the chance they flatline the grip that stands (with `flatlineWorth`), a card's damage each turn or once, core damage's price; whether an agenda can be scored (all or one server) | `damageClock.ts` (`flatlineOdds`, `damageThreat`, `certainHit`, `damageWorth`, `damageEachTurn`, `coreStep`, `anyAgendaScorable`) |
 | What tags past the first cost the Runner: a punisher whose use grows with the tags or needs more (each effect by its owner), held tags on later runs into tag-scaling ice, a resolved subroutine's damage at a tag count | `tagUse.ts` (`tagScaleWorth`, `tagUseWorth`, `tagRunWorth`, `resolvedSubDamage`) |

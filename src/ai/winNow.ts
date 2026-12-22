@@ -37,6 +37,11 @@ export const WIN_NOW = {
   depth: 14,
 };
 
+/** Positions several questions of one decision share (nextTurnWin.ts): each search takes its own from `left` and stops at 0, as if nothing more were found. */
+export interface SearchBudget {
+  left: number;
+}
+
 /**
  * How far a search reaches: 'base' is every turn's; 'wide' (wideTurn), 'beside' (besideTurn), 'rd' (rdTurn) and 'answers' (the
  * win search alone: lines through a question the Runner answers, tried when the base search met one) are searches of their own
@@ -206,17 +211,46 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
  * stack). Score-now does not read this side: it asks for a score.
  */
 function canStillKill(state: GameState, sources: CardInstance[], agendas: { card: CardInstance; cost: number }[], budget: number, points: number): boolean {
-  const most: GameState = {
+  const most = mostDamaging(state, points, turnFlag(state, TurnFlag.agendaPointsScored));
+  let damage = 0;
+  // Before the turn's draw a card that fires as the turn begins deals its counters' damage (Clearinghouse), not its text's 1
+  const start = turnBegins(state);
+  for (const card of sources) if (cardDef(card).type_code !== 'agenda') damage += Math.max(ownTurnDamage(most, card.cardCode), start ? (turnStartDamage(most, card) ?? 0) : 0);
+  for (const { card, cost } of agendas) if (cost <= budget) damage += ownTurnDamage(most, card.cardCode);
+  return damage > state.runner.grip.length;
+}
+
+/** The board with what damage reads at its most: any number of tags, and `points` more scored in a turn that has scored `scored`. */
+function mostDamaging(state: GameState, points: number, scored: number): GameState {
+  return {
     ...state,
     // The score at its most too: a threat card (Measured Response, Angelique) reads the threat level the turn can reach
     corp: { ...state.corp, score: state.corp.score + points },
     runner: { ...state.runner, tags: Infinity },
-    turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: turnFlag(state, TurnFlag.agendaPointsScored) + points },
+    turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: scored + points },
   };
+}
+
+/** The agendas in HQ and the remotes, and the board with what damage reads at its most in a coming turn that scores the biggest of them. */
+export function nextTurnAtMost(state: GameState): { agendas: CardInstance[]; most: GameState } {
+  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
+  const agendas = [...state.corp.hq, ...roots].filter(c => cardDef(c).type_code === 'agenda');
+  return { agendas, most: mostDamaging(state, Math.max(0, ...agendas.map(c => scoredPointsOf(state, c))), 0) };
+}
+
+/**
+ * Whether a kill on the Corp's next turn is worth asking about (nextTurnWin.ts): canStillKill's count for a turn not begun, over
+ * a grip of `grip` cards: what the cards in HQ and the roots could deal, a card in HQ that fires as a turn begins
+ * counted as installed, the agendas scored, and Neurospike's points those of the biggest. Not counted: a second score in that turn.
+ */
+export function couldKillNextTurn(state: GameState, grip: number): boolean {
+  if (!plan().winNow) return false;
+  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
+  const { agendas, most } = nextTurnAtMost(state);
+  const cards = new Set([...usableSources(state), ...roots, ...agendas, ...state.corp.hq.filter(c => turnStartDamage(state, c) !== null)]);
   let damage = 0;
-  for (const card of sources) if (cardDef(card).type_code !== 'agenda') damage += ownTurnDamage(most, card.cardCode);
-  for (const { card, cost } of agendas) if (cost <= budget) damage += ownTurnDamage(most, card.cardCode);
-  return damage > state.runner.grip.length;
+  for (const card of cards) damage += Math.max(ownTurnDamage(most, card.cardCode), turnStartDamage(most, card) ?? 0);
+  return damage > grip;
 }
 
 /** A root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
@@ -505,20 +539,21 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
  * `near`: without the 'beside' and 'rd' searches, for the look-ahead's playouts. The turn's own decision has
  * asked them, and a win they had found would have been played instead of looking ahead.
  */
-export function winNowAction(state: GameState, near = false): GameAction | null {
+export function winNowAction(state: GameState, near = false, budget?: SearchBudget): GameAction | null {
   if (!plan().winNow || state.winner || state.activePlayer !== 'corp' || state.activeRun) return null;
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
   const met = { runnerPrompt: false };
-  return winLine(state, 'base', met) ?? (wideTurn(state) ? winLine(state, 'wide') : null) ?? (!near && besideTurn(state) ? winLine(state, 'beside') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null) ?? (!near && met.runnerPrompt ? winLine(state, 'answers') : null);
+  const line = (reach: Reach, from = state) => winLine(from, reach, met, budget);
+  return line('base') ?? (wideTurn(state) ? line('wide') : null) ?? (!near && besideTurn(state) ? line('beside') : null) ?? (!near && rdTurn(state) ? line('rd', blankRd(state)) : null) ?? (!near && met.runnerPrompt ? line('answers') : null);
 }
 
 /**
  * winNowAction's search. A line stops at a question the Runner answers, noted in `met`; the 'answers' search goes on through it,
  * and the line wins only when it wins after every answer the Runner may give.
  */
-function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }): GameAction | null {
+function winLine(state: GameState, reach: Reach, met: { runnerPrompt: boolean }, budget?: SearchBudget): GameAction | null {
   if (!canStillWin(state, undefined, reach)) return null;
   // Nothing hidden on the Runner's side either (found-list row 27): a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
@@ -533,9 +568,10 @@ function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }):
   // Each position's result: a won one can come up again after another of the Runner's answers
   const seen = new Map<string, boolean>();
   let nodes = 0;
+  const cap = Math.min(WIN_NOW.nodes, budget?.left ?? Infinity);
   const search = (s: GameState, depth: number): boolean => {
     if (s.winner === 'corp') return s.corp.score >= pointsToWin(s, 'corp') || blind(s);
-    if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return false;
+    if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= cap) return false;
     const asksRunner = activePrompt(s)?.side === 'runner';
     if (asksRunner && reach !== 'answers') {
       met.runnerPrompt = true;
@@ -577,11 +613,13 @@ function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }):
         seen.set(k, true);
         return true;
       }
-      if (nodes >= WIN_NOW.nodes) return false;
+      if (nodes >= cap) return false;
     }
     return false;
   };
+  let first: GameAction | null = null;
   for (const action of steps(state, reach, true)) {
+    if (nodes >= cap) break;
     nodes++;
     let next: GameState;
     try {
@@ -594,11 +632,77 @@ function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }):
     if (!kept) continue;
     next = kept;
     if (search(next, 1)) {
-      return action;
+      first = action;
+      break;
     }
-    if (nodes >= WIN_NOW.nodes) break;
   }
-  return null;
+  if (budget) budget.left -= Math.min(nodes, budget.left);
+  return first;
+}
+
+/**
+ * Whether a server leaves out an agenda (not one of `but`) whose steal wins the Runner the game (stealWins, 10.3.1c) where the
+ * ice does not hold over its next turn (serverHold): no line that takes a turn more is worth it (Jeff's match-point rule).
+ */
+export const risksTheGame = (state: GameState, but?: ReadonlySet<string>): boolean =>
+  Object.values(state.corp.servers).some(
+    v => v.root.some(c => cardDef(c).type_code === 'agenda' && !but?.has(c.instanceId) && stealWins(state, stolenPointsOf(c.cardCode, v.id))) && !serverHold(state, v.id, { when: 'runnerTurn' }).holds,
+  );
+
+/** What an installed card's "when your turn begins" ability deals (5.6.1d): its entry's boardDamage uses that take no click, or null for a card with none. */
+export function turnStartDamage(state: GameState, card: CardInstance): number | null {
+  const uses = CARDS[card.cardCode]?.boardDamage?.(state, card).filter(u => u.clicks === 0) ?? [];
+  return uses.length ? uses.reduce((n, u) => n + u.damage, 0) : null;
+}
+
+/** Between the Corp's turn handed over and its mandatory draw: the paid ability window (5.6.1b) and what fires as the turn begins (5.6.1d). */
+const turnBegins = (state: GameState): boolean => state.turnStep?.kind === 'corp_turn_start' || state.turnStep?.kind === 'corp_draw';
+
+/**
+ * winNowAction asked before the Corp's turn has begun: the first action of a line that wins this turn from the window at
+ * its start (5.6.1b), or null. The root cards that deal damage as the turn begins are rezzed and fired, the
+ * mandatory draw is taken, and winNowAction goes on from there; the drawn card is not in the line, as the Corp can't
+ * know it (10.2.2b). On the Corp's own turn after the draw it is winNowAction. A question the Runner answers before the draw ends a line.
+ */
+export function winFromStartAction(state: GameState, near = false, budget?: SearchBudget): GameAction | null {
+  if (!turnBegins(state)) return winNowAction(state, near, budget);
+  if (!plan().winNow || state.winner || state.activePlayer !== 'corp' || state.activeRun || !canStillWin(state)) return null;
+  const drawn = state.corp.rd[0]?.instanceId;
+  const rest = state.corp.rd.slice(1).map(c => c.instanceId).join();
+  const all = state.corp.rd.map(c => c.instanceId).join();
+  const seen = new Set<string>();
+  // The searches after each way to begin the turn take their positions together, as one question
+  const pool = budget ?? { left: WIN_NOW.nodes };
+  const roots = (s: GameState) => Object.values(s.corp.servers).flatMap(v => v.root);
+  const moves = (s: GameState): GameAction[] => {
+    const legal = getLegalActions(s, 'corp');
+    if (activePrompt(s)) return legal;
+    const fires = new Set(roots(s).filter(c => turnStartDamage(s, c) !== null).map(c => c.instanceId));
+    return [...legal.filter(a => a.type === 'REZ_CARD' && fires.has(a.cardInstanceId)), ...legal.filter(a => a.type === 'START_TURN')];
+  };
+  const wins = (s: GameState): boolean => {
+    if (s.winner) return s.winner === 'corp';
+    if (s.activePlayer !== 'corp' || pool.left <= 0) return false;
+    const rd = s.corp.rd.map(c => c.instanceId).join();
+    if (rd !== all && rd !== rest) return false;
+    const prompt = activePrompt(s);
+    if (prompt && prompt.side !== 'corp') return false;
+    if (!turnBegins(s) && !prompt) return !!winNowAction({ ...s, corp: { ...s.corp, hq: s.corp.hq.filter(c => c.instanceId !== drawn) } }, near, pool);
+    const k = `${s.turnStep?.kind}|${s.corp.credits}|${s.runner.grip.length}|${s.runner.tags}|${prompt?.id ?? ''}|${roots(s).map(c => `${c.instanceId}${c.isRezzed}`).join()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return moves(s).some(a => after(s, a));
+  };
+  const after = (s: GameState, a: GameAction): boolean => {
+    pool.left--;
+    try {
+      return wins(executeAction(s, a));
+    } catch (e) {
+      noteSwallowed(e, 'winNow');
+      return false;
+    }
+  };
+  return moves(state).find(a => after(state, a)) ?? null;
 }
 
 /**
@@ -686,8 +790,7 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
   // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
   const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
-  const leavesNaked = (s: GameState) =>
-    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, stolenPointsOf(c.cardCode, v.id))) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
+  const leavesNaked = (s: GameState) => risksTheGame(s, start);
   // Of two lines of the 'rd' search with the same points, the one that costs HQ fewer agendas: those traded away (into R&D or on
   // their way there, in Archives) and those left installed unscored
   const held = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));

@@ -190,6 +190,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'walk/traversal:walkRedirectStops': STATS,
   'walk/traversal:INERT': STATIC,
   'walk/traversal:setLists': 'NONE: the break sets of n subroutines under a cut (breakSets; bitmasks, no prices)',
+  'nextTurnWin:NEXT_TURN_WIN': 'NONE: structural settings (positions, steps)',
   'winNow:WIN_NOW': 'NONE: structural settings (nodes, depth)',
   'winNow:winNowBound': 'NONE: a test switch',
   'worker:agent': 'NONE: the web worker\'s one agent',
