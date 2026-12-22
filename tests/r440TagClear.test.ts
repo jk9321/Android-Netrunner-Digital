@@ -14,6 +14,7 @@ import { GameAction, GameState, cardDef, createInitialGameState, executeAction, 
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { inDecision } from '../src/ai/handValues';
 import { newGame, startRunnerTurn } from './helpers';
 
 const NO_FREE_LUNCH = '33020';
@@ -85,4 +86,29 @@ describe('R-440: a card clear goes in the basic clear\'s place, and nowhere else
     // Scored as any free move: its board's difference, cut where that does not improve the board (no flat of its own)
     expect(clear.score).toBe(-Infinity);
   });
+
+  /** A starter game on the Runner's turn, 1 tag, No Free Lunch installed ("[trash]: Gain 3[credit]" / "[trash]: Remove 1 tag"). */
+  const nflBoard = (credits: number) => {
+    const s = newGame(3);
+    startRunnerTurn(s);
+    s.id = `r440-nfl-${credits}`;
+    const nfl = createCardInstance(s, NO_FREE_LUNCH);
+    s.runner.rig.resources.push(nfl);
+    s.runner.tags = 1;
+    s.runner.credits = credits;
+    const ai = createAgent('runner') as HeuristicRunnerAI;
+    ai.observe(s);
+    const clear = (): GameAction | undefined => inDecision(s, 'runner', () => ai['clearInstead'](s, getLegalActions(s, 'runner')));
+    return { s, nfl, clear };
+  };
+
+  it('a dearer card clear leaves the basic in place: at 30 credits trashing No Free Lunch is worth more than 2 credits', () => {
+    expect(nflBoard(30).clear()).toBeUndefined();
+  });
+
+  it('only an ability that clears a tag goes in the basic\'s place: at 2 credits No Free Lunch\'s 3 credits is the better board, its clear is played', () => {
+    const { nfl, clear } = nflBoard(2);
+    expect(clear()).toEqual({ type: 'USE_ABILITY', player: 'runner', cardInstanceId: nfl.instanceId, abilityIndex: 1 });
+  });
 });
+

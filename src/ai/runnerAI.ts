@@ -300,6 +300,8 @@ export class HeuristicRunnerAI implements Agent {
    * The legal ability that leaves fewer tags on the board with the best board, where that beats the basic's board (a tie
    * keeps the basic): Vic ("[click], 1[credit]: Draw 1 card and remove 1 tag"), Hannah "Wheels" Pilintra, No Free Lunch,
    * Friend of a Friend. Anywhere else a card clear is scored as any move (scoreMain: its board, the free-action cut).
+   * evaluate does not price the Runner's unspent clicks, so a click a clear saves or gains (Hannah) is left out of the
+   * comparison: it leans to the basic.
    */
   private clearInstead(state: GameState, legal: GameAction[]): GameAction | undefined {
     const view = this.ownView(state);

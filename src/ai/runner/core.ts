@@ -85,7 +85,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   }
   const ranked = ctx.rank(state, legal);
   const chosen = ctx.lookahead?.(state, ranked) ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
-  // The basic tag clear picked: a cheaper card clear goes in its place (R-440). The turn planner's kept line then no
+  // The basic tag clear picked: a cheaper card clear goes in its place. The turn planner's kept line then no
   // longer meets its next position (turnPlanner.ts positionKey: clicks, credits, grip, rig) and is planned again
   const pick = (chosen.type === 'REMOVE_TAG' && ctx.clearInstead?.(state, legal)) || chosen;
   ctx.note(pick);
