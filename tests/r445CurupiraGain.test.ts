@@ -15,8 +15,12 @@ import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 const CURUPIRA = '34015';
+const LOBISOMEM = '34090'; // "whenever it fully breaks a code gate, place 1 power counter"; barriers: X credits + 1 hosted power counter
+const PALISADE = '30072'; // barrier: End the run
+const FLYSWATTER = '35079'; // code gate, strength 0: End the run
 
 type Recorded = { seed: number; corp: string; runner: string; moves: GameAction[] };
 
@@ -48,5 +52,37 @@ describe('Curupira counts the counter it gains by a full break during the run', 
 
   it('on 1 counter the gain reaches 2, no bypass: the run is not priced as a way in', () => {
     expect(end(at365(1))).not.toBe('breach');
+  });
+});
+
+describe('Lobisomem gains its counter only by fully breaking a code gate', () => {
+  /** A starter game on the Runner's turn (its own game id), 30 credits, Lobisomem on 1 power counter; HQ's ice listed innermost first. */
+  const board = (ice: string[]): GameState => {
+    const s = structuredClone(newGame(1));
+    startRunnerTurn(s);
+    s.id = `r445-lobisomem-${ice.join('-')}`;
+    s.runner.credits = 30;
+    const id = installProgramForTest(s, LOBISOMEM);
+    const lob = s.runner.rig.programs.find(p => p.instanceId === id)!;
+    lob.tokens = { ...lob.tokens, power: 1 };
+    for (const code of ice) installIceForTest(s, code, 'hq', true);
+    return s;
+  };
+  const end = (s: GameState): string | undefined => {
+    let kind: string | undefined;
+    asSide('runner', () => {
+      const w = runnerDecisionView(s);
+      inDecision(w, 'runner', () => void (kind = runLine(w, 'hq', {}).end?.kind));
+    });
+    return kind;
+  };
+
+  it('one counter, two barriers: the first barrier spends it and pays nothing back, the second shuts the run', () => {
+    expect(end(board([PALISADE]))).toBe('breach');
+    expect(end(board([PALISADE, PALISADE]))).toBe('out');
+  });
+
+  it('a code gate fully broken first gives the second counter: both barriers break, the remote opens', () => {
+    expect(end(board([PALISADE, PALISADE, FLYSWATTER]))).toBe('breach');
   });
 });
