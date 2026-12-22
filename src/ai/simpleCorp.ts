@@ -24,7 +24,8 @@ import { inDecision } from './handValues';
 import { answerPrompt } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
-import { scoreBesidePlan, scoreNowPlan, winNowAction } from './winNow';
+import { type SearchBudget, scoreBesidePlan, scoreNowPlan, winFromStartAction, winNowAction } from './winNow';
+import { NEXT_TURN_WIN, keepKill, killBegun, killSetups, risksTheGame, winsFromStart } from './nextTurnWin';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
@@ -416,8 +417,11 @@ export class SimpleCorpAI implements Agent {
   private planMemory: PlanMemory = { line: [] };
   /** The look-ahead's own agent, playing its lines on. */
   private readonly playout: boolean;
-  constructor(options: { search?: boolean; playout?: boolean } = {}) {
+  /** The positions the decision's next-turn questions have left, shared by its playouts (nextTurnWin.ts). */
+  private readonly budget: SearchBudget;
+  constructor(options: { search?: boolean; playout?: boolean; budget?: SearchBudget } = {}) {
     this.playout = options.playout ?? false;
+    this.budget = options.budget ?? { left: 0 };
     this.search = options.search ?? !this.playout;
   }
   private freeKey = '';
@@ -464,33 +468,44 @@ export class SimpleCorpAI implements Agent {
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
       // A line that wins this turn first, as at the main step: a card's own question can stand in the middle of one
-      const win = winNowAction(v, this.playout);
+      const win = winFromStartAction(v, this.playout);
       if (win && isLegalAction(state, win)) return win;
       const score = scoreNowPlan(v, this.playout);
       if (score) return score.first;
       // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
       const line = agendaCountersAnswer(v);
       if (line && isLegalAction(state, line)) return line;
-      return keepStrengthAnswer(v, answerPrompt(v, 'corp'));
+      const answer = keepStrengthAnswer(v, answerPrompt(v, 'corp'));
+      return prompt.kind === 'discard' ? keepKill(v, answer, this.search ? { left: NEXT_TURN_WIN.positions } : this.budget) : answer;
     }
     const legal = keptActions(view, getLegalActions(state, 'corp'));
     if (!legal.length) return fallback(state);
     const key = `${state.turnNumber}|${state.corp.clicks}`;
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
     const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state) };
-    if (view.turnStep?.kind === 'corp_turn_start') return turnStart(ctx);
+    if (view.turnStep?.kind === 'corp_turn_start') {
+      // A win that starts before the draw comes first: the ice's rez money is spent on it
+      const win = winFromStartAction(view, this.playout);
+      return win && isLegalAction(state, win) ? win : turnStart(ctx);
+    }
     if (!this.search || SIMPLE.lookahead < 2) return mainStep(ctx);
     const c = mainCandidates(ctx, SIMPLE.lookahead);
+    const budget: SearchBudget = { left: NEXT_TURN_WIN.positions };
+    if (!c.wins) addKillSetups(ctx, c, budget);
     if (c.reflex || c.actions.length < 2) return c.actions[0];
     // protectAgenda: the rules' agenda install or advance into a remote that holds over the Runner's next turn (hold walk)
     // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand (Fable 12-19)
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
-    const rollout = new SimpleCorpAI({ playout: true });
+    const rollout = new SimpleCorpAI({ playout: true, budget });
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
     // turn (played by the rules) and one more Runner reply, so no Corp turn goes unpunished at the leaf
     const deep = SIMPLE.depth2 && (view.corp.hq.some(isAgenda) || !!agendaRemote(view));
-    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, call) : undefined;
+    const reply = plan().runnerReply ? (b: GameState, leaf: (b: GameState) => number, call?: ReplyCall) => {
+      // A kill found at a sample's end is no plan while the line leaves the Runner the steal that wins
+      let safe: boolean | undefined;
+      return replySampled(b, deep ? (e: GameState) => secondTurnLeaf(e, leaf) : leaf, { ...call, wins: last => winsFromStart(last, b, budget) && (safe ??= !risksTheGame(b)) });
+    } : undefined;
     const picked = planTurn(state, 'corp', ranked, { rank: b => rollout.rankMain(b), answer: b => rollout.chooseAction(b), reply, memory: this.planMemory });
     if (typeof process !== 'undefined' && process.env?.SC_OVERRIDES && picked && !sameAction(picked, c.actions[0])) logOverride(view, c.actions, picked);
     return picked ?? c.actions[0];
@@ -502,6 +517,9 @@ export class SimpleCorpAI implements Agent {
       if (activePrompt(state) || state.corp.clicks <= 0 && !getLegalActions(state, 'corp').some(a => a.type === 'SCORE_AGENDA')) return [];
       const legal = keptActions(state, getLegalActions(state, 'corp'));
       if (!legal.length) return [];
+      // A set-up kill is carried on: its next install, while the win needs one
+      const next = state.corp.clicks > 0 && this.budget.left > 0 && killBegun(state) ? killSetups(state, this.budget) : undefined;
+      if (next?.install && !next.wait) return [{ action: next.install, score: 1 }];
       const ctx: Ctx = { state, view: state, legal, freeOk: true, near: this.playout, hits: this.hits(state) };
       // The playout plays the rules' own pick (the first): one candidate is enough
       const c = mainCandidates(ctx, 1);
@@ -963,17 +981,41 @@ function mainStep(ctx: Ctx): GameAction {
   return mainCandidates(ctx, 1).actions[0];
 }
 
+/** The main phase's candidates: `reflex`, the first is played unjudged; `wins`, it starts a line that wins this turn. */
+interface Candidates {
+  actions: GameAction[];
+  reflex: boolean;
+  wins?: true;
+}
+
+/**
+ * Adds the plays that set up a kill for next turn (nextTurnWin.ts killSetups) for the look-ahead to judge: the first install,
+ * and, where the rules would score at once and the kill is there without the score, a credit in its place. The score is
+ * then a candidate like any other.
+ */
+function addKillSetups(ctx: Ctx, c: Candidates, budget: SearchBudget): void {
+  if (ctx.view.corp.clicks <= 0) return;
+  const { wait, install } = killSetups(ctx.view, budget);
+  const add = (a: GameAction | undefined) => {
+    if (!a || !isLegalAction(ctx.state, a) || c.actions.some(b => sameAction(a, b))) return;
+    c.actions.push(a);
+    c.reflex = false;
+  };
+  add(install);
+  if (wait && c.reflex) add(find(ctx, a => a.type === 'GAIN_CREDIT'));
+}
+
 /**
  * The main phase's candidates, best first: a reflex (win now, score now) alone (`reflex`), else the first `k` distinct
  * actions the steps offer in SIMPLE.steps order, then the money fallback. The first is the rules' own pick.
  */
-function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: boolean } {
+function mainCandidates(ctx: Ctx, k: number): Candidates {
   const s = ctx.view;
   const endTurn = find(ctx, a => a.type === 'END_TURN') ?? fallback(ctx.state);
   const one = (a: GameAction) => ({ actions: [a], reflex: true });
   // Reflexes
   const win = winNowAction(s, ctx.near);
-  if (win && isLegalAction(ctx.state, win)) return one(win);
+  if (win && isLegalAction(ctx.state, win)) return { ...one(win), wins: true };
   const scoreNow = find(ctx, a => a.type === 'SCORE_AGENDA');
   if (scoreNow) return one(scoreNow);
   const score = scoreNowPlan(s, ctx.near);

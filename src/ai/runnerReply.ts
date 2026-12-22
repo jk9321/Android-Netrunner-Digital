@@ -61,7 +61,13 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
-export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
+export interface ReplyCall {
+  range?: ReplyRange;
+  redeal?: ReadonlySet<string>;
+  stop?: () => boolean;
+  /** Whether the Corp's turn about to begin on a sample's last board wins (nextTurnWin.ts winsFromStart): the sample then counts as a game the Corp won. */
+  wins?: (last: GameState) => boolean;
+}
 
 /**
  * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, registered by index.ts (the AI's
@@ -585,7 +591,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       // A game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
-      const winner = sampleWinner(last, end);
+      const winner = sampleWinner(last, end) ?? (call.wins?.(last) ? 'corp' : null);
       if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
       const value = winner
         ? sampledEndWorth(winner, rootBoard!)
