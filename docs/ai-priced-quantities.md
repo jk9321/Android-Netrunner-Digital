@@ -23,7 +23,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | A side's clicks at its next turn start (F204; rules 1.11.2, 5.6.1a, 5.7.1a) | `nextTurnClicks` (src/ai/nextTurnMoney.ts), reading the engine's one formula `turnStartClicks` … | 7 reads of `maxClicks` alone (6 Runner, missing Basilar, Hypoxia and Caveat Emptor; the Corp's `nextClicks` without the allotted part) | red team 2026-12-04-parhelion-ai #6; 2026-12-05-parhelion-corp #5, #8 | **0**: ai-corp-parhelion-gaps (brief netrunner-ai/fixes/parhelion-corp rev 1 item 1) |
 | The work cap on one look-ahead decision, per side (a structural work bound, like `SETTLE_DEPTH`, not a priced value) | `PLANNER.workCap.corp` (src/ai/turnPlanner.ts), the reply budget's `over` (`replyBudget` …) | **0: single.** Unit `WORK_UNIT`: 10 x evaluate entries + walk questions + end-board worth computes … | untangle plan rev 2, U1w (F147) | ai-untangle-u1w |
 | The size bound on one Runner walk question (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/runner/runLine.ts:140`), memo entries of one Traversal (`Reading.budget` …) | | |  |
-| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:142`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
+| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:161`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
 | Can the Corp rez this card on this board, money aside (F240, issue #94) | Its credits side, as the Runner's prices and the Corp's steal odds ask it: `corpRezzes` … | **0 (single since F240).** Before F240 every count read an unrezzed ice as rezzable on credits … [names `countRezBudget`] | F240 | ai-corp-f240 |
 
 ## Step 4 owners (src/ai/corp/)
@@ -79,8 +79,8 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 
 | Quantity | Owner (target) | Known duplicates 2026-11-14 | Audit finding | Fixed in |
 |---|---|---|---|---|
-| Cost to get past one ice | `icePrice` (src/ai/runs.ts, ai-runner-fixes): `{ credits, value }`, credits paid apart from the … [at `breakWays` (`src/ai/iceCosts.ts:321`), `breakClicksLeft` (`src/ai/iceCosts.ts:339`), `payOrTank` (`src/ai/subroutineCosts.ts:867`); names `passOdds`] | Before ai-runner-fixes: 2 per-ice functions (`iceCost`) [names `icePrice`, `damageWorth`, `bouncedCardPrice`, `clickRate`] | RUNNER-BUDGET-UNITS, AI-RUNNER-NONCREDIT-BREAK-COST, RUNNER-UNREZZED-FLAT | ai-runner-fixes (credits apart from value; break plans) Also counted (2026-11-15 audit): `passOdds` … [names `outsidePrice`] |
-| What a run is worth to the Runner | The Runner's reading of the walk (`runLine`, src/ai/runner/runLine.ts, its end-board worth …) [at `serverStoppers` (`src/ai/walk/stoppers.ts:27`), `stops` (`src/ai/walk/traversal.ts:1209`), `choiceLoss` (`src/ai/runner/walkView.ts:298`), `loss` (`src/ai/runner/walkView.ts:303`), `archivesSubOf` (`src/ai/runner/walkView.ts:103`); names `runSpendSurcharge`, `outsidePrice`, `gatherRun`, `cardRate`] | 1 since untangle U1c | R-C1 W1 | R-C1 W2; U1c (fenced path deleted); R-D 2e |
+| Cost to get past one ice | `icePrice` (src/ai/runs.ts, ai-runner-fixes): `{ credits, value }`, credits paid apart from the … [at `breakWays` (`src/ai/iceCosts.ts:333`), `breakClicksLeft` (`src/ai/iceCosts.ts:351`), `payOrTank` (`src/ai/subroutineCosts.ts:867`); names `passOdds`] | Before ai-runner-fixes: 2 per-ice functions (`iceCost`) [names `icePrice`, `damageWorth`, `bouncedCardPrice`, `clickRate`] | RUNNER-BUDGET-UNITS, AI-RUNNER-NONCREDIT-BREAK-COST, RUNNER-UNREZZED-FLAT | ai-runner-fixes (credits apart from value; break plans) Also counted (2026-11-15 audit): `passOdds` … [names `outsidePrice`] |
+| What a run is worth to the Runner | The Runner's reading of the walk (`runLine`, src/ai/runner/runLine.ts, its end-board worth …) [at `serverStoppers` (`src/ai/walk/stoppers.ts:27`), `stops` (`src/ai/walk/traversal.ts:1211`), `choiceLoss` (`src/ai/runner/walkView.ts:298`), `loss` (`src/ai/runner/walkView.ts:303`), `archivesSubOf` (`src/ai/runner/walkView.ts:103`); names `runSpendSurcharge`, `outsidePrice`, `gatherRun`, `cardRate`] | 1 since untangle U1c | R-C1 W1 | R-C1 W2; U1c (fenced path deleted); R-D 2e |
 | Which Runner reads the walk (the caller kind) | DELETED. | none | (R-C1 W2 brief C1, Rev 1 S5) | ai-runner-w2; deleted ai-untangle-u1c |
 | Credits left at the access of a run | `accessCredits` (src/ai/runs.ts, B4d (d), the exploit hunt's finding 1: the trash lock): the purse … [names `icePrice`] | Known gap of this path: `icePrice` prices a tank at 0 credits while `encounterAction` (deleted by …) | (exploit hunt R-22 finding 1) | ai-runner-rb-fixes (B4d); replaced by R-14l (R-C1, the walk's end board) |
 | What an access is worth (steal) | `stealWorth` (src/ai/accessPrices.ts:69); a steal that stops the Corp winning next turn (`stealSaves`, 10.3.1c) at no less than the Corp's game end (`flatlineWorth`), capped at `stealWinWorth` | 2: `stealWorth`; [names `serverWorth`, `bestOfRdWorth`, `serverDeny`, `rootDeny`, `rdWorth`] | RUNNER-ACCESSWORTH-TWO | R-D 2a (brief rd-2a-trash-steal-tax.md rev 1): **the steal at an access has one owner …** [names `serverWorth`, `rdWorth`, `hqAgendaWorth`] |
@@ -199,9 +199,9 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Readers:** `clickPrice` (`src/ai/evaluate.ts:750`), `clickPrice` (`src/ai/subroutineCosts.ts:712`).
 - **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:269`), `runRow` (`src/ai/runner/read.ts:65`)]
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:42`)]
-- **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:321`)]
-- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1283`)]
-- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:547`), `fromTurnStart` (`src/ai/walk/traversal.ts:1021`)]
+- **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:322`)]
+- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1286`)]
+- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:547`), `fromTurnStart` (`src/ai/walk/traversal.ts:1023`)]
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:507`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -332,7 +332,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:210`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:107`) (in the grip).
 - **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:206`), `lostCards` (`src/ai/runner/walkWorth.ts:417`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
-- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1790`), `grainKeep` (`src/ai/walk/traversal.ts:1816`); names `playedWorth`]
+- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1798`), `grainKeep` (`src/ai/walk/traversal.ts:1824`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30258 |
+| lines of src/ai | 30295 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
