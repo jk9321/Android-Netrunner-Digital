@@ -135,6 +135,8 @@ export const SIMPLE = {
   wideRules: false,
   /** The wide bundle's floor with no agenda guarded and no Flood turn one turn off. */
   wideFloor: 1,
+  /** The wide bundle's drawInstall row (Top-Down Solutions ahead of money); off for the arm that leaves it out. */
+  wideDrawInstall: true,
   /**
    * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
    * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
@@ -855,7 +857,7 @@ const STEPS: Record<string, Step> = {
   // Wide bundle: Fully Operational once 2 or more remotes are full
   flop: m => (fullRemotes(m.s) >= 2 ? playFromHq(m, icedRootsPayoff) : undefined),
   // Wide bundle: a draw-and-install operation (Top-Down Solutions) once HQ has ice
-  drawInstall: m => (m.hqServer.ice.length ? playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install) : undefined),
+  drawInstall: m => (SIMPLE.wideDrawInstall && m.hqServer.ice.length ? playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install) : undefined),
   // Wide bundle: the next ice starts a new remote (a root follows it there: pair)
   firstIce: m => (m.iceInHq.length ? bestIceFor(m.ctx, 'new', m.iceInHq, true)?.action : undefined),
   // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
