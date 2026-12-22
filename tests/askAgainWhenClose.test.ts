@@ -6,11 +6,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import { GameAction, GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { withDiagnostics } from '../src/ai/diagnostics';
-import { PLANNER, askAgainWhenClose } from '../src/ai/turnPlanner';
+import { newDiagnostics, withDiagnostics } from '../src/ai/diagnostics';
+import { inDecision } from '../src/ai/handValues';
+import { asSide, withPricing } from '../src/ai/pricing';
+import { PLANNER, type PlannerAI, askAgainWhenClose, planTurn } from '../src/ai/turnPlanner';
 
 describe('askAgainWhenClose: a second value for the close rows only', () => {
   const rows = (...v: number[]) => v.map((value, i) => ({ i, value }));
@@ -58,4 +61,51 @@ describe("the Runner's planner: 10 rows, a second deal when close", () => {
     expect(got.actions.length).toBeGreaterThan(4);
     expect(createAgent('runner', 'normal').chooseAction(structuredClone(s))).toEqual(createAgent('runner', 'normal').chooseAction(structuredClone(s)));
   }, 120000);
+});
+
+describe('a second playout the work cap cuts short: its row keeps its first value', () => {
+  const saved = { cap: PLANNER.workCap.runner, again: { ...PLANNER.askAgain } };
+  beforeEach(() => {
+    PLANNER.workCap.runner = Infinity;
+  });
+  afterEach(() => {
+    PLANNER.workCap.runner = saved.cap;
+    PLANNER.askAgain = { ...saved.again };
+  });
+  // One Runner-rooted planner decision on deal 1001's turn start: its rows' values and the work it reported
+  const decision = () => {
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/runner-sure-gamble.json', import.meta.url), 'utf8'));
+    const rollout = new HeuristicRunnerAI({ planner: false });
+    const ai: PlannerAI = { rank: x => rollout.rankMainActions(x), answer: x => rollout.chooseAction(x), memory: { line: [] } };
+    const ranked = inDecision(s, 'runner', () => rollout.rankMainActions(s));
+    const d = newDiagnostics();
+    let values: number[] = [];
+    let work = 0;
+    d.onCandidates = (side, v) => {
+      if (side === 'runner') values = [...v];
+    };
+    d.onWork = w => (work = w);
+    withPricing({ diagnostics: d }, () => asSide('runner', () => inDecision(s, 'runner', () => planTurn(s, 'runner', ranked, ai))));
+    return { values, work };
+  };
+  it('a cap inside the second deal: every row is its first value or its value with both deals, never a half', () => {
+    PLANNER.askAgain = { ...saved.again, best: 0 };
+    const first = decision();
+    PLANNER.askAgain = { ...saved.again };
+    const both = decision();
+    // The board asks again: some row's value moved with the second deal
+    expect(both.values.some((v, i) => v !== first.values[i])).toBe(true);
+    // A cap past the first deal's work and short of the whole decision's
+    let cut: ReturnType<typeof decision> | undefined;
+    for (const f of [0.9, 0.7, 0.5, 0.3]) {
+      PLANNER.workCap.runner = Math.round(first.work + (both.work - first.work) * f);
+      const r = decision();
+      if (r.values.every((v, i) => Number.isFinite(v) === Number.isFinite(first.values[i])) && r.values.some((v, i) => v === first.values[i] && v !== both.values[i])) {
+        cut = r;
+        break;
+      }
+    }
+    expect(cut).toBeDefined();
+    cut!.values.forEach((v, i) => expect(v === first.values[i] || v === both.values[i]).toBe(true));
+  }, 240_000);
 });

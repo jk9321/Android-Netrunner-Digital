@@ -51,12 +51,9 @@ export const PLANNER = {
    * The work cap on one look-ahead decision, per side, in decisionWork's unit, a structural bound on runaways
    * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
    * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
-   * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 24,000: three times
-   * the 4-row planner's 8,000 for the 10 rows and the second deal (askAgain), as played in the arm that measured them.
-   * The 8,000, not the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool), was R-D's ruling, the smallest cap
-   * that kept the capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and
-   * 10% of any one deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3
-   * (runner-rework/r270/sizing.md).
+   * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 24,000, the bound
+   * its 10 rows and second deal (askAgain) were measured with; its check is the capped share of Runner main decisions,
+   * at most 2% of the Standard pool and 10% of any one deck (runner-rework/r-d/r429/).
    */
   workCap: { corp: 85000, runner: 24000 } as Record<SideCode, number>,
 };
