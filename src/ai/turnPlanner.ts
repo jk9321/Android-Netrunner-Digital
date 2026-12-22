@@ -34,20 +34,31 @@ import { withKnownCards } from './handValues';
  */
 
 export const PLANNER = {
-  /** Candidates played out to the end of the turn. */
-  candidates: 4,
+  /**
+   * Candidates played out to the end of the turn, per side: the first K of the side's ranking. The Runner plays 10 and
+   * asks again only when close (askAgain): its pick gains most from the rows past its rule's fourth, and rows past the
+   * tenth add nothing (runner-rework/r-d/r429/).
+   */
+  candidates: { corp: 4, runner: 10 } as Record<SideCode, number>,
+  /**
+   * The Runner's second deal (askAgainWhenClose): the rows within `within` of the best on the decision's deal, at most
+   * `best` of them, played again on a second deal of what it can't see, each then at the mean of its two values.
+   */
+  askAgain: { within: 1.0, best: 3 },
   /** Steps in one playout (a safety net: a turn has at most 4 clicks and a few free actions). */
   maxSteps: 12,
   /**
    * The work cap on one look-ahead decision, per side, in decisionWork's unit, a structural bound on runaways
    * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
    * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
-   * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
-   * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): R-D's ruling, the smallest cap that keeps the
-   * capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and 10% of any one
-   * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
+   * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 24,000: three times
+   * the 4-row planner's 8,000 for the 10 rows and the second deal (askAgain), as played in the arm that measured them.
+   * The 8,000, not the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool), was R-D's ruling, the smallest cap
+   * that kept the capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and
+   * 10% of any one deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3
+   * (runner-rework/r270/sizing.md).
    */
-  workCap: { corp: 85000, runner: 8000 } as Record<SideCode, number>,
+  workCap: { corp: 85000, runner: 24000 } as Record<SideCode, number>,
 };
 
 /**
@@ -55,6 +66,21 @@ export const PLANNER = {
  * runnerReply.ts replyBudget, which may be built with another cap) and the Runner's playout stop (planTurn).
  */
 export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[side]): boolean => work >= cap;
+
+/**
+ * Ask again only when close: of `rows` (each with its value on the decision's deal), the ones within `close.within` of
+ * the best, at most `close.best` of them, best first (ties in the rows' order), get a second value from `again`, called
+ * once with them all; each then takes the mean of its two. A row `again` returns null for keeps its first value; with
+ * fewer than two close rows nothing is asked. Either side's planner may use it.
+ */
+export function askAgainWhenClose<T extends { value: number }>(rows: T[], close: { within: number; best: number }, again: (near: T[]) => (number | null)[]): void {
+  const top = Math.max(...rows.map(r => r.value));
+  const near = rows.filter(r => Number.isFinite(r.value) && r.value >= top - close.within).sort((a, b) => b.value - a.value).slice(0, close.best);
+  if (near.length < 2) return;
+  again(near).forEach((v, i) => {
+    if (v !== null) near[i].value = (near[i].value + v) / 2;
+  });
+}
 
 
 /**
@@ -681,7 +707,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
-  const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates[side]));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
   tally('planner', 'decisions');
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
@@ -728,6 +754,21 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       // A line the budget gave no sample by design is scored by its leaf, as a line with no reply (ReplyBudget)
       else scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
       scored[r.at].reply = got;
+    }
+    // The Runner asks again only when close: a second deal of what it can't see (plan.hiddenDraws; without it a second
+    // deal is the same board) for the close rows, its own seed, every row played from that deal's view. A row its stop cuts short keeps its first value
+    if (side === 'runner' && !capped && plan().hiddenDraws) {
+      askAgainWhenClose(scored, PLANNER.askAgain, near => {
+        const seed = (Math.imul(decisionSeed ^ 0x9e3779b9, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0;
+        return withPricing({ decisionSeed: seed }, () => {
+          const view = freezeAsked(guessRunnerView(state, HIDDEN_DRAW_SAMPLE, ai.known));
+          return near.map(x => {
+            if (runnerStop?.()) return null;
+            const played = playLine(view, side, x.action, ai, [], undefined, 'rule', runnerStop);
+            return played ? played.leaf(played.state) + played.bonus : null;
+          });
+        });
+      });
     }
     let best: { action: GameAction; value: number; line: Line } | null = null;
     const values = scored.map(x => x.value);

@@ -1,0 +1,61 @@
+/**
+ * The Runner's planner plays the first 10 rows of its ranking (PLANNER.candidates.runner) and asks again only when close
+ * (askAgainWhenClose, PLANNER.askAgain): the rows within 1.0 of the best on the decision's deal, at most 3, are played
+ * on a second deal of what the Runner can't see, each then at the mean of its two values (rule 10.2.2a: the playouts never
+ * read the hidden cards themselves, only guesses of them). The Corp's planner keeps 4 rows.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GameAction, GameState } from '../src/core';
+import { createAgent } from '../src/ai';
+import { HeuristicRunnerAI } from '../src/ai/runnerAI';
+import { withDiagnostics } from '../src/ai/diagnostics';
+import { PLANNER, askAgainWhenClose } from '../src/ai/turnPlanner';
+
+describe('askAgainWhenClose: a second value for the close rows only', () => {
+  const rows = (...v: number[]) => v.map((value, i) => ({ i, value }));
+  it('the rows within `within` of the best, at most `best`, best first, ties in the rows\' order; each takes the mean of its two values', () => {
+    const r = rows(5, 4.5, 3, 4.9, 4.5, -Infinity);
+    let asked: number[] = [];
+    askAgainWhenClose(r, { within: 1.0, best: 3 }, near => {
+      asked = near.map(x => x.i);
+      return near.map(() => 0);
+    });
+    expect(asked).toEqual([0, 3, 1]);
+    expect(r.map(x => x.value)).toEqual([2.5, 2.25, 3, 2.45, 4.5, -Infinity]);
+  });
+  it('a row the second deal returns null for keeps its first value; with fewer than two close rows nothing is asked', () => {
+    const r = rows(5, 4.8);
+    askAgainWhenClose(r, { within: 1.0, best: 3 }, near => near.map((x, i) => (i ? null : 1)));
+    expect(r.map(x => x.value)).toEqual([3, 4.8]);
+    let called = false;
+    askAgainWhenClose(rows(5, 3.9), { within: 1.0, best: 3 }, near => ((called = true), near.map(() => 0)));
+    expect(called).toBe(false);
+  });
+});
+
+describe("the Runner's planner: 10 rows, a second deal when close", () => {
+  // Deal 1001's Runner board at its turn start
+  const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/runner-sure-gamble.json', import.meta.url), 'utf8'));
+  const intake = (s: GameState): { values: number[]; actions: GameAction[] } =>
+    withDiagnostics(d => {
+      let got = { values: [] as number[], actions: [] as GameAction[] };
+      d.onCandidates = (side, values, actions) => {
+        if (side === 'runner' && !got.actions.length) got = { values: [...values], actions: [...actions] };
+      };
+      createAgent('runner', 'normal').chooseAction(structuredClone(s));
+      return got;
+    });
+  it('the settings: the Runner plays 10 rows and asks again for the best 3 within 1.0; the Corp keeps 4', () => {
+    expect(PLANNER.candidates).toEqual({ corp: 4, runner: 10 });
+    expect(PLANNER.askAgain).toEqual({ within: 1.0, best: 3 });
+  });
+  it('the intake is the first 10 open rows of the Runner\'s ranking, and the pick is the same on a second ask', () => {
+    const s = board();
+    const ranked = new HeuristicRunnerAI({}).rankMainActions(structuredClone(s)).filter(r => r.score > -Infinity && r.action.type !== 'END_TURN');
+    const got = intake(s);
+    expect(got.actions.length).toBe(Math.min(10, ranked.length));
+    expect(got.actions.length).toBeGreaterThan(4);
+    expect(createAgent('runner', 'normal').chooseAction(structuredClone(s))).toEqual(createAgent('runner', 'normal').chooseAction(structuredClone(s)));
+  }, 120000);
+});
