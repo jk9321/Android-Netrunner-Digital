@@ -58,12 +58,22 @@ describe('the score-this-turn search trades agendas for counters (Moon Pool)', (
     expect(playTurn(board('700782-221')).traded).toBe(1);
   });
 
+  it('leaves one point more for one agenda traded alone, unless it wins', { timeout: 60_000 }, () => {
+    // T5: Moon Pool, its rez and 5 credits for Oracle Thinktank's point, Superconducting Hub back into R&D
+    const s = board('700338-94');
+    expect(inDecision(s, 'corp', () => scoreNowPlan(s))).toBeNull();
+    // The same trade for the 7th point
+    const last = board('700782-221');
+    expect(inDecision(last, 'corp', () => scoreNowPlan(last))).toBeNull();
+    expect(inDecision(last, 'corp', () => winNowAction(last))).toBeTruthy();
+  });
+
   it("R&D's order and its cards change no answer (10.2.2a): the search sees neither", { timeout: 60_000 }, () => {
     const answers = (s: GameState): (GameAction | null | undefined)[] => [inDecision(s, 'corp', () => winNowAction(s)), inDecision(s, 'corp', () => scoreNowPlan(s))?.first];
     for (const id of ['700782-221', '701024-102', '700357-74']) {
       const s = board(id);
       const want = answers(s);
-      expect(want[1]).toBeTruthy();
+      expect(want[0] ?? want[1]).toBeTruthy();
       const turned = structuredClone(s);
       turned.corp.rd.reverse();
       expect(answers(turned)).toEqual(want);

@@ -633,7 +633,7 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
   const fewest = state.corp.hq.some(c => drawsAndGives(c.cardCode)) ? 0 : 1;
   const traded = (s: GameState) => (reach === 'rd' ? [...s.corp.rd, ...s.corp.archives.faceDown].filter(c => held.has(c.instanceId)).length : 0);
   const lost = (s: GameState) => traded(s) + (reach === 'rd' ? Object.values(s.corp.servers).flatMap(v => v.root).filter(c => held.has(c.instanceId)).length : 0);
-  const best = { points: floor, lost: floor ? 0 : Infinity, credits: floor ? Infinity : -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
+  const best = { points: floor, lost: floor ? 0 : Infinity, traded: 0, credits: floor ? Infinity : -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
   const better = (now: number, cost: number, credits: number, steps: number) =>
     now > best.points ||
     (now === best.points && (cost < best.lost || (cost === best.lost && (credits > best.credits || (credits === best.credits && steps < best.steps)))));
@@ -664,7 +664,7 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
       const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
       if (scored.length && now > points && !leavesNaked(next)) {
         for (const c of scored) best.agendas.add(c.instanceId);
-        if (better(now, lost(next), next.corp.credits, depth + 1)) Object.assign(best, { points: now, lost: lost(next), credits: next.corp.credits, steps: depth + 1, first });
+        if (better(now, lost(next), next.corp.credits, depth + 1)) Object.assign(best, { points: now, lost: lost(next), traded: traded(next), credits: next.corp.credits, steps: depth + 1, first });
       }
       if (next.winner) continue;
       search(next, depth + stepOf(action, reach), first, scored.length ? now : points);
@@ -687,13 +687,15 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
     const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
     if (scored.length && !leavesNaked(next)) {
       for (const c of scored) best.agendas.add(c.instanceId);
-      if (better(now, lost(next), next.corp.credits, 1)) Object.assign(best, { points: now, lost: lost(next), credits: next.corp.credits, steps: 1, first: action });
+      if (better(now, lost(next), next.corp.credits, 1)) Object.assign(best, { points: now, lost: lost(next), traded: traded(next), credits: next.corp.credits, steps: 1, first: action });
     }
     if (!next.winner) search(next, 1, action, now);
     if (nodes >= WIN_NOW.nodes) break;
   }
   if (count) tally('scoreNow', 'nodes', nodes);
-  if (!best.first) return null;
+  // One point more for one agenda put back into R&D is not worth the card, the money and the clicks it takes: the search has
+  // looked for a line with fewer agendas traded, so there is none, and the turn is left to its other lines
+  if (!best.first || (reach === 'rd' && best.points - floor === 1 && best.traded === 1)) return null;
   if (count) {
     tally('scoreNow', 'found');
     if (best.agendas.size > 1) tally('scoreNow', 'choices');
