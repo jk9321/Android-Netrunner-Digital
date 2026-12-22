@@ -21,7 +21,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt } from './prompts';
+import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
 import { scoreBesidePlan, scoreNowPlan, winNowAction } from './winNow';
@@ -315,7 +315,8 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
 /**
  * The board after `a` with its prompts answered (promptOutcome.ts settled), once per board, action and pricing frame: one
  * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
- * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
+ * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it). The play uses only
+ * cards the Corp holds or knows (sureAnswer).
  */
 const settledPlays = new WeakMap<GameState, Map<string, { after: GameState | null; work: MeterWork }>>();
 function settledOnce(state: GameState, a: GameAction): GameState | null {
@@ -329,9 +330,29 @@ function settledOnce(state: GameState, a: GameAction): GameState | null {
     return had.after;
   }
   const from = meterMark();
-  const after = settled(state, a, 'simpleCorp');
+  const after = settled(state, a, 'simpleCorp', undefined, sureAnswer(state));
   plays.set(key, { after, work: meterSince(from) });
   return after;
+}
+
+/** The cards in R&D whose place the Corp does not know (corpKnownRdSlots): on its view each is one guess of many (10.2.2b). */
+const unseenInRd = (s: GameState): Set<string> => {
+  const known = corpKnownRdSlots(s);
+  return new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+};
+
+/**
+ * Each side's own answer, but the Corp's never uses a card that came to HQ since `from` out of a place in R&D it did not know
+ * (unseenInRd), so a play that card would pay for is not there to count on (Sudden Commandment playing an operation it just
+ * drew). A card a prompt shows it in R&D is not in HQ, and stays its to pick.
+ */
+function sureAnswer(from: GameState): (board: GameState) => GameAction {
+  const unseen = unseenInRd(from);
+  return board => {
+    const { side } = activePrompt(board)!;
+    const drawn = side === 'corp' ? board.corp.hq.map(c => c.instanceId).filter(id => unseen.has(id)) : [];
+    return drawn.length ? answerWithout(board, side, new Set(drawn)) : answerPrompt(board, side);
+  };
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
@@ -645,8 +666,7 @@ function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean 
 function turnScore(s: GameState): number {
   const begun = settledOnce(s, { type: 'START_TURN', player: 'corp' });
   if (!begun) return 0;
-  const known = corpKnownRdSlots(s);
-  const unseen = new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+  const unseen = unseenInRd(s);
   return scoreNowPlan({ ...begun, corp: { ...begun.corp, hq: begun.corp.hq.filter(c => !unseen.has(c.instanceId)) } })?.points ?? 0;
 }
 
