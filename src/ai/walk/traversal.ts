@@ -763,6 +763,8 @@ export interface Reading<V, S extends WalkState = WalkState> {
   readonly floor?: V extends number ? number : never;
   /** The coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
   readonly grain?: WalkGrain;
+  /** A way's value as a number, the one the folds compare: a rerun that cannot matter is not walked (`ended`). Absent: every rerun is walked. */
+  value?(v: V): number;
   /**
    * A new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
    * the end of a run are gone, expired at 6.9.6d (CR 6.8.5). Absent: the reading carries no such mark.
@@ -1221,6 +1223,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (card) gone.add(card);
     }
     let end: V | undefined;
+    let letIn: V | undefined;
     list.forEach((s, si) => {
       if (!asked(s) || used.some(u => u.startsWith(`${si}.`))) return;
       if (ws.corp < s.credits || this.hqNow(ws) < s.hq || ws.tags < s.tags) return;
@@ -1229,14 +1232,14 @@ export class Traversal<V, S extends WalkState = WalkState> {
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
         const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - s.credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
-        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next));
+        letIn ??= next(ws);
+        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next), letIn);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
       });
     });
-    if (end === undefined) return next(ws);
-    const on = next(ws);
-    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list.find(asked)!.id, choice: 'x' }, on) : on);
+    if (end === undefined || letIn === undefined) return next(ws);
+    return this.r.corp(end, this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: list.find(asked)!.id, choice: 'x' }, letIn) : letIn);
   }
 
   /**
@@ -1292,8 +1295,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain. All else a run changes (a click, tags, damage, credits, counters
    * or cards spent) leaves the Runner no better off than at its start, where every way on was open already, so a retry
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
+   *
+   * `letIn`: a stopper's end, and what the run is worth if the Corp does not stop it. The Corp keeps the lower of the
+   * two and a rerun can only raise the end, so an end already above `letIn` loses to it unwalked. A tie is walked: the
+   * line keeps the stop there. Not read with firstEnd, where the end is not the only way on.
    */
-  private ended(ws: S, j: number, on?: (w: S) => V): V {
+  private ended(ws: S, j: number, on?: (w: S) => V, letIn?: V): V {
     // WalkBoard.firstEnd: Shred's first end, the run going on (`on`, the way on from where the end came) or the
     // Corp's choice of the end and the run going on
     const f = this.board.firstEnd;
@@ -1315,6 +1322,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       // worth is the run it opens
       // No rerun at a coarse grain (WalkGrain)
       if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
+      if (letIn !== undefined && !f && this.r.value && this.r.value(out) > this.r.value(letIn)) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
     }
