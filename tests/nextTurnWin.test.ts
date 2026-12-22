@@ -11,7 +11,7 @@ import { giveCard } from './helpers';
  * A kill set up for the Corp's next turn (nextTurnWin.ts): Neurospike with an agenda scored next turn (net damage equal to
  * the points scored this turn), and Reaper Function, "When your turn begins, you may trash this asset. If you do, do 2 net
  * damage" (5.6.1d: conditional abilities on the turn beginning come after the first paid ability window, 5.6.1b, and before
- * the mandatory draw, 5.6.1e). Damage beyond the cards in the grip flatlines the Runner (1.17.4).
+ * the mandatory draw, 5.6.1e). More damage than there are cards in the grip flatlines the Runner (10.4.4).
  * The boards are stored test positions of real games.
  */
 const NEUROSPIKE = '30049';
