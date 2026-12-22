@@ -1,12 +1,12 @@
 import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
-import { beforeCorpCardUninstalled, findInstalledCorpCard, iceInsertedAt, noteArchived, removeCard, revealInHand, turnKey } from '../../../engine/helpers';
+import { beforeCorpCardUninstalled, findInstalledCorpCard, iceInsertedAt, removeCard, revealInHand, turnKey } from '../../../engine/helpers';
 import { rezForFree } from '../../../engine/actions/corp';
 import { corpInstallCost, installCorpCardFrom } from '../../../engine/actions/install';
 import { trashInstalledRunnerCard } from '../../../engine/damage';
 import { iceSubtypes } from '../../../engine/ice';
-import { gainFromCard, rezCost, useOncePerTurn } from '../../../engine/cardEffects';
+import { corpTrashFromRD, rezCost } from '../../../engine/cardEffects';
 import { EffectContext } from '../../types';
 import { advanceableInstalled, corpInstallOptions, corpZoneOf } from '../../effects';
 import { CardsQuestion, ChoiceQuestion } from '../../steps';
@@ -71,24 +71,12 @@ export function swapInstalledWithHQ(state: GameState, installed: CardInstance, i
   return true;
 }
 
-/** Nuvem SA: "The first time you trash a card from R&D during each of your turns, gain 2 credits." */
-function corpTrashedFromRD(state: GameState): void {
-  if (state.corp.identity.cardCode !== NUVEM || state.activePlayer !== 'corp') return;
-  if (!useOncePerTurn(state, `nuvem:${state.corp.identity.instanceId}`)) return;
-  gainFromCard(state, 'corp', 2, state.corp.identity);
-  addLog(state, 'corp', 'Corp gained 2 [credit] (Nuvem SA: Law of the Land).');
-}
-
-const NUVEM = '34121';
-
-/** The Corp trashes the top card of R&D (Nuvem SA, The Basalt Spire). */
+/** The Corp trashes the top card of R&D (Nuvem SA, The Basalt Spire, Méliès U). */
 export function trashTopOfRD(state: GameState, source: string): CardInstance | undefined {
-  const top = state.corp.rd.shift();
+  const top = state.corp.rd[0];
   if (!top) return undefined;
-  state.corp.archives.faceDown.push(top);
-  noteArchived(state);
   addLog(state, 'corp', `Corp trashed the top card of R&D (${source}).`);
-  corpTrashedFromRD(state);
+  corpTrashFromRD(state, [top]);
   return top;
 }
 
