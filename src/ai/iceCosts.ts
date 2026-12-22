@@ -14,7 +14,7 @@ import type { BoardWhen, FirstIceBypass, UseCost } from './cards/types';
 import { serverApproachTolls } from './walk/tolls';
 import { K } from './params';
 import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tankDamage, tankOf, total } from './subroutineCosts';
-import { bestBreakPlan, breakRoom, runBudget } from './breakPlans';
+import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
 import type { RunOptions } from './runs';
 
 /**
@@ -165,6 +165,18 @@ function plainCreditNeed(state: GameState, ice: CardInstance, broken: boolean[] 
   const blocking = runEndingSubs(state, ice, broken);
   if (blocking === 0) return 0;
   return breakWays(state, ice, blocking).reduce((n, w) => Math.min(n, w.credits), BLOCK);
+}
+/**
+ * A break of this rezzed ice paid in hosted counters: every breaker plan past its run-ending subroutines that costs no
+ * credits spends the breaker's own counters (Revolver: "[trash] or hosted power counter: Break 1 sentry subroutine").
+ * Read beside an iceCreditNeed of 0, as clickBreaks is for a bioroid's clicks. False when some creditless plan spends
+ * none, or no plan is creditless.
+ */
+export function counterBreaks(state: GameState, ice: CardInstance): boolean {
+  const blocking = runEndingSubs(state, ice);
+  if (blocking === 0) return false;
+  const creditless = breakPlans(state, ice, blocking).filter(({ plan }) => plan.credits === 0);
+  return creditless.length > 0 && creditless.every(({ spends }) => (spends.counters?.n ?? 0) > 0);
 }
 /**
  * Credits to keep for the rezzed ice the Runner still has to pass further

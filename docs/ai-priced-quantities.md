@@ -79,7 +79,7 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 
 | Quantity | Owner (target) | Known duplicates 2026-11-14 | Audit finding | Fixed in |
 |---|---|---|---|---|
-| Cost to get past one ice | `icePrice` (src/ai/runs.ts, ai-runner-fixes): `{ credits, value }`, credits paid apart from the … [at `breakWays` (`src/ai/iceCosts.ts:321`), `breakClicksLeft` (`src/ai/iceCosts.ts:339`), `payOrTank` (`src/ai/subroutineCosts.ts:867`); names `passOdds`] | Before ai-runner-fixes: 2 per-ice functions (`iceCost`) [names `icePrice`, `damageWorth`, `bouncedCardPrice`, `clickRate`] | RUNNER-BUDGET-UNITS, AI-RUNNER-NONCREDIT-BREAK-COST, RUNNER-UNREZZED-FLAT | ai-runner-fixes (credits apart from value; break plans) Also counted (2026-11-15 audit): `passOdds` … [names `outsidePrice`] |
+| Cost to get past one ice | `icePrice` (src/ai/runs.ts, ai-runner-fixes): `{ credits, value }`, credits paid apart from the … [at `breakWays` (`src/ai/iceCosts.ts:333`), `breakClicksLeft` (`src/ai/iceCosts.ts:351`), `payOrTank` (`src/ai/subroutineCosts.ts:867`); names `passOdds`] | Before ai-runner-fixes: 2 per-ice functions (`iceCost`) [names `icePrice`, `damageWorth`, `bouncedCardPrice`, `clickRate`] | RUNNER-BUDGET-UNITS, AI-RUNNER-NONCREDIT-BREAK-COST, RUNNER-UNREZZED-FLAT | ai-runner-fixes (credits apart from value; break plans) Also counted (2026-11-15 audit): `passOdds` … [names `outsidePrice`] |
 | What a run is worth to the Runner | The Runner's reading of the walk (`runLine`, src/ai/runner/runLine.ts, its end-board worth …) [at `serverStoppers` (`src/ai/walk/stoppers.ts:27`), `stops` (`src/ai/walk/traversal.ts:1209`), `choiceLoss` (`src/ai/runner/walkView.ts:298`), `loss` (`src/ai/runner/walkView.ts:303`), `archivesSubOf` (`src/ai/runner/walkView.ts:103`); names `runSpendSurcharge`, `outsidePrice`, `gatherRun`, `cardRate`] | 1 since untangle U1c | R-C1 W1 | R-C1 W2; U1c (fenced path deleted); R-D 2e |
 | Which Runner reads the walk (the caller kind) | DELETED. | none | (R-C1 W2 brief C1, Rev 1 S5) | ai-runner-w2; deleted ai-untangle-u1c |
 | Credits left at the access of a run | `accessCredits` (src/ai/runs.ts, B4d (d), the exploit hunt's finding 1: the trash lock): the purse … [names `icePrice`] | Known gap of this path: `icePrice` prices a tank at 0 credits while `encounterAction` (deleted by …) | (exploit hunt R-22 finding 1) | ai-runner-rb-fixes (B4d); replaced by R-14l (R-C1, the walk's end board) |
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30253 |
+| lines of src/ai | 30266 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
