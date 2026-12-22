@@ -276,3 +276,33 @@ describe('LEO Construction trashing a root bioroid the Runner knows but the Corp
     expect(a.end?.stop).toBeUndefined();
   }, 300_000);
 });
+
+describe('no rerun after a stopper\'s end where a subroutine may have installed a card at the server', () => {
+  const DRAFTER = '26101', CARMEN = '30015';
+  /** 125-T5 at 3 clicks with Drafter rezzed outside Bumi 1.0 instead of the unrezzed ice. */
+  const board = (): { s: GameState; memory?: RunnerMemory } => {
+    const b = fixture('leo-125-t5');
+    const s = structuredClone(withClicks(b, 3));
+    const c = createCardInstance(s, DRAFTER);
+    c.isRezzed = true;
+    c.runnerKnows = true;
+    s.corp.servers['remote-4'].ice[1] = c;
+    return { s, memory: memoryOf(b) };
+  };
+
+  it('Drafter\'s install resolved: LEO\'s end stands', () => {
+    const { s, memory } = board();
+    const a = asRunner(s, () => runLine(s, 'remote-4', { memory }));
+    expect(a.end?.stop).toEqual(['0.0']);
+    expect(a.end?.reran).toBeUndefined();
+    expect(a.reaches).toBe(false);
+  }, 300_000);
+
+  it('Carmen breaks that subroutine: the Runner runs again', () => {
+    const { s, memory } = board();
+    installProgramForTest(s, CARMEN);
+    const a = asRunner(s, () => runLine(s, 'remote-4', { memory }));
+    expect(a.end?.reran).toBe(true);
+    expect(a.reaches).toBe(true);
+  }, 300_000);
+});
