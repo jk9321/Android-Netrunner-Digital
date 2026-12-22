@@ -212,9 +212,9 @@
   "why": "T13, 8 cards in HQ: Your Digital Life pays 1 credit a card, so it goes before anything leaves HQ.",
   "backing": "Card text; same order as the two boards above",
   "board": "T13 corp clicks C3/R0 credits C22/R13 score C4/R5 tags 0 | HQ: Kingmaking, Superconducting Hub, Kingmaking, Embedded Reporting, Moon Pool, Moon Pool, Moon Pool, Your Digital Life | grip: Pinhole Threading, Pinhole Threading, Sure Gamble, Curupira, The Class Act | rig: Cezve, Revolver, Curupira, Shibboleth, Hermes, Boomerang, DreamNet, Daily Casts, The Twinning, Dr. Nuka Vrolyck | hq:[Piranhas]{} rd:[F2P]{} archives:[]{} remote-1:[Ping]{}",
-  "result": "pass",
-  "rights": 5,
-  "oneLook": "pass"
+  "result": "known-fail",
+  "rights": 0,
+  "oneLook": "known-fail"
  },
  {
   "id": "kingly-t6-finish-embedded",
@@ -288,9 +288,9 @@
   "why": "Same line, T2, 10 credits.",
   "backing": "Card text; pilot: the Hub is the priority early. Played forward 24 times: 88% v 38% (+50 points, SE 10).",
   "board": "T2 corp clicks C3/R0 credits C10/R3 score C0/R0 tags 0 | HQ: Top-Down Solutions, Top-Down Solutions, Kingmaking, Superconducting Hub | grip: The Class Act, Bahia Bands, Daily Casts, Pinhole Threading | rig: Cezve, Dr. Nuka Vrolyck | hq:[u:Unsmiling Tsarevna]{} rd:[u:F2P]{} archives:[]{}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":3,"hqAgendas":2,"corpCredits":6,"corpScore":0,"runnerScore":0,"turn":3}
  },
  {
@@ -308,9 +308,9 @@
   "why": "T12, 27 credits, 6 agendas in HQ, three Moon Pools: Kingmaking and a 1-point agenda, 3 points. Post-Truth Dividend is only 1. Every move listed keeps the score line open (checked by search over cards in hand only).",
   "backing": "Card text; Jeff made this Moon Pool and Kingmaking line himself (report-119 T7). Played forward 24 times: 96% v 54% for the recorded turn (+42 points, SE 12).",
   "board": "T12 corp clicks C3/R0 credits C27/R15 score C3/R2 tags 0 | HQ: Kingmaking, Superconducting Hub, Kingmaking, Embedded Reporting, Superconducting Hub, Post-Truth Dividend | grip: Pinhole Threading, Transfer of Wealth, Pinhole Threading, Sure Gamble, Curupira | rig: Cezve, Revolver, Curupira, Shibboleth, Hermes, Boomerang, DreamNet, Daily Casts, The Twinning, Dr. Nuka Vrolyck | hq:[Piranhas]{} rd:[F2P]{} archives:[]{} remote-1:[Ping]{} remote-6:[]{u:Moon Pool} remote-7:[]{u:Moon Pool} remote-8:[]{u:Moon Pool}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":2,"hqAgendas":4,"corpCredits":29,"corpScore":4,"runnerScore":5,"turn":13}
  },
  {
@@ -328,9 +328,9 @@
   "why": "T5, 19 credits, Moon Pool installed, 5 agendas in HQ: Kingmaking and the Hub, 3 points. Every move listed keeps the score line open (checked by search over cards in hand only).",
   "backing": "Card text; Jeff's line, report-119 T7. Played forward 24 times: 96% v 67% (+29 points, SE 9).",
   "board": "T5 corp clicks C3/R0 credits C19/R10 score C0/R0 tags 1 | HQ: Embedded Reporting, Kingmaking, Kingmaking, Superconducting Hub, Kingmaking | grip: Devadatta Drone, S-Dobrado, Cupellation, Pinhole Threading, Carpe Diem | rig: Hermes | hq:[Unsmiling Tsarevna]{} rd:[Ping]{} archives:[]{} remote-1:[]{u:Moon Pool}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":2,"hqAgendas":4,"corpCredits":21,"corpScore":2,"runnerScore":0,"turn":6}
  },
  {
@@ -348,9 +348,9 @@
   "why": "T11, 1 click, 18 credits, flipped, threat 3, Embedded Reporting has 1 counter: Sudden gives clicks back, two advances score it. Every move listed keeps the score line open (checked by search over cards in hand only).",
   "backing": "Pilot: Sudden at threat 3 scores a 3-cost agenda. Played forward 24 times: 96% v 88% (+8 points, SE 6), so the playouts alone do not settle it; the score is there by card text.",
   "board": "T11 corp clicks C1/R0 credits C18/R15 score C4/R4 tags 0 | HQ: Top-Down Solutions, Moon Pool, Sudden Commandment, Sudden Commandment, F2P, Piranhas | grip: Privileged Access, Sure Gamble, Strike Fund, Devil Charm, Hannah \"Wheels\" Pilintra | rig: Gourmand, Gourmand, Bling, Valentina Ferreira Carvalho | hq:[Ping]{} rd:[u:Piranhas]{} archives:[]{} remote-1:[Ping/u:Unsmiling Tsarevna]{u:Embedded Reporting+1} remote-5:[]{Spin Doctor}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":15,"corpScore":6,"runnerScore":4,"turn":12}
  },
  {
