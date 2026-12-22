@@ -357,6 +357,69 @@ describe('win-now installs into an empty iced remote while a card counts iced re
 });
 
 /**
+ * Synchrocyclotron (36027): "The first double operation you play each turn costs [click] less to play." Unrezzed, its rez
+ * (no click; rule 5.6.2a, a paid ability window) belongs to the line that then plays a double: Flood the Market on the last click.
+ */
+describe('win-now rezzes a card that takes a click off a double in HQ', () => {
+  const SYNCHRO = '36027';
+  const FLOOD = '36053';
+  const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/f331-butts-700140-t14.json', import.meta.url), 'utf8'));
+  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, true)).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
+
+  it('butts in seats, seed 700140, turn 14, 6-6 on the last click: the rez, Flood the Market, an advance and the score win', () => {
+    const s = board();
+    expect(s.corp.clicks).toBe(1);
+    expect(playedCode(s, winNow(s))).toBe(SYNCHRO);
+    const end = followWinNow(structuredClone(s));
+    expect(end.winner).toBe('corp');
+    expect(end.corp.score).toBe(9);
+  });
+
+  it("Jeff's game #121, turn 6 (move 144): Fully Operational for the money, the rez, Flood the Market, an advance and the score", () => {
+    let s = corpTurn(121, 6);
+    expect(s.corp.clicks).toBe(3);
+    const played: string[] = [];
+    for (let i = 0; i < 12 && s.corp.scoreArea.length === 0; i++) {
+      const at = s;
+      const pick = inDecision(at, 'corp', () => scoreNowPlan(at))?.first;
+      if (!pick) break;
+      if (pick.type !== 'RESOLVE_PROMPT') played.push(pick.type);
+      s = executeAction(s, pick);
+    }
+    expect(played).toContain('REZ_CARD');
+    expect(s.corp.scoreArea.length).toBe(1);
+  });
+
+  it('the wide search offers no rez with no double in HQ, or once a double was played this turn', () => {
+    expect(rezzes(board())).toEqual([SYNCHRO]);
+    const none = board();
+    none.corp.hq = none.corp.hq.filter(c => c.cardCode !== FLOOD && cardDef(c).title !== 'Top-Down Solutions');
+    expect(rezzes(none)).toEqual([]);
+    const played = board();
+    played.turnFlags = { ...played.turnFlags, [TurnFlag.doublesPlayed]: 1 };
+    expect(rezzes(played)).toEqual([]);
+  });
+
+  it('the bound counts the click: an agenda into the empty iced remote, then Flood the Market for one click', () => {
+    // n = 2 iced roots; the install makes 3, the one-click Flood places 3 on the 3-to-advance agenda: 2 clicks in all
+    const s = structuredClone(newGame(1));
+    s.corp.rd.push(...s.corp.hq.splice(0));
+    s.corp.clicks = 2;
+    s.corp.credits = 10;
+    s.corp.score = 5;
+    for (const id of ['remote-1', 'remote-2', 'remote-3']) installIceForTest(s, '30072', id);
+    installCorpForTest(s, '36055', 'remote-2');
+    installCorpForTest(s, '36055', 'remote-3');
+    installCorpForTest(s, SYNCHRO, 'remote-4');
+    giveCard(s, 'corp', '30052');
+    giveCard(s, 'corp', FLOOD);
+    expect(uncut(s)).not.toBeNull();
+    expect(winNow(s)).not.toBeNull();
+    expect(followWinNow(structuredClone(s)).winner).toBe('corp');
+  });
+});
+
+/**
  * The soundness of both bounds, the test that matters (brief: "wherever the uncut search finds a win or a score, the cut
  * search finds one too"): built boards varied by clicks, credits, grip, tags, hand and remotes, some with damage cards,
  * some with Flood the Market, most with no win. The bound only prunes, so a line it cuts that wins is a bound too low.
@@ -386,9 +449,11 @@ describe('soundness: the cut search finds every win and score the uncut search f
    * Regulatory Capture: rules 2.4) beside Salvo Testing and Orbital Superiority, with core damage and bad publicity.
    */
   const ISSUAQ_AGENDAS = ['30067', '30052', '30060', '30070', '34040']; // Offworld Office 4/2, + the base 3/2s, Hub 3/1, 5/3
+  // 'discount': Synchrocyclotron (36027), rezzed or not, beside Flood the Market and empty iced remotes
+  const DISCOUNT_OPERATIONS = ['36053', '36053', '36053', '30075'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : 2));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : 3));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -426,13 +491,14 @@ describe('soundness: the cut search finds every win and score the uncut search f
       else s.corp.servers[id] = { id, name: id, isRemote: true, ice: [], root: [] } as GameState['corp']['servers'][string];
       if (r() < 0.6) installIceForTest(s, ICE, id);
     }
-    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(OPERATIONS));
+    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(family === 'discount' ? DISCOUNT_OPERATIONS : OPERATIONS));
+    if (family === 'discount') installCorpForTest(s, '36027', 'remote-9', r() < 0.5);
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement'] as const) {
+  for (const family of ['issuaq', 'requirement', 'discount'] as const) {
     const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? 150);
-    it(`F201/F202 family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
+    it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
       let wins = 0;
       let scores = 0;
       const misses: string[] = [];
