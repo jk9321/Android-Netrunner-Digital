@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameAction, GameState, cardDef, createCardInstance, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { SIMPLE, SimpleCorpAI, creditFloor, deckCountsIcedRoots } from '../src/ai/simpleCorp';
@@ -77,6 +78,15 @@ describe('the wide bundle rows (SIMPLE.assetWide)', () => {
     expect(a).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'hq' });
   });
 
+  it("HQ's first ice stands where the look-ahead alone starts a remote instead (recorded High Speed Rail turn 1)", () => {
+    // Deal 701951 (High Speed Rail v Pop Sound), turn 1: two agendas and Tree Line in HQ, HQ bare. Without the rule the
+    // look-ahead installs Spin Doctor in a new remote (checked 12-22 on this tree); the game was lost through HQ.
+    const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/wide/hsr-701951-t1.json', import.meta.url), 'utf8'));
+    const a = new SimpleCorpAI().chooseAction(structuredClone(s));
+    expect(a).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'hq' });
+    expect(title(s, a)).toBe('Tree Line');
+  });
+
   it('Flood the Market waits while it cannot score, and is played the turn it does', () => {
     const s = wide([FLOOD, SEND], 10);
     fullRemote(s, 'remote-1');
@@ -125,6 +135,13 @@ describe('the wide bundle rows (SIMPLE.assetWide)', () => {
       expect(creditFloor(s)).toBe(4);
       // one full remote fewer: 2 short, Flood can't score next turn -> no bank
       delete s.corp.servers['remote-3'];
+      expect(creditFloor(s)).toBe(0);
+    });
+    it('with the agenda still in HQ, Flood banks only when nothing is short (its install takes the third click)', () => {
+      const s = wide([FLOOD, SEND], 10);
+      for (const id of ['remote-1', 'remote-2', 'remote-3', 'remote-4', 'remote-5']) fullRemote(s, id);
+      expect(creditFloor(s)).toBe(3);
+      delete s.corp.servers['remote-5'];
       expect(creditFloor(s)).toBe(0);
     });
   });
