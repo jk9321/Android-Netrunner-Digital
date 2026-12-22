@@ -340,3 +340,7 @@ Jeff 2026-12-19 14:41Z go, after the two-week process review (`/mnt/project-file
 ## RULE-OWNER-FILES (live in `docs/ai/core.md`)
 
 Jeff 2026-12-21 04:47Z ("Yes please do"), from Gemini's line-count review before the archetype pass: in one week `runs.ts` grew 2,939 to 3,289 lines and `effectValues.ts` 689 to 1,351, the setting in which duplicate valuations come back and every session loads huge files. Gemini: archetype fixes are either a missing mechanic (card facts plus a small single-owner file) or gameplan priority (plan layer), never archetype weights in the generic evaluator; soft freeze on both files, peel sections out as they are touched, damage clock first. The coordinator agreed and timed the damage clock peel after the main push. Same commit: `RULE-TUNING-LADDER` levers 2 and 5 repointed from the deleted old-Corp files (`corp/candidates.ts`, `corp/placement.ts`, `corp/cardRules.ts`) to `simpleCorp.ts` SIMPLE.steps and the card entries.
+
+## RULE-FIND-USES (live in `CLAUDE.md`)
+
+Jeff 2026-12-22 00:38Z ("Yes please do"), on the coordinator's proposal borrowed from a code-graph tool: a compiler-generated AI code map (`docs/ai-code-map.md`, `scripts/ai-code-map.mjs`, checked by `tests/aiCodeMap.test.ts`) and a find-references helper (`scripts/uses.mjs`) for peels and duplicate hunts, in place of grep and the hand-kept map.
