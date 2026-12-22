@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance, executeAction } from '../src/core';
 import { knownToCorpInRd } from '../src/core/engine/rdKnowledge';
-import { answer, giveCard, installCorpForTest, keepGoing, newGame, passTurn, play, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility } from './helpers';
+import { answer, giveCard, keepGoing, newGame, passTurn, play, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility } from './helpers';
 
 const C = { auCo: '35046', nuvem: '34121', basalt: '34123', cultivate: '36043', melies: '36036', hedgeFund: '30075' };
 const R = { esa: '33001', runningHot: '33003', nihilist: '26008', leech: '30008' };
