@@ -6,15 +6,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { CardInstance, GameState, findCardAnywhere } from '../src/core';
+import { CardInstance, GameState, createCardInstance, findCardAnywhere } from '../src/core';
 import { accessTrash, type BreachPurse } from '../src/ai/accessPrices';
 import { bestBreakPlan, planCost } from '../src/ai/breakPlans';
 import { counterSteps, countersWorth } from '../src/ai/counterValues';
 import { evaluate } from '../src/ai/evaluate';
-import { iceStop, iceWorth } from '../src/ai/iceValues';
+import { runSuccess, stealOdds } from '../src/ai/effectValues';
+import { iceStop, iceWorth, placedIceWorth } from '../src/ai/iceValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome, runRow } from '../src/ai/runner/read';
-import { breachMemoKey, steppedCards } from '../src/ai/runner/walkWorth';
+import { breachMemoKey, endParts, outsidePrice, steppedCards, type BreachMemo } from '../src/ai/runner/walkWorth';
+import { gatherRun } from '../src/ai/runner/walkView';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -111,7 +113,7 @@ describe('spent', () => {
         installIceForTest(b, PALISADE, 'remote-1');
         installCorpForTest(b, FRONT_COMPANY, 'remote-1', true);
       });
-      return asRunner(s, () => ({ line: runLine(s, 'remote-1', {}), after: runOutcome(s, 'remote-1', {})!.after }));
+      return asRunner(s, () => ({ line: runLine(s, 'remote-1', {}), out: runOutcome(s, 'remote-1', {})! }));
     };
     const [one, two] = [at(1), at(2)];
     expect(one.line.end!.virus).toEqual([0]);
@@ -119,7 +121,9 @@ describe('spent', () => {
     expect(one.line.parts!.breach - two.line.parts!.breach).toBeCloseTo(FIRST, 0);
     expect(one.line.parts!.counters).toBeCloseTo(FIRST, 9);
     expect(one.line.worth).toBeCloseTo(two.line.worth, 0);
-    expect(audrey(one.after).tokens.virus).toBe(1);
+    expect(audrey(one.out.after).tokens.virus).toBe(1);
+    // The after board holds the counter earned, so the worth beside it gives that step back, from the count the line left
+    expect(one.out.worth).toBeCloseTo(two.out.worth, 0);
   });
   it('the breach memo keeps two ends apart that differ in her counters only', () => {
     const s = board(2, b => void installIceForTest(b, PALISADE, 'rd'));
@@ -129,6 +133,21 @@ describe('spent', () => {
     expect(breachMemoKey(end, at)).not.toBe(breachMemoKey({ ...end, virus: [0] }, at));
     expect(breachMemoKey(end)).toBe(breachMemoKey({ ...end, virus: [0] }));
   });
+  it('two ends of one question that leave different counts get their own breach price', () => {
+    const s = board(2, b => {
+      installIceForTest(b, PALISADE, 'remote-1');
+      installCorpForTest(b, FRONT_COMPANY, 'remote-1', true);
+    });
+    asRunner(s, () => {
+      const q = gatherRun(s, 'remote-1', {});
+      if (typeof q === 'string') throw new Error(q);
+      const end = runLine(s, 'remote-1', {}).end!;
+      const memo: BreachMemo = new Map();
+      const breach = (virus: number) => endParts(s, q, {}, outsidePrice(s, q, {}), s.runner.credits, { ...end, virus: [virus] }, 0, memo).breach;
+      const left = breach(1);
+      expect(breach(0) - left).toBeCloseTo(FIRST, 0);
+    });
+  });
 });
 
 describe('held: no standing price of ice moves with the count', () => {
@@ -136,15 +155,48 @@ describe('held: no standing price of ice moves with the count', () => {
     const s = board(n, b => void installIceForTest(b, code, 'rd'));
     return inDecision(s, viewer, () => ({ ice: iceWorth(s, s.corp.servers.rd.ice[0], viewer), stop: iceStop(s) }));
   };
-  it.each([['1 subroutine', PALISADE], ['3 subroutines, two counters', BRAN]])('%s: the Runner reads one price at 0 to 3 counters', (_n, code) => {
-    const prices = [0, 1, 2, 3].map(n => worth(code, n, 'runner').ice);
-    expect(new Set(prices.map(p => p.toFixed(9))).size).toBe(1);
-    expect(prices[0]).toBeLessThan(worth(code, 0, 'runner').stop);
+  const COUNTS = [0, 1, 2, 3];
+  const one = (prices: number[]) => expect(new Set(prices.map(p => p.toFixed(9))).size).toBe(1);
+  it.each([['1 subroutine', PALISADE], ['3 subroutines, two counters', BRAN]])('%s: each side reads one price at 0 to 3 counters', (_n, code) => {
+    for (const viewer of ['runner', 'corp'] as const) {
+      const prices = COUNTS.map(n => worth(code, n, viewer).ice);
+      one(prices);
+      expect(prices[0]).toBeLessThan(worth(code, 0, viewer).stop);
+    }
   });
-  it.each([['1 subroutine', PALISADE], ['3 subroutines, two counters', BRAN]])('%s: the Corp reads a stop on an empty Audrey and one price from 1 on', (_n, code) => {
-    const [none, ...some] = [0, 1, 2, 3].map(n => worth(code, n, 'corp').ice);
-    expect(new Set(some.map(p => p.toFixed(9))).size).toBe(1);
-    expect(none).toBeGreaterThan(some[0]);
+  it('an ice the Corp could place reads one price at 0 to 3 counters', () => {
+    one(COUNTS.map(n => {
+      const s = board(n, b => void installCorpForTest(b, FRONT_COMPANY, 'remote-1', true));
+      const ice = createCardInstance(s, PALISADE);
+      s.corp.hq.push(ice);
+      s.corp.credits = 10;
+      return inDecision(s, 'corp', () => placedIceWorth(s, ice, s.corp.servers['remote-1'], 0));
+    }));
+  });
+  it('the odds of getting in: none behind ice only she breaks while she is empty, the same from 1 counter on', () => {
+    const odds = COUNTS.map(n => {
+      const s = board(n, b => {
+        for (let i = 0; i < 3; i++) installIceForTest(b, PALISADE, 'remote-1');
+        installCorpForTest(b, FRONT_COMPANY, 'remote-1', true);
+      });
+      return inDecision(s, 'corp', () => ({ run: runSuccess(s, 'remote-1'), steal: stealOdds(s, 'remote-1') }));
+    });
+    one(odds.slice(1).map(o => o.run));
+    one(odds.slice(1).map(o => o.steal));
+    expect(odds[0].run).toBeLessThan(odds[1].run);
+  });
+  it('the Corp\'s board loses the first counter\'s price, and beside it only what the odds of a steal carry', () => {
+    const step = (server: string) => {
+      const [none, one, two] = [0, 1, 2].map(n => {
+        const s = board(n, b => void installIceForTest(b, PALISADE, server));
+        return inDecision(s, 'corp', () => evaluate(s, 'corp'));
+      });
+      expect(two).toBeCloseTo(one, 9);
+      return none - one;
+    };
+    // Ice on Archives guards nothing here; on HQ it guards the agendas in hand, which a refilled Audrey can reach (odds 0.05 to 0.42)
+    expect(step('archives')).toBeCloseTo(FIRST, 9);
+    expect(step('hq') - FIRST).toBeCloseTo(1.01, 1);
   });
   it('the Runner\'s board gains 10 with the first counter and nothing with the second', () => {
     const value = (n: number) => {

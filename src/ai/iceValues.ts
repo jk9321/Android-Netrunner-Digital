@@ -78,12 +78,12 @@ function recounted(state: GameState, to: number, key: string, when: (held: numbe
 }
 
 /**
- * The board a standing price of ice reads: such a breaker holds enough counters. They are priced on the card, so an ice's
- * standing price must not move with the count as well. An empty one is stocked in the Runner's view of its own rig
- * (`emptyToo`); in the Corp's view its ice stands until the Runner refills.
+ * The board a standing price of ice reads: such a breaker holds enough counters. They are priced on the card, on both
+ * sides' boards, so an ice's standing price must not move with the count as well: an empty one is stocked too (`emptyToo`).
+ * The odds that a run gets in (laterTurns' readers) keep an empty one empty: its ice stops the Runner until a refill.
  */
 function stocked(state: GameState, emptyToo: boolean): GameState {
-  // The ones that hold some first, so with none empty both views share one board and its caches
+  // The ones that hold some first, so with none empty the prices and the odds share one board and its caches
   const held = recounted(state, STOCKED, 'held', n => n > 0 && n < STOCKED);
   return emptyToo ? recounted(held, STOCKED, 'empty', n => n === 0) : held;
 }
@@ -121,7 +121,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
   const limit = state.runner.handSizeLimit;
-  state = stocked(state, viewer === 'runner');
+  state = stocked(state, true);
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
   // The ice protects on later turns, so its break price reads the board as they see it
@@ -211,7 +211,7 @@ export function iceCounterStep(state: GameState, ice: CardInstance, count = 1): 
 export function placedIceWorth(state: GameState, ice: CardInstance, server: ServerState | null, install: number): number {
   const at = { ...ice, isRezzed: false };
   return logValue('ice', 'placedIceWorth', state, guardLoop(state, `placed ice ${cardDef(ice).title} ${server?.id ?? 'new'}`, () => flatIceWorth(at), () => {
-    state = stocked(state, false);
+    state = stocked(state, true);
     const original = state;
     const limit = state.runner.handSizeLimit;
     state = laterTurns(state);
