@@ -202,16 +202,17 @@ export interface HoldFacts {
   hostRezPays?: number;
 }
 
-/**
- * A toll a card charges as the Runner meets it (HoldFacts.encounter, HoldFacts.approach). `unless`'s keys are
- * ALTERNATIVES: the Runner pays any ONE of them, its choice, to avoid the toll (1.16.11b, a nested cost; "unless they
- * either spend [click][click] or pay 5[credit]"), never all of them (tests/approachFacts.test.ts pins it).
- */
 /** HoldFacts.pass: what passing an ice does, while the condition holds (each field one condition, all of them). */
 export interface PassFacts {
   if?: { clicksAtMost?: number };
   does: SubEffect[];
 }
+
+/**
+ * A toll a card charges as the Runner meets it (HoldFacts.encounter, HoldFacts.approach). `unless`'s keys are
+ * ALTERNATIVES: the Runner pays any ONE of them, its choice, to avoid the toll (1.16.11b, a nested cost; "unless they
+ * either spend [click][click] or pay 5[credit]"), never all of them (tests/approachFacts.test.ts pins it).
+ */
 export interface TollFacts {
   loses?: number;
   toll?: { endRun?: true; loses?: number; tags?: number };

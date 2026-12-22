@@ -8,10 +8,14 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { createAgent } from '../src/ai';
+import { inDecision } from '../src/ai/handValues';
+import { asSide } from '../src/ai/pricing';
+import { runLine } from '../src/ai/runner/runLine';
 import { GameState, executeAction, getLegalActions } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { installCorpForTest, installIceForTest, newGame, run, startRunnerTurn } from './helpers';
 
+const ZATO = '33127';
 const VERTIGO = '36031', AGENDA = '30067', CAPACITOR = '34116', BUZZSAW = '30005', HQ_AGENDA = '30067', SURE_GAMBLE = '30030';
 
 /**
@@ -98,5 +102,14 @@ describe('R-443: Vertigo on pass, with no click left, means no steal', () => {
       const p = play(s);
       expect(p.runs.filter(r => r.server === 'hq'), `${clicks} clicks\n${p.log}`).toEqual([]);
     }
+  });
+
+  it('an ice trashed in its own encounter is not passed: ZATO City Grid trashing Vertigo leaves the steal', () => {
+    // 2 clicks, 1 left in the run: the Runner breaks Vertigo and passes it with a click; ZATO's trash resolves the click
+    // loss, but Vertigo is gone, so nothing is passed (the engine's onPass never fires) and the steal stands
+    const s = board(2, { decoder: true, credits: 3 });
+    installCorpForTest(s, ZATO, 'remote-1', true);
+    const line = asSide('runner', () => inDecision(s, 'runner', () => runLine(s, 'remote-1', {})));
+    expect(line.end?.kind).toBe('breach');
   });
 });

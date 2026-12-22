@@ -1386,6 +1386,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
    */
   private passed(ws: S, ice: SearchIce, then: (w: S) => V, at: Step): V {
     const f = ice.passFacts!;
+    // An ice trashed in its own encounter (ZATO City Grid, its own trashThisIce) is not passed: no pass abilities
+    if (ws.trashed.includes(ice.id)) return then(ws);
     const holds = f.if?.clicksAtMost === undefined || ws.clicks <= f.if.clicksAtMost;
     return holds ? this.effects(ws, ice.id, f.does, -1, 0, then, at) : then(ws);
   }
