@@ -29,7 +29,7 @@
   },
   "fixed": [
     "defaultKeep", "promptDrawnKeep",
-    "anyBreaker", "anyBreakerExtra", "aiBreakerShare", "mu", "virusCounter", "virusWait", "trojanHostFloor", "clickWorthCap", "oneUseDivisor"
+    "aiBreakerShare", "mu", "virusCounter", "virusWait", "trojanHostFloor", "clickWorthCap", "oneUseDivisor"
   ],
   "pool": { "nrdb": true, "parhelion": true },
   "heldOut": { "corp": ["nrdb-glacier-y-au-co", "nrdb-big-brain-thinking"], "runner": ["nrdb-baz-tax-evasion", "nrdb-read-write-dewi"] },
