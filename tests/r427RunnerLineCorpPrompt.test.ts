@@ -16,12 +16,14 @@ import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, e
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 
-const game = JSON.parse(readFileSync(new URL('./fixtures/r427/esa-700017.json', import.meta.url), 'utf8')) as { seed: number; corp: string; runner: string; moves: GameAction[] };
-/** The board before move `at` of the recorded game. */
-function boardAt(at: number): GameState {
+type Recorded = { seed: number; corp: string; runner: string; moves: GameAction[] };
+const recorded = (file: string) => JSON.parse(readFileSync(new URL(`./fixtures/r427/${file}`, import.meta.url), 'utf8')) as Recorded;
+const game = recorded('esa-700017.json');
+/** The board before move `at` of a recorded game. */
+function boardAt(at: number, g: Recorded = game): GameState {
   const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
-  let s: GameState = { ...createInitialGameState(deckGameSetup(game.seed, deck(game.corp), deck(game.runner))), stops: { corp: 'ai', runner: 'ai' } };
-  for (const m of game.moves.slice(0, at)) s = executeAction(s, m);
+  let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+  for (const m of g.moves.slice(0, at)) s = executeAction(s, m);
   return s;
 }
 const titled = (s: GameState, a: GameAction, title: string) => 'cardInstanceId' in a && [...s.runner.grip].some(c => c.instanceId === a.cardInstanceId && cardDef(c).title === title);
@@ -86,5 +88,18 @@ describe("R-427: the Runner's line answers the Corp's question its own play asks
     moved.corp.archives.faceDown.push(moved.corp.rd.shift()!);
     expect(positionKey(moved, 'runner')).not.toBe(positionKey(s, 'runner'));
     expect(positionKey(moved, 'corp')).toBe(positionKey(s, 'corp'));
+  });
+
+  it("Esâ's question is judged after the Corp's sabotage pick (the chain follows the other side's prompt of the same card)", () => {
+    // Seed 700152, T2: Finality's run has begun and its core damage asks Esâ's question; the chain priced "yes" with the
+    // Corp's sabotage pick still open and the Runner said no (yes 0.37 v no 12.75)
+    const s = boardAt(21, recorded('esa-700152.json'));
+    expect(activePrompt(s)?.side).toBe('runner');
+    expect(s.activeRun).toBeTruthy();
+    const answer = new HeuristicRunnerAI().chooseAction(s) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
+    expect(answer.choice).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+    // Outside a run (seed 700017, T1, Marrow's install) it says yes, as today
+    const t = boardAt(13);
+    expect((new HeuristicRunnerAI().chooseAction(t) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>).choice).toEqual({ kind: 'effect_choice', optionId: 'yes' });
   });
 });

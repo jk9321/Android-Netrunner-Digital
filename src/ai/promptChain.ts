@@ -117,13 +117,15 @@ const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[c
  * An answer that opens the same card's next choice (AU Co.: which card to trash; Poétrï and
  * Synapse Global: which server) is judged after the AI answers that too, so the first step of a
  * good ability doesn't look like a loss on its own.
+ * The other side's next prompt of the same source instance, any card's (Esâ's or Cacophony's sabotage pick, the Corp's
+ * choice on Wildcat Strike or Umbrella), is answered as that side would, so an answer is judged on what the card does.
  * An identity's prompts follow any next prompt of the same instance (following every card's chain would make AI games
  * about 4x slower). The narrow test: any other card's prompt is followed when the next prompt is for the
  * same side, of the same source instance, and its source data names a card the answer named (`data.cardId`: Eminent
  * Domain's and Mutual Favor's install of the card they found, Muse's host step). Up to 3 follow-ups, each answered
  * inside the chain's work (ChainAt) and in a frame with the seen arrivals so far (`how`; null: the null slot, none
  * kept). The seen set is cut to the cards still in the hand at each step (the stale rule for the chain's own marks).
- * `stop`: why the chain ended (for the set-aside count): 'other' a prompt of another source or side waits (a cut),
+ * `stop`: why the chain ended (for the set-aside count): 'other' a prompt of another source waits (a cut),
  * 'none' no prompt, 'depth' the limit, 'one' one step (past the budget), 'end' the next prompt names no answered card.
  */
 function followChain(
@@ -151,7 +153,22 @@ function followChain(
   for (let depth = 0; depth < 3; depth++) {
     const next = activePrompt(state);
     if (!next) return out(state, 'none');
-    if (next.side !== side || !('source' in next) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
+    if (!('source' in next) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
+    const inner: ChainAt = { work: at.work, depth: at.depth + depth + 1 };
+    if (next.side !== side) {
+      // The other side's question from the same card (Esâ's sabotage pick after its yes, the Corp's choice on Umbrella's
+      // draw): answered as that side would, on the same work and depth, outside this side's frame of seen cards; what it
+      // picks is not this side's choice (never in `named`), and the seen set is cut to the cards still in the hand. The
+      // Runner's memory goes to a Runner answer only (the Corp's answer, as runnerAI.ts promptAnswer's, takes none)
+      const resolved = simulate(state, answerPrompt(state, next.side, next.side === 'runner' ? memory : undefined, inner));
+      if (!resolved) return out(state, 'end');
+      if (how) {
+        const inHand = new Set(hand(resolved, side).map(c => c.instanceId));
+        seen = seen.filter(id => inHand.has(id));
+      }
+      state = resolved;
+      continue;
+    }
     if (!identity) {
       const id = next.source.data?.cardId;
       // A Dividends agenda's "use" (or a chainUse card's, Gaslight's) names no card but opens its own next question:
@@ -161,7 +178,6 @@ function followChain(
       if (chainStats.on) bump(chainStats.widened, `${prompt.source.cardCode}:${next.source.step ?? ''}:${at.depth + depth + 1}`);
       if (chainStats.on && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }
-    const inner: ChainAt = { work: at.work, depth: at.depth + depth + 1 };
     const answer = withKnownCards(side, seen, () => answerPrompt(state, side, memory, inner));
     const resolved = simulate(state, answer);
     if (!resolved) return out(state, 'end');
