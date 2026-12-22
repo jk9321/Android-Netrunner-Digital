@@ -78,5 +78,7 @@ goes in the shared files.
 | The Runner's damage clock: the Corp's damage threats (installed, in hand, opened by tags), its certain hits next turn, the chance they flatline the grip that stands (with `flatlineWorth`), a card's damage each turn or once, core damage's price; whether an agenda can be scored (all or one server) | `damageClock.ts` (`flatlineOdds`, `damageThreat`, `certainHit`, `damageWorth`, `damageEachTurn`, `coreStep`, `anyAgendaScorable`) |
 | What tags past the first cost the Runner: a punisher whose use grows with the tags or needs more (each effect by its owner), held tags on later runs into tag-scaling ice, a resolved subroutine's damage at a tag count | `tagUse.ts` (`tagScaleWorth`, `tagUseWorth`, `tagRunWorth`, `resolvedSubDamage`) |
 
+Every `src/ai` file's exports, who imports each and which registry quantity it owns: `node scripts/ai-code-map.mjs [<file or name>]` (printed fresh). One symbol's every use: `node scripts/uses.mjs <name>` (`RULE-CHECKS-BEFORE-PUSH`).
+
 Any other "how much is X worth" or "does this server hold": `docs/ai-priced-quantities.md` names its one owner.
 Odds, run chance, a steal's price, turns until, next turn's money: the registry's concept rows (C1-C7). A new function that reads a learned (`K.*`) or measured number must be named in the registry (`tests/pricerRegistry.test.ts` fails otherwise and lists the existing readers to check).
