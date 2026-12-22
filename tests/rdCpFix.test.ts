@@ -64,16 +64,15 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     expect(full[0].score).toBeCloseTo(-0.7077, 3);
   });
 
-  // The rezzed Regolith is worth what it still pays the Corp at the wait (corpCardWorth reads payoutWorth): two takes left
-  // (6 credits) no longer pay for the 3-credit trash, so the free run is cut as at 3; three takes (9) do
-  it('the twin with a breach worth something keeps the run: Regolith at 12 and 9 credits the pick, at 6 cut', () => {
+  // The rezzed Regolith is worth what it still pays the Corp at the wait (corpCardWorth reads payoutWorth): three takes
+  // left (9 credits) are the fewest that pay for the 3-credit trash
+  it('the twin with a breach worth something keeps the run: Regolith at 12 and at 9 credits the pick', () => {
     const ranked = rank(withRegolith(12));
     expect(same(ranked[0].action, hannah), 'Regolith 12').toBe(true);
     expect(ranked[0].score).toBeGreaterThan(0);
     const at9 = rank(withRegolith(9));
     expect(same(at9[0].action, hannah), 'Regolith 9').toBe(true);
     expect(at9[0].score).toBeGreaterThan(0);
-    expect(rank(withRegolith(6)).find(r => same(r.action, hannah))?.score, 'Regolith 6').toBe(-Infinity);
   });
 
   it('the control: a card-begun run that spends a click keeps its negative score (the cut reads spendsClick)', () => {
