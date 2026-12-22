@@ -888,7 +888,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // Bring Them Home
   '34112': { synergy: { gives: { denial: 1 }, when: ['threat'] } },
   // Kingmaking
-  '34113': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] } },
+  '34113': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1 }, when: ['onScore'] }, scoresHqAgenda: 1 },
   // Stoke the Embers
   '34114': { placesOn: 'any', synergy: { gives: { econ: 1, advance: 1 }, when: ['onScore'] }, scoreCredits: 3 },
   // Janaína "JK" Dumont Kindelán
