@@ -443,6 +443,9 @@ export class SimpleCorpAI implements Agent {
     if (prompt && prompt.side === 'runner') return answerPrompt(view, 'runner');
     if (prompt) {
       const v = promptCardsInPlace(state, view) ? view : state;
+      // A line that wins this turn first, as at the main step: a card's own question can stand in the middle of one
+      const win = winNowAction(v);
+      if (win && isLegalAction(state, win)) return win;
       const score = scoreNowPlan(v);
       if (score) return score.first;
       // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
