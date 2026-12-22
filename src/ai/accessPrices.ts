@@ -11,7 +11,7 @@ import { AccessZone, accessDamage, accessHit, agendaOdds, stealDamage } from './
 import { coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
 import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
-import { P, plan } from './pricing';
+import { P } from './pricing';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, stolenPointsOf } from './cards';
 import { counterWorth } from './counterValues';
 import type { AccessToll } from './cards/types';
@@ -597,7 +597,6 @@ export interface TrashGain { worth: number; credits: number; used: string[] }
  * the draw (errs safe).
  */
 function trashGain(state: GameState, creditsAfter: number, grip: number, clicks: number, tolled?: ReadonlySet<string>): TrashGain {
-  if (!plan().trashReward) return { worth: 0, credits: 0, used: [] };
   const r = state.runner;
   let worth = 0;
   let credits = 0;
@@ -648,7 +647,7 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
   const left = pool - Math.max(0, cost - Math.max(0, purse - pool)) + gain.credits;
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
   const hit = trashHit(state, card, grip, tag, tolled);
-  return { net: Math.max(0, net - hit.price), used: plan().trashReward ? [...hit.used, ...gain.used] : [] };
+  return { net: Math.max(0, net - hit.price), used: [...hit.used, ...gain.used] };
 }
 /**
  * The Corp's loss when the Runner trashes this accessed card, read

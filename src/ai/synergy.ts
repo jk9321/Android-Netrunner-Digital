@@ -29,8 +29,6 @@ export const tuning = {
      * +0.4 +- 0.5 for the Corp.
      */
     tagUseWorth: true,
-    /** The access trash price reads the Runner's trash rewards (accessPrices.ts trashGain) and threads the first-each-turn rewards and tolls a trash uses across a breach's root without a purse. A pair switch (one side off for the arms); it comes out before the merge. */
-    trashReward: true,
     /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
     runnerReply: true,
     /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). Remove after learned round 1's ablations. */
