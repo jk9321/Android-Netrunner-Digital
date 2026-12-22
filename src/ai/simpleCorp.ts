@@ -903,7 +903,7 @@ const STEPS: Record<string, Step> = {
     }
     return undefined;
   },
-  // Wide bundle: Fully Operational once 2 or more remotes are full
+  // Wide bundle: Fully Operational once a remote is full, for the look-ahead to judge (held at none: wideHold)
   flop: m => (fullRemotes(m.s) >= 1 ? playFromHq(m, icedRootsPayoff) : undefined),
   // Wide bundle: a draw-and-install operation (Top-Down Solutions) once HQ has ice
   drawInstall: m => (m.hqServer.ice.length ? playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install) : undefined),
