@@ -259,9 +259,9 @@ export function iceTrashOn(state: GameState, ices: CardInstance[], saving: (ice:
   const { credits, atStrength } = runFactsOf(crews[0].cardCode)!.trashIce!;
   const own = runFactsOf(crews[0].cardCode)?.lowerForTrash?.strength ?? 0;
   const charms = rig.filter(c => runFactsOf(c.cardCode)?.lowerForTrash?.pay === 'removed');
-  const lowering = rig.find(c => runFactsOf(c.cardCode)?.lowerPerCounter);
+  const lowering = rig.filter(c => runFactsOf(c.cardCode)?.lowerPerCounter);
   let fresh = crews.filter(c => !loweringSpent(state, c)).length;
-  let left = lowering ? counters(lowering, 'virus') : 0;
+  let left = lowering.reduce((n, c) => n + counters(c, 'virus'), 0);
   type Way = IcePrice & { lowers: number; counters: number; charm: boolean };
   // An ice is met with the ice trashed outward of it gone (Scatter Field left alone gets its +4)
   const strengthMet = (ice: CardInstance, trashed: (id: string) => boolean): number => {
@@ -271,7 +271,7 @@ export function iceTrashOn(state: GameState, ices: CardInstance[], saving: (ice:
     return iceStrength({ ...state, corp: { ...state.corp, servers } }, ice);
   };
   const value = (lowers: number, spent: number, charm?: CardInstance): number =>
-    spendCost(state, credits) - credits + usedUpPrice(state, crews[0]) + (lowers ? tagCost(state, lowers) : 0) + (spent ? spent * counterWorthOf(state, lowering!.cardCode, 'virus') : 0) + (charm ? usedUpPrice(state, charm) : 0);
+    spendCost(state, credits) - credits + usedUpPrice(state, crews[0]) + (lowers ? tagCost(state, lowers) : 0) + (spent ? spent * counterWorthOf(state, lowering[0].cardCode, 'virus') : 0) + (charm ? usedUpPrice(state, charm) : 0);
   const cheapest = (ice: CardInstance): Way | undefined => {
     if (out.size && ices.some(i => out.has(i.instanceId) && strengthMet(i, id => out.has(id) || id === ice.instanceId) > strengthMet(i, id => out.has(id)))) return undefined;
     const over = strengthMet(ice, id => out.has(id)) - atStrength;
