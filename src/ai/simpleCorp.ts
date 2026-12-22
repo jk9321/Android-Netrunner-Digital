@@ -22,14 +22,14 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt } from './prompts';
+import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
 import { scoreNowPlan, winNowAction } from './winNow';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
-import { type ReplyCall, replySampled } from './runnerReply';
+import { type ReplyCall, corpKnownRdSlots, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
@@ -319,7 +319,8 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
 /**
  * The board after `a` with its prompts answered (promptOutcome.ts settled), once per board, action and pricing frame: one
  * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
- * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
+ * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it). The play uses only
+ * cards the Corp holds or knows (sureAnswer).
  */
 const settledPlays = new WeakMap<GameState, Map<string, { after: GameState | null; work: MeterWork }>>();
 function settledOnce(state: GameState, a: GameAction): GameState | null {
@@ -333,9 +334,24 @@ function settledOnce(state: GameState, a: GameAction): GameState | null {
     return had.after;
   }
   const from = meterMark();
-  const after = settled(state, a, 'simpleCorp');
+  const after = settled(state, a, 'simpleCorp', undefined, sureAnswer(state));
   plays.set(key, { after, work: meterSince(from) });
   return after;
+}
+
+/**
+ * Each side's own answer, but the Corp's never uses a card that came to HQ since `from` out of a place in R&D it did not know
+ * (corpKnownRdSlots): on its view that card is one guess of many, so a play it would pay for is not there to count on
+ * (Sudden Commandment playing an operation it just drew). A card a prompt shows it in R&D is not in HQ, and stays its to pick.
+ */
+function sureAnswer(from: GameState): (board: GameState) => GameAction {
+  const known = corpKnownRdSlots(from);
+  const unseen = new Set(from.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+  return board => {
+    const { side } = activePrompt(board)!;
+    const drawn = side === 'corp' ? board.corp.hq.map(c => c.instanceId).filter(id => unseen.has(id)) : [];
+    return drawn.length ? answerWithout(board, side, new Set(drawn)) : answerPrompt(board, side);
+  };
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
