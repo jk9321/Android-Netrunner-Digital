@@ -24,7 +24,7 @@ import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
 import { runFire } from '../accessPrices';
 import { frameChecks } from '../pricing';
-import { Traversal, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
+import { Traversal, WALK_BUDGET, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
@@ -127,17 +127,6 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 /** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
-
-/**
- * The most memo entries one Runner walk question makes before it is
- * answered at a coarser grain (Reading.budget, WalkGrain). A crash guard, not a learned number and not a share of the
- * Corp's work cap (R-D ruling, brief rev 1 end). Source: the lockstep pool (369 batch, nrdb and human deals, 23.5M walk
- * questions, both sides' searches, at 10,000) has 2 questions over 10,000 entries, both 19,288 (one
- * Corp ask on LEO, nrdb 1111 step 504: 1 s exact, and 10,000 cut a winning rerun); the step-12 board's HQ question
- * (tests/fixtures/r264) makes 301k at 2 clicks (33 s, out of memory at 3-4 in training), and at 25,000 it fires and
- * every click count 0-4 answers in under 3.5 s, searched or lined, under 620 MB (bar 1: 5 s, 1 GB).
- */
-export const WALK_BUDGET = 25_000;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;

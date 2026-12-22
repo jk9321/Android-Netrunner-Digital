@@ -165,7 +165,7 @@ export const ENTRIES = [
     owner: "HAND_FLOOR",
     reason: "floor worth of any card in hand" },
   { id: "oneUseDivisor", rows: [123, 163], sides: ["corp", "runner"], bounds: [1.5, 6.0], scale: "linear", group: "oneUse",
-    owner: "playedWorth",
+    owner: "coverageWorth",
     reason: "one-use card's divisor (a Runner quantity: R-D's copy wins where we differ)" },
   { id: "clickWorthCap", rows: [126], sides: ["corp", "runner"], bounds: [1.0, 9.0], scale: "log", group: "click",
     owner: "clickWorth",

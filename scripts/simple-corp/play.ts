@@ -47,6 +47,7 @@ if (stepsArg) SIMPLE.steps = stepsArg.split(',');
 const optArg = process.env.OPT ?? ARGS.match(/opt=(\S+)/)?.[1];
 for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   const [k, v] = kv.split(':');
+  if (!(k in SIMPLE)) throw new Error(`no SIMPLE setting named ${k}`);
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';

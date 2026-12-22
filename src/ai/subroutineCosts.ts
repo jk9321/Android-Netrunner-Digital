@@ -58,12 +58,14 @@ function atCounters(state: GameState, ice: CardInstance, subs: Subroutine[]): Su
  * This ice as it will be once rezzed: the one place an unrezzed ice is read as rezzed (the Corp's rez and its ice worth,
  * the walk's rez sets, the Runner's known unrezzed ice). A rezzed ice is itself; `counters` reads it at that many hosted
  * advancement counters instead of its own (an advance asked about ahead). An unrezzed ice gains the counters it places on
- * itself as it is rezzed (IceScript.countersOnRez, by the state now: Logjam), none while it has lost its abilities (Hush).
+ * itself as it is rezzed (IceScript.countersOnRez, by the state now: Logjam's advancement counters, Envelopment's and Echo's
+ * power counters, each its "End the run."), none while it has lost its abilities (Hush).
  */
 export function asRezzed(state: GameState, ice: CardInstance, counters?: number): CardInstance {
   if (ice.isRezzed && counters === undefined) return ice;
-  const onRez = ice.isRezzed ? 0 : (activeIceScript(state, ice)?.countersOnRez?.(state, ice) ?? 0);
-  return { ...ice, isRezzed: true, advancementCounters: (counters ?? ice.advancementCounters) + onRez };
+  const onRez = ice.isRezzed ? undefined : activeIceScript(state, ice)?.countersOnRez?.(state, ice);
+  const up = { ...ice, isRezzed: true, advancementCounters: (counters ?? ice.advancementCounters) + (onRez?.kind === 'advancement' ? onRez.count : 0) };
+  return onRez?.kind === 'power' ? { ...up, tokens: { ...ice.tokens, power: (ice.tokens.power ?? 0) + onRez.count } } : up;
 }
 const NET_DAMAGE = /^Do (\d+) net damage\.$/;
 /**
@@ -677,7 +679,7 @@ function creditClock(state: GameState, from: number, to: number, grip: number): 
   return flatlineWorth(state) * (flatlineOdds(state, g, false, { credits: from + back }) - flatlineOdds(state, g, false, { credits: to + back }));
 }
 /** Worth to the Runner of gaining `credits`: creditCost on the board after the gain (the slide and the clock read upward). */
-const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
+export const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
 /**
  * Inside the Corp's hold count (its keep reads these rows through the walk's ice prices) and the tag clock, a subroutine's
  * Corp gain or draw is its flat entry: the credit owner's need is the Corp's keep there, which would ask the count again

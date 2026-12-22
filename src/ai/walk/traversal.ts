@@ -80,9 +80,21 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
 
 /**
  * A walk over its reading's budget (Reading.budget: memo entries of one
- * Traversal) stops with this, and the reader answers the question again at a coarser grain (Reading.grain).
+ * Traversal) stops with this, and the reader answers the question another way (WALK_BUDGET).
  */
 export class WalkBudget extends Error {}
+
+/**
+ * The most memo entries one walk (a Traversal) makes under a reading with a budget (Reading.budget), read by both sides:
+ * the Runner's question past it is answered at a coarser grain (WalkGrain), the Corp's count of its root defences without
+ * them (corp/hold.ts defendedTurn). A crash guard, not a learned number and not a share of the
+ * Corp's work cap (R-D ruling, brief rev 1 end). Source: the lockstep pool (369 batch, nrdb and human deals, 23.5M walk
+ * questions, both sides' searches, at 10,000) has 2 questions over 10,000 entries, both 19,288 (one
+ * Corp ask on LEO, nrdb 1111 step 504: 1 s exact, and 10,000 cut a winning rerun); the step-12 board's HQ question
+ * (tests/fixtures/r264) makes 301k at 2 clicks (33 s, out of memory at 3-4 in training), and at 25,000 it fires and
+ * every click count 0-4 answers in under 3.5 s, searched or lined, under 620 MB (bar 1: 5 s, 1 GB).
+ */
+export const WALK_BUDGET = 25_000;
 
 /**
  * A coarser walk, each a lower bound on the Runner's worth (only the Runner's options are cut; every Corp choice
@@ -226,7 +238,7 @@ export interface SearchTarget {
   redirect?: WalkRedirect;
   /**
    * The Corp's run stoppers that can end this run at the server
-   * (walk/stoppers.ts serverStoppers, the Runner's gathering only: the Corp's own reading has none). Absent: none.
+   * (walk/stoppers.ts serverStoppers: the Runner's gathering, and the Corp's count of its root defences, corp/hold.ts rootStopper). Absent: none.
    */
   stoppers?: WalkStopper[];
   /** The run's rez tax on a known ice (Tread Lightly; in SearchIce.rezCost), not paid on the rerun (a new run). */
@@ -307,6 +319,12 @@ export interface WalkBoard {
    * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
    */
   vials?: { idx: number; per: number }[];
+  /**
+   * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
+   * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
+   * that card's plan alone (the engine's brokeAllWith). Absent: none.
+   */
+  fullBreakGains?: { idx: number; subtype?: string }[];
   badPublicity: number;
   threat: number;
   hq: number;
@@ -751,19 +769,24 @@ export interface Reading<V, S extends WalkState = WalkState> {
   /**
    * The most memo entries one Traversal under this reading may make; past it the walk throws WalkBudget (a
    * question's own size, the same in every algebra, so the line pass, the search and a NotDyadic re-walk stop at the same
-   * node). Absent: no bound (the Corp's hold walk: no stoppers, so no rerun; its reply cap bounds it).
+   * node). Absent: no bound (the Corp's hold walk with no stopper has no rerun; its reply cap bounds it).
    */
   readonly budget?: number;
   /**
    * No way's value is below this (the Corp's reading: 0). A Runner's choice whose best is already at the floor
    * walks none of its other ways (none can be less), so the walk stays exact and its memo holds exact values. Refused with
-   * `step` (a line reader's kept way would hang on runner()'s tie rule) and with `budget` (R-264's budget counts the
-   * memo entries a walk makes, the same in every algebra; the cut changes that count). Absent: every way is walked.
+   * `step`: a line reader's kept way would hang on runner()'s tie rule, and the line, the search and a re-walk must stop at
+   * the same node of a budget, which the cut moves. With no `step` one way of folding asks, so a `budget` may stand beside
+   * it. Absent: every way is walked.
    */
   readonly floor?: V extends number ? number : never;
   /** The coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
   readonly grain?: WalkGrain;
-  /** A way's value as a number, the one the folds compare: a rerun that cannot matter is not walked (`ended`). Absent: every rerun is walked. */
+  /**
+   * A way's value as a number, the one the folds compare, higher better for the Runner: a rerun that cannot matter is not
+   * walked (`ended`). Absent: every rerun is walked. The Corp's reading leaves it out, stoppers or not: its value is the
+   * pool the Runner needs, lower better, so every rerun after a stop would be skipped and the server read as held.
+   */
   value?(v: V): number;
   /**
    * A new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
@@ -871,7 +894,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   ) {
     walkWork.q++;
     this.st = !!r.step;
-    if (r.floor !== undefined && (r.step || r.budget !== undefined)) throw new Error('walk: a reading with a floor keeps no line and no budget (Reading.floor)');
+    if (r.floor !== undefined && r.step) throw new Error('walk: a reading with a floor keeps no line (Reading.floor)');
     this.floor = r.floor;
     if ((!r.leavesOut && !r.trashable) || ((!r.leavesOut || !r.noStealEnds) && !r.mark)) throw new Error('walk: a reading that walks row 2 or 19 keeps an end board (trashable, mark)');
     // Keys name the server and the runs still to make, not the run's index: the last run of a sequence and a single run
@@ -1292,7 +1315,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * something a later run reads in the Runner's favour. Everything a failed run leaves for the Runner sets
    * it, and a fact added to "what stays" must be added here: a rez (with it the Corp's credits spent, a lasting
    * choice such as Lycian's, a rez-time fact used up such as Ping's tag; set at any rez, one the Corp pays 0 for too),
-   * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain. All else a run changes (a click, tags, damage, credits, counters
+   * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain, a counter a full break gains (Curupira). All else a run changes (a click, tags, damage, credits, counters
    * or cards spent) leaves the Runner no better off than at its start, where every way on was open already, so a retry
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
    *
@@ -1682,15 +1705,28 @@ export class Traversal<V, S extends WalkState = WalkState> {
               continue;
             }
             const list = this.planList(ice, z, w3);
+            // One plan breaks every subroutine of the encounter: its breaker's full-break gain (Curupira)
+            const whole = z === b && b === subs.length && !ice.broken?.some(Boolean);
             for (let i = 0; i < list.length; i++) {
               const p = list[i];
-              if (this.usable(w3, p)) best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
+              const then = whole ? (w: S) => resolve(this.fullBreak(w, p.breaker, types)) : resolve;
+              if (this.usable(w3, p)) best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, w => this.payPlan(w, p, then)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
             }
           }
         }
       }
     }
     return best;
+  }
+
+  /** A power counter on `breaker` where it gains one by fully breaking an ice of these subtypes (WalkBoard.fullBreakGains). */
+  private fullBreak(ws: S, breaker: number, types: string[]): S {
+    const g = this.board.fullBreakGains?.find(x => x.idx === breaker);
+    if (!g || ws.gone.includes(breaker) || (g.subtype && !types.includes(g.subtype))) return ws;
+    const power = [...ws.power];
+    power[breaker]++;
+    // A counter a later run may spend (its bypass): progress the run leaves the Runner (`moved`, ended's retry cut)
+    return { ...ws, power, moved: true };
   }
 
   /** The breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */

@@ -14,7 +14,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
-import { breachAccesses } from './accessPrices';
+import { breachAccessesTaken } from './accessPrices';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { trashedCardCost } from './subroutineCosts';
@@ -314,7 +314,9 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
   const power = state && card.isRezzed ? countersWorth(state, card, 'power', clockReads) : 0;
   const profile = state ? profileOf(card.cardCode) : undefined;
   const at = state ? rootPlace(state, card, viewer, left) : undefined;
-  if (state && profile && !(card.isRezzed && hosted > 0)) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at); // hosted credits: the owner's, below (V-B B6 item 33)
+  // A card that pays out over turns (a profile), rezzed: what the credits left on it will pay, at the risk where it sits
+  // (V10, the owner of an effect over turns); any other card's hosted credits are the counter owner's, below
+  if (state && profile) return card.isRezzed ? payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'corp', inIcedServer(state, card), left), cardRate(state, 'corp', 'later')) : corpKeepValue(card.cardCode, state, false, at);
   if (card.isRezzed && hosted > 0) {
     return 1 + (state ? countersWorth(state, card, 'credit') : hosted * P(K.hostedCreditCounter)) + power;
   }
@@ -477,7 +479,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * hqAgendasExposure.
  */
 export function hqRunBreach(state: GameState): { success: number; accesses: number } {
-  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
+  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccessesTaken(state, 'hq', { nextTurn: true }), state.corp.hq.length) };
 }
 
 /**

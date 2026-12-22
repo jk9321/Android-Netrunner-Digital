@@ -2,7 +2,7 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, PACE, perTurn, rootRunShare } from '../effectValues';
+import { accessWorth, PACE, perTurn, rootRunShare, turnsToUpkeep } from '../effectValues';
 import { coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
@@ -45,6 +45,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
     runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, credits: 1 } },
   },
   // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
   '26003': {
@@ -76,7 +77,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26007': {
     synergy: { gives: { econ: 1, trash: 0.5 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, PACE.runs * PACE.success, 'runner'),
+    runner: (state, _code, card) => perTurn(state, PACE.runs * PACE.success, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits
   },
   // The Nihilist: 2 virus counters on the first virus install each turn; 2 counters spent as a turn begins draw 2 unless
@@ -93,7 +94,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26009': {
     synergy: { gives: { econ: 1, breakers: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, 1, 'runner'),
+    runner: (state, _code, card) => perTurn(state, 1, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits for breakers
     programRunCredits: true,
   },

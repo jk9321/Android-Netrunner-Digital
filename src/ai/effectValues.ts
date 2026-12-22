@@ -1,3 +1,4 @@
+import { counters } from '../core/engine/cardEffects';
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
@@ -14,7 +15,7 @@ import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progre
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
-import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
+import { corpRezzes, iceCost, unknownRoutePrice } from './iceCosts';
 import { eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { runPrices } from './runs';
 import { serverDeny, unseenStealWorth } from './accessPrices';
@@ -132,6 +133,11 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
   for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
   return logValue('effectOverTurns', 'perTurn', state, value, x, owner, minTurns, maxTurns, wait, lock, risk);
 }
+
+/** Hosted credits at which Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu ask for their upkeep as the Runner's turn ends (their text). */
+const UPKEEP_AT = 3;
+/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep (no card: a copy not installed yet, empty). */
+export const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
 
 /*
  * Run openness (Jeff's rule): cards that pay off on
@@ -334,8 +340,9 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 
 /**
  * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
- * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
- * (iceCosts.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * runPrices (its own way past, the tanks together within the grip), the unknown unrezzed ice at the walk's outside price
+ * (iceCosts.ts unknownRoutePrice: icePrice's credit guess each, and their damage risk together on the grip the tanks
+ * leave); null where it sees no
  * way past or can neither pay nor tank the known part from `credits` (subroutineCosts.ts payOrTank).
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
@@ -348,18 +355,19 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
   let damage = [...prices.values()].reduce((n, p) => n + (p.damage ?? 0), 0);
   // Outermost first: the known ice is paid from `credits`, or let through where the money is short (payOrTank)
   for (const i of [...seen].reverse()) {
-    const priced = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
+    if (!i.isRezzed) continue;
+    const priced = prices.get(i.instanceId);
     if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) return null;
-    const price = i.isRezzed ? payOrTank(state, i, priced, left, damage) : priced;
+    const price = payOrTank(state, i, priced, left, damage);
     if (!price) return null;
-    if (i.isRezzed) {
-      left -= price.credits;
-      damage += (price.damage ?? 0) - (priced.damage ?? 0);
-    }
+    left -= price.credits;
+    damage += (price.damage ?? 0) - (priced.damage ?? 0);
     spent += price.credits;
     lost += price.value;
   }
-  return { spent, lost };
+  // The unknown ice at the walk's outside price, their damage risk on the grip the known ice's tanks leave
+  const unknown = unknownRoutePrice(state, seen.filter(i => !i.isRezzed), damage);
+  return { spent: spent + unknown.credits, lost: lost + unknown.value };
 }
 
 /**

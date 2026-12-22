@@ -2148,20 +2148,28 @@
 .auto-fit-area .card-sideways {
   transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter !important;
 }
+/* --card-w-normal is the Normal size even while Large is on (useAutoFit.ts and the Runner's rig read it) */
 :root {
-  --card-w: clamp(54px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
+  --card-w-normal: clamp(54px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
+  --card-w: var(--card-w-normal);
   --card-h: calc(var(--card-w) * 1.4);
 }
 :root[data-card-size='large'] {
   --card-w: clamp(68px, min(calc((100vh - 260px) * 0.195), 12.5vw), 240px);
 }
-/* Docked visible hand strip: slimmer than full board cards to preserve vertical room for ice stacks, scaling with Large */
+/* Docked visible hand strip: slimmer than full board cards to preserve vertical room for ice stacks.
+ * Scales with Large only when Auto fit is off: under Auto fit a taller strip would take height from the board and shrink its cards */
 .hand-dock {
   --card-w: clamp(50px, min(calc((100vh - 260px) * 0.12), 8vw), 150px);
   --card-h: calc(var(--card-w) * 1.4);
 }
-:root[data-card-size='large'] .hand-dock {
+:root[data-card-size='large'][data-auto-fit='off'] .hand-dock {
   --card-w: clamp(62px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
+}
+/* The Runner's rig sets its own height and the Corp's servers get what is left, so it follows the same rule as the hand strip */
+:root[data-auto-fit='on'] #runner-board {
+  --card-w: var(--card-w-normal);
+  --card-h: calc(var(--card-w) * 1.4);
 }
 /* Floating prompt & zone-viewer cards: scale with viewport height and Large like the board, with a 112px floor for small laptops */
 .prompt-card-scope {
@@ -2173,7 +2181,7 @@
 }
 @media (max-width: 640px) {
   :root {
-    --card-w: clamp(68px, 20vw, 96px);
+    --card-w-normal: clamp(68px, 20vw, 96px);
   }
   :root[data-card-size='large'] {
     --card-w: clamp(86px, 26vw, 120px);
@@ -2181,7 +2189,7 @@
   .hand-dock {
     --card-w: clamp(62px, 18vw, 88px);
   }
-  :root[data-card-size='large'] .hand-dock {
+  :root[data-card-size='large'][data-auto-fit='off'] .hand-dock {
     --card-w: clamp(78px, 24vw, 112px);
   }
   .prompt-card-scope {

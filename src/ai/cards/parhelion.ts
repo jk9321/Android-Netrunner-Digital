@@ -165,7 +165,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33078': {
     takesFromRd: true,
     // R-261a: up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
-    breachAccess: { server: 'rd', counter: 'power', most: 3 },
+    breachAccess: { servers: ['rd'], counter: 'power', most: 3 },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // A counter on each successful HQ run, each an R&D card

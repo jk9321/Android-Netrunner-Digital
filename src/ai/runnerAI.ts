@@ -141,6 +141,7 @@ export class HeuristicRunnerAI implements Agent {
       rank: (s, legal) => this.rankMainActions(s, legal),
       lookahead: this.planner ? (s, ranked) => (plannerOn('runner') ? this.plan(s, ranked) : null) : undefined,
       offTurnRank: s => this.offTurnRank(s),
+      clearInstead: (s, legal) => this.clearInstead(s, legal),
       note: a => this.notePlayed(a),
     };
   }
@@ -277,6 +278,52 @@ export class HeuristicRunnerAI implements Agent {
     return row.worth - (row.payoff ?? 0) + row.clicks + b1 - before;
   }
 
+  /**
+   * `after` with the prompts the action opened answered a few steps: our own (Lie Low, Scrounge, Madani) and the Corp's
+   * answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards).
+   */
+  private promptsFollowed(after: GameState): GameState {
+    let resolved = after;
+    for (let i = 0; i < 3; i++) {
+      const side = activePrompt(resolved)?.side;
+      if (!side) break;
+      const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
+      if (!next) break;
+      resolved = next;
+    }
+    return resolved;
+  }
+
+  /**
+   * The card's tag clear played in the basic clear's place (rules 5.2.7g, the basic action "[click], 2[credit]: Remove 1
+   * tag"): asked only where the pick is REMOVE_TAG, so a card clear takes the basic's place and displaces nothing else.
+   * The legal ability that leaves fewer tags on the board with the best board, where that beats the basic's board (a tie
+   * keeps the basic): Vic ("[click], 1[credit]: Draw 1 card and remove 1 tag"), Hannah "Wheels" Pilintra, No Free Lunch,
+   * Friend of a Friend. Anywhere else a card clear is scored as any move (scoreMain: its board, the free-action cut).
+   * evaluate does not price the Runner's unspent clicks, so a click a clear saves or gains (Hannah) is left out of the
+   * comparison: it leans to the basic.
+   */
+  private clearInstead(state: GameState, legal: GameAction[]): GameAction | undefined {
+    const view = this.ownView(state);
+    let best: { action?: GameAction; worth: number } | undefined;
+    for (const action of legal) {
+      if (action.type !== 'USE_ABILITY') continue;
+      const after = simulate(view, action);
+      if (!after) continue;
+      const resolved = this.promptsFollowed(after);
+      if (resolved.runner.tags >= view.runner.tags) continue;
+      // The basic's board, read once a card clear is found
+      if (!best) {
+        const basic = simulate(view, { type: 'REMOVE_TAG', player: 'runner' });
+        if (!basic) return undefined;
+        best = { worth: evaluate(this.promptsFollowed(basic), 'runner') };
+      }
+      const worth = evaluate(resolved, 'runner');
+      if (worth > best.worth) best = { action, worth };
+    }
+    return best?.action;
+  }
+
   /** `action`'s score on the Runner's own view of the decision (ownView): the one board it is handed, so nothing in it reads a hidden card (rule 10.2.2a). */
   private scoreMain(view: GameState, action: GameAction, before: number): number {
     switch (action.type) {
@@ -349,22 +396,13 @@ export class HeuristicRunnerAI implements Agent {
       return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', view, after.activeRun.server), memory: this.memory }), paidView);
     }
 
-    // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
-    let resolved = after;
-    // Also the Corp's answer to the card's choice (Wildcat Strike: the Corp picks 6 credits or 4 cards)
-    for (let i = 0; i < 3; i++) {
-      const side = activePrompt(resolved)?.side;
-      if (!side) break;
-      const next = simulate(resolved, answerPrompt(resolved, side, this.memory));
-      if (!next) break;
-      resolved = next;
-    }
+    const resolved = this.promptsFollowed(after);
     let score = evaluate(resolved, 'runner') - before;
     // A drawn card's worth is the board's (evaluate's hand and the planner's deal of the stack). digValue's Runner half is an L-48 debt
     // (plan.runnerDebts.dig), covering for the grip's draw value below the hand size (the chance the next card is a breaker
     // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
     // draws. Off, a draw is the board's difference. A card drawn past the hand size is discarded at
-    // the end of the turn (rules 5.7.4), so it stops at the limit
+    // the end of the turn (rules 5.7.2a), so it stops at the limit
     if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && view.runner.grip.length < view.runner.handSizeLimit) score += digValue(view, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
       const host = Object.values(view.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);

@@ -52,7 +52,7 @@ export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp'
  * the measured iced rate, never above the bare rate (bareAssetRisk follows this game's record and can fall below it
  * against a Runner who leaves bare assets alone; ice in front of an asset never makes it riskier) in the Runner's frames
  * (pricing.ts runnerFrame, as the frozen Runner reads it); the Corp's frames read the iced rate alone. Shared by every iced
- * reader (paidOut, rezzed profiled assets, Spin Doctor).
+ * reader (rezzed profiled assets, Spin Doctor).
  */
 export const assetRisk = (state: GameState, iced: boolean): number =>
   iced ? (runnerFrame() ? Math.min(PAYOUT_RISK.moneyIced, bareAssetRisk(state)) : PAYOUT_RISK.moneyIced) : bareAssetRisk(state);

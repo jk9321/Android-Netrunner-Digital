@@ -61,7 +61,13 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
-export interface ReplyCall { range?: ReplyRange; redeal?: ReadonlySet<string>; stop?: () => boolean }
+export interface ReplyCall {
+  range?: ReplyRange;
+  redeal?: ReadonlySet<string>;
+  stop?: () => boolean;
+  /** Whether the Corp's turn about to begin on a sample's last board wins (nextTurnWin.ts winsFromStart): the sample then counts as a game the Corp won. */
+  wins?: (last: GameState) => boolean;
+}
 
 /**
  * The agents a reply sample plays: a fresh Corp and a fresh Runner for each sample, registered by index.ts (the AI's
@@ -281,7 +287,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
 /**
  * The Corp cards whose identity the Runner can't see, by the slot they fill (rule 10.2.2a): unrezzed ice it doesn't know
  * (B3 commit 0: an ice it saw rezzed stays known through a derez, runnerKnows; rule 1.12.5, "A card that is turned faceup
- * or facedown is still the same object"; the pool unrezzedDamageRisk reads already leaves it out); facedown root
+ * or facedown is still the same object"; the pool unrezzedRouteRisk reads already leaves it out); facedown root
  * cards it hasn't seen (accessed, `memory`; shown in place, runnerKnows; faceup); and the loose cards, HQ, R&D less the
  * places it knows exactly (knownRdSlots), and facedown Archives (what it knows of those is dealt back by code and count). One owner for "which Corp cards the Runner can't see": the deal below
  * and the deciding Runner's prompt guard (runnerAI.ts promptAnswer) all read it.
@@ -585,7 +591,7 @@ export function replySampled(end: GameState, leaf: (state: GameState) => number,
       // A game end in this sample is one deal of hidden cards, a chance, not a certainty:
       // priced on the point clock from the reply root's board (valueModel sampledEndWorth, 1.7.2) instead of the leaf's ±1000
       const last = gr.state;
-      const winner = sampleWinner(last, end);
+      const winner = sampleWinner(last, end) ?? (call.wins?.(last) ? 'corp' : null);
       if (winner) rootBoard ??= leaf({ ...end, winner: null, winReason: null }) - pointsTerm(end);
       const value = winner
         ? sampledEndWorth(winner, rootBoard!)

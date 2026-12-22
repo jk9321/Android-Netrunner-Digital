@@ -4,7 +4,7 @@ import { findInstalledCorpCard } from '../../core/engine/helpers';
 import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 
-import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
+import { counterWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost } from '../breakPlans';
@@ -132,7 +132,13 @@ const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: 
 
 export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Loup
-  '30001': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } } },
+  // René "Loup" Arcemont: the first time each turn it trashes a card it is accessing, 1 credit and 1 card
+  '30001': {
+    takesFromRd: true,
+    mulliganKeep: true,
+    synergy: { gives: { draw: 1, econ: 0.5 }, wants: { trash: 2 } },
+    runFacts: { trashReward: { on: 'access', firstEachTurn: true, credits: 1, draws: 1 } },
+  },
   // Wildcat Strike
   '30002': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1, draw: 1 } } },
   // Carnivore
@@ -406,7 +412,6 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { keep: 5, econ: 3.5, draws: 1 },
     profile: { load: 9, pay: 3, every: 'turn', perTurn: 1, drawAtEnd: 1 }, // Nico Campaign
     counters: { credit: () => paidOutRate() }, // 3 a turn, no click
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Ansel 1.0
   '30038': { usableFrom: ['HQ'], synergy: { gives: { bioroid: 1, ice: 1 } } },

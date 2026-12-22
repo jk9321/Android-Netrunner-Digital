@@ -3,7 +3,7 @@ import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, noteTrashedFromHand } from '../../../engine/helpers';
-import { runnerTrashInstalledCorpCard, startRun } from '../../../engine/actions/run';
+import { runnerCannotTrash, runnerTrashInstalledCorpCard, startRun } from '../../../engine/actions/run';
 import { giveTags, trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
 import { counters, drawForEffect, loseCredits, removeTags, threatLevel } from '../../../engine/cardEffects';
 import { encounteredIce, enterMovement, iceStrength } from '../../../engine/ice';
@@ -31,7 +31,7 @@ export const eru: CardScript = {
     },
   ],
   modifiers: {
-    breachAccesses: (state, _self, serverId) => (serverId === 'rd' && state.activeRun?.server === 'archives' && threatLevel(state) >= 3 ? 1 : 0),
+    breachAccesses: (state, _self, serverId, runServer) => (serverId === 'rd' && runServer === 'archives' && threatLevel(state) >= 3 ? 1 : 0),
   },
 };
 
@@ -202,12 +202,13 @@ export const arruaceiras: CardScript = {
       canUse: ({ state }) => {
         const ice = encounteredIce(state);
         if (!ice || state.activeRun?.phase !== 'encounter_ice') return 'Only while encountering ice';
+        if (runnerCannotTrash(ice)) return `The Runner cannot trash ${cardDef(ice).title}`;
         return iceStrength(state, ice) <= 0 ? null : 'The ice\'s strength is above 0';
       },
       resolve: ({ state }) => {
         const ice = encounteredIce(state);
         if (!ice || iceStrength(state, ice) > 0) return;
-        runnerTrashInstalledCorpCard(state, ice, 'Arruaceiras Crew');
+        if (!runnerTrashInstalledCorpCard(state, ice, 'Arruaceiras Crew')) return;
         // The encounter ends with the ice gone; the run goes on from the Movement Phase
         if (state.activeRun) {
           state.activeRun.icePassed += 1;
@@ -318,11 +319,17 @@ const maryFlow = prompts({
   }),
 });
 
+/** Mary's offer: 1 more R&D access when the breach may access 2 or more there. */
+const maryOffer = (serverId: string, count: number): number => (serverId === 'rd' && count >= 2 ? 1 : 0);
+
 const prettyMary: CardScript = {
+  modifiers: {
+    breachAccessOffer: (_state, _self, serverId, count) => maryOffer(serverId, count),
+  },
   triggers: {
     breach_begins: (ctx, e) => {
       const breach = ctx.state.activeRun?.breach;
-      if (e.server !== 'rd' || !breach || breach.zone !== 'rd' || breach.zoneLeft < 2) return;
+      if (e.server !== 'rd' || !breach || breach.zone !== 'rd' || !maryOffer('rd', breach.zoneLeft)) return;
       maryFlow.ask(ctx, 'extra', choiceQuestion('runner', '"Pretty" Mary da Silva: access 1 additional card in R&D?', yesNo('Access 1 more')));
     },
   },

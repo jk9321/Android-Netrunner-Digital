@@ -107,10 +107,10 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     run: (state?: GameState): RunOptions => ({ successBonus: state ? 1.5 * cardRate(state, 'corp', 'now') : 0 }),
   },
   // The Twinning: a power counter the first time each turn it spends credits from an installed card; each counter an extra
-  // access on an HQ or R&D breach (R&D's here: CardAI.breachAccess names one server)
+  // access on an HQ or R&D breach
   '33010': {
     takesFromRd: true,
-    breachAccess: { server: 'rd', counter: 'power', most: 2 },
+    breachAccess: { servers: ['hq', 'rd'], counter: 'power', most: 2 },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
     runner: state => perTurn(state, 0.4 * accessWorth(state, 'any'), 'runner'),
