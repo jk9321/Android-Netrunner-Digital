@@ -43,6 +43,9 @@
  * One-ice breakers (evaluate.ts oneIceBreaker: Slap Vandal covers its rezzed host's subtypes, not every subtype): 12 rows move
  * (30038, 30047, 30073, 34043, 34100, 34101, 34109, 35054, 35076, 36028, 36051, 36058),
  * 98 of 5,336 lines, all with Slap Vandal as the breaker; re-recorded the same way.
+ * A breaker in the deck average priced by the rig's coverage (handValues.ts playedWorth on evaluate.ts coverageWorth): the
+ * table's Runner deck holds breakers, so the average its damage and draw prices read moves: 35 of 58 rows, 994 of 5,336
+ * lines (189 of them with Audrey v2 as the breaker), median 0.05; re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
