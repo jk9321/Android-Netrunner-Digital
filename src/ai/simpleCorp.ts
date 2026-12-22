@@ -351,10 +351,12 @@ function netCredits(view: GameState, a: GameAction): { after: GameState; net: nu
  */
 const incomeChange = (before: GameState, after: GameState): number => knownIncome(after, 'most') - knownIncome(before, 'most');
 
+type PlayOrUse = Extract<GameAction, { type: 'PLAY_OPERATION_OR_EVENT' | 'USE_ABILITY' }>;
+
 const installedCount = (s: GameState): number => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
 
 /** Whether a played card or ability did something beyond spending itself: the Runner lost something, the Corp gained. */
-function didSomething(before: GameState, after: GameState): boolean {
+export function didSomething(before: GameState, after: GameState, a: PlayOrUse): boolean {
   if (after.winner === 'corp') return true;
   const r0 = before.runner,
     r1 = after.runner;
@@ -363,28 +365,48 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (after.corp.credits > before.corp.credits) return true;
   if (after.corp.score > before.corp.score) return true;
   if (installedCount(after) > installedCount(before)) return true;
-  // Cards drawn or fetched into HQ (the played card itself left)
-  if (after.corp.hq.length >= before.corp.hq.length) return true;
-  return countersDoSomething(before, after);
+  if (after.corp.hq.length < before.corp.hq.length) return countersDoSomething(before, after);
+  // HQ grew, or replaced the card played or used from it: cards drawn or fetched. Left as it was by another card's ability,
+  // it says nothing: that ability counts unless it is known to have come to nothing
+  const drew = after.corp.hq.length > before.corp.hq.length || before.corp.hq.some(c => c.instanceId === a.cardInstanceId);
+  return drew || !idleAbility(before, after, a);
 }
 
 /**
- * Whether the Corp's installed cards hold more counters in all, some of them where they are worth something: advancement
+ * Whether an ability that left HQ as it was came to nothing. Only the two results known to be worth nothing are named, so any other
+ * effect (an identity flipped, a purge, a card moved) stands: counters placed, none where they are worth something, and a card
+ * that removed itself from the game to shuffle Archives back without taking an agenda out of it (Spin Doctor, Moon Pool).
+ */
+function idleAbility(before: GameState, after: GameState, a: PlayOrUse): boolean {
+  const gains = counterGains(before, after);
+  if (gains.length) return !gains.some(g => g.worth);
+  const exposed = (s: GameState) => [...s.corp.archives.faceUp, ...s.corp.archives.faceDown].filter(isAgenda).length;
+  return after.removedFromGame.some(c => c.instanceId === a.cardInstanceId) && exposed(after) >= exposed(before);
+}
+
+const installedCards = (s: GameState): CardInstance[] => Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]);
+const otherCounters = (c: CardInstance): number => Object.values(c.tokens ?? {}).reduce((n, x) => n + (x ?? 0), 0);
+
+/**
+ * The Corp's installed cards that hold more counters than before, and whether those are worth something there: advancement
  * counters by the placed-counter owner (effectValues.ts placedCounterWorth: 0 on ice that does nothing with them), any
  * other kind wherever a card's own text put it.
  */
-function countersDoSomething(before: GameState, after: GameState): boolean {
-  const installed = (s: GameState) => Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]);
-  const others = (c: CardInstance) => Object.values(c.tokens ?? {}).reduce((n, x) => n + (x ?? 0), 0);
-  const total = (s: GameState) => installed(s).reduce((n, c) => n + c.advancementCounters + others(c), 0);
-  if (total(after) <= total(before)) return false;
-  const was = new Map(installed(before).map(c => [c.instanceId, c]));
-  return installed(after).some(c => {
+function counterGains(before: GameState, after: GameState): { worth: boolean }[] {
+  const was = new Map(installedCards(before).map(c => [c.instanceId, c]));
+  return installedCards(after).flatMap(c => {
     const old = was.get(c.instanceId);
-    if (!old) return c.advancementCounters + others(c) > 0;
+    if (!old) return c.advancementCounters + otherCounters(c) > 0 ? [{ worth: true }] : [];
     const placed = c.advancementCounters - old.advancementCounters;
-    return others(c) > others(old) || (placed > 0 && placedCounterWorth(before, old, placed) > 0);
+    const others = otherCounters(c) > otherCounters(old);
+    return others || placed > 0 ? [{ worth: others || placedCounterWorth(before, old, placed) > 0 }] : [];
   });
+}
+
+/** Whether the Corp's installed cards hold more counters in all, some of them where they are worth something (counterGains). */
+function countersDoSomething(before: GameState, after: GameState): boolean {
+  const total = (s: GameState) => installedCards(s).reduce((n, c) => n + c.advancementCounters + otherCounters(c), 0);
+  return total(after) > total(before) && counterGains(before, after).some(g => g.worth);
 }
 
 /** Whether `ice` fits the rig on `server` (a new remote when none): iceFit.ts iceFitsRig, the one owner. */
@@ -1162,7 +1184,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
     // Not one that gives up more turn-start money than it pays now (Charlotte Caçador cashed for 3 with 4 due)
     const income = incomeChange(s, r.after);
     if (income < 0 && r.net + income <= 0) continue;
-    if (!didSomething(s, r.after)) continue;
+    if (!didSomething(s, r.after, a)) continue;
     return a;
   }
   // Traps as bluffs into their own remote while the money is spare
