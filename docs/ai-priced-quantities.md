@@ -331,14 +331,14 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Owner:** `runnerCardValue` (`src/ai/cardValues.ts:75`): a profiled card's payouts (L-02 item 35) … [names `drawBonus`]
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:210`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:107`) (in the grip).
-- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:206`), `lostCards` (`src/ai/runner/walkWorth.ts:422`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
+- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:206`), `lostCards` (`src/ai/runner/walkWorth.ts:424`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
 - **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1772`), `grainKeep` (`src/ai/walk/traversal.ts:1798`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
 - **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:106`), `digValue` (`src/ai/runnerAI.ts:368`)]
-- **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` … [at `flatlineOdds` (`src/ai/damageClock.ts:399`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:851`), `damageClock` (`src/ai/evaluate.ts:574`), `handThreatOdds` (`src/ai/damageClock.ts:329`), `handThreatCounts` (`src/ai/damageClock.ts:338`), `payOff` (`src/ai/damageClock.ts:427`), `ranSuccessfully` (`src/ai/damageClock.ts:371`), `openedStep` (`src/ai/runner/walkWorth.ts:183`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
+- **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` … [at `flatlineOdds` (`src/ai/damageClock.ts:399`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:851`), `damageClock` (`src/ai/evaluate.ts:574`), `handThreatOdds` (`src/ai/damageClock.ts:329`), `handThreatCounts` (`src/ai/damageClock.ts:338`), `payOff` (`src/ai/damageClock.ts:427`), `ranSuccessfully` (`src/ai/damageClock.ts:371`), `openedStep` (`src/ai/runner/walkWorth.ts:185`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
 - **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:601`) … [at `coreStep` (`src/ai/damageClock.ts:616`); names `handValue`, `flatlineOdds`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:180`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:205`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:381`), `agendaScorable` (`src/ai/damageClock.ts:296`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:279`)]
 
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30023 |
+| lines of src/ai | 30025 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
