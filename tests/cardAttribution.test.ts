@@ -40,6 +40,9 @@ const SLIDE_READERS: Record<string, string> = {
   '33124 income (corp)': "Anvil: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
   '34060 income (corp)': "Valentão: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
   '36059 income (corp)': "Flywheel: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  // Not a price of the credits: the card text gates its damage on them ("if you have 4 credits or less, do 1 net damage"),
+  // so its keep's damage rate (damageEachTurn, the damage clock) is 1 at the audit's 0 credits and 0.3 above 4
+  '33041 income (corp)': 'Bladderwort: its damage condition on the Corp credits (bladderwortFires), priced by damageEachTurn',
 };
 
 describe('card entries do not price what a generic owner prices (attribution audit)', () => {
