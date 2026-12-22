@@ -3,8 +3,9 @@
  *
  * A position is a board from a recorded game with a clearly right play. Accepted positions live in
  * tests/fixtures/positions/<deck id>.json, each with the moves that rebuild its board, a short print of that board, and
- * today's result (`pass` or `known-fail`). tests/deckPositions.test.ts (slow tests) asks today's AI once per position
- * and goes red when a result differs from the stored one.
+ * today's result (`pass` or `known-fail`, over 5 looks) beside what look 0 alone gives today (`oneLook`).
+ * tests/deckPositions.test.ts (slow tests) asks today's AI once per position (look 0) and goes red when that differs
+ * from `oneLook`.
  *
  * Commands (bun with the repo's defines: bun --define __ALL_DECKS__=true --define __BETA_TOOLS__=true
  * --define __APP_VERSION__='"x"' scripts/deck-positions/gate.ts ...):
@@ -14,7 +15,8 @@
  *       settings for this run (the known-duds check: --opt assetWide:true).
  *   import <draft positions.json> <records> --deck <deck id>
  *       draft positions ({id, kind, seed | game, at, right, wrong?, why, backing}) plus the recorded games become fixture
- *       entries, after the entry check: the same pick in 5 looks. <records>: a folder or file of record.ts lines
+ *       entries, after the entry check: 5 looks, stored `pass` at 4+ right, `known-fail` at 1 or fewer, refused at 2
+ *       or 3 (unsteady). <records>: a folder or file of record.ts lines
  *       ({config: {seed, corp, runner}, moves}) or R-D's gzipped records ({corp, runner, seed, moves}). Only positions a
  *       coordinator has accepted are imported.
  *   seeds <report.json> corp|runner <move index>...
@@ -81,7 +83,12 @@ export interface Position {
   backing: string;
   /** The board's print (boardPrint): a rebuild that prints otherwise is stale. */
   board: string;
+  /** Over the 5 looks at entry: `pass` at PASS_LOOKS or more right, `known-fail` at BROKEN_LOOKS or fewer. */
   result: 'pass' | 'known-fail';
+  /** Right looks of the 5 at entry, to show boards near the line. */
+  rights: number;
+  /** What look 0 alone gives today: the ratchet test's one-look check, which a 4-of-5 board can differ from. */
+  oneLook: 'pass' | 'known-fail';
   reason?: string;
   /** Pattern boards: the board after the rest of that turn and the next Corp turn, played on by today's AI (look 0). */
   readout?: Readout;
@@ -284,7 +291,7 @@ function readRecords(path: string, seeds: Set<number>): Map<number, Rec> {
 
 type Draft = { id: string; kind: string; seed?: number; game?: string; at: number; right: Match[]; wrong?: Match[]; why: string; backing: string };
 
-/** Draft positions plus their records as fixture entries; a board whose pick differs between the 5 looks is refused. */
+/** Draft positions plus their records as fixture entries; a board with 2 or 3 right looks of the 5 is refused (unsteady). */
 export function importPositions(drafts: Draft[], records: Map<number, Rec>, deckId: string): { accepted: Position[]; refused: string[] } {
   const accepted: Position[] = [];
   const refused: string[] = [];
@@ -302,7 +309,7 @@ export function importPositions(drafts: Draft[], records: Map<number, Rec>, deck
     const p: Position = {
       id: d.id, deck: deckId, kind: d.kind, side, seed: game.seed, corp: game.corp, runner: game.runner, game: game.game,
       at: d.at, moves: game.moves.slice(0, d.at), recorded, right: d.right, wrong: d.wrong, why: d.why, backing: d.backing,
-      board: '', result: 'known-fail',
+      board: '', result: 'known-fail', rights: 0, oneLook: 'known-fail',
     };
     const boards = boardsOf(p);
     const s = boards[d.at];
@@ -310,9 +317,14 @@ export function importPositions(drafts: Draft[], records: Map<number, Rec>, deck
     const legal = getLegalActions(s, side);
     if (!d.right.some(m => legal.some(a => fits(s, a, m)))) { refused.push(`${d.id}: no legal action fits "right"`); continue; }
     const picks = Array.from({ length: LOOKS }, (_, k) => ask(p, k, boards));
-    const texts = new Set(picks.map(a => actionText(s, a)));
-    if (texts.size > 1) { refused.push(`${d.id}: the pick differs between the ${LOOKS} looks: ${[...texts].join(' | ')}`); continue; }
-    p.result = d.right.some(m => fits(s, picks[0], m)) ? 'pass' : 'known-fail';
+    const right = picks.map(a => d.right.some(m => fits(s, a, m)));
+    p.rights = right.filter(Boolean).length;
+    if (p.rights > BROKEN_LOOKS && p.rights < PASS_LOOKS) {
+      refused.push(`${d.id}: unsteady, ${p.rights} of ${LOOKS} looks right: ${[...new Set(picks.map(a => actionText(s, a)))].join(' | ')}`);
+      continue;
+    }
+    p.result = p.rights >= PASS_LOOKS ? 'pass' : 'known-fail';
+    p.oneLook = right[0] ? 'pass' : 'known-fail';
     if (d.kind === 'pattern') p.readout = playOn(p, boards);
     accepted.push(p);
   }
@@ -435,7 +447,7 @@ function importCommand(args: string[]): void {
   mkdirSync(FIXTURES.pathname, { recursive: true });
   const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Position[]).filter(p => !accepted.some(a => a.id === p.id)) : [];
   writeFileSync(file, JSON.stringify([...kept, ...accepted], null, 1) + '\n');
-  for (const p of accepted) console.log(`${p.result.padEnd(10)} ${p.id} [${p.kind}] ${p.side} ${inCheckSet(p) ? '(check set)' : ''}`);
+  for (const p of accepted) console.log(`${p.result.padEnd(10)} ${p.rights}/${LOOKS} right${p.oneLook !== p.result ? ` (look 0: ${p.oneLook})` : ''} ${p.id} [${p.kind}] ${p.side} ${inCheckSet(p) ? '(check set)' : ''}`);
   for (const r of refused) console.log(`REFUSED ${r}`);
   console.log(`${accepted.length} imported into ${file}, ${refused.length} refused`);
 }
