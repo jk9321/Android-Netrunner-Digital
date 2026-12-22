@@ -2,7 +2,7 @@ import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import { threatLevel } from '../core/engine/cardEffects';
 import { turnKey } from '../core/engine/helpers';
 import { corpCardValue, rigCardLost, tagsWorth } from './evaluate';
-import { damageWorth } from './damageClock';
+import { clockCountsCard, damageWorth } from './damageClock';
 import { paysOrPrice, trashedCardCost } from './subroutineCosts';
 import { runStealthCredits } from './breakPlans';
 import { cardRate, pointGain, progress } from './valueModel';
@@ -125,11 +125,13 @@ export const CARD_PLANS: Record<string, CardPlan> = {
     side: 'corp',
     hand: { payoff: (state, card) => net(state, card, paysOrPrice(state, 8, tagsWorth(state, 'corp', state.runner.tags + 1) - tagsWorth(state, 'corp', state.runner.tags))), ready: state => (ranLastTurn(state) ? 1 : 0.7) },
   },
-  // Measured Response: play only at threat level 4 or more after a successful run; 4 meat damage unless the Runner pays 8
+  // Measured Response: play only at threat level 4 or more after a successful run; 4 meat damage unless the Runner pays 8.
+  // Damage the Corp's clock already counts from its hand (clockCountsCard) is not paid here too: the card is then worth the
+  // average card, as every other damage operation without a plan
   '35078': {
     side: 'corp',
     hand: {
-      payoff: (state, card) => net(state, card, paysOrPrice(state, 8, damageWorth(state, 4))),
+      payoff: (state, card) => (clockCountsCard(state, card) ? cardRate(state, 'corp', 'now') : net(state, card, paysOrPrice(state, 8, damageWorth(state, 4)))),
       ready: state => Math.min(1, threatLevel(state) / 4) * (ranLastTurn(state) ? 1 : 0.7),
     },
   },

@@ -101,7 +101,7 @@ function terms(state: GameState, side: SideCode, viewer: SideCode): Buckets {
     'runner.points': pointValue(progress(state, 'runner')),
     'runner.tags': -tagsWorth(state, viewer),
     'runner.core': -coreSlotWorth(state) * state.runner.coreDamage,
-    'runner.damage': -(damageClock(state) + lifeCards(state.runner.grip.length)),
+    'runner.damage': -(damageClock(state, viewer) + lifeCards(state.runner.grip.length)),
     'runner.rig.coverage': coverage,
     'runner.rig.mu': mu,
     'runner.rig.cards': rig - coverage - plans - mu,

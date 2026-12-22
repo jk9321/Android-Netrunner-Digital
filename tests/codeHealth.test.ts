@@ -682,9 +682,7 @@ describe('AI code health (audit guards)', () => {
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
     expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'note']);
-    const UNREAD: Record<string, string> = {
-      view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
-    };
+    const UNREAD: Record<string, string> = {};
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
     expect(Object.keys(UNREAD).filter(k => read(k)), 'a listed field is read now: take it off UNREAD').toEqual([]);

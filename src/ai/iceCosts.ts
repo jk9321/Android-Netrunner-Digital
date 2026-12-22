@@ -19,7 +19,7 @@ import type { RunOptions } from './runs';
 
 /**
  * What an ice and its approach cost the Runner: the price of getting past one ice (icePrice, iceCost; unknownRoutePrice
- * and unrezzedRouteRisk for the ice the Runner can't see, whether the Corp can rez it (corpRezzes, rezzableAside), the
+ * and unrezzedRouteRisk for the ice the Runner can't see), whether the Corp can rez it (corpRezzes, rezzableAside), the
  * credits a run needs for the ice ahead (iceCreditNeed, creditsAhead), approach tolls and bioroid clicks
  * (approachCost, bioroidClicks), and the bypasses a run takes (bypassesAhead, runBypasses). It reads no value from
  * runs.ts.
