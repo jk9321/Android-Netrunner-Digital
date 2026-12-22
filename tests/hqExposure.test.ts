@@ -8,6 +8,7 @@ import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost } fro
 import { asSide, valueSet, withPricing } from '../src/ai/pricing';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { CARDS } from '../src/ai/cards';
+import { tuning } from '../src/ai/synergy';
 import { installIceForTest, newGame } from './helpers';
 
 /**
@@ -54,10 +55,23 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
     expect(hqAgendasExposure(board({ iced: true }), 'corp')).toBeLessThan(0.1 * hqAgendasExposure(board(), 'corp'));
   });
 
-  it('charged only for the agendas the Corp cannot install before the Runner’s turn (one click each)', () => {
+  it('an agenda is held while it is in HQ, whatever clicks are left to install it (plan.hqAgendaHeld)', () => {
     const full = hqAgendasExposure(board({ clicks: 0 }), 'corp');
-    expect(hqAgendasExposure(board({ clicks: 3 }), 'corp')).toBe(0);
-    expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
+    expect(full).toBeGreaterThan(1);
+    expect(hqAgendasExposure(board({ clicks: 3 }), 'corp')).toBeCloseTo(full, 6);
+    expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo(full, 6);
+  });
+
+  it('switch off: charged only for the agendas the Corp cannot install before the Runner’s turn (one click each)', () => {
+    const was = tuning.plan.hqAgendaHeld;
+    tuning.plan.hqAgendaHeld = false;
+    try {
+      const full = hqAgendasExposure(board({ clicks: 0 }), 'corp');
+      expect(hqAgendasExposure(board({ clicks: 3 }), 'corp')).toBe(0);
+      expect(hqAgendasExposure(board({ clicks: 1 }), 'corp')).toBeCloseTo((2 / 3) * full, 6);
+    } finally {
+      tuning.plan.hqAgendaHeld = was;
+    }
   });
 
   it('on the Runner’s turn, every agenda waits out the rest of it: a turn’s runs, at most one a click left (rules 5.2.7e-f)', () => {

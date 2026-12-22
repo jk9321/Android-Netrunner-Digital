@@ -58,6 +58,12 @@ export const tuning = {
      */
     ownIceKnown: true,
     /**
+     * The HQ exposure (evaluate.ts hqAgendasExposure, heldShare) charges every agenda the Corp knows is in HQ while it is
+     * there, whatever clicks are left to install it. Off: an agenda the turn's clicks could install counts as gone, so
+     * HQ's exposure is 0 on every board with clicks left (a sale of HQ's only ice then costs nothing).
+     */
+    hqAgendaHeld: true,
+    /**
      * The planner plays its candidate turns from a guess of R&D, not R&D itself, so a playout that draws (a click to draw,
      * Hedge Fund's riders, Petty Cash) never draws the real top cards (rule 10.2.2a: the cards in R&D are hidden
      * information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal for every

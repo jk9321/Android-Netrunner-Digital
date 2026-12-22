@@ -480,16 +480,18 @@ export function remoteAgendasExposure(state: GameState, viewer: SideCode, budget
 }
 
 /**
- * The share of HQ's agendas still in HQ on the Runner's next turn, as the hand price assumes them installed (handValues
- * playedWorth, agendaRunnerTurns): one click each (rule 5.2.6), the Corp's clicks left taken by them in turn, so on the
- * Corp's turn max(0, a - clicks) of a known agendas; on the Runner's turn all. With no agenda the Corp knows of (HQ's
- * look-ahead draws only), the wait of one.
+ * The share of HQ's agendas still in HQ on the Runner's next turn. plan.hqAgendaHeld: every agenda the Corp knows is in
+ * HQ is held while it is there (an install is a click it may spend elsewhere; the board after an install prices the
+ * agenda where it went). Off: as the hand price assumes them installed (handValues playedWorth, agendaRunnerTurns): one
+ * click each (rule 5.2.6), the Corp's clicks left taken by them in turn, so on the Corp's turn max(0, a - clicks) of a
+ * known agendas; on the Runner's turn all. With no agenda the Corp knows of (HQ's look-ahead draws only), the wait of one.
  */
 function heldShare(state: GameState): number {
   const unseen = new Set(unseenInHand(state, 'corp').map(c => c.instanceId));
   const known = state.corp.hq.filter(c => !unseen.has(c.instanceId) && cardDef(c).type_code === 'agenda').length;
   const waits = (i: number) => runnerTurnsUntil(state, 1, state.corp.clicks - i) >= 1;
   if (known === 0) return waits(0) ? 1 : 0;
+  if (plan().hqAgendaHeld) return 1;
   let held = 0;
   for (let i = 0; i < known; i++) if (waits(i)) held++;
   return held / known;
