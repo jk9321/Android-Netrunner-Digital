@@ -677,7 +677,7 @@ function creditClock(state: GameState, from: number, to: number, grip: number): 
   return flatlineWorth(state) * (flatlineOdds(state, g, false, { credits: from + back }) - flatlineOdds(state, g, false, { credits: to + back }));
 }
 /** Worth to the Runner of gaining `credits`: creditCost on the board after the gain (the slide and the clock read upward). */
-const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
+export const gainWorth = (state: GameState, credits: number): number => creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits + credits } }, credits);
 /**
  * Inside the Corp's hold count (its keep reads these rows through the walk's ice prices) and the tag clock, a subroutine's
  * Corp gain or draw is its flat entry: the credit owner's need is the Corp's keep there, which would ask the count again

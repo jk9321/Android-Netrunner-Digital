@@ -364,7 +364,7 @@ export class HeuristicRunnerAI implements Agent {
     // (plan.runnerDebts.dig), covering for the grip's draw value below the hand size (the chance the next card is a breaker
     // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
     // draws. Off, a draw is the board's difference. A card drawn past the hand size is discarded at
-    // the end of the turn (rules 5.7.4), so it stops at the limit
+    // the end of the turn (rules 5.7.2a), so it stops at the limit
     if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && view.runner.grip.length < view.runner.handSizeLimit) score += digValue(view, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
       const host = Object.values(view.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);

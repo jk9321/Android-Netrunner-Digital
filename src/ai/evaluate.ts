@@ -14,7 +14,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
-import { breachAccesses } from './accessPrices';
+import { breachAccessesTaken } from './accessPrices';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { trashedCardCost } from './subroutineCosts';
@@ -479,7 +479,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * hqAgendasExposure.
  */
 export function hqRunBreach(state: GameState): { success: number; accesses: number } {
-  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
+  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccessesTaken(state, 'hq', { nextTurn: true }), state.corp.hq.length) };
 }
 
 /**

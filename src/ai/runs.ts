@@ -5,8 +5,8 @@ import type { RedirectFacts } from './cards/types';
 import { BLOCK, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
 import { runBudget } from './breakPlans';
 import { approachCost, bioroidClicks, bypassesAhead, icePrice, unrezzedRouteRisk } from './iceCosts';
-import { breachedServer } from './accessPrices';
-import { breachRest, serverValue } from './breachWorth';
+import { breachAccesses, breachedServer } from './accessPrices';
+import { breachRest, offeredValueWin } from './breachWorth';
 
 /**
  * What the rest of a run is worth to the Runner once it is under way (runRestWorth: the ice ahead, the breach) and the
@@ -146,7 +146,12 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
   // The unrezzed ice ahead together, on the grip the rezzed ice's tanks leave (unrezzedRouteRisk)
   lost += unrezzedRouteRisk(state, ahead.filter(ice => !ice.isRezzed), damage);
-  // The server the run breaches (breachedServer), not the attacked one
-  return Math.max(0, serverValue(state, breachedServer(run), run.extraAccesses, memory, breachRest(state), state.runner.grip.length - damage) - spendCost(state, credits) - lost);
+  // The server the run breaches (breachedServer), not the attacked one; before the breach, with the rig's and cards' extra
+  // accesses less what they spend (accessPrices.ts breachAccesses), as the walk's breach end prices them
+  const breached = breachedServer(run);
+  const rest = breachRest(state);
+  const extra = rest?.under ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(state, breached, { runServer: run.server, before: run.extraAccesses });
+  const worth = offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, rest, state.runner.grip.length - damage).value;
+  return Math.max(0, worth - extra.cost - spendCost(state, credits) - lost);
 }
 

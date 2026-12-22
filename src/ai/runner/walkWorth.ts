@@ -38,7 +38,7 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { serverValue, serverValueWin } from '../breachWorth';
+import { offeredValueWin, serverValue } from '../breachWorth';
 import { arrangeLineWorth, breachAccesses } from '../accessPrices';
 import { corpRezzes, iceCreditNeed, unknownRoutePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
@@ -370,7 +370,9 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
-    const extra = e.noSteal ? { accesses: 0, cost: 0 } : breachAccesses(state, id);
+    // The rig's and cards' extra accesses on the end board, as every other price here reads it: a rig card the line lost
+    // (gone) adds none, the line's tags are the ones a tagged access reads; for a run on the attacked server
+    const extra = e.noSteal ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(board, id, { runServer: q.server, before: options.extraAccesses ?? 0 });
     // The access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. The
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (accessPrices.ts purseSpend)
@@ -385,7 +387,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
     if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, { purse, noSteal: true }, e.grip));
     else {
-      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, { purse }, e.grip);
+      const priced = offeredValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, extra.offered, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
       // A rig card's arrange instead of the breach, then its click breach of the card put on top (accessPrices.ts arrangeLineWorth),

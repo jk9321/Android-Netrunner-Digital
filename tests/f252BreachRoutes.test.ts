@@ -56,12 +56,14 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     }
   });
 
-  it('move 222 (T13, threat 3): Eru is a route from Archives to R&D with 1 more access; Archives stakes R&D at 2 accesses', () => {
+  // The board's rig holds "Pretty" Mary da Silva (34093): a breach of R&D at 2 accesses or more offers her third, which the
+  // Corp's stake takes (corp/pools.ts breachCount; rules 7.3.5b), so a route's R&D at 2 accesses stakes 3
+  it('move 222 (T13, threat 3): Eru is a route from Archives to R&D with 1 more access; Archives stakes R&D at 2 accesses and Mary\'s offer', () => {
     const s = replayTo(222);
     expect(Math.max(s.corp.score, s.runner.score)).toBeGreaterThanOrEqual(3);
     expect(breachRoutes(s)).toEqual([{ attacks: 'archives', breaches: 'rd', extraAccesses: 1 }]);
     const archives = corp(s, () => stake(s, 'archives'));
-    expect(archives).toEqual(corp(s, () => stake(s, 'rd', { accesses: 2 })));
+    expect(archives).toEqual(corp(s, () => stake(s, 'rd', { accesses: 3 })));
     expect(archives.loss).toBeGreaterThan(corp(s, () => stake(s, 'archives', { accesses: 1 })).loss);
   });
 
@@ -76,11 +78,11 @@ describe('F252: the Corp stakes a server by the breach redirects open to the Run
     for (const id of Object.keys(s.corp.servers)) expect(corp(s, () => stake(s, id))).toEqual(corp(s, () => stake(s, id, { accesses: 1 })));
   });
 
-  it('Beatriz: HQ stakes the larger of its own access and R&D at 2 accesses; R&D and Archives keep their own', () => {
+  it('Beatriz: HQ stakes the larger of its own access and R&D at 2 accesses and Mary\'s offer; R&D and Archives keep their own', () => {
     const s = swapEru(BEATRIZ);
     expect(breachRoutes(s)).toEqual([{ attacks: 'hq', breaches: 'rd', extraAccesses: 1 }]);
     const own = corp(s, () => stake(s, 'hq', { accesses: 1 }));
-    const via = corp(s, () => stake(s, 'rd', { accesses: 2 }));
+    const via = corp(s, () => stake(s, 'rd', { accesses: 3 }));
     expect(via.loss).toBeGreaterThan(own.loss);
     expect(corp(s, () => stake(s, 'hq'))).toEqual(via);
     for (const id of ['rd', 'archives']) expect(corp(s, () => stake(s, id))).toEqual(corp(s, () => stake(s, id, { accesses: 1 })));

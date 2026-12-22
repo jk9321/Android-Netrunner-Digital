@@ -70,7 +70,7 @@ describe('run pricing', () => {
   it('a run in progress is worth its breach less the ice still ahead, nothing once that ice stops it (plan.runRest)', () => {
     const s = openHq();
     installIceForTest(s, PALISADE, 'hq'); // no breaker: it ends the run
-    s.activeRun = { server: 'hq', phase: 'movement', icePosition: 1, isSuccessful: false, isJackedOut: false, cannotJackOut: false, accessQueue: [], encounter: null } as unknown as GameState['activeRun'];
+    s.activeRun = { server: 'hq', phase: 'movement', icePosition: 1, isSuccessful: false, isJackedOut: false, cannotJackOut: false, accessQueue: [], encounter: null, extraAccesses: 0 } as unknown as GameState['activeRun'];
     expect(runRestWorth(s)).toBe(0); // the Palisade at position 0 is still ahead
     s.activeRun!.icePosition = 0;
     s.activeRun!.phase = 'movement'; // past it now
