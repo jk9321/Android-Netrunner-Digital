@@ -363,8 +363,9 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
-    // The rig's and cards' extra accesses, for a run on the attacked server
-    const extra = e.noSteal ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(state, id, { runServer: q.server, before: options.extraAccesses ?? 0 });
+    // The rig's and cards' extra accesses on the end board, as every other price here reads it: a rig card the line lost
+    // (gone) adds none, the line's tags are the ones a tagged access reads; for a run on the attacked server
+    const extra = e.noSteal ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(board, id, { runServer: q.server, before: options.extraAccesses ?? 0 });
     // The access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. The
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (accessPrices.ts purseSpend)

@@ -13,7 +13,10 @@ import { breachAccesses } from '../src/ai/accessPrices';
 import { breachRest, offeredValueWin, serverValue, serverValueWin } from '../src/ai/breachWorth';
 import { hqRunBreach } from '../src/ai/evaluate';
 import { asSide } from '../src/ai/pricing';
-import { cont, keepGoing, answer, newGame, run } from './helpers';
+import { runLine } from '../src/ai/runner/runLine';
+import { breachMemoKey, type EndBoard } from '../src/ai/runner/walkWorth';
+import { inDecision } from './helpers/pricing';
+import { cont, keepGoing, answer, installIceForTest, newGame, run, startRunnerTurn } from './helpers';
 
 const DOCKLANDS = '30013';
 const ERU = '34007';
@@ -21,6 +24,8 @@ const MANUEL = '34075';
 const MARY = '34093';
 const TWINNING = '33010';
 const NICO = '30037';
+const DRONE = '35031';
+const BUMI = '35041';
 
 function rig(s: GameState, code: string, zone: 'hardware' | 'resources' | 'programs', power = 0): void {
   const c = createCardInstance(s, code);
@@ -139,5 +144,33 @@ describe('the AI reads the same count (accessPrices.ts breachAccesses)', () => {
     const rest = breachRest(s);
     expect(rest?.under).toBeDefined();
     expect(serverValue(s, 'hq', 3, undefined, rest)).toBe(serverValue(s, 'hq', 0, undefined, rest));
+  });
+});
+
+describe('the walk prices the extra accesses on its end board', () => {
+  // Bumi 1.0 rezzed on R&D ("Trash 1 installed program"; no breaker, no click left for its own break), the Runner's only
+  // program a Devadatta Drone: the line loses the Drone, so its breach has no Drone access, counters or not
+  const droneBoard = (power: number): GameState => {
+    const s = newGame();
+    startRunnerTurn(s);
+    installIceForTest(s, BUMI, 'rd');
+    rig(s, DRONE, 'programs', power);
+    nicos(s, 'rd');
+    s.runner.clicks = 1;
+    return s;
+  };
+  it('a Drone the line loses adds no access (Bumi 1.0, R&D)', () => {
+    const live = droneBoard(2);
+    const spent = droneBoard(0);
+    const a = inDecision(live, 'runner', () => runLine(live, 'rd', {}));
+    const b = inDecision(spent, 'runner', () => runLine(spent, 'rd', {}));
+    expect(a.reaches).toBe(true);
+    expect(a.end?.gone).toEqual([0]);
+    expect(a.parts?.breach).toBe(b.parts?.breach);
+  });
+  it('the breach memo tells apart ends that lost different rig cards', () => {
+    const e = { kind: 'breach', pool: 3, tags: 0, clicks: 1, gone: [0], corp: 5, grip: 4, fund: 0, hosted: 0, stealth: 0, programs: 0, up: [] } as unknown as EndBoard;
+    expect(breachMemoKey(e)).not.toBe(breachMemoKey({ ...e, gone: [1] }));
+    expect(breachMemoKey(e)).not.toBe(breachMemoKey({ ...e, gone: [] }));
   });
 });
