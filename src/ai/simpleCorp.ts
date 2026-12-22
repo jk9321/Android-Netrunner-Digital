@@ -126,17 +126,12 @@ export const SIMPLE = {
    * iced roots (deckCountsIcedRoots: cards whose payoff counts iced remotes with a root card, Flood the Market and Fully
    * Operational) plays its main phase by WIDE_STEPS (one ice a server, roots paired with ice, Fully Operational
    * once a remote is full, draw-and-install operations before money) on the floor wideFloorOf. Its rule rows stand over the
-   * look-ahead: HQ's first ice (wideRuleRow); Flood the Market held for its scoring turn and Fully Operational at 0 full
+   * look-ahead: HQ's first ice (mainCandidates); Flood the Market held for its scoring turn and Fully Operational at 0 full
    * remotes (mainCandidates' wideHold).
    */
   assetWide: false,
   /** assetWide's lean needs this many copies of such cards in the starting decklist (Jeff 12-21: a 1-of must not sway it). */
   wideCopies: 3,
-  /**
-   * The wide bundle with beta's early HQ ice: SHIP_STEPS' cover row for HQ alone (coverHq: HQ's first ice from turn 3, no
-   * agenda needed) after rdFirst, and hq2 (HQ's second ice at 2+ agendas) after wide, both rule rows.
-   */
-  wideCover: false,
   /**
    * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
    * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
@@ -361,7 +356,7 @@ const icedRootsScorer = (code: string): boolean => countsIcedRootsOf(code) && !!
 const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | undefined =>
   find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
 /** The steps this deck's main phase follows. */
-const stepsOf = (s: GameState): string[] => (wideDeck(s) ? (SIMPLE.wideCover ? WIDE_COVER_STEPS : WIDE_STEPS) : SIMPLE.steps);
+const stepsOf = (s: GameState): string[] => (wideDeck(s) ? WIDE_STEPS : SIMPLE.steps);
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
@@ -832,10 +827,9 @@ const STEPS: Record<string, Step> = {
   cover: m => {
     if (!m.iceInHq.length) return undefined;
     if (m.rd.ice.length === 0) return bestIceFor(m.ctx, m.rd, m.iceInHq, true)?.action;
-    return STEPS.coverHq(m);
+    if (m.hqServer.ice.length === 0 && (m.agendasInHq.length > 0 || m.s.turnNumber >= 3)) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
+    return undefined;
   },
-  // cover's HQ half: HQ's first ice once it holds an agenda or from turn 3
-  coverHq: m => (m.iceInHq.length && m.hqServer.ice.length === 0 && (m.agendasInHq.length > 0 || m.s.turnNumber >= 3) ? bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action : undefined),
   // HQ's first ice while it holds an agenda (Jeff: relief while agendas wait); no R&D cover
   hqFirst: m => {
     if (!m.iceInHq.length || !m.agendasInHq.length || m.hqServer.ice.length) return undefined;
@@ -987,13 +981,9 @@ export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'c
 SIMPLE.steps = [...SHIP_STEPS];
 /** The wide bundle's order (bundle.md): no second ice anywhere, no jam valve, pairing before the engine, money last. */
 export const WIDE_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'rdFirst', 'windowLocked', 'pair', 'wide', 'flop', 'drawInstall', 'engine', 'firstIce', 'solvent', 'draw', 'money'];
-/** WIDE_STEPS with beta's early HQ ice (SIMPLE.wideCover): coverHq after rdFirst, hq2 after wide, as in SHIP_STEPS. */
-const WIDE_COVER_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'rdFirst', 'coverHq', 'windowLocked', 'pair', 'wide', 'hq2', 'flop', 'drawInstall', 'engine', 'firstIce', 'solvent', 'draw', 'money'];
-/** The wide bundle's rule rows: HQ's first ice, and with wideCover beta's early HQ ice. */
-const wideRuleRow = (name: string): boolean => name === 'hqFirst' || (SIMPLE.wideCover && (name === 'coverHq' || name === 'hq2'));
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */
-const ICE_STEPS = new Set(['tempo', 'cover', 'coverHq', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'firstIce', 'hq2', 'centrals', 'archives', 'rich']);
+const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'firstIce', 'hq2', 'centrals', 'archives', 'rich']);
 
 /**
  * Where these rules would install the ice `card` now: the first ice step in SIMPLE.steps order that installs it, on a
@@ -1101,7 +1091,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
     // Wide bundle, rule rows: HQ's first ice stands over the look-ahead
-    if (!out.length && a && wideRuleRow(name) && wideDeck(s)) rule = true;
+    if (!out.length && a && name === 'hqFirst' && wideDeck(s)) rule = true;
     add(a);
     // A card the engine also lets the Corp install faceup (BANGUN's agendas): that form beside it, for the look-ahead to price
     if (k > 1 && a?.type === 'INSTALL_CARD' && !a.faceUp)
