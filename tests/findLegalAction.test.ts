@@ -1,12 +1,12 @@
 /**
- * findLegalAction (legalActions.ts) gives the first match of getLegalActions' list without building a board for every
- * move, and the Corp's ice rules (simpleCorp.ts rulesIceServers) look their installs up through it.
+ * findLegalAction and legalActionsWhere (legalActions.ts) give the first match, or every match, of getLegalActions' list without
+ * building a board for every move, and the Corp's ice rules (simpleCorp.ts rulesIceServers) look their installs up through it.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { rulesIceServers } from '../src/ai/simpleCorp';
-import { GameAction, GameState, cardDef, findLegalAction, getLegalActions } from '../src/core';
+import { GameAction, GameState, cardDef, findLegalAction, getLegalActions, legalActionsWhere } from '../src/core';
 import { keptCounts } from '../src/core/engine/gameEngine';
 
 const board = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/f229/board-${name}.json`, import.meta.url), 'utf8')) as GameState;
@@ -39,13 +39,18 @@ describe('findLegalAction', () => {
       for (const pred of preds) {
         expect(findLegalAction(fresh, side, pred)).toEqual(legal.find(pred));
         expect(findLegalAction(listed, side, pred)).toEqual(legal.find(pred));
+        expect(legalActionsWhere(fresh, side, pred)).toEqual(legal.filter(pred));
+        expect(legalActionsWhere(listed, side, pred)).toEqual(legal.filter(pred));
       }
+      // Neither changes the board it is asked about
+      expect(fresh).toEqual(board(name));
     }
   });
 
   it('lists nothing once the game is won', () => {
     const won: GameState = { ...board('3001-T5'), winner: 'corp' };
     expect(findLegalAction(won, 'corp', () => true)).toBeUndefined();
+    expect(legalActionsWhere(won, 'corp', () => true)).toEqual([]);
   });
 
   it.each(BOARDS)('%s: the ice rules place an R&D ice with fewer boards built than the whole list takes', name => {

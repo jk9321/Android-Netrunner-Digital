@@ -28,6 +28,7 @@ const SLOW_TESTS = [
   'tests/corpDividends.test.ts', // beta, about 14 s: Corp turns played by the planner on Dividends boards (ai-corp-dividends)
   'tests/f117View.test.ts', // about 40 s: three self-play games checking the prompt face rule (F117); in ci.yml's SLOW_TESTS too
   'tests/cardAttribution.test.ts', // beta, about 20 s: the per-card attribution audit over every card with an AI entry (code-health step 5)
+  'tests/deckPositions.test.ts', // the test-position ratchet (F323): one AI ask per accepted position; in ci.yml's SLOW_TESTS too
 ];
 
 const bin = (name) => `node_modules/.bin/${name}`;

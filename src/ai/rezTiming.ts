@@ -2,10 +2,10 @@ import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalAc
 import { accessTrap } from './serverOdds';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
-import { agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
+import { CARDS, agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
 import { reachablePoints, stake } from './corp/pools';
 import { stealWins } from './valueModel';
-import { serverHold } from './corp/hold';
+import { rootDefenceCost, serverHold, withRootRezzed } from './corp/hold';
 import { rezSetCost } from './rezPayment';
 import { digValue } from './evaluate';
 import { simulate } from './promptOutcome';
@@ -14,8 +14,8 @@ import { isEconAsset } from './cardValues';
 
 // Rez timing for the Corp, read by every Corp agent (SimpleCorpAI and the old corp/ pipeline): when a root card's rez is
 // due on the Corp's own turn (its window by the card: turn-start payers, click money, click-only assets, Spin Doctor,
-// La Costa Grid's counter, Clearinghouse's switch), the match-point answer at a run's rez window, and whether Archives is
-// worth ice. Moved out of corp/rez.ts so the shared rule outlives the old decision code.
+// La Costa Grid's counter, Clearinghouse's switch), what a rez at a run's window does to the Corp's stop (rezForRun), and
+// whether Archives is worth ice. Moved out of corp/rez.ts so the shared rule outlives the old decision code.
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 
@@ -25,35 +25,37 @@ export function onRezOnly(card: CardInstance): boolean {
 }
 
 /**
- * Match point (spec-match-point-rez.md E1): the Runner needs p more agenda points to win (rules 1.7.2a), the run's
- * server can give it p this run (reachablePoints), and rezzing this ice stops the run by the count: with it rezzed,
- * the rezzed ice further in, and some set of the unrezzed ice further in that the Corp can still afford after this rez
- * (it gets each of their windows: 6.4.3, 6.9.2b), the Runner's credits now can't pay through (iceCreditNeed, as
- * the stop test). Then the rez is made: the other side of it is a chance the game ends now. A rez that only
- * tolls is not a match-point rez (matchPointRez says when it is a pass).
+ * What a rez at this window of a run (the approached ice, or an upgrade in the server's root) does to the Corp's stop, by
+ * the hold owner's count of the run under way (serverHold 'thisRun'): with the card rezzed, and without it, over every set
+ * of the unrezzed ice further in and of the root's defences (approach tolls, a run stopper: Manegarm Skunkworks, Anoetic
+ * Void) the Corp can still pay for. It gets each of their windows (6.4.3, 6.9.2b, 6.9.4e).
+ *
+ * 'pass': some set stops the run without this rez, and none does once it is paid for: the rez would spend the stop.
+ * Asked where the run can take agenda points (reachablePoints) and the money left after this rez would not pay for
+ * everything still ahead.
+ * 'rez', at match point alone (the run can take the points that win the Runner the game, stealWins: rules 1.7.2a,
+ * 10.3.1c): rezzing this ice stops the run, and no set without it stops it for less.
+ * null: neither. The other rules decide (a rez that only tolls, or one of several stops).
  */
-export function matchPoint(state: GameState, ice: CardInstance): boolean {
-  return matchPointRez(state, ice) === 'rez';
-}
-
-/**
- * The match-point answer at this window. 'rez': rezzing this ice stops the run, and no set without it stops for less
- * (rezStops). 'pass': rezzing it doesn't stop the run, but some affordable set of the ice further in does, and paying
- * for this rez would leave the Corp short of that set (game #51 #219: Paywall for 1 of 4 credits, N-Pot needs 4).
- * null: off match point, or neither (a toll that keeps the inner stop affordable is left to the other rules).
- */
-export function matchPointRez(state: GameState, ice: CardInstance): 'rez' | 'pass' | null {
+export function rezForRun(state: GameState, card: CardInstance): 'rez' | 'pass' | null {
   const run = state.activeRun;
   const server = run ? state.corp.servers[run.server] : undefined;
-  if (!run || !server || run.icePosition === null) return null;
-  // The run can take the points that win the Runner the game (stealWins, valueModel.ts: rules 1.7.2a, 10.3.1c; F173 B3)
-  if (!stealWins(state, reachablePoints(state))) return null;
-  const withIt = serverHold(state, run.server, { when: 'thisRun', mustRez: [ice.instanceId], further: true }).rezCost;
-  const without = serverHold(state, run.server, { when: 'thisRun', mustRez: [], further: true }).rezCost;
-  if (withIt !== Infinity) return without < withIt ? null : 'rez';
-  const paid = rezSetCost(state, [ice]);
-  if (without !== Infinity && state.corp.credits - paid.pool + paid.back < without) return 'pass';
-  return null;
+  if (!run || !server) return null;
+  const points = reachablePoints(state);
+  if (!points) return null;
+  const ice = type(card) === 'ice';
+  const wins = ice && stealWins(state, points);
+  const paid = rezSetCost(state, [card]);
+  const left = state.corp.credits - paid.pool + paid.back;
+  const root = rootDefenceCost(state, run.server, card);
+  const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : []).filter(c => !c.isRezzed).reduce((n, c) => n + rezCost(state, c), root);
+  if (!wins && left >= ahead) return null;
+  const ask = { when: 'thisRun', further: true, rootDefences: root > 0 } as const;
+  const withIt = ice ? serverHold(state, run.server, { ...ask, mustRez: [card.instanceId] }) : serverHold(withRootRezzed(state, run.server, [card.instanceId]), run.server, { ...ask, corpCredits: left });
+  if (withIt.holds && !wins) return null;
+  const without = serverHold(state, run.server, { ...ask, mustRez: [] });
+  if (!withIt.holds) return without.holds ? 'pass' : null;
+  return without.rezCost < withIt.rezCost ? null : 'rez';
 }
 
 /**
@@ -173,4 +175,18 @@ export function ownTurnTrigger(card: CardInstance): OwnTurnTrigger | undefined {
 /** An upgrade with a click ability of its own (The Holo Man): rezzed on the score-this-turn line that uses it (winNow.ts steps). */
 export function upgradeClickUse(card: CardInstance): boolean {
   return type(card) === 'upgrade' && !!getCardScript(card.cardCode)?.abilities?.some(a => (a.clicks ?? 0) > 0);
+}
+
+/**
+ * Installed `card`, once rezzed, takes a click off playing an operation now in HQ (the script's playClickDiscount:
+ * Synchrocyclotron, the first double each turn) that no active card takes off already: rezzed on the score-this-turn line
+ * that plays one (winNow.ts steps). Not for an operation that takes cards from R&D (takesFromRd): that search cuts its lines. `card` may be rezzed already; then it is the active card itself.
+ */
+export function playDiscountUse(state: GameState, card: CardInstance): boolean {
+  const off = getCardScript(card.cardCode)?.modifiers?.playClickDiscount;
+  if (!off) return false;
+  const others = Object.values(state.corp.servers).flatMap(s => s.root.filter(c => c.isRezzed && c.instanceId !== card.instanceId));
+  return state.corp.hq.some(
+    op => (getCardScript(op.cardCode)?.extraClicks ?? 0) > 0 && !CARDS[op.cardCode]?.takesFromRd && off(state, card, op) > 0 && !others.some(c => (getCardScript(c.cardCode)?.modifiers?.playClickDiscount?.(state, c, op) ?? 0) > 0),
+  );
 }

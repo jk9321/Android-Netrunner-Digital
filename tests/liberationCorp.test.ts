@@ -4,6 +4,7 @@ import { rezCost } from '../src/core/engine/cardEffects';
 import { breakerStrength, iceSubroutines, markSubroutinesBroken } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, rezForTest, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp, withPriority } from './helpers';
 import { RunFlag, runFlag } from '../src/core/engine/flags';
+import { resolveSabotage } from '../src/core/scripts/effects';
 
 const L = {
   salvo: '34031', stegodon: '34032', wageWorkers: '34033', ablative: '34034', jaguarundi: '34035', mic: '34036',
@@ -1058,6 +1059,35 @@ describe('Rebellion Without Rehearsal: Weyland and neutral', () => {
     const credits = s.corp.credits;
     s = choose(s, 'trash');
     expect(s.corp.archives.faceDown.map(c => c.instanceId)).toContain(top);
+    expect(s.corp.credits).toBe(credits + 2);
+  });
+
+  // Rules 4.8.3, 8.3.3b: a card trashed while the looked-at cards are set aside is trashed from R&D
+  it('Nuvem SA gains 2 when Cultivate trashes a card, and nothing for a second trash from R&D that turn', () => {
+    let s = newGame();
+    setIdentity(s, 'corp', L.nuvem);
+    const top5 = s.corp.rd.slice(0, 5).map(c => c.instanceId);
+    [s] = playCorp(s, '36043'); // Cultivate
+    const credits = s.corp.credits;
+    s = pick(s, [top5[0]]);
+    expect(s.corp.credits).toBe(credits + 2);
+    for (const id of [top5[1], top5[2], top5[3]]) s = pick(s, [id]);
+    expect(source(s)).toMatchObject({ cardCode: L.nuvem, step: 'look' });
+    s = choose(s, 'trash');
+    expect(s.corp.archives.faceDown.map(c => c.instanceId)).toEqual(expect.arrayContaining([top5[0], top5[2]]));
+    expect(s.corp.credits).toBe(credits + 2);
+  });
+
+  // Rules 10.12.1, 10.12.2: the Corp trashes the sabotaged cards
+  it("Nuvem SA gains 2 for cards sabotage takes from R&D on the Corp's turn, not on the Runner's", () => {
+    const s = newGame();
+    setIdentity(s, 'corp', L.nuvem);
+    const credits = s.corp.credits;
+    startRunnerTurn(s);
+    resolveSabotage(s, 2, []);
+    expect(s.corp.credits).toBe(credits);
+    corpTurn(s);
+    resolveSabotage(s, 2, []);
     expect(s.corp.credits).toBe(credits + 2);
   });
 

@@ -18,7 +18,7 @@ import { TurnFlag } from '../src/core/engine/cardEffects';
 import { pointsToWin } from '../src/core/engine/helpers';
 import { deckGameSetup } from '../src/data/decks';
 import { ownTurnDamage } from '../src/ai/damageClock';
-import { scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
+import { scoreBesidePlan, scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
 import { answer, giveCard, installCorpForTest, installIceForTest, newGame, play, setIdentity } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -357,6 +357,86 @@ describe('win-now installs into an empty iced remote while a card counts iced re
 });
 
 /**
+ * Synchrocyclotron (36027): "The first double operation you play each turn costs [click] less to play." Unrezzed, its rez
+ * (no click; rule 5.6.2a, a paid ability window) belongs to the line that then plays a double: Flood the Market on the last click.
+ */
+// A counter for no click (Hype Machine) widens the second search's bound alone: a win that does without it is still found in time
+it('I Ship It, seed 701388, turn 17, with Hype Machine installed: the win that takes most of the positions is found', () => {
+  const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/free-counters-iship-701388-t17.json', import.meta.url), 'utf8'));
+  expect(winNow(s)).not.toBeNull();
+  expect(followWinNow(structuredClone(s)).winner).toBe('corp');
+});
+
+// Flood the Market has left HQ while it asks for its target, and counts the iced remotes then: an agenda installed into an iced
+// remote and one into a new remote are still two positions
+it.each([
+  ['butts in seats, seed 702161, turn 14', 'f366-butts-702161-t14'],
+  ['High Speed Rail, seed 702176, turn 10', 'f366-hsr-702176-t10'],
+])('%s: the agenda goes into the iced remote, and Flood the Market finishes it for 3 points', (_, name) => {
+  const s: GameState = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
+  expect(scoreNowPlan(s)?.points).toBe(3);
+});
+
+describe('win-now rezzes a card that takes a click off a double in HQ', () => {
+  const SYNCHRO = '36027';
+  const FLOOD = '36053';
+  const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/f331-butts-700140-t14.json', import.meta.url), 'utf8'));
+  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, 'wide')).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
+
+  it('butts in seats, seed 700140, turn 14, 6-6 on the last click: the rez, Flood the Market, an advance and the score win', () => {
+    const s = board();
+    expect(s.corp.clicks).toBe(1);
+    expect(playedCode(s, winNow(s))).toBe(SYNCHRO);
+    const end = followWinNow(structuredClone(s));
+    expect(end.winner).toBe('corp');
+    expect(end.corp.score).toBe(9);
+  });
+
+  it("Jeff's game #121, turn 6 (move 144): Fully Operational for the money, the rez, Flood the Market, an advance and the score", () => {
+    let s = corpTurn(121, 6);
+    expect(s.corp.clicks).toBe(3);
+    const played: string[] = [];
+    for (let i = 0; i < 12 && s.corp.scoreArea.length === 0; i++) {
+      const at = s;
+      const pick = inDecision(at, 'corp', () => scoreNowPlan(at))?.first;
+      if (!pick) break;
+      if (pick.type !== 'RESOLVE_PROMPT') played.push(pick.type);
+      s = executeAction(s, pick);
+    }
+    expect(played).toContain('REZ_CARD');
+    expect(s.corp.scoreArea.length).toBe(1);
+  });
+
+  it('the wide search offers no rez with no double in HQ, or once a double was played this turn', () => {
+    expect(rezzes(board())).toEqual([SYNCHRO]);
+    const none = board();
+    none.corp.hq = none.corp.hq.filter(c => c.cardCode !== FLOOD && cardDef(c).title !== 'Top-Down Solutions');
+    expect(rezzes(none)).toEqual([]);
+    const played = board();
+    played.turnFlags = { ...played.turnFlags, [TurnFlag.doublesPlayed]: 1 };
+    expect(rezzes(played)).toEqual([]);
+  });
+
+  it('the bound counts the click: an agenda into the empty iced remote, then Flood the Market for one click', () => {
+    // n = 2 iced roots; the install makes 3, the one-click Flood places 3 on the 3-to-advance agenda: 2 clicks in all
+    const s = structuredClone(newGame(1));
+    s.corp.rd.push(...s.corp.hq.splice(0));
+    s.corp.clicks = 2;
+    s.corp.credits = 10;
+    s.corp.score = 5;
+    for (const id of ['remote-1', 'remote-2', 'remote-3']) installIceForTest(s, '30072', id);
+    installCorpForTest(s, '36055', 'remote-2');
+    installCorpForTest(s, '36055', 'remote-3');
+    installCorpForTest(s, SYNCHRO, 'remote-4');
+    giveCard(s, 'corp', '30052');
+    giveCard(s, 'corp', FLOOD);
+    expect(uncut(s)).not.toBeNull();
+    expect(winNow(s)).not.toBeNull();
+    expect(followWinNow(structuredClone(s)).winner).toBe('corp');
+  });
+});
+
+/**
  * The soundness of both bounds, the test that matters (brief: "wherever the uncut search finds a win or a score, the cut
  * search finds one too"): built boards varied by clicks, credits, grip, tags, hand and remotes, some with damage cards,
  * some with Flood the Market, most with no win. The bound only prunes, so a line it cuts that wins is a bound too low.
@@ -386,9 +466,13 @@ describe('soundness: the cut search finds every win and score the uncut search f
    * Regulatory Capture: rules 2.4) beside Salvo Testing and Orbital Superiority, with core damage and bad publicity.
    */
   const ISSUAQ_AGENDAS = ['30067', '30052', '30060', '30070', '34040']; // Offworld Office 4/2, + the base 3/2s, Hub 3/1, 5/3
+  // 'discount': Synchrocyclotron (36027), rezzed or not, beside Flood the Market and empty iced remotes
+  const DISCOUNT_OPERATIONS = ['36053', '36053', '36053', '30075'];
+  // 'trade': Moon Pool (33042) installed or in HQ, beside Kingmaking (34113: a 1-point agenda from HQ rides along) and cheap agendas
+  const TRADE_AGENDAS = ['34113', '30070', '30052', '34049', '30070'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : 2));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' | 'draw' | 'beside' | 'free' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : family === 'trade' ? 4 : family === 'draw' ? 5 : family === 'beside' ? 6 : 7));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -397,7 +481,7 @@ describe('soundness: the cut search finds every win and score the uncut search f
     s.corp.clicks = int(1, 4);
     s.corp.credits = int(0, 15);
     s.corp.score = int(2, 6);
-    const agendaPool = family === 'issuaq' ? ISSUAQ_AGENDAS : family === 'requirement' ? REQUIREMENT_AGENDAS : AGENDAS;
+    const agendaPool = family === 'issuaq' ? ISSUAQ_AGENDAS : family === 'requirement' ? REQUIREMENT_AGENDAS : family === 'trade' || family === 'draw' ? TRADE_AGENDAS : AGENDAS;
     if (family === 'issuaq') {
       setIdentity(s, 'corp', '33104');
       const counters = int(0, 3);
@@ -426,13 +510,56 @@ describe('soundness: the cut search finds every win and score the uncut search f
       else s.corp.servers[id] = { id, name: id, isRemote: true, ice: [], root: [] } as GameState['corp']['servers'][string];
       if (r() < 0.6) installIceForTest(s, ICE, id);
     }
-    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(OPERATIONS));
+    for (let i = int(1, 4); i > 0; i--) giveCard(s, 'corp', r() < 0.4 ? pick(agendaPool) : pick(family === 'discount' ? DISCOUNT_OPERATIONS : OPERATIONS));
+    if (family === 'discount') installCorpForTest(s, '36027', 'remote-9', r() < 0.5);
+    if (family === 'trade') {
+      if (r() < 0.7) installCorpForTest(s, '33042', 'remote-9', r() < 0.5);
+      else giveCard(s, 'corp', '33042');
+      for (let i = int(1, 2); i > 0; i--) giveCard(s, 'corp', pick(TRADE_AGENDAS));
+    }
+    // An upgrade that places counters alone in one remote's root (The Holo Man, Hype Machine, a Vladisibirsk City Grid that holds 2),
+    // rezzed or not, and an agenda in HQ to install beside it
+    if (family === 'beside') {
+      const helper = installCorpForTest(s, pick(['34120', '34120', '36055', '33056']), 'remote-9', r() < 0.5);
+      const card = s.corp.servers['remote-9'].root.find(x => x.instanceId === helper)!;
+      if (card.cardCode === '33056') card.advancementCounters = 2;
+      if (r() < 0.3) installCorpForTest(s, '34120', 'remote-8', r() < 0.5);
+      giveCard(s, 'corp', pick(AGENDAS));
+    }
+    // Counters for no click: an agenda short of its requirement beside Hype Machine or a Vladisibirsk City Grid that holds 2, and
+    // Remastered Edition in the score area with its counter
+    if (family === 'free') {
+      s.corp.clicks = int(0, 2);
+      s.corp.score = int(4, 6);
+      const agenda = installCorpForTest(s, pick(AGENDAS), 'remote-9');
+      s.corp.servers['remote-9'].root.find(x => x.instanceId === agenda)!.advancementCounters = int(0, 2);
+      const grid = r() < 0.5;
+      const helper = installCorpForTest(s, grid ? '33056' : '36055', 'remote-9', true);
+      if (grid) s.corp.servers['remote-9'].root.find(x => x.instanceId === helper)!.advancementCounters = int(1, 2);
+      if (r() < 0.3) {
+        const id = installCorpForTest(s, '26047', 'remote-8');
+        const [card] = s.corp.servers['remote-8'].root.splice(s.corp.servers['remote-8'].root.findIndex(x => x.instanceId === id), 1);
+        card.tokens = { ...card.tokens, agenda: 1 };
+        s.corp.scoreArea.push(card);
+        delete s.corp.servers['remote-8'];
+      }
+    }
+    // Nebula, flipped or not, with operations that draw and also install, play a card or give a click
+    if (family === 'draw') {
+      setIdentity(s, 'corp', '35057');
+      s.corp.identity.flipped = r() < 0.6;
+      giveCard(s, 'corp', pick(['35044', '34119']));
+      if (r() < 0.4) giveCard(s, 'corp', pick(['35044', '34119']));
+      giveCard(s, 'corp', pick(TRADE_AGENDAS));
+    }
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement'] as const) {
-    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? 150);
-    it(`F201/F202 family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
+  for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw', 'beside', 'free'] as const) {
+    // A trade, draw or beside board's uncut search takes seconds: SWEEP_BOARDS=60 on a change
+    const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' || family === 'beside' ? 20 : 150));
+    it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
+      const scorePlan = family === 'beside' ? scoreBesidePlan : scoreNowPlan;
       let wins = 0;
       let scores = 0;
       const misses: string[] = [];
@@ -445,18 +572,18 @@ describe('soundness: the cut search finds every win and score the uncut search f
         winNowBound.uncut = true;
         let openScore;
         try {
-          openScore = inDecision(s, 'corp', () => scoreNowPlan(s));
+          openScore = inDecision(s, 'corp', () => scorePlan(s));
         } finally {
           winNowBound.uncut = false;
         }
         if (openScore) {
           scores++;
-          if (!inDecision(s, 'corp', () => scoreNowPlan(s))) misses.push(`score ${seed}`);
+          if (!inDecision(s, 'corp', () => scorePlan(s))) misses.push(`score ${seed}`);
         }
       }
       console.log(`soundness sweep '${family}': ${FAMILY_BOARDS} boards, ${wins} with a win, ${scores} with a score`);
       expect(misses).toEqual([]);
-      expect(wins).toBeGreaterThan(5);
+      expect(wins).toBeGreaterThan(FAMILY_BOARDS / 30);
     }, 300_000);
   }
 

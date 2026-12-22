@@ -12,9 +12,9 @@ import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
-import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
+import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
-import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
+import { corpRezzes, iceCost, unknownRoutePrice } from './iceCosts';
 import { eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { runPrices } from './runs';
 import { serverDeny, unseenStealWorth } from './accessPrices';
@@ -286,6 +286,7 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  *  - A subtype an installed icebreaker breaks now (evaluate.ts breakerTypesNow: its script's `breaks`, a second subtype
  *    while it holds, a counter break while usable; 'any' breaks all) is covered: a line the rig covers
  *    gives 1. What the rig pays to break, and its strength, are the hold walk's (corp/hold.ts), not this.
+ *  - A one-ice breaker (evaluate.ts oneIceBreaker) covers its host in the line and no other ice.
  *  - A list card covers each subtype it breaks (breakerTypesNow) if the Runner can pay its install (runnerInstallCost, rules 8.5) from its credits
  *    and its next turn's start money (runnerEarnings with no click spent); one it cannot pay covers nothing.
  *  - A grip card the Corp has seen is found. The rest (the grip's unseen cards and the stack, as the Corp's guesses deal
@@ -296,10 +297,12 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  *    over the subtypes left uncovered).
  */
 export function breakerOdds(state: GameState, ice: CardInstance[]): { chance: number; rig: boolean } {
-  const rig = installedIcebreakers(state).map(c => breakerTypesNow(state, c));
+  const installed = installedIcebreakers(state);
+  const hosts = new Set(installed.filter(oneIceBreaker).map(c => c.hostedOnId));
+  const rig = installed.filter(c => !oneIceBreaker(c)).map(c => breakerTypesNow(state, c));
   const any = rig.includes('any');
   const covered = new Set(rig.flatMap(t => (t && t !== 'any' ? t : [])));
-  const open = new Set<IceSubtype>(any ? [] : ice.flatMap(c => iceSubtypes(c, state)).filter(t => !covered.has(t)));
+  const open = new Set<IceSubtype>(any ? [] : ice.filter(c => !hosts.has(c.instanceId)).flatMap(c => iceSubtypes(c, state)).filter(t => !covered.has(t)));
   return open.size ? { chance: listChance(state, open), rig: false } : { chance: 1, rig: true };
 }
 
@@ -331,8 +334,9 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 
 /**
  * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
- * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
- * (iceCosts.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * runPrices (its own way past, the tanks together within the grip), the unknown unrezzed ice at the walk's outside price
+ * (iceCosts.ts unknownRoutePrice: icePrice's credit guess each, and their damage risk together on the grip the tanks
+ * leave); null where it sees no
  * way past or can neither pay nor tank the known part from `credits` (subroutineCosts.ts payOrTank).
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
@@ -345,18 +349,19 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
   let damage = [...prices.values()].reduce((n, p) => n + (p.damage ?? 0), 0);
   // Outermost first: the known ice is paid from `credits`, or let through where the money is short (payOrTank)
   for (const i of [...seen].reverse()) {
-    const priced = i.isRezzed ? prices.get(i.instanceId) : unknownIcePrice(state, i);
+    if (!i.isRezzed) continue;
+    const priced = prices.get(i.instanceId);
     if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) return null;
-    const price = i.isRezzed ? payOrTank(state, i, priced, left, damage) : priced;
+    const price = payOrTank(state, i, priced, left, damage);
     if (!price) return null;
-    if (i.isRezzed) {
-      left -= price.credits;
-      damage += (price.damage ?? 0) - (priced.damage ?? 0);
-    }
+    left -= price.credits;
+    damage += (price.damage ?? 0) - (priced.damage ?? 0);
     spent += price.credits;
     lost += price.value;
   }
-  return { spent, lost };
+  // The unknown ice at the walk's outside price, their damage risk on the grip the known ice's tanks leave
+  const unknown = unknownRoutePrice(state, seen.filter(i => !i.isRezzed), damage);
+  return { spent: spent + unknown.credits, lost: lost + unknown.value };
 }
 
 /**
@@ -580,7 +585,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
   // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
-  const fx = corpFormula(state, code, { cost, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
+  const fx = corpFormula(state, code, { cost, rezzed, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
   logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced);
   return fx;
 }

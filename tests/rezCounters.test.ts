@@ -9,7 +9,7 @@ import { counters } from '../src/core/engine/cardEffects';
 import { iceSubroutines } from '../src/core/engine/ice';
 import '../src/ai';
 import { rezzedOn } from '../src/ai/runner/walkWorth';
-import { iceCost, unknownIcePrice } from '../src/ai/iceCosts';
+import { iceCost, unknownRoutePrice } from '../src/ai/iceCosts';
 import { turnReach } from '../src/ai/corp/hold';
 import { inDecision } from '../src/ai/handValues';
 import { asSide } from '../src/ai/pricing';
@@ -101,7 +101,7 @@ describe('F230: the counters an ice places on itself as it is rezzed', () => {
     startRunnerTurn(s);
     const price = () => {
       const at = structuredClone(s); // answers are cached per state
-      return asSide('runner', () => [iceCost(at, cardOf(at, id)), unknownIcePrice(at, cardOf(at, id))]);
+      return asSide('runner', () => [iceCost(at, cardOf(at, id)), unknownRoutePrice(at, [cardOf(at, id)])]);
     };
     expect(price()).toEqual(without(ENVELOPMENT, price));
     cardOf(s, id).runnerKnows = true;

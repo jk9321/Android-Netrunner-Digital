@@ -5,6 +5,7 @@ import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
 import type { CardSynergy } from '../synergyTags';
 import type { RunOptions, RunnerMemory } from '../runs';
+import type { SubEffect } from '../subroutineCosts';
 
 export type CounterType = 'credit' | 'virus' | 'power' | 'agenda';
 
@@ -28,6 +29,8 @@ export type CounterWorth = (state: GameState, card: CardInstance, clockReads?: b
 export interface CorpEffectContext {
   /** Its rez cost, or 0 once rezzed. */
   cost: number;
+  /** Priced as an installed card that is rezzed, or about to be (rezzedWorth's rez gate); false in HQ, R&D or the pool. */
+  rezzed?: boolean;
   /** Worth to the Corp of scoring a typical agenda from its deck. */
   agenda: number;
   /** Worth of a card in HQ. */
@@ -121,6 +124,12 @@ export interface HoldFacts {
    */
   encounter?: TollFacts;
   /**
+   * When the Runner passes this ice (6.9.4a; a bypassed ice is passed too, 6.5.8a), while `if` holds: `does`, in the
+   * subroutine vocabulary (Vertigo: with no click remaining, "they cannot steal or trash Corp cards for the remainder of
+   * this run"). corp/hold.ts walkIce (WalkIce.passFacts); lost with the ice's abilities (Hush).
+   */
+  pass?: PassFacts;
+  /**
    * R-261b: the Corp's choice as the Runner encounters this ice (6.9.3a), its own text: `unbreakable` (Anvil: "you may
    * trash 1 of your other installed cards. If you do, the Runner cannot break this ice's printed subroutines for the
    * remainder of this encounter"). corp/hold.ts walkIce (WalkIce.encounterChoice); lost with the ice's abilities (Hush).
@@ -193,6 +202,12 @@ export interface HoldFacts {
    * not walked for it.
    */
   hostRezPays?: number;
+}
+
+/** HoldFacts.pass: what passing an ice does, while the condition holds (each field one condition, all of them). */
+export interface PassFacts {
+  if?: { clicksAtMost?: number };
+  does: SubEffect[];
 }
 
 /**
@@ -289,6 +304,10 @@ export interface RunFacts {
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };
+  /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
+   * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
+   * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */
+  fullBreakGains?: { fits?: Pick<IceFits, 'subtype'> };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
@@ -472,6 +491,9 @@ export interface CardAI {
   /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
    * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
   scoresArchivedAgenda?: true;
+  /** An agenda that, as it is scored, may add an agenda from HQ worth up to this many points to the score area (Kingmaking):
+   * read by winNow.ts's count of what this turn can still score. */
+  scoresHqAgenda?: number;
   /** An advancement counter the Corp may place on an installed card before the Runner accesses it (Pravdivost: the
    * Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`; Syailendra: each encounter at
    * `minHosted` or more hosted advancement counters, and a `subroutine`; Akhet: a subroutine): read once per server by
@@ -492,9 +514,12 @@ export interface CardAI {
    */
   placesOn?: 'advanceable' | 'any' | 'ice';
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), the most it can give where
-   * conditional (Wage Workers), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
+   * conditional (Wage Workers; an identity's: the first operation of a turn while it is flipped, Nebula), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
    * action phase can spend (Otto Campaign's come as the turn begins; Luminal Transubstantiation's can't score). */
   clicksGiven?: number;
+  /** Cards one use installs from HQ for the one click it costs (Top-Down Solutions: 2): each past the first saves a click in
+   * winNow.ts's count of what this turn can still score. */
+  installsFromHq?: number;
   /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
   countsIcedRoots?: boolean;
   /**
