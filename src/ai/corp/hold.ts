@@ -1,5 +1,5 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, rezCostOf, availableCredits } from '../../core';
-import { rezCost, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
+import { rezCost, sameNameUniques, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
 import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { bioroidBreakClicks, bypassModes, rezzableAside, runFirstIceUses } from '../iceCosts';
@@ -8,20 +8,21 @@ import { approachFacts, asRezzed, selfBreakCredits, clickBreaks, iceFacts, plann
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
 import type { HoldFacts, TollFacts } from '../cards/types';
 import type { SubFacts } from '../subroutineCosts';
-import { rezSetPricer } from '../rezPayment';
+import { rezSetCost, rezSetPricer } from '../rezPayment';
 import { counters } from '../../core/engine/cardEffects';
 import { pricing, withPricing } from '../pricing';
 import { corpDrawRoom, memo } from '../valueModel';
 import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../nextTurnMoney';
-import { FAIL, Traversal, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
+import { FAIL, Traversal, WALK_BUDGET, WalkBudget, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
 import { additionalRunCost } from '../../core/engine/actions/run';
 import { activeCards } from '../../core/engine/triggers';
 import { serverApproachTolls } from '../walk/tolls';
+import { serverStoppers } from '../walk/stoppers';
 import { isCentral, runCreditKind, type RunCreditKind } from '../walk/runCredits';
 import { rigHostsOf } from '../walk/hosts';
-import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkTarget } from '../walk/traversal';
+import type { BypassCard, Lender, LineStep, Reading, RigFacts, RunBegin, SearchIce, SearchTarget, WalkBoard, WalkIce, WalkPlan, WalkState, WalkStopper, WalkTarget } from '../walk/traversal';
 // The walk's state and search types, its lender rule and searchTarget live in src/ai/walk/traversal.ts; re-exported for
 // this module's readers (tests/holdWalkReference.test.ts, the scripts that import corp/hold by name)
 export { lends, searchTarget };
@@ -55,6 +56,12 @@ export interface HoldOptions {
   when: 'runnerTurn' | 'thisRun' | 'restOfTurn';
   /** The credits the Corp may spend on rezzes ('thisRun' defaults to its credits now). */
   corpCredits?: number;
+  /**
+   * 'runnerTurn', 'thisRun': the server's own root defences count (withDefences: an approach toll or a run stopper in its
+   * root, one the Corp can still rez too). Asked by iceFit.ts runnerTurnHold and by the rez step of a run (rezTiming.ts
+   * rezForRun); the rez money and score-now counts read the ice and the rezzed tolls.
+   */
+  rootDefences?: boolean;
   /** 'restOfTurn': the Runner's credits once the run under way is over (default its credits now). */
   runnerCredits?: number;
   /** 'thisRun': the approached ice's position (default the run's icePosition); the ice from it inward is counted. */
@@ -71,7 +78,7 @@ export interface Hold {
    * 'thisRun': the run under way).
    */
   holds: boolean;
-  /** The cheapest holding rez set (instance ids of the ice to rez), or null when none holds. */
+  /** The cheapest holding rez set (instance ids of the ice to rez, with `rootDefences` the root cards too), or null when none holds. */
   rez: string[] | null;
   /** Its rez spend; Infinity when none holds. */
   rezCost: number;
@@ -123,12 +130,91 @@ export function serverHold(state: GameState, server: string, opts: HoldOptions):
   // its callers' corpCredits go below 0 there, which would read every holding
   // rez, even none, as unaffordable
   if (opts.corpCredits !== undefined && opts.corpCredits < 0) opts = { ...opts, corpCredits: 0 };
-  if (opts.when === 'thisRun') return walkThisRun(state, server, opts);
+  if (opts.when === 'thisRun') return opts.rootDefences ? defendedRun(state, server, opts) : walkThisRun(state, server, opts);
   if (opts.when === 'restOfTurn') {
     const board = afterRun(state);
     return counted(() => walkRunnerTurn(board, server, opts.corpCredits ?? state.corp.credits, restOfTurn(board, opts.runnerCredits)));
   }
-  return counted(() => walkRunnerTurn(nextTurnBoard(state), server, opts.corpCredits ?? state.corp.credits));
+  const credits = opts.corpCredits ?? state.corp.credits;
+  return counted(() => (opts.rootDefences ? defendedTurn : walkRunnerTurn)(nextTurnBoard(state), server, credits));
+}
+
+/** A root card that ends a run on its own server (CardAI.stopper `thisServer`: Anoetic Void). */
+const stopsHere = (card: CardInstance): boolean => {
+  const f = CARDS[card.cardCode]?.stopper;
+  return f?.effect.kind === 'endRun' && f.where === 'thisServer';
+};
+
+/** An upgrade or asset in the root of `server` that can keep the Runner out: a run stopper there, or an approach toll. */
+const defends = (card: CardInstance): boolean => stopsHere(card) || !!approachFacts(card);
+
+/**
+ * The most the Corp could still pay for the root defences of `server` (its own question: rezzed or not), `but` one card:
+ * the rez costs of the unrezzed ones and the credits a stopper's use takes (Anoetic Void's 2). 0 with none to pay for.
+ */
+export const rootDefenceCost = (state: GameState, server: string, but: CardInstance): number =>
+  (state.corp.servers[server]?.root ?? []).filter(c => defends(c) && c.instanceId !== but.instanceId).reduce((n, c) => {
+    const use = stopsHere(c) ? CARDS[c.cardCode]?.stopper?.cost : undefined;
+    return n + (c.isRezzed ? 0 : rezCost(state, c)) + (use?.kind === 'creditsAndHq' ? use.credits : 0);
+  }, 0);
+
+/**
+ * A count (`plain`, by the ice) with the server's root defences: its approach tolls (Manegarm Skunkworks) and its run
+ * stopper (Anoetic Void), the unrezzed ones as the Corp could rez them (6.9.4e, before both act at the approach, 6.9.4g).
+ * The Corp's own question: it knows its unrezzed cards. Each set of them the Corp can pay for is marked rezzed on a copy
+ * of the board and the ice sets are asked (`ask`) with what is left of its money; the cheapest set that holds, root and
+ * ice together, is the answer, else the count without them. A walk over its budget (WALK_BUDGET) ends the asking with the
+ * best answer so far, so no server is called held for a walk given up. A set holds one active copy of a unique card
+ * (10.1.1: a second trashes the first).
+ */
+function withDefences(state: GameState, server: string, corpCredits: number, plain: Hold, ask: (board: GameState, corpCredits: number) => Hold): Hold {
+  const root = state.corp.servers[server]?.root ?? [];
+  const unrezzed = root.filter(c => !c.isRezzed && defends(c));
+  if (!unrezzed.length && !root.some(c => c.isRezzed && stopsHere(c))) return plain;
+  let best = plain;
+  // Copies of one card are one choice: the root's unrezzed defences by card, one of each
+  const cards = unrezzed.filter((c, i) => unrezzed.findIndex(o => o.cardCode === c.cardCode) === i && !sameNameUniques(state, c).some(o => root.includes(o)));
+  for (const set of subsets(cards)) {
+    const cost = set.length ? rezSetCost(state, set, corpCredits).pool : 0;
+    if (cost > corpCredits || (best.holds && cost >= best.rezCost)) continue;
+    const up = set.map(c => c.instanceId);
+    let h: Hold;
+    try {
+      h = ask(set.length ? withRootRezzed(state, server, up) : state, corpCredits - cost);
+    } catch (e) {
+      if (e instanceof WalkBudget) return best;
+      throw e;
+    }
+    if (h.holds && (!best.holds || h.rezCost + cost < best.rezCost)) best = { ...h, rez: [...(h.rez ?? []), ...up], rezCost: h.rezCost + cost };
+  }
+  return best;
+}
+
+/** A copy of the board with these root cards of `server` marked rezzed (nothing paid, nothing triggered). */
+export function withRootRezzed(state: GameState, server: string, ids: string[]): GameState {
+  const sv = state.corp.servers[server];
+  return { ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [server]: { ...sv, root: sv.root.map(c => (ids.includes(c.instanceId) ? { ...c, isRezzed: true } : c)) } } } };
+}
+
+/** walkRunnerTurn with the server's root defences. */
+const defendedTurn = (state: GameState, server: string, corpCredits: number): Hold =>
+  withDefences(state, server, corpCredits, walkRunnerTurn(state, server, corpCredits), (board, credits) => walkRunnerTurn(board, server, credits, undefined, true));
+
+/** walkThisRun with the server's root defences. */
+const defendedRun = (state: GameState, server: string, opts: HoldOptions): Hold =>
+  withDefences(state, server, opts.corpCredits ?? state.corp.credits, walkThisRun(state, server, { ...opts, rootDefences: false }), (board, corpCredits) => walkThisRun(board, server, { ...opts, corpCredits }));
+
+/** Every subset of `list`, the empty one first. */
+const subsets = <T>(list: T[]): T[][] => list.reduce<T[][]>((all, x) => [...all, ...all.map(s => [...s, x])], [[]]);
+
+/**
+ * The run stopper in the root of `server` (walk/stoppers.ts, the one collector), for withDefences' walks (`thisRun`: the
+ * run under way). One at most: the walk gives the Runner one rerun after a stopper's end (Traversal `reopen`), so a second stopper would read as a lock.
+ * Its worth lost is no part of the Corp's count of credits.
+ */
+function rootStopper(state: GameState, server: string, thisRun = false): WalkStopper[] {
+  const mine = new Set(state.corp.servers[server]?.root.filter(stopsHere).map(c => c.instanceId));
+  return serverStoppers(state, server, thisRun, card => CARDS[card.cardCode]?.stopper, () => 0, () => 0).filter(s => mine.has(s.id)).slice(0, 1);
 }
 
 /**
@@ -656,10 +742,15 @@ const corpReading: Reading<number> = {
   floor: 0,
 };
 
+/** The Corp's reading where a stopper can end the run: the rerun after it reads the clicks left, so the memo keys carry them, and makes the walk large enough to need a budget. */
+const stopperReading: Reading<number> = { ...corpReading, keysClicks: true, budget: WALK_BUDGET };
+/** The same for the run under way alone: a run after the stopper's end is another run. */
+const oneRunReading: Reading<number> = { ...stopperReading, grain: 'noRerun' };
+
 /** The walk (exported with its parts for tests/holdWalkReference.test.ts, the brute-force reference): the traversal under the Corp's reading. */
 export class Walk extends Traversal<number> {
-  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean, draws?: WalkDraws) {
-    super(corpReading, board, targets, memo, retries, draws);
+  constructor(board: WalkBoard, targets: SearchTarget[], memo?: Map<string, number>, retries?: boolean, draws?: WalkDraws, rerun = true) {
+    super(!targets.some(t => t.stoppers?.length) ? corpReading : rerun ? stopperReading : oneRunReading, board, targets, memo, retries, draws);
   }
 }
 
@@ -910,6 +1001,8 @@ export interface TurnQuestion extends TurnInput {
   sets: { mask: number; rez: number; affordable: boolean; fits?: number[]; costs?: number[] }[];
   /** The server's approach tolls (serverTolls), the same for every set. */
   approach?: TollFacts[];
+  /** The server's root stopper (rootStopper; `rootDefences` asked), the same for every set. */
+  stoppers?: WalkStopper[];
 }
 
 /** A question's answer: the set that holds (its index in `sets`), or the one that asks the most, and its need. */
@@ -919,6 +1012,8 @@ interface TurnAnswer {
   need: number;
   /** The walk work the answer cost (charged back when asked again: walk/traversal.ts walkWork). */
   work: WalkWork;
+  /** No answer: a walk went over its budget (WalkBudget), thrown again when asked again. */
+  over?: WalkBudget;
   /** The run sequence as far as it has been walked (sequenceTo), each step's verdict and walk work kept. */
   steps?: SequenceStep[];
 }
@@ -944,7 +1039,7 @@ export function questionKey(q: unknown): string {
 }
 
 /** walkPick's question (exported for tests/f146HoldQuestion.test.ts: byte-equal to the parent's). */
-export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[]): TurnQuestion {
+export function turnQuestion(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked?: string[], rootStops = false): TurnQuestion {
   const all = state.corp.servers[server]?.ice ?? [];
   const start = walkStart(state, true, !from.rest, picked);
   const base = turnIce(state, start, server);
@@ -976,15 +1071,17 @@ export function turnQuestion(state: GameState, server: string, corpCredits: numb
   // Cheapest first, ties in mask order: the first that holds is the answer
   sets.sort((a, b) => a.rez - b.rez || a.mask - b.mask);
   const approach = serverTolls(state, server, false);
+  const stoppers = rootStops ? rootStopper(state, server) : [];
   const input = turnInput(state, start, [{ server, ice: base }], corpStart(state, base, corpCredits), from);
   return {
     ...input,
-    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base }], input.first, input.board.lenders.flatMap(l => l.facts), input.maxClicks) },
+    board: { ...input.board, hq: hqAsRead(input.board, [{ server, ice: base, ...(stoppers.length ? { stoppers } : {}) }], input.first, input.board.lenders.flatMap(l => l.facts), input.maxClicks) },
     server,
     budget: runnerBudget(state, from),
     ice: base.map(searchIce),
     sets,
     ...(approach.length ? { approach } : {}),
+    ...(stoppers.length ? { stoppers } : {}),
   };
 }
 
@@ -995,6 +1092,7 @@ function setTarget(q: TurnQuestion, k: number): SearchTarget {
     server: q.server,
     ice: q.ice.map((c, i) => ({ ...c, inS: !!(mask & (1 << i)), ...(fits ? { fits: fits[i] } : {}), ...(costs ? { rezCost: costs[i] } : {}) })),
     ...(q.approach ? { approach: q.approach } : {}),
+    ...(q.stoppers ? { stoppers: q.stoppers } : {}),
   };
 }
 
@@ -1056,16 +1154,16 @@ function sequenceTo(q: TurnQuestion, a: TurnAnswer, limit: number): number {
  * only), the server holds only if it holds for every pick (ruling 8 (a)): the answer is the first pick it does not hold
  * for, else the pick whose holding set costs the most (ties: the least margin).
  */
-function walkRunnerTurn(state: GameState, server: string, corpCredits: number, from: TurnFrom = nextTurn(state)): Hold {
+function walkRunnerTurn(state: GameState, server: string, corpCredits: number, from: TurnFrom = nextTurn(state), rootStops = false): Hold {
   const picks = from.rest ? [undefined] : turnEndDerezPicks(state, [server]);
-  if (picks.length === 1) return walkPick(state, server, corpCredits, from, picks[0]);
+  if (picks.length === 1) return walkPick(state, server, corpCredits, from, picks[0], rootStops);
   // The picks that take the most rez money back first (the likeliest to let the Runner in: the answer stops there)
   const ice = state.corp.servers[server]?.ice ?? [];
   const back = (p: string[]) => ice.reduce((n, c) => n + (p.includes(c.instanceId) ? rezCostOf(state, c) : 0), 0);
   picks.sort((a, b) => back(b!) - back(a!));
   let worst: Hold | undefined;
   for (const picked of picks) {
-    const h = walkPick(state, server, corpCredits, from, picked);
+    const h = walkPick(state, server, corpCredits, from, picked, rootStops);
     if (!h.holds) return h;
     if (!worst || h.rezCost > worst.rezCost || (h.rezCost === worst.rezCost && h.margin < worst.margin)) worst = h;
   }
@@ -1073,8 +1171,8 @@ function walkRunnerTurn(state: GameState, server: string, corpCredits: number, f
 }
 
 /** walkRunnerTurn for one start (one pick of the turn's end derez). */
-function walkPick(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked: string[] | undefined): Hold {
-  const q = turnQuestion(state, server, corpCredits, from, picked);
+function walkPick(state: GameState, server: string, corpCredits: number, from: TurnFrom, picked: string[] | undefined, rootStops = false): Hold {
+  const q = turnQuestion(state, server, corpCredits, from, picked, rootStops);
   holdCacheStats.asked++;
   const anchor = pricing().anchor;
   let cache = anchor ? turnAnswers.get(anchor) : undefined;
@@ -1083,9 +1181,16 @@ function walkPick(state: GameState, server: string, corpCredits: number, from: T
   let a = cache?.get(key);
   if (a) chargeWork(a.work);
   else {
-    a = solveTurn(q);
+    const from = workMark();
+    try {
+      a = solveTurn(q);
+    } catch (e) {
+      if (!(e instanceof WalkBudget)) throw e;
+      a = { holds: false, set: -1, need: 0, work: workSince(from), over: e };
+    }
     cache?.set(key, a);
   }
+  if (a.over) throw a.over;
   return questionHold(q, a);
 }
 
@@ -1334,6 +1439,8 @@ export interface RunQuestion {
   sets: { cost: number; up: string[]; fits?: number[]; costs?: Record<string, number> }[];
   /** The server's approach tolls still ahead (serverTolls, `thisRun`). */
   approach?: TollFacts[];
+  /** The server's root stopper (rootStopper, `rootDefences` asked). */
+  stoppers?: WalkStopper[];
 }
 
 /** The question 'thisRun' asks (walkThisRun's gathering: the only part of it that reads `state`). */
@@ -1348,9 +1455,11 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const budget = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits + (state.activePlayer === 'runner' ? rig.reduce((n, c) => n + counterCredits(c), 0) : 0);
   // The approach tolls still ahead (6.9.4g): with one, a run with no position (no ice, 6.9.1; the server's approach not
-  // yet made, 6.9.4f, or its toll's prompt open) is asked from past the last ice, so the walk reaches the toll
+  // yet made, 6.9.4f, or its toll's prompt open) is asked from past the last ice, so the walk reaches the toll; the
+  // same for a root stopper
   const tolls = run && sv ? serverTolls(state, server, true) : [];
-  const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);
+  const stoppers = opts.rootDefences && run && sv ? rootStopper(state, server, true) : [];
+  const pos = opts.from ?? run?.icePosition ?? (tolls.length || stoppers.length ? -1 : null);
   const none: RunQuestion = { server, pos: pos ?? -1, budget, none: true, ice: [], board: null, first: null, sets: [] };
   if (!run || !sv || pos === null) return none;
   const credits = opts.corpCredits ?? state.corp.credits;
@@ -1393,7 +1502,7 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   // The run's encounters so far (the engine's count, the encounter under way included), where a first-ice use reads them
   const enc = board.firstIce ? Math.min(run.runFlags?.encounters ?? 0, board.firstIce.cap) : 0;
   const first: WalkState = { ...firstState(state, start, state.runner.clicks, spare + base), fund: run.bonusCredits + (run.badPublicityCredits ?? 0), enc };
-  return { server, pos, budget, none: false, ice: ice0.map(searchIce), board, first, sets, ...(tolls.length ? { approach: tolls } : {}) };
+  return { server, pos, budget, none: false, ice: ice0.map(searchIce), board, first, sets, ...(tolls.length ? { approach: tolls } : {}), ...(stoppers.length ? { stoppers } : {}) };
 }
 
 /** The search of a 'thisRun' question (pure: it reads `q` alone): the cheapest set that holds, else the most asked. */
@@ -1409,7 +1518,7 @@ function solveRun(q: RunQuestion): Hold {
     if (set.cost >= best) continue;
     const up = new Set(set.up);
     const ice = q.ice.map((c, i) => ({ ...c, inS: up.has(c.id), ...(set.fits ? { fits: set.fits[i] } : {}), ...(set.costs && c.id in set.costs ? { rezCost: set.costs[c.id] } : {}) }));
-    const need = new Walk(q.board, [{ server: q.server, ice, ...(q.approach ? { approach: q.approach } : {}) }], undefined, false).fromIce({ ...q.first }, q.pos);
+    const need = new Walk(q.board, [{ server: q.server, ice, ...(q.approach ? { approach: q.approach } : {}), ...(q.stoppers ? { stoppers: q.stoppers } : {}) }], undefined, false, undefined, false).fromIce({ ...q.first }, q.pos);
     if (need > mostNeed) mostNeed = need;
     if (need > budget) {
       best = set.cost;

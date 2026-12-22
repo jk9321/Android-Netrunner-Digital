@@ -11,7 +11,7 @@ export type { GameSetup } from './engine/gameState';
 export { executeAction, isLegalAction, paymentQuote, addLog } from './engine/gameEngine';
 export { copyBoard } from './engine/boardCopy';
 export type { PaymentQuote, PaymentSource } from './engine/cardEffects';
-export { findLegalAction, getLegalActions } from './engine/legalActions';
+export { findLegalAction, getLegalActions, legalActionsWhere } from './engine/legalActions';
 export { newSignals } from './engine/signals';
 export { activePrompt } from './engine/prompts';
 export { actingSide, currentStep, priorityHolder, wantsStop, isRunStep, isActionStep } from './engine/priority';

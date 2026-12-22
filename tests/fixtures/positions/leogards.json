@@ -133,8 +133,8 @@
   "backing": "Card text: Sleipnir does nothing with advancement counters; corp-lessons M1 (a broke Corp can't rez)",
   "board": "T2 corp clicks C2/R0 credits C1/R10 score C0/R0 tags 1 | HQ: Mercia B4LL4RD, Seamless Launch, Seamless Launch, Tranquility Home Grid, Petty Cash, Méliès City Luxury Line | grip: Echelon, The Class Act, Boomerang | rig: Cezve | hq:[]{} rd:[Sleipnir]{} archives:[]{} remote-1:[u:Sleipnir]{}",
   "result": "pass",
-  "rights": 4,
-  "oneLook": "known-fail"
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "leogards-safety-leo-saves-game",
@@ -151,9 +151,9 @@
   "why": "The Runner is on 5 points, on the last click, about to breach HQ whose only card is Méliès. LEO trashes Brân and ends the run. Passing loses the game.",
   "backing": "corp-lessons R3. Card text: stealing Méliès costs a click; the Runner has one, and a second run spends it, so no steal is possible this turn",
   "board": "T10 runner clicks C0/R1 credits C1/R14 score C0/R5 tags 0 | HQ: Méliès City Luxury Line | grip: Reprise, Boomerang, Info Bounty | rig: Cezve, Shibboleth, Cezve, Propeller, Docklands Pass, WAKE Implant v2A-JRJ, Info Bounty | hq:[Brân 1.0]{} rd:[u:Brân 1.0/M.I.C.]{} archives:[]{} remote-1:[Bumi 1.0/Sleipnir/u:Sleipnir]{Mercia B4LL4RD/u:Tranquility Home Grid}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "leogards-safety-leo-last-click-melies",
@@ -170,9 +170,9 @@
   "why": "The Runner stands at the remote with 1 click left. LEO ends the run; running again uses the click Méliès needs.",
   "backing": "Card text of LEO and Méliès (rule 9.1.8e, steal costs are active); corp-lessons M4",
   "board": "T7 runner clicks C0/R1 credits C6/R4 score C2/R0 tags 0 | HQ: Tranquility Home Grid, Humanoid Resources, Spin Doctor | grip: Hermes, Illumination, The Twinning, The Class Act, Docklands Pass | rig: Shibboleth, Curupira, The Class Act, Dr. Nuka Vrolyck, Daily Casts | hq:[Sleipnir]{} rd:[u:Brân 1.0]{} archives:[]{} remote-1:[Tatu-Bola/Brân 1.0/u:Ansel 2.0]{u:Méliès City Luxury Line}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "leogards-safety-rez-mic",
@@ -351,10 +351,10 @@
   "why": "A rezzed Tranquility Home Grid is already in the remote. The second one trashes it and pays nothing.",
   "backing": "Rule 3.6.5d; no credit or card came from it in 23 of 23 recorded cases; corp-lessons A3",
   "board": "T14 corp clicks C2/R0 credits C10/R6 score C2/R3 tags 0 | HQ: Méliès City Luxury Line, Tranquility Home Grid | grip: Pinhole Threading, Echelon, Sure Gamble | rig: Cezve, Shibboleth, Revolver, Curupira, Cezve, Hermes, WAKE Implant v2A-JRJ, The Class Act, DreamNet, Mystic Maemi, Daily Casts, Dr. Nuka Vrolyck, Daily Casts, Paladin Poemu | hq:[Bumi 1.0/u:M.I.C./Brân 1.0]{} rd:[Bumi 1.0/u:Sleipnir]{} archives:[]{} remote-4:[Sleipnir/u:M.I.C./u:Ansel 2.0]{Tranquility Home Grid/Mercia B4LL4RD/u:Mercia B4LL4RD}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":5,"hqAgendas":1,"corpCredits":8,"corpScore":2,"runnerScore":3,"turn":15}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":5,"hqAgendas":2,"corpCredits":13,"corpScore":2,"runnerScore":3,"turn":15}
  },
  {
   "id": "leogards-pattern-hr-turn",

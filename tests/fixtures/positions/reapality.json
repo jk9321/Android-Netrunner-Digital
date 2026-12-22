@@ -14,10 +14,10 @@
   "why": "T8, grip 3, 3 tags. All four Shipment counters go on Orbital Superiority: score it, 4 meat, win. One counter on Tomorrow's Headline loses the kill.",
   "backing": "Exact line on card text; winNowAction finds it on this board. Runner's grip count and tags are open information.",
   "board": "T8 corp clicks C0/R0 credits C6/R0 score C0/R4 tags 3 | HQ: Reaper Function, Oppo Research, Next Big Thing, Bigger Picture | grip: Dr. Nuka Vrolyck, “Knickknack” O’Brian, Khusyuk | rig: Muse, Propeller, Muse, Revolver | hq:[Doomscroll]{} rd:[]{} archives:[]{} remote-1:[Ping]{u:The Holo Man} remote-3:[]{Gaslight} remote-4:[]{Svyatogor Excavator} remote-6:[]{Spin Doctor} remote-7:[]{u:Tomorrowʼs Headline} remote-8:[]{u:Orbital Superiority}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":1,"hqAgendas":1,"corpCredits":4,"corpScore":2,"runnerScore":6,"turn":9}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":1,"hqAgendas":1,"corpCredits":6,"corpScore":2,"runnerScore":4,"turn":8}
  },
  {
   "id": "reapality-shipment-kill-700102",
@@ -34,10 +34,10 @@
   "why": "T10, grip 3, 5 tags, Runner on 6 points. Same as above: Orbital, not Headline.",
   "backing": "Exact line on card text; winNowAction finds it.",
   "board": "T10 corp clicks C0/R0 credits C2/R3 score C0/R6 tags 5 | HQ: Reaper Function, Next Big Thing, Nihilo Agent, Ping, Behold!, Nihilo Agent | grip: The Class Act, Backstitching, Mystic Maemi | rig: Devadatta Drone | hq:[Unsmiling Tsarevna/Unsmiling Tsarevna]{The Holo Man} rd:[u:Doomscroll]{} archives:[]{} remote-3:[]{Svyatogor Excavator} remote-8:[u:Virtual Service Agent]{} remote-10:[]{u:Nihilo Agent} remote-11:[]{u:Tomorrowʼs Headline} remote-12:[]{u:Orbital Superiority}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":3,"hqAgendas":1,"corpCredits":2,"corpScore":2,"runnerScore":8,"turn":10}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":3,"hqAgendas":1,"corpCredits":2,"corpScore":2,"runnerScore":6,"turn":10}
  },
  {
   "id": "reapality-bigger-picture-kill-702348",
@@ -54,10 +54,10 @@
   "why": "T6, grip 2, 3 tags, End of the Line in HQ. Leave a tag on: End of the Line wins this turn. Taking all three off for credits throws it away.",
   "backing": "Exact line; each accepted answer leaves a winning line, the fourth (3) leaves none (checked by search).",
   "board": "T6 corp clicks C1/R0 credits C1/R10 score C0/R5 tags 3 | HQ: Federal Fundraising, Gaslight, Nihilo Agent, Next Big Thing, End of the Line, Orbital Superiority, Federal Fundraising, End of the Line | grip: Manuel Lattes de Moura, Gourmand | rig: Rising Tide | hq:[]{} rd:[u:Unsmiling Tsarevna]{} archives:[]{} remote-1:[Virtual Service Agent/Unsmiling Tsarevna]{u:The Holo Man} remote-2:[]{Spin Doctor} remote-3:[]{u:Oracle Thinktank}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":1,"hqAgendas":2,"corpCredits":8,"corpScore":1,"runnerScore":5,"turn":7}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":1,"hqAgendas":2,"corpCredits":0,"corpScore":0,"runnerScore":5,"turn":6}
  },
  {
   "id": "reapality-bigger-picture-kill-700103",
@@ -74,10 +74,10 @@
   "why": "T3, grip 2, 2 tags, 3 credits, one click, End of the Line in HQ. Keep a tag and win.",
   "backing": "Exact line; answer 2 leaves no win (checked by search).",
   "board": "T3 corp clicks C1/R0 credits C3/R12 score C0/R0 tags 2 | HQ: Oppo Research, Ping, Predictive Planogram, The Holo Man, Virtual Service Agent, End of the Line, Gaslight | grip: Docklands Pass, Shibboleth | rig: Cezve, Carmen | hq:[]{} rd:[u:Ping]{} archives:[]{} remote-1:[]{Nihilo Agent} remote-2:[]{Svyatogor Excavator} remote-3:[]{u:Orbital Superiority}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":16,"corpScore":0,"runnerScore":2,"turn":4}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":1,"hqAgendas":0,"corpCredits":2,"corpScore":0,"runnerScore":0,"turn":3}
  },
  {
   "id": "reapality-two-eotl-701440",
@@ -234,9 +234,9 @@
   "why": "T4, Svyatogor's trash: Ping is HQ's only ice and four agendas sit behind it. Trash a Nihilo Agent (three on the table) or nothing.",
   "backing": "corp-lessons H2; pilot's notes (Svyatogor is for Nihilo).",
   "board": "T4 corp clicks C3/R0 credits C5/R0 score C0/R2 tags 0 | HQ: Tomorrowʼs Headline, Next Big Thing, Orbital Superiority, Unsmiling Tsarevna, Orbital Superiority, Reaper Function, Federal Fundraising | grip: Urban Art Vernissage, Environmental Testing, DZMZ Optimizer, Self-modifying Code, Coalescence | rig: Muse, Slap Vandal, DZMZ Optimizer | hq:[u:Ping]{} rd:[]{} archives:[]{} remote-1:[]{Nihilo Agent} remote-2:[]{Nihilo Agent} remote-3:[]{Nihilo Agent} remote-4:[]{Svyatogor Excavator}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "reapality-ydl-first-700547",
