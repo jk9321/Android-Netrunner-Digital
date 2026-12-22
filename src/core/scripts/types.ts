@@ -457,6 +457,12 @@ export interface Subroutine {
   resolve(ctx: EffectContext): void;
 }
 
+/** Counters an ice places on itself as it is rezzed (IceScript.countersOnRez). */
+export interface RezCounters {
+  kind: 'advancement' | 'power';
+  count: number;
+}
+
 export interface IceScript {
   subroutines: Subroutine[];
   /**
@@ -468,11 +474,12 @@ export interface IceScript {
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
   /**
-   * Advancement counters this ice places on itself as it is rezzed, by the state now (Logjam: 1, plus 1 for each card type
-   * among faceup cards in Archives). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
+   * The counters this ice places on itself as it is rezzed, their kind and number by the state now (Logjam: advancement, 1
+   * plus 1 for each card type among faceup cards in Archives; Envelopment: 4 power; Echo: 1 power, its own harmonic rez,
+   * rule 8.1.2e). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
    * (src/ai/subroutineCosts.ts asRezzed).
    */
-  countersOnRez?(state: GameState, ice: Card): number;
+  countersOnRez?(state: GameState, ice: Card): RezCounters;
   /** "When the Runner encounters this ice" (Funhouse). */
   onEncounter?(ctx: EffectContext): void;
   /** "When you rez this ice during a run against this server" (Ping). */
