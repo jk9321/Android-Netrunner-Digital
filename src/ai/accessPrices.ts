@@ -57,7 +57,7 @@ export function trapCost(state: GameState, code: string, advancements: number, z
   return damage + tags + credits;
 }
 /**
- * Run scoring in the model's units (Jeff's rule): stealing p points is
+ * Run scoring in the model's units: stealing p points is
  * worth what they add to the Runner's score on the point clock, plus a share
  * of what they would have added to the Corp's (an agenda stolen is one the
  * Corp doesn't score). The share is larger in a remote, where the Corp is

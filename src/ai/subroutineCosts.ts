@@ -710,7 +710,7 @@ export const traceNeed = (state: GameState, base: number): number => traceMatch(
 export const spendCost = (state: GameState, credits: number, grip?: number): number => creditCost(state, credits, grip);
 /** A click spent on a run, in the run prices' units. */
 export const runClick = (state?: GameState): number => (state ? clickPrice(state, 'runner', 'runner') : clickRate());
-/** A tag taken (Jeff's rule): the cheaper of clearing it (a click and 2 credits) and what it costs to keep it; `n` tags given at once (the owner's difference for n). */
+/** A tag taken: the cheaper of clearing it (a click and 2 credits) and what it costs to keep it; `n` tags given at once (the owner's difference for n). */
 export function tagCost(state: GameState, n = 1): number {
   // A run still to start takes its click first (what's left to clear the tag with)
   const s = !state.activeRun ? { ...state, runner: { ...state.runner, clicks: state.runner.clicks - 1 } } : state;
