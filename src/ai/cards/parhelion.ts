@@ -6,6 +6,7 @@ import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
 import { coreSlotWorth, coreStep, damageAfterClock, damageWorth, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
+import { turnStartDamage } from './answers';
 import { CardAI, TagUse } from './types';
 import { P } from '../pricing';
 import { K } from '../params';
@@ -358,6 +359,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { damage: 1.5 } },
     // "When your turn begins, you may trash this asset to do 2 net damage" (5.6.1d)
     boardDamage: () => [{ damage: 2, clicks: 0 }],
+    corpTurnDamage: turnStartDamage(2),
     value: { keep: 1.5 },
     // 2 net damage as a turn begins, the asset trashed
     corp: (state, _code, { cost, risk, clockReads }) => ({ keep: Math.max(0.3, (clockReads ? damageAfterClock(state, 2, 0.8, risk, true) : 0.8 * damageWorth(state, 2)) - cost) }),

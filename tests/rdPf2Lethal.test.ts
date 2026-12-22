@@ -274,8 +274,8 @@ describe('R-322: "a successful run during their last turn" is read from this tur
     expect(ownTurnDamage(s, MR)).toBe(0);
     expect(certainHit(s, 1).hit).toBe(0);
     const bare = at(false, false);
-    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(2 * flatlineOdds(bare, lifeGrip(bare), true));
-    expect(flatlineOdds(s, lifeGrip(s), true)).toBeLessThan(0.05);
+    expect(flatlineOdds(s, lifeGrip(s), true)).toBe(0);
+    expect(flatlineOdds(bare, lifeGrip(bare), true)).toBe(0);
     const t = at(true, true);
     expect(certainHit(t, 1).hit).toBe(4);
     expect(flatlineOdds(t, lifeGrip(t), true)).toBe(1);

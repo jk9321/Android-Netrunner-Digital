@@ -9,6 +9,7 @@ import { type RunOptions } from '../runs';
 import { rootCardAccess } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
+import { turnStartDamage } from './answers';
 import { CardAI, TagUse } from './types';
 
 /**
@@ -296,6 +297,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     turnIncome: { credits: 1 }, // When your turn begins, gain 1 credit
     // "Then, if you have 4 credits or less, do 1 net damage" (5.6.1d)
     boardDamage: state => (bladderwortFires(state) ? [{ damage: 1, clicks: 0 }] : []),
+    corpTurnDamage: turnStartDamage(1),
     // Hostile, but nothing happens on access: not a trap (serverOdds.ts isTrap)
     runFacts: { hostileNotTrap: true },
     synergy: { gives: { econ: 0.5, damage: 1 } },
