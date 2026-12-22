@@ -152,7 +152,7 @@
   "right": [{"type":"GAIN_CREDIT"},{"type":"PLAY_OPERATION_OR_EVENT","title":"Petty Cash"},{"type":"PLAY_OPERATION_OR_EVENT","title":"Reanimation Protocol"}],
   "why": "Same mistake with Pharos in the remote.",
   "backing": "both played forward: credit instead +0.93 +- 0.25 points (30 deals); 16 of 16 such agendas stolen next turn",
-  "board": "T4 corp clicks C1/R0 credits C15/R7 score C0/R0 tags 0 | HQ: Measured Response, Reanimation Protocol, Slash and Burn Agriculture, SDS Drone Deployment, The Basalt Spire, Petty Cash | grip: Gachapon, The Twinning, Raindrops Cut Stone, Daily Casts | rig: Afterimage, Rising Tide, Trickster Taka, Paladin Poemu | hq:[u:Event Horizon]{} rd:[u:Winchester]{} archives:[]{} remote-1:[u:Pharos]{}",
+  "board": "T4 corp clicks C1/R0 credits C17/R7 score C0/R0 tags 0 | HQ: Measured Response, Reanimation Protocol, Slash and Burn Agriculture, SDS Drone Deployment, The Basalt Spire, Petty Cash | grip: Gachapon, The Twinning, Raindrops Cut Stone, Daily Casts | rig: Afterimage, Rising Tide, Trickster Taka, Paladin Poemu | hq:[u:Event Horizon]{} rd:[u:Winchester]{} archives:[]{} remote-1:[u:Pharos]{}",
   "result": "known-fail",
   "rights": 0,
   "oneLook": "known-fail",
