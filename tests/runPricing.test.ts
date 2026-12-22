@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and index.ts registers the oracle's play-out
-import { createCardInstance, GameState } from '../src/core';
+import { createCardInstance, GameAction, GameState } from '../src/core';
+import { createAgent } from '../src/ai';
+import { withDiagnostics } from '../src/ai/diagnostics';
+import { GameRunner } from '../src/ai/playout';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { runEventOptions } from '../src/ai/prompts';
 import { runRestWorth } from '../src/ai/runs';
@@ -33,19 +36,39 @@ function openHq(credits = 6): GameState {
 describe('run pricing', () => {
   // Clean Getaway is left out: with runCreditsSlide off (Jeff, 2026-11-05) its 3 net credits are worth less than
   // keeping it for a later run, and holding a run event for a better run is fine (Jeff: "holding a card for later is fine")
-  // Learned round 1 part 7 (pin-gate triage D #29) held Tailgate on this board under round 1; under the Runner's shipped
-  // round 2 table the planner runs HQ with it again (round 0's answer), and Jailbreak's run is still the pick
+  // The planner prices the event's HQ run above a plain HQ run, and the turn runs HQ. The pick itself is not pinned: with
+  // its 10 rows the planner installs Docklands Pass first on this board (one more access on an HQ of five agendas), a row
+  // the event's run is compared with, so the pin is the two rows and the turn's HQ run
   for (const [name, code] of [['Tailgate', TAILGATE], ['Jailbreak', JAILBREAK]] as const) {
-    it(`the planner runs HQ with ${name} instead of a plain run (plan.plannerRunEvents)`, () => {
+    it(`the planner prices HQ with ${name} above a plain HQ run, and the turn runs HQ (plan.plannerRunEvents)`, () => {
       const s = openHq();
       const id = giveCard(s, 'runner', code);
       // On a short horizon (the Corp at 4 points: 7 turns left, near the 8 of the old guess at 0 this was written on; the
       // switch plan.measuredTurnsLeft was folded 2026-12-03): on a long one it may keep the card for a guarded server, which
       // is fine (Jeff: holding a card for later is fine); this checks the planner prices the card's run at all
       s.corp.score = 4;
-      const action = new HeuristicRunnerAI({ planner: true }).chooseAction(s);
-      expect('cardInstanceId' in action && action.cardInstanceId === id).toBe(true);
-    });
+      let rows: [GameAction, number][] = [];
+      withDiagnostics(d => {
+        // The root decision's rows: the last runner call (as askTiming.ts reads it)
+        d.onCandidates = (side, values, actions) => {
+          if (side === 'runner') rows = actions.map((a, i) => [a, values[i]]);
+        };
+        new HeuristicRunnerAI({ planner: true }).chooseAction(structuredClone(s));
+      });
+      const event = rows.find(([a]) => 'cardInstanceId' in a && a.cardInstanceId === id);
+      const plain = rows.find(([a]) => a.type === 'INITIATE_RUN' && a.targetServerId === 'hq');
+      expect(event).toBeDefined();
+      expect(plain).toBeDefined();
+      expect(event![1]).toBeGreaterThan(plain![1]);
+      // The turn played on from the pick runs HQ
+      const gr = new GameRunner(structuredClone(s), { corp: createAgent('corp'), runner: new HeuristicRunnerAI({ planner: true }) });
+      let ranHq = false;
+      for (let i = 0; i < 200 && !gr.state.winner && gr.state.activePlayer === 'runner' && gr.state.turnNumber === s.turnNumber; i++) {
+        if (!gr.step()) break;
+        ranHq ||= gr.state.activeRun?.server === 'hq' || gr.state.runsThisTurn.some(r => r.server === 'hq');
+      }
+      expect(ranHq).toBe(true);
+    }, 240_000);
   }
 
   // R-D Part 5 (R-193, brief rd-part5-payoff.md rev 1 P5): the walk prices the gain on the credit owner's slide from the

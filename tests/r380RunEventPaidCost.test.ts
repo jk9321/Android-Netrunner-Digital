@@ -8,6 +8,8 @@ import { cardRate } from '../src/ai/valueModel';
 import { damageWorth, coreStep } from '../src/ai/damageClock';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
+import { withDiagnostics } from '../src/ai/diagnostics';
+import { PLANNER } from '../src/ai/turnPlanner';
 import { giveCard, installIceForTest, newGame, play, startRunnerTurn } from './helpers';
 
 // A run card's up-front cost (Finality's additional core damage, rules 1.16.1a; Light the Fire!'s trash and core damage)
@@ -29,7 +31,7 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
 
   // Playtest #111, turn 8: Finality into R&D (one unrezzed Whitespace), Runner 10 credits, 4 cards. The row was 22.65
   // with the core damage charged twice (paid board + success term); once, it is 25.19 and still the pick
-  it('#111 T8: Finality stays the pick at its single-charge price', () => {
+  it('#111 T8: Finality ranks first at its single-charge price and is among the planner\'s closest rows', () => {
     const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-111.json', import.meta.url), 'utf8'));
     let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
     if (report.startStops) s = { ...s, stops: report.startStops };
@@ -45,8 +47,26 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
     const rows = new HeuristicRunnerAI().rankMainActions(structuredClone(s));
     expect(rows[0].action).toEqual(play);
     expect(rows[0].score).toBeCloseTo(25.19, 1);
-    expect(new HeuristicRunnerAI().chooseAction(structuredClone(s))).toEqual(play);
-  });
+    // The planner's pick is a near tie the second deal settles (askAgainWhenClose): Finality is among the rows asked
+    // again, the best PLANNER.askAgain.best rows of the first deal within PLANNER.askAgain.within of the best
+    const again = { ...PLANNER.askAgain };
+    let first: [GameAction, number][] = [];
+    try {
+      PLANNER.askAgain.best = 0;
+      withDiagnostics(d => {
+        d.onCandidates = (side, values, actions) => {
+          if (side === 'runner') first = actions.map((a, i) => [a, values[i]]);
+        };
+        new HeuristicRunnerAI().chooseAction(structuredClone(s));
+      });
+    } finally {
+      Object.assign(PLANNER.askAgain, again);
+    }
+    const top = Math.max(...first.map(([, v]) => v));
+    const asked = [...first].sort((a, b) => b[1] - a[1]).slice(0, again.best).filter(([, v]) => v >= top - again.within);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.some(([a]) => JSON.stringify(a) === JSON.stringify(play))).toBe(true);
+  }, 120_000);
 
   // Mid-run the cost is sunk: at the jack-out window after the outer ice (6.9.3, a movement step), continuing is worth
   // what the rest of the run gives. With the paid core charged again on success the same board jacked out

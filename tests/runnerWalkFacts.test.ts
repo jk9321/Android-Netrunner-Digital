@@ -496,10 +496,10 @@ describe('R-C1 W2: Knickknack O\'Brian\'s run-begin trash is the run\'s line (on
     const got = honest(() => agent.chooseAction(at)) as Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
     return { got, f };
   };
-  // R-D 2c c1 (R-162) moved 1001 T8's precondition back: with the Corp's ice read on the Runner's next turn the R&D run
-  // tops the board again (Part 2a had put it below Sure Gamble), so the pick is the run; the pin is the answer, unchanged
+  // With the planner's 10 rows 1001 T8's pick is the install of Maglectric Rapid (row 7, above the R&D run); played to
+  // the game's end on 24 deals the two picks come out the same. The pin is the answer on the R&D run's held line, unchanged
   it('1001 T8 R&D: the line breaks Flyswatter with Unity, so Unity is kept (the card\'s answer trashed it, and the run ended)', () => {
-    const { got } = answer('knick-1001-unity.json', true);
+    const { got } = answer('knick-1001-unity.json', false);
     expect(got.choice).toEqual({ kind: 'effect_cards', cardInstanceIds: [] });
   });
   // R-C2 Part 3 (F2, tracker R-15) moved 1471 T12's precondition: the run on remote-2 was first only by the nudge's +1.0

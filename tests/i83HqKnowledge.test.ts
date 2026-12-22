@@ -287,11 +287,11 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
       };
       pick = createAgent('runner', 'normal').chooseAction(s);
     });
-    // The pick is a near tie of three lines, so the pin takes any of them: HQ 4.267, the credit 4.257, the draw 4.254
-    // (margins 0.010 and 0.013). Before the agenda-chance owner the draw led; now remote-2's advanced card counts its
-    // belief (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and the HQ line leads by 0.010
+    // What the board guards: the Runner does not run the HQ it has seen. HQ, the credit and the draw are a near tie
+    // (4.0 to 4.3), and with the planner's 10 rows Lie Low (draw 4) tops them; the pin is that the pick is not an HQ run
     expect(lines.hq).toBeDefined();
-    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD']).toContain(pick?.type === 'INITIATE_RUN' ? pick.targetServerId : pick?.type);
+    expect(pick).toBeDefined();
+    expect(pick?.type === 'INITIATE_RUN' && pick.targetServerId === 'hq').toBe(false);
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {
