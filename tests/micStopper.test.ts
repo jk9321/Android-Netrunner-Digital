@@ -19,7 +19,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 
 const T = 60_000;
-const C = { MIC: '34036', LEO: '35035', BRAN: '30039', OFFWORLD: '30067', MELIES: '36026', UNITY: '30026' };
+const C = { MIC: '34036', LEO: '35035', BRAN: '30039', OFFWORLD: '30067', MELIES: '36026', UNITY: '30026', FLYSWATTER: '35079' };
 
 describe('the Runner\'s walk meets M.I.C.\'s end as a toll', () => {
   /** A faceup agenda in remote 1 behind M.I.C., the Runner with Unity, $40 and `clicks` before the run's own. */
@@ -59,6 +59,32 @@ describe('the Runner\'s walk meets M.I.C.\'s end as a toll', () => {
     // Before the run 3 clicks: with both losses broken Méliès is stolen; the line that reaches it breaks them
     const a = line(remote(C.MELIES, 3));
     expect(a.line.find(x => x.kind === 'break')).toMatchObject({ broken: [0, 1, 2] });
+  });
+  it('both its "loses [click]" fire: 3 clicks and money to break only the end leave none to pay with', { timeout: T }, () => {
+    const s = remote(C.OFFWORLD, 3);
+    s.runner.credits = 4;
+    const a = line(s);
+    expect(a.line.find(x => x.kind === 'break')).toMatchObject({ broken: [2] });
+    expect(a.reaches).toBe(false);
+    expect(a.end).toMatchObject({ stop: ['0.0'], clicks: 0 });
+  });
+  it('one "loses [click]" fires: the click left of 3 pays, so the run gets in', { timeout: T }, () => {
+    const s = remote(C.OFFWORLD, 3);
+    s.runner.credits = 5;
+    const a = line(s);
+    expect(a.line.find(x => x.kind === 'break')).toMatchObject({ broken: [0, 2] });
+    expect(a.reaches).toBe(true);
+  });
+  it('one "loses [click]" fires, then M.I.C. is used and paid: the last click is left for Méliès', { timeout: T }, () => {
+    // Flyswatter outside takes the last credit, so ending the run and running again is no way in: the click is paid
+    const s = remote(C.MELIES, 4);
+    installIceForTest(s, C.FLYSWATTER, 'remote1', true);
+    s.runner.credits = 6;
+    const a = line(s);
+    expect(a.line.filter(x => x.kind === 'break').map(x => x.broken)).toEqual([[0], [0, 2]]);
+    expect(a.line.at(-1)).toMatchObject({ kind: 'toll', answer: 'clicks' });
+    expect(a.reaches).toBe(true);
+    expect(a.end).toMatchObject({ stop: ['0.0'], clicks: 1 });
   });
   it('LEO beside it: the two ends, one of them payable, stop what one alone does not', { timeout: T }, () => {
     expect(line(remote(C.OFFWORLD, 2, { leo: true })).reaches).toBe(true);
