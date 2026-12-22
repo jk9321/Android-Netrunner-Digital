@@ -495,9 +495,12 @@ export interface CardAI {
    */
   placesOn?: 'advanceable' | 'any' | 'ice';
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), the most it can give where
-   * conditional (Wage Workers), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
+   * conditional (Wage Workers; an identity's: the first operation of a turn while it is flipped, Nebula), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
    * action phase can spend (Otto Campaign's come as the turn begins; Luminal Transubstantiation's can't score). */
   clicksGiven?: number;
+  /** Cards one use installs from HQ for the one click it costs (Top-Down Solutions: 2): each past the first saves a click in
+   * winNow.ts's count of what this turn can still score. */
+  installsFromHq?: number;
   /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
   countsIcedRoots?: boolean;
   /**
