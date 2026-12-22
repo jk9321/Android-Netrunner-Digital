@@ -21,7 +21,7 @@ import { type BreachPurse } from '../src/ai/accessPrices';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
-const TOUCHSTONE = '36021', METHUSELAH = '36020', MANEGARM = '30042', REGOLITH = '30071';
+const TOUCHSTONE = '36021', METHUSELAH = '36020', MANEGARM = '30042', REGOLITH = '30071', ANTHILL = '35072';
 const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/r146/${name}.json`, import.meta.url), 'utf8'));
 const ask = (s: GameState) => inDecision(s, 'runner', () => runLine(s, s.activeRun!.server, inRunOptions(s, undefined)));
 const rigCard = (s: GameState, code: string) => [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].find(c => c.cardCode === code)!;
@@ -80,8 +80,9 @@ describe('R-146: a card credit spent in a run, priced at its card (bar 1)', () =
   it('guard: Touchstone 1 and Methuselah 5 pay a toll; the walk\'s price is each card\'s credits at its own rate, equal to the leaf\'s difference', () => {
     const s = newGame();
     installCorpForTest(s, MANEGARM, 'remote-9', true);
-    const reg = installCorpForTest(s, REGOLITH, 'remote-9', true);
-    s.corp.servers['remote-9'].root.find(c => c.instanceId === reg)!.tokens.credit = 15;
+    // A full Anthill: worth the toll and the trash to the Runner (a full Regolith is not at this bank)
+    const hill = installCorpForTest(s, ANTHILL, 'remote-9', true);
+    s.corp.servers['remote-9'].root.find(c => c.instanceId === hill)!.tokens.credit = 8;
     startRunnerTurn(s);
     s.runner.clicks = 2;
     s.runner.credits = 3;

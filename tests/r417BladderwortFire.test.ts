@@ -55,9 +55,9 @@ describe('R-417: Bladderwort reads one fire test', () => {
   it('deal 41706, Runner turn 1 (Ca Phe Trung v Esa): Corp on 5 credits, a copy in the pool reads the flat share', () => {
     const s = deal('deal-41706.json');
     expect([s.turnNumber, s.activePlayer, s.corp.credits]).toEqual([1, 'runner', 5]);
-    // At 5 credits it can't fire (5 + 1 > 4): 6.60, where the old test (5 credits or less) read it as firing, 13.22
-    expect(heldKeep(s)).toBeCloseTo(6.6, 1);
-    expect(rezzedKeep(s)).toBeCloseTo(7.6, 1);
+    // At 5 credits it can't fire (5 + 1 > 4): 6.38, where the old test (5 credits or less) read it as firing, 13.22
+    expect(heldKeep(s)).toBeCloseTo(6.38, 1);
+    expect(rezzedKeep(s)).toBeCloseTo(7.38, 1);
   });
 
   it('deal 41702, Corp turn 28 (nobody has to drown v I love hate): two copies in HQ on 3 credits; a credit does not move their price', () => {

@@ -34,10 +34,10 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
+import { type OwnTurnTrigger, archivesWantsIce, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
 import { breachAccesses } from './accessPrices';
 import { isTrap } from './serverOdds';
-import { bypassesAhead, iceCreditNeed } from './iceCosts';
+import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
@@ -1228,10 +1228,10 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
-      // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
-      const atMatch = matchPointRez(state, card);
-      if (atMatch === 'rez') return rez;
-      if (atMatch === 'pass') continue;
+      // The stop at match point is made, and a rez that would spend the run's stop is not (rezTiming.ts rezForRun)
+      const forRun = rezForRun(state, card);
+      if (forRun === 'rez') return rez;
+      if (forRun === 'pass') continue;
       // Ice the run bypasses once rezzed (iceCosts.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
@@ -1249,12 +1249,9 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
-      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
-      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
-        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
-        return rez;
-      }
+      // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
+      // counters)
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) return rez;
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1273,7 +1270,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // one elsewhere only for a stake here
       const copies = sameNameUniques(state, card);
       if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
-      if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
+      if (credits - price >= reserve && (stakes || isCentral(serverId)) && rezForRun(state, card) !== 'pass') return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
     // active copy is no bar: its own draw is spent, and the new one pays again
@@ -1286,21 +1283,6 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
-}
-
-/**
- * Unrezzed ice further in on this run (below `position`) that stops it, with the Runner on `budgetLeft` after this ice's
- * toll, and that the Corp can rez now but not once it has paid `price` here: the rez here would spend the stop.
- */
-function starvesInner(state: GameState, server: ServerState, position: number, price: number, budgetLeft: number): boolean {
-  const credits = state.corp.credits;
-  return server.ice.slice(0, position).some(c => {
-    if (c.isRezzed) return false;
-    const cost = safeRezCost(state, c);
-    if (cost > credits || cost <= credits - price) return false;
-    const need = runIceNeed(state, c);
-    return need === BLOCK || need > budgetLeft;
-  });
 }
 
 /**
