@@ -14,7 +14,7 @@ import { CARDS } from '../src/ai/cards';
 import { extraAccessWorth, serverValue } from '../src/ai/breachWorth';
 import { accessDamage, accessHit, agendaOdds } from '../src/ai/effectValues';
 import { asSide } from '../src/ai/synergy';
-import { cont, newGame, run, startRunnerTurn } from './helpers';
+import { cont, newGame, run, setIdentity, startRunnerTurn } from './helpers';
 
 const BYTE = '35050'; // "anywhere except in Archives, you may pay 4 credits. If you do, give the Runner 1 tag and do 3 net damage."
 const URTICA = '30045'; // "while it is installed, do 2 net damage plus 1 net damage for each hosted advancement counter."
@@ -22,6 +22,7 @@ const BEHOLD = '34051'; // "anywhere except in Archives, you may pay 4 credits t
 const ESCA = '36038'; // "they lose 1 credit. If they are tagged, do 1 net damage."
 const ANGELIQUE = '34063'; // Threat 3 -> ... Do 1 meat damage. "while it is rezzed, you may pay 2 credits to do 2 meat damage."
 const MARY = '34093';
+const MERCURY = '34010'; // Once per turn: breaching HQ or R&D with no subroutine broken that run, you may access 1 additional card
 const ROTARY = '36014';
 const SURE_GAMBLE = '30063';
 const NOT_TRAP = '30055'; // a Corp non-trap, non-agenda (runnerPrices.test.ts)
@@ -183,6 +184,29 @@ describe('R-181 (red team M4): the extra-access answers read the access price', 
     };
     expect(answerOf(MARY, 'extra', breach(2))).toEqual({ kind: 'effect_choice', optionId: 'no' }); // the third card is Byte!
     expect(answerOf(MARY, 'extra', breach(null))).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+  });
+
+  it('Mercury (R-420): free extra access of the breached central, a known Byte! at the next R&D position declined', () => {
+    // Mercury as the Runner's identity, R&D breached with nothing broken: its prompt as the breach begins (7.3.5b)
+    const breach = (server: 'rd' | 'hq', byteAt: number | null) => {
+      let s = huntBoard({ bytes: 0, grip: 3 });
+      setIdentity(s, 'runner', MERCURY);
+      if (byteAt !== null) {
+        s.corp.rd[byteAt] = { ...s.corp.rd[byteAt], cardCode: BYTE };
+        s.corp.rdKnownToRunner = [{ id: s.corp.rd[byteAt].instanceId, code: BYTE, lo: byteAt, hi: byteAt }];
+      }
+      for (const c of s.corp.rd.slice(0, 2)) if (cardDef(c).type_code === 'agenda') Object.assign(c, { cardCode: NOT_TRAP });
+      s = run(s, server);
+      for (let i = 0; i < 20 && !(activePrompt(s) as { source?: { cardCode?: string } } | undefined)?.source?.cardCode; i++) s = cont(s);
+      expect((activePrompt(s) as { source?: { cardCode?: string } }).source?.cardCode).toBe(MERCURY);
+      return s;
+    };
+    expect(answerOf(MERCURY, 'access', breach('rd', 1))).toEqual({ kind: 'effect_choice', optionId: 'no' }); // the second card is Byte!
+    expect(answerOf(MERCURY, 'access', breach('rd', null))).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+    expect(answerOf(MERCURY, 'access', breach('hq', null))).toEqual({ kind: 'effect_choice', optionId: 'yes' });
+    // The deciding Runner (its own view, the prompt chain) takes the free card: it declined it on 29 of 302 prompts before
+    const yes = breach('rd', null);
+    expect((createAgent('runner', 'normal').chooseAction(yes) as { choice?: { optionId?: string } }).choice?.optionId).toBe('yes');
   });
 
   it("Rotary takes no tag for an R&D access at the hunt's board, and takes it with no trap unseen", () => {
