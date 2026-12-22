@@ -1,12 +1,13 @@
 import { GameState } from '../../../types/state';
 import { corpSeesRd, shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
-import { revealInHand, noteArchived } from '../../../engine/helpers';
+import { revealInHand } from '../../../engine/helpers';
 import { flipIdentity, gainFromCard, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { archivesCards, ids, isCentral, hasKeyword, onceKey, takeFromCorpZone, title, type } from './helpers';
+import { trashTopOfRD } from '../../liberation/corp/helpers';
 
 // Méliès U: Only the Brightest. When your discard phase ends, secretly set your identity to
 // any copy of Méliès U (rules 1.5.2b: each copy's back names HQ, R&D or Archives). When the
@@ -25,11 +26,7 @@ const meliesFlow = prompts({
   top: choice((ctx, a) => {
     const { state } = ctx;
     if (a.optionId !== 'trash') return;
-    const top = state.corp.rd.shift();
-    if (!top) return;
-    state.corp.archives.faceDown.push(top);
-    noteArchived(state);
-    addLog(state, 'corp', 'Corp trashed the top card of R&D (Méliès U).');
+    if (!trashTopOfRD(state, 'Méliès U')) return;
     meliesFlow.cards(ctx, 'archives', cardsQuestion('corp', 'Méliès U: add 1 card from Archives to HQ.', ids(archivesCards(state)), 1, 1));
   }),
   archives: cards(({ state }, a) => {

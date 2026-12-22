@@ -13,7 +13,7 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
-import { coreSlotWorth, flatlineOdds, lifeGrip, tagsMoveClock } from './damageClock';
+import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccesses } from './accessPrices';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
@@ -569,20 +569,21 @@ export function tagsWorth(state: GameState, viewer: SideCode, count?: number, me
 
 /**
  * The damage clock (Jeff's rule): a small grip against the Corp's damage is a step toward a flatline. evaluate's board
- * clock, and tagDamage's read of the same clock on a board with more tags. Registry V18.
+ * clock, and tagDamage's read of the same clock on a board with more tags. The Corp, deciding, reads its own HQ
+ * (ownHandRead); every other read is what the Runner can know. Registry V18.
  */
-export function damageClock(state: GameState): number {
-  return flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true);
+export function damageClock(state: GameState, viewer: SideCode): number {
+  return flatlineWorth(state) * flatlineOdds(state, lifeGrip(state), true, { ownHand: ownHandRead(viewer) });
 }
 
 /**
  * What `tags` tags priced as if given (the count the tag clock prices as held) add to the damage clock: its read with
  * that many tags held less its read on the board as it is (a Runner already tagged gains no Orbital Superiority hit). Only where the Corp's live cards hold a tag use whose damage the damage clock carries
  * (damageClockUse: Orbital Superiority, End of the Line, Hypoxia); every other board is 0 without a read. The clock is
- * view-free, so both views read the same number. Inside its own read (pricingTagDamage) a tag has no damage part: a
+ * `viewer`'s, as damageClock's: the Corp's own hand counts only while the Corp decides (ownHandRead). Inside its own read (pricingTagDamage) a tag has no damage part: a
  * re-entry is counted as a value loop (valueModel valueLoops). Exported for tests/rd388OrbitalTagClock.test.ts.
  */
-export function tagDamage(state: GameState, tags: number): number {
+export function tagDamage(state: GameState, tags: number, viewer: SideCode): number {
   if (tags <= 0 || !tagDamagePossible(state)) return 0;
   if (pricing().pricingTagDamage) {
     valueLoops.set('tagDamage > tagDamage', (valueLoops.get('tagDamage > tagDamage') ?? 0) + 1);
@@ -595,11 +596,12 @@ export function tagDamage(state: GameState, tags: number): number {
   // Memoized by board and count held (memo keys carry the pricing frame): a tag's price reads it on every tag subroutine.
   // The clock's own read with the tags held (ClockAt.tags): only the threats' damage reads them, the rest of the board's
   // reads (the pool, HQ, the money) are this board's, already worked out for its own clock
-  return memo(state, `tagDamage:${held}`, () => withPricing({ pricingTagDamage: true }, () => {
+  const ownHand = ownHandRead(viewer);
+  return memo(state, `tagDamage:${held}${ownHand ? ':own' : ''}`, () => withPricing({ pricingTagDamage: true }, () => {
     // No tag-use card's hit and no certain use moves with the tags held: the clock reads the same, a step of 0
-    if (!tagsMoveClock(state, held)) return 0;
+    if (!tagsMoveClock(state, held, ownHand)) return 0;
     const grip = lifeGrip(state);
-    return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held }) - flatlineOdds(state, grip, true));
+    return flatlineWorth(state) * (flatlineOdds(state, grip, true, { tags: held, ownHand }) - flatlineOdds(state, grip, true, { ownHand }));
   }));
 }
 
@@ -656,7 +658,7 @@ function tagClock(state: GameState, viewer: SideCode, tags: number, actual: bool
   const runs = later('tagRun', at => tagRunWorth(at, viewer, tags));
   // Tags priced as if given also carry the damage they let the Corp deal on its turn (tagDamage), a loss the Runner keeps
   // with the tag and clears with it as the rest; tags the Runner has are on the board, where evaluate's board clock reads it
-  const damage = actual ? 0 : tagDamage(state, tags);
+  const damage = actual ? 0 : tagDamage(state, tags, viewer);
   const clear = P(K.click) + 2;
   // A Runner that can't clear before the Corp's next turn (the Corp's turn
   // now, or its last click or 2 credits spent) sits through that turn first
@@ -848,7 +850,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     tagsWorth(state, viewer) -
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
-    logValue('damage', 'board clock', state, damageClock(state) + lifeCards(runner.grip.length)) +
+    logValue('damage', 'board clock', state, damageClock(state, viewer) + lifeCards(runner.grip.length)) +
     runnerRigValue(state)
   );
 }

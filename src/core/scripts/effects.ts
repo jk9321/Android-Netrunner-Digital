@@ -384,7 +384,7 @@ export function sabotageQuestion(state: GameState, x: number): CardsQuestion | n
 
 export function resolveSabotage(state: GameState, x: number, hqIds: string[]): void {
   const fromHq = corpTrashFromHQ(state, hqIds).length;
-  const fromRd = corpTrashFromRD(state, x - fromHq);
+  const fromRd = corpTrashFromRD(state, state.corp.rd.slice(0, x - fromHq));
   addLog(state, 'corp', `Corp trashed ${fromHq} card(s) from HQ and ${fromRd} from the top of R&D.`);
   const source = currentSource();
   if (fromHq + fromRd > 0) emitSignal(state, { type: 'sabotage', fromHq, fromRd, ...(source && { sourceId: source.instanceId, sourceCode: source.cardCode }) });
