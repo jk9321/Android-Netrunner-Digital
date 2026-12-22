@@ -73,7 +73,7 @@ function game(seed: number, corpName: string, runnerName: string, out: string) {
   const trashRuns: Tally = {};
   let open: { cls: string; turn: number; flag: number } | undefined;
   let trashes = 0, disc = 0, rezzes = 0, rezSpend = 0, corpTurns = 0, heldAgendas = 0, lastCorpTurn = -1;
-  let runnerTurns = 0, tagsAtEnd = 0, tagsLost = 0, audreyTurn: number | null = null;
+  let runnerTurns = 0, tagsAtEnd = 0, tagsLost = 0, hqStolen = 0, stolen = 0, audreyTurn: number | null = null;
   let n = 0;
   while (n++ < 20000 && !gr.state.winner && Date.now() - t0 < 40 * 60 * 1000) {
     const s = gr.state;
@@ -92,6 +92,15 @@ function game(seed: number, corpName: string, runnerName: string, out: string) {
     if (t.turnNumber === s.turnNumber && turnFlag(t, TurnFlag.accessTrashes) > tf) trashes += turnFlag(t, TurnFlag.accessTrashes) - tf;
     if (t.runner.tags < s.runner.tags) tagsLost += s.runner.tags - t.runner.tags;
     if (s.activePlayer === 'runner' && t.activePlayer !== 'runner') { runnerTurns++; tagsAtEnd += t.runner.tags; }
+    if (t.runner.scoreArea.length > s.runner.scoreArea.length) {
+      const had = new Set(s.runner.scoreArea.map(c => c.instanceId)), hq = new Set(s.corp.hq.map(c => c.instanceId));
+      for (const c of t.runner.scoreArea) {
+        if (had.has(c.instanceId)) continue;
+        const points = cardDef(c).agenda_points ?? 0;
+        stolen += points;
+        if (hq.has(c.instanceId)) hqStolen += points;
+      }
+    }
     if (audreyTurn === null && inRig(t, 'Audrey v2')) audreyTurn = t.turnNumber;
     if (rezzed(t) > rz) { rezzes += rezzed(t) - rz; rezSpend += Math.max(0, credits - t.corp.credits); }
     if (t.activeRun && !open) {
@@ -111,7 +120,7 @@ function game(seed: number, corpName: string, runnerName: string, out: string) {
     seed, corp: corpName, runner: runnerName, winner: s.winner ?? null, how: s.winReason ?? null, cs: s.corp.score, rs: s.runner.score, turns: s.turnNumber,
     corpMs: Math.round(corp.clock.ms), runnerMs: Math.round(runner.clock.ms), loops,
     runs, trashRuns, clickRuns: runnerPicks.INITIATE_RUN ?? 0, trashes, disc, runnerPicks,
-    corpTurns, heldAgendas, installs: corpPicks.INSTALL_CARD ?? 0, advances: corpPicks.ADVANCE_CARD ?? 0, rezzes, rezSpend, runnerTurns, tagsAtEnd, tagsLost, audreyTurn,
+    corpTurns, heldAgendas, installs: corpPicks.INSTALL_CARD ?? 0, advances: corpPicks.ADVANCE_CARD ?? 0, rezzes, rezSpend, runnerTurns, tagsAtEnd, tagsLost, audreyTurn, stolen, hqStolen,
   }) + '\n');
 }
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
