@@ -51,6 +51,12 @@ export interface Pricing {
    * it acts only through `table`.
    */
   readonly rootSide: SideCode | null;
+  /**
+   * The Corp's own decision, with no Runner frame around it: the damage clock may read HQ (damageClock.ts ownHandRead).
+   * Off in a Runner's decision and in the Runner a Corp decision samples, and in every Corp frame inside either (asSide),
+   * which `side` and `rootSide` alone do not show (RULE-HIDDEN-INFO).
+   */
+  readonly ownHand: boolean;
   /** The learnable settings this frame reads (P): the table's id is in every frame key (head). */
   readonly table: Table;
   /**
@@ -187,6 +193,7 @@ export const NO_TABLE: Table = Object.freeze({
 let current: Pricing = {
   side: null,
   rootSide: null,
+  ownHand: false,
   table: ROUND_0_TABLE,
   tables: PLAY,
   plan: null,
@@ -357,7 +364,7 @@ export function asSide<T>(side: SideCode, fn: () => T): T {
   if (current.side === side) return current.table === table ? fn() : withPricing({ table }, fn);
   if (current.rootSide === null) rootFrames.other++;
   const base = current.basePlan ?? plan();
-  return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base, rootSide, table }, fn);
+  return withPricing({ side, plan: sideOff[side].length ? planWith(base, sideOff[side]) : base, basePlan: base, rootSide, ownHand: side === 'corp' && (current.rootSide === null || current.ownHand), table }, fn);
 }
 
 /** An agent's own decision (simpleCorp, runnerAI entries): asSide, counted as the agent's root frame when it is one. */
@@ -439,6 +446,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.table.id,
     planSide,
     c.side ?? '',
+    c.ownHand ? 'h' : '',
     leafHandByCard('corp') ? 'lc' : '',
     leafHandByCard('runner') ? 'lr' : '',
     c.averaging ? 'a' : '',
