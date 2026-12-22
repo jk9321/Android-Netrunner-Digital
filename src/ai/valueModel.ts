@@ -301,8 +301,10 @@ export function flatlineWorth(state: GameState): number {
  * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score) (rules 10.3.1c, 1.17.1; a board whose
  * game is already over is priced on the clock). The fact the Runner's steal prices (accessPrices.ts) and the Corp's F173 shares.
  */
-export const stealWins = (state: GameState, points: number): boolean => {
-  const at = progress(state, 'runner');
+export const stealWins = (state: GameState, points: number): boolean => pointsWin(state, 'runner', points);
+/** `points` more take `side` to its winning score from below it (stealWins' test, for either side). */
+export const pointsWin = (state: GameState, side: SideCode, points: number): boolean => {
+  const at = progress(state, side);
   return at < WINNING_SCORE && at + points >= WINNING_SCORE;
 };
 

@@ -120,7 +120,7 @@ export class HeuristicRunnerAI implements Agent {
     const before = evaluate(view, 'runner');
     return getLegalActions(state, 'runner')
       .filter(a => a.type === 'USE_ABILITY')
-      .map(action => ({ action, score: this.scoreMain(state, action, before, view) }))
+      .map(action => ({ action, score: this.scoreMain(view, action, before) }))
       .sort((a, b) => b.score - a.score);
   }
 
@@ -132,7 +132,7 @@ export class HeuristicRunnerAI implements Agent {
   /** This agent as runner/core.ts reads it: its fields and its methods, built per decision (the fields stay its own). */
   runnerContext(): RunnerContext {
     return {
-      view: this.planner ? 'dealt' : 'given',
+      view: s => this.ownView(s),
       memory: this.memory,
       remember: s => this.remember(s),
       walkLine: this.walkLine,
@@ -182,18 +182,18 @@ export class HeuristicRunnerAI implements Agent {
   /** Main-phase actions, best first, with this AI's score for each (the search AI starts from these). */
   rankMainActions(state: GameState, legal = getLegalActions(state, 'runner')): ScoredAction[] {
     // Read in the decision's pricing frame (runner/core.ts runnerDecide); asked on its own, the ranking opens it (inDecision)
-    return inDecision(state, 'runner', () => {
+    const view = this.ownView(state);
+    return inDecision(view, 'runner', () => {
       this.freeActions.start(state, state.runner.clicks);
       this.b1 = new WeakMap();
       // ai-honest-runner-view (rule 10.2.2a): the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
-      // the runs' worth and the free-action cut. Tracker R-16: Chain Reaction's bonus reads the view too; the raw
-      // state left here and in scoreMain reads only the Runner's own cards and open counters
-      const view = this.ownView(state);
+      // the runs' worth and the free-action cut; scoreMain is handed the view alone. The raw state left here reads
+      // only the Runner's own cards
       const before = evaluate(view, 'runner');
       const actions = [...legal, ...makeRoomInstalls(state)];
       // A move's score is scoreMain's alone (REMOVE_TAG's flat is the debt plan.runnerDebts.tag there)
-      const scored = (action: GameAction) => ({ action, score: this.scoreMain(state, action, before, view) });
+      const scored = (action: GameAction) => ({ action, score: this.scoreMain(view, action, before) });
       // Reader 1: the runs asked once each, after the other actions. A draw is the board's difference like any move
       const isRun = (a: GameAction) => a.type === 'INITIATE_RUN';
       const rows = actions.map(action => (isRun(action) ? { action, score: -Infinity } : scored(action)));
@@ -208,15 +208,14 @@ export class HeuristicRunnerAI implements Agent {
       rows.sort((a, b) => b.score - a.score);
       // The plays this turn has room for, in the order of the click each is worth most on (bestClick.ts): priced on
       // the same boards with fewer clicks
-      const boards = new Map<number, { board: GameState; seen: GameState; before: number }>();
+      const boards = new Map<number, { seen: GameState; before: number }>();
       const price = (k: number, action: GameAction) => {
         let at = boards.get(k);
         if (!at) {
-          const board = withClicks(state, 'runner', k);
-          const seen = view === state ? board : withClicks(view, 'runner', k);
-          boards.set(k, (at = { board, seen, before: evaluate(seen, 'runner') }));
+          const seen = withClicks(view, 'runner', k);
+          boards.set(k, (at = { seen, before: evaluate(seen, 'runner') }));
         }
-        return this.scoreMain(at.board, action, at.before, at.seen);
+        return this.scoreMain(at.seen, action, at.before);
       };
       return clickOrder(state, 'runner', rows, { price, reAsked: action => reAskedPlay(view, action) });
     });
@@ -278,7 +277,8 @@ export class HeuristicRunnerAI implements Agent {
     return row.worth - (row.payoff ?? 0) + row.clicks + b1 - before;
   }
 
-  private scoreMain(state: GameState, action: GameAction, before: number, view: GameState = state): number {
+  /** `action`'s score on the Runner's own view of the decision (ownView): the one board it is handed, so nothing in it reads a hidden card (rule 10.2.2a). */
+  private scoreMain(view: GameState, action: GameAction, before: number): number {
     switch (action.type) {
       // Ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
       case 'END_TURN':
@@ -286,18 +286,18 @@ export class HeuristicRunnerAI implements Agent {
       // REMOVE_TAG's flat is an L-48 debt (plan.runnerDebts.tag), covering for the clear's price on the tag
       // clock: its deletion arm lost people's clears. Off, the clear is the board's difference
       case 'REMOVE_TAG':
-        if (plan().runnerDebts.tag) return state.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
+        if (plan().runnerDebts.tag) return view.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
         break;
     }
     const after = simulate(view, action);
     if (!after) return -Infinity;
-    const spendsClick = after.runner.clicks < state.runner.clicks;
+    const spendsClick = after.runner.clicks < view.runner.clicks;
     if (!spendsClick && this.freeActions.exhausted) return -Infinity;
 
     // A rig card's breach ability (CardAI.abilityBreach): a breach with no run and no ice, priced by the breach owner
     // (breachWorth.ts abilityBreachWorth) on the board with its cost paid (the clicks and rig the use left, the rest the view's),
     // not by the one dealt card the simulated breach met; the spends weighted by the share that does not win, as endWorth
-    const breachUse = action.type === 'USE_ABILITY' ? abilityBreachUse(state, action.cardInstanceId, action.abilityIndex ?? 0) : undefined;
+    const breachUse = action.type === 'USE_ABILITY' ? abilityBreachUse(view, action.cardInstanceId, action.abilityIndex ?? 0) : undefined;
     if (breachUse) {
       const paid: GameState = { ...view, runner: { ...view.runner, clicks: after.runner.clicks, rig: after.runner.rig } };
       const { value, win } = abilityBreachWorth(paid, breachUse, this.memory);
@@ -306,7 +306,7 @@ export class HeuristicRunnerAI implements Agent {
 
     // Run events and run abilities (Jailbreak, Overclock, Conduit, Red Team)
     const prompt = activePrompt(after);
-    const cardCode = 'cardInstanceId' in action ? state.runner.grip.concat(state.runner.rig.resources, state.runner.rig.programs).find(c => c.instanceId === action.cardInstanceId)?.cardCode : undefined;
+    const cardCode = 'cardInstanceId' in action ? view.runner.grip.concat(view.runner.rig.resources, view.runner.rig.programs).find(c => c.instanceId === action.cardInstanceId)?.cardCode : undefined;
     // The run-event purse: a run event's run is asked on the board with its cost paid (the
     // pool after the play), so neither the line nor the access's purse spends the credits the play took. The rest is the
     // pre-play board the planning ask reads (its click is the run's own). The credits and the card are the
@@ -322,13 +322,13 @@ export class HeuristicRunnerAI implements Agent {
       return !spendsClick && s + (row.surcharge ?? 0) <= NOTHING ? -Infinity : s;
     };
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, state, id), memory: this.memory })); // reader 1, the best alone
+      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, view, id), memory: this.memory })); // reader 1, the best alone
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders)
       return freeRunCut(best, paidView);
     }
     // A run event that asks its own questions first (CardAI runAfterOwnPrompts, Window of Opportunity's install: worth what
     // the board gains, with no click), then its run
-    if (cardCode && CARDS[cardCode]?.runAfterOwnPrompts && prompt?.side === 'runner' && !state.activeRun) {
+    if (cardCode && CARDS[cardCode]?.runAfterOwnPrompts && prompt?.side === 'runner' && !view.activeRun) {
       let ready = after;
       for (let i = 0; i < 3; i++) {
         const next = activePrompt(ready);
@@ -341,12 +341,12 @@ export class HeuristicRunnerAI implements Agent {
       if (ask?.kind === 'effect_choice' && ask.options.every(o => ready.corp.servers[o.id])) {
         const options = { ...runEventOptions(cardCode, ready), memory: this.memory };
         // The install is on the board (B1 is the ready board, its clicks the pre-play ones less the line's)
-        const board = { ...ready, runner: { ...ready.runner, clicks: state.runner.clicks } };
+        const board = { ...ready, runner: { ...ready.runner, clicks: view.runner.clicks } };
         return freeRunCut(bestLine(board, ask.options.map(o => o.id), () => options), board);
       }
     }
-    if (!state.activeRun && after.activeRun) {
-      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', state, after.activeRun.server), memory: this.memory }), paidView);
+    if (!view.activeRun && after.activeRun) {
+      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', view, after.activeRun.server), memory: this.memory }), paidView);
     }
 
     // Follow our own prompts (Lie Low, Scrounge, Madani) a few steps
@@ -365,9 +365,9 @@ export class HeuristicRunnerAI implements Agent {
     // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
     // draws. Off, a draw is the board's difference. A card drawn past the hand size is discarded at
     // the end of the turn (rules 5.7.4), so it stops at the limit
-    if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && state.runner.grip.length < state.runner.handSizeLimit) score += digValue(state, 'runner');
+    if (action.type === 'DRAW_CARD' && plan().runnerDebts.dig && view.runner.grip.length < view.runner.handSizeLimit) score += digValue(view, 'runner');
     if (action.type === 'INSTALL_CARD' && action.hostInstanceId && cardCode && isTrojan(cardCode)) {
-      const host = Object.values(state.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
+      const host = Object.values(view.corp.servers).flatMap(s => s.ice).find(c => c.instanceId === action.hostInstanceId);
       // The host's worth is the board's own term (counterValues.ts trojanHostWorth), read through the outcome;
       // a facedown host keeps its named flat here, equal across facedown hosts, so it never picks among them
       if (!host?.isRezzed) score += P(K.facedownTrojanHost);
