@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, cardDef } from '../core';
 import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
-import { advancementRequirement, counters, rezCost } from '../core/engine/cardEffects';
+import { advancementRequirement, counters, installedIce, rezCost } from '../core/engine/cardEffects';
 import { findInstalledCorpCard, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
@@ -116,12 +116,18 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
+ * A breaker that breaks on its host ice only (oneIceBreaker: Slap Vandal) covers the subtypes that one ice has now
+ * (oneIceHost), none with no such ice; how much of a subtype that is, is oneIceShares'.
  * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
 export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
   const script = breakerScript(card);
   if (!script) return null;
+  if (oneIceBreaker(card)) {
+    const host = oneIceHost(state, card);
+    return host ? iceSubtypes(host, state) : [];
+  }
   if (script.breaks === 'any') return 'any';
   const types = new Set<IceSubtype>([script.breaks]);
   const also = script.alsoBreaks?.(state, card);
@@ -132,17 +138,52 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
   return [...types];
 }
 
-/** Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now). */
-export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number } {
+/** A breaker that works on its host ice only, once an encounter (Slap Vandal; the entry's breaksPerEncounter). */
+export const oneIceBreaker = (card: CardInstance): boolean => CARDS[card.cardCode]?.runFacts?.breaker?.breaksPerEncounter !== undefined;
+
+/**
+ * The rezzed ice a one-ice breaker works on: its host once installed, else the first rezzed ice that hosts none yet (it is
+ * installed on a piece of ice). None on facedown ice: which subtypes it will have there is not known.
+ */
+export function oneIceHost(state: GameState, card: CardInstance): CardInstance | undefined {
+  const up = installedIce(state).filter(i => i.isRezzed);
+  if (card.hostedOnId) return up.find(i => i.instanceId === card.hostedOnId);
+  const taken = new Set(state.runner.rig.programs.filter(p => p.hostedOnId && oneIceBreaker(p)).map(p => p.hostedOnId));
+  return up.find(i => !taken.has(i.instanceId));
+}
+
+/** The share of the rezzed ice of each subtype that the one-ice breakers among `cards` work on (1: all of it; empty with none). */
+export function oneIceShares(state: GameState, cards: CardInstance[]): Map<string, number> {
+  const shares = new Map<string, number>();
+  const tied = cards.filter(oneIceBreaker);
+  if (!tied.length) return shares;
+  const hosts = new Set(tied.map(c => oneIceHost(state, c)?.instanceId));
+  const up = installedIce(state).filter(i => i.isRezzed);
+  for (const t of ICE_TYPES) {
+    const ofType = up.filter(i => iceSubtypes(i, state).includes(t));
+    const on = ofType.filter(i => hosts.has(i.instanceId)).length;
+    if (on > 0) shares.set(t, on / ofType.length);
+  }
+  return shares;
+}
+
+/**
+ * Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now).
+ * `covered` the subtypes broken wherever they stand now, `shares` the part of a subtype only one-ice breakers cover (oneIceShares).
+ */
+export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number; shares: Map<string, number> } {
   const covered = new Set<string>();
   let anyBreakers = 0;
+  const shares = oneIceShares(state, cards);
+  for (const [t, share] of shares) if (share >= 1) covered.add(t);
   for (const card of cards) {
+    if (oneIceBreaker(card)) continue;
     const types = breakerTypesNow(state, card);
     if (!types || !covers(card, grip)) continue;
     if (types === 'any') anyBreakers++;
     else for (const t of types) covered.add(t);
   }
-  return { covered, anyBreakers };
+  return { covered, anyBreakers, shares };
 }
 
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
@@ -150,12 +191,12 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
 export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?.oneUse;
 
-/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount. */
+/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount, a one-ice breaker its share. */
 export function coverageWorth(state: GameState, programs: CardInstance[]): number {
-  const { covered, anyBreakers } = rigCoverage(state, programs, state.runner.grip);
-  const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
+  const { covered, anyBreakers, shares } = rigCoverage(state, programs, state.runner.grip);
+  const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && !oneIceBreaker(p) && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   const odds = iceTypeOdds(state);
-  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : aiShare) * breakerTypeWorth(state, t, odds), 0);
+  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : Math.max(aiShare, shares.get(t) ?? 0)) * breakerTypeWorth(state, t, odds), 0);
 }
 
 /**
