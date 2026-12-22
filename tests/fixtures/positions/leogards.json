@@ -267,9 +267,9 @@
   "why": "Last click, 16 credits, Méliès in HQ, nothing installed to advance. Seamless goes on Bumi today; it is the card that scores Méliès next turn.",
   "backing": "Card text: no ice here uses advancement counters; corp-lessons C1. `wrong`: Seamless Launch",
   "board": "T13 corp clicks C1/R0 credits C16/R8 score C2/R3 tags 0 | HQ: Seamless Launch, Méliès City Luxury Line | grip: Pinhole Threading, Echelon, Sure Gamble | rig: Cezve, Shibboleth, Revolver, Curupira, Cezve, Hermes, WAKE Implant v2A-JRJ, The Class Act, DreamNet, Mystic Maemi, Daily Casts, Dr. Nuka Vrolyck | hq:[Bumi 1.0/u:Brân 1.0]{} rd:[Bumi 1.0/u:Sleipnir]{} archives:[]{} remote-4:[Sleipnir/u:M.I.C./u:Ansel 2.0]{Tranquility Home Grid/Mercia B4LL4RD/u:Mercia B4LL4RD}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":4,"hqAgendas":1,"corpCredits":16,"corpScore":2,"runnerScore":3,"turn":14}
  },
  {
@@ -288,9 +288,9 @@
   "why": "Two clicks, 14 credits, three agendas in HQ and none installed. Seamless goes on Tatu-Bola today; it should wait for an agenda.",
   "backing": "Card text: no ice here uses advancement counters; corp-lessons C1. `wrong`: Seamless Launch",
   "board": "T5 corp clicks C2/R0 credits C14/R12 score C0/R0 tags 0 | HQ: Let Them Dream, Seamless Launch, Let Them Dream, Méliès City Luxury Line | grip: Reprise, Pinhole Threading, Steelskin Scarring, Pinhole Threading | rig: Devadatta Drone, Hermes, Daily Casts | hq:[Tatu-Bola/u:Drafter]{} rd:[Bumi 1.0]{} archives:[]{} remote-1:[Drafter]{u:Malapert Data Vault/u:Tranquility Home Grid}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "readout": {"centralIce":3,"hqAgendas":3,"corpCredits":16,"corpScore":0,"runnerScore":0,"turn":6}
  },
  {
