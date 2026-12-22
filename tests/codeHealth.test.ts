@@ -381,10 +381,9 @@ describe('AI code health (audit guards)', () => {
     const REZ_WINDOW = 'a rez window only, and the engine allows no rez at an empty position (src/core/engine/actions/corp.ts, iceAtPosition)';
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
-      ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['rezTiming.ts', 'const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : [])', `rezForRun: ${INWARD}`],
       ['simpleCorp.ts', 'if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
-      ['simpleCorp.ts', 'starvesInner(state, server, run.icePosition, price,', `runRez's starvesInner: ${INWARD}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length || stoppers.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
@@ -810,7 +809,7 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'simpleCorp.ts': 'the Corp agent: corp/legal.ts keptActions and corp/rez.ts stopReadings',
       'iceFit.ts': "runnerTurnHold (remoteLocked / iceFitsRig) reads the hold owner (corp/hold.ts serverHold), the Corp's money on the Runner's turn (corp/rezMoney.ts) and the stake (corp/pools.ts)",
-      'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
+      'rezTiming.ts': "the Corp's rez timing for every Corp agent: rezForRun reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };

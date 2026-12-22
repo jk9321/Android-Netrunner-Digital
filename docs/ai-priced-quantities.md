@@ -59,7 +59,7 @@ The one seam through which the valuation layer and prompts.ts reach a Corp owner
   - The literal count rises by 3 (1,109 to 1,112): the card-text numbers in the new facts (Coalescence's 2 credits a counter, Side Hustle's 6, Lightning Laboratory's 2), facts the walk applies, not worths.
   - Found-list row 60: a Corp subroutine that installs ice (Brân 1.0, Ansel 1.0) is inert in the walk …
 - The card facts the walk reads (`holdFacts` in src/ai/cards/<set>.ts: turn start, turn end, rez …)
-- The Corp's own root defences (`HoldOptions.rootDefences`, src/ai/corp/hold.ts `defendedTurn`: approach tolls and one run stopper in the root, the unrezzed ones it can pay for) are read by `iceFit.ts` `runnerTurnHold` alone. The other readers of `serverHold` do not ask for them: `corp/rezMoney.ts` (feeds `evaluate`), `corp/rez.ts`, `rezTiming.ts` (match-point rez) and `winNow.ts` (score-now's drop rule). Not counted, each toward "does not hold": a stopper's second use in the turn, stopper ice (Event Horizon), an identity's or a scored agenda's stop. Not counted toward "holds": what Void's two HQ cards were worth.
+- The Corp's own root defences (`HoldOptions.rootDefences`, src/ai/corp/hold.ts `withDefences`: approach tolls and one run stopper in the root, the unrezzed ones it can pay for) are read by `iceFit.ts` `runnerTurnHold` and by the rez step of a run (`rezTiming.ts` `rezForRun`: a rez that would spend the run's stop is passed). The other readers of `serverHold` do not ask for them: `corp/rezMoney.ts` (feeds `evaluate`), `corp/rez.ts` and `winNow.ts` (score-now's drop rule). Not counted, each toward "does not hold": a stopper's second use in the turn, stopper ice (Event Horizon), an identity's or a scored agenda's stop. Not counted toward "holds": what Void's two HQ cards were worth.
 - The run stand at an open subroutine choice reads the resolved board only (ai-hold-audit-fixes …)
 - CLOSED (R-C1 W0b commit 1, row 88a, cut row 13): whether a rig bypass is walked was decided by a …
 - A credit floor under a locked pool (found-list row 88 f; pinned known-failing at the V-C …)
@@ -202,7 +202,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:42`)]
 - **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:311`)]
 - **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1320`)]
-- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:608`), `fromTurnStart` (`src/ai/walk/traversal.ts:1040`)]
+- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:633`), `fromTurnStart` (`src/ai/walk/traversal.ts:1040`)]
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:511`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -311,7 +311,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - `econValue` was deleted in V-B B2 (ruling 3): its readers (`rez.ts` server importance and …) [at `isEconAsset` (`src/ai/cardValues.ts:57`)]
   - `upgradeValue` (`src/ai/cardValues.ts:62`): `K.econScale` x the formula's `[remote, central]`, or … [names `corpKeepValue`]
-  - `rezzedWorth` (`src/ai/effectValues.ts:693`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:139`); names `corpKeepValue`]
+  - `rezzedWorth` (`src/ai/effectValues.ts:693`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:141`); names `corpKeepValue`]
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
   - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:273`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today …
@@ -338,7 +338,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
-- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:106`), `digValue` (`src/ai/runnerAI.ts:368`)]
+- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:108`), `digValue` (`src/ai/runnerAI.ts:368`)]
 - **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:406`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:903`), `damageClock` (`src/ai/evaluate.ts:625`), `handThreatOdds` (`src/ai/damageClock.ts:333`), `handThreatCounts` (`src/ai/damageClock.ts:343`), `payOff` (`src/ai/damageClock.ts:434`), `ranSuccessfully` (`src/ai/damageClock.ts:378`), `openedStep` (`src/ai/runner/walkWorth.ts:178`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
 - **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:688`) … [at `coreStep` (`src/ai/damageClock.ts:703`); names `handValue`, `flatlineOdds`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:183`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:208`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:388`), `agendaScorable` (`src/ai/damageClock.ts:300`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:282`), `threatReach` (`src/ai/damageClock.ts:664`), `ownStealOpen` (`src/ai/damageClock.ts:647`)]
@@ -462,7 +462,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30452 |
+| lines of src/ai | 30466 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
