@@ -191,6 +191,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     flatline: A.of(loss, null),
     runner: A.runner,
     corp: A.corp,
+    value: A.value,
     payPool: (ws, n, then) => (n <= 0 ? then(ws) : (q.locked && !ws.reran) || n > ws.pool ? fail : then({ ...ws, pool: ws.pool - n })),
     lose: (ws, n, then) => ((q.locked && !ws.reran) || n <= 0 ? then(ws) : then({ ...ws, pool: Math.max(0, ws.pool - n) })),
     gain: (ws, n, then) => (n > 0 ? then({ ...ws, pool: ws.pool + n }) : then(ws)),
