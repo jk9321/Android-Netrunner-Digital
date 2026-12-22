@@ -151,8 +151,11 @@ export function positionKey(state: GameState, side: SideCode): string {
   if (side === 'corp') return key;
   // The Runner's plan is followed only from the position it planned, and a
   // run's worth now reads the tags, the rig's counters, the Corp's credits and the ice with its rez state (the walk's
-  // inputs), so they are in the Runner's key; the Corp's key leaves them out
-  const counters = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(c => Object.entries(c.tokens ?? {}).filter(([, n]) => n).map(([t, n]) => `${t}${n}`).join('.'));
+  // inputs), so they are in the Runner's key; the Corp's key leaves them out. A card's chosen ice too (Boomerang's
+  // CardInstance.chosenCardId: the walk breaks with it only there)
+  const counters = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].map(
+    c => Object.entries(c.tokens ?? {}).filter(([, n]) => n).map(([t, n]) => `${t}${n}`).join('.') + (c.chosenCardId ? `@${c.chosenCardId}` : ''),
+  );
   const ice = Object.values(state.corp.servers).map(s => s.id + ':' + s.ice.map(c => c.instanceId + (c.isRezzed ? 'r' : '')).join(','));
   return `${key}|${state.runner.tags}|${counters.join(';')}|${state.corp.credits}|${ice.join(';')}`;
 }
