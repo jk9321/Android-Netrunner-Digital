@@ -763,7 +763,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
   readonly floor?: V extends number ? number : never;
   /** The coarser walk (WalkGrain) a reader asks after a WalkBudget; absent, the full walk. */
   readonly grain?: WalkGrain;
-  /** A way's value as a number, the one the folds compare: a rerun that cannot matter is not walked (`ended`). Absent: every rerun is walked. */
+  /** A way's value as a number, the one the folds compare, higher better for the Runner: a rerun that cannot matter is not walked (`ended`). Absent, every rerun is walked: the Corp's reading, where lower is better for the Runner, leaves it out, stoppers or not. */
   value?(v: V): number;
   /**
    * A new run begins (5.2.7f: the rerun after a stopper's end, a later run): the reading's marks that last until
