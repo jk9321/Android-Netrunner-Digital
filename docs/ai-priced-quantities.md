@@ -223,7 +223,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:129`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:48`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:259`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:463`), `drawWorth` (`src/ai/handValues.ts:349`), `drawMoney` (`src/ai/handValues.ts:341`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:399`), `deckPlayedWorth` (`src/ai/handValues.ts:183`), `placedIce` (`src/ai/handValues.ts:121`), `rulesIceServers` (`src/ai/simpleCorp.ts:921`), `placedIceWorth` (`src/ai/iceValues.ts:172`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:259`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:463`), `drawWorth` (`src/ai/handValues.ts:349`), `drawMoney` (`src/ai/handValues.ts:341`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:399`), `deckPlayedWorth` (`src/ai/handValues.ts:183`), `placedIce` (`src/ai/handValues.ts:121`), `rulesIceServers` (`src/ai/simpleCorp.ts:939`), `placedIceWorth` (`src/ai/iceValues.ts:172`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:470`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -248,7 +248,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V6. An installed agenda
 - **Owner:** `agendaWorth` (`src/ai/evaluate.ts:328`): its points on the clock if it stands through …
 - **Copies:** none since V-B B6: `placedCounterWorth`'s agenda share … [at `placedCounterWorth` (`src/ai/effectValues.ts:761`); names `agendaWorth`]
-- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:250`), `plannedStake` (`src/ai/iceValues.ts:280`), `openAgendaLoss` (`src/ai/runnerReply.ts:509`)]
+- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:250`), `plannedStake` (`src/ai/iceValues.ts:280`), `openAgendaLoss` (`src/ai/runnerReply.ts:515`)]
 - **Readers:** `agendaWorth` (`src/ai/evaluate.ts:539`), `agendaWorth` (`src/ai/evaluate.ts:539`), `agendaWorth` (`src/ai/handValues.ts:50`).
 - **Caches, context:** none of its own; reads `stealOdds` and `runSuccess` (`memo`). Context: `plan.openSteal`, `plan.oracle.safestRemote`, `K.corpPoints`.
 - **The open-remote rule (Jeff 2026-10-29, `plan.openSteal`): one rule, two readers.** An agenda in a … [names `stealOdds`, `agendaWorth`]
@@ -321,7 +321,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Owner:** the rows "Price of a game end" (Corp) and "A game end" (Runner) above: `flatlineWorth` … [at `flatlineWorth` (`src/ai/valueModel.ts:296`), `sampledEndWorth` (`src/ai/valueModel.ts:395`), `sampleWinner` (`src/ai/valueModel.ts:380`), `stealWins` (`src/ai/valueModel.ts:304`), `stealWinWorth` (`src/ai/valueModel.ts:362`)]
 - **The sure-win rule (R-D 2b item 6):** a breach's win chance comes back through `serverValueWin` … [at `runOutcome` (`src/ai/runner/read.ts:140`)]
 - **Copies:** `evaluate`'s +-1000 (`src/ai/evaluate.ts:787`) for a certain end on a line (not comparable: a sentinel that sorts a won line above every other, not a price). The dead flat `FLATLINE` was deleted in V-B B6.
-- **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:93`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:106`), `flatlineWorth` (`src/ai/evaluate.ts:576`), `sampledEndWorth` (`src/ai/runnerReply.ts:591`), `stealWinWorth` (`src/ai/accessPrices.ts:68`), `stealWins` (`src/ai/accessPrices.ts:428`), `stealWinWorth` (`src/ai/corp/pools.ts:159`), `stealSet` (`src/ai/corp/pools.ts:212`), `stealWins` (`src/ai/corp/pools.ts:226`); names `serverWorth`]
+- **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:93`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:106`), `flatlineWorth` (`src/ai/evaluate.ts:576`), `sampledEndWorth` (`src/ai/runnerReply.ts:597`), `stealWinWorth` (`src/ai/accessPrices.ts:68`), `stealWins` (`src/ai/accessPrices.ts:428`), `stealWinWorth` (`src/ai/corp/pools.ts:159`), `stealSet` (`src/ai/corp/pools.ts:212`), `stealWins` (`src/ai/corp/pools.ts:226`); names `serverWorth`]
 
 ### V14. Hosted credits on a Corp card
 - **Owner:** `countersWorth` (`src/ai/counterValues.ts:147`) with type credit (V9's owner per counter), read for a rezzed unprofiled card in `corpCardWorth` as `countersWorth(state, card, 'credit')` (`src/ai/evaluate.ts:269`).
@@ -353,11 +353,11 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **V26, a card the Corp loses to sabotage (rules 10.12):** `sabotageWorth` … [at `sabotageWorth` (`src/ai/effectValues.ts:557`)]
 - **A side's progress to its win (F201, brief netrunner-ai/fixes/f201-f202 rev 1):** `progress` … [at `progress` (`src/ai/valueModel.ts:89`); names `pointsTerm`]
 - **Points an agenda adds as it is scored now (Uprising):** `scoredPointsOf` (cards/index.ts, CardAI …)
-- **Counters one use of a card places on this board (build 1 part 1b, 1b red team S1):** … [at `countersOneUsePlaces` (`src/ai/cards/index.ts:82`), `places` (`src/ai/winNow.ts:56`), `clicksGivenOf` (`src/ai/cards/index.ts:70`)]
+- **Counters one use of a card places on this board (build 1 part 1b, 1b red team S1):** … [at `countersOneUsePlaces` (`src/ai/cards/index.ts:82`), `places` (`src/ai/winNow.ts:68`), `clicksGivenOf` (`src/ai/cards/index.ts:70`)]
 
 ### Concept rows: quantities no stage listed (F272; map: `/mnt/project-files/audits/2026-12-14-valuation-inventory/report.md`)
 These questions have no single owner yet.
-- **C1, is this facedown remote root card an agenda (Runner view):** one owner `rootAgendaChance` … [at `rootAgendaChance` (`src/ai/hiddenPool.ts:382`), `rootAgendaOdds` (`src/ai/hiddenPool.ts:400`), `rootAgendaBelief` (`src/ai/hiddenPool.ts:393`), `remoteAgendaOdds` (`src/ai/serverOdds.ts:75`), `bareLiveThreat` (`src/ai/serverOdds.ts:127`), `liveThreat` (`src/ai/serverOdds.ts:139`), `advancedShares` (`src/ai/serverOdds.ts:88`), `rootTrapShare` (`src/ai/serverOdds.ts:114`), `rootCardOdds` (`src/ai/hiddenPool.ts:421`), `hiddenCardOdds` (`src/ai/evaluate.ts:304`), `dealRunnerUnknowns` (`src/ai/runnerReply.ts:310`); names `stealOdds`]
+- **C1, is this facedown remote root card an agenda (Runner view):** one owner `rootAgendaChance` … [at `rootAgendaChance` (`src/ai/hiddenPool.ts:382`), `rootAgendaOdds` (`src/ai/hiddenPool.ts:400`), `rootAgendaBelief` (`src/ai/hiddenPool.ts:393`), `remoteAgendaOdds` (`src/ai/serverOdds.ts:75`), `bareLiveThreat` (`src/ai/serverOdds.ts:127`), `liveThreat` (`src/ai/serverOdds.ts:139`), `advancedShares` (`src/ai/serverOdds.ts:88`), `rootTrapShare` (`src/ai/serverOdds.ts:114`), `rootCardOdds` (`src/ai/hiddenPool.ts:421`), `hiddenCardOdds` (`src/ai/evaluate.ts:304`), `dealRunnerUnknowns` (`src/ai/runnerReply.ts:316`); names `stealOdds`]
 - **C2, a central's agenda mix (the cards the Runner knows are there, the rest at the odds):** HQ … [at `hqAgendaWorth` (`src/ai/breachWorth.ts:140`), `serverWorth` (`src/ai/breachWorth.ts:187`), `rdWorth` (`src/ai/breachWorth.ts:67`), `rdWin` (`src/ai/accessPrices.ts:154`), `rdAgendaOddsKnown` (`src/ai/effectValues.ts:536`), `zoneAgendaOdds` (`src/ai/hiddenPool.ts:143`)]
 - **C3, will the Runner run a server and get in:** `stealOdds` (`src/ai/effectValues.ts:387`) … [at `runSuccess` (`src/ai/effectValues.ts:165`), `passOdds` (`src/ai/effectValues.ts:213`), `centralSuccess` (`src/ai/effectValues.ts:405`), `anySuccess` (`src/ai/effectValues.ts:408`), `conduitCounterWorth` (`src/ai/effectValues.ts:92`), `badPublicityWorth` (`src/ai/prompts.ts:78`), `runShare` (`src/ai/effectValues.ts:617`), `meliesSide` (`src/ai/promptCards.ts:108`)]
 - **C4, how many turns until:** `turnsLeft` (`src/ai/cardProfiles.ts:86`) (V10); [at `agendaRunnerTurns` (`src/ai/evaluate.ts:379`), `runnerTurnsUntil` (`src/ai/evaluate.ts:389`), `advanceTempo` (`src/ai/evaluate.ts:370`), `iceStop` (`src/ai/iceValues.ts:36`); names `payoutWait`]
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30457 |
+| lines of src/ai | 30747 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

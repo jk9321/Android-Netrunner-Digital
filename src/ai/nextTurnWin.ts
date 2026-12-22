@@ -1,14 +1,12 @@
 import { CardInstance, GameAction, GameState, HIDDEN_RUNNER, activePrompt, cardDef, executeAction, getLegalActions, isLegalAction, maxHandSize } from '../core';
 import type { Agent } from './agent';
-import { placesCountersOf, stolenPointsOf } from './cards';
-import { serverHold } from './corp/hold';
+import { placesCountersOf } from './cards';
 import { ownTurnDamage } from './damageClock';
 import { evaluate } from './evaluate';
 import { GameRunner } from './playout';
 import { answerPrompt } from './prompts';
 import { noteSwallowed } from './stepCounts';
-import { stealWins } from './valueModel';
-import { SearchBudget, couldKillNextTurn, turnStartDamage, winFromStartAction } from './winNow';
+import { SearchBudget, couldKillNextTurn, risksTheGame, turnStartDamage, winFromStartAction } from './winNow';
 
 /**
  * Setting up a kill for the Corp's next turn: which play now leaves a board whose next turn wins from its start
@@ -117,15 +115,6 @@ export function keepKill(state: GameState, answer: GameAction, budget: SearchBud
   const other = aroundKill(state, thrown.filter(c => cardDef(c).type_code === 'agenda').length, without);
   return other && winsNext(executeAction(state, other), budget) ? other : answer;
 }
-
-/**
- * Whether a remote leaves out an agenda whose steal wins the Runner the game (stealWins, 10.3.1c) where the ice does not
- * hold over its turn (serverHold): waiting a turn to kill is then no plan (Jeff's match-point rule).
- */
-export const risksTheGame = (state: GameState): boolean =>
-  Object.values(state.corp.servers).some(
-    v => v.isRemote && v.root.some(c => cardDef(c).type_code === 'agenda' && stealWins(state, stolenPointsOf(c.cardCode, v.id))) && !serverHold(state, v.id, { when: 'runnerTurn' }).holds,
-  );
 
 /** Whether the board carries a set-up kill: an unrezzed root card that fires as the Corp's turn begins. */
 export const killBegun = (state: GameState): boolean => Object.values(state.corp.servers).some(v => v.root.some(c => !c.isRezzed && firesAtStart(state, c)));

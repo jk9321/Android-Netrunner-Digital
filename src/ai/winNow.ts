@@ -211,19 +211,24 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
  * stack). Score-now does not read this side: it asks for a score.
  */
 function canStillKill(state: GameState, sources: CardInstance[], agendas: { card: CardInstance; cost: number }[], budget: number, points: number): boolean {
-  const most: GameState = {
-    ...state,
-    // The score at its most too: a threat card (Measured Response, Angelique) reads the threat level the turn can reach
-    corp: { ...state.corp, score: state.corp.score + points },
-    runner: { ...state.runner, tags: Infinity },
-    turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: turnFlag(state, TurnFlag.agendaPointsScored) + points },
-  };
+  const most = mostDamaging(state, points, turnFlag(state, TurnFlag.agendaPointsScored));
   let damage = 0;
   // Before the turn's draw a card that fires as the turn begins deals its counters' damage (Clearinghouse), not its text's 1
   const start = turnBegins(state);
   for (const card of sources) if (cardDef(card).type_code !== 'agenda') damage += Math.max(ownTurnDamage(most, card.cardCode), start ? (turnStartDamage(most, card) ?? 0) : 0);
   for (const { card, cost } of agendas) if (cost <= budget) damage += ownTurnDamage(most, card.cardCode);
   return damage > state.runner.grip.length;
+}
+
+/** The board with what damage reads at its most: any number of tags, and `points` more scored in a turn that has scored `scored`. */
+function mostDamaging(state: GameState, points: number, scored: number): GameState {
+  return {
+    ...state,
+    // The score at its most too: a threat card (Measured Response, Angelique) reads the threat level the turn can reach
+    corp: { ...state.corp, score: state.corp.score + points },
+    runner: { ...state.runner, tags: Infinity },
+    turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: scored + points },
+  };
 }
 
 /**
@@ -236,12 +241,7 @@ export function couldKillNextTurn(state: GameState, grip: number): boolean {
   const roots = Object.values(state.corp.servers).flatMap(s => s.root);
   const agendas = [...state.corp.hq, ...roots].filter(c => cardDef(c).type_code === 'agenda');
   const points = Math.max(0, ...agendas.map(c => scoredPointsOf(state, c)));
-  const most: GameState = {
-    ...state,
-    corp: { ...state.corp, score: state.corp.score + points },
-    runner: { ...state.runner, tags: Infinity },
-    turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: points },
-  };
+  const most = mostDamaging(state, points, 0);
   const cards = new Set([...usableSources(state), ...roots, ...agendas, ...state.corp.hq.filter(c => turnStartDamage(state, c) !== null)]);
   let damage = 0;
   for (const card of cards) damage += Math.max(ownTurnDamage(most, card.cardCode), turnStartDamage(most, card) ?? 0);
@@ -635,6 +635,15 @@ function winLine(state: GameState, reach: Reach, met: { runnerPrompt: boolean },
   return first;
 }
 
+/**
+ * Whether a server leaves out an agenda (not one of `but`) whose steal wins the Runner the game (stealWins, 10.3.1c) where the
+ * ice does not hold over its next turn (serverHold): no line that takes a turn more is worth it (Jeff's match-point rule).
+ */
+export const risksTheGame = (state: GameState, but?: ReadonlySet<string>): boolean =>
+  Object.values(state.corp.servers).some(
+    v => v.root.some(c => cardDef(c).type_code === 'agenda' && !but?.has(c.instanceId) && stealWins(state, stolenPointsOf(c.cardCode, v.id))) && !serverHold(state, v.id, { when: 'runnerTurn' }).holds,
+  );
+
 /** What an installed card's "when your turn begins" ability deals (5.6.1d): its entry's boardDamage uses that take no click, or null for a card with none. */
 export function turnStartDamage(state: GameState, card: CardInstance): number | null {
   const uses = CARDS[card.cardCode]?.boardDamage?.(state, card).filter(u => u.clicks === 0) ?? [];
@@ -776,8 +785,7 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
   // Runner's next turn (serverHold runnerTurn, corp/hold.ts) is not a score line (c827 T11: Sacrifice Zone Expansion naked)
   const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
   const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
-  const leavesNaked = (s: GameState) =>
-    Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, stolenPointsOf(c.cardCode, v.id))) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
+  const leavesNaked = (s: GameState) => risksTheGame(s, start);
   // Of two lines of the 'rd' search with the same points, the one that costs HQ fewer agendas: those traded away (into R&D or on
   // their way there, in Archives) and those left installed unscored
   const held = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));

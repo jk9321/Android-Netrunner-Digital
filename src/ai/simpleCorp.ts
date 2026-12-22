@@ -24,8 +24,8 @@ import { inDecision } from './handValues';
 import { answerPrompt } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
-import { type SearchBudget, scoreBesidePlan, scoreNowPlan, winFromStartAction, winNowAction } from './winNow';
-import { NEXT_TURN_WIN, keepKill, killBegun, killSetups, risksTheGame, winsFromStart } from './nextTurnWin';
+import { type SearchBudget, risksTheGame, scoreBesidePlan, scoreNowPlan, winFromStartAction, winNowAction } from './winNow';
+import { NEXT_TURN_WIN, keepKill, killBegun, killSetups, winsFromStart } from './nextTurnWin';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
