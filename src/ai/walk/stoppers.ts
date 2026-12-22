@@ -8,8 +8,8 @@ import type { StopUse, WalkStopper } from './traversal';
 
 /**
  * R-38, R-160, R-220's LEO end: the one collector of the Corp's run stoppers on `server`, as the Runner sees them, for its walk's Corp choice at the server
- * (traversal.ts `stops`). Read by the Runner's gathering only (runner/walkView.ts gatherRun); the Corp's own reading has
- * none (its stop decision is corp/rez.ts STOPPER_POLICY's). `facts` is the card's stopper entry and `loss` the
+ * (traversal.ts `stops`). Read by the Runner's gathering (runner/walkView.ts gatherRun) and by the Corp's count of its root
+ * defences (corp/hold.ts rootStopper); the Corp's stop decision is corp/rez.ts STOPPER_POLICY's. `facts` is the card's stopper entry and `loss` the
  * Runner's worth of a Corp card lost (the caller passes both, so the walk imports no card table and no price,
  * tests/codeHealth.test.ts).
  *
