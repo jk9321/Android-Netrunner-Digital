@@ -9,7 +9,7 @@ import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { handValue } from './evaluate';
-import { advanceReach, eachRdPlace } from './runs';
+import { advanceReach, eachRdPlace } from './serverOdds';
 import { centralBase, centralShare, foundAtMost, hqKnown, onePool } from './hiddenPool';
 import { P } from './pricing';
 import { K } from './params';
@@ -74,7 +74,7 @@ export const survivesClock = (state: GameState): number => memo(state, 'survives
 
 /**
  * Worth of n net or meat damage to the Runner: the cards lost, or the game if it flatlines. `drawBack`: damage the Runner
- * chooses to take in its own run (runs.ts subroutineCost, read by the Runner on its own turn, during the run or choosing
+ * chooses to take in its own run (subroutineCosts.ts subroutineCost, read by the Runner on its own turn, during the run or choosing
  * it), which leaves it the clicks after the run to draw cards back (drawBackClicks); every other reader (the Corp's
  * board, a known trap, the clock at a leaf) leaves it off. `certain`: the clock reads the Corp's certain hits next turn
  * (certainHit), for damage taken now on the Runner's turn (the run prices in runs.ts and the walk). A card's worth over
@@ -289,7 +289,7 @@ export function anyAgendaScorable(state: GameState, serverId?: string): boolean 
  * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
  * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
  * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
- * be it) count, and a counter-placing operation in the unseen pool may finish it (runs.ts advanceReach). By printed
+ * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By printed
  * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
  * advanced facedown card counts as a possible copy, which errs toward a threat.
  */

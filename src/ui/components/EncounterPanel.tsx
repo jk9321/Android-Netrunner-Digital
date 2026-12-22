@@ -990,23 +990,28 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       );
     }
 
-    // 3. Selection status / free-slot coaching (only when user has checked specific subroutines)
-    const freeSlotHint =
+    // 3. Selection status / extra break slot hint (only when user has selected specific subroutines)
+    const extraSlots =
       !readOnly &&
       selectedSubs.length > 0 &&
       activeTool.commit.breakMax > 1 &&
       selectedSubs.length % activeTool.commit.breakMax !== 0 &&
-      selectedSubs.length < unbrokenIndices.length;
+      selectedSubs.length < unbrokenIndices.length
+        ? Math.min(
+            unbrokenIndices.length - selectedSubs.length,
+            activeTool.commit.breakMax - (selectedSubs.length % activeTool.commit.breakMax),
+          )
+        : 0;
 
     const selectionBar = !readOnly && selectedSubs.length > 0 && (
       <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono">
         <span className="text-slate-400">
-          {selectedSubs.length} of {unbrokenIndices.length} checked
+          {selectedSubs.length} of {unbrokenIndices.length} selected
         </span>
         <span className="inline-flex items-center gap-2">
-          {freeSlotHint && (
+          {extraSlots > 0 && (
             <span data-testid="encounter-free-slot-hint" className="text-emerald-300 font-bold">
-              +1 more sub FREE!
+              +{extraSlots} available
             </span>
           )}
           <button

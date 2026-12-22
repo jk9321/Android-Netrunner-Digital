@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, getCardDefinition } from '../src/core';
 import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
-import { advancedShares, bareLiveThreat, remoteAgendaOdds } from '../src/ai/runs';
+import { advancedShares, bareLiveThreat, remoteAgendaOdds } from '../src/ai/serverOdds';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { knownIncome } from '../src/ai/nextTurnMoney';
 

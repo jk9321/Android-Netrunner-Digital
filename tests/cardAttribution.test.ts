@@ -33,13 +33,13 @@ const SLIDE_READERS: Record<string, string> = {
   '30037 income (corp)': "Nico Campaign: its profile's payout at payoutSlide (corpCardWorth)",
   '34107 income (corp)': "Charlotte Caçador: its profile's payout at payoutSlide (corpCardWorth)",
   '36057 income (corp)': "Luana Campos: its profile's payout at payoutSlide (corpCardWorth)",
-  '26050 income (corp)': "Congratulations!: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '30073 income (corp)': "Tithe: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '33037 income (corp)': "Wave: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '33109 income (corp)': "Vampyronassa: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '33124 income (corp)': "Anvil: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '34060 income (corp)': "Valentão: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
-  '36059 income (corp)': "Flywheel: iceWorth's subroutine prices, corpGainPrice (runs.ts SUB_ROWS)",
+  '26050 income (corp)': "Congratulations!: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '30073 income (corp)': "Tithe: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '33037 income (corp)': "Wave: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '33109 income (corp)': "Vampyronassa: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '33124 income (corp)': "Anvil: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '34060 income (corp)': "Valentão: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
+  '36059 income (corp)': "Flywheel: iceWorth's subroutine prices, corpGainPrice (subroutineCosts.ts SUB_ROWS)",
 };
 
 describe('card entries do not price what a generic owner prices (attribution audit)', () => {

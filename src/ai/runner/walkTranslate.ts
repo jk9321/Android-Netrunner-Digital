@@ -23,7 +23,8 @@ import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
 import { simulate } from '../promptOutcome';
 import { TRACE_FLIP_STEP, isTraceStep, linkValue } from '../../core/scripts/effects';
-import { breakPlans, iceFacts, lowerView, onlyEndsTheRun, subroutineFacts } from '../runs';
+import { breakPlans, lowerView } from '../breakPlans';
+import { iceFacts, onlyEndsTheRun, subroutineFacts } from '../subroutineCosts';
 import type { LineStep, WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */

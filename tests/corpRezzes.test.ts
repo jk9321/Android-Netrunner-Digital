@@ -1,5 +1,5 @@
 /**
- * One "can the Corp rez it" read (runs.ts corpRezzes) for the Runner's prices and the Corp's steal odds: icePrice's unknown
+ * One "can the Corp rez it" read (iceCosts.ts corpRezzes) for the Runner's prices and the Corp's steal odds: icePrice's unknown
  * guess, passOdds' unrezzed share and the walk's corpCanRez ask it, each with its own cost, so at any Corp credits they
  * agree on the threshold they share.
  */
@@ -9,7 +9,7 @@ import type { GameState } from '../src/core';
 import '../src/ai';
 import { K } from '../src/ai/params';
 import { P } from '../src/ai/pricing';
-import { corpRezzes, icePrice } from '../src/ai/runs';
+import { corpRezzes, icePrice } from '../src/ai/iceCosts';
 import { corpCanRez } from '../src/ai/runner/walkWorth';
 
 const board = (credits: number): GameState => {

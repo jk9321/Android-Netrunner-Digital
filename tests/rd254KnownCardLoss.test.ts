@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cardDef, CardInstance, createCardInstance, GameState } from '../src/core';
-import { bouncedCardPrice, subroutineCost, trashedCardCost } from '../src/ai/runs';
+import { bouncedCardPrice, subroutineCost, trashedCardCost } from '../src/ai/subroutineCosts';
 import { clickRate } from '../src/ai/valueModel';
 import { countersWorth } from '../src/ai/counterValues';
 import { coverageLost, runnerRigValue } from '../src/ai/evaluate';

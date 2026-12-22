@@ -63,7 +63,13 @@ goes in the shared files.
 | An action played out with its prompts answered | `promptOutcome.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `promptOutcome.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
-| What a run costs the Runner per ice (public info only) | `runs.ts` |
+| What a run is worth to the Runner as a whole (`runPrices`, `runRestWorth`), the run options and Runner memory types | `runs.ts` |
+| What an ice's subroutines, tolls and encounters cost the Runner (damage, tags, trashed cards, the end of the run; a tank or pay) | `subroutineCosts.ts` (`subroutineCost`, `payOrTank`, `tankDamage`, `tagCost`) |
+| How a breaker gets past one ice: break plans, boosts, copy and stealth credits | `breakPlans.ts` (`breakPlans`, `bestBreakPlan`, `planCost`) |
+| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownIcePrice`, `breakWays`) |
+| What the Runner can tell of a server's cards: agenda and trap odds, deny shares | `serverOdds.ts` (`hqAgendaOdds`, `remoteAgendaOdds`, `isTrap`, `rootDeny`) |
+| What one access is worth to the Runner: steals and the steal set, traps, trashes, the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSet`, `trashNet`, `breachedServer`) |
+| What a breach of a server is worth to the Runner, summed over its accesses, and the access answer with its tolls | `breachWorth.ts` (`serverWorth`, `serverValue`, `accessAnswer`, `extraAccessWorth`) |
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |
 | The Corp's steal and access risk by server: how often the Runner gets in (breachChance) and what one breach takes (breachPool, real or look-ahead-safe view; centralAccess) | `accessRisk.ts` (`breachChance`, `breachPool`, `centralAccess`) |
 | The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |

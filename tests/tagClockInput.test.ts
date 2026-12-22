@@ -25,7 +25,7 @@ import { clearHandCaches, clickPrice } from '../src/ai/handValues';
 import { withPricing, P } from '../src/ai/pricing';
 import { corpPorts } from '../src/ai/corpPorts';
 import { cardSynergy } from '../src/ai/synergyTags';
-import { trashedCardCost } from '../src/ai/runs';
+import { trashedCardCost } from '../src/ai/subroutineCosts';
 import { inDecision } from './helpers/pricing';
 import { installIceForTest, newGame } from './helpers';
 import { K } from '../src/ai/params';

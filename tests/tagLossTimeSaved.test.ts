@@ -24,8 +24,8 @@ vi.mock('../src/ai/cardPlans', async importOriginal => {
   const orig = await importOriginal<typeof import('../src/ai/cardPlans')>();
   return { ...orig, boardPlansWorth: (s: GameState, side: SideCode) => (side === 'runner' && (probe.rig++, inClock() && probe.rigIn++), orig.boardPlansWorth(s, side)) };
 });
-vi.mock('../src/ai/runs', async importOriginal => {
-  const orig = await importOriginal<typeof import('../src/ai/runs')>();
+vi.mock('../src/ai/subroutineCosts', async importOriginal => {
+  const orig = await importOriginal<typeof import('../src/ai/subroutineCosts')>();
   return { ...orig, trashedCardCost: (s: GameState) => (inClock() && probe.prices++, orig.trashedCardCost(s)) };
 });
 vi.mock('../src/ai/iceValues', async importOriginal => {
@@ -67,11 +67,11 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // The goal-driven gameplan (corp/placement.ts gameplanGoal): the goal is out of reach and HQ holds 3 agendas, so the
     // contest offers Above the Law (inst-3) into the iced remote-2 as a safe line, and the look-ahead takes it (11,291
     // prices, 5,506 rig values, 0 inside, 4,983 rez budgets, 16,708 hold counts: all under the caps)
-    // Public Trail and Measured Response read the Runner's pay-or choice (runs.ts paysOrPrice, the paysOr row too): the
+    // Public Trail and Measured Response read the Runner's pay-or choice (subroutineCosts.ts paysOrPrice, the paysOr row too): the
     // reply samples move, and the two agenda installs' first samples (-53.7, -53.8) fall below the third best first sample
     // (topBudget's cut), so the pick is among the advance of Pharos (inst-33, at 3 counters), the credit and Sprint: the
     // advance (recorded as found; the counts below are the pin)
-    // The Corp's subroutine gains and draws priced by their owners (runs.ts corpGainPrice, corpDrawPrice) on top of the
+    // The Corp's subroutine gains and draws priced by their owners (subroutineCosts.ts corpGainPrice, corpDrawPrice) on top of the
     // pay-or rows: the pick is Above the Law (inst-3) into the iced remote-2 again (recorded as found; 11,887 prices,
     // 5,661 rig values, 0 inside, 4,855 rez budgets, 15,960 hold counts: all under the caps)
     // Retribution and Trust Operation read the Runner's own rig loss (evaluate.ts rigCardLost): the pick stays (12,403

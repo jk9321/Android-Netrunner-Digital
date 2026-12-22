@@ -22,7 +22,7 @@
 import { writeFileSync } from 'node:fs';
 import { ALL_CARDS, CardInstance, GameState } from '../../../src/core';
 import { createCardInstance } from '../../../src/core/engine/gameState';
-import * as R from '../../../src/ai/runs';
+import * as R from '../../../src/ai/subroutineCosts';
 import { asSide, plan, withPricing } from '../../../src/ai/pricing';
 import { inDecision } from '../../../src/ai/handValues';
 import { newGame } from '../../../tests/helpers';

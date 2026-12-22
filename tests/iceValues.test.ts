@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { iceStop, iceWorth } from '../src/ai/iceValues';
-import { iceCost } from '../src/ai/runs';
+import { iceCost } from '../src/ai/iceCosts';
 import { installIceForTest, installProgramForTest, newGame } from './helpers';
 
 const PALISADE = '30072'; // barrier, end the run

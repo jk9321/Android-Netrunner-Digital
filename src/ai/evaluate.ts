@@ -14,7 +14,10 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, tagsMoveClock } from './damageClock';
-import { breachAccesses, corpRezzes, remoteAgendaOdds, rezzableAside, trashedCardCost } from './runs';
+import { breachAccesses } from './accessPrices';
+import { corpRezzes, rezzableAside } from './iceCosts';
+import { remoteAgendaOdds } from './serverOdds';
+import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -69,7 +72,7 @@ export function digValue(state: GameState, side: SideCode): number {
     const corp = state.corp;
     const runnerAt = progress(state, 'runner');
     const pressure = runnerAt >= 5 ? 1 : runnerAt >= 3 ? P(K.digPressureMid) : 0;
-    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (runs.ts rezzableAside)
+    // Ice that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside)
     const iced = (id: string) => !!corp.servers[id]?.ice.some(c => c.isRezzed || rezzableAside(state, c));
     // Ice too dear to rez soon (its cost past the credits and a turn's clicks) is no answer either
     const usableIce = (c: CardInstance) => cardDef(c).type_code === 'ice' && corpRezzes(state, cardDef(c).cost ?? 0, corpTurnIncome(state));
@@ -113,7 +116,7 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * subtype its entry's counter break fits (runFacts.breaker.breakByCounter: Lobisomem's "X credits, hosted power counter:
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
- * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (runs.ts) check
+ * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
 export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtype[] | 'any' | null {
@@ -158,7 +161,7 @@ export function coverageWorth(state: GameState, programs: CardInstance[]): numbe
 /**
  * The coverage the rig loses with `card` (coverageWorth with and without it, `coverage` = with): 0 for hardware, a
  * resource and a program whose ice types another breaker still covers. Read by rigCardLost and the subroutines'
- * trashed-card price (runs.ts trashedCardCost).
+ * trashed-card price (subroutineCosts.ts trashedCardCost).
  */
 export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
   const programs = state.runner.rig.programs;
@@ -219,7 +222,7 @@ function addRigCard(state: GameState, card: CardInstance, value: number): number
 }
 
 /**
- * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, runs.ts
+ * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, breachWorth.ts
  * serverWorth): what the card still pays the Corp if it is left alone, its payouts not discounted by the chance the
  * Runner trashes it (RUNNER-ASSET-TRASH; the hold count reads the default, the expected worth). Owner of a Corp card's
  * worth on the board (docs/ai-priced-quantities.md, valuation table).
@@ -245,7 +248,7 @@ export const rootAssetKeep = (root: readonly CardInstance[], state: GameState): 
  * listed keep (corpKeepValue): a card whose own worth reads a draw prices the cards drawn into its server, and their
  * prices read this card again (an agenda's steal odds price the Runner's breach trashing it), so the board price would
  * loop there. A valuation rule, not a loop guard: it holds inside every draw's average, where a loop would fire or not.
- * Read by rootAssetKeep and runs.ts trashNetNoPurse.
+ * Read by rootAssetKeep and accessPrices.ts trashNetNoPurse.
  */
 export function averagedCardValue(card: CardInstance, state: GameState, viewer: SideCode, left = false): number {
   return pricing().averaging ? corpKeepValue(card.cardCode) : corpCardValue(card, state, viewer, left);
@@ -530,7 +533,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
-        // The price of checking this card (runs.ts remoteAgendaOdds, the check view: by slot, none where the root allows
+        // The price of checking this card (serverOdds.ts remoteAgendaOdds, the check view: by slot, none where the root allows
         // none, 3.6.1, 3.2.1, 3.3.1); what it is worth if an agenda or not reads the pool (hiddenCardOdds)
         const agenda = remoteAgendaOdds(state, server, card);
         value += agenda * agendaWorth(state, card.advancementCounters, odds.agendaCost, odds.agendaPoints, server.id) + (1 - agenda) * odds.other;

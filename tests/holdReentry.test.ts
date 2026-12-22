@@ -40,8 +40,8 @@ vi.mock('../src/ai/corp/hold', async importOriginal => {
     },
   };
 });
-vi.mock('../src/ai/runs', async importOriginal => {
-  const orig = await importOriginal<typeof import('../src/ai/runs')>();
+vi.mock('../src/ai/iceCosts', async importOriginal => {
+  const orig = await importOriginal<typeof import('../src/ai/iceCosts')>();
   return { ...orig, runBypasses: (...args: Parameters<typeof orig.runBypasses>) => (probe.depth > 0 && probe.sets++, orig.runBypasses(...args)) };
 });
 const { rezBudget } = await import('../src/ai/iceValues');

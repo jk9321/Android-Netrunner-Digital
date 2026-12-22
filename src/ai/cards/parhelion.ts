@@ -255,7 +255,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Nova Initiumia: Catalyst & Impetus (identity: a deck-building rule only)
   '33093': { synergy: {} },
-  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (runs.ts
+  // Matryoshka (icebreaker): its "X credits, turn 1 hosted copy facedown: break X" is no break plan yet (breakPlans.ts
   // breakPlans skips a breaker with breakMax 0), so the AI prices it as a boost only
   '33094': {
     synergy: { gives: { breakers: 1 } },
@@ -266,7 +266,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
 
   // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
-  // 2[credit]" (R-246: the Runner's steal price, runs.ts stealHit; its prompt, accessAnswer's tollPays)
+  // 2[credit]" (R-246: the Runner's steal price, accessPrices.ts stealHit; its prompt, accessAnswer's tollPays)
   '33095': { runTimed: true, damageAtOnce: 1, synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
@@ -283,7 +283,7 @@ export const PARHELION: Record<string, CardAI> = {
     corp: (state, _code, { agenda }) => ({ keep: Math.max(0.3, 0.5 * Math.min(coreHit(state), 0.5 * agenda)) }),
   },
   // Bloop
-  // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: runs.ts rezzableAside)
+  // "As an additional cost to rez this ice, derez another piece of harmonic ice" (the engine's rezBlocker: iceCosts.ts rezzableAside)
   '33098': { damageAtOnce: 1, synergy: { gives: { ice: 1, damage: 1 } }, rezPayment: { additional: [{ derezHarmonic: 1 }] } },
   // Pulse
   '33099': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
@@ -431,7 +431,7 @@ export const PARHELION: Record<string, CardAI> = {
     damageAtOnce: 2,
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
-    // R-247: the Runner's trash price (runs.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
+    // R-247: the Runner's trash price (accessPrices.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
     runFacts: { trashToll: { of: 'anyInstalled', damage: { kind: 'meat', n: 2 }, firstEachTurn: true, rezzed: true } },
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 2 },

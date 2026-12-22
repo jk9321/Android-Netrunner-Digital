@@ -9,7 +9,7 @@ import { setTables, asSide } from '../../../src/ai/pricing';
 import { Traversal, walkWork } from '../../../src/ai/walk/traversal';
 import { labelPrice } from '../../../src/ai/runner/walkWorth';
 import { runLine } from '../../../src/ai/runner/runLine';
-import { accessFires } from '../../../src/ai/runs';
+import { accessFires } from '../../../src/ai/accessPrices';
 import { readStepFile } from '../../learn/stepfile';
 import { learnJobs } from '../../learn/jobs';
 

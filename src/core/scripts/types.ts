@@ -465,7 +465,7 @@ export interface IceScript {
   /**
    * Advancement counters this ice places on itself as it is rezzed, by the state now (Logjam: 1, plus 1 for each card type
    * among faceup cards in Archives). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
-   * (src/ai/runs.ts asRezzed).
+   * (src/ai/subroutineCosts.ts asRezzed).
    */
   countersOnRez?(state: GameState, ice: Card): number;
   /** "When the Runner encounters this ice" (Funhouse). */

@@ -13,7 +13,12 @@ import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, tagsWorth } from './evaluate';
-import { BLOCK, asRezzed, corpRezzes, eachRdPlace, hqAgendaOdds, iceCost, isTrap, payOrTank, runPrices, serverDeny, serverValue, spendCost, unknownIcePrice, unseenStealWorth } from './runs';
+import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
+import { corpRezzes, iceCost, unknownIcePrice } from './iceCosts';
+import { eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
+import { runPrices } from './runs';
+import { serverDeny, unseenStealWorth } from './accessPrices';
+import { serverValue } from './breachWorth';
 import { centralOdds, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
@@ -195,9 +200,9 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * The odds the Runner gets through `ices` into the server on its next turn, by the Runner's own way past (runs.ts runPrices:
  * icePrice per rezzed ice, the cheaper of break and tank, with the tanks together kept within the grip; RULE-ONE-OWNER). A
  * rezzed ice with no way past, or whose credits it can't pay from what is left (icePrice's `credits`, the only part a budget
- * compares with credits) and whose tank is no way past either (runs.ts payOrTank, the Runner's own rule), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
+ * compares with credits) and whose tank is no way past either (subroutineCosts.ts payOrTank, the Runner's own rule), stops it at blockedPass; the rest pass at the measured rates (a way past that pays no credits, a
  * tank, at tankedPass). The run is made only while the way in (the credits spent and the harm let through) costs less than
- * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, runs.ts serverDeny; the comparison
+ * the steal is worth to it (unseenStealWorth at the server's own deny share `deny`, accessPrices.ts serverDeny; the comparison
  * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
  * passes at the measured unknown-ice rates.
  * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
@@ -248,7 +253,7 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
   if (stopped) return view && !broke && noWay.length ? answerComing(state, pass, answered, noWay) : pass;
   const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
   const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
-  // The spend is priced on the board holding the income it is paid from (as runs.ts gainWorth), so the steal odds never
+  // The spend is priced on the board holding the income it is paid from (as subroutineCosts.ts gainWorth), so the steal odds never
   // fall as the Runner's money rises
   const purse = income ? { ...state, runner: { ...state.runner, credits: state.runner.credits + income } } : state;
   if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(purse, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
@@ -327,8 +332,8 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 /**
  * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
  * runPrices (its own way past, the tanks together within the grip), an unknown unrezzed ice at its own price for one
- * (runs.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
- * way past or can neither pay nor tank the known part from `credits` (runs.ts payOrTank).
+ * (iceCosts.ts unknownIcePrice, the walk's outside price: the credit guess and the run's damage risk); null where it sees no
+ * way past or can neither pay nor tank the known part from `credits` (subroutineCosts.ts payOrTank).
  */
 function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
   const seen = ice.map(i => (i.isRezzed || hiddenFromRunner(i) ? i : asRezzed(state, i)));
@@ -355,7 +360,7 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
 }
 
 /**
- * The breach as the Runner prices it (runs.ts serverValue, the Runner's own owner, its table: pricing.ts modelling): the
+ * The breach as the Runner prices it (breachWorth.ts serverValue, the Runner's own owner, its table: pricing.ts modelling): the
  * gate's worth, so the Corp's guess whether the Runner runs is the Runner's own read (runRestWorth's: the breach less the
  * way in). An empty root reads as the Corp's next install there (installedBoard).
  */
@@ -414,7 +419,7 @@ export const lock = (): number => P(K.lockdown);
  * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
  * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
  * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (runs.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
+ * divides by too (breachWorth.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
 export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; unseen: number } {
@@ -472,7 +477,7 @@ export function accessHit(state: GameState, code: string, advancements: number, 
  * placer whose counters land only on ice (placesOn 'ice') places none on the accessed card. The Corp is taken to place
  * them all on the accessed card (the Runner's worst case, as the flatline guard needs). Named approximations: ice the
  * Corp could still rez in the run is not counted; the Corp's credits are read once, not per encounter's other costs; a
- * subroutine the Runner can break counts as broken. Read by runs.ts priceServer for trapHit and trapCost.
+ * subroutine the Runner can break counts as broken. Read by breachWorth.ts priceServer for trapHit and trapCost.
  */
 export function placedBeforeAccess(state: GameState, serverId: string, breaks: (ice: CardInstance) => boolean): number {
   const identity = CARDS[state.corp.identity.cardCode]?.placesAdvancement;
@@ -523,7 +528,7 @@ export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer:
 }
 
 /**
- * One random R&D access's agenda odds: the mean over R&D's places as rdWorth and rdWin read them (runs.ts eachRdPlace over
+ * One random R&D access's agenda odds: the mean over R&D's places as rdWorth and rdWin read them (serverOdds.ts eachRdPlace over
  * rdOddsMarks: a mark at its share of each place it may be in, so a card seen before a shuffle counts at 1 / n0 a place),
  * the rest of each place at `odds` (an unseen R&D card's, zoneAgendaOdds). Named approximation, as rdWorth's: a marked
  * card's code is still in the pool, so it dilutes `odds` too.

@@ -5,7 +5,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
-import { remoteAgendaOdds } from '../src/ai/runs';
+import { remoteAgendaOdds } from '../src/ai/serverOdds';
 import { continuing } from './helpers/forcedRun';
 import { runnerRootKinds } from '../src/core/engine/helpers';
 

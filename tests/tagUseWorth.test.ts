@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, createCardInstance } from '../src/core';
 import { tagLossPerTurn } from '../src/ai/evaluate';
 import { tuning } from '../src/ai/synergy';
-import { trashedCardCost } from '../src/ai/runs';
+import { trashedCardCost } from '../src/ai/subroutineCosts';
 import { readFileSync } from 'node:fs';
 import { punisherWorth, tagScaleWorth, tagUseWorth } from '../src/ai/tagUse';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';

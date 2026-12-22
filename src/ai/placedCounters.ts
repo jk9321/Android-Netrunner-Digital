@@ -7,7 +7,7 @@ import { placedCounterWorth } from './effectValues';
 import { hqAgendaInstallWorth } from './handValues';
 import { hqKnown, onePool, poolAgendaMean, poolAgendas, zoneAgendaOdds } from './hiddenPool';
 import { frameKeys, pricing, runnerFrame, withPricing } from './pricing';
-import { remoteAgendaOdds } from './runs';
+import { remoteAgendaOdds } from './serverOdds';
 import { memo } from './valueModel';
 
 /*

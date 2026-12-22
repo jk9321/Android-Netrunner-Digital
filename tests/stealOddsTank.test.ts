@@ -52,7 +52,7 @@ describe('steal odds: ice the Runner walks through is no wall', () => {
 
   // The run gate is the Runner's call on what it can see (passOdds `view`; R-D's ruling in
   // netrunner-ai/fixes/corp-gameplan-1217/rd-coread-steal-odds.md): the ice as the Runner sees it and the steal at its own
-  // chance the facedown card is an agenda (runs.ts remoteAgendaOdds, 0.27 here), while the pass rate keeps the true ice.
+  // chance the facedown card is an agenda (serverOdds.ts remoteAgendaOdds, 0.27 here), while the pass rate keeps the true ice.
   // report-107 move 12 (tests/f279IceOffers T2 #12): Send a Message goes on remote-1 behind Attini (three "1 net damage
   // unless the Runner pays 2", no end-the-run), Runner 1 credit and a 3-card grip, Corp 9 credits
   const attini = (rezzed: boolean): GameState => {

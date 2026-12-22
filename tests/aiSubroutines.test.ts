@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, getCardScript } from '../src/core';
-import { knownSubroutineCost } from '../src/ai/runs';
+import { knownSubroutineCost } from '../src/ai/subroutineCosts';
 import { newGame } from './helpers';
 
 describe('AI ice danger', () => {

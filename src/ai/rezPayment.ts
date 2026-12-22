@@ -3,7 +3,7 @@ import { agendaPoints, counters, creditSources, forfeitable, rezCost } from '../
 import { WINNING_SCORE } from '../core/engine/helpers';
 import { corpPointScale, pointGain, progress } from './valueModel';
 import { forfeitCreditsOf, rezPaymentOf } from './cards';
-import { rezzableAside } from './runs';
+import { rezzableAside } from './iceCosts';
 
 /**
  * The ways to pay a rez: the one owner of "what does rezzing this card take from the Corp" (docs/ai-priced-quantities.md,

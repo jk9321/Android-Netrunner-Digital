@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
-import { iceCost } from '../src/ai/runs';
+import { iceCost } from '../src/ai/iceCosts';
 import { counterWorth } from '../src/ai/counterValues';
 import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { addCounters } from '../src/core/engine/cardEffects';

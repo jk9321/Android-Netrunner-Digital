@@ -1,6 +1,6 @@
 /**
  * F296a (split-valuation sweep S6; Corp half): the Corp's card plans price the Runner's choice with the Runner's own
- * owner. "Unless the Runner pays N" (Public Trail, Measured Response) is the paysOr rule (runs.ts paysOrPrice: the cheaper
+ * owner. "Unless the Runner pays N" (Public Trail, Measured Response) is the paysOr rule (subroutineCosts.ts paysOrPrice: the cheaper
  * of paying and the rest, the rest where the Runner can't pay). F296b: a rig card trashed (Retribution, Trust Operation)
  * is what the rig loses (evaluate.ts rigCardLost, the rig owner's moving terms).
  * Rules (Comprehensive Rules v26.03): 1.16.10 (paying a cost), 10.4 (damage).
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { CARD_PLANS } from '../src/ai/cardPlans';
 import { rigCardLost, runnerRigValue } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
-import { paysOrPrice } from '../src/ai/runs';
+import { paysOrPrice } from '../src/ai/subroutineCosts';
 import { createCardInstance } from '../src/core/engine/gameState';
 import type { GameState } from '../src/core';
 import { installProgramForTest, newGame } from './helpers';

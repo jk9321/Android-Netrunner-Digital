@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestBreakPlan, breakPlans, icePrice } from '../src/ai/runs';
+import { icePrice } from '../src/ai/iceCosts';
+import { bestBreakPlan, breakPlans } from '../src/ai/breakPlans';
 import { asSide } from '../src/ai/pricing';
 import { installIceForTest, installProgramForTest, newGame } from './helpers';
 

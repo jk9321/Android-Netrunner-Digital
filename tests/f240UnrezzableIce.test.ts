@@ -5,7 +5,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { CardInstance, GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { rezBudget } from '../src/ai/iceValues';
-import { rezzableAside } from '../src/ai/runs';
+import { rezzableAside } from '../src/ai/iceCosts';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { runLine } from '../src/ai/runner/runLine';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
@@ -19,7 +19,7 @@ import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from 
  * CardScript.rezBlocker). The AI counted Bloop as ice it could rez on credits alone: the hold walk's rez sets put HQ's
  * Bloop on line 2 at T1, the ice fallback read HQ as iced at T4, and from T9 the priced rez of Anemone (outside Bloop)
  * read a pass world in which Bloop was rezzed further in, so Anemone was never rezzed. The one read now asked is
- * runs.ts rezzableAside (the engine's rezBlocker at cost 0). A rez "ignoring all costs" waives additional costs
+ * iceCosts.ts rezzableAside (the engine's rezBlocker at cost 0). A rez "ignoring all costs" waives additional costs
  * (1.16.5c), so free rezzes do not read it. Move numbers index the fixture's moves (the board before that move).
  */
 
