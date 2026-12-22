@@ -140,7 +140,7 @@ describe('R-225 pins: the boards the 2a lockstep moved (all trashed on the base)
   });
 
   // Trashed at round 0 and round 1, kept under the round 2 table; now on the edge: the Runner has seen Urtica on top of
-  // R&D, so the Corp's next draw holds a damage card for certain (effectValues handThreatOdds, its draw slot) and Urtica's
+  // R&D, so the Corp's next draw holds a damage card for certain (damageClock handThreatOdds, its draw slot) and Urtica's
   // held worth carries that clock. The pin is the size: trashing the undrawn card stays a weak trade
   it('trash-1001-t1-urtica-rd (R&D Urtica Cipher): the trash nets under 0.05', () => {
     expect(promptNet(fixture('trash-1001-t1-urtica-rd'))).toBeLessThan(0.05);

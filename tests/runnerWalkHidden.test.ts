@@ -10,7 +10,7 @@ import { hiddenFromRunner } from '../src/core/engine/helpers';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { runRank } from './helpers/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { serverHold, walkBoard, walkIce, walkStart, type Hold } from '../src/ai/corp/hold';
 import * as planner from '../src/ai/turnPlanner';

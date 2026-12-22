@@ -17,7 +17,7 @@ import { ALL_CARDS, GameAction, GameState, actingSide, cardDef, createInitialGam
 import { TurnFlag } from '../src/core/engine/cardEffects';
 import { pointsToWin } from '../src/core/engine/helpers';
 import { deckGameSetup } from '../src/data/decks';
-import { ownTurnDamage } from '../src/ai/effectValues';
+import { ownTurnDamage } from '../src/ai/damageClock';
 import { scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
 import { answer, giveCard, installCorpForTest, installIceForTest, newGame, play, setIdentity } from './helpers';
 import { inDecision } from './helpers/pricing';

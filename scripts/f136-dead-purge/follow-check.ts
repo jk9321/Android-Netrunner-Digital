@@ -24,7 +24,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { installDiagnostics } from '../../src/ai/diagnostics';
 import * as hv from '../../src/ai/handValues';
-import * as ev from '../../src/ai/effectValues';
+import { clearDamageThreats } from '../../src/ai/damageClock';
 import * as vm from '../../src/ai/valueModel';
 import * as iv from '../../src/ai/iceValues';
 import { ALL_DECKS } from '../nsg-sample-decks';
@@ -57,7 +57,7 @@ const DECK_POOL = [...ALL_DECKS, ...NRDB_TEST_DECKS];
 const key = (a: unknown) => (a === undefined ? 'undefined' : JSON.stringify(a));
 const clear = () => {
   hv.clearHandCaches();
-  (ev as any).clearDamageThreats?.();
+  clearDamageThreats();
   (vm as any).clearBuildTargets?.();
   (iv as any).clearDeckShares?.();
   (vm as any).valueLoops?.clear();

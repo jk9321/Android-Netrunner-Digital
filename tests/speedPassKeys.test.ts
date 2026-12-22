@@ -11,7 +11,7 @@ import { GameState } from '../src/core';
 import '../src/ai';
 import { withPricing } from '../src/ai/pricing';
 import { ownHandValue } from '../src/ai/handValues';
-import { ownHandBefore } from '../src/ai/prompts';
+import { ownHandBefore } from '../src/ai/promptOutcome';
 import { inDecision } from './helpers/pricing';
 
 const root = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/broke-hedge-fund.json', import.meta.url), 'utf8'));

@@ -310,7 +310,7 @@ export const stealWins = (state: GameState, points: number): boolean => {
  * The Corp's R&D floor: R&D can't cover the Corp's next mandatory draw (rule 5.6.1e; drawing from an empty R&D loses the
  * game, 1.7.2c). `rd` is R&D's size on the board asked about (default now). Named approximation: on the Corp's own turn
  * after its draw an empty R&D is read as lost too, though a card that shuffles Archives back could still save it. Read by
- * evaluate (the board is the lost game), the Corp's mill answers (prompts.ts sabotagePick), so a later card that
+ * evaluate (the board is the lost game), the Corp's mill answers (promptCards.ts sabotagePick), so a later card that
  * mills R&D is priced the same way, runnerReply (a sampled reply that decks the Corp is a game end, sampledEndWorth) and
  * selfDecks (the Corp's own steps that deck it).
  */

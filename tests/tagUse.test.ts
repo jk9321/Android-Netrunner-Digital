@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, CardInstance, GameState, cardDef, createCardInstance } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { CARD_PLANS } from '../src/ai/cardPlans';
-import { ownTurnDamage } from '../src/ai/effectValues';
+import { ownTurnDamage } from '../src/ai/damageClock';
 import { rigCardLost, tagPunisher } from '../src/ai/evaluate';
 import { pendingFreeRezzes } from '../src/ai/freeRez';
 import { cardSynergy } from '../src/ai/synergyTags';

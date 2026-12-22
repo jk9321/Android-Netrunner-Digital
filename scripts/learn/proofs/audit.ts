@@ -20,7 +20,7 @@ import { playLogged } from '../../lossLog';
 import { memoAudit, buildAudit, valueLoops } from '../../../src/ai/valueModel';
 import { ownAudit } from '../../../src/ai/synergy';
 import { clickAudit, drawAudit } from '../../../src/ai/handValues';
-import { threatsAudit } from '../../../src/ai/effectValues';
+import { threatsAudit } from '../../../src/ai/damageClock';
 import { rezMoneyAudit } from '../../../src/ai/corp/rezMoney';
 import { setTables } from '../../../src/ai/pricing';
 import { aiCacheClears } from '../../cache-clears';

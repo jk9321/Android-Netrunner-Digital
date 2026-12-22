@@ -12,7 +12,7 @@ import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 import { accessTag, creditCost, serverValue, tagCost, type BreachPurse } from '../src/ai/runs';
 import { corpCardValue } from '../src/ai/evaluate';
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { runLine } from '../src/ai/runner/runLine';
 import { HeuristicRunnerAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';

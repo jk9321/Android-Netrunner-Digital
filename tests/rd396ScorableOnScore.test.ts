@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
-import { agendaScorable, damageThreat, flatlineOdds, threatDamage } from '../src/ai/effectValues';
+import { agendaScorable, damageThreat, flatlineOdds, threatDamage } from '../src/ai/damageClock';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
 /**

@@ -56,8 +56,12 @@ goes in the shared files.
 | Ice against the Runner's rig: remote locked, ice fits, the runner-turn hold count, the central ice order | `iceFit.ts` (`remoteLocked`, `iceFitsRig`, `runnerTurnHold`, `thinnestCentrals`) |
 | The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
-| An action played out with its prompts answered | `prompts.ts` `settled` |
-| How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `prompts.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
+| An AI prompt answer (the entry, the self-deck guard's seam, the generic scored answer, tie rules) | `prompts.ts` `answerPrompt`, `scoredAnswer` |
+| An answer's outcome score (one side's view, the walk's terms in a run, the hand terms: seen arrivals, chosen and chance departures), the free rez's saving | `promptOutcome.ts` `scoreOutcome`, `seenArrivals`, `freeRezSaving` |
+| An answer followed through its card's next questions under one budget; the Corp's run term on its prompts during a run (where the run stands after each answer, its price less the access) | `promptChain.ts` `scoreAnswer`, `followChain`, `CHAIN_BUDGET`, `runAnswer`, `settledStand` |
+| A card's own prompt answer (mulligan, trace, psi bids and Méliès, sabotage and Untaian picks, the turn-start draw, the Archives shuffle, the extracted per-card picks) | `promptCards.ts` `mulligan`, `traceAnswer`, `psiBid`, `sabotagePick`, `turnStartDraw` |
+| An action played out with its prompts answered | `promptOutcome.ts` `settled` |
+| How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `promptOutcome.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run costs the Runner per ice (public info only) | `runs.ts` |
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |
@@ -65,6 +69,7 @@ goes in the shared files.
 | The order of the plays a turn has room for, by the click each is worth most on (a play worth more on the last click, or legal now only; side-neutral, the reader passes its price) | `bestClick.ts` (`clickOrder`, `withClicks`) |
 | Look-ahead: turn planner, Runner reply, playout | `turnPlanner.ts`, `runnerReply.ts`, `playout.ts` |
 | Next turn's money and clicks | `nextTurnMoney.ts` |
+| The Runner's damage clock: the Corp's damage threats (installed, in hand, opened by tags), its certain hits next turn, the chance they flatline the grip that stands (with `flatlineWorth`), a card's damage each turn or once, core damage's price; whether an agenda can be scored (all or one server) | `damageClock.ts` (`flatlineOdds`, `damageThreat`, `certainHit`, `damageWorth`, `damageEachTurn`, `coreStep`, `anyAgendaScorable`) |
 | What tags past the first cost the Runner: a punisher whose use grows with the tags or needs more (each effect by its owner), held tags on later runs into tag-scaling ice, a resolved subroutine's damage at a tag count | `tagUse.ts` (`tagScaleWorth`, `tagUseWorth`, `tagRunWorth`, `resolvedSubDamage`) |
 
 Any other "how much is X worth" or "does this server hold": `docs/ai-priced-quantities.md` names its one owner.

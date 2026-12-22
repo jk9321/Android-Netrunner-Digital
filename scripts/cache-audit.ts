@@ -17,7 +17,7 @@ import { createAgent } from '../src/ai';
 import { playLogged } from './lossLog';
 import { valueLoops } from '../src/ai/valueModel';
 import { clickAudit, drawAudit } from '../src/ai/handValues';
-import { threatsAudit } from '../src/ai/effectValues';
+import { threatsAudit } from '../src/ai/damageClock';
 
 const corpDecks = ALL_DECKS.filter(d => d.side === 'corp');
 const runnerDecks = ALL_DECKS.filter(d => d.side === 'runner');

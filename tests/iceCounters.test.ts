@@ -11,7 +11,7 @@ import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { CardInstance, GameState, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { iceCounterStep, iceWorth } from '../src/ai/iceValues';
 import { placedCounterWorth } from '../src/ai/effectValues';
-import { untaianPick } from '../src/ai/prompts';
+import { untaianPick } from '../src/ai/promptCards';
 import { evaluate } from '../src/ai/evaluate';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';

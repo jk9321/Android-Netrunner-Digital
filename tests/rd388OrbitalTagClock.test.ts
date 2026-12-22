@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import { CARDS } from '../src/ai/cards';
-import { ownTurnDamage } from '../src/ai/effectValues';
+import { ownTurnDamage } from '../src/ai/damageClock';
 import { tagDamage, tagLossPerTurn, tagsWorth, tagTaken } from '../src/ai/evaluate';
 import { valueLoops } from '../src/ai/valueModel';
 import { installCorpForTest, installProgramForTest, newGame } from './helpers';
@@ -117,7 +117,7 @@ describe('R-388 (b): a tag priced as if given carries the damage clock', () => {
 });
 
 /**
- * The tagged clock read re-reads only the cards whose entry states a tag use (effectValues taggedThreat, tagsMoveClock):
+ * The tagged clock read re-reads only the cards whose entry states a tag use (damageClock taggedThreat, tagsMoveClock):
  * the rest of the board's hits stand. That holds while every Corp-turn damage that reads the Runner's tags is on a card
  * with a tag use; a new card that breaks it fails here.
  */

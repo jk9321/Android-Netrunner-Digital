@@ -20,7 +20,8 @@ import { rezMoney } from '../src/ai/corp/rezMoney';
 import { agendasUnseen } from '../src/ai/corp/pools';
 import { letInValue, stopReadings } from '../src/ai/corp/rez';
 import { evaluate } from '../src/ai/evaluate';
-import { answerPrompt, simulate } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { installCorpForTest, installIceForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 
 const C = {

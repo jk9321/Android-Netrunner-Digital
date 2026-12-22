@@ -10,7 +10,8 @@ import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and 
 import { ALL_CARDS, GameAction, GameState, activePrompt, createCardInstance, createInitialGameState, executeAction } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { deckGameSetup } from '../src/data/decks';
-import { runEventOptions, simulate } from '../src/ai/prompts';
+import { runEventOptions } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { runOutcome, runRow } from '../src/ai/runner/read';
 import { runLine } from '../src/ai/runner/runLine';
 import { giveCard, newGame, startRunnerTurn } from './helpers';

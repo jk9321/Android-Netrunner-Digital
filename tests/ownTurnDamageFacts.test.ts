@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS, GameState } from '../src/core';
 import { TurnFlag } from '../src/core/engine/cardEffects';
-import { ownTurnDamage } from '../src/ai/effectValues';
+import { ownTurnDamage } from '../src/ai/damageClock';
 import { answer, giveCard, installCorpForTest, newGame, play, scoreForTest } from './helpers';
 
 const NEUROSPIKE = '30049';
