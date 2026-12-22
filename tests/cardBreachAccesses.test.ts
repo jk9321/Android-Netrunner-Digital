@@ -168,6 +168,39 @@ describe('the walk prices the extra accesses on its end board', () => {
     expect(a.end?.gone).toEqual([0]);
     expect(a.parts?.breach).toBe(b.parts?.breach);
   });
+  // the walk's breach reads Eru's access for the server the run was MADE on (Archives), not the one it breaches (R&D)
+  const eruBoard = (threat: number, eru: boolean): GameState => {
+    const s = newGame();
+    startRunnerTurn(s);
+    if (eru) rig(s, ERU, 'resources');
+    nicos(s, 'rd');
+    s.corp.score = threat;
+    return s;
+  };
+  it('Eru Ayase-Pessoa\'s access on an Archives run that breaches R&D counts at threat 3 only', () => {
+    const breach = (threat: number, eru: boolean) => {
+      const s = eruBoard(threat, eru);
+      const a = inDecision(s, 'runner', () => runLine(s, 'archives', { breachAs: 'rd' }));
+      expect(a.reaches).toBe(true);
+      return a.parts?.breach ?? 0;
+    };
+    expect(breach(3, true)).toBeGreaterThan(breach(3, false));
+    expect(breach(2, true)).toBe(breach(2, false));
+  });
+  // "Pretty" Mary offers her access only when 2 or more are allowed: a run that brings its own access (a Jailbreak) has 2
+  it('Mary\'s offer counts the run\'s own extra access on R&D', () => {
+    const breach = (extraAccesses: number, mary: boolean) => {
+      const s = newGame();
+      startRunnerTurn(s);
+      if (mary) rig(s, MARY, 'resources');
+      nicos(s, 'rd');
+      const a = inDecision(s, 'runner', () => runLine(s, 'rd', { extraAccesses }));
+      expect(a.reaches).toBe(true);
+      return a.parts?.breach ?? 0;
+    };
+    expect(breach(1, true)).toBeGreaterThan(breach(1, false));
+    expect(breach(0, true)).toBe(breach(0, false));
+  });
   it('the breach memo tells apart ends that lost different rig cards', () => {
     const e = { kind: 'breach', pool: 3, tags: 0, clicks: 1, gone: [0], corp: 5, grip: 4, fund: 0, hosted: 0, stealth: 0, programs: 0, up: [] } as unknown as EndBoard;
     expect(breachMemoKey(e)).not.toBe(breachMemoKey({ ...e, gone: [1] }));
