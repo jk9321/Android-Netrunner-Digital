@@ -96,8 +96,9 @@ export function playedWorth(state: GameState, card: CardInstance): number {
   }
   if (isIcebreaker(card)) {
     // In the average, or inside another breaker's pricing: what it adds to the rig's coverage alone (evaluate.ts
-    // coverageWorth), which prices no hosted breaker and so does not nest
-    const rig = state.runner.rig.programs;
+    // coverageWorth), which prices no hosted breaker and so does not nest. A hosted breaker being priced is on the rig
+    // twice, installed and still on its host: its own installed copy is left out, or it would read as a spare of itself
+    const rig = state.runner.rig.programs.filter(p => p.instanceId !== card.instanceId);
     const worth = coverageWorth(state, [...rig, card]) - coverageWorth(state, rig);
     return worth - cost - P(K.click);
   }
