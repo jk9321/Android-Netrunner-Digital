@@ -300,8 +300,10 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
     if (!c) return {};
     const installed = Object.values(state.corp.servers).flatMap(v => [...v.ice, ...v.root]);
     const self = installed.find(x => x.instanceId === w.id);
-    const rest = c.unbreakable ? installed.filter(x => x.instanceId !== w.id).map(loss) : [];
-    return { ...(c.resolve && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: Math.min(...rest) } : {}) };
+    const others = c.unbreakable ? installed.filter(x => x.instanceId !== w.id) : [];
+    const rest = others.map(loss);
+    const least = Math.min(...rest);
+    return { ...(c.resolve && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: least, anvilCard: others[rest.indexOf(least)].instanceId } : {}) };
   };
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed || w.unrezzable ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);

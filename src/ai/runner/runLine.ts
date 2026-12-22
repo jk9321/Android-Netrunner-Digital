@@ -124,9 +124,9 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
 });
 
-/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; R-211: the redirect's destination). */
+/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; R-211: the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /**
  * The most memo entries one Runner walk question makes before it is
@@ -264,6 +264,8 @@ export interface Asked {
   startCards?: { hosted: number; stealth: number; programs: number };
   /** The question's Corp run stoppers (SearchTarget.stoppers), which the end board's `stop` names: the playout's after-board reads them. */
   stoppers?: WalkStopper[];
+  /** The Corp's cards the line's encounter choices trashed (the end board's `lost`: ZATO's ice, Anvil's other card), by instance id: off the playout's after-board too. */
+  lostCards?: string[];
 }
 
 export interface LineOptions {
@@ -398,5 +400,9 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const cut = lined.line.findIndex(x => x.kind === 'rerun');
   const line = cut < 0 ? lined.line : lined.line.slice(0, cut);
   if (lined.end?.reran) runFire('rerun');
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}) };
+  const lostCards = (lined.end?.lost ?? []).flatMap(l => {
+    const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
+    return (l.endsWith(':z') ? ice?.id : ice?.anvilCard) ?? [];
+  });
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}), ...(lostCards.length ? { lostCards } : {}) };
 }

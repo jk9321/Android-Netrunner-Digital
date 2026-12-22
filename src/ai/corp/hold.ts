@@ -327,6 +327,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     const bioroid = clickBreaks(state, c);
     // The ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
     const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
+    const choice = encounterChoiceOf(state, c, facts);
     return {
       card: up,
       id: c.instanceId,
@@ -347,7 +348,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       // Mestnichestvo's loss needs a hosted advancement counter to remove (TollFacts.whileAdvanced)
       encounterFacts: facts?.encounter?.whileAdvanced && !(c.advancementCounters > 0) ? undefined : facts?.encounter,
       ...(facts?.pass ? { passFacts: facts.pass } : {}),
-      ...encounterChoiceOf(state, c, facts),
+      ...choice,
+      ...(choice.encounterChoice?.resolve ? { hosts: hostedHere(() => true) } : {}),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,

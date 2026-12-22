@@ -70,7 +70,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
     for (const h of hosted) out.add(h);
   });
   for (const t of targets) {
-    for (const ice of t.ice) for (const i of [...ice.granters, ...ice.botulus, ...ice.bypassers.map(b => b.idx), ...ice.rezPays.map(([k]) => k)]) out.add(i);
+    for (const ice of t.ice) for (const i of [...ice.granters, ...(ice.hosts ?? []), ...ice.botulus, ...ice.bypassers.map(b => b.idx), ...ice.rezPays.map(([k]) => k)]) out.add(i);
   }
   board.rig.forEach((r, i) => {
     if (r.trojan || r.purgeTrash) out.add(i);
@@ -168,9 +168,13 @@ export interface WalkIce {
    * (SearchIce.trashLoss, anvilLoss; WalkState.lost). Absent: none.
    */
   encounterChoice?: { resolve?: true; unbreakable?: true };
+  /** With `resolve`: the rig indexes of the programs it hosts, trashed with it (rules 1.13.13). */
+  hosts?: number[];
   /** The reader's price of the Corp's cards lost to encounterChoice: this ice (`resolve`), its cheapest other card (`unbreakable`). */
   trashLoss?: number;
   anvilLoss?: number;
+  /** The card anvilLoss prices, by instance id (the playout's after-board takes it off). */
+  anvilCard?: string;
   /** From this threat level on, no credit is spent while its subroutines resolve (Attini; HoldFacts.resolvingNoSpend). */
   noSpendFrom?: number;
   /** Rig indexes of the hosted cards that give it subtypes (Chromatophores): a Corp trash of one changes them. */
@@ -1545,7 +1549,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     const open = ice.subs.map((_, i) => i).filter(i => !ice.broken?.[i]);
     let v = as(then(ws), 'x');
     if (c.resolve) {
-      const w: S = { ...ws, trashed: [...ws.trashed, ice.id].sort(), lost: lose('z') };
+      const w: S = { ...ws, trashed: [...ws.trashed, ice.id].sort(), lost: lose('z'), ...(ice.hosts?.length ? { gone: this.taken(ws.gone, ice.hosts.filter(i => !ws.gone.includes(i))) } : {}) };
       for (const i of open) v = this.r.corp(v, as(this.subroutine(w, ice.id, types, ice.subs[i], i, next, at), i));
     }
     if (c.unbreakable) {

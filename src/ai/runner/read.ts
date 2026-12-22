@@ -154,7 +154,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // The Corp's credits are on the board too (below), priced by the leaf's sideCreditValue.
   // The worth weights these spends by 1 - win (endWorth); the leaf prices the board's whole spend, so the
   // raw parts are given back, which leaves the win share of the spends free, as in the worth
-  // The Corp's cards a stopper cost it are on the board (stopsOn, below), so their worth is given back
+  // The Corp's cards a stopper or an encounter choice cost it are off the after board (stopsOn, trashedOn, below), so
+  // their worth is given back
   // The card's success credits are on the after board (below), so the worth gives back what
   // W1 holds of them ((1 - win) x payoff; endWorth's weight), and the leaf prices the gain once, with every term that reads the pool
   const gain = cardGain(options, e);
@@ -191,8 +192,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const runs = onto.activeRun ? [...onto.runsThisTurn.slice(0, -1), ...records] : [...onto.runsThisTurn, ...records];
   // The clicks: the run's own (taken on `onto` if begun there) and those the line spent after it (from the run's start clicks)
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);
-  // The Corp's credits and the ice it rezzed on the line; then the run stoppers it used (stopsOn)
-  const corp0 = { ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) };
+  // The Corp's credits and the ice it rezzed on the line, less its encounter choices' cards; then the run stoppers it
+  // used (stopsOn)
+  const corp0 = trashedOn({ ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) }, a.lostCards ?? []);
   const stopped = e.stop?.length ? stopsOn(corp0, onto.turnFlags, a.stoppers!, e.stop) : null;
   const after: GameState = {
     ...onto,
@@ -221,6 +223,21 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   return { worth, after };
 }
 
+/** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b). */
+function trashedOn(corp: GameState['corp'], ids: string[]): GameState['corp'] {
+  let { servers, archives } = corp;
+  for (const id of ids) {
+    for (const [at, sv] of Object.entries(servers)) {
+      const card = [...sv.ice, ...sv.root].find(c => c.instanceId === id);
+      if (!card) continue;
+      servers = { ...servers, [at]: { ...sv, ice: sv.ice.filter(c => c !== card), root: sv.root.filter(c => c !== card) } };
+      const pile = card.isRezzed || card.faceUp ? 'faceUp' : 'faceDown';
+      archives = { ...archives, [pile]: [...archives[pile], { ...card, isRezzed: false }] };
+    }
+  }
+  return ids.length ? { ...corp, servers, archives } : corp;
+}
+
 /**
  * The Corp's run stoppers the line used (the end board's `stop`,
  * into the question's `stoppers`) put on the playout's after-board, as the engine leaves it: the once-per-turn flag set
@@ -233,7 +250,7 @@ function stopsOn(corp: GameState['corp'], flags: GameState['turnFlags'], stopper
   let turnFlags = flags;
   let servers = corp.servers;
   let hq = corp.hq;
-  const archives = { faceUp: [...corp.archives.faceUp], faceDown: [...corp.archives.faceDown] };
+  let archives = corp.archives;
   let identity = corp.identity;
   const counted = (c: CardInstance, kind: string, n: number): CardInstance => ({ ...c, tokens: { ...c.tokens, [kind]: Math.max(0, (c.tokens?.[kind] ?? 0) - n) } });
   for (const u of stop) {
@@ -246,16 +263,9 @@ function stopsOn(corp: GameState['corp'], flags: GameState['turnFlags'], stopper
       if (identity.instanceId === s.id) identity = counted(identity, kind, n);
       else servers = Object.fromEntries(Object.entries(servers).map(([id, sv]) => [id, { ...sv, root: sv.root.map(c => (c.instanceId === s.id ? counted(c, kind, n) : c)) }]));
     }
-    if (card) {
-      for (const [id, sv] of Object.entries(servers)) {
-        const gone = [...sv.ice, ...sv.root].find(c => c.instanceId === card);
-        if (!gone) continue;
-        servers = { ...servers, [id]: { ...sv, ice: sv.ice.filter(c => c !== gone), root: sv.root.filter(c => c !== gone) } };
-        archives.faceUp.push({ ...gone, isRezzed: false });
-      }
-    }
+    if (card) ({ servers, archives } = trashedOn({ ...corp, servers, archives }, [card]));
     if (s.hq > 0) {
-      archives.faceDown.push(...hq.slice(0, s.hq));
+      archives = { ...archives, faceDown: [...archives.faceDown, ...hq.slice(0, s.hq)] };
       hq = hq.slice(s.hq);
     }
   }
