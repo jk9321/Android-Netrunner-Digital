@@ -10,7 +10,7 @@ import { extraAccessWorth } from '../breachWorth';
 import { tagCost } from '../subroutineCosts';
 import { CardAI, TagUse } from './types';
 import { cardTag } from '../evaluate';
-import { P } from '../pricing';
+import { P, pricing } from '../pricing';
 import { K } from '../params';
 
 /**
@@ -286,7 +286,10 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // M.I.C.
   '34036': {
-    stopper: { cost: { kind: 'trashSelf' }, effect: { kind: 'endRun', unless: { clicks: 1 } }, where: 'thisServer' },
+    // Pair arm gate (never merges): the stopper fact inside one side's decisions only
+    get stopper(): CardAI['stopper'] {
+      return pricing().rootSide === 'corp' ? { cost: { kind: 'trashSelf' }, effect: { kind: 'endRun', unless: { clicks: 1 } }, where: 'thisServer' } : undefined;
+    },
     synergy: { gives: { ice: 1, denial: 1 } },
   },
   // Greasing the Palm
