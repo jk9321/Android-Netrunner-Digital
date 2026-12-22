@@ -11,12 +11,14 @@
  * --define __APP_VERSION__='"x"' scripts/deck-positions/gate.ts ...):
  *   run --side corp|runner [--set open|check|all] [--base results.json] [--opt key:value;..] [--jobs N] [--out results.json] [--no-readout] [--show]
  *       every position of that side, in up to 5 looks; prints fixed, broken, stale, unsteady by kind, the warning and
- *       stop lines, and the time. --base: compare with another run's results instead of the stored ones. --opt: SIMPLE
- *       settings for this run (the known-duds check: --opt assetWide:true).
+ *       stop lines (a stop: STOP_BROKEN or more broken and STOP_SHARE of a kind's passing boards), and the time. --base:
+ *       compare with another run's results file (--out) of the same position set instead of the stored results. --opt:
+ *       SIMPLE settings for this run (the known-duds check: --opt assetWide:true).
  *   import <draft positions.json> <records> --deck <deck id>
  *       draft positions ({id, kind, seed | game, at, right, wrong?, why, backing}) plus the recorded games become fixture
- *       entries, after the entry check: 5 looks, stored `pass` at 4+ right, `known-fail` at 1 or fewer, refused at 2
- *       or 3 (unsteady). <records>: a folder or file of record.ts lines
+ *       entries, after the entry check: 5 looks, stored `pass` at 4+ right, `known-fail` at 1 or fewer, `unsteady` at 2
+ *       or 3 (not passing, can't break, can turn). A draft's `by: "turn"` makes it right when a matching action is played
+ *       before the side's turn ends. <records>: a folder or file of record.ts lines
  *       ({config: {seed, corp, runner}, moves}) or R-D's gzipped records ({corp, runner, seed, moves}). Only positions a
  *       coordinator has accepted are imported.
  *   seeds <report.json> corp|runner <move index>...
@@ -47,12 +49,14 @@ export const PASS_LOOKS = 4;
 export const BROKEN_LOOKS = 1;
 /** Stop: one kind loses this share or more of its passing boards across the side (a starting guess; the known-duds run moves it). */
 export const STOP_SHARE = 0.2;
+/** ... and at least this many broken boards. */
+export const STOP_BROKEN = 3;
 /** More than this share of the passing boards unsteady: trace one. */
 export const UNSTEADY_SHARE = 0.05;
 /** Fundamentals kinds (each deck carries two of each); `pattern` is the deck's own play. */
 export const FUNDAMENTALS: Record<'corp' | 'runner', string[]> = {
   corp: ['centrals', 'economy', 'agenda-safety', 'scoring'],
-  runner: ['rig', 'economy', 'run-pressure', 'defence'],
+  runner: ['rig', 'economy', 'pressure', 'defence'],
 };
 /** Accepted positions; POSITIONS_DIR points the tool at another folder (a proof set, a deck thread's trial). */
 export const FIXTURES = process.env.POSITIONS_DIR ? new URL(`file://${process.env.POSITIONS_DIR.replace(/\/?$/, '/')}`) : new URL('../../tests/fixtures/positions/', import.meta.url);
@@ -62,7 +66,7 @@ export const FIXTURES = process.env.POSITIONS_DIR ? new URL(`file://${process.en
 export type Side = 'corp' | 'runner';
 /** Action fields that must be equal; `title` stands for the action's card. */
 export type Match = Record<string, unknown>;
-export interface Readout { centralIce: number; hqAgendas: number; corpCredits: number; corpScore: number; runnerScore: number }
+export interface Readout { centralIce: number; hqAgendas: number; corpCredits: number; corpScore: number; runnerScore: number; /** The turn the play-on stopped in. */ turn: number }
 export interface Position {
   id: string;
   deck: string;
@@ -83,8 +87,13 @@ export interface Position {
   backing: string;
   /** The board's print (boardPrint): a rebuild that prints otherwise is stale. */
   board: string;
-  /** Over the 5 looks at entry: `pass` at PASS_LOOKS or more right, `known-fail` at BROKEN_LOOKS or fewer. */
-  result: 'pass' | 'known-fail';
+  /**
+   * Over the 5 looks at entry: `pass` at PASS_LOOKS or more right, `known-fail` at BROKEN_LOOKS or fewer, `unsteady` between:
+   * an unsteady board isn't passing, can't break and can turn (fixed).
+   */
+  result: 'pass' | 'known-fail' | 'unsteady';
+  /** 'turn': right when a matching action is played any time before the side's turn ends (today's AI plays on); default the first pick. */
+  by?: 'turn';
   /** Right looks of the 5 at entry, to show boards near the line. */
   rights: number;
   /** What look 0 alone gives today: the ratchet test's one-look check, which a 4-of-5 board can differ from. */
@@ -176,6 +185,25 @@ export function ask(p: Position, k: number, boards = boardsOf(p)): GameAction {
   return one(s);
 }
 
+/**
+ * One look: its pick (the first, or with `by: 'turn'` the first matching action of the side's turn) and whether it is right.
+ * With `by: 'turn'` today's AI plays the side's turn on, in that look, until the turn ends or the game does.
+ */
+export function lookRight(p: Position, k: number, boards = boardsOf(p)): { pick: string; right: boolean } {
+  const s = boards[p.at];
+  const first = ask(p, k, boards);
+  if (p.right.some(m => fits(s, first, m))) return { pick: actionText(s, first), right: true };
+  if (p.by !== 'turn') return { pick: actionText(s, first), right: false };
+  const g = new GameRunner(withLook(s, k), { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+  for (let n = 0; n < 400 && !g.state.winner && g.state.turnNumber === s.turnNumber && g.state.activePlayer === s.activePlayer; n++) {
+    const before = g.state;
+    if (!g.step()) break;
+    const a = g.last!;
+    if (a.player === p.side && p.right.some(m => fits(before, a, m))) return { pick: actionText(before, a), right: true };
+  }
+  return { pick: actionText(s, first), right: false };
+}
+
 export type Verdict = 'right' | 'wrong' | 'unsteady' | 'stale';
 export interface Judged { id: string; deck: string; kind: string; side: Side; stored: Position['result']; verdict: Verdict; rights: number; looks: number; picks: string[]; readout?: Readout }
 
@@ -194,9 +222,9 @@ export function judge(p: Position, readout = true): Judged {
   let rights = 0;
   const picks: string[] = [];
   for (let k = 0; k < LOOKS; k++) {
-    const pick = ask(p, k, boards);
-    picks.push(actionText(s, pick));
-    if (p.right.some(m => fits(s, pick, m))) rights++;
+    const look = lookRight(p, k, boards);
+    picks.push(look.pick);
+    if (look.right) rights++;
     const wrongs = picks.length - rights;
     if (rights >= PASS_LOOKS || wrongs >= LOOKS - BROKEN_LOOKS) break;
   }
@@ -209,8 +237,9 @@ export function playOn(p: Position, boards = boardsOf(p)): Readout {
   for (const clear of Object.values(aiCacheClears)) clear();
   const g = new GameRunner(boards[p.at], { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
   const start = boards[p.at].turnNumber;
-  // The next Corp turn ends when the Runner acts on a later turn than the one it began on
-  let corpTurn = boards[p.at].activePlayer === 'corp' ? start : -1;
+  // The next Corp turn: the first one after the board's turn (a Corp board plays its own turn and the Runner's first); it
+  // ends when the Runner acts on that turn
+  let corpTurn = -1;
   for (let n = 0; n < 4000 && !g.state.winner; n++) {
     const s = g.state;
     if (s.activePlayer === 'corp' && s.turnNumber > start && corpTurn < 0) corpTurn = s.turnNumber;
@@ -224,6 +253,7 @@ export function playOn(p: Position, boards = boardsOf(p)): Readout {
     corpCredits: s.corp.credits,
     corpScore: s.corp.score,
     runnerScore: s.runner.score,
+    turn: s.turnNumber,
   };
 }
 
@@ -231,8 +261,10 @@ export function playOn(p: Position, boards = boardsOf(p)): Readout {
 
 export type Change = 'fixed' | 'broken' | 'stale' | 'unsteady' | 'same';
 /** A result against the stored one (or a base run's). */
-export function change(j: Judged, before: Position['result']): Change {
+export function change(j: Judged, before: Position['result'] | 'stale'): Change {
   if (j.verdict === 'stale') return 'stale';
+  // A board that entered unsteady (or was stale in the base run) can turn, never break
+  if (before === 'unsteady' || before === 'stale') return j.verdict === 'right' ? 'fixed' : 'same';
   if (j.verdict === 'unsteady') return 'unsteady';
   const now = j.verdict === 'right' ? 'pass' : 'known-fail';
   if (now === before) return 'same';
@@ -243,20 +275,20 @@ export interface KindLine { kind: string; passing: number; failing: number; fixe
 export interface Report { lines: KindLine[]; warnings: string[]; stops: string[]; notes: string[] }
 
 /** By kind across the side: the warning (any fundamentals board broken) and the stop (a kind loses STOP_SHARE of its passing boards). */
-export function report(side: Side, judged: Judged[], before: (j: Judged) => Position['result']): Report {
+export function report(side: Side, judged: Judged[], before: (j: Judged) => Position['result'] | 'stale'): Report {
   const kinds = [...new Set(judged.map(j => j.kind))].sort();
   const lines = kinds.map(kind => {
     const of = judged.filter(j => j.kind === kind);
     const ch = of.map(j => change(j, before(j)));
     const count = (c: Change) => ch.filter(x => x === c).length;
-    return { kind, passing: of.filter(j => before(j) === 'pass').length, failing: of.filter(j => before(j) === 'known-fail').length, fixed: count('fixed'), broken: count('broken'), stale: count('stale'), unsteady: count('unsteady') };
+    return { kind, passing: of.filter(j => before(j) === 'pass').length, failing: of.filter(j => before(j) !== 'pass').length, fixed: count('fixed'), broken: count('broken'), stale: count('stale'), unsteady: count('unsteady') };
   });
   const warnings: string[] = [];
   const stops: string[] = [];
   const notes: string[] = [];
   for (const l of lines) {
     if (l.broken && FUNDAMENTALS[side].includes(l.kind)) warnings.push(`${l.kind}: ${l.broken} of ${l.passing} passing boards broken (${judged.filter(j => j.kind === l.kind && change(j, before(j)) === 'broken').map(j => j.id).join(', ')})`);
-    if (l.passing && l.broken / l.passing >= STOP_SHARE) stops.push(`${l.kind}: ${l.broken} of ${l.passing} passing boards broken (stop at ${Math.round(STOP_SHARE * 100)}%)`);
+    if (l.passing && l.broken >= STOP_BROKEN && l.broken / l.passing >= STOP_SHARE) stops.push(`${l.kind}: ${l.broken} of ${l.passing} passing boards broken (stop at ${Math.round(STOP_SHARE * 100)}%)`);
   }
   const passing = judged.filter(j => before(j) === 'pass');
   const unsteady = passing.filter(j => j.verdict === 'unsteady');
@@ -289,9 +321,9 @@ function readRecords(path: string, seeds: Set<number>): Map<number, Rec> {
   return out;
 }
 
-type Draft = { id: string; kind: string; seed?: number; game?: string; at: number; right: Match[]; wrong?: Match[]; why: string; backing: string };
+type Draft = { id: string; kind: string; seed?: number; game?: string; at: number; right: Match[]; wrong?: Match[]; why: string; backing: string; by?: 'turn' };
 
-/** Draft positions plus their records as fixture entries; a board with 2 or 3 right looks of the 5 is refused (unsteady). */
+/** Draft positions plus their records as fixture entries: `pass` at 4+ right looks of 5, `known-fail` at 1 or fewer, `unsteady` between. */
 export function importPositions(drafts: Draft[], records: Map<number, Rec>, deckId: string): { accepted: Position[]; refused: string[] } {
   const accepted: Position[] = [];
   const refused: string[] = [];
@@ -316,15 +348,11 @@ export function importPositions(drafts: Draft[], records: Map<number, Rec>, deck
     p.board = boardPrint(s);
     const legal = getLegalActions(s, side);
     if (!d.right.some(m => legal.some(a => fits(s, a, m)))) { refused.push(`${d.id}: no legal action fits "right"`); continue; }
-    const picks = Array.from({ length: LOOKS }, (_, k) => ask(p, k, boards));
-    const right = picks.map(a => d.right.some(m => fits(s, a, m)));
-    p.rights = right.filter(Boolean).length;
-    if (p.rights > BROKEN_LOOKS && p.rights < PASS_LOOKS) {
-      refused.push(`${d.id}: unsteady, ${p.rights} of ${LOOKS} looks right: ${[...new Set(picks.map(a => actionText(s, a)))].join(' | ')}`);
-      continue;
-    }
-    p.result = p.rights >= PASS_LOOKS ? 'pass' : 'known-fail';
-    p.oneLook = right[0] ? 'pass' : 'known-fail';
+    if (d.by) p.by = d.by;
+    const looks = Array.from({ length: LOOKS }, (_, k) => lookRight(p, k, boards));
+    p.rights = looks.filter(l => l.right).length;
+    p.result = p.rights >= PASS_LOOKS ? 'pass' : p.rights <= BROKEN_LOOKS ? 'known-fail' : 'unsteady';
+    p.oneLook = looks[0].right ? 'pass' : 'known-fail';
     if (d.kind === 'pattern') p.readout = playOn(p, boards);
     accepted.push(p);
   }
@@ -404,9 +432,10 @@ async function runCommand(args: string[]): Promise<void> {
   const judged = Array.from({ length: jobs }, (_, i) => JSON.parse(readFileSync(join(dir, `${i}.json`), 'utf8')) as Judged[]).flat();
   const baseFile = flag(args, 'base');
   const base = baseFile ? new Map((JSON.parse(readFileSync(baseFile, 'utf8')) as Judged[]).map(j => [j.id, j])) : undefined;
-  const before = (j: Judged): Position['result'] => {
+  const before = (j: Judged): Position['result'] | 'stale' => {
     const b = base?.get(j.id);
-    return b ? (b.verdict === 'right' ? 'pass' : 'known-fail') : j.stored;
+    if (!b) return j.stored;
+    return b.verdict === 'right' ? 'pass' : b.verdict === 'wrong' ? 'known-fail' : b.verdict;
   };
   const out = flag(args, 'out');
   if (out) writeFileSync(out, JSON.stringify(judged, null, 1));
@@ -436,6 +465,10 @@ async function runCommand(args: string[]): Promise<void> {
   console.log(`${judged.length} positions (${side}, ${set} set) in ${secs} s on ${jobs} cores${r.stops.length ? ': STOP' : ''}`);
 }
 
+/** A fixture file: one position a block, each field on its own line and the moves on one line. */
+export const positionsText = (ps: Position[]): string =>
+  '[\n' + ps.map(p => ' {\n' + Object.entries(p).filter(([, v]) => v !== undefined).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n }').join(',\n') + '\n]\n';
+
 function importCommand(args: string[]): void {
   const [draftFile, recPath] = args.filter(a => !a.startsWith('--') && a !== flag(args, 'deck'));
   const deckId = flag(args, 'deck');
@@ -446,7 +479,7 @@ function importCommand(args: string[]): void {
   const file = join(FIXTURES.pathname, `${deckId}.json`);
   mkdirSync(FIXTURES.pathname, { recursive: true });
   const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Position[]).filter(p => !accepted.some(a => a.id === p.id)) : [];
-  writeFileSync(file, JSON.stringify([...kept, ...accepted], null, 1) + '\n');
+  writeFileSync(file, positionsText([...kept, ...accepted]));
   for (const p of accepted) console.log(`${p.result.padEnd(10)} ${p.rights}/${LOOKS} right${p.oneLook !== p.result ? ` (look 0: ${p.oneLook})` : ''} ${p.id} [${p.kind}] ${p.side} ${inCheckSet(p) ? '(check set)' : ''}`);
   for (const r of refused) console.log(`REFUSED ${r}`);
   console.log(`${accepted.length} imported into ${file}, ${refused.length} refused`);

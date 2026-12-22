@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { actionText, ask, boardPrint, boardsOf, fits, loadPositions } from '../scripts/deck-positions/gate';
+import { readFileSync } from 'node:fs';
+import { Position, boardPrint, boardsOf, loadPositions, lookRight, playOn } from '../scripts/deck-positions/gate';
 
 /**
  * The test-position ratchet (tracker F323; netrunner-ai/deck-pass/position-gate.md "After the merge"): every accepted
@@ -13,16 +14,27 @@ const positions = loadPositions();
 
 describe('deck test positions keep their stored results', () => {
   it('every position names its side, kind and stored result', () => {
-    for (const p of positions) expect([p.side, typeof p.kind, p.result, p.oneLook].join(' ')).toMatch(/^(corp|runner) string (pass|known-fail) (pass|known-fail)$/);
+    for (const p of positions) expect([p.side, typeof p.kind, p.result, p.oneLook].join(' ')).toMatch(/^(corp|runner) string (pass|known-fail|unsteady) (pass|known-fail)$/);
   });
   for (const p of positions) {
     it(`${p.id} [${p.side} ${p.kind}]: ${p.oneLook} in one look`, { timeout: 300_000 }, () => {
       const boards = boardsOf(p);
       const s = boards[p.at];
       expect(boardPrint(s), 'stale: the moves rebuild another board; re-record the position').toBe(p.board);
-      const pick = ask(p, 0, boards);
-      const right = p.right.some(m => fits(s, pick, m));
-      expect(right ? 'pass' : 'known-fail', `pick ${actionText(s, pick)}`).toBe(p.oneLook);
+      const look = lookRight(p, 0, boards);
+      expect(look.right ? 'pass' : 'known-fail', `pick ${look.pick}`).toBe(p.oneLook);
     });
   }
+});
+
+describe('the pattern readout', () => {
+  // A Corp-turn board (known-trap-r3g1 #28, turn 2) plays the rest of that turn, the Runner's, and the next Corp turn, then stops
+  it('stops after the next Corp turn on a Corp-turn board', { timeout: 300_000 }, () => {
+    const game = 'tests/fixtures/known-trap-r3g1.json';
+    const r = JSON.parse(readFileSync(new URL(`../${game}`, import.meta.url), 'utf8'));
+    const p = { game, seed: r.config.seed, at: 28, moves: r.moves.slice(0, 28), side: 'corp' } as unknown as Position;
+    const board = boardsOf(p)[28];
+    expect(board.activePlayer).toBe('corp');
+    expect(playOn(p).turn).toBe(board.turnNumber + 1);
+  });
 });
