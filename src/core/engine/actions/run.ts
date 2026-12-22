@@ -844,16 +844,29 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   noteArchived(state);
 }
 
-/** The Runner trashes a Corp card with a card ability: an installed one (`source` names it in the log: Charm Offensive) or one in R&D or HQ (Stargate). */
-export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): void {
+/** "The Runner cannot trash this" (Kessleroid, while rezzed): it wins over any effect that would (rules 1.2.2). */
+export function runnerCannotTrash(card: CardInstance): boolean {
+  return card.isRezzed && !!getCardScript(card.cardCode)?.runnerCannotTrash;
+}
+
+/**
+ * The Runner trashes a Corp card with a card ability: an installed one (`source` names it in the log: Charm Offensive)
+ * or one in R&D or HQ (Stargate). False, and nothing happens, when the Runner cannot trash it (rules 1.2.2, 1.2.4).
+ */
+export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): boolean {
   const wasRezzed = card.isRezzed;
   const serverId = findInstalledCorpCard(state, card.instanceId)?.server.id;
+  if (serverId && runnerCannotTrash(card)) {
+    addLog(state, 'runner', `The Runner cannot trash ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
+    return false;
+  }
   const reacting = ownTrashReactors(state, card);
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed, ...(serverId && { serverId }) }, reacting);
   if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, reacting);
+  return true;
 }
 
 /**
