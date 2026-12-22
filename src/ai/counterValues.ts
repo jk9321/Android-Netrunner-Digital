@@ -56,9 +56,9 @@ export function paidOneATurn(n: number): number {
  * the one owner of a host's worth (issue #68). The
  * host prompt, the install action and the reply all read it through the board's own term.
  * - Input 1: a facedown host the Runner doesn't know (the engine's hiddenFromRunner; rule 10.2.2a) is worth the formula
- *   averaged over the unseen ice pool (iceCosts.ts unseenIcePool, the pool unrezzedDamageRisk reads), each pool card standing
+ *   averaged over the unseen ice pool (iceCosts.ts unseenIcePool, the pool unrezzedRouteRisk reads), each pool card standing
  *   in for the host: one multiset, so the same on the real state and on any deal of the same knowledge. Worked out once
- *   per state and trojan code; the first such host asked stands for the place, as unrezzedDamageRisk does.
+ *   per state and trojan code; the first such host asked stands for the place, as unrezzedRouteRisk's pool does.
  * - Input 2: a later trojan's subroutine-breaking counters (holdFacts.breaksHostSubroutine) on a host that already
  *   holds such counters are worth the formula only up to the room the earlier ones leave in one encounter (the host's
  *   subroutine count; step 0 ruling, rulings 19), past that 0; the first one's counters keep the formula's worth. A later
