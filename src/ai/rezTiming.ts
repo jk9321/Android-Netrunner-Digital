@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalAc
 import { accessTrap } from './serverOdds';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
-import { agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
+import { CARDS, agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
 import { reachablePoints, stake } from './corp/pools';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -173,4 +173,18 @@ export function ownTurnTrigger(card: CardInstance): OwnTurnTrigger | undefined {
 /** An upgrade with a click ability of its own (The Holo Man): rezzed on the score-this-turn line that uses it (winNow.ts steps). */
 export function upgradeClickUse(card: CardInstance): boolean {
   return type(card) === 'upgrade' && !!getCardScript(card.cardCode)?.abilities?.some(a => (a.clicks ?? 0) > 0);
+}
+
+/**
+ * Installed `card`, once rezzed, takes a click off playing an operation now in HQ (the script's playClickDiscount:
+ * Synchrocyclotron, the first double each turn) that no active card takes off already: rezzed on the score-this-turn line
+ * that plays one (winNow.ts steps). Not for an operation that takes cards from R&D (takesFromRd): that search cuts its lines. `card` may be rezzed already; then it is the active card itself.
+ */
+export function playDiscountUse(state: GameState, card: CardInstance): boolean {
+  const off = getCardScript(card.cardCode)?.modifiers?.playClickDiscount;
+  if (!off) return false;
+  const others = Object.values(state.corp.servers).flatMap(s => s.root.filter(c => c.isRezzed && c.instanceId !== card.instanceId));
+  return state.corp.hq.some(
+    op => (getCardScript(op.cardCode)?.extraClicks ?? 0) > 0 && !CARDS[op.cardCode]?.takesFromRd && off(state, card, op) > 0 && !others.some(c => (getCardScript(c.cardCode)?.modifiers?.playClickDiscount?.(state, c, op) ?? 0) > 0),
+  );
 }

@@ -3,7 +3,7 @@ import { CardInstance } from '../../core';
 import { runDestinationLabel } from '../cardLabels';
 import type { GameController } from '../useGameController';
 import { runOverlayPropsFromController } from '../components/GameOverlays';
-import { RunOverlay } from '../components/RunOverlay';
+import { RunOverlay, RunnerPhasePrint } from '../components/RunOverlay';
 import { AbilityBar, abilityActionKey } from '../components/AbilityBar';
 import { CreditHoldBar } from '../components/CreditHoldBar';
 import { MobileBottomSheet } from './MobileBottomSheet';
@@ -59,7 +59,12 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
       ? 'corp'
       : 'runner';
   const isCorpTheme = themeSide === 'corp';
-  const isCorpBreach = isCorpTheme && (run.phase === 'access' || run.phase === 'approach_server');
+  const isBreach = run.phase === 'access' || run.phase === 'approach_server';
+  const isCorpBreach = isCorpTheme && isBreach;
+  const isRunnerBreach = !isCorpTheme && isBreach;
+  const allSubsBroken =
+    run.phase === 'encounter_ice' &&
+    Boolean(run.encounter && run.encounter.broken.length > 0 && run.encounter.broken.every(Boolean));
 
   return (
     <MobileBottomSheet
@@ -71,14 +76,28 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
             Intrusion · {serverName}
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 font-cyber text-cyber-neonPink">
-            <span className="w-2 h-2 rounded-full bg-cyber-neonPink animate-pulse shrink-0" />
+          <span className={`inline-flex items-center gap-1.5 font-cyber ${isRunnerBreach ? 'text-emerald-300' : 'text-cyber-neonPink'}`}>
+            <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isRunnerBreach ? 'bg-emerald-400' : 'bg-cyber-neonPink'}`} />
             RUN // {serverName.toUpperCase()}
           </span>
         )
       }
-      subtitle={phaseLabel}
-      accentClass={isCorpTheme ? (isCorpBreach ? 'border-rose-400/80' : 'border-sky-300/45') : 'border-cyber-neonPink'}
+      subtitle={
+        isCorpTheme ? (
+          phaseLabel
+        ) : (
+          <RunnerPhasePrint phase={run.phase} label={phaseLabel} allBroken={allSubsBroken} />
+        )
+      }
+      accentClass={
+        isCorpTheme
+          ? isCorpBreach
+            ? 'border-rose-400/80'
+            : 'border-sky-300/45'
+          : isRunnerBreach
+            ? 'border-emerald-500/80'
+            : 'border-cyber-neonPink'
+      }
       peeking={peeking}
       onTogglePeek={() => setPeeking(p => !p)}
       peekLabel={isCorpTheme ? 'Intrusion' : 'Run'}
