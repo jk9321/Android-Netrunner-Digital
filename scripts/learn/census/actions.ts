@@ -41,6 +41,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'client:AIClient.timings': 'NONE: the web client\'s beta timing readout numbers per answered ask (askTiming.ts; measurement, no prices)',
   'corp/hold:CHECK': 'NONE: a test-only budget shift (0 in play and training)',
   'corp/hold:corpReading': STATIC,
+  'corp/hold:stopperReading': STATIC,
   'corp/hold:bounded': 'KEY: on the Hold a turnAnswers answer makes (its bounded read walks that answer, so it carries the answer\'s key)',
   'corp/hold:turnAnswers': 'KEY: on the decision\'s anchor by the whole question (questionKey); every priced input is inside the question and the walk reads no table (tests/learnParams.test.ts solves one question under two tables)',
   'corp/hold:holdCacheStats': STATS,
