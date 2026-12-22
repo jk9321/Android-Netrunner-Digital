@@ -52,6 +52,9 @@ describe("the Corp's run gate is the Runner's own read", () => {
   }
 
   it('a rezzed Regolith the Runner can trash reads as run-worthy behind one Palisade', () => {
-    expect(gatePasses(board(1, 10, 'regolith'))).toBe(true);
+    // The trash saves the Runner what the 15 credits would pay if left alone, less their clicks and the wait (evaluate.ts
+    // corpCardWorth `left`): worth the way in from a bank of about 13, not at 10
+    expect(gatePasses(board(1, 16, 'regolith'))).toBe(true);
+    expect(gatePasses(board(1, 10, 'regolith'))).toBe(false);
   });
 });

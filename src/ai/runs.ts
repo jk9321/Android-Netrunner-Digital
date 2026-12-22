@@ -4,7 +4,7 @@ import { RunFlag, runFlagOf } from '../core/engine/flags';
 import type { RedirectFacts } from './cards/types';
 import { BLOCK, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
 import { runBudget } from './breakPlans';
-import { approachCost, bioroidClicks, bypassesAhead, icePrice, unrezzedDamageRisk } from './iceCosts';
+import { approachCost, bioroidClicks, bypassesAhead, icePrice, unrezzedRouteRisk } from './iceCosts';
 import { breachAccesses, breachedServer } from './accessPrices';
 import { breachRest, offeredValueWin } from './breachWorth';
 
@@ -119,7 +119,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
     const price = prices.get(ice.instanceId)!;
     if (total(price) === BLOCK) return 0;
     credits += price.credits;
-    lost += price.value + (ice.isRezzed ? 0 : unrezzedDamageRisk(state, ice));
+    lost += price.value;
     if (ice.isRezzed) damage += price.damage ?? 0;
   }
   // Once the breach has begun, only what is still to come (the cards already accessed, and the one a prompt is about, are
@@ -144,6 +144,8 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
     damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed), left, true)) return 0;
+  // The unrezzed ice ahead together, on the grip the rezzed ice's tanks leave (unrezzedRouteRisk)
+  lost += unrezzedRouteRisk(state, ahead.filter(ice => !ice.isRezzed), damage);
   // The server the run breaches (breachedServer), not the attacked one; before the breach, with the rig's and cards' extra
   // accesses less what they spend (accessPrices.ts breachAccesses), as the walk's breach end prices them
   const breached = breachedServer(run);

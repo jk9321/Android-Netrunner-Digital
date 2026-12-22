@@ -12,12 +12,12 @@ import { abilityOrderAnswer } from '../prompts';
  * stay methods of the agent and are reached through the context's callbacks; the decision during a run is the walk's
  * (runner/inRun.ts), else runner/run.ts's, the same for every caller. Nothing here prices anything.
  *
- *   runnerDecide   the decision context; the memory brought up to date; a prompt; a run under way (its answer, else the first
+ *   runnerDecide   the memory brought up to date; the decision context, on the Runner's own view; a prompt; a run under way (its answer, else the first
  *                  legal action); the counted slot (a full Read-Write Share, after the run step: its ability costs no
  *                  click and is legal in a run); the ranking; the look-ahead over it; the pick (the look-ahead's, else
  *                  the ranking's first above minus infinity, else END_TURN, else the first legal action); the loop
  *                  guard's note.
- *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the decision context; the memory; the off-turn scores (no
+ *   runnerOffTurn  the Corp's turn (a paid ability, Madani): the memory; the decision context; the off-turn scores (no
  *                  make-room installs; nothing the last ranking left is read); the best above minus infinity, noted, or null.
  *
  * The side scope is the callers' written rule, not a field: the agent's chooseAction and chooseOffTurn run inside
@@ -27,11 +27,11 @@ import { abilityOrderAnswer } from '../prompts';
 
 export interface RunnerContext {
   /**
-   * The state the bodies read: 'dealt', the deciding Runner's own deal (turnPlanner.ts runnerDecisionView), or 'given',
-   * the state as handed in; today the agent's planner flag (ownView), named apart from the look-ahead. No reader in src:
-   * the handle of table (a) in tests/runnerCore.test.ts.
+   * The board the decision stands on, its frame's root (rule 10.2.2a; runnerAI.ts ownView): the deciding Runner's own
+   * deal of `state` (turnPlanner.ts runnerDecisionView), or, planner off, `state` as handed in (a deal already). Asked
+   * after `remember`: the deal keeps the cards in the memory. One object per decision, so no body opens a second frame.
    */
-  view: 'dealt' | 'given';
+  view(state: GameState): GameState;
   /**
    * The live map of the Corp's cards the Runner has seen (knownCards()), read by the walk's steps in a run
    * (runner/inRun.ts) and holdRunLine; also the handle of table (a) in tests/runnerCore.test.ts.
@@ -53,13 +53,22 @@ export interface RunnerContext {
   note(action: GameAction): void;
 }
 
+/**
+ * The Runner's decision frame, the memory brought up to date first: its root is the Runner's own view, as the Corp's is
+ * (simpleCorp.ts corpDecisionView), so what a price reads there (the tag clock's later turns, a kept counter's place)
+ * is what the Runner can know (rule 10.2.2a).
+ */
+function inRunnerFrame<T>(state: GameState, ctx: RunnerContext, fn: () => T): T {
+  ctx.remember(state);
+  return inDecision(ctx.view(state), 'runner', fn);
+}
+
 /** The Runner's action at `state` (see the file comment). */
 export function runnerDecide(state: GameState, ctx: RunnerContext): GameAction {
-  return inDecision(state, 'runner', () => decide(state, ctx));
+  return inRunnerFrame(state, ctx, () => decide(state, ctx));
 }
 
 function decide(state: GameState, ctx: RunnerContext): GameAction {
-  ctx.remember(state);
   // Reader 3: a prompt in a run, the walk's step for it (runner/inRun.ts), else the prompt's answer (prompts.ts,
   // which prices each answer's board by the walk there)
   if (activePrompt(state)) return abilityOrderAnswer(state) ?? walkPromptStep(state, ctx.memory, ctx.walkLine) ?? ctx.prompt(state);
@@ -82,11 +91,10 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
 
 /** The Runner's paid ability on the Corp's turn, or null (see the file comment). */
 export function runnerOffTurn(state: GameState, ctx: RunnerContext): GameAction | null {
-  return inDecision(state, 'runner', () => offTurn(state, ctx));
+  return inRunnerFrame(state, ctx, () => offTurn(state, ctx));
 }
 
 function offTurn(state: GameState, ctx: RunnerContext): GameAction | null {
-  ctx.remember(state);
   const best = ctx.offTurnRank(state)[0];
   if (!best || best.score === -Infinity) return null;
   ctx.note(best.action);

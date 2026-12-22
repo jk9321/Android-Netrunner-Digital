@@ -212,16 +212,16 @@ function regolith(credits: number): GameState {
 }
 
 describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () => {
-  // At $7 and $8 the trash is affordable on the line's purse (3 credits left after the break and more), so the line
-  // breaches; before S2 the ice was charged again and the trash read unaffordable. At $6 the line still declines, by its
-  // own prices and not the double charge: the breach, 4.57 on the purse, is worth less than spending 3 of 6 credits
-  // (spendCost 4.73) and the run's click; serverValue on the purse is pinned there instead
-  it("at 7 and 8 credits the walk's line breaches the Regolith remote; at 6 the access reads the purse, not the ice again", () => {
-    for (const credits of [7, 8]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
+  // From $10 the line breaches: the trash is affordable on the line's purse; before S2 the ice was charged again. Below $10
+  // it declines by its own prices, not a double charge: a full Regolith left alone is worth 7.7 (corpCardWorth reads
+  // payoutWorth at the wait, the credits on it paid over turns), the trash costs 3 and the break most of a small bank.
+  // At $6 serverValue on the purse is pinned instead
+  it("at 10 and 11 credits the walk's line breaches the Regolith remote; at 6 the access reads the purse, not the ice again", () => {
+    for (const credits of [10, 11]) expect(honest(() => runLine(regolith(credits), 'remote1')).reaches, `$${credits}`).toBe(true);
     const six = regolith(6);
     const left = { ...six, runner: { ...six.runner, credits: 3, clicks: 3 } };
     const purse = honest(() => serverValue(left, 'remote1', 0, undefined, { purse: { pool: 3, runOnly: 0, fund: 0, clicks: 3, keptRates: [] } }));
-    expect(purse).toBeGreaterThan(4);
+    expect(purse).toBeGreaterThan(3);
     expect(honest(() => serverValue(left, 'remote1'))).toBe(0);
   });
 
@@ -260,6 +260,9 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)
   // R-400 (the trap share is the access traps; Clearinghouse and the other hostile assets are assets to trash): re-recorded,
   // 10 of 127 move, all remotes with a facedown root card, all up (by up to 0.26)
+  // A rezzed card that pays out over turns priced by payoutWorth (the wait only for the Runner), not by the credits on it:
+  // re-recorded with WRITE_SERVER_VALUES=1, 1 of 127 moves (ice-redirect remote-4, a rezzed Regolith
+  // with 12 credits, 3.46 -> 2.46)
   // R-282 (a steal that stops the Corp winning next turn, 10.3.1c): re-recorded, 1 of 127 moves, bug-report-2-turn17's
   // remote-2 (Corp on 5, a facedown card with 3 counters) 14.80 -> 20.99
   // The access trash price reads the Runner's trash rewards (accessPrices.ts trashGain): re-recorded, 2 of 127 move, both on

@@ -1,11 +1,11 @@
-import { CardInstance, GameAction, GameState, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions } from '../core';
+import { CardInstance, GameAction, GameState, HIDDEN_CORP, Prompt, isHidden, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, findLegalAction, getLegalActions, legalActionsWhere } from '../core';
 import { playDiscountUse, upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
 import { plan } from './pricing';
 import { tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
-import { CARDS, asAgendaPointsOf, clicksGivenOf, dividendsOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, stolenPointsOf } from './cards';
+import { CARDS, agendaCountersOf, asAgendaPointsOf, clicksGivenOf, dividendsOf, installsFromHqOf, noScoreInstallTurnOf, placesCountersOf, scoredPointsOf, scoresArchivedAgendaOf, scoresHqAgendaOf, stolenPointsOf } from './cards';
 import { ownTurnDamage } from './damageClock';
 import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
@@ -25,8 +25,8 @@ import { serverHold } from './corp/hold';
  *
  * The search: depth first over the Corp's legal actions that can bring an agenda to scoring this turn: score, advance an
  * agenda, install an agenda in a new remote, play an operation, use an ability, a click for a credit, and the answers
- * to the prompts these raise. A branch that changes R&D (a draw, a shuffle, a mill) is cut, so a line never depends on a
- * card the Corp can't see. The order tried (scores, advances, agenda installs, abilities of cards in HQ, operations,
+ * to the prompts these raise. A branch that changes R&D (a draw, a shuffle, a mill) is cut, or in the 'rd'
+ * search goes on without the cards themselves (goesOn), so a line never depends on a card the Corp can't see. The order tried (scores, advances, agenda installs, abilities of cards in HQ, operations,
  * other abilities, credit clicks last) finds the direct line first, so one-shot money (a Petty Cash from Archives) is
  * not spent on the way. Bounded by WIN_NOW.nodes; cheap when no win is possible (canStillWin bounds each position). Returns the first action of a winning line, or null.
  */
@@ -36,6 +36,13 @@ export const WIN_NOW = {
   /** Actions in a line at most (a 4-click turn, the free scores and the prompt answers between them). */
   depth: 14,
 };
+
+/**
+ * How far a search reaches: 'base' is every turn's; 'wide' (wideTurn), 'beside' (besideTurn), 'rd' (rdTurn) and 'answers' (the
+ * win search alone: lines through a question the Runner answers, tried when the base search met one) are searches of their own
+ * after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ */
+type Reach = 'base' | 'wide' | 'beside' | 'rd' | 'answers';
 
 /** Test-only (tests/winNowReach.test.ts, the soundness sweep): `uncut` switches canStillWin off, so every line is searched. */
 export const winNowBound = { uncut: false };
@@ -93,7 +100,7 @@ function usableSources(state: GameState): CardInstance[] {
  * core damage, the Corp's bad publicity: Freedom of Information, Ontological Dependence, Regulatory Capture), as
  * canStillKill reads its facts, since a requirement is the one when the agenda is scored (2.4) and can drop later in the turn.
  */
-function canStillWin(state: GameState, need?: number, wide = false): boolean {
+function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): boolean {
   if (winNowBound.uncut) return true;
   const corp = state.corp;
   const target = need ?? pointsToWin(state, 'corp') - corp.score;
@@ -101,22 +108,29 @@ function canStillWin(state: GameState, need?: number, wide = false): boolean {
   // A prompt of the Corp's own open (Seamless Launch's target): the card resolving has left HQ and what it places is
   // not on the board yet, so neither side of the count sees it. Not cut there: the bound stays an upper bound (stage 0b,
   // spec-stage0b.md; rules 1.17.2, 1.17.3a), and the line is judged again once the prompt is answered.
-  if (activePrompt(state)?.side === 'corp') return true;
+  // The same for the Runner's answer to a Corp card (Measured Response's 8 credits)
+  const open = activePrompt(state);
+  if (open?.side === 'corp' || (open && reach === 'answers')) return true;
   const installed = Object.values(corp.servers).flatMap(s => s.root);
   const sources = usableSources(state);
   let budget = corp.clicks;
   const own = new Map<string, number>();
   for (const card of sources) {
     // Clicks from the card entry (the stripped text spells "[click]" as "click", so a text match would miss Nanomanagement)
-    const gives = clicksGivenOf(card.cardCode) + Math.max(0, places(card.cardCode, state) - 1);
+    const gives = clicksGivenOf(card.cardCode) + Math.max(0, places(card.cardCode, state) - 1) + Math.max(0, installsFromHqOf(card.cardCode) - 1);
     budget += gives;
     own.set(card.instanceId, gives);
   }
-  // The `wide` search: a Double played for one click (Synchrocyclotron, rezzed or rezzed on the line) has no second click to
+  // Nebula flipped: the turn's first operation gives a click back
+  if (corp.identity.flipped && turnFlag(state, TurnFlag.operationsPlayed) === 0 && corp.hq.some(c => cardDef(c).type_code === 'operation')) budget += clicksGivenOf(corp.identity.cardCode);
+  // The 'wide' search: a Double played for one click (Synchrocyclotron, rezzed or rezzed on the line) has no second click to
   // cover the one more counter an agenda installed into an iced remote gives it (places): one more, once, as only the first
   // double is discounted
   const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
-  if (wide && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
+  if (reach === 'wide' && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
+  // And no click covers the first counter of a card whose use takes none (freeCounterCards): one more for each
+  if (reach !== 'base') budget += freeCounterCards(state).length;
+  if (reach === 'rd') budget += Math.min(tradable(state), installed.filter(isTrade).length);
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
   const lowered = [...corp.hq, ...installed].some(c => cardDef(c).type_code === 'agenda' && !!getCardScript(c.cardCode)?.advancementRequirement);
@@ -130,11 +144,16 @@ function canStillWin(state: GameState, need?: number, wide = false): boolean {
   // Regenesis: the best facedown agenda in Archives rides along while no Corp card went to Archives this turn (an upper
   // bound: the score itself may archive a card first)
   const archived = turnFlag(state, TurnFlag.corpCardsArchived) ? 0 : Math.max(0, ...corp.archives.faceDown.filter(c => cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 0));
+  // Kingmaking: an agenda in HQ rides along, up to the points it names
+  const fromHq = (scored: CardInstance) => {
+    const most = scoresHqAgendaOf(scored.cardCode);
+    return most === undefined ? 0 : Math.max(0, ...corp.hq.filter(c => c !== scored && cardDef(c).type_code === 'agenda').map(c => cardDef(c).agenda_points ?? 0).filter(n => n <= most));
+  };
   const agendas = [...corp.hq, ...installed]
     .filter(c => cardDef(c).type_code === 'agenda' && c.cannotScoreTurn !== turn && !(hq.has(c.instanceId) && noScoreInstallTurnOf(c.cardCode)))
     .map(c => ({
       card: c,
-      points: scoredPointsOf(state, c) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
+      points: scoredPointsOf(state, c) + (scoresArchivedAgendaOf(c.cardCode) ? archived : 0) + fromHq(c) + (need === undefined && !hq.has(c.instanceId) ? scoreProgress(state, c) : 0),
       cost: Math.max(0, advancementRequirement(atMost, c) - (c.advancementCounters ?? 0)) + (hq.has(c.instanceId) ? 1 : 0) + (own.get(c.instanceId) ?? 0),
     }))
     // An operation that goes to the score area as an agenda (CardAI asAgenda: Myōshu, Backroom Machinations): its points
@@ -207,26 +226,178 @@ const agendaKey = (state: GameState, card: CardInstance): string =>
 /** The progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
 const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
 
-/** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
-const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
+/**
+ * Whether a card's count can still read remotes with a root and ice (the placesCounters fact; row 26): a usable card's, or that of
+ * the card whose own prompt is open, which has left HQ but counts when its target is chosen (Flood the Market).
+ */
+const countsIced = (state: GameState): boolean => {
+  const prompt = activePrompt(state);
+  return [...usableSources(state).map(c => c.cardCode), ...(prompt && 'source' in prompt ? [prompt.source.cardCode] : [])].some(code => !!placesCountersOf(code));
+};
 
 /**
- * Whether the turn is worth a second, `wide` search once the first found nothing: an installed card takes, or would take once
- * rezzed, a click off a double in HQ (playDiscountUse). The wide search tries that rez and counts that click (canStillWin). A
- * search of its own, so its extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ * Cards that place counters by an ability that takes no click: Hype Machine and Vladisibirsk City Grid installed, Remastered Edition
+ * scored with its counter left, or still to score. Not a trade card (isTrade), which only the search that uses it counts.
  */
-const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
+function freeCounterCards(state: GameState): CardInstance[] {
+  const { hq, scoreArea, servers } = state.corp;
+  const free = (card: CardInstance) => !!placesCountersOf(card.cardCode) && !isTrade(card) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
+  return [...Object.values(servers).flatMap(s => s.root), ...hq.filter(c => cardDef(c).type_code === 'agenda'), ...scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0)].filter(free);
+}
 
-/** The actions worth trying, most direct first; `wide` adds the rez of discountTurn (exported for tests/winNowReach.test.ts). */
-export function steps(state: GameState, wide = false): GameAction[] {
-  const legal = getLegalActions(state, 'corp');
-  if (activePrompt(state)) return legal;
-  if (wide) {
-    // The rez as soon as it can be paid, before anything else: it takes no click, and a line without it is the first search's
-    const rez = legal.find(a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
+/**
+ * Whether the turn is worth the 'wide' search: an installed card takes, or would take once rezzed, a click off a double in HQ
+ * (playDiscountUse), or a card places counters for no click (freeCounterCards). It tries that rez and counts that click and those
+ * counters (canStillWin); in the base search the wider bound would use up the positions of a line that does without them.
+ */
+const wideTurn = (state: GameState): boolean =>
+  Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0))) || freeCounterCards(state).length > 0;
+
+/** An upgrade that places counters on cards in its server (CardAI placesCounters: The Holo Man, Hype Machine, Vladisibirsk City Grid). */
+const placesBeside = (card: CardInstance): boolean => cardDef(card).type_code === 'upgrade' && !!placesCountersOf(card.cardCode);
+
+/** Whether `server` is a remote whose root holds upgrades alone, one of them such an upgrade. */
+const helpsRoot = (server: { isRemote: boolean; root: CardInstance[] }): boolean =>
+  server.isRemote && server.root.some(placesBeside) && server.root.every(c => cardDef(c).type_code === 'upgrade');
+
+/** Whether the turn is worth the 'beside' search: an agenda in HQ could be installed beside such an upgrade. */
+const besideTurn = (state: GameState): boolean =>
+  state.corp.hq.some(c => cardDef(c).type_code === 'agenda') && Object.values(state.corp.servers).some(helpsRoot);
+
+/** A card whose use trades agendas for advancement counters (CardAI agendaCounters: Moon Pool). */
+const isTrade = (card: CardInstance): boolean => !!agendaCountersOf(card.cardCode);
+
+/** Agendas a trade can take now: those in HQ and those facedown in Archives. */
+const tradable = (state: GameState): number => [...state.corp.hq, ...state.corp.archives.faceDown].filter(c => cardDef(c).type_code === 'agenda').length;
+
+/** Whether the turn is worth the 'rd' search: a trade's own prompt is open, or a trade card is in HQ or installed with an agenda to trade beside one to score. */
+function tradeTurn(state: GameState): boolean {
+  const prompt = activePrompt(state);
+  if (prompt?.kind === 'effect_cards' && agendaCountersOf(prompt.source.cardCode)) return true;
+  const installed = Object.values(state.corp.servers).flatMap(s => s.root);
+  const agendas = tradable(state);
+  return agendas > 0 && agendas + installed.filter(c => cardDef(c).type_code === 'agenda').length > 1 && [...state.corp.hq, ...installed].some(isTrade);
+}
+
+/** `state` with every R&D card the engine's placeholder: nothing read from it can tell what R&D holds or in which order. */
+function blankRd(state: GameState): GameState {
+  if (state.corp.rd.every(isHidden)) return state;
+  const rd = state.corp.rd.map(c => (isHidden(c) ? c : { instanceId: c.instanceId, cardCode: HIDDEN_CORP, isRezzed: false, advancementCounters: 0, tokens: {}, hostedCardIds: [] }));
+  return { ...state, corp: { ...state.corp, rd } };
+}
+
+/** An operation that draws cards and also saves or gives a click, or installs cards (Top-Down Solutions, Sudden Commandment). */
+const drawsAndGives = (code: string): boolean => !!CARDS[code]?.takesFromRd && (installsFromHqOf(code) > 0 || clicksGivenOf(code) > 0);
+
+/** Whether a draw made by `action` can serve a line: such an operation's, or one an agenda makes as it is scored. */
+function drawServes(state: GameState, action: GameAction): boolean {
+  if (action.type === 'SCORE_AGENDA') return true;
+  const prompt = activePrompt(state);
+  const code = action.type === 'PLAY_OPERATION_OR_EVENT' ? findCardAnywhere(state, action.cardInstanceId)?.cardCode : prompt && 'source' in prompt ? prompt.source.cardCode : undefined;
+  return !!code && drawsAndGives(code);
+}
+
+/** Whether the turn is worth the 'rd' search: tradeTurn, or an operation that draws and gives in HQ with an agenda to score. */
+const rdTurn = (state: GameState): boolean =>
+  tradeTurn(state) || (state.corp.hq.some(c => cardDef(c).type_code === 'operation' && drawsAndGives(c.cardCode)) && [...state.corp.hq, ...Object.values(state.corp.servers).flatMap(s => s.root)].some(c => cardDef(c).type_code === 'agenda'));
+
+/**
+ * The board a line goes on from after `action` took `from` to `to`, or null where it is cut: nothing hidden is read. The 'rd'
+ * search (whose boards all have a blank R&D) lets cards go into R&D, blanked at once, and lets a draw that serves the line
+ * (drawServes) bring blanks to HQ, which no later action or answer names (rdSteps); it is cut when a card leaves R&D any
+ * other way. The others are cut by any change of R&D (a draw, a shuffle, a mill).
+ */
+function goesOn(from: GameState, action: GameAction, to: GameState, reach: Reach): GameState | null {
+  const before = from.corp.rd;
+  const now = to.corp.rd;
+  if (reach !== 'rd') return now.length === before.length && now.every((c, i) => c.instanceId === before[i].instanceId) ? to : null;
+  const ids = new Set(now.map(c => c.instanceId));
+  const left = before.filter(c => !ids.has(c.instanceId));
+  if (left.length === 0) return blankRd(to);
+  const hq = new Set(to.corp.hq.map(c => c.instanceId));
+  return drawServes(from, action) && left.every(c => hq.has(c.instanceId)) ? to : null;
+}
+
+/**
+ * The answers worth trying at a trade card's own prompts (CardAI agendaCounters steps), agendas alone: from HQ any it can
+ * trash, or none while Archives holds one facedown; to reveal, as many as it can (each is a counter, and it is out of HQ
+ * either way); a counter on an installed one short of its requirement. None of these when there is no such card: the empty answer.
+ */
+function tradeAnswers(state: GameState, prompt: Extract<Prompt, { kind: 'effect_cards' }>, names: { trash: string; place: string }): CardInstance[][] {
+  const cards = prompt.candidateIds
+    .map(id => findCardAnywhere(state, id))
+    .filter((c): c is CardInstance => !!c && cardDef(c).type_code === 'agenda' && (prompt.source.step !== names.place || advancementRequirement(state, c) > c.advancementCounters));
+  const sets = (n: number, from = 0): CardInstance[][] => (n === 0 ? [[]] : cards.slice(from).flatMap((c, i) => sets(n - 1, from + i + 1).map(rest => [c, ...rest])));
+  const most = Math.min(prompt.max, cards.length);
+  if (prompt.source.step !== names.trash) return sets(most);
+  const none = most === 0 || state.corp.archives.faceDown.some(c => cardDef(c).type_code === 'agenda');
+  return Array.from({ length: most + (none ? 1 : 0) }, (_, i) => most - i).flatMap(n => sets(n));
+}
+
+/**
+ * The 'rd' search's actions: the base ones, a trade card's install in a new remote and its rez (rezTiming.ts rezAllowed never
+ * rezzes it on its own), and at its prompts agendas alone. Cards alike (code and counters) are one choice, so the
+ * wider search stays within WIN_NOW.nodes.
+ */
+function rdSteps(state: GameState): GameAction[] {
+  const prompt = activePrompt(state);
+  const seen = new Set<string>();
+  const first = (k: string) => !seen.has(k) && !!seen.add(k);
+  const alike = (c: CardInstance) => `${c.cardCode}:${c.advancementCounters}:${c.isRezzed}`;
+  const fact = prompt?.kind === 'effect_cards' ? agendaCountersOf(prompt.source.cardCode) : undefined;
+  if (prompt?.kind === 'effect_cards' && fact) return tradeAnswers(state, prompt, fact.steps).filter(cards => first(cards.map(alike).sort().join())).map(cards => ({
+    type: 'RESOLVE_PROMPT', player: 'corp', promptId: prompt.id, choice: { kind: 'effect_cards', cardInstanceIds: cards.map(c => c.instanceId) },
+  }));
+  const cardOf = (a: GameAction) => {
+    const id = (a as { cardInstanceId?: string }).cardInstanceId;
+    return id ? findCardAnywhere(state, id) : undefined;
+  };
+  if (prompt)
+    return getLegalActions(state, 'corp').filter(a => {
+      const ids = (a as { choice?: { cardInstanceIds?: string[] } }).choice?.cardInstanceIds;
+      if (!ids) return true;
+      const cards = ids.map(id => findCardAnywhere(state, id));
+      return cards.every(c => !!c && !isHidden(c)) && first(cards.map(c => alike(c!)).sort().join());
+    });
+  const trades = legalActionsWhere(state, 'corp', a => {
+    if (a.type !== 'REZ_CARD' && !(a.type === 'INSTALL_CARD' && a.asNewRemote && !a.faceUp && !a.trashFirst?.length)) return false;
+    const card = cardOf(a);
+    return !!card && isTrade(card);
+  });
+  // One trade card rezzed as soon as it can be paid, before anything else: it takes no click, and a line without it is the base search's
+  const rez = trades.find(a => a.type === 'REZ_CARD');
+  if (rez && !Object.values(state.corp.servers).some(s => s.root.some(c => c.isRezzed && isTrade(c)))) return [rez];
+  // A trade takes no click, so it can always come last: used once the trades left could finish an installed agenda. Not a use
+  // that only moves cards from or to R&D (Spin Doctor)
+  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
+  const reachable = Math.min(tradable(state), roots.filter(isTrade).reduce((n, c) => n + places(c.cardCode, state), 0));
+  const finishes = roots.some(c => cardDef(c).type_code === 'agenda' && advancementRequirement(state, c) > c.advancementCounters && advancementRequirement(state, c) - c.advancementCounters <= reachable);
+  const idle = (a: GameAction, card: CardInstance) =>
+    a.type === 'USE_ABILITY' && (isTrade(card) ? !finishes : !!CARDS[card.cardCode]?.takesFromRd && !placesCountersOf(card.cardCode) && !drawsAndGives(card.cardCode));
+  const worth = [...steps(state, 'base'), ...trades].filter(a => {
+    const card = cardOf(a);
+    return !card || (!idle(a, card) && first(`${alike(card)}|${JSON.stringify({ ...a, cardInstanceId: '' })}`));
+  });
+  // The agendas worth most installed first: the best line found early cuts the rest
+  const points = (a: GameAction) => (a.type === 'INSTALL_CARD' && !isTrade(cardOf(a)!) ? scoredPointsOf(state, cardOf(a)!) : -1);
+  const installs = worth.filter(a => points(a) >= 0).sort((a, b) => points(b) - points(a));
+  return worth.map(a => (points(a) >= 0 ? installs.shift()! : a));
+}
+
+/** What an action takes of WIN_NOW.depth: 1, but nothing for an answer in the 'rd' search, where each trade asks up to four. */
+const stepOf = (action: GameAction, reach: Reach): number => (reach === 'rd' && action.type === 'RESOLVE_PROMPT' ? 0 : 1);
+
+/** The actions worth trying, most direct first; `reach` adds the rez of wideTurn or rdSteps', `first` marks the line's first action (exported for tests/winNowReach.test.ts). */
+export function steps(state: GameState, reach: Reach = 'base', first = false): GameAction[] {
+  if (reach === 'rd') return rdSteps(state);
+  if (activePrompt(state)) return getLegalActions(state, 'corp');
+  if (reach === 'wide') {
+    // The rez as soon as it can be paid, before anything else: it takes no click, and a line without it is the base search's
+    const rez = findLegalAction(state, 'corp', a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
     if (rez) return [rez];
   }
-  const keep = legal.filter(a => {
+  // Only the kinds the search tries are checked for legality: each check builds a board
+  const keep = legalActionsWhere(state, 'corp', a => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     switch (a.type) {
       case 'SCORE_AGENDA':
@@ -240,7 +411,7 @@ export function steps(state: GameState, wide = false): GameAction[] {
       // it makes possible is found, and it stays unrezzed on any other (rezTiming.ts upgradeClickUse)
       case 'REZ_CARD': {
         const card = id ? findCardAnywhere(state, id) : undefined;
-        return !!card && upgradeClickUse(card);
+        return !!card && (upgradeClickUse(card) || (reach === 'beside' && placesBeside(card)));
       }
       case 'INSTALL_CARD': {
         // A new remote: an agenda scored this turn needs no ice, and an existing remote's agenda or asset would be trashed
@@ -251,12 +422,18 @@ export function steps(state: GameState, wide = false): GameAction[] {
         // one while a usable card counts remotes with a root and ice (the placesCounters fact, Flood the Market): the
         // install raises that count. Offered only then, so elsewhere the search stays small
         const server = install.targetServerId ? state.corp.servers[install.targetServerId] : undefined;
+        if (reach === 'beside' && server && helpsRoot(server)) return !(a as { faceUp?: boolean; trashFirst?: string[] }).faceUp && !(a as { trashFirst?: string[] }).trashFirst?.length;
         return !!server?.isRemote && server.root.length === 0 && server.ice.length > 0 && countsIced(state);
       }
       default:
         return false;
     }
   });
+  /** The server of an install beside a helping upgrade (the 'beside' search), else ''. */
+  const besideId = (a: GameAction) => {
+    const server = state.corp.servers[(a as { targetServerId?: string }).targetServerId ?? ''];
+    return reach === 'beside' && server && helpsRoot(server) ? `:${server.id}` : '';
+  };
   const inHq = new Set(state.corp.hq.map(c => c.instanceId));
   const rank = (a: GameAction): number => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId ?? '';
@@ -266,8 +443,9 @@ export function steps(state: GameState, wide = false): GameAction[] {
       case 'ADVANCE_CARD':
         return 1;
       case 'INSTALL_CARD': {
-        // The agenda nearest its requirement first
+        // The agenda nearest its requirement first; the 'beside' search starts from the one worth most
         const card = findCardAnywhere(state, id);
+        if (card && first && reach === 'beside') return -scoredPointsOf(state, card);
         return 2 + (card ? advancementRequirement(state, card) / 100 : 0);
       }
       case 'USE_ABILITY':
@@ -281,12 +459,14 @@ export function steps(state: GameState, wide = false): GameAction[] {
     }
   };
   // One agenda install per card into a new remote is enough (every new remote is alike), and one into an empty iced
-  // remote (alike for the count, and no run is made this turn)
+  // remote (alike for the count, and no run is made this turn); beside an upgrade, one into each such remote
   const seen = new Set<string>();
   return keep
     .filter(a => {
+      // The 'beside' search starts with that install: it takes a click and nothing else, and a line without it is the base search's
+      if (first && reach === 'beside' && !besideId(a)) return false;
       if (a.type !== 'INSTALL_CARD') return true;
-      const k = `${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}:${!!(a as { asNewRemote?: boolean }).asNewRemote}`;
+      const k = `${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}:${!!(a as { asNewRemote?: boolean }).asNewRemote}${besideId(a)}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
@@ -302,38 +482,44 @@ export function steps(state: GameState, wide = false): GameAction[] {
  * less its counters: tags, core damage and bad publicity as they bear on it) and whether its score now earns progress
  * (scoreProgress), so an advanced agenda and one placed on by an effect are not the same position. Exported for tests.
  */
-export function key(state: GameState, runner = false): string {
+export function key(state: GameState, runner = false, reach: Reach = 'base'): string {
   const corp = state.corp;
   // While steps() can install into an empty iced remote (row 26), a card in an iced root is told apart from the same card
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
-    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
+    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'beside' && s.root.some(placesBeside) ? `:${s.id}` : ''}${reach === 'rd' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
     .sort()
     .join(',');
+  // With the card an open install question places: the same question about another card is another position
   const prompt = activePrompt(state);
   return `${corp.clicks}|${corp.credits}|${corp.score}/${pointsToWin(state, 'corp')}|${corp.hq
     .map(c => c.cardCode)
     .sort()
-    .join(',')}|${roots}|${prompt ? prompt.id : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}`;
+    .join(',')}|${roots}|${prompt ? `${prompt.id}${'source' in prompt ? `:${prompt.source.data?.cardId ?? ''}` : ''}` : ''}${reach === 'rd' ? `|${turnFlag(state, TurnFlag.operationsPlayed) > 0}|${turnFlag(state, TurnFlag.mandatesPlayed) > 0}|${state.corp.archives.faceDown.map(c => c.cardCode).sort().join(',')}` : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}${reach === 'answers' ? `|${state.runner.credits}|${state.runner.stack.length}` : ''}`;
 }
 
 /**
  * The first action of a line that wins the game this turn for the Corp, or null. Only on the Corp's own turn, outside a
  * run, with plan.winNow on.
+ * `near`: without the 'beside' and 'rd' searches, for the look-ahead's playouts. The turn's own decision has
+ * asked them, and a win they had found would have been played instead of looking ahead.
  */
-export function winNowAction(state: GameState): GameAction | null {
+export function winNowAction(state: GameState, near = false): GameAction | null {
   if (!plan().winNow || state.winner || state.activePlayer !== 'corp' || state.activeRun) return null;
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, false) ?? (discountTurn(state) ? winLine(state, true) : null);
+  const met = { runnerPrompt: false };
+  return winLine(state, 'base', met) ?? (wideTurn(state) ? winLine(state, 'wide') : null) ?? (!near && besideTurn(state) ? winLine(state, 'beside') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null) ?? (!near && met.runnerPrompt ? winLine(state, 'answers') : null);
 }
 
-/** winNowAction's search (`wide`: discountTurn). */
-function winLine(state: GameState, wide: boolean): GameAction | null {
-  if (!canStillWin(state, undefined, wide)) return null;
-  const rd = state.corp.rd.map(c => c.instanceId).join();
+/**
+ * winNowAction's search. A line stops at a question the Runner answers, noted in `met`; the 'answers' search goes on through it,
+ * and the line wins only when it wins after every answer the Runner may give.
+ */
+function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }): GameAction | null {
+  if (!canStillWin(state, undefined, reach)) return null;
   // Nothing hidden on the Runner's side either (found-list row 27): a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
   // grip and shuffles cards of a type the Corp names into the stack; the search plays it in the real engine, so it
@@ -341,19 +527,41 @@ function winLine(state: GameState, wide: boolean): GameAction | null {
   // only their number matters (rule 10.4.2), so a card gone to the heap is no leak. A win by points does not read the
   // grip, and score-now never does, so neither is cut: Touch-ups still places its counters on those lines.
   // Per code, no more grip cards than the Corp surely knows are there (certainHandCards; 10.2.2b, 1.12.3)
-  const known = new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
-  const hidden = state.runner.grip.filter(c => !known.has(c.instanceId)).map(c => c.instanceId);
+  const sure = new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
+  const hidden = state.runner.grip.filter(c => !sure.has(c.instanceId)).map(c => c.instanceId);
   const blind = (s: GameState) => hidden.every(id => s.runner.grip.some(c => c.instanceId === id) || s.runner.heap.some(c => c.instanceId === id));
-  const seen = new Set<string>();
+  // Each position's result: a won one can come up again after another of the Runner's answers
+  const seen = new Map<string, boolean>();
   let nodes = 0;
   const search = (s: GameState, depth: number): boolean => {
     if (s.winner === 'corp') return s.corp.score >= pointsToWin(s, 'corp') || blind(s);
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return false;
-    if (!canStillWin(s, undefined, wide)) return false;
-    const k = key(s, true);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    for (const action of steps(s, wide)) {
+    const asksRunner = activePrompt(s)?.side === 'runner';
+    if (asksRunner && reach !== 'answers') {
+      met.runnerPrompt = true;
+      return false;
+    }
+    if (!canStillWin(s, undefined, reach)) return false;
+    const k = key(s, true, reach);
+    const known = seen.get(k);
+    if (known !== undefined) return known;
+    seen.set(k, false);
+    if (asksRunner) {
+      const answers = getLegalActions(s, 'runner').filter(a => a.type === 'RESOLVE_PROMPT');
+      const wins = answers.length > 0 && answers.every(answer => {
+        nodes++;
+        try {
+          const next = goesOn(s, answer, executeAction(s, answer), reach);
+          return !!next && search(next, depth);
+        } catch (e) {
+          noteSwallowed(e, 'winNow');
+          return false;
+        }
+      });
+      seen.set(k, wins);
+      return wins;
+    }
+    for (const action of steps(s, reach)) {
       nodes++;
       let next: GameState;
       try {
@@ -362,14 +570,18 @@ function winLine(state: GameState, wide: boolean): GameAction | null {
         noteSwallowed(e, 'winNow');
         continue;
       }
-      // Nothing hidden is read: R&D as it was (no draw, shuffle or mill)
-      if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
-      if (search(next, depth + 1)) return true;
+      const kept = goesOn(s, action, next, reach);
+      if (!kept) continue;
+      next = kept;
+      if (search(next, depth + stepOf(action, reach))) {
+        seen.set(k, true);
+        return true;
+      }
       if (nodes >= WIN_NOW.nodes) return false;
     }
     return false;
   };
-  for (const action of steps(state, wide)) {
+  for (const action of steps(state, reach, true)) {
     nodes++;
     let next: GameState;
     try {
@@ -378,7 +590,9 @@ function winLine(state: GameState, wide: boolean): GameAction | null {
       noteSwallowed(e, 'winNow');
       continue;
     }
-    if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
+    const kept = goesOn(state, action, next, reach);
+    if (!kept) continue;
+    next = kept;
     if (search(next, 1)) {
       return action;
     }
@@ -389,7 +603,7 @@ function winLine(state: GameState, wide: boolean): GameAction | null {
 
 /**
  * plan.scoreNow: the first action of the best line that scores an agenda this turn, or null. The same exact search as winNowAction
- * over the Corp's own turn (the same moves, the same cut of every line that changes R&D), with the target passed in:
+ * over the Corp's own turn (the same moves, the same rule for lines that change R&D), with the target passed in:
  * a line succeeds when an agenda is scored (1.17.3a: once its advancement counters reach its requirement; 1.17.3c not
  * an action, no click), on the real state, so cards that read the Corp's score see it as it is.
  *
@@ -412,8 +626,8 @@ export interface ScoreLine {
 }
 
 /** plan.scoreNow's line with its points (SimpleCorpAI's hook), or null. */
-export function scoreNowPlan(state: GameState): ScoreLine | null {
-  return plan().scoreNow ? bestScoreLine(state, true) : null;
+export function scoreNowPlan(state: GameState, near = false): ScoreLine | null {
+  return plan().scoreNow ? bestScoreLine(state, true, near) : null;
 }
 
 /** scoreNowAction's search whatever the switch (the stage 0 measurement scripts read it through countedScore.ts scoreThisTurn). */
@@ -421,17 +635,29 @@ export function scoreNowLine(state: GameState): GameAction | null {
   return bestScoreLine(state, true)?.first ?? null;
 }
 
-function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
+/**
+ * A score this turn by an agenda installed beside an upgrade that places counters there (placesBeside), where no other line scores: a
+ * candidate for the look-ahead, not a reflex, since its price (The Holo Man: a click and 4 credits a use) can be more than a
+ * small agenda is worth. winNowAction takes such a line when it wins.
+ */
+export function scoreBesidePlan(state: GameState): ScoreLine | null {
+  if (!plan().scoreNow || state.winner || state.activePlayer !== 'corp' || state.activeRun || activePrompt(state) || !besideTurn(state)) return null;
+  return scoreLine(state, true, 'beside');
+}
+
+function bestScoreLine(state: GameState, count: boolean, near = false): ScoreLine | null {
   if (state.winner || state.activePlayer !== 'corp' || state.activeRun) return null;
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return scoreLine(state, count, false) ?? (discountTurn(state) ? scoreLine(state, count, true) : null);
+  const line = scoreLine(state, count, 'base') ?? (wideTurn(state) ? scoreLine(state, count, 'wide') : null);
+  // A trade line is taken for more points only: two agendas go back into R&D for it
+  return (!near && rdTurn(state) ? scoreLine(blankRd(state), count, 'rd', line?.points) : null) ?? line;
 }
 
-/** bestScoreLine's search (`wide`: discountTurn). */
-function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine | null {
-  if (!canStillWin(state, 1, wide)) return null;
+/** bestScoreLine's search: a line that scores more than `floor` points. The 'rd' search looks on for more points or fewer agendas lost to HQ, not for the same with more credits. */
+function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): ScoreLine | null {
+  if (!canStillWin(state, floor + 1, reach)) return null;
   if (count) tally('scoreNow', 'searches');
   const points = (a: GameAction) => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
@@ -447,14 +673,13 @@ function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine |
       .filter(id => dividendsOf(findCardAnywhere(state, id)!.cardCode) > 0),
   );
   const scoreable = getLegalActions(state, 'corp').filter(a => a.type === 'SCORE_AGENDA' && !dividends.has((a as { cardInstanceId: string }).cardInstanceId));
-  if (scoreable.length) {
+  if (scoreable.length && reach !== 'rd') {
     if (count) {
       tally('scoreNow', 'found');
       if (scoreable.length > 1) tally('scoreNow', 'choices');
     }
     return { first: scoreable.reduce((a, b) => (points(b) > points(a) ? b : a)), points: scoreable.reduce((n, a) => n + points(a), 0) };
   }
-  const rd = state.corp.rd.map(c => c.instanceId).join();
   const scoredAt = (s: GameState) => s.corp.scoreArea.filter(c => cardDef(c).type_code === 'agenda' && !dividends.has(c.instanceId) && !state.corp.scoreArea.some(x => x.instanceId === c.instanceId));
   // A line that leaves a newly installed agenda (installed on the score node's
   // board, not at the line's start) whose steal wins the game (stealWins, 10.3.1c) in a server that does not hold for the
@@ -463,19 +688,29 @@ function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine |
   const start = new Set(Object.values(state.corp.servers).flatMap(v => v.root.filter(isAgenda).map(c => c.instanceId)));
   const leavesNaked = (s: GameState) =>
     Object.values(s.corp.servers).some(v => v.root.some(c => isAgenda(c) && !start.has(c.instanceId) && stealWins(s, stolenPointsOf(c.cardCode, v.id))) && !serverHold(s, v.id, { when: 'runnerTurn' }).holds);
-  const best = { points: 0, credits: -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
-  const better = (now: number, credits: number, steps: number) =>
-    now > best.points || (now === best.points && (credits > best.credits || (credits === best.credits && steps < best.steps)));
+  // Of two lines of the 'rd' search with the same points, the one that costs HQ fewer agendas: those traded away (into R&D or on
+  // their way there, in Archives) and those left installed unscored
+  const held = new Set(state.corp.hq.filter(isAgenda).map(c => c.instanceId));
+  // With no draw to play, every line of the 'rd' search's own trades at least one
+  const fewest = state.corp.hq.some(c => drawsAndGives(c.cardCode)) ? 0 : 1;
+  const traded = (s: GameState) => (reach === 'rd' ? [...s.corp.rd, ...s.corp.archives.faceDown].filter(c => held.has(c.instanceId)).length : 0);
+  const lost = (s: GameState) => traded(s) + (reach === 'rd' ? Object.values(s.corp.servers).flatMap(v => v.root).filter(c => held.has(c.instanceId)).length : 0);
+  const best = { points: floor, lost: floor ? 0 : Infinity, traded: 0, credits: floor ? Infinity : -Infinity, steps: Infinity, first: null as GameAction | null, agendas: new Set<string>() };
+  const better = (now: number, cost: number, credits: number, steps: number) =>
+    now > best.points ||
+    (now === best.points && (cost < best.lost || (cost === best.lost && (credits > best.credits || (credits === best.credits && steps < best.steps)))));
   const seen = new Set<string>();
   let nodes = 0;
   const search = (s: GameState, depth: number, first: GameAction, points: number) => {
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return;
     // Only lines that can still match the best found go on (an upper bound, as for the win)
-    if (!canStillWin(s, Math.max(1, best.points - points), wide)) return;
-    const k = key(s);
+    // (for the 'rd' search a match must cost HQ fewer agendas)
+    const match = reach !== 'rd' || Math.max(fewest, traded(s)) < best.lost;
+    if (!canStillWin(s, Math.max(1, best.points + (match ? 0 : 1) - points), reach)) return;
+    const k = key(s, false, reach);
     if (seen.has(k)) return;
     seen.add(k);
-    for (const action of steps(s, wide)) {
+    for (const action of steps(s, reach)) {
       nodes++;
       let next: GameState;
       try {
@@ -484,20 +719,21 @@ function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine |
         noteSwallowed(e, 'winNow');
         continue;
       }
-      // Nothing hidden is read: R&D as it was (no draw, shuffle or mill)
-      if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
+      const kept = goesOn(s, action, next, reach);
+      if (!kept) continue;
+      next = kept;
       const scored = scoredAt(next);
       const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
       if (scored.length && now > points && !leavesNaked(next)) {
         for (const c of scored) best.agendas.add(c.instanceId);
-        if (better(now, next.corp.credits, depth + 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: depth + 1, first });
+        if (better(now, lost(next), next.corp.credits, depth + 1)) Object.assign(best, { points: now, lost: lost(next), traded: traded(next), credits: next.corp.credits, steps: depth + 1, first });
       }
       if (next.winner) continue;
-      search(next, depth + 1, first, scored.length ? now : points);
+      search(next, depth + stepOf(action, reach), first, scored.length ? now : points);
       if (nodes >= WIN_NOW.nodes) return;
     }
   };
-  for (const action of steps(state, wide)) {
+  for (const action of steps(state, reach, true)) {
     nodes++;
     let next: GameState;
     try {
@@ -506,18 +742,22 @@ function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine |
       noteSwallowed(e, 'winNow');
       continue;
     }
-    if (next.corp.rd.map(c => c.instanceId).join() !== rd) continue;
+    const kept = goesOn(state, action, next, reach);
+    if (!kept) continue;
+    next = kept;
     const scored = scoredAt(next);
     const now = scored.reduce((sum, c) => sum + agendaPoints(c), 0);
     if (scored.length && !leavesNaked(next)) {
       for (const c of scored) best.agendas.add(c.instanceId);
-      if (better(now, next.corp.credits, 1)) Object.assign(best, { points: now, credits: next.corp.credits, steps: 1, first: action });
+      if (better(now, lost(next), next.corp.credits, 1)) Object.assign(best, { points: now, lost: lost(next), traded: traded(next), credits: next.corp.credits, steps: 1, first: action });
     }
     if (!next.winner) search(next, 1, action, now);
     if (nodes >= WIN_NOW.nodes) break;
   }
   if (count) tally('scoreNow', 'nodes', nodes);
-  if (!best.first) return null;
+  // One point more for one agenda put back into R&D is not worth the card, the money and the clicks it takes: the search has
+  // looked for a line with fewer agendas traded, so there is none, and the turn is left to its other lines
+  if (!best.first || (reach === 'rd' && best.points - floor === 1 && best.traded === 1)) return null;
   if (count) {
     tally('scoreNow', 'found');
     if (best.agendas.size > 1) tally('scoreNow', 'choices');

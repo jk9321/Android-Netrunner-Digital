@@ -202,6 +202,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // 1 of 2,424 boards moves (report-35 board 19, -9.7%)
   // A trashed breaker priced at least at the coverage the rig loses (subroutineCosts.ts trashedCardCost; the rig's run cards
   // read the trash ice's price): 9 of 2,424 boards move (at most 1.8%)
+  // One-ice breakers (evaluate.ts oneIceBreaker: Slap Vandal covers its rezzed host's subtypes, not every subtype): 98 of
+  // 2,447 boards move, all in the four games whose Runner plays it (report-47 39, report-121 33, report-115 18,
+  // report-101 8; at most 48%, report-121)
   // Bladderwort's keep reads its fire test only for a rezzed copy (cards/midnightSun.ts bladderwortFires; a copy not on
   // the board at the flat share): 2 of 2,332 boards move (report-99 boards 11 and 12, down 1.1% and 0.7%)
   // Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): 42 of 2,447

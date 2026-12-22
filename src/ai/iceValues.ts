@@ -525,11 +525,10 @@ function iceTypeFlags(code: string): boolean[] {
 /* Weight of the decklist against the ice the Corp has actually shown, in pieces of ice: the entry deckPrior. */
 
 /**
- * Share of each ice type the Runner should expect to meet: the ice the Corp
- * has shown (rezzed, or faceup in Archives), with the decklist as a prior
- * worth 3 pieces of ice. Sums to 1.
+ * Pieces of ice of each type the Runner should expect to meet: the ice the Corp has shown (rezzed, or faceup in
+ * Archives), with the decklist as a prior worth deckPrior pieces.
  */
-export function iceTypeOdds(state: GameState): Record<string, number> {
+export function iceTypeCounts(state: GameState): Record<string, number> {
   const deck = deckIceShare(state);
   const shown = [
     ...Object.values(state.corp.servers).flatMap(s => s.ice).filter(c => c.isRezzed),
@@ -540,6 +539,12 @@ export function iceTypeOdds(state: GameState): Record<string, number> {
     const flags = iceTypeFlags(ice.cardCode);
     for (let i = 0; i < ICE_TYPES.length; i++) if (flags[i]) count[ICE_TYPES[i]]++;
   }
+  return count;
+}
+
+/** Share of each ice type the Runner should expect to meet (iceTypeCounts). Sums to 1. */
+export function iceTypeOdds(state: GameState): Record<string, number> {
+  const count = iceTypeCounts(state);
   const total = ICE_TYPES.reduce((n, t) => n + count[t], 0);
   return Object.fromEntries(ICE_TYPES.map(t => [t, count[t] / total]));
 }

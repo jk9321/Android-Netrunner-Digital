@@ -381,10 +381,9 @@ describe('AI code health (audit guards)', () => {
     const REZ_WINDOW = 'a rez window only, and the engine allows no rez at an empty position (src/core/engine/actions/corp.ts, iceAtPosition)';
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
-      ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['rezTiming.ts', 'const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : [])', `rezForRun: ${INWARD}`],
       ['simpleCorp.ts', 'if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
-      ['simpleCorp.ts', 'starvesInner(state, server, run.icePosition, price,', `runRez's starvesInner: ${INWARD}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length || stoppers.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
@@ -511,7 +510,7 @@ describe('AI code health (audit guards)', () => {
     'cards/systemGateway.ts': ['cardProfiles.ts', 'counterValues.ts', 'effectValues.ts', 'evaluate.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
     'cards/uprising.ts': ['effectValues.ts'],
     'cards/vantagePoint.ts': ['effectValues.ts', 'evaluate.ts', 'placedCounters.ts', 'prompts.ts', 'runs.ts', 'tagUse.ts'],
-    'counterValues.ts': ['cardProfiles.ts', 'cards/index.ts', 'runs.ts'],
+    'counterValues.ts': ['cards/index.ts', 'runs.ts'],
     'effectValues.ts': ['accessRisk.ts', 'cardProfiles.ts', 'cards/index.ts', 'counterValues.ts', 'evaluate.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts'],
     'evaluate.ts': ['accessRisk.ts', 'cardPlans.ts', 'cardProfiles.ts', 'cardValues.ts', 'cards/index.ts', 'counterValues.ts', 'effectValues.ts', 'handValues.ts', 'iceValues.ts', 'nextTurnMoney.ts', 'runs.ts', 'tagUse.ts'],
     'freeRez.ts': ['cards/index.ts'],
@@ -607,7 +606,7 @@ describe('AI code health (audit guards)', () => {
         'promptOutcome.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
-      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
+      runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)", 'runner/walkWorth.ts#outsidePrice': "the known ice's tanks, so the unknown ice's damage risk reads the grip they leave (R-374)" },
       // The Corp's rez model reads the Runner's bypasses through bypassesAhead
       runBypasses: { 'iceCosts.ts#bypassesAhead': "the run under way's bypasses: iceCreditsAhead (accessCredits' purse)" },
       // The borrow row's price through icePrice to the walk's outside price
@@ -632,7 +631,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#iceCost': 'its total',
         'accessPrices.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'iceCosts.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with its damage risk; read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
+        'iceCosts.ts#unknownRoutePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with their damage risk together (R-374); read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,
@@ -682,9 +681,7 @@ describe('AI code health (audit guards)', () => {
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
     expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'note']);
-    const UNREAD: Record<string, string> = {
-      view: "read by B3's prompt answer; until then the handle of table (a) in tests/runnerCore.test.ts",
-    };
+    const UNREAD: Record<string, string> = {};
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
     expect(Object.keys(UNREAD).filter(k => read(k)), 'a listed field is read now: take it off UNREAD').toEqual([]);
@@ -812,7 +809,7 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'simpleCorp.ts': 'the Corp agent: corp/legal.ts keptActions and corp/rez.ts stopReadings',
       'iceFit.ts': "runnerTurnHold (remoteLocked / iceFitsRig) reads the hold owner (corp/hold.ts serverHold), the Corp's money on the Runner's turn (corp/rezMoney.ts) and the stake (corp/pools.ts)",
-      'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
+      'rezTiming.ts': "the Corp's rez timing for every Corp agent: rezForRun reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };
