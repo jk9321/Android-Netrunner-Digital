@@ -32,7 +32,7 @@ export interface LearnSettings {
   /** Overrides on each side's base: each side's published table at the block's start. */
   published?: { corp?: Record<string, number>; runner?: Record<string, number> };
   /**
-   * Training pool: the shipped decks, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set; with
+   * Training pool: the starter + sample pool, plus the NRDB test decks (vp-, lib-) and the two Parhelion decks when set; with
    * standard, the full-Standard pool (testDecks/standardPool.ts); extra names more decks by id (any test deck).
    */
   pool: { nrdb: boolean; parhelion: boolean; standard?: boolean; extra?: string[]; /** default true: every NSG sample deck; false: only the two System Gateway starters */ samples?: boolean };

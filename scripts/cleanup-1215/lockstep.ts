@@ -11,7 +11,7 @@
  * game (every action, the final board and the work) and, if not, the first step that differs.
  *
  *   ARGS="BASE=<sha> BASE_PLAN_OFF=tollStops,corp:rezPlacement.assetRisk POOL=batch,std GAMES=1" SHARD=0/256 bun scripts/cleanup-1215/lockstep.ts
- *   POOL: batch (the shipped decks, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
+ *   POOL: batch (the starter + sample pool, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
  *   comma-separated for several. GAMES per pairing (default 1), SEED_BASE (default 1000, corp-losses' seeds),
  *   MAX_STEPS (default 6000), MAX_MS (a shard's wall budget), DEALS=seed,seed (only those), DECK=<deck id substring>.
  * Summed by scripts/cleanup-1215/lockstep-sum.mjs <out dir or files>.
