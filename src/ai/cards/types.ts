@@ -5,6 +5,7 @@ import type { CardValue } from '../cardValues';
 import type { CorpEffect } from '../effectValues';
 import type { CardSynergy } from '../synergyTags';
 import type { RunOptions, RunnerMemory } from '../runs';
+import type { SubEffect } from '../subroutineCosts';
 
 export type CounterType = 'credit' | 'virus' | 'power' | 'agenda';
 
@@ -28,6 +29,8 @@ export type CounterWorth = (state: GameState, card: CardInstance, clockReads?: b
 export interface CorpEffectContext {
   /** Its rez cost, or 0 once rezzed. */
   cost: number;
+  /** Priced as an installed card that is rezzed, or about to be (rezzedWorth's rez gate); false in HQ, R&D or the pool. */
+  rezzed?: boolean;
   /** Worth to the Corp of scoring a typical agenda from its deck. */
   agenda: number;
   /** Worth of a card in HQ. */
@@ -121,6 +124,12 @@ export interface HoldFacts {
    */
   encounter?: TollFacts;
   /**
+   * When the Runner passes this ice (6.9.4a; a bypassed ice is passed too, 6.5.8a), while `if` holds: `does`, in the
+   * subroutine vocabulary (Vertigo: with no click remaining, "they cannot steal or trash Corp cards for the remainder of
+   * this run"). corp/hold.ts walkIce (WalkIce.passFacts); lost with the ice's abilities (Hush).
+   */
+  pass?: PassFacts;
+  /**
    * R-261b: the Corp's choice as the Runner encounters this ice (6.9.3a), its own text: `unbreakable` (Anvil: "you may
    * trash 1 of your other installed cards. If you do, the Runner cannot break this ice's printed subroutines for the
    * remainder of this encounter"). corp/hold.ts walkIce (WalkIce.encounterChoice); lost with the ice's abilities (Hush).
@@ -193,6 +202,12 @@ export interface HoldFacts {
    * not walked for it.
    */
   hostRezPays?: number;
+}
+
+/** HoldFacts.pass: what passing an ice does, while the condition holds (each field one condition, all of them). */
+export interface PassFacts {
+  if?: { clicksAtMost?: number };
+  does: SubEffect[];
 }
 
 /**

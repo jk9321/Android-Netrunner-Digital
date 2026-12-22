@@ -98,9 +98,11 @@ describe('R-225: the trash of an accessed card is priced by the owner of its zon
   });
 
   // Learned round 2 (pin-gate triage V): under the Runner's round 2 table Urtica Cipher's R&D worth is under its 2 (the
-  // read floors at 0); Bladderwort (trash 3) is the one Corp card of the pool whose R&D worth still beats its cost here
+  // read floors at 0). Bladderwort (trash 3), its damage on a Runner with an empty grip, still beats its cost here (an
+  // undrawn copy is priced at its flat damage share)
   it('a card in R&D: held less the card the Corp draws in its place (V3 less V4 cardRate later)', () => {
     const { s, card } = board('rd', BLADDERWORT);
+    s.runner.grip = [];
     const worth = inDecision(s, 'runner', () => Math.max(0, heldWorth(s, card, 'corp') - cardRate(s, 'corp', 'later')));
     expect(net(s, card)).toBeCloseTo(priced(s, worth, 3), 9);
   });

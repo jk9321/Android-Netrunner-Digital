@@ -1448,6 +1448,89 @@
 .fx-run-event-flash {
   animation: fx-run-event-flash 420ms ease-out forwards;
 }
+
+/* Corp Run Panel chyron Split-Flap Roll + Run Panel Staggered Defense Cascade (GPU-composited: opacity + transform only) */
+@keyframes fx-corp-chyron-roll-out {
+  0% { opacity: 1; transform: translateY(0%); }
+  100% { opacity: 0; transform: translateY(-100%); }
+}
+@keyframes fx-corp-chyron-roll-in {
+  0% { opacity: 0; transform: translateY(100%); }
+  100% { opacity: 1; transform: translateY(0%); }
+}
+@keyframes fx-run-stage-enter {
+  0% { opacity: 0; transform: scale(0.96) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes fx-enc-header-in {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fx-enc-sub-in {
+  0% { opacity: 0; transform: translateY(7px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.fx-corp-chyron-roll-out {
+  animation: fx-corp-chyron-roll-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.fx-corp-chyron-roll-in {
+  animation: fx-corp-chyron-roll-in 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-run-stage-enter {
+  animation: fx-run-stage-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-enc-header-in {
+  animation: fx-enc-header-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-enc-sub-in {
+  animation: fx-enc-sub-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Runner Run Panel Terminal Line-Print header + Terminal Stdout Print interior (GPU-composited: opacity + transform only) */
+@keyframes fx-runner-phase-wipe {
+  0% { opacity: 0.85; transform: scaleX(0); }
+  45% { opacity: 0.8; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes fx-runner-phase-in {
+  0% { opacity: 0; transform: translateX(-6px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes fx-runner-phase-caret {
+  0%, 24% { opacity: 1; }
+  25%, 49% { opacity: 0; }
+  50%, 74% { opacity: 1; }
+  75%, 100% { opacity: 0; }
+}
+@keyframes fx-runner-stdout {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes fx-runner-stdout-tick {
+  0% { opacity: 1; transform: scaleY(1); }
+  70% { opacity: 1; transform: scaleY(1); }
+  100% { opacity: 0; transform: scaleY(0.4); }
+}
+.fx-runner-phase-wipe {
+  opacity: 0;
+  transform-origin: left center;
+  animation: fx-runner-phase-wipe 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-runner-phase-in {
+  animation: fx-runner-phase-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-runner-phase-caret {
+  opacity: 0;
+  animation: fx-runner-phase-caret 720ms steps(1, end) forwards;
+}
+.fx-runner-stdout {
+  animation: fx-runner-stdout 45ms steps(1, end) both;
+}
+.fx-runner-stdout-tick {
+  opacity: 0;
+  transform-origin: center;
+  animation: fx-runner-stdout-tick 190ms ease-out forwards;
+}
 .fx-click-halo {
   --ring-sx: 1.15;
   --ring-sy: 1.68;
@@ -1822,6 +1905,16 @@
   .fx-lockdown-trigger,
   .fx-run-event-pop,
   .fx-run-event-flash,
+  .fx-corp-chyron-roll-out,
+  .fx-corp-chyron-roll-in,
+  .fx-run-stage-enter,
+  .fx-enc-header-in,
+  .fx-enc-sub-in,
+  .fx-runner-phase-wipe,
+  .fx-runner-phase-in,
+  .fx-runner-phase-caret,
+  .fx-runner-stdout,
+  .fx-runner-stdout-tick,
   .fx-purge-sweep,
   .fx-mulligan-out,
   .fx-mulligan-in,
@@ -1970,6 +2063,16 @@
 :root[data-animations='off'] .fx-lockdown-trigger,
 :root[data-animations='off'] .fx-run-event-pop,
 :root[data-animations='off'] .fx-run-event-flash,
+:root[data-animations='off'] .fx-corp-chyron-roll-out,
+:root[data-animations='off'] .fx-corp-chyron-roll-in,
+:root[data-animations='off'] .fx-run-stage-enter,
+:root[data-animations='off'] .fx-enc-header-in,
+:root[data-animations='off'] .fx-enc-sub-in,
+:root[data-animations='off'] .fx-runner-phase-wipe,
+:root[data-animations='off'] .fx-runner-phase-in,
+:root[data-animations='off'] .fx-runner-phase-caret,
+:root[data-animations='off'] .fx-runner-stdout,
+:root[data-animations='off'] .fx-runner-stdout-tick,
 :root[data-animations='off'] .fx-purge-sweep,
 :root[data-animations='off'] .fx-mulligan-out,
 :root[data-animations='off'] .fx-mulligan-in,

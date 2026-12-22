@@ -8,9 +8,9 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
 import { averagedCardValue, corpCardValue } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, stealDamage } from './effectValues';
-import { coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
+import { agendaScorable, coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
 import { heldWorth } from './handValues';
-import { cardRate, clickRate, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
+import { cardRate, clickRate, flatlineWorth, memo, pointValue, pointsWin, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, stolenPointsOf } from './cards';
 import { counterWorth } from './counterValues';
@@ -63,16 +63,27 @@ export function trapCost(state: GameState, code: string, advancements: number, z
  * of what they would have added to the Corp's (an agenda stolen is one the
  * Corp doesn't score). The share is larger in a remote, where the Corp is
  * about to score it. The shares: the entries denyRemote and denyCentral. `taken`: the points the steal adds to the
- * Runner's score now (stolenPointsOf: Project Vacheron's 0), `points` the printed ones the Corp is denied.
+ * Runner's score now (stolenPointsOf: Project Vacheron's 0), `points` the printed ones the Corp is denied. `saves`
+ * (stealSaves): the Corp would win with this agenda on its next turn, so the denied part is at least that win
+ * (flatlineWorth, the Corp's game end), and the whole steal at most the Runner's own win.
  */
-export function stealWorth(state: GameState, points: number, deny: number, taken = points): number {
+export function stealWorth(state: GameState, points: number, deny: number, taken = points, saves = false): number {
   if (stealWins(state, taken)) return stealWinWorth(state, 'runner');
   const runnerAt = progress(state, 'runner');
   const corpAt = progress(state, 'corp');
   const runner = pointValue(runnerAt + taken) - pointValue(runnerAt);
-  const corp = pointValue(corpAt + points) - pointValue(corpAt);
-  return runner + deny * corp;
+  const denied = deny * (pointValue(corpAt + points) - pointValue(corpAt));
+  return saves ? Math.min(stealWinWorth(state, 'runner'), runner + Math.max(denied, flatlineWorth(state))) : runner + denied;
 }
+/**
+ * Whether stealing the remote root card `card`, were it the agenda `code`, stops the Corp from winning on its next turn:
+ * its points take the Corp to 7 (10.3.1c) and that turn can score it from the counters it holds (agendaScorable). Asked of
+ * a known agenda, and of a facedown card with counters of its own. Not read: points a score adds by its own text
+ * (Kingmaking), counters placed by anything but an operation and extra clicks (advanceReach's approximations), a second
+ * card that wins as well, and that the Corp may already have passed up scoring this one.
+ */
+export const stealSaves = (state: GameState, card: CardInstance, code = card.cardCode): boolean =>
+  pointsWin(state, 'corp', getCardDefinition(code).agenda_points ?? 0) && agendaScorable(state, code, undefined, card);
 /** One steal of a set (stealSet): the card, whether it wins, its worth (stealWorth, or the winning one's marginal worth) and its net through the steal's owner (accessSteal). */
 export interface StealStep { card: CardInstance; wins: boolean; worth: number; net: number }
 /** A steal set's answer: `taken` the points, `purse` and `grip` what its steps leave, `value` the nets' sum. */
@@ -336,8 +347,8 @@ export function accessTag(state: GameState, purse: BreachPurse, credits: number)
  */
 export interface StealHit { price: number; damage: number; spend?: { clicks: number; credits: number }; used?: string[] }
 const NO_STEAL_HIT: StealHit = { price: 0, damage: 0 };
-/** Where a steal is priced: the breach's used tolls; `prior`, the accesses of this breach before this one, each counted as a steal that paid an `unless` toll where it could (the cautious side). */
-export interface StealAt { tolled?: ReadonlySet<string>; prior?: number }
+/** Where a steal is priced: the breach's used tolls; `prior`, the accesses of this breach before this one, each counted as a steal that paid an `unless` toll where it could (the cautious side); `card`, the unseen remote root card accessed (stealSaves). */
+export interface StealAt { tolled?: ReadonlySet<string>; prior?: number; card?: CardInstance }
 /** The steal tolls a steal to come fires (tollCards less the first-each-turn ones already used). */
 export const freshStealTolls = (state: GameState, tolled?: ReadonlySet<string>): TollCard[] => tollCards(state, 'stealToll').filter(t => tollFresh(state, t, tolled));
 /** Red team F3: the breach's used first-each-turn tolls after a steal (Phật fires on the turn's first steal only). */
@@ -491,15 +502,18 @@ export const canPaySteal = (state: GameState, serverId: string, agenda: CardInst
  * An unseen agenda's steal. The cost, the decline and the damage are each agenda's own, averaged
  * over the agendas still in the Runner's hidden-card pool (unseenAgendas' codes): Méliès City Luxury Line's click counts for
  * Méliès's share. The worth: the pool's mean points for every agenda (today's price), or each agenda's own points where one
- * of them wins (unseenStealWorth: 1.17.1, 10.3.1c), each winning share through accessSteal's `wins`. Where no agenda there wins or adds a cost of its own, every agenda
+ * of them wins (unseenStealWorth: 1.17.1, 10.3.1c) or, on a root card with counters (`at.card`), saves the game
+ * (stealSaves), each winning share through accessSteal's `wins`. Where no agenda there wins, saves or adds a cost of its own, every agenda
  * pays the same (the stand-in's: Magistrate Revontulet's), so it is the stand-in's steal at the pool's mean damage
  * (stealHit).
  */
 export function unseenSteal(state: GameState, serverId: string, deny: number, purse: BreachPurse | undefined, grip: number, at: StealAt = {}): number {
   const { codes, each, points: mean } = unseenAgendas(state);
-  const anyWins = each.some(p => stealWins(state, p));
+  const { card } = at;
+  const saves = card?.advancementCounters ? codes.map(c => stealSaves(state, card, c)) : [];
+  const byPoints = saves.includes(true) || each.some(p => stealWins(state, p));
   const own = codes.map(c => ({ instanceId: '', cardCode: c }) as CardInstance);
-  if (!codes.length || (!anyWins && !memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c))))) {
+  if (!codes.length || (!byPoints && !memo(state, 'ownStealCost', () => own.some(c => ownStealCost(state, c))))) {
     return accessSteal(state, serverId, UNSEEN_AGENDA, unseenStealWorth(state, deny, mean), unseenStealHit(state, serverId, grip, purse, at), purse, !codes.length && stealWins(state, mean)).net;
   }
   // The board's part once (every card's but the agenda's own, stealCost's sum), each agenda's own part added
@@ -509,7 +523,7 @@ export function unseenSteal(state: GameState, serverId: string, deny: number, pu
     return { clicks: board.clicks + (mine?.clicks ?? 0), credits: board.credits + (mine?.credits ?? 0), gripToBottom: board.gripToBottom + (mine?.gripToBottom ?? 0), programs: (board.programs ?? 0) + (mine?.programs ?? 0) };
   };
   const flat = stealWorth(state, mean, deny);
-  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, anyWins ? stealWorth(state, each[i], deny) : flat, stealHit(state, serverId, c, grip, purse, at, costOf(c)), purse, anyWins && stealWins(state, each[i]), costOf(c)).net, 0) / own.length;
+  return own.reduce((n, c, i) => n + accessSteal(state, serverId, c, byPoints ? stealWorth(state, each[i], deny, each[i], saves[i]) : flat, stealHit(state, serverId, c, grip, purse, at, costOf(c)), purse, byPoints && stealWins(state, each[i]), costOf(c)).net, 0) / own.length;
 }
 /**
  * The agenda adds an additional cost to steal itself (Méliès City Luxury Line's click), beyond the board's (the stand-in's):

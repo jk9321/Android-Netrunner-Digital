@@ -68,7 +68,7 @@ goes in the shared files.
 | How a breaker gets past one ice: break plans, boosts, copy and stealth credits | `breakPlans.ts` (`breakPlans`, `bestBreakPlan`, `planCost`) |
 | What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownIcePrice`, `breakWays`) |
 | What the Runner can tell of a server's cards: agenda and trap odds, deny shares | `serverOdds.ts` (`hqAgendaOdds`, `remoteAgendaOdds`, `isTrap`, `rootDeny`) |
-| What one access is worth to the Runner: steals and the steal set, traps, trashes and what a trash gives (its rewards), the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSet`, `trashNet`, `trashGain`, `breachedServer`) |
+| What one access is worth to the Runner: steals and the steal set, traps, trashes and what a trash gives (its rewards), the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSaves`, `stealSet`, `trashNet`, `trashGain`, `breachedServer`) |
 | What cards an effect draws for the Runner now are worth (kept to the hand limit at the turn's end) | `effectDraw.ts` (`effectDrawWorth`) |
 | What a breach of a server is worth to the Runner, summed over its accesses, and the access answer with its tolls | `breachWorth.ts` (`serverWorth`, `serverValue`, `accessAnswer`, `extraAccessWorth`) |
 | What a rez takes from the Corp's pool (credits, a forfeit such as Biawak's, hosted credits) and what it pays back (Greenmail) | `rezPayment.ts` (`rezSetCost`, `forfeitTaken`) |

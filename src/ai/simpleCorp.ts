@@ -12,6 +12,7 @@ import {
   getLegalActions,
   isLegalAction,
   rezCostOf,
+  sameNameUniques,
   virusCountersInPlay,
   iceSubtypes,
   iceStrength,
@@ -352,17 +353,30 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (r1.grip.length < r0.grip.length || r1.tags > r0.tags || r1.credits < r0.credits || rig(r1) < rig(r0)) return true;
   if (after.corp.credits > before.corp.credits) return true;
   if (after.corp.score > before.corp.score) return true;
-  // Counters placed on the Corp's own installed cards
-  const tokens = (s: GameState) =>
-    Object.values(s.corp.servers)
-      .flatMap(v => [...v.ice, ...v.root])
-      .reduce((n, c) => n + c.advancementCounters + Object.values(c.tokens ?? {}).reduce((m, x) => m + (x ?? 0), 0), 0);
-  if (tokens(after) > tokens(before)) return true;
   const installed = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
   if (installed(after) > installed(before)) return true;
   // Cards drawn or fetched into HQ (the played card itself left)
   if (after.corp.hq.length >= before.corp.hq.length) return true;
-  return false;
+  return countersDoSomething(before, after);
+}
+
+/**
+ * Whether the Corp's installed cards hold more counters in all, some of them where they are worth something: advancement
+ * counters by the placed-counter owner (effectValues.ts placedCounterWorth: 0 on ice that does nothing with them), any
+ * other kind wherever a card's own text put it.
+ */
+function countersDoSomething(before: GameState, after: GameState): boolean {
+  const installed = (s: GameState) => Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root]);
+  const others = (c: CardInstance) => Object.values(c.tokens ?? {}).reduce((n, x) => n + (x ?? 0), 0);
+  const total = (s: GameState) => installed(s).reduce((n, c) => n + c.advancementCounters + others(c), 0);
+  if (total(after) <= total(before)) return false;
+  const was = new Map(installed(before).map(c => [c.instanceId, c]));
+  return installed(after).some(c => {
+    const old = was.get(c.instanceId);
+    if (!old) return c.advancementCounters + others(c) > 0;
+    const placed = c.advancementCounters - old.advancementCounters;
+    return others(c) > others(old) || (placed > 0 && placedCounterWorth(before, old, placed) > 0);
+  });
 }
 
 /** Whether `ice` fits the rig on `server` (a new remote when none): iceFit.ts iceFitsRig, the one owner. */
@@ -1108,6 +1122,10 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
   return find(ctx, a => a.type === 'GAIN_CREDIT');
 }
 
+/** `server`'s root already holds a copy of this unique card, rezzed or not: only one of the two can ever be active (10.1.1). */
+const holdsSameUnique = (server: ServerState, card: CardInstance): boolean =>
+  !!cardDef(card).uniqueness && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
+
 /** Step 5: econ assets, upgrades into the scoring remote, other cards that do something, keeping the floor. */
 function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const s = ctx.view;
@@ -1119,7 +1137,8 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const a = (remote && installTo(ctx, c, remote)) || installTo(ctx, c, s.corp.servers.hq);
+    const into = (v: ServerState) => (holdsSameUnique(v, c) ? undefined : installTo(ctx, c, v));
+    const a = (remote && into(remote)) || into(s.corp.servers.hq);
     if (a) return a;
   }
   // Other assets into their own remote (not traps: those wait as bluffs below)
@@ -1207,9 +1226,14 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (isUpgrade(card)) {
       // One that fires on an ice approach is past every approach here (6.9.4e): it cannot fire on this run
       if (firesOnIceApproach(card)) continue;
+      // The rez trashes an active copy of the same unique card (10.1.1): never one in this server, which defends it already;
+      // one elsewhere only for a stake here
+      const copies = sameNameUniques(state, card);
+      if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
       if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
     }
-    // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run
+    // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
+    // active copy is no bar: its own draw is spent, and the new one pays again
     if (isAsset(card) && onRezOnly(card) && credits - price >= reserve) return rez;
   }
   // Run stoppers at the approach to the server (LEO, Event Horizon, Perfect Recall...): beta's priced stopper readings

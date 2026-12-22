@@ -14,7 +14,7 @@ import { K } from './params';
 import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
 import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
-import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
+import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
 import type { RunnerMemory } from './runs';
 
 /**
@@ -296,7 +296,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra
       const bangun = runFactsOf(state.corp.identity.cardCode)?.faceupAgendaAccess;
       if (bangun && grip < bangun.meatDamage) return 0; // the grip after the ice's damage, as below (rule 10.4.4)
-      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId)));
+      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId), stealSaves(state, card)));
       // On the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
       value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip, true) + bangun.tags * tag : 0);
@@ -315,7 +315,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
-        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId))).net;
+        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId), stealSaves(state, card))).net;
         continue;
       }
       if (noSteal) continue;
@@ -327,7 +327,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda, 'check');
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled });
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled, card });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // A rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
@@ -413,8 +413,9 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     const deny = serverDeny(state, breached);
     const points = cardDef(agenda).agenda_points ?? 1;
     const taken = stolenPointsOf(agenda.cardCode, breached);
+    const saves = !!state.corp.servers[breached]?.isRemote && stealSaves(state, agenda);
     const hit = stealHit(state, run.server, agenda, state.runner.grip.length, purse);
-    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny, taken), hit, purse, stealWins(state, taken));
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny, taken, saves), hit, purse, stealWins(state, taken));
     return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse, hit.used) ? 'steal' : 'no' };
   }
   if (tollAsk && toll?.unless && prompt.kind === 'effect_choice') {
@@ -466,8 +467,8 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
  * What one more access in this server's zone is worth on this board: serverWorth with the access
  * limit one higher, less at the limit (rules 7.3.5b: an additional access applies as the breach begins). In a breach the
  * limit is the breach's own (`zoneLeft`), so an R&D access is the next position down (7.4.7a) and HQ's is capped by the
- * cards not yet chosen; before it, the run's extra accesses. The one price the extra-access answers read (Mary, Rotary),
- * the same the generic breach chain reads through runRestWorth (Mercury, Devadatta Drone, Cupellation).
+ * cards not yet chosen; before it, the run's extra accesses. The one price the extra-access answers read (Mary and Mercury:
+ * cards/liberation.ts freeExtraAccess; Rotary; Devadatta Drone, prompts.ts), the same the breach chain reads via runRestWorth.
  */
 export function extraAccessWorth(state: GameState, serverId: string, memory?: RunnerMemory): number {
   const extra = state.activeRun?.extraAccesses ?? 0;
