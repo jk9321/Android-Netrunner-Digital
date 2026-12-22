@@ -223,8 +223,14 @@ const agendaKey = (state: GameState, card: CardInstance): string =>
 /** The progress a score of the installed `agenda` now adds beyond its points (the Corp identity's scoreProgress fact). */
 const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
 
-/** Whether a usable card's count reads remotes with a root and ice (the placesCounters fact; row 26). */
-const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
+/**
+ * Whether a card's count can still read remotes with a root and ice (the placesCounters fact; row 26): a usable card's, or that of
+ * the card whose own prompt is open, which has left HQ but counts when its target is chosen (Flood the Market).
+ */
+const countsIced = (state: GameState): boolean => {
+  const prompt = activePrompt(state);
+  return [...usableSources(state).map(c => c.cardCode), ...(prompt && 'source' in prompt ? [prompt.source.cardCode] : [])].some(code => !!placesCountersOf(code));
+};
 
 /**
  * Cards that place counters by an ability that takes no click: Hype Machine and Vladisibirsk City Grid installed, Remastered Edition
