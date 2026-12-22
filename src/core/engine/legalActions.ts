@@ -47,6 +47,14 @@ export function findLegalAction(state: GameState, side: SideCode, pred: (action:
   return candidateActions(state, side).find(action => pred(action) && isLegalAction(state, action));
 }
 
+/** getLegalActions' actions that match `pred`, in its order, checking no other: findLegalAction for a caller that wants them all. */
+export function legalActionsWhere(state: GameState, side: SideCode, pred: (action: GameAction) => boolean): GameAction[] {
+  const known = legalActionsCache.get(state)?.[side];
+  if (known) return known.filter(pred);
+  if (state.winner) return [];
+  return candidateActions(state, side).filter(action => pred(action) && isLegalAction(state, action));
+}
+
 const legalActionsCache = new WeakMap<GameState, Partial<Record<SideCode, GameAction[]>>>();
 
 function candidateActions(state: GameState, side: SideCode): GameAction[] {
