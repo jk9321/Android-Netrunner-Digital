@@ -12,6 +12,7 @@ import {
   getLegalActions,
   isLegalAction,
   rezCostOf,
+  hasKeyword,
   sameNameUniques,
   virusCountersInPlay,
   iceSubtypes,
@@ -28,7 +29,7 @@ import { scoreNowPlan, winNowAction } from './winNow';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
-import { type ReplyCall, replySampled } from './runnerReply';
+import { type ReplyCall, corpKnownRdSlots, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
@@ -638,19 +639,43 @@ function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean 
   return rezAllowed(s, card, keep) && (cost === 0 || s.corp.credits - cost >= keep);
 }
 
-/** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
+/** The points a score-this-turn line takes (scoreNowPlan) if the turn begins from `s` now, with only the cards the Corp holds or knows it draws (10.2.2b). */
+function turnScore(s: GameState): number {
+  const begun = settledOnce(s, { type: 'START_TURN', player: 'corp' });
+  if (!begun) return 0;
+  const known = corpKnownRdSlots(s);
+  const unseen = new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+  return scoreNowPlan({ ...begun, corp: { ...begun.corp, hq: begun.corp.hq.filter(c => !unseen.has(c.instanceId)) } })?.points ?? 0;
+}
+
+/**
+ * Whether a rez before the turn begins gives up points this turn would score `without` it: the credits its advances need, the
+ * tag its line needs (Nihilo Agent removes one as the turn begins).
+ */
+function rezCostsScore(s: GameState, rez: GameAction, without: number): boolean {
+  if (!without) return false;
+  const after = settledOnce(s, rez);
+  return !!after && turnScore(after) < without;
+}
+
+/**
+ * The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable and no score this turn is
+ * lost (rezCostsScore), then begin.
+ */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
   if (ctx.freeOk) {
     const keep = rezKeep(s);
     const rezzes = ctx.legal.filter(a => a.type === 'REZ_CARD');
+    // The turn's score with no rez: the same for every card asked about here
+    let without: number | undefined;
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
       // Root rezzes by the card's window (rezKeepsMoney): turn-start payers, La Costa Grid, Clearinghouse; other upgrades
       // wait for a run (waitsForRun) or for their own-turn trigger (triggerRez)
       if (waitsForRun(card)) continue;
-      if (rezKeepsMoney(s, card, keep)) return a;
+      if (rezKeepsMoney(s, card, keep) && !rezCostsScore(s, a, (without ??= turnScore(s)))) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
@@ -1122,9 +1147,12 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
   return find(ctx, a => a.type === 'GAIN_CREDIT');
 }
 
-/** `server`'s root already holds a copy of this unique card, rezzed or not: only one of the two can ever be active (10.1.1). */
-const holdsSameUnique = (server: ServerState, card: CardInstance): boolean =>
-  !!cardDef(card).uniqueness && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
+/**
+ * `server`'s root already holds a copy of this card that a second one adds nothing to: a unique card, rezzed or not (only one
+ * of the two can ever be active, 10.1.1), or a region (the install trashes the one there, 3.6.5d).
+ */
+const holdsSameCard = (server: ServerState, card: CardInstance): boolean =>
+  (!!cardDef(card).uniqueness || hasKeyword(card, 'region')) && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
 
 /** Step 5: econ assets, upgrades into the scoring remote, other cards that do something, keeping the floor. */
 function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
@@ -1137,7 +1165,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const into = (v: ServerState) => (holdsSameUnique(v, c) ? undefined : installTo(ctx, c, v));
+    const into = (v: ServerState) => (holdsSameCard(v, c) ? undefined : installTo(ctx, c, v));
     const a = (remote && into(remote)) || into(s.corp.servers.hq);
     if (a) return a;
   }
