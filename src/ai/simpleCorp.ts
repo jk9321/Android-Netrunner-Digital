@@ -937,7 +937,15 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const score = scoreNowPlan(s, ctx.near);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
-  if (scoreFirst) return one(scoreFirst);
+  // Measurement switch (scripts/f336-forward): an R&D line is offered to the look-ahead instead of forced
+  const G = globalThis as any;
+  let judged = false;
+  if (scoreFirst && G.__judge) {
+    G.__noRd = true;
+    judged = (scoreNowPlan(s)?.points ?? 0) < score!.points;
+    G.__noRd = false;
+  }
+  if (scoreFirst && !judged) return one(scoreFirst);
   // A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: the
   // card rezzed first when it is not, then its use, the rules' first pick, the look-ahead judging it against the steps'
   // picks; a free action, so also with no click left, beside the turn's end
@@ -968,6 +976,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  if (judged) add(scoreFirst);
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
   for (const name of SIMPLE.steps) {

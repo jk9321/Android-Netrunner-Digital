@@ -274,7 +274,8 @@ function drawServes(state: GameState, action: GameAction): boolean {
 
 /** Whether the turn is worth the 'rd' search: tradeTurn, or an operation that draws and gives in HQ with an agenda to score. */
 const rdTurn = (state: GameState): boolean =>
-  tradeTurn(state) || (state.corp.hq.some(c => cardDef(c).type_code === 'operation' && drawsAndGives(c.cardCode)) && [...state.corp.hq, ...Object.values(state.corp.servers).flatMap(s => s.root)].some(c => cardDef(c).type_code === 'agenda'));
+  !(globalThis as any).__noRd && // measurement switch (scripts/f336-forward)
+  (tradeTurn(state) || (state.corp.hq.some(c => cardDef(c).type_code === 'operation' && drawsAndGives(c.cardCode)) && [...state.corp.hq, ...Object.values(state.corp.servers).flatMap(s => s.root)].some(c => cardDef(c).type_code === 'agenda')));
 
 /**
  * The board a line goes on from after `action` took `from` to `to`, or null where it is cut: nothing hidden is read. The 'rd'
