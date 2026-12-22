@@ -75,11 +75,11 @@ describe('support slot', () => {
   }, 120_000);
 });
 
-describe('Neurospike after a score (tracker F260, valuation: known-failing)', () => {
+describe('Neurospike after a score (tracker F260)', () => {
   // Méliès installed at 4 of 5, 3 clicks, 10 credits, Neurospike in HQ: the turn scores Méliès (3 points), then on its
-  // last click the support slot plays Neurospike out (3 net damage, the Runner's grip 5 -> 2) and the look-ahead prices it
-  // 39.1 against a draw's 45.0, so the Corp draws. Routed after PF2 (the Runner's damage clock may move the grip price)
-  it.fails('plays Neurospike for 3 once Méliès is scored', () => {
+  // last click it plays Neurospike (3 net damage, the Runner's grip 5 -> 2). On 4 reply samples a line the draw reads better
+  // (39.1 against 45.0), so this pin leans on the samples the close lines play (runnerReply.ts closeLines), not on the price
+  it('plays Neurospike for 3 once Méliès is scored', () => {
     let b = firstCorpMain();
     const mel = b.corp.hq.find(c => cardDef(c).title === 'Méliès City Luxury Line')!;
     b = executeAction(b, getLegalActions(b, 'corp').find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === mel.instanceId && a.asNewRemote)!);
