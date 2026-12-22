@@ -6,10 +6,11 @@
  * stolen on the Runner turn after. On a sample of boards fixed by a hash of the deal and turn, the look-ahead scores the
  * pick against each dig at 24 reply samples.
  *   DEALS=scripts/simple-corp/std-deals.json SHARD=0/4 bun scripts/simple-corp/count-f321.ts
- *   RECORDS=games.jsonl reads recorded games (record.ts) instead of playing, asking the rules at each need what they offer
+ *   RECORDS=games.jsonl[.gz] (or ARGS="records=...") reads recorded games (record.ts) instead of playing, asking the rules at each need what they offer
  *   ARGS="human" reads the recorded human games with an AI Corp instead (needs and picks only)
  */
 import { readFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { type CardInstance, type GameAction, type GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
@@ -474,7 +475,7 @@ function report(seed: number, corpName: string, runnerName: string, game: Return
 
 /** Games recorded by record.ts, rebuilt move by move. */
 function readRecords(file: string) {
-  const lines = readFileSync(file, 'utf8')
+  const lines = (file.endsWith('.gz') ? gunzipSync(readFileSync(file)).toString() : readFileSync(file, 'utf8'))
     .split('\n')
     .filter(Boolean)
     .filter((_, i) => i % shards === shard);
@@ -557,6 +558,7 @@ function readHuman() {
   }
 }
 
-if (process.env.RECORDS) readRecords(process.env.RECORDS);
+const RECORDS = process.env.RECORDS ?? ARGS.match(/records=(\S+)/)?.[1];
+if (RECORDS) readRecords(RECORDS);
 else if (/\bhuman\b/.test(ARGS)) readHuman();
 else playStandard();
