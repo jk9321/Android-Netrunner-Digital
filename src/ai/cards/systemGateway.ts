@@ -4,7 +4,7 @@ import { findInstalledCorpCard } from '../../core/engine/helpers';
 import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
 
-import { counterWorth, paidOutRate, paidOneATurn, paidOut, trojanHostWorth } from '../counterValues';
+import { counterWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { bestBreakPlan, planCost } from '../breakPlans';
@@ -406,7 +406,6 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { keep: 5, econ: 3.5, draws: 1 },
     profile: { load: 9, pay: 3, every: 'turn', perTurn: 1, drawAtEnd: 1 }, // Nico Campaign
     counters: { credit: () => paidOutRate() }, // 3 a turn, no click
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Ansel 1.0
   '30038': { usableFrom: ['HQ'], synergy: { gives: { bioroid: 1, ice: 1 } } },
