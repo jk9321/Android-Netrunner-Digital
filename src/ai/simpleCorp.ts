@@ -35,7 +35,7 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
 import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
-import { breachAccesses } from './accessPrices';
+import { breachAccessesTaken } from './accessPrices';
 import { isTrap } from './serverOdds';
 import { bypassesAhead, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
@@ -690,7 +690,7 @@ const rdAgendaShare = (s: GameState) => (s.corp.rd.length ? s.corp.rd.filter(isA
 function rdHitChance(s: GameState): number {
   const n = s.corp.rd.length;
   const a = s.corp.rd.filter(isAgenda).length;
-  const k = Math.min(n, 1 + breachAccesses(s, 'rd').accesses);
+  const k = Math.min(n, 1 + breachAccessesTaken(s, 'rd', { nextTurn: true }));
   let miss = 1;
   for (let i = 0; i < k; i++) miss *= Math.max(0, n - a - i) / (n - i);
   return 1 - miss;

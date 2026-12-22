@@ -96,7 +96,7 @@ export const rezPaymentOf = (code: string): CardAI['rezPayment'] => CARDS[code]?
 export const clickMoneyOf = (code: string): CardAI['clickMoney'] => CARDS[code]?.clickMoney;
 /** Dividends N (CardAI dividends), 0 for a card without it. */
 export const dividendsOf = (code: string): number => CARDS[code]?.dividends ?? 0;
-/** A rig card's extra access on a breach of one server (CardAI.breachAccess). */
+/** A rig card's extra access on a breach of its servers (CardAI.breachAccess). */
 export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[code]?.breachAccess;
 export const abilityBreachOf = (code: string): CardAI['abilityBreach'] => CARDS[code]?.abilityBreach;
 export const arrangeInsteadOf = (code: string): CardAI['arrangeInstead'] => CARDS[code]?.arrangeInstead;

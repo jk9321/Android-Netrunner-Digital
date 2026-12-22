@@ -401,10 +401,13 @@ export interface CardModifiers {
   runnerInstallCost?(state: GameState, self: Card, installing: Card): number;
   /** Cards drawn by the first basic draw action each turn, instead of 1 (Verbal Plasticity). */
   firstBasicDraw?: number;
-  /** Extra cards to access when breaching a server (Docklands Pass). */
-  breachAccesses?(state: GameState, self: Card, serverId: string): number;
-  /** Extra cards to access once the others are counted, given how many the Runner may access so far ("Pretty" Mary da Silva). */
-  breachAccessesAfter?(state: GameState, self: Card, serverId: string, count: number): number;
+  /** Extra cards to access when breaching `serverId` on a run on `runServer` (Docklands Pass; Eru Ayase-Pessoa's R&D breach on an Archives run). */
+  breachAccesses?(state: GameState, self: Card, serverId: string, runServer: string): number;
+  /**
+   * Extra cards the Runner MAY access, once the others are counted (`count`: how many it may access so far), asked by the
+   * card's own prompt as the breach begins ("Pretty" Mary da Silva). Never added by the engine itself.
+   */
+  breachAccessOffer?(state: GameState, self: Card, serverId: string, count: number): number;
   /** Strength for the icebreaker hosting this card (GAMEDRAGON™ Pro). */
   hostStrength?: number;
   /** Strength increases on the hosting icebreaker last for the rest of the run (GAMEDRAGON™ Pro). */

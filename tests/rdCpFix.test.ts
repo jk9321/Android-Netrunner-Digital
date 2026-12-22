@@ -154,6 +154,7 @@ describe('B: the Archives steal set', () => {
 describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   type Hunt = { state: GameState; memory?: [string, unknown][] };
   const LEO = 'ability:inst-1:0';
+  const DOCKLANDS = '30013';
   const answer = (f: Hunt): string => {
     const agent = createAgent('runner', 'normal') as unknown as { memory?: Map<string, unknown>; chooseAction(s: GameState): GameAction };
     for (const [k, v] of f.memory ?? []) agent.memory?.set(k, v);
@@ -209,14 +210,32 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // (hiddenPool.ts PLAYED_CARDS_WEIGHT) the Runner reads 0.22 agendas in HQ's 2 unseen cards (0.47 at weight 0), so the
   // breach is priced below LEO's end with a bioroid trashed (line worth -0.59 v 0.28): the Corp's worst case for the Runner
   // is to let the run go (as in 1), the line reaches, and the free run is declined
+  // The control's board without its Docklands Pass: the bioroid price above is what it pins
+  const withoutDocklands = (f: Hunt): Hunt => {
+    const s = structuredClone(f.state);
+    s.runner.rig.hardware = s.runner.rig.hardware.filter(c => c.cardCode !== DOCKLANDS);
+    return { ...f, state: s };
+  };
   it('4. control, aln859-T14 (Bumi and Brân rezzed, no breaker): the Corp lets the run go, and the answer is no', () => {
-    const f = load<Hunt>('aln859-T14-n');
+    const f = withoutDocklands(load<Hunt>('aln859-T14-n'));
     const l = yesLine(f.state);
     expect(l.reaches).toBe(true);
     expect(l.end?.reran).toBeUndefined();
     expect(steps(l)).toEqual(['bypass', 'break', 'corp']);
     expect(letGo(l)).toBe(true);
     expect(answer(f)).toBe('no');
+  }, 300_000);
+
+  // The same board as recorded, with the Runner's Docklands Pass: this turn's first HQ breach accesses 1 more card (rules
+  // 7.3.5b; accessPrices.ts breachAccesses reads the engine's count), so the breach is priced above LEO's end, the Corp's
+  // worst case for the Runner is to stop the run with LEO, and the free run is taken
+  it('4b. aln859-T14 as recorded (Docklands Pass in the rig): the Corp stops the run with LEO, and the answer is yes', () => {
+    const f = load<Hunt>('aln859-T14-n');
+    const l = yesLine(f.state);
+    expect(l.reaches).toBe(false);
+    expect(steps(l)).toEqual(['bypass', 'break', 'corp']);
+    expect(letGo(l)).toBe(false);
+    expect(answer(f)).toBe('yes');
   }, 300_000);
 
   // Red team R1: the Runner's half only, on the board the Corp's rez would make (Bumi rezzed). Whether the Corp rezzes there

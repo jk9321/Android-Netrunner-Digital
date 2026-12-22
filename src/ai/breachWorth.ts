@@ -1,6 +1,6 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
-import { STEAL_COST_STEP, stealCost } from '../core/engine/actions/run';
+import { STEAL_COST_STEP, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -95,7 +95,7 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
  */
 export function abilityBreachWorth(paid: GameState, server: string, memory?: RunnerMemory): { value: number; win: number } {
   const extra = breachAccesses(paid, server);
-  const priced = serverValueWin(paid, server, extra.accesses, memory);
+  const priced = offeredValueWin(paid, server, extra.accesses, extra.offered, memory);
   return { value: priced.value - extra.cost, win: priced.win };
 }
 /**
@@ -369,6 +369,16 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
   return { value, win: out.win };
 }
 /**
+ * serverValueWin with `offered` more accesses the Runner may take as the breach begins ("Pretty" Mary's; rules 7.3.5b): the
+ * better of the breach with them and without, so they are worth max(0, their worth), as freeExtraAccess answers the prompt.
+ */
+export function offeredValueWin(state: GameState, serverId: string, extraAccesses: number, offered: number, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number; win: number } {
+  const without = serverValueWin(state, serverId, extraAccesses, memory, rest, grip);
+  if (offered <= 0) return without;
+  const taken = serverValueWin(state, serverId, extraAccesses + offered, memory, rest, grip);
+  return taken.value > without.value ? taken : without;
+}
+/**
  * The Runner's answer at an access,
  * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
  * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
@@ -397,8 +407,8 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   const takes = (net: number, after: BreachPurse, used?: string[]) => net > 0 && net + restWorth(after, used?.length ? new Set(used) : undefined) > restWorth(purse);
   if (arrangeAsk) {
     // The walk's breach end (walkWorth.ts endParts) against the same line: the breach as it prices it, on this purse
-    const extra = breachAccesses(state, breached);
-    const breach = serverValueWin(state, breached, run.extraAccesses + extra.accesses, memory, { ...rest, purse }).value - extra.cost;
+    const extra = breachAccesses(state, breached, { runServer: run.server, before: run.extraAccesses });
+    const breach = offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, { ...rest, purse }).value - extra.cost;
     const line = arrangeLineWorth(state, breached, purse.clicks);
     return { kind: 'effect_choice', optionId: line !== undefined && line > breach ? 'yes' : 'no' };
   }
@@ -471,7 +481,10 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
  * cards/liberation.ts freeExtraAccess; Rotary; Devadatta Drone, prompts.ts), the same the breach chain reads via runRestWorth.
  */
 export function extraAccessWorth(state: GameState, serverId: string, memory?: RunnerMemory): number {
-  const extra = state.activeRun?.extraAccesses ?? 0;
+  const run = state.activeRun;
+  // Before the breach, the run's own extra accesses and the cards' (the engine's count; the counters the other prompts may spend are theirs)
+  const cards = run && !run.breached ? cardBreachAccesses(state, serverId, run.server, run.extraAccesses) : undefined;
+  const extra = (run?.extraAccesses ?? 0) + (cards ? cards.forced + cards.offered : 0);
   const rest = breachRest(state);
   if (rest?.under) return serverValue(state, serverId, extra, memory, { ...rest, under: { ...rest.under, zoneLeft: rest.under.zoneLeft + 1 } }) - serverValue(state, serverId, extra, memory, rest);
   return serverValue(state, serverId, extra + 1, memory) - serverValue(state, serverId, extra, memory);

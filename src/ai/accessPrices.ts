@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef, getCardDefinition, getCardScript, loc
 import { runDestination } from '../core/engine/priority';
 import { encounteredIce } from '../core/engine/ice';
 import { TurnFlag, availableCredits, counters, trashCost, turnFlag } from '../core/engine/cardEffects';
-import { additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
+import { additionalRunCost, cannotStealOrTrash, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
 import { forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceableCode } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
@@ -763,20 +763,40 @@ export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse'
  * the planned one is the walk's (Traversal.arrive, EndBoard.dest), and they agree once the redirect is made.
  */
 export const breachedServer = (run: NonNullable<GameState['activeRun']>): string => (run.breachInstead && run.breachInstead !== 'none' ? run.breachInstead : runDestination(run));
+/** A breach's frame for breachAccesses: the server the run attacks (default the breached one), the run's own extra accesses, and whether the breach is on the Runner's next turn. */
+export interface BreachFrame {
+  /** The server the run attacks (Eru's Archives run breaching R&D); default the breached server. */
+  runServer?: string;
+  /** The run's own extra accesses (run.extraAccesses, RunOptions.extraAccesses), for the cards that read the count so far. */
+  before?: number;
+  /** The breach is on the Runner's next turn (the Corp's readers): this turn's flags are not read (Docklands Pass is back, Climactic Showdown's bonus gone). */
+  nextTurn?: boolean;
+}
 /**
- * The accesses the Runner's rig can add when it breaches `serverId`, and what they spend: one per counter spent (up to the
- * entry's `most`, else 1) on each card whose entry has a breachAccess for that server (rules 7.3.5b: an ability that lets the Runner access
- * additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7), the counter priced at its worth.
+ * The accesses the Runner's rig and cards add when it breaches `serverId`, and what they spend (rules 7.3.5b: an ability
+ * that lets the Runner access additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7):
+ * one per counter spent (up to the entry's `most`, else 1) on each card whose breachAccess names that server, the counter
+ * priced at its worth; then the engine's own count of the cards' accesses (cardBreachAccesses: Docklands Pass, Manuel Lattes
+ * de Moura, Eru Ayase-Pessoa, Climactic Showdown's bonus), at no cost; `offered`, the accesses cards offer as a "may"
+ * ("Pretty" Mary), apart (breachWorth.ts offeredValueWin takes them where they are worth it). Not for a breach under way:
+ * the engine has counted them into its zoneLeft (breachRest's `under`).
  */
-export function breachAccesses(state: GameState, serverId: string): { accesses: number; cost: number } {
+export function breachAccesses(state: GameState, serverId: string, frame: BreachFrame = {}): { accesses: number; offered: number; cost: number } {
   let accesses = 0;
   let cost = 0;
   for (const card of [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources]) {
     const use = breachAccessOf(card.cardCode);
-    const n = use && use.server === serverId ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
+    const n = use && use.servers.includes(serverId) ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
     if (!use || n <= 0) continue;
     accesses += n;
     cost += n * counterWorth(state, card, use.counter);
   }
-  return { accesses, cost };
+  const board = frame.nextTurn ? { ...state, turnFlags: {} } : state;
+  const cards = cardBreachAccesses(board, serverId, frame.runServer ?? serverId, (frame.before ?? 0) + accesses);
+  return { accesses: accesses + cards.forced, offered: cards.offered, cost };
 }
+/** The extra accesses a breach of `serverId` can make, the offered ones taken (breachAccesses): the Corp's read of what a breach may take. */
+export const breachAccessesTaken = (state: GameState, serverId: string, frame: BreachFrame = {}): number => {
+  const b = breachAccesses(state, serverId, frame);
+  return b.accesses + b.offered;
+};

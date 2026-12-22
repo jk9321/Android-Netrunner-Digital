@@ -104,10 +104,9 @@ export const LIBERATION: Record<string, CardAI> = {
       const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
       return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state, 'rd') + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
     },
-    // Archives breaches R&D instead (1 more card at threat 3); the tag it costs is on the paid board (R-189: rule 1.16.9)
-    run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0 };
-    },
+    // Archives breaches R&D instead; its 1 more card at threat 3 is the engine's (its breachAccesses modifier, read through
+    // accessPrices.ts breachAccesses on a run on Archives); the tag it costs is on the paid board (rule 1.16.9)
+    run: (): RunOptions => ({ breachAs: 'rd' }),
   },
   // Hannah "Wheels" Pilintra
   '34008': {

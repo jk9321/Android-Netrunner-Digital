@@ -6,6 +6,7 @@ import { evaluate } from '../evaluate';
 import { breachedServer, canPaySteal, stealSet } from '../accessPrices';
 import { CARDS, stolenPointsOf } from '../cards';
 import { installedRunnerCards } from '../../core/engine/damage';
+import { cardBreachAccesses } from '../../core/engine/actions/run';
 
 /**
  * Owner: the Corp's view of the agenda pools, and what one access to a server stakes (registry row
@@ -92,7 +93,9 @@ export function breachRoutes(state: GameState): BreachRoute[] {
     const attacks = e?.runFacts?.attacks;
     if (!attacks || !e.run) continue;
     const o = e.run(state, attacks);
-    if (o.breachAs && o.breachAs !== attacks) out.push({ attacks, breaches: o.breachAs, extraAccesses: o.extraAccesses ?? 0 });
+    // The route's own extra accesses: its run's, and the cards' that a run on `attacks` gets and a run on the breached server does not (Eru's at threat 3)
+    const route = o.breachAs && o.breachAs !== attacks ? cardBreachAccesses(state, o.breachAs, attacks).forced - cardBreachAccesses(state, o.breachAs, o.breachAs).forced : 0;
+    if (o.breachAs && o.breachAs !== attacks) out.push({ attacks, breaches: o.breachAs, extraAccesses: (o.extraAccesses ?? 0) + route });
   }
   return out;
 }
