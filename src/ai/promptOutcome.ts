@@ -13,7 +13,7 @@ import { iceWorth } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { frameKeys, P, pricing } from './pricing';
 import { K } from './params';
-import { handByCard, ownHandValue } from './handValues';
+import { deadCopy, handByCard, ownHandValue } from './handValues';
 import { promptCardFaces, viewShownBeforePrompts } from '../core/view';
 import { knownToCorpInRd } from '../core/engine/rdKnowledge';
 import { memo, rdAfterDraw, selfDecks } from './valueModel';
@@ -84,8 +84,11 @@ export const corpDecks = (state: GameState, action: GameAction, where: string, m
 export const guardPass = { own: 0 };
 
 export const hand = (state: GameState, side: SideCode) => (side === 'corp' ? state.corp.hq : state.runner.grip);
-/** How much a side wants to keep a card, plus (deck-aware AI) how well it fits the deck's plan. */
-export const keep = (state: GameState, card: CardInstance) => keepValue(state, card) + keepBonus(state, card);
+/**
+ * How much a side wants to keep a card, plus (deck-aware AI) how well it fits the deck's plan. A dead copy
+ * (handValues.ts deadCopy) is kept at 0, below the floor, as heldWorth holds it: it neither plays nor fits the plan.
+ */
+export const keep = (state: GameState, card: CardInstance) => (deadCopy(state, card) ? 0 : keepValue(state, card) + keepBonus(state, card));
 /** The card was on top of R&D or the stack before (so it was drawn, not fetched by name). */
 const fromDeck = (state: GameState, side: SideCode, card: CardInstance) =>
   (side === 'corp' ? state.corp.rd : state.runner.stack).some(c => c.instanceId === card.instanceId);
