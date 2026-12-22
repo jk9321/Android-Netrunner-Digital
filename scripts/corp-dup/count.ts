@@ -29,6 +29,15 @@ const installed = (s: GameState): CardInstance[] => Object.values(s.corp.servers
 const title = (c: CardInstance) => cardDef(c).title;
 const copies = (s: GameState, c: CardInstance) => installed(s).filter(o => o.instanceId !== c.instanceId && title(o) === title(c));
 const unique = (c: CardInstance) => !!cardDef(c).uniqueness;
+const serverOf = (s: GameState, c: CardInstance) => Object.values(s.corp.servers).find(sv => sv.root.some(x => x.instanceId === c.instanceId) || sv.ice.some(x => x.instanceId === c.instanceId));
+/** Where `copy` sits against `c`'s server: same, another remote, or a central. */
+function where(s: GameState, c: CardInstance, copy: CardInstance, sAfter: GameState = s): string {
+  const a = serverOf(sAfter, c), b = serverOf(s, copy) ?? serverOf(sAfter, copy);
+  if (!a || !b) return 'unknown';
+  return a.id === b.id ? 'same' : b.isRemote ? 'otherRemote' : 'central';
+}
+/** The copy could be trashed by the Runner next turn: a root card with a trash cost the Runner's credits cover. */
+const trashable = (s: GameState, c: CardInstance) => serverOf(s, c)?.root.some(x => x.instanceId === c.instanceId) && cardDef(c).trash_cost != null && (cardDef(c).trash_cost ?? 99) <= s.runner.credits;
 
 all.forEach((d, j) => {
   if (j % shards !== shard) return;
@@ -56,7 +65,7 @@ all.forEach((d, j) => {
           const rez = left.some(o => o.isRezzed);
           if (rez) r.installDupRezzed++; else r.installDupUnrezzed++;
           if (title(c) === 'Spin Doctor') r.spinInstallDup++;
-          appendFileSync(out, JSON.stringify({ kind: 'installDup', ...cur, turn: s.turnNumber, card: title(c), copyRezzed: rez, server: a.serverId ?? a.server }) + '\n');
+          appendFileSync(out, JSON.stringify({ kind: 'installDup', ...cur, turn: s.turnNumber, card: title(c), copyRezzed: rez, where: left.map(o => where(s, c, o, after)) }) + '\n');
         }
       }
     }
@@ -66,7 +75,10 @@ all.forEach((d, j) => {
       if (c && unique(c) && copies(s, c).some(o => o.isRezzed)) {
         r.rezDup++;
         if (title(c) === 'Spin Doctor') r.spinRezDup++;
-        appendFileSync(out, JSON.stringify({ kind: 'rezDup', ...cur, turn: s.turnNumber, card: title(c) }) + '\n');
+        const run = s.activeRun as any;
+        const runSv = run ? s.corp.servers[run.serverId ?? run.server ?? run.targetServerId] : undefined;
+        const at = serverOf(s, c);
+        appendFileSync(out, JSON.stringify({ kind: 'rezDup', ...cur, turn: s.turnNumber, card: title(c), where: copies(s, c).filter(o => o.isRezzed).map(o => where(s, c, o)), inRun: !!run, runOnThisServer: !!run && runSv?.id === at?.id, agendaInRunServer: !!runSv?.root.some(x => cardDef(x).type_code === 'agenda') }) + '\n');
       }
     }
     if (corpRemoval) {
@@ -82,7 +94,7 @@ all.forEach((d, j) => {
         if (kept.length && goneLive.length) {
           r.spareKept++;
           if (kept.some(c => title(c) === 'Spin Doctor')) r.spinSpareKept++;
-          appendFileSync(out, JSON.stringify({ kind: 'spareKept', ...cur, turn: s.turnNumber, prompt: p.kind, src: p.source?.cardCode, kept: kept.map(c => `${title(c)}(${copies(s, c).some(o => o.isRezzed) ? 'rezzed' : 'unrezzed'})`), goneLive: goneLive.map(title), hq: s.corp.hq.map(title) }) + '\n');
+          appendFileSync(out, JSON.stringify({ kind: 'spareKept', ...cur, turn: s.turnNumber, prompt: p.kind, src: p.source?.cardCode, kept: kept.map(c => ({ card: title(c), first: copies(s, c).some(o => o.isRezzed) ? 'rezzed' : 'unrezzed', trashable: copies(s, c).some(o => trashable(s, o)) })), goneLive: goneLive.map(title), hq: s.corp.hq.map(title) }) + '\n');
         }
       }
     }
