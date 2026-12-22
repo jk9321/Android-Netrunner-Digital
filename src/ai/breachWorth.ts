@@ -14,7 +14,7 @@ import { K } from './params';
 import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
 import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
-import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
+import { accessSteal, accessTag, accessTrash, accessTrashBy, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
 import type { RunnerMemory } from './runs';
 
 /**
@@ -371,17 +371,18 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
 /**
  * The Runner's answer at an access,
  * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
- * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
- * alternatives; rules 1.19.2, 7.1.5) or the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
+ * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt; rules 1.19.2, 7.1.5: paid, or by
+ * an installed card that trashes itself for it, accessTrashBy, the better of the ways offered) or the additional cost to steal (the engine's STEAL_COST_STEP prompt; 1.16.10a-b, 1.17.3d) is taken iff its net plus the
  * rest of the breach on the purse it leaves beats the rest of the breach on the purse as it is: `rest` is breachRest, the
  * card answered already chosen, so a spend that leaves a better card unpaid is declined. Undefined for any
- * other prompt (a trash with alternatives, Carnivore's or Gourmand's, stays on the generic chain).
+ * other prompt (a trash with a way that has no trashesAccessed fact, Carnivore's or Cupellation's, stays on the generic chain).
  */
 export function accessAnswer(state: GameState, purseOf: (state: GameState) => BreachPurse, memory?: RunnerMemory): PromptChoice | undefined {
   const prompt = activePrompt(state);
   const run = state.activeRun;
   if (!prompt || !run) return undefined;
-  const trash = prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length;
+  const ways = prompt.kind === 'access_trash' ? (prompt.alternatives ?? []).map(a => findCardAnywhere(state, a.id)) : [];
+  const trash = prompt.kind === 'access_trash' && (prompt.trashCost !== null || ways.length > 0) && ways.every(c => c && runFactsOf(c.cardCode)?.trashesAccessed);
   // A steal toll's own prompt (Thule Subsea: spend [click] and 2[credit], or take 1 core damage), ids pay and no
   const toll = prompt.kind === 'effect_choice' && prompt.source.step !== STEAL_COST_STEP ? runFactsOf(prompt.source.cardCode)?.stealToll : undefined;
   const tollAsk = !!toll?.unless && prompt.kind === 'effect_choice' && TOLL_OPTIONS.every(id => prompt.options.some(o => o.id === id));
@@ -402,10 +403,19 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     const line = arrangeLineWorth(state, breached, purse.clicks);
     return { kind: 'effect_choice', optionId: line !== undefined && line > breach ? 'yes' : 'no' };
   }
-  if (prompt.kind === 'access_trash' && prompt.trashCost !== null && !prompt.alternatives?.length) {
+  if (prompt.kind === 'access_trash') {
     const card = findCardAnywhere(state, prompt.cardInstanceId);
-    const trash = card && accessTrash(state, card, purse);
-    return { kind: 'access_trash', trash: !!trash && takes(trash.net, trash.after, trash.used) };
+    let best: PromptChoice = { kind: 'access_trash', trash: false };
+    if (!card) return best;
+    let most = restWorth(purse);
+    const offer = (way: ReturnType<typeof accessTrash>, choice: PromptChoice) => {
+      if (!way || way.net <= 0) return;
+      const worth = way.net + restWorth(way.after, way.used.length ? new Set(way.used) : undefined);
+      if (worth > most) [most, best] = [worth, choice];
+    };
+    if (prompt.trashCost !== null) offer(accessTrash(state, card, purse), { kind: 'access_trash', trash: true });
+    for (const source of ways) if (source) offer(accessTrashBy(state, card, source, purse), { kind: 'access_trash', trash: false, alternativeId: source.instanceId });
+    return best;
   }
   if (prompt.kind === 'effect_choice' && prompt.source.step === STEAL_COST_STEP) {
     const agenda = findCardAnywhere(state, prompt.source.instanceId);

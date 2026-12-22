@@ -6,7 +6,7 @@ import { additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine
 import { forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceableCode } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
-import { averagedCardValue, corpCardValue } from './evaluate';
+import { averagedCardValue, corpCardValue, rigCardLost } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, stealDamage } from './effectValues';
 import { agendaScorable, coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
 import { heldWorth } from './handValues';
@@ -716,6 +716,22 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   const net = trashedWorth(state, card) + trashClockStep(state, card, grip) - creditCost(state, slide) - cards + gain.worth;
   const hit = trashHit(state, card, grip, () => accessTag(state, at, after.pool), tolled);
   return { net: Math.max(0, net - hit.price), after, used: gain.used.length ? [...hit.used, ...gain.used] : hit.used };
+}
+/**
+ * The second way to trash an accessed card: `source`, an installed Runner card that trashes itself for it (the
+ * trashesAccessed fact, Gourmand). The same worth, reward and hit as accessTrash; no credits, but the rig without `source`
+ * (rigCardLost: its standing worth, so what it does here is counted once) and the cards it draws. Not floored at 0: the
+ * answer compares it with the paid way and with leaving the card. Undefined for a card without the fact.
+ */
+export function accessTrashBy(state: GameState, card: CardInstance, source: CardInstance, at: BreachPurse, grip = state.runner.grip.length, tolled?: ReadonlySet<string>): { net: number; after: BreachPurse; used: string[] } | undefined {
+  const way = runFactsOf(source.cardCode)?.trashesAccessed;
+  if (!way || cannotStealOrTrash(state, card)) return undefined;
+  const gain = trashGain(state, at.pool, grip, at.clicks, tolled);
+  const after = gain.credits ? { ...at, pool: at.pool + gain.credits } : at;
+  const drawn = way.draws ? effectDrawWorth(state, way.draws, grip, at.clicks) : 0;
+  const hit = trashHit(state, card, grip, () => accessTag(state, at, after.pool), tolled);
+  const net = trashedWorth(state, card) + trashClockStep(state, card, grip) + gain.worth + drawn - rigCardLost(state, [source]) - hit.price;
+  return { net, after, used: [...hit.used, ...gain.used] };
 }
 /** The walk's end board after the access spent part of its purse: the pool's credits are the board's. */
 export const spentBoard = (state: GameState, purse: BreachPurse): GameState => (purse.pool === state.runner.credits ? state : { ...state, runner: { ...state.runner, credits: purse.pool } });

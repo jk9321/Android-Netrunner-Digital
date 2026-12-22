@@ -328,6 +328,12 @@ export interface RunFacts {
    * by the trash's owner (accessPrices.ts trashGain).
    */
   trashReward?: TrashReward;
+  /**
+   * An installed Runner card that offers a second way to trash an accessed non-agenda card (the engine's accessAbility),
+   * by trashing itself; `draws`, the cards it then draws (Gourmand). Read by the access answer (accessPrices.ts
+   * accessTrashBy). A card whose ability asks for anything else has no fact, and its prompt stays on the generic chain.
+   */
+  trashesAccessed?: { givesUp: 'self'; draws?: number };
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */

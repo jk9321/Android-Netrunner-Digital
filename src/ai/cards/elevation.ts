@@ -178,6 +178,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { rig: 2.5, draws: 1 }, // Trash and draw, once
     // Once, trash a non-agenda card accessed (about 4 to the Corp) and draw 1
     runner: state => 0.7 * (4 + cardRate(state, 'runner', 'later')),
+    runFacts: { trashesAccessed: { givesUp: 'self', draws: 1 } },
   },
   // Hantu
   '35008': {
