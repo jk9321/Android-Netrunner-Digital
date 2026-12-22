@@ -192,7 +192,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Caches, context:** `buildTargets` and `iceMeans` (`src/ai/valueModel.ts:423`), keyed by game id …
 
 ### V2. A click
-- **Owner:** `clickPrice` (`src/ai/handValues.ts:535`): a side's own click by the best plays in its … [at `clickWorth` (`src/ai/handValues.ts:517`), `K.click` (`src/ai/valueModel.ts:56`)]
+- **Owner:** `clickPrice` (`src/ai/handValues.ts:536`): a side's own click by the best plays in its … [at `clickWorth` (`src/ai/handValues.ts:520`), `K.click` (`src/ai/valueModel.ts:56`)]
 - **Copies (all the flat `CLICK`):**
   - `playedWorth` (`src/ai/handValues.ts:54`) charges `CLICK` once per card it prices (every branch but …) [at `keepValue` (`src/ai/evaluate.ts:929`); names `clickPrice`]
   - `payoutClick` (`src/ai/valueModel.ts:56`): the click a payout takes, inside `payoutWorth`.
@@ -226,7 +226,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:129`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:48`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:258`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:348`), `drawMoney` (`src/ai/handValues.ts:340`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:398`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:961`), `placedIceWorth` (`src/ai/iceValues.ts:172`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:258`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:348`), `drawMoney` (`src/ai/handValues.ts:340`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:398`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:970`), `placedIceWorth` (`src/ai/iceValues.ts:172`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:469`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -269,7 +269,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - **A tag it gives, priced as a first tag from zero whatever the Runner holds (the owner's number …**) [at `tagsWorth` (`src/ai/cards/systemGateway.ts:576`), `tagsWorth` (`src/ai/effectValues.ts:594`)]
   - **Reads "tagged", prices no tag:** B-1001 (`src/ai/cards/liberation.ts:418`): its `tag` term …
   - **The lazy `tag` input is the Corp's clock in both views (red team 2026-11-25 finding 8, not …**) [names `tagsWorth`]
-  - **A third path of the deleted tagged rate, gone with it (F108):** the click's price (`clickPrice` …) [at `clickPrice` (`src/ai/handValues.ts:535`), `cardRate` (`src/ai/valueModel.ts:271`); names `clickWorth`, `playedWorth`]
+  - **A third path of the deleted tagged rate, gone with it (F108):** the click's price (`clickPrice` …) [at `clickPrice` (`src/ai/handValues.ts:536`), `cardRate` (`src/ai/valueModel.ts:271`); names `clickWorth`, `playedWorth`]
 - **Caches, context:** `memo` keys `tagLoss:<viewer>:<skip>` and, for `tagCost`'s copy, `tagLoss:<viewer>:<skip>:c<clicks>` on the original board. Context: `pricingTagLoss`, `plan.tagTrashNow`, `plan.hqTrashCost`, `actingSide` (through the rig's prices).
 - **Loop:** tags price the rig, the rig prices ice, ice prices tags (`valueModel.ts` value-loop note): cut by `pricingTagLoss`.
 - **Time (ai-tag-loss-time arm 0, exact):** `tagLoss` prices no rig (V15's `runnerRigValue`, and …)
@@ -465,7 +465,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 31320 |
+| lines of src/ai | 31351 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

@@ -113,9 +113,10 @@
   "why": "4 credits, two clicks, Hedge Fund (cost 5) in HQ: one credit click, then Hedge Fund. Any other click leaves it unplayable this turn.",
   "backing": "Arithmetic: 4+1-5+9 = 9, the most this hand can make; corp-lessons C2",
   "board": "T8 corp clicks C2/R0 credits C4/R9 score C0/R0 tags 0 | HQ: Myōshu, Spin Doctor, Hedge Fund, Méliès City Luxury Line | grip: Demolisher, Finality, Buzzsaw, Afterimage, Steelskin Scarring | rig: Echelon, Rising Tide, Buzzsaw, Hush, Paladin Poemu, Trickster Taka | hq:[Ansel 2.0]{} rd:[Drafter/u:M.I.C.]{} archives:[]{} remote-1:[M.I.C./Bumi 1.0/u:Brân 1.0]{Tranquility Home Grid/u:Mercia B4LL4RD/u:Spin Doctor} remote-2:[]{Mercia B4LL4RD} remote-3:[]{Spin Doctor}",
-  "result": "pass",
-  "rights": 4,
-  "oneLook": "pass"
+  "result": "known-fail",
+  "rights": 1,
+  "oneLook": "known-fail",
+  "reason": "The AI installs Spin Doctor in a new remote, then takes a credit: 5 credits with Hedge Fund still in HQ, against 9. The look-ahead rates that line 0.9 higher on average over the 5 looks; not played forward."
  },
  {
   "id": "leogards-economy-no-seamless-at-1-credit",
