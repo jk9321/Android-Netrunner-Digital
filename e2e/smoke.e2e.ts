@@ -24,12 +24,26 @@ test('play against the computer and resume after a reload', async ({ page }) => 
   await expect(credits).toContainText(String(before + 4));
   await expect(page.getByText('Runner Actions (0 Clicks):')).toBeVisible();
 
-  // Large cards grow the board cards, and the choice survives the reload below
-  const cardWidth = () => page.locator('.card-fit').first().evaluate(el => el.getBoundingClientRect().width);
+  // Large cards grow the board cards, and the choice survives the reload below. Read with Auto fit off:
+  // on a board that is already full, Auto fit rightly keeps Large at the size that fits (autoFit.e2e.ts covers that)
+  const autoFit = page.getByTestId('auto-fit');
+  await autoFit.click();
+  await expect(autoFit).toHaveAttribute('aria-pressed', 'false');
+  const boardCard = page.locator('[data-testid=auto-fit-area] .card-fit').first();
+  const cardWidth = () => boardCard.evaluate(el => el.getBoundingClientRect().width);
+  // Every area drops its fitted size and finishes any glide, so the width read next is the plain Normal one
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('auto-fit-area')
+        .evaluateAll(els => els.every(el => !(el as HTMLElement).style.getPropertyValue('--card-w') && el.getAnimations().length === 0)),
+    )
+    .toBe(true);
   const normalWidth = await cardWidth();
   await page.getByTestId('card-size').getByRole('button', { name: 'Large' }).click();
-  // Auto fit glides to the new size, so wait for the transition to land
-  await expect.poll(cardWidth).toBeGreaterThan(normalWidth);
+  await expect.poll(cardWidth).toBeGreaterThan(normalWidth + 10);
+  await autoFit.click();
+  await expect(autoFit).toHaveAttribute('aria-pressed', 'true');
 
   // A reload picks up the same game, mid-turn
   await page.reload();
