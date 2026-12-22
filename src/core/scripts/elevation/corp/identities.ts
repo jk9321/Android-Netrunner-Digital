@@ -97,6 +97,7 @@ const auCoFlow = prompts({
   use: choice((ctx, a) => {
     if (a.optionId !== 'use') return;
     removeCounters(ctx.card, 'power', 2);
+    corpSeesRd(ctx.state, ctx.state.corp.rd.slice(0, 3)); // the Corp looks at them (10.2.2b)
     auCoFlow.ask(ctx, 'trash', cardsQuestion('corp', 'AU Co.: trash 1 of the top 3 cards of R&D; the rest go to HQ.', ids(ctx.state.corp.rd.slice(0, 3)), 1, 1));
   }),
   trash: cards(({ state }, a) => {
