@@ -360,11 +360,18 @@ describe('win-now installs into an empty iced remote while a card counts iced re
  * Synchrocyclotron (36027): "The first double operation you play each turn costs [click] less to play." Unrezzed, its rez
  * (no click; rule 5.6.2a, a paid ability window) belongs to the line that then plays a double: Flood the Market on the last click.
  */
+// A counter for no click (Hype Machine) widens the second search's bound alone: a win that does without it is still found in time
+it('I Ship It, seed 701388, turn 17, with Hype Machine installed: the win that takes most of the positions is found', () => {
+  const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/free-counters-iship-701388-t17.json', import.meta.url), 'utf8'));
+  expect(winNow(s)).not.toBeNull();
+  expect(followWinNow(structuredClone(s)).winner).toBe('corp');
+});
+
 describe('win-now rezzes a card that takes a click off a double in HQ', () => {
   const SYNCHRO = '36027';
   const FLOOD = '36053';
   const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/f331-butts-700140-t14.json', import.meta.url), 'utf8'));
-  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, 'discount')).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
+  const rezzes = (s: GameState) => inDecision(s, 'corp', () => steps(s, 'wide')).filter(a => a.type === 'REZ_CARD').map(a => playedCode(s, a));
 
   it('butts in seats, seed 700140, turn 14, 6-6 on the last click: the rez, Flood the Market, an advance and the score win', () => {
     const s = board();
