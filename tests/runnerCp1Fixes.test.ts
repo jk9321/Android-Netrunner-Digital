@@ -27,14 +27,14 @@ import { breachMemoKey, endParts, outsidePrice, type BreachMemo, type EndBoard }
 import { giveCard, installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
-const MANEGARM = '30042', REGOLITH = '30071', PALISADE = '30072', METHUSELAH = '36020', TITHE_ICE = '30073';
+const MANEGARM = '30042', REGOLITH = '30071', PALISADE = '30072', METHUSELAH = '36020', TITHE_ICE = '30073', ANTHILL = '35072';
 
 /** remote-9: (an unrezzed Palisade,) a rezzed Manegarm Skunkworks and a rezzed Regolith (`loaded` credits on it); the Runner at `credits`, 2 clicks. */
-function board(credits: number, loaded: number, ice: boolean): GameState {
+function board(credits: number, loaded: number, ice: boolean, asset = REGOLITH): GameState {
   const s = newGame();
   if (ice) installIceForTest(s, PALISADE, 'remote-9', false);
   installCorpForTest(s, MANEGARM, 'remote-9', true);
-  const reg = installCorpForTest(s, REGOLITH, 'remote-9', true);
+  const reg = installCorpForTest(s, asset, 'remote-9', true);
   if (loaded) s.corp.servers['remote-9'].root.find(c => c.instanceId === reg)!.tokens.credit = loaded;
   startRunnerTurn(s);
   s.runner.clicks = 2;
@@ -169,9 +169,9 @@ describe('F2, no jack-out once the approach to the server has begun (AI-WALK-JAC
 });
 
 describe('F3, the playout takes the credits a run spends from cards off those cards (AI-W2-OUTCOME-HOSTED-FREE; ruling 10:22Z)', () => {
-  /** The audit's board: no ice, Manegarm and Regolith (15) rezzed; Methuselah with 5 hosted credits; pool 3, 2 clicks. */
+  /** The audit's board with a full Anthill for its Regolith (which no longer pays for the toll and the trash at this bank): no ice, Manegarm rezzed; Methuselah with 5 hosted credits; pool 3, 2 clicks. */
   function methuselah(): GameState {
-    const s = board(3, 15, false);
+    const s = board(3, 8, false, ANTHILL);
     const m = createCardInstance(s, METHUSELAH);
     m.isRezzed = true;
     m.tokens.credit = 5;

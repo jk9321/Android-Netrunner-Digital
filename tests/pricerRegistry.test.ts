@@ -27,7 +27,6 @@ const NOT_REGISTERED: Record<string, string> = {
   'handValues:heldFromPlayed': "V3's held-card input (params owners of K.soonNow/soonLater/handFloor: SOON, HAND_FLOOR)",
   'iceValues:protectsAt': "V5 iceWorth's unguarded-server share (K.iceUnguarded), the not-installed form of protectsIn",
   'iceValues:guardShare': "V5 iceWorth's unguarded-server share (params owner of K.iceUnguarded), protectsIn's share step",
-  'iceValues:iceTypeOdds': 'ice types the Runner expects to meet (params owner of K.deckPrior, DECK_PRIOR); read by V22 breakerTypeWorth',
   'subroutineCosts:install': "accessor of K.subInstall, a SUB_ROWS row of the per-ice price (icePrice)",
   'iceCosts:weakIce': 'accessor of K.weakIce (params owner WEAK_ICE)',
   'synergy:buildOwn': "a card's synergy profile (params owner of K.synergy*: synergy.ts)",

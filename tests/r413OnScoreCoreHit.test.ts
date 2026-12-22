@@ -50,8 +50,8 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(certainHit(b, b.runner.credits)).toEqual({ hit: 1, left: 0, core: 1 });
       expect(coreLosesGame(b, 1)).toBe(true);
       expect(flatlineOdds(b, lifeGrip(b), true)).toBe(1);
-      expect(damageClock(b)).toBeCloseTo(flatlineWorth(b), 9);
-      expect(damageClock(b)).toBeGreaterThan(10);
+      expect(damageClock(b, 'runner')).toBeCloseTo(flatlineWorth(b), 9);
+      expect(damageClock(b, 'runner')).toBeGreaterThan(10);
     });
   }, 60_000);
 

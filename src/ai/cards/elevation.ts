@@ -3,7 +3,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { isIcebreaker } from '../../core/engine/ice';
 
 import { corpKeepValue } from '../cardValues';
-import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterValues';
+import { mean, paidOneATurn, paidOutRate, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
@@ -435,7 +435,6 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 4, econ: 3.5 },
     profile: { load: 6, pay: 2, every: 'turn', perTurn: 1, clicksAtEnd: 2 }, // Otto Campaign
     counters: { credit: () => paidOutRate() }, // 2 a turn, no click
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Bumi 1.0
   // "When you rez this ice during a run against this server, you may trash 1 installed trojan program"
@@ -445,7 +444,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Nanomanagement
   '35043': { synergy: { gives: { advance: 1 } }, clicksGiven: 1 },
   // Top-Down Solutions
-  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } } },
+  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } }, installsFromHq: 2 },
   // Mercia B4LL4RD
   '35045': {
     usableFrom: ['HQ'],
@@ -538,7 +537,7 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Nebula Talent Management
-  '35057': { takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
+  '35057': { clicksGiven: 1, takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
   // Synapse Global
   '35058': {
     usableFrom: ['HQ'],
@@ -667,7 +666,6 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 5, econ: 4 },
     profile: { load: 8, pay: 4, every: 'turn', perTurn: 1, drawEach: 1 }, // Anthill Excavation Contract
     counters: { credit: () => paidOutRate() }, // 4 a turn and a card
-    counterFormulas: { credit: (state, card) => paidOut(state, card) },
   },
   // Plutus
   '35073': {
@@ -702,8 +700,8 @@ export const ELEVATION: Record<string, CardAI> = {
   '35077': { usableFrom: ['HQ'], takesFromRd: true, placesOn: 'advanceable', synergy: { gives: { advance: 1, econ: 0.5, ice: 0.5 } }, placesCounters: () => 1 },
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
-  // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
-  // approximation); the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
+  // successful run on the Runner's last turn: on its own turn, one it made this turn or the line added (ranSuccessfully);
+  // the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
   '35078': {
     damageAtOnce: 4,
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },

@@ -1,4 +1,5 @@
-import { cardDef, type GameState } from '../../core';
+import { type CardInstance, cardDef, type GameState } from '../../core';
+import { counters } from '../../core/engine/cardEffects';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
@@ -23,6 +24,11 @@ const stings = (area: { cardCode: string }[]): number => area.filter(c => c.card
 const ICE_MET = 0.3;
 /** Share of turns an install or once-a-turn trigger comes up (a rough guess, new-set rule). */
 const SOME_TURNS = 0.5;
+
+/** Hosted credits at which Fencer Fueno and Trickster Taka ask for their upkeep as the Runner's turn ends (their text). */
+const UPKEEP_AT = 3;
+/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep. */
+const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
 
 /** Khusyuk's X (its text): the installed Runner cards sharing a printed install cost above 0, up to 6; the cost with most. */
 function khusyukCost(state: GameState): { cost: number; x: number } {
@@ -77,7 +83,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26007': {
     synergy: { gives: { econ: 1, trash: 0.5 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, PACE.runs * PACE.success, 'runner'),
+    runner: (state, _code, card) => perTurn(state, PACE.runs * PACE.success, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits
   },
   // The Nihilist: 2 virus counters on the first virus install each turn; 2 counters spent as a turn begins draw 2 unless
@@ -94,7 +100,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26009': {
     synergy: { gives: { econ: 1, breakers: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, 1, 'runner'),
+    runner: (state, _code, card) => perTurn(state, 1, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits for breakers
     programRunCredits: true,
   },

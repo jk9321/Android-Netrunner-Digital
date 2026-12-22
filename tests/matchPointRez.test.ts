@@ -5,14 +5,14 @@
  *   1.7.2a: "A player with a score of 7 or more wins the game."
  *   6.9.2b-c: the Corp can rez the approached ice; if it is not rezzed the run proceeds past it.
  * countedRez had no opinion (R4 is off with an agenda in HQ) and modelRez priced the steal at 5.70 against 22.8 for
- * 4 credits. rezModel matchPoint (spec-match-point-rez.md E1): a rez that stops a run which can win the game is made.
+ * 4 credits. rezForRun (spec-match-point-rez.md E1): a rez that stops a run which can win the game is made.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { matchPoint } from '../src/ai/rezTiming';
+import { rezForRun } from '../src/ai/rezTiming';
 import { agendasUnseen, rdAgendaOdds } from '../src/ai/corp/pools';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
@@ -33,8 +33,8 @@ describe('rez at match point (game #51)', () => {
   it('no opinion off match point, or when the Runner can pay through', () => {
     const s = at(222);
     const ice = approached(s);
-    expect(matchPoint({ ...s, runner: { ...s.runner, score: 2 } }, ice)).toBe(false);
-    expect(matchPoint({ ...s, runner: { ...s.runner, credits: 30 } }, ice)).toBe(false);
+    expect(rezForRun({ ...s, runner: { ...s.runner, score: 2 } }, ice)).not.toBe('rez');
+    expect(rezForRun({ ...s, runner: { ...s.runner, credits: 30 } }, ice)).not.toBe('rez');
   });
 
   it("E2: R&D's odds by the Corp's own list are 5 agendas in 22 cards at #222, whatever R&D's order", () => {
@@ -69,9 +69,9 @@ describe('match point: the stop count (review R1, R2)', () => {
     const [sleipnir, doomscroll] = s.corp.servers.rd.ice;
     s.corp.servers.rd.ice = [{ ...doomscroll, cardCode: '30072' }, sleipnir];
     const outer = s.corp.servers.rd.ice[1];
-    expect(inCorp(s, () => matchPoint(s, outer))).toBe(false);
+    expect(inCorp(s, () => rezForRun(s, outer))).not.toBe('rez');
     const inner = structuredClone(s);
     inner.activeRun!.icePosition = 0;
-    expect(inCorp(inner, () => matchPoint(inner, inner.corp.servers.rd.ice[0]))).toBe(true);
+    expect(inCorp(inner, () => rezForRun(inner, inner.corp.servers.rd.ice[0]))).toBe('rez');
   });
 });
