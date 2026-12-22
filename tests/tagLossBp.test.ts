@@ -211,6 +211,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // of itself while it is priced)
   // Bladderwort's keep reads its fire test only for a rezzed copy (cards/midnightSun.ts bladderwortFires; a copy not on
   // the board at the flat share): 2 of 2,332 boards move (report-99 boards 11 and 12, down 1.1% and 0.7%)
+  // Ice the Runner's trashers take is no longer priced as a break (iceCosts.ts iceTrashOn: Arruaceiras Crew, Devil Charm): 6 of
+  // 2,447 boards move (report-99 only, all up, at most 0.13%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

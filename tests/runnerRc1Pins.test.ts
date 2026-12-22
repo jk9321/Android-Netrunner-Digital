@@ -463,8 +463,8 @@ describe('R-14j, Gemini\'s two runRestWorth boards', () => {
 
   it('board 2 setup: Tithe\'s encounter, 0 credits; the inner Palisade needs 4 credits without the counters and 0 with them', () => {
     expect(titheCurupira(0).activeRun).toMatchObject({ phase: 'encounter_ice', icePosition: 1 });
-    expect(R(() => iceCreditsAhead(titheCurupira(0)))).toBe(4);
-    expect(R(() => iceCreditsAhead(titheCurupira(3)))).toBe(0);
+    expect(R(() => iceCreditsAhead(titheCurupira(0)).ahead)).toBe(4);
+    expect(R(() => iceCreditsAhead(titheCurupira(3)).ahead)).toBe(0);
   });
 
   // R-C1 W2: re-pointed from runRestWorth to reader 3's run term (runner/inRun.ts runRest). The walk's term holds Tithe's

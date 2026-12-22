@@ -40,7 +40,7 @@ import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
 import { offeredValueWin, serverValue } from '../breachWorth';
 import { arrangeLineWorth, breachAccesses } from '../accessPrices';
-import { corpRezzes, iceCreditNeed, unknownRoutePrice } from '../iceCosts';
+import { corpRezzes, creditNeeds, unknownRoutePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
 import { runPrices, type RunOptions } from '../runs';
@@ -130,7 +130,7 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   // the run's credits already
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (planning ? (options.bonusCredits ?? 0) : 0);
   const canRez = corpCanRez(state, options);
-  // The waste term: a named approximation, iceCreditNeed of the rezzed ice
+  // The waste term: a named approximation, creditNeeds of the rezzed ice
   // outward of an unknown unrezzed one the Corp can rez, per ice and not the walk's line. A known
   // unrezzed ice is walked, so it is never a waste trigger and never counts in `paidOutside` (whether it is
   // rezzed is the line's, which a constant of the question cannot read). Named approximation: on a server with a
@@ -138,9 +138,11 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   // unknown one reads the Corp's credits before the walk (corpCanRez, icePrice, unrezzedRouteRisk), so the Corp's money
   // is counted for both (tests/runnerV8KnownIce.test.ts pins it)
   let paidOutside = 0;
+  const rezzed = sv.ice.filter((c, i) => c.isRezzed && i <= from);
+  const { needs } = creditNeeds(state, rezzed, undefined, state.activeRun?.encounter ? sv.ice[from] : null);
   for (let i = from; i >= 0; i--) {
     const ice = sv.ice[i];
-    if (ice.isRezzed) paidOutside += Math.min(iceCreditNeed(state, ice), budget);
+    if (ice.isRezzed) paidOutside += Math.min(needs.get(ice.instanceId)!, budget);
     else if (canRez && paidOutside > 0 && hiddenFromRunner(ice)) {
       const spare = budget - paidOutside;
       out.waste += paidOutside * (spare < 2 ? P(K.outsideWasteBroke) : spare < 4 ? P(K.outsideWasteShort) : P(K.outsideWasteRich));

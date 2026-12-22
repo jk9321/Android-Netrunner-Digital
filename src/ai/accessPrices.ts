@@ -1,4 +1,4 @@
-import { CardInstance, GameState, cardDef, getCardDefinition, getCardScript, locateCorpCard } from '../core';
+import { CardInstance, GameState, ServerState, cardDef, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import { encounteredIce } from '../core/engine/ice';
 import { TurnFlag, availableCredits, counters, trashCost, turnFlag } from '../core/engine/cardEffects';
@@ -20,7 +20,7 @@ import { K } from './params';
 import { creditCost, gainWorth, meets, rigCardTrashCost, runClick, runFactsOf, tagCost } from './subroutineCosts';
 import { effectDrawWorth } from './effectDraw';
 import { runBudget } from './breakPlans';
-import { approachCost, bioroidClicks, creditsAhead, iceCreditNeed, icePrice } from './iceCosts';
+import { approachCost, bioroidClicks, creditNeeds, creditsAhead, iceCreditNeed, icePrice } from './iceCosts';
 import { accessTrap, eachRdPlace, fittingTraps, rootTrapShare } from './serverOdds';
 
 /**
@@ -246,8 +246,13 @@ function cheapestPrograms(state: GameState, n: number): number {
 /** The Runner's clicks at the access of a run on this server: now during a run, else after the run's own click and the bioroids' clicks. */
 function accessClicks(state: GameState, serverId: string): number {
   // Before the run: its own click, the additional clicks to run the server (6.9.1a: Cold Site Server) and the bioroids'
-  return state.activeRun ? state.runner.clicks : state.runner.clicks - 1 - additionalRunCost(state, serverId).clicks - bioroidClicks(state, state.corp.servers[serverId]?.ice ?? []);
+  const server = state.corp.servers[serverId];
+  if (state.activeRun) return state.runner.clicks;
+  const trashed = server ? outsideNeeds(state, server).trashed : undefined;
+  return state.runner.clicks - 1 - additionalRunCost(state, serverId).clicks - bioroidClicks(state, server?.ice.filter(c => !trashed!.has(c.instanceId)) ?? []);
 }
+/** Before a run, the credits the server's rezzed ice takes (icePrice's), an ice the Runner's trashers take at the trash's (creditNeeds). */
+const outsideNeeds = (state: GameState, server: ServerState) => creditNeeds(state, server.ice.filter(c => c.isRezzed), c => icePrice(state, c).credits);
 /**
  * The credits the Runner has left at the access of a run on this
  * server, for a trash of `trash` (else for a steal's additional costs), and the credit pool's part of them. The one owner
@@ -273,10 +278,10 @@ function accessCredits(state: GameState, serverId: string, trash?: CardInstance)
   if (run && breachedServer(run) === serverId && run.phase !== 'initiation') {
     const at = iceAtPosition(state);
     const now = encounteredIce(state);
-    const current = run.encounter && now ? iceCreditNeed(state, now, run.encounter.broken) : run.phase === 'approach_ice' && at?.isRezzed ? iceCreditNeed(state, at) : 0;
-    spend = creditsAhead(state) + current;
+    const ice = run.encounter ? now : run.phase === 'approach_ice' && at?.isRezzed ? at : undefined;
+    spend = creditsAhead(state, ice ? { ice, need: iceCreditNeed(state, ice, run.encounter?.broken) } : undefined);
   } else if (server) {
-    const ice = server.ice.reduce((n, c) => n + (c.isRezzed ? icePrice(state, c).credits : 0), 0);
+    const ice = [...outsideNeeds(state, server).needs.values()].reduce((n, c) => n + c, 0);
     // Before the run, its additional credits to run the server too (6.9.1a: Cold Site Server, Reduced Service)
     spend = ice + additionalRunCost(state, serverId).credits + (approachCost(state, serverId, accessClicks(state, serverId), runBudget(state, serverId) - ice)?.credits ?? 0);
   }

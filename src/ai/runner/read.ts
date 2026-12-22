@@ -1,10 +1,12 @@
 import type { CardInstance, GameState } from '../../core';
 import { counters } from '../../core/engine/cardEffects';
+import { installedRunnerCards } from '../../core/engine/damage';
 import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, type RunOptions } from '../runs';
 import { runClick } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
+import { loweringFlag } from '../iceTrash';
 import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
@@ -196,9 +198,12 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // used (stopsOn)
   const corp0 = trashedOn({ ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) }, a.lostCards ?? []);
   const stopped = e.stop?.length ? stopsOn(corp0, onto.turnFlags, a.stoppers!, e.stop) : null;
+  // The once-a-turn lowerings the line's ice trashes used, spent for a later run this turn
+  const lowered = a.line.flatMap(x => (x.kind === 'trashIce' ? x.lowers : [])).map(i => loweringFlag(installedRunnerCards(onto).find(c => c.instanceId === a.rig[i])!));
+  const flags = stopped ? stopped.turnFlags : onto.turnFlags;
   const after: GameState = {
     ...onto,
-    ...(stopped ? { turnFlags: stopped.turnFlags } : {}),
+    turnFlags: lowered.length ? { ...flags, ...Object.fromEntries(lowered.map(k => [k, 1])) } : flags,
     // A line whose winning steal is certain once it gets in ends the game (10.3.1c): the board
     // is terminal, so the playout's leaf reads evaluate's win and the rest of the turn is not planned on it
     ...(p.sure ? { winner: 'runner' as const, winReason: `Runner scored ${WINNING_SCORE} agenda points!` } : {}),
@@ -223,15 +228,15 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   return { worth, after };
 }
 
-/** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b). */
-function trashedOn(corp: GameState['corp'], ids: string[]): GameState['corp'] {
+/** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b) or `rezzed` first (a stopper's use). */
+function trashedOn(corp: GameState['corp'], ids: string[], rezzed = false): GameState['corp'] {
   let { servers, archives } = corp;
   for (const id of ids) {
     for (const [at, sv] of Object.entries(servers)) {
       const card = [...sv.ice, ...sv.root].find(c => c.instanceId === id);
       if (!card) continue;
       servers = { ...servers, [at]: { ...sv, ice: sv.ice.filter(c => c !== card), root: sv.root.filter(c => c !== card) } };
-      const pile = card.isRezzed || card.faceUp ? 'faceUp' : 'faceDown';
+      const pile = rezzed || card.isRezzed || card.faceUp ? 'faceUp' : 'faceDown';
       archives = { ...archives, [pile]: [...archives[pile], { ...card, isRezzed: false }] };
     }
   }
@@ -263,7 +268,7 @@ function stopsOn(corp: GameState['corp'], flags: GameState['turnFlags'], stopper
       if (identity.instanceId === s.id) identity = counted(identity, kind, n);
       else servers = Object.fromEntries(Object.entries(servers).map(([id, sv]) => [id, { ...sv, root: sv.root.map(c => (c.instanceId === s.id ? counted(c, kind, n) : c)) }]));
     }
-    if (card) ({ servers, archives } = trashedOn({ ...corp, servers, archives }, [card]));
+    if (card) ({ servers, archives } = trashedOn({ ...corp, servers, archives }, [card], true));
     if (s.hq > 0) {
       archives = { ...archives, faceDown: [...archives.faceDown, ...hq.slice(0, s.hq)] };
       hq = hq.slice(s.hq);

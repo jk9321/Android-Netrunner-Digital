@@ -572,6 +572,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Arruaceiras Crew
   '34073': {
+    runFacts: { trashIce: { credits: 2, atStrength: 0 }, lowerForTrash: { strength: 2, pay: 'tag' } },
     synergy: { gives: { trash: 1 }, wants: { tags: 0.5 } },
     value: { rig: 2 },
     // A tag for -2 strength once a turn; later, a weak ice trashed outright (tagged, the tag's term is 0: not read)

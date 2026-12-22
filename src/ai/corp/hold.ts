@@ -1,8 +1,9 @@
 import { CardInstance, GameState, activePrompt, cardDef, getCardScript, rezCostOf, availableCredits } from '../../core';
 import { rezCost, sameNameUniques, RunFlag, runFlag, runFlagOf, stealthCredits, threatLevel, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { breakBlocker, iceScript, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
+import { breakBlocker, iceScript, iceStrength, iceSubroutines, iceSubtypes } from '../../core/engine/ice';
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { bioroidBreakClicks, bypassModes, rezzableAside, runFirstIceUses } from '../iceCosts';
+import { loweringSpent } from '../iceTrash';
 import { breakPlans, breakRoom, lowerView } from '../breakPlans';
 import { approachFacts, asRezzed, selfBreakCredits, clickBreaks, iceFacts, plannedSubroutines, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../subroutineCosts';
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
@@ -16,7 +17,7 @@ import { TurnFrom, counterCredits, hosted, nextTurn, runnerEarnings } from '../n
 import { FAIL, Traversal, WALK_BUDGET, WalkBudget, chargeWork, hqScan, lends, lose, searchIce, searchTarget, workMark, workSince, type WalkDraws, type WalkWork } from '../walk/traversal';
 import { registerGathering } from '../walk/gathering';
 import { linkValue } from '../../core/scripts/effects';
-import { additionalRunCost } from '../../core/engine/actions/run';
+import { additionalRunCost, runnerCannotTrash } from '../../core/engine/actions/run';
 import { activeCards } from '../../core/engine/triggers';
 import { serverApproachTolls } from '../walk/tolls';
 import { serverStoppers } from '../walk/stoppers';
@@ -396,6 +397,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   // The run under way locks the Runner's pool (Aircheck), for this run only
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
   const breakCards = start.rig.flatMap((r, i) => (CARDS[r.cardCode]?.runFacts?.cardBreaks ? [i] : []));
+  const trashers = start.rig.some(r => CARDS[r.cardCode]?.runFacts?.trashIce);
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
     // The Hush gate: a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
@@ -419,6 +421,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     const room = breakRoom(roomView, up, null);
     const stopped = breakCards.filter(i => breakRoom(roomView, up, start.rig[i]) === 0);
     const choice = encounterChoiceOf(state, c, facts);
+    const trash = trashers && !runnerCannotTrash(up) ? trashStrength(roomView, up) : undefined;
     return {
       card: up,
       id: c.instanceId,
@@ -441,7 +444,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       encounterFacts: facts?.encounter?.whileAdvanced && !(c.advancementCounters > 0) ? undefined : facts?.encounter,
       ...(facts?.pass ? { passFacts: facts.pass } : {}),
       ...choice,
-      ...(choice.encounterChoice?.resolve ? { hosts: hostedHere(() => true) } : {}),
+      ...(trash ? { trash } : {}),
+      ...(trash || choice.encounterChoice?.resolve ? { hosts: hostedHere(() => true) } : {}),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
@@ -547,6 +551,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
       return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || CARDS[c.cardCode]?.runFacts?.cardBreaks?.pay === 'counter' || /icebreaker/i.test(keywords) };
     }),
     ...breakCardsOf(start),
+    ...iceTrashersOf(state, start),
     ...fullBreakGainsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
@@ -607,6 +612,32 @@ function breakCardsOf(start: WalkStart): Pick<WalkBoard, 'breakCards'> {
     return [{ idx, per: f.per, pay: f.pay, ...(f.afterFirst ? { afterFirst: true as const } : {}), ...(f.chosenIce ? { ice: c.chosenCardId } : {}) }];
   });
   return breakCards.length ? { breakCards } : {};
+}
+
+/** The strength an ice trasher meets `ice` at (WalkIce.trash), and with its server's other ice gone where that differs. */
+function trashStrength(state: GameState, ice: CardInstance): NonNullable<WalkIce['trash']> {
+  const strength = iceStrength(state, ice);
+  const at = Object.entries(state.corp.servers).find(([, sv]) => sv.ice.some(i => i.instanceId === ice.instanceId));
+  if (!at || at[1].ice.length < 2) return { strength };
+  const alone = iceStrength({ ...state, corp: { ...state.corp, servers: { ...state.corp.servers, [at[0]]: { ...at[1], ice: [ice] } } } }, ice);
+  return alone === strength ? { strength } : { strength, alone };
+}
+
+/** The rig's ice trashers and what lowers an ice for them (WalkBoard.iceTrashers), by rig index; none without a trasher. */
+function iceTrashersOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'iceTrashers'> {
+  const rig = start.rig.map((card, idx) => ({ card, idx, facts: CARDS[card.cardCode]?.runFacts }));
+  const crews = rig.flatMap(({ card, idx, facts }) => {
+    if (!facts?.trashIce) return [];
+    return [{ idx, ...facts.trashIce, lower: facts.lowerForTrash?.strength ?? 0, spent: loweringSpent(state, card) }];
+  });
+  if (!crews.length) return {};
+  return {
+    iceTrashers: {
+      crews,
+      charms: rig.flatMap(({ idx, facts }) => (facts?.lowerForTrash?.pay === 'removed' ? [{ idx, lower: facts.lowerForTrash.strength }] : [])),
+      counters: rig.flatMap(({ idx, facts }) => (facts?.lowerPerCounter ? [idx] : [])),
+    },
+  };
 }
 
 /** The rig's cards that gain a power counter by a full break (WalkBoard.fullBreakGains: Curupira, Lobisomem), by rig index. */

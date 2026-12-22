@@ -168,7 +168,11 @@ function swallowed(where: string, err: unknown): void {
   if (typeof process !== 'undefined' && process.env?.VITEST && !process.env?.SIMPLE_SWALLOW_OK) throw err;
 }
 
-/** Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (iceCosts.ts iceCreditNeed; BLOCK: it can't). */
+/**
+ * Credits the Runner needs to get past `ice`, read as rezzed, in the run under way (iceCosts.ts iceCreditNeed; BLOCK: it can't).
+ * The Runner's ice trashers are left out on purpose (iceTrashOn: Arruaceiras Crew), so low ice on a central is rezzed all the same; the hold
+ * count (corp/hold.ts) does count them, so the two can differ on such an ice.
+ */
 function runIceNeed(state: GameState, ice: CardInstance): number {
   try {
     return iceCreditNeed(state, asRezzed(state, ice));

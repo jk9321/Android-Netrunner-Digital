@@ -293,17 +293,17 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(c => c.instanceId)));
   const loss = (c: CardInstance) =>
     iceIds.has(c.instanceId) ? iceWorth(state, c, 'runner') + (CARDS[c.cardCode]?.stopper?.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0) : corpCardValue(c, state, 'runner', true);
-  // The Corp's cards an encounter choice loses (WalkIce.encounterChoice), each at `loss`: ZATO's trashed ice, and
-  // Anvil's other card the Corp's cheapest to lose
+  // The Corp's cards an encounter loses, each at `loss`: the ice ZATO's choice (WalkIce.encounterChoice) or the Runner's
+  // trasher (WalkIce.trash) trashes, and Anvil's other card the Corp's cheapest to lose
   const choiceLoss = (w: WalkIce): Partial<SearchIce> => {
     const c = w.encounterChoice;
-    if (!c) return {};
+    if (!c && !w.trash) return {};
     const installed = Object.values(state.corp.servers).flatMap(v => [...v.ice, ...v.root]);
     const self = installed.find(x => x.instanceId === w.id);
-    const others = c.unbreakable ? installed.filter(x => x.instanceId !== w.id) : [];
+    const others = c?.unbreakable ? installed.filter(x => x.instanceId !== w.id) : [];
     const rest = others.map(loss);
     const least = Math.min(...rest);
-    return { ...(c.resolve && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: least, anvilCard: others[rest.indexOf(least)].instanceId } : {}) };
+    return { ...((c?.resolve || w.trash) && self ? { trashLoss: loss(self) } : {}), ...(rest.length ? { anvilLoss: least, anvilCard: others[rest.indexOf(least)].instanceId } : {}) };
   };
   const asMet = (w: WalkIce, i: number): SearchIce => searchIce({ ...w, ...choiceLoss(w), ...(fits ? { fits: fits[i] } : {}), ...(w.rezzed || w.unrezzable ? {} : { corpMay: true, rezCost: w.rezCost + tax }) });
   const redirect = redirectOf(state, server, options, entry);

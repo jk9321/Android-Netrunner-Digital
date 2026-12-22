@@ -39,9 +39,10 @@ export const UPRISING: Record<string, CardAI> = {
   '26066': { takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 0.5, draw: 0.5 }, wants: { runs: 1 } } },
   // Moshing: 3 grip cards trashed for 3 credits and 3 cards
   '26067': { printedGain: 3, takesFromRd: true, mulliganKeep: true, synergy: { gives: { econ: 1, draw: 1, discard: 1 } } },
-  // Devil Charm: removed from the game as an ice is encountered: -6 strength for the run (not a break plan's lowering: the
-  // hand-off's follow-up)
+  // Devil Charm: removed from the game as an ice is encountered: -6 strength for the run (lowerForTrash; not
+  // a break plan's lowering)
   '26068': {
+    runFacts: { lowerForTrash: { strength: 6, pay: 'removed' } },
     synergy: { gives: { breakers: 0.5 } },
     value: { rig: 1 },
     // One use: about two boosts saved

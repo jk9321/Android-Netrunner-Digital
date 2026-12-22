@@ -391,8 +391,9 @@ describe('AI code health (audit guards)', () => {
       ['runner/walkView.ts', 'const from = run.icePosition ?? -1;', "the Runner's question, runStands' encounter: an empty position takes the Movement branch before it"],
       ['runner/walkView.ts', 'const from = run.icePosition ?? sv.ice.length - 1;', "the Runner's question, runStands' approach: an empty position takes the Movement branch before it"],
       ['runner/walkTranslate.ts', 'const inward = new Set((sv?.ice ?? []).slice(0, run.icePosition ?? 0).map(c => c.instanceId));', `the translator's jack-out in the Movement Phase (R-C1 W1 commit 3): ${INWARD}`],
-      ['iceCosts.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead and iceCreditsAhead: null checks'],
-      ['iceCosts.ts', 'bioroidClicks(state, server.ice.slice(0, run.icePosition))', `creditsAhead: ${INWARD}`],
+      ['iceCosts.ts', 'if (!run || !server || run.icePosition === null) return 0;', 'creditsAhead: a null check'],
+      ['iceCosts.ts', 'if (!run || !server || run.icePosition === null) return { ahead: 0, current: now?.need ?? 0 };', 'iceCreditsAhead: a null check'],
+      ['iceCosts.ts', 'const inner = server.ice.slice(0, run.icePosition).filter(c => !trashed?.has(c.instanceId));', `creditsAhead: ${INWARD}`],
       ['iceCosts.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
       ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
       ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
@@ -591,6 +592,13 @@ describe('AI code health (audit guards)', () => {
       runAction: { 'runner/core.ts#decide': REFUSAL },
       creditsAhead: { 'accessPrices.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'iceCosts.ts#creditsAhead': HELPER('creditsAhead') },
+      // A Crew takes one ice, so every reader that adds up ice asks with its whole list
+      iceTrashOn: { 'iceCosts.ts#creditNeeds': 'the credit readers\' list', 'runs.ts#runPrices': "the price readers' list" },
+      creditNeeds: {
+        'accessPrices.ts#outsideNeeds': "accessCredits' ice before a run, and accessClicks' bioroids (a trashed one asks no clicks)",
+        'iceCosts.ts#iceCreditsAhead': HELPER('creditsAhead'),
+        'runner/walkWorth.ts#outsidePrice': "the walk's waste term",
+      },
       // R-157: the access's purse when serverValue gets none
       accessCredits: {
         'accessPrices.ts#accessPurseOf': "the steal set's purse when none is passed (R-D cp fix B: serverValue with none, the Corp's certainWin), as stealTax's; R-246: also a steal toll's earlier steals with no purse (stealHit's prior)",
@@ -629,7 +637,7 @@ describe('AI code health (audit guards)', () => {
     const D2: Record<string, Record<string, string>> = {
       icePrice: {
         'iceCosts.ts#iceCost': 'its total',
-        'accessPrices.ts#accessCredits': "the purse when serverValue gets none (R-157)",
+        'accessPrices.ts#outsideNeeds': "the purse and the clicks before a run when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
         'iceCosts.ts#unknownRoutePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked), with their damage risk together (R-374); read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
       },
@@ -645,7 +653,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
       },
       iceCreditNeed: {
-        'runner/walkWorth.ts#outsidePrice': "Rev 1 S4b: the waste term, D4's second named approximation (V8, CP2: the rezzed ice outward of an unknown unrezzed one; a known one is walked, never a waste trigger)",
+        'iceCosts.ts#creditNeeds': "a list's needs with the Runner's ice trashers taken once each: the walk's waste term (walkWorth.ts outsidePrice, D4's second named approximation: the rezzed ice outward of an unknown unrezzed one)",
         'accessPrices.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'iceCosts.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
         'simpleCorp.ts#runIceNeed': "the clean-sheet Corp's run rez (runRez): the Runner's need for the approached ice in the run under way; lock, fit and lock money read the hold walk (iceFit.ts)",
