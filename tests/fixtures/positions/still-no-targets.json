@@ -133,9 +133,10 @@
   "why": "The only thing on the board to put counters on is ice. Using Slash and Burn from hand throws a 2-point agenda face up into Archives for nothing.",
   "backing": "both played forward: credit instead +2.00 +- 0.00 points (30 deals); 16 of 16 such agendas stolen next turn",
   "board": "T4 corp clicks C1/R0 credits C22/R8 score C0/R0 tags 0 | HQ: Myōshu, Key Performance Indicators, Seamless Launch, Slash and Burn Agriculture | grip: Pinhole Threading, Pinhole Threading, Euler, Simulchip | rig: Daily Casts | hq:[Winchester]{} rd:[u:Logjam]{} archives:[]{}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "by": "turn"
  },
  {
   "id": "snt-sba-on-ice-701290-T4",

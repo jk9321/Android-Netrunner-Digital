@@ -9,7 +9,7 @@
  *
  * Commands (bun with the repo's defines: bun --define __ALL_DECKS__=true --define __BETA_TOOLS__=true
  * --define __APP_VERSION__='"x"' scripts/deck-positions/gate.ts ...):
- *   run --side corp|runner [--set open|check|all] [--base results.json] [--opt key:value;..] [--jobs N] [--out results.json] [--no-readout] [--show]
+ *   run --side corp|runner [--set open|check|all] [--base results.json] [--opt key:value;..] [--planoff side:piece,..] [--jobs N] [--out results.json] [--no-readout] [--show]
  *       every position of that side, in up to 5 looks; prints fixed, broken, stale, unsteady by kind, the warning and
  *       stop lines (a stop: STOP_BROKEN or more broken and STOP_SHARE of a kind's passing boards), and the time. --base:
  *       compare with another run's results file (--out) of the same position set instead of the stored results. --opt:
@@ -38,6 +38,7 @@ import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent, GameRunner } from '../../src/ai';
 import { SIMPLE } from '../../src/ai/simpleCorp';
+import { applyPlanOff } from '../../src/ai/synergy';
 import { corpDecisionView, runnerDecisionView } from '../../src/ai/turnPlanner';
 import { aiCacheClears } from '../cache-clears';
 
@@ -51,6 +52,8 @@ export const BROKEN_LOOKS = 1;
 export const STOP_SHARE = 0.2;
 /** ... and at least this many broken boards. */
 export const STOP_BROKEN = 3;
+/** Kinds whose failing first pick is asked again by turn at import. */
+export const BY_TURN_KINDS = ['centrals', 'agenda-safety'];
 /** More than this share of the passing boards unsteady: trace one. */
 export const UNSTEADY_SHARE = 0.05;
 /** Fundamentals kinds (each deck carries two of each); `pattern` is the deck's own play. */
@@ -324,9 +327,10 @@ function readRecords(path: string, seeds: Set<number>): Map<number, Rec> {
 type Draft = { id: string; kind: string; seed?: number; game?: string; at: number; right: Match[]; wrong?: Match[]; why: string; backing: string; by?: 'turn' };
 
 /** Draft positions plus their records as fixture entries: `pass` at 4+ right looks of 5, `known-fail` at 1 or fewer, `unsteady` between. */
-export function importPositions(drafts: Draft[], records: Map<number, Rec>, deckId: string): { accepted: Position[]; refused: string[] } {
+export function importPositions(drafts: Draft[], records: Map<number, Rec>, deckId: string): { accepted: Position[]; refused: string[]; byTurn: string[] } {
   const accepted: Position[] = [];
   const refused: string[] = [];
+  const byTurn: string[] = [];
   for (const d of drafts) {
     let game: { seed: number; corp?: string; runner?: string; game?: string; moves: GameAction[] };
     if (d.game) game = { seed: JSON.parse(readFileSync(join(ROOT, d.game), 'utf8')).config.seed, game: d.game, moves: JSON.parse(readFileSync(join(ROOT, d.game), 'utf8')).moves };
@@ -353,10 +357,22 @@ export function importPositions(drafts: Draft[], records: Map<number, Rec>, deck
     p.rights = looks.filter(l => l.right).length;
     p.result = p.rights >= PASS_LOOKS ? 'pass' : p.rights <= BROKEN_LOOKS ? 'known-fail' : 'unsteady';
     p.oneLook = looks[0].right ? 'pass' : 'known-fail';
+    // A centrals or agenda-safety board that fails on its first pick is asked again by turn (the ice often goes in after
+    // another install the same turn); stored by turn when that changes its result
+    if (!p.by && p.result !== 'pass' && BY_TURN_KINDS.includes(p.kind)) {
+      const t: Position = { ...p, by: 'turn' };
+      const again = Array.from({ length: LOOKS }, (_, k) => lookRight(t, k, boards));
+      const rights = again.filter(l => l.right).length;
+      const result = rights >= PASS_LOOKS ? 'pass' : rights <= BROKEN_LOOKS ? 'known-fail' : 'unsteady';
+      if (result !== p.result) {
+        byTurn.push(`${p.id}: ${p.result} -> ${result} by turn`);
+        Object.assign(p, { by: 'turn', rights, result, oneLook: again[0].right ? 'pass' : 'known-fail' });
+      }
+    }
     if (d.kind === 'pattern') p.readout = playOn(p, boards);
     accepted.push(p);
   }
-  return { accepted, refused };
+  return { accepted, refused, byTurn };
 }
 
 // ---- step 0 (seeds) ----
@@ -408,6 +424,8 @@ async function runCommand(args: string[]): Promise<void> {
   const all = loadPositions(side).filter(p => set === 'all' || (set === 'check') === inCheckSet(p));
   const worker = flag(args, 'worker');
   applyOpt(flag(args, 'opt'));
+  // Plan pieces off for this run (as play.ts PLAN_OFF), e.g. corp:runnerReply: the look-ahead with no Runner reply
+  if (flag(args, 'planoff')) applyPlanOff(flag(args, 'planoff')!);
   const readout = !args.includes('--no-readout');
   if (worker) {
     const [i, n] = worker.split('/').map(Number);
@@ -452,6 +470,9 @@ async function runCommand(args: string[]): Promise<void> {
   }
   console.log('kind            passing  failing  fixed  broken  unsteady  stale');
   for (const l of r.lines) console.log(`${l.kind.padEnd(16)}${String(l.passing).padStart(7)}${String(l.failing).padStart(9)}${String(l.fixed).padStart(7)}${String(l.broken).padStart(8)}${String(l.unsteady).padStart(10)}${String(l.stale).padStart(7)}`);
+  const fixedBy = new Map<string, string[]>();
+  for (const j of judged) if (change(j, before(j)) === 'fixed') fixedBy.set(j.deck, [...(fixedBy.get(j.deck) ?? []), j.id]);
+  for (const [deck, ids] of [...fixedBy].sort()) console.log(`newly passing, ${deck}: ${ids.join(', ')}`);
   for (const w of r.warnings) console.log(`WARNING ${w}`);
   for (const s of r.stops) console.log(`STOP ${s}`);
   for (const n of r.notes) console.log(`NOTE ${n}`);
@@ -475,13 +496,14 @@ function importCommand(args: string[]): void {
   if (!draftFile || !recPath || !deckId) throw new Error('import <draft positions.json> <records> --deck <deck id>');
   const drafts = JSON.parse(readFileSync(draftFile, 'utf8')) as Draft[];
   const records = readRecords(recPath, new Set(drafts.map(d => d.seed).filter((s): s is number => s !== undefined)));
-  const { accepted, refused } = importPositions(drafts, records, deckId);
+  const { accepted, refused, byTurn } = importPositions(drafts, records, deckId);
   const file = join(FIXTURES.pathname, `${deckId}.json`);
   mkdirSync(FIXTURES.pathname, { recursive: true });
   const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Position[]).filter(p => !accepted.some(a => a.id === p.id)) : [];
   writeFileSync(file, positionsText([...kept, ...accepted]));
   for (const p of accepted) console.log(`${p.result.padEnd(10)} ${p.rights}/${LOOKS} right${p.oneLook !== p.result ? ` (look 0: ${p.oneLook})` : ''} ${p.id} [${p.kind}] ${p.side} ${inCheckSet(p) ? '(check set)' : ''}`);
   for (const r of refused) console.log(`REFUSED ${r}`);
+  for (const b of byTurn) console.log(`BY TURN (tell the deck thread) ${b}`);
   console.log(`${accepted.length} imported into ${file}, ${refused.length} refused`);
 }
 

@@ -194,9 +194,10 @@
   "why": "T3, HQ bare with two agendas (5 points), one ice in HQ. The ice goes on HQ; Your Digital Life before it is fine, or better.",
   "backing": "corp-lessons O1, H2 (never bare with ice in hand while agendas sit in HQ).",
   "board": "T3 corp clicks C3/R0 credits C7/R0 score C0/R0 tags 0 | HQ: Shipment from Vladisibirsk, Next Big Thing, Behold!, Your Digital Life, Nihilo Agent, Virtual Service Agent, Orbital Superiority, Svyatogor Excavator | grip: Paladin Poemu, Hermes, Echelon, Pinhole Threading, Cezve | rig: Curupira | hq:[]{} rd:[]{} archives:[]{} remote-2:[]{Federal Fundraising} remote-3:[]{Spin Doctor}",
-  "result": "unsteady",
-  "rights": 3,
-  "oneLook": "pass"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "by": "turn"
  },
  {
   "id": "reapality-hq-first-700551",
@@ -213,9 +214,10 @@
   "why": "T4, HQ bare with four agendas (9 points), one ice in hand. It goes on HQ, not R&D. Your Digital Life first is fine.",
   "backing": "corp-lessons H2.",
   "board": "T4 corp clicks C3/R0 credits C8/R0 score C0/R2 tags 0 | HQ: Tomorrowʼs Headline, Next Big Thing, Orbital Superiority, Unsmiling Tsarevna, Orbital Superiority, Reaper Function, Federal Fundraising, Your Digital Life | grip: Urban Art Vernissage, Environmental Testing, DZMZ Optimizer, Self-modifying Code, Coalescence | rig: Muse, DZMZ Optimizer | hq:[]{} rd:[]{} archives:[]{} remote-1:[]{Nihilo Agent} remote-2:[]{Nihilo Agent} remote-3:[]{Nihilo Agent} remote-4:[]{Svyatogor Excavator}",
-  "result": "known-fail",
-  "rights": 1,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "by": "turn"
  },
  {
   "id": "reapality-keep-hq-ice-700551",
