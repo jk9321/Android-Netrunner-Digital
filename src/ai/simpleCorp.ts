@@ -17,6 +17,8 @@ import {
   iceSubtypes,
   iceStrength,
 } from '../core';
+import { runDestination } from '../core/engine/priority';
+import { trashCost } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
@@ -362,6 +364,14 @@ function netCredits(view: GameState, a: GameAction): { after: GameState; net: nu
   return { after, net: after.corp.credits - view.corp.credits };
 }
 
+/**
+ * What an action changes in the Corp's next turn-start payments (knownIncome 'most': the payments it may take, 9.2.8e): up
+ * for a counter advanced onto an asset it pays for, down for a paying asset trashed or a counter spent.
+ */
+const incomeChange = (before: GameState, after: GameState): number => knownIncome(after, 'most') - knownIncome(before, 'most');
+
+const installedCount = (s: GameState): number => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
+
 /** Whether a played card or ability did something beyond spending itself: the Runner lost something, the Corp gained. */
 function didSomething(before: GameState, after: GameState): boolean {
   if (after.winner === 'corp') return true;
@@ -371,8 +381,7 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (r1.grip.length < r0.grip.length || r1.tags > r0.tags || r1.credits < r0.credits || rig(r1) < rig(r0)) return true;
   if (after.corp.credits > before.corp.credits) return true;
   if (after.corp.score > before.corp.score) return true;
-  const installed = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
-  if (installed(after) > installed(before)) return true;
+  if (installedCount(after) > installedCount(before)) return true;
   // Cards drawn or fetched into HQ (the played card itself left)
   if (after.corp.hq.length >= before.corp.hq.length) return true;
   return countersDoSomething(before, after);
@@ -1013,7 +1022,12 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const terminal = ctx.legal.filter(a => isTerminalPlay(s, a));
   // Such a card's use is the line's alone (above), never a step's generic ability
   const lineUses = ctx.legal.filter(a => agendaCountersUse(s, a));
-  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses];
+  // An agenda's own ability used from HQ trashes it (Slash and Burn Agriculture: "reveal and trash this agenda from HQ"),
+  // faceup in Archives for the Runner to steal: the uses that score this turn are the score line's (scoreFirst, above), and
+  // of the others only an install (Eminent Domain: install and rez 1 card for 5 less) can be worth the agenda
+  const installs = (a: GameAction) => installedCount(netCredits(s, a)?.after ?? s) > installedCount(s);
+  const agendaUses = ctx.legal.filter(a => a.type === 'USE_ABILITY' && hq.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)) && !installs(a));
+  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
     ctx: stepCtx,
@@ -1168,10 +1182,7 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
     if (!r) continue;
     // A click spent on it is worth one credit
     const clicks = s.corp.clicks - r.after.corp.clicks;
-    // An advance (rule 5.2.6: a click and a credit) also pays what its counter adds to the next turn-start payments
-    // (knownIncome 'most': the payments the Corp may take, 9.2.8e), as an advanceable asset's hosted counter does
-    const unlocked = advance ? knownIncome(r.after, 'most') - knownIncome(s, 'most') : 0;
-    const net = r.net + unlocked - Math.max(0, clicks - 1);
+    const net = r.net + incomeChange(s, r.after) - Math.max(0, clicks - 1);
     if (net >= 2 && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
@@ -1219,6 +1230,9 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
     const r = netCredits(s, a);
     if (!r || r.after.corp.credits < Math.min(floor, s.corp.credits) - 2) continue;
     if (r.after.corp.credits < 0) continue;
+    // Not one that gives up more turn-start money than it pays now (Charlotte Caçador cashed for 3 with 4 due)
+    const income = incomeChange(s, r.after);
+    if (income < 0 && r.net + income <= 0) continue;
     if (!didSomething(s, r.after)) continue;
     return a;
   }
@@ -1303,8 +1317,25 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     let best: { action: GameAction; gain: number } | undefined;
     for (const r of safeStops(state)) if (r.fires && (!best || r.gain > best.gain)) best = r;
     if (best) return best.action;
+    return cashDoomed(state) ?? null;
   }
   return null;
+}
+
+/**
+ * At the approach to the server (the last Corp window before the breach, rule 6.9.4e): a rezzed card in the root the Runner is
+ * about to access and can pay to trash is cashed for its own ability, if that trashes it for credits (Charlotte Caçador).
+ */
+function cashDoomed(state: GameState): GameAction | undefined {
+  const root = state.corp.servers[runDestination(state.activeRun!)]?.root ?? [];
+  const pays = (card: CardInstance) => (trashCost(state, card) ?? Infinity) <= availableCredits(state, 'runner', { kind: 'trash', card });
+  const doomed = new Set(root.filter(c => c.isRezzed && pays(c)).map(c => c.instanceId));
+  if (!doomed.size) return undefined;
+  return getLegalActions(state, 'corp').find(a => {
+    if (a.type !== 'USE_ABILITY' || !doomed.has(a.cardInstanceId)) return false;
+    const r = netCredits(state, a);
+    return !!r && r.net > 0 && !Object.values(r.after.corp.servers).some(v => v.root.some(c => c.instanceId === a.cardInstanceId));
+  });
 }
 
 /**
