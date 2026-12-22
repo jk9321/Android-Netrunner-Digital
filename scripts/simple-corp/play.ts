@@ -19,6 +19,7 @@ import { SIMPLE, SimpleCorpAI, locked, scoringRemote } from '../../src/ai/simple
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
+import { profileOf } from '../../src/ai/cardProfiles';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
@@ -109,6 +110,8 @@ for (const [seed, corpName, runnerName] of jobs) {
   // agendaCounters cards (Moon Pool): uses, HQ agendas trashed, counters placed on agendas
   const agendaLine = { uses: 0, hqAgendas: 0, counters: 0, onAgenda: 0 };
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
+  // The Runner's answer at each access of a rezzed asset that still holds its payout: [title, credits on it, trashed 0/1, turn]
+  const loadAccess: [string, number, number, number][] = [];
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
@@ -144,6 +147,10 @@ for (const [seed, corpName, runnerName] of jobs) {
       }
     }
     const lp = activePrompt(s);
+    if (lp?.kind === 'access_trash' && act.type === 'RESOLVE_PROMPT' && act.choice.kind === 'access_trash') {
+      const c = Object.values(s.corp.servers).flatMap(v => v.root).find(x => x.instanceId === lp.cardInstanceId);
+      if (c?.isRezzed && profileOf(c.cardCode) && c.tokens.credit) loadAccess.push([cardDef(c).title, c.tokens.credit, act.choice.trash ? 1 : 0, s.turnNumber]);
+    }
     const lineFact = lp && 'source' in lp ? agendaCountersOf(lp.source.cardCode) : undefined;
     if (lineFact && lp && 'source' in lp && act.type === 'RESOLVE_PROMPT' && act.choice.kind === 'effect_cards') {
       const ids = act.choice.cardInstanceIds;
@@ -347,6 +354,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       cards,
       kinds,
       agendaLine,
+      loadAccess,
       leaks,
       fate: [...fate.values()].map(f => `${f.bare ? 'bare' : 'iced'}:${f.state}${f.state === 'notRun' ? ':' + f.rc : ''}`),
       fateEx,
