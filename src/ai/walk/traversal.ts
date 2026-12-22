@@ -59,7 +59,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
     }
   }
   for (const c of board.bypasses) out.add(c.idx);
-  for (const c of board.vials ?? []) out.add(c.idx);
+  for (const c of board.breakCards ?? []) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
     if (b.trashForCost) board.rig.forEach((_, i) => out.add(i));
@@ -138,9 +138,11 @@ export interface WalkIce {
   /**
    * The most of its subroutines a card ability that is not an icebreaker's may break in an encounter with it this
    * run (the engine's breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1), bounding the encounter's breaks when Botulus,
-   * the ice's own ability or Poison Vial takes a part (each breaker's own limit is in its plans). Absent: no limit.
+   * the ice's own ability or a break card takes a part (each breaker's own limit is in its plans). Absent: no limit.
    */
   room?: number;
+  /** Rig indexes of the break cards (WalkBoard.breakCards) that can't break its subroutines (breakRoom asked with the card). */
+  stopped?: number[];
   /** Rig indexes of the Botulus programs it hosts ("Hosted virus counter: Break 1 subroutine on host ice"). */
   botulus: number[];
   /**
@@ -302,11 +304,11 @@ export interface WalkBoard {
    */
   archivesSub?: { server: string; p: number; net?: { p: number; n: number } };
   /**
-   * The rig's cards that break after a first break this encounter (RunFacts.breaksAfterFirst: Poison Vial, "Hosted
-   * power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine during this
-   * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
+   * The rig's break cards (RunFacts.cardBreaks), by rig index in rig order (the order the walk spends them): `per`
+   * subroutines a use, paid by a power counter ('counter': Poison Vial, trashed when empty) or by the card ('trash':
+   * Boomerang), `afterFirst` once a subroutine was broken this encounter, `ice` only on that ice. Absent: none.
    */
-  vials?: { idx: number; per: number }[];
+  breakCards?: { idx: number; per: number; pay: 'counter' | 'trash'; afterFirst?: true; ice?: string }[];
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
@@ -801,7 +803,7 @@ export interface Reading<V, S extends WalkState = WalkState> {
 export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
-  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; vial?: number }
+  | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; byCards?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
   /** A trace subroutine's answer (10.8.6d): `pay`, the least that beats the trace; else nothing spent. */
   | { kind: 'trace'; ice: string; sub: number; pay: boolean }
@@ -811,6 +813,19 @@ export type LineStep =
   | { kind: 'rerun'; server: string }
   | { kind: 'redirect'; server: string | null }
   | { kind: 'corp'; what: 'liability' | 'subtypes' | 'bumi' | 'rezUse' | 'borrow' | 'takes' | 'orEnd' | 'rez' | 'stop' | 'encounter'; ice: string; choice: string | number };
+
+/**
+ * How `v` breaks by break cards split (WalkBoard.breakCards): `after`, by cards that need a first break this encounter
+ * (Poison Vial's counters), `free`, by the rest (Boomerang, used whole on its chosen ice). With a first break already
+ * (`first`) the `after` cards go first while they cover all `v`; else the `free` cards break all they can (a trashed
+ * card's use breaks its most) and the `after` cards the rest after them. Undefined: no legal split. The walk's split and
+ * the real play's order (walkTranslate.ts breakAction) both read it.
+ */
+export function breakCardSplit(v: number, first: boolean, free: number, after: number): { free: number; after: number } | undefined {
+  const f = first && v <= after ? 0 : Math.min(v, free);
+  const a = v - f;
+  return a > after || (a > 0 && !first && f === 0) ? undefined : { free: f, after: a };
+}
 
 /** The walk's traversal under a reading; the Corp's is Walk (below). */
 export class Traversal<V, S extends WalkState = WalkState> {
@@ -1655,15 +1670,15 @@ export class Traversal<V, S extends WalkState = WalkState> {
       if (first !== undefined && ((this.r.cutsEnding && !this.retries) || open.some((i, k) => i > first && set & (1 << k)))) continue;
       const b = open.length - unbroken.length;
       const resolve = (w: S) => this.resolve(w, ice, types, unbroken, 0, next, at);
-      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0, vial = 0): V =>
-        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}), ...(vial ? { vial } : {}) }, v) : v;
+      const as = (v: V, botulus: number, clicks: number, self: number, plan?: { key: string; i: number }, lowers = 0, byCards = 0): V =>
+        this.st ? this.r.step!({ kind: 'break', ice: ice.id, broken: open.filter((_, k) => set & (1 << k)), botulus, clicks, self, ...(plan ? { plan } : {}), ...(lowers ? { lowers } : {}), ...(byCards ? { byCards } : {}) }, v) : v;
       if (b === 0) {
         best = this.atFloor(best) ? best : this.r.runner(best, as(resolve(ws), 0, 0, 0));
         continue;
       }
       const hosted = ice.anyBreaker ? ice.botulus.filter(i => !ws.gone.includes(i)) : [];
       const counters = hosted.reduce((n, i) => n + ws.virus[i], 0);
-      const vialHeld = this.vialBreaks(ws);
+      const held = this.cardBreaksHeld(ws, ice);
       for (let x = 0; x <= Math.min(b, counters); x++) {
         const w1 = x ? this.spendBotulus(ws, hosted, x) : ws;
         for (let y = 0; y <= b - x; y++) {
@@ -1674,15 +1689,16 @@ export class Traversal<V, S extends WalkState = WalkState> {
           const self = (w: S, then: (w: S) => V) => (ice.selfCredits !== undefined && y > 0 ? this.pay(w, y * ice.selfCredits, then) : then(w));
           const byClicks = ice.bioroid && y > 0 ? y : 0;
           const bySelf = ice.selfCredits !== undefined && y > 0 ? y : 0;
-          // Poison Vial's breaks (`v`), after a first break this encounter by any source: the encounter's own
-          // (ice.broken) or this choice's other parts; its counters spent in rig order, the last one trashing it
-          const vialMost = Math.min(b - x - y, vialHeld);
-          for (let v = 0; v <= vialMost; v++) {
+          // The break cards' breaks (`v`), split by breakCardSplit: a first break this encounter by any source is the
+          // encounter's own (ice.broken) or this choice's other parts
+          const cardMost = Math.min(b - x - y, held.free + held.after);
+          for (let v = 0; v <= cardMost; v++) {
             const z = b - x - y - v;
-            if (v > 0 && x + y + z === 0 && !ice.broken?.some(Boolean)) break;
-            // A non-breaker part (Botulus, the ice's ability, the Vial) is bound by the ice's limit (WalkIce.room)
+            const split = v ? breakCardSplit(v, x + y + z > 0 || !!ice.broken?.some(Boolean), held.free, held.after) : undefined;
+            if (v && !split) continue;
+            // A non-breaker part (Botulus, the ice's ability, a break card) is bound by the ice's limit (WalkIce.room)
             if (x + y + v > 0 && ice.room !== undefined && b > ice.room) continue;
-            const w3 = v ? this.spendVials(w2, v) : w2;
+            const w3 = split ? this.spendCards(w2, ice, split) : w2;
             if (z === 0) {
               best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, resolve), x, byClicks, bySelf, undefined, 0, v));
               continue;
@@ -1712,23 +1728,37 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return { ...ws, power, moved: true };
   }
 
-  /** The breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */
-  private vialBreaks(ws: S): number {
-    let n = 0;
-    for (const c of this.board.vials ?? []) if (!ws.gone.includes(c.idx)) n += c.per * ws.power[c.idx];
-    return n;
+  /** The breaks the break cards still hold at this ice (WalkBoard.breakCards; a card gone or stopped holds none), by needing a first break or not. */
+  private cardBreaksHeld(ws: S, ice: SearchIce): { free: number; after: number } {
+    if (!this.board.breakCards) return { free: 0, after: 0 };
+    const held = { free: 0, after: 0 };
+    for (const c of this.board.breakCards ?? []) {
+      if (!this.breaksHere(ws, ice, c)) continue;
+      held[c.afterFirst ? 'after' : 'free'] += c.pay === 'trash' ? c.per : c.per * ws.power[c.idx];
+    }
+    return held;
   }
 
-  /** `v` subroutines broken by the Vials in rig order, a counter each `per`, an emptied Vial trashed (its text). */
-  private spendVials(ws: S, v: number): S {
+  private breaksHere(ws: S, ice: SearchIce, c: NonNullable<WalkBoard['breakCards']>[number]): boolean {
+    return !ws.gone.includes(c.idx) && !ice.stopped?.includes(c.idx) && (c.ice === undefined || c.ice === ice.id);
+  }
+
+  /** A split's breaks spent in rig order: a counter each `per` (an emptied counter card trashed, the Vial's text), a trash card whole. */
+  private spendCards(ws: S, ice: SearchIce, split: { free: number; after: number }): S {
     const power = [...ws.power];
     let gone = ws.gone;
-    let left = v;
-    for (const c of this.board.vials ?? []) {
-      if (left <= 0 || gone.includes(c.idx)) continue;
-      const k = Math.min(power[c.idx], Math.ceil(left / c.per));
+    const left = { ...split };
+    for (const c of this.board.breakCards ?? []) {
+      const part = c.afterFirst ? 'after' : 'free';
+      if (left[part] <= 0 || !this.breaksHere({ ...ws, gone }, ice, c)) continue;
+      if (c.pay === 'trash') {
+        left[part] -= c.per;
+        gone = this.taken(gone, [c.idx]);
+        continue;
+      }
+      const k = Math.min(power[c.idx], Math.ceil(left[part] / c.per));
       power[c.idx] -= k;
-      left -= k * c.per;
+      left[part] -= k * c.per;
       if (power[c.idx] === 0 && k > 0) gone = this.taken(gone, [c.idx]);
     }
     return { ...ws, power, gone };

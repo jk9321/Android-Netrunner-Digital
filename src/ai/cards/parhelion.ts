@@ -155,7 +155,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 0.5 } },
     // "Hosted power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine
     // during this encounter." (the walk's break source)
-    runFacts: { breaksAfterFirst: { per: 2 } },
+    runFacts: { cardBreaks: { per: 2, pay: 'counter', afterFirst: true } },
     value: { rig: 1.5 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
     runner: () => 0,

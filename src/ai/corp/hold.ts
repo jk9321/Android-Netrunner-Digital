@@ -309,6 +309,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
   const anyIce = CARDS[state.corp.identity?.cardCode]?.holdFacts?.rezDuringRun?.anyIce;
   // The run under way locks the Runner's pool (Aircheck), for this run only
   const locked = !start.runnerTurn && runFlag(state, RunFlag.poolLocked) > 0;
+  const breakCards = start.rig.flatMap((r, i) => (CARDS[r.cardCode]?.runFacts?.cardBreaks ? [i] : []));
   return ice.map(c => {
     const rezzed = c.isRezzed && !start.derezzed.has(c.instanceId);
     // The Hush gate: a hushed ice's own abilities (its entry facts, its click break, its own break price) are none
@@ -325,8 +326,12 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     // A turn ahead meets every ice in an encounter of its own (6.9.3): the encounter under way's switches are not read
     const subs = plannedSubroutines(start.runnerTurn ? outsideEncounter(view) : view, up).map(sub => subroutineFacts(sub.label));
     const bioroid = clickBreaks(state, c);
-    // The ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way)
-    const room = breakRoom(start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view, up, null);
+    // The ice's break limit on a non-breaker's breaks this run (a turn's run is not the run under way); the break cards
+    // (RunFacts.cardBreaks) asked each with itself, as the engine asks (a Corp card's lock on Runner cards, Trieste Model
+    // Bioroids; a card stopped for the run, Hafrún)
+    const roomView = start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view;
+    const room = breakRoom(roomView, up, null);
+    const stopped = breakCards.filter(i => breakRoom(roomView, up, start.rig[i]) === 0);
     return {
       card: up,
       id: c.instanceId,
@@ -337,6 +342,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       subs,
       types: iceSubtypes(up, state),
       ...(room < Infinity ? { room } : {}),
+      ...(stopped.length ? { stopped } : {}),
       botulus: hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.breaksHostSubroutine),
       bypassers,
       selfCredits: selfBreakCredits(state, c),
@@ -450,9 +456,9 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     grip: state.runner.grip.length,
     rig: start.rig.map(c => {
       const keywords = cardDef(c).keywords ?? '';
-      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst || /icebreaker/i.test(keywords) };
+      return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || CARDS[c.cardCode]?.runFacts?.cardBreaks?.pay === 'counter' || /icebreaker/i.test(keywords) };
     }),
-    ...vialsOf(start),
+    ...breakCardsOf(start),
     ...fullBreakGainsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
     plans,
@@ -505,13 +511,14 @@ function runCostsOf(state: GameState, targets: WalkTarget[]): Pick<WalkBoard, 'r
   return Object.keys(costs).length ? { runCosts: costs } : {};
 }
 
-/** The rig's cards that break after a first break (WalkBoard.vials: Poison Vial), by rig index. */
-function vialsOf(start: WalkStart): Pick<WalkBoard, 'vials'> {
-  const vials = start.rig.flatMap((c, idx) => {
-    const f = CARDS[c.cardCode]?.runFacts?.breaksAfterFirst;
-    return f ? [{ idx, per: f.per }] : [];
+/** The rig's break cards (WalkBoard.breakCards: RunFacts.cardBreaks), by rig index; a chosen-ice card without a chosen ice is none. */
+function breakCardsOf(start: WalkStart): Pick<WalkBoard, 'breakCards'> {
+  const breakCards = start.rig.flatMap((c, idx) => {
+    const f = CARDS[c.cardCode]?.runFacts?.cardBreaks;
+    if (!f || (f.chosenIce && !c.chosenCardId)) return [];
+    return [{ idx, per: f.per, pay: f.pay, ...(f.afterFirst ? { afterFirst: true as const } : {}), ...(f.chosenIce ? { ice: c.chosenCardId } : {}) }];
   });
-  return vials.length ? { vials } : {};
+  return breakCards.length ? { breakCards } : {};
 }
 
 /** The rig's cards that gain a power counter by a full break (WalkBoard.fullBreakGains: Curupira, Lobisomem), by rig index. */

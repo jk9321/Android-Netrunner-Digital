@@ -284,6 +284,13 @@ export interface AccessToll {
   rezzed?: true;
   when?: BoardWhen;
 }
+/** RunFacts.cardBreaks: a non-icebreaker card's subroutine breaks, each spend kind its own branch in the walk. */
+export interface CardBreaks {
+  per: number;
+  pay: 'counter' | 'trash';
+  afterFirst?: true;
+  chosenIce?: true;
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -301,9 +308,14 @@ export interface RunFacts {
    * while the grip holds cards of its largest type (the worst case, 10.4.4).
    */
   damageByGripType?: true;
-  /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
-   * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
-  breaksAfterFirst?: { per: number };
+  /**
+   * A card ability, not an icebreaker's, that breaks up to `per` subroutines a use. `pay`: what a use costs, a hosted
+   * power counter ('counter': Poison Vial, "When it is empty, trash it") or the card itself ('trash': Boomerang, one use).
+   * `afterFirst`: only once a subroutine was broken this encounter (Poison Vial). `chosenIce`: only during encounters with
+   * the ice the card chose as it was installed (CardInstance.chosenCardId: Boomerang). Read by the walk as a break source
+   * (hold.ts breakCardsOf, WalkBoard.breakCards) and by the ice's credit need (subroutineCosts.ts chosenIceBreaks).
+   */
+  cardBreaks?: CardBreaks;
   /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
    * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
    * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */
