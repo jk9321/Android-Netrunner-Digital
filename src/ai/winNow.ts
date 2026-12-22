@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, GameState, HIDDEN_CORP, Prompt, isHidden, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, getLegalActions } from '../core';
+import { CardInstance, GameAction, GameState, HIDDEN_CORP, Prompt, isHidden, activePrompt, advancementRequirement, cardDef, getCardScript, executeAction, findCardAnywhere, findLegalAction, getLegalActions, legalActionsWhere } from '../core';
 import { playDiscountUse, upgradeClickUse } from './rezTiming';
 import { agendaPoints, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { certainHandCards, pointsToWin, turnKey } from '../core/engine/helpers';
@@ -323,19 +323,18 @@ function rdSteps(state: GameState): GameAction[] {
   if (prompt?.kind === 'effect_cards' && fact) return tradeAnswers(state, prompt, fact.steps).filter(cards => first(cards.map(alike).sort().join())).map(cards => ({
     type: 'RESOLVE_PROMPT', player: 'corp', promptId: prompt.id, choice: { kind: 'effect_cards', cardInstanceIds: cards.map(c => c.instanceId) },
   }));
-  const legal = getLegalActions(state, 'corp');
   const cardOf = (a: GameAction) => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     return id ? findCardAnywhere(state, id) : undefined;
   };
   if (prompt)
-    return legal.filter(a => {
+    return getLegalActions(state, 'corp').filter(a => {
       const ids = (a as { choice?: { cardInstanceIds?: string[] } }).choice?.cardInstanceIds;
       if (!ids) return true;
       const cards = ids.map(id => findCardAnywhere(state, id));
       return cards.every(c => !!c && !isHidden(c)) && first(cards.map(c => alike(c!)).sort().join());
     });
-  const trades = legal.filter(a => {
+  const trades = legalActionsWhere(state, 'corp', a => {
     if (a.type !== 'REZ_CARD' && !(a.type === 'INSTALL_CARD' && a.asNewRemote && !a.faceUp && !a.trashFirst?.length)) return false;
     const card = cardOf(a);
     return !!card && isTrade(card);
@@ -366,14 +365,14 @@ const stepOf = (action: GameAction, reach: Reach): number => (reach === 'rd' && 
 /** The actions worth trying, most direct first; `reach` adds the rez of discountTurn or rdSteps' (exported for tests/winNowReach.test.ts). */
 export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
   if (reach === 'rd') return rdSteps(state);
-  const legal = getLegalActions(state, 'corp');
-  if (activePrompt(state)) return legal;
+  if (activePrompt(state)) return getLegalActions(state, 'corp');
   if (reach === 'discount') {
     // The rez as soon as it can be paid, before anything else: it takes no click, and a line without it is the base search's
-    const rez = legal.find(a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
+    const rez = findLegalAction(state, 'corp', a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
     if (rez) return [rez];
   }
-  const keep = legal.filter(a => {
+  // Only the kinds the search tries are checked for legality: each check builds a board
+  const keep = legalActionsWhere(state, 'corp', a => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId;
     switch (a.type) {
       case 'SCORE_AGENDA':
