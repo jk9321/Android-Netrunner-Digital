@@ -23,7 +23,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | A side's clicks at its next turn start (F204; rules 1.11.2, 5.6.1a, 5.7.1a) | `nextTurnClicks` (src/ai/nextTurnMoney.ts), reading the engine's one formula `turnStartClicks` … | 7 reads of `maxClicks` alone (6 Runner, missing Basilar, Hypoxia and Caveat Emptor; the Corp's `nextClicks` without the allotted part) | red team 2026-12-04-parhelion-ai #6; 2026-12-05-parhelion-corp #5, #8 | **0**: ai-corp-parhelion-gaps (brief netrunner-ai/fixes/parhelion-corp rev 1 item 1) |
 | The work cap on one look-ahead decision, per side (a structural work bound, like `SETTLE_DEPTH`, not a priced value) | `PLANNER.workCap.corp` (src/ai/turnPlanner.ts), the reply budget's `over` (`replyBudget` …) | **0: single.** Unit `WORK_UNIT`: 10 x evaluate entries + walk questions + end-board worth computes … | untangle plan rev 2, U1w (F147) | ai-untangle-u1w |
 | The size bound on one Runner walk question (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/runner/runLine.ts:140`), memo entries of one Traversal (`Reading.budget` …) | | |  |
-| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:142`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
+| The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:161`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
 | Can the Corp rez this card on this board, money aside (F240, issue #94) | Its credits side, as the Runner's prices and the Corp's steal odds ask it: `corpRezzes` … | **0 (single since F240).** Before F240 every count read an unrezzed ice as rezzable on credits … [names `countRezBudget`] | F240 | ai-corp-f240 |
 
 ## Step 4 owners (src/ai/corp/)
@@ -461,7 +461,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 7, reader 8, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30238 |
+| lines of src/ai | 30253 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
