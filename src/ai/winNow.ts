@@ -547,11 +547,16 @@ function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }):
     if (known !== undefined) return known;
     seen.set(k, false);
     if (asksRunner) {
-      const answers = getLegalActions(s, 'runner');
+      const answers = getLegalActions(s, 'runner').filter(a => a.type === 'RESOLVE_PROMPT');
       const wins = answers.length > 0 && answers.every(answer => {
         nodes++;
-        const next = goesOn(s, answer, executeAction(s, answer), reach);
-        return !!next && search(next, depth);
+        try {
+          const next = goesOn(s, answer, executeAction(s, answer), reach);
+          return !!next && search(next, depth);
+        } catch (e) {
+          noteSwallowed(e, 'winNow');
+          return false;
+        }
       });
       seen.set(k, wins);
       return wins;
