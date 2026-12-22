@@ -205,7 +205,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:511`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
-- **Owner:** `ownHandValue` (`src/ai/handValues.ts:474`), both sides: the best `limit` cards by held … [at `heldWorth` (`src/ai/handValues.ts:174`), `handAndClicks` (`src/ai/evaluate.ts:900`), `handByCard` (`src/ai/handValues.ts:492`); names `playedWorth`, `handValue`, `scoreOutcome`]
+- **Owner:** `ownHandValue` (`src/ai/handValues.ts:474`), both sides: the best `limit` cards by held … [at `heldWorth` (`src/ai/handValues.ts:174`), `handAndClicks` (`src/ai/evaluate.ts:848`), `handByCard` (`src/ai/handValues.ts:492`); names `playedWorth`, `handValue`, `scoreOutcome`]
 - **Copies:**
   - `handValue` (`src/ai/evaluate.ts:47`): 2 for each of the first 3 cards, 1.6 to the limit, 0.3 for … [names `ownHandValue`, `moneyReach`]
   - `keepValue` (`src/ai/evaluate.ts:929`), per card (discards, prompts): played worth plus the click … [names `heldWorth`]
@@ -456,12 +456,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1645 (1538 + 107) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1646 (1539 + 107) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 26 |
 | other copy lines, by kind (not counted) | gone 8, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 30356 |
+| lines of src/ai | 30362 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 1, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
