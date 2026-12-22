@@ -2,7 +2,7 @@
 /**
  * Who uses one symbol, by the TypeScript compiler's find-references (not grep: a same-named local, a string or a comment
  * is not a use; an aliased import, a re-export and a property shorthand are). For peels and duplicate hunts
- * (RULE-FIND-USES).
+ * (RULE-CHECKS-BEFORE-PUSH).
  *
  *   node scripts/uses.mjs <name>                 a top-level declaration of that name under src/ (asks which if several)
  *   node scripts/uses.mjs <path>:<name>          the declaration in that file (e.g. src/ai/runs.ts:icePrice)
