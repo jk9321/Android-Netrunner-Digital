@@ -634,11 +634,10 @@ function turnScore(s: GameState): number {
 }
 
 /**
- * Whether a rez before the turn begins gives up points this turn would score without it: the credits its advances need, the
+ * Whether a rez before the turn begins gives up points this turn would score `without` it: the credits its advances need, the
  * tag its line needs (Nihilo Agent removes one as the turn begins).
  */
-function rezCostsScore(s: GameState, rez: GameAction): boolean {
-  const without = turnScore(s);
+function rezCostsScore(s: GameState, rez: GameAction, without: number): boolean {
   if (!without) return false;
   const after = settledOnce(s, rez);
   return !!after && turnScore(after) < without;
@@ -653,13 +652,15 @@ function turnStart(ctx: Ctx): GameAction {
   if (ctx.freeOk) {
     const keep = rezKeep(s);
     const rezzes = ctx.legal.filter(a => a.type === 'REZ_CARD');
+    // The turn's score with no rez: the same for every card asked about here
+    let without: number | undefined;
     for (const a of rezzes) {
       const card = findInstalled(s, (a as { cardInstanceId: string }).cardInstanceId);
       if (!card || isIce(card)) continue;
       // Root rezzes by the card's window (rezKeepsMoney): turn-start payers, La Costa Grid, Clearinghouse; other upgrades
       // wait for a run (waitsForRun) or for their own-turn trigger (triggerRez)
       if (waitsForRun(card)) continue;
-      if (rezKeepsMoney(s, card, keep) && !rezCostsScore(s, a)) return a;
+      if (rezKeepsMoney(s, card, keep) && !rezCostsScore(s, a, (without ??= turnScore(s)))) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
