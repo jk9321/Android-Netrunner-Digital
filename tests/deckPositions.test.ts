@@ -9,14 +9,23 @@ import { Position, boardPrint, boardsOf, loadPositions, lookRight, playOn } from
  * the board as recorded) gives the stored one-look result (`oneLook`, stored at entry beside the 5-look `result`, so a
  * 4-of-5 board isn't red from the start). Red means a result changed that nobody meant to change: a fix that changes one updates the stored
  * result, with its reason, in the same merge (scripts/deck-positions/gate.ts).
+ * CI asks one board a deck (the first passing one by id, about ten boards); the whole set is a hand tool
+ * (POSITIONS_FULL=1 npx vitest run tests/deckPositions.test.ts, or gate.ts run), since a full ask grows with every board
+ * and the gate is report-only. The format check reads every position.
  */
 const positions = loadPositions();
+const perDeck = (ps: Position[]): Position[] => {
+  const first = new Map<string, Position>();
+  for (const p of [...ps].sort((a, b) => a.id.localeCompare(b.id))) if (p.result === 'pass' && p.oneLook === 'pass' && !first.has(`${p.side}:${p.deck}`)) first.set(`${p.side}:${p.deck}`, p);
+  return [...first.values()];
+};
+const asked = process.env.POSITIONS_FULL ? positions : perDeck(positions);
 
 describe('deck test positions keep their stored results', () => {
   it('every position names its side, kind and stored result', () => {
     for (const p of positions) expect([p.side, typeof p.kind, p.result, p.oneLook].join(' ')).toMatch(/^(corp|runner) string (pass|known-fail|unsteady) (pass|known-fail)$/);
   });
-  for (const p of positions) {
+  for (const p of asked) {
     it(`${p.id} [${p.side} ${p.kind}]: ${p.oneLook} in one look`, { timeout: 300_000 }, () => {
       const boards = boardsOf(p);
       const s = boards[p.at];
