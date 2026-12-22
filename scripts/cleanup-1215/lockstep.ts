@@ -14,6 +14,8 @@
  *   POOL: batch (the starter + sample pool, as corp-losses plays them), std (STANDARD_POOL_DECKS), nrdb (NRDB + identity decks);
  *   comma-separated for several. GAMES per pairing (default 1), SEED_BASE (default 1000, corp-losses' seeds),
  *   MAX_STEPS (default 6000), MAX_MS (a shard's wall budget), DEALS=seed,seed (only those), DECK=<deck id substring>.
+ *   FOLLOW=corp  the new tree's Corp decides as usual, then plays the base tree's answer to the same call, so every Runner
+ *                 decision of the whole game is compared on the same boards (`changed`: how many Corp answers differed).
  * Summed by scripts/cleanup-1215/lockstep-sum.mjs <out dir or files>.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -43,6 +45,7 @@ const MAX_MS = Number(process.env.MAX_MS ?? Infinity);
 const ONLY = (process.env.DEALS ?? '').split(',').filter(Boolean).map(Number);
 const DECK = process.env.DECK ?? '';
 const AUDIT = process.env.AUDIT === '1';
+const FOLLOW = process.env.FOLLOW ?? '';
 const PLAN_OFF: Record<string, string> = { base: process.env.BASE_PLAN_OFF ?? '', new: process.env.NEW_PLAN_OFF ?? '' };
 const started = Date.now();
 const out = (x: Record<string, unknown>) => console.log(JSON.stringify(x));
@@ -138,7 +141,9 @@ function deals(): Deal[] {
 }
 
 // ------------------------------------------------------------------------------------------------ one game
-function playDeal(t: Loaded, d: Deal) {
+function playDeal(t: Loaded, d: Deal, script?: unknown[]) {
+  const answers: unknown[] = [];
+  let changed = 0;
   t.clear();
   const ms = { corp: 0, runner: 0 };
   const n = { corp: 0, runner: 0 };
@@ -152,7 +157,13 @@ function playDeal(t: Loaded, d: Deal) {
         nested++;
         const t0 = now();
         try {
-          return f.call(agent, s, ...rest);
+          const own = f.call(agent, s, ...rest);
+          if (side !== FOLLOW) return own;
+          const k = answers.length;
+          const played = script && k < script.length ? script[k] : own;
+          if (JSON.stringify(played) !== JSON.stringify(own)) changed++;
+          answers.push(played);
+          return played;
         } finally {
           ms[side] += now() - t0;
           n[side]++;
@@ -185,8 +196,8 @@ function playDeal(t: Loaded, d: Deal) {
   const hash = createHash('sha1').update(JSON.stringify(g.state)).digest('hex').slice(0, 16);
   const kept = t.kept ? { kept: t.kept.kept, taken: t.kept.taken, dropped: t.kept.dropped } : null;
   if (t.kept) t.kept.on = false;
-  const rec = { pool: d.pool, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: actions.length, T: g.state.turnNumber, winner: g.state.winner ?? null, score: [g.state.corp.score, g.state.runner.score], error, wall: r1(wall), ms: { corp: r1(ms.corp), runner: r1(ms.runner) }, n, hash, kept, work };
-  return { rec, actions, steps };
+  const rec = { pool: d.pool, seed: d.seed, corp: d.c.id, runner: d.r.id, steps: actions.length, T: g.state.turnNumber, winner: g.state.winner ?? null, score: [g.state.corp.score, g.state.runner.score], error, wall: r1(wall), ms: { corp: r1(ms.corp), runner: r1(ms.runner) }, n, hash, kept, work, ...(FOLLOW && { changed }) };
+  return { rec, actions, steps, answers };
 }
 
 // ------------------------------------------------------------------------------------------------ main
@@ -198,11 +209,11 @@ async function main() {
   for (const [k, d] of deals().entries()) {
     if (k % shards !== shard) continue;
     if (Date.now() - started > MAX_MS) break;
-    const order = i++ % 2 === 0 ? ['base', 'new'] : ['new', 'base'];
+    const order = i++ % 2 === 0 || FOLLOW ? ['base', 'new'] : ['new', 'base'];
     const played: Record<string, ReturnType<typeof playDeal>> = {};
     for (const arm of order) {
       try {
-        played[arm] = playDeal(arms[arm], d);
+        played[arm] = playDeal(arms[arm], d, arm === 'new' ? played.base?.answers : undefined);
         out({ kind: 'deal', arm, first: arm === order[0], ...played[arm].rec });
       } catch (e) {
         out({ kind: 'error', arm, seed: d.seed, error: (e as Error).stack?.slice(0, 600) });
