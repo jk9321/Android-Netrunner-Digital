@@ -323,10 +323,10 @@
   "why": "Tomorrow's Headline goes into The Holo Man's remote, one advance, his ability adds two counters: 2 points this turn.",
   "backing": "card text, rule 1.17.3a; played forward 24 samples: +1.4 ± 0.5 points",
   "board": "T10 corp clicks C3/R0 credits C9/R0 score C1/R4 tags 12 | HQ: Top-Down Solutions, Spin Doctor, Svyatogor Excavator, Tomorrowʼs Headline, Ping | grip: Daily Casts, Sure Gamble, Hermes, Bahia Bands, Clean Getaway | rig: Shibboleth, Curupira, Boomerang | hq:[Virtual Service Agent]{} rd:[Starlit Knight]{} archives:[]{} remote-1:[]{u:Moon Pool} remote-2:[]{Spin Doctor} remote-3:[]{u:Moon Pool} remote-7:[Ping]{u:The Holo Man} remote-9:[]{Nihilo Agent}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":6,"corpScore":2,"runnerScore":6,"turn":11}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":8,"corpScore":3,"runnerScore":4,"turn":11}
  },
  {
   "id": "tmwsp-pattern-holo-man-headline-t7",
@@ -343,10 +343,10 @@
   "why": "Tomorrow's Headline into The Holo Man's remote, one advance, two counters: 2 points out of an HQ with three agendas.",
   "backing": "card text, rule 1.17.3a; played forward 24 samples: +2.6 ± 0.4 points",
   "board": "T7 corp clicks C3/R0 credits C8/R0 score C1/R2 tags 1 | HQ: Kingmaking, Oppo Research, Oracle Thinktank, Tomorrowʼs Headline, Ping, Ping | grip: Echelon, Echelon, Daily Casts, The Twinning, Pinhole Threading | rig: Buzzsaw, Rising Tide, Fermenter, Hermes, Paladin Poemu | hq:[Virtual Service Agent]{} rd:[]{} archives:[]{} remote-2:[Ping]{u:The Holo Man}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":1,"hqAgendas":3,"corpCredits":3,"corpScore":1,"runnerScore":7,"turn":7}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":1,"hqAgendas":1,"corpCredits":4,"corpScore":5,"runnerScore":4,"turn":8}
  },
  {
   "id": "tmwsp-pattern-holo-man-headline-t8",
@@ -363,9 +363,9 @@
   "why": "4 points, three agendas in HQ. Tomorrow's Headline into The Holo Man's remote scores 2 now.",
   "backing": "card text, rule 1.17.3a; played forward 24 samples: +3.2 ± 0.3 points",
   "board": "T8 corp clicks C3/R0 credits C7/R12 score C4/R2 tags 1 | HQ: Kingmaking, Oracle Thinktank, Your Digital Life, Top-Down Solutions, Tomorrowʼs Headline, Svyatogor Excavator | grip: Katorga Breakout, Sure Gamble, Arruaceiras Crew, Solidarity Badge, Raindrops Cut Stone | rig: Botulus, Audrey v2, Arruaceiras Crew, Arruaceiras Crew | hq:[u:Ping]{} rd:[]{} archives:[]{} remote-1:[Ping]{u:The Holo Man}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":1,"hqAgendas":2,"corpCredits":9,"corpScore":4,"runnerScore":4,"turn":9}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":1,"hqAgendas":2,"corpCredits":2,"corpScore":6,"runnerScore":2,"turn":9}
  }
 ]

@@ -33,9 +33,9 @@
   "why": "T4, 13 credits, last click, HQ bare with The Basalt Spire in it and Whitespace in hand. The AI draws. The Spire was stolen from HQ on the next turn.",
   "backing": "Lesson H2: never bare with an agenda and ice in hand",
   "board": "T4 corp clicks C1/R0 credits C13/R9 score C0/R0 tags 0 | HQ: Measured Response, The Basalt Spire, Whitespace | grip: Devil Charm, Privileged Access, Bling, Friend of a Friend | rig: Audrey v2 | hq:[]{} rd:[u:Flyswatter]{} archives:[]{} remote-1:[u:Stavka]{u:The Holo Man} remote-3:[]{Svyatogor Excavator}",
-  "result": "unsteady",
-  "rights": 2,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "ob-t4-bare-hq-atl",

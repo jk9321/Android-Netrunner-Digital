@@ -369,11 +369,11 @@
   "why": "Runner on 5 cards and 7 credits: two copies deal 8 and it cannot pay. The AI installs ice (its one guessed grip held Steelskin Scarring).",
   "backing": "card text; wins the game this turn",
   "board": "T11 corp clicks C3/R0 credits C13/R7 score C5/R0 tags 0 | HQ: Reanimation Protocol, Measured Response, Myōshu, Seamless Launch, Hedge Fund, Pharos, Measured Response | grip: Daily Casts, Leech, Fermenter, Pinhole Threading, The Twinning | rig: Rising Tide, Buzzsaw, Echelon, Fencer Fueno | hq:[Pharos]{} rd:[u:Event Horizon]{} archives:[]{} remote-1:[Event Horizon/Flyswatter/u:Bumi 1.0/Tocsin]{Malapert Data Vault}",
-  "result": "unsteady",
-  "rights": 2,
-  "oneLook": "known-fail",
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
   "by": "turn",
-  "readout": {"centralIce":3,"hqAgendas":0,"corpCredits":12,"corpScore":5,"runnerScore":0,"turn":12}
+  "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":1,"corpScore":5,"runnerScore":0,"turn":11}
  },
  {
   "id": "snt-reanimate-700622-T9",
