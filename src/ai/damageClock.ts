@@ -11,7 +11,7 @@ import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clear
 import { handValue } from './evaluate';
 import { advanceReach, eachRdPlace } from './serverOdds';
 import { centralBase, centralShare, foundAtMost, hqKnown, onePool } from './hiddenPool';
-import { P } from './pricing';
+import { P, pricing } from './pricing';
 import { K } from './params';
 import { payoutRisk, perTurn } from './effectValues';
 
@@ -148,6 +148,9 @@ export const clearDamageThreats = (): void => {
   clearStateEntries(handThreats);
 };
 
+/** The part of a by-position key threatReach reads from the decision's root and not from the board (ownStealOpen). */
+const stealKey = (state: GameState): string => (state.activePlayer === 'runner' && !ownStealOpen(state) ? ':shut' : '');
+
 /** One hit of the damage clock: its damage, and what the Runner can pay to stop it (CardAI unlessPays), if anything. */
 export interface Hit {
   damage: number;
@@ -179,7 +182,7 @@ type LiveHit = Hit & { at: number };
  */
 export function damageThreat(state: GameState, corpTurn = false, tags?: number): DamageThreat {
   if (tags !== undefined && tags !== state.runner.tags) return taggedThreat(state, corpTurn, tags);
-  const key = `${corpTurn}:${corpTurn}`;
+  const key = `${corpTurn}:${corpTurn}${stealKey(state)}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
   if (cached && !threatsAudit.on) return cached;
@@ -239,7 +242,7 @@ export function tagsMoveClock(state: GameState, tags: number): boolean {
  */
 function taggedThreat(state: GameState, corpTurn: boolean, tags: number): DamageThreat {
   const entries = stateEntries(threats, state);
-  const key = `${corpTurn}:t${tags}`;
+  const key = `${corpTurn}:t${tags}${stealKey(state)}`;
   const cached = entries.get(key);
   if (cached) return cached;
   const base = damageThreat(state, corpTurn);
@@ -337,7 +340,7 @@ export function handThreatOdds(state: GameState, corpTurn = false, tags?: number
  */
 export function handThreatCounts(state: GameState, corpTurn = false, tags?: number): { one: number; two: number } {
   const entries = stateEntries(handThreats, state);
-  const key = tags === undefined || tags === state.runner.tags ? String(corpTurn) : `${corpTurn}:t${tags}`;
+  const key = (tags === undefined || tags === state.runner.tags ? String(corpTurn) : `${corpTurn}:t${tags}`) + stealKey(state);
   const cached = entries.get(key);
   if (cached !== undefined) return cached;
   const isThreat = (code: string) => threatDamage(state, code, corpTurn, tags) > 0;
@@ -497,7 +500,7 @@ export const payableHit = (state: GameState): boolean => certainUsesOf(state).so
 
 function certainUsesOf(state: GameState, tags?: number): CertainUse[] {
   const entries = stateEntries(certainUses, state);
-  const key = tags === undefined || tags === state.runner.tags ? '' : `t${tags}`;
+  const key = (tags === undefined || tags === state.runner.tags ? '' : `t${tags}`) + stealKey(state);
   const cached = entries.get(key);
   if (cached) return cached;
   const read = taggedRead(state, tags);
@@ -568,11 +571,28 @@ const coreOf = (code: string, damage: number): number | undefined => (CARDS[code
 export const coreLosesGame = (state: GameState, k: number): boolean => k > 0 && state.runner.handSizeLimit - k < 0;
 
 /**
+ * Whether a steal of the Runner's on its own turn can still come, or may have come without being on this board: a click
+ * left or a run under way (5.2.7f), or a successful run the line added since the decision's root (runOutcome's board
+ * carries the run's record, not what it stole; a run already under way at the root may end the same way). With none, every
+ * run of the turn was really played and what it stole is in the score. Outside a decision (no root) the board can't tell,
+ * so it counts as open.
+ */
+function ownStealOpen(state: GameState): boolean {
+  if (state.activePlayer !== 'runner') return false;
+  if (state.runner.clicks > 0 || state.activeRun) return true;
+  const root = pricing().anchor?.root;
+  if (!root || root.activeRun) return true;
+  const landed = (s: GameState) => s.runsThisTurn.filter(r => r.successful).length;
+  return landed(state) > (root.activePlayer === 'runner' && root.turnNumber === state.turnNumber ? landed(root) : 0);
+}
+
+/**
  * The most the threat level (1.17.1a) can be when the Corp's next turn plays a threat card, from public cards and the
  * Corp's decklist (RULE-HIDDEN-INFO): the threat now; the Corp scoring first (free in its paid-ability windows, 5.6.1b,
  * 5.6.2a) an installed card it can advance to an agenda's requirement with all but one of its next-turn clicks, worth
- * the most such an agenda is; and, on the Runner's turn, its own steal this turn of the deck's biggest agenda still live.
- * An upper bound on purpose (the steal and the score are not on the boards the Runner prices: the walk's, runOutcome's).
+ * the most such an agenda is; and, on the Runner's turn, its own steal this turn of the deck's biggest agenda still live,
+ * while one can still come or may be missing from the board (ownStealOpen). An upper bound on purpose: the score, and the
+ * steal of a run the line added, are not on the boards the Runner prices (the walk's, runOutcome's).
  */
 export function threatReach(state: GameState): number {
   const now = threatLevel(state);
@@ -591,7 +611,7 @@ export function threatReach(state: GameState): number {
       reach = Math.max(reach, state.corp.score + points);
     }
   }
-  if (state.activePlayer === 'runner') reach = Math.max(reach, state.runner.score + Math.max(0, ...agendas.map(a => a.agenda_points ?? 0)));
+  if (ownStealOpen(state)) reach = Math.max(reach, state.runner.score + Math.max(0, ...agendas.map(a => a.agenda_points ?? 0)));
   return reach;
 }
 
