@@ -669,7 +669,9 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
     if (nodes >= WIN_NOW.nodes) break;
   }
   if (count) tally('scoreNow', 'nodes', nodes);
-  if (!best.first) return null;
+  // One point more for one agenda put back into R&D is not worth the card, the money and the clicks it takes: the search has
+  // looked for a line with fewer agendas traded, so there is none, and the turn is left to its other lines
+  if (!best.first || (reach === 'trade' && best.points - floor === 1 && best.traded === 1)) return null;
   if (count) {
     tally('scoreNow', 'found');
     if (best.agendas.size > 1) tally('scoreNow', 'choices');
