@@ -38,10 +38,10 @@ export const WIN_NOW = {
 };
 
 /**
- * How far a search reaches: 'base' is every turn's; 'discount' (discountTurn) and 'rd' (rdTurn) are searches of their own
- * after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ * How far a search reaches: 'base' is every turn's; 'discount' (discountTurn), 'beside' (besideTurn) and 'rd' (rdTurn) are searches
+ * of their own after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
  */
-type Reach = 'base' | 'discount' | 'rd';
+type Reach = 'base' | 'discount' | 'beside' | 'rd';
 
 /** Test-only (tests/winNowReach.test.ts, the soundness sweep): `uncut` switches canStillWin off, so every line is searched. */
 export const winNowBound = { uncut: false };
@@ -231,6 +231,14 @@ const countsIced = (state: GameState): boolean => usableSources(state).some(c =>
  */
 const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
 
+/** Whether `server` is a remote whose root holds upgrades alone, one of them with a click ability of its own (The Holo Man: upgradeClickUse). */
+const helpsRoot = (server: { isRemote: boolean; root: CardInstance[] }): boolean =>
+  server.isRemote && server.root.some(upgradeClickUse) && server.root.every(c => cardDef(c).type_code === 'upgrade');
+
+/** Whether the turn is worth the 'beside' search: an agenda in HQ could be installed beside such an upgrade. */
+const besideTurn = (state: GameState): boolean =>
+  state.corp.hq.some(c => cardDef(c).type_code === 'agenda') && Object.values(state.corp.servers).some(helpsRoot);
+
 /** A card whose use trades agendas for advancement counters (CardAI agendaCounters: Moon Pool). */
 const isTrade = (card: CardInstance): boolean => !!agendaCountersOf(card.cardCode);
 
@@ -355,8 +363,8 @@ function rdSteps(state: GameState): GameAction[] {
 /** What an action takes of WIN_NOW.depth: 1, but nothing for an answer in the 'rd' search, where each trade asks up to four. */
 const stepOf = (action: GameAction, reach: Reach): number => (reach === 'rd' && action.type === 'RESOLVE_PROMPT' ? 0 : 1);
 
-/** The actions worth trying, most direct first; `reach` adds the rez of discountTurn or rdSteps' (exported for tests/winNowReach.test.ts). */
-export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
+/** The actions worth trying, most direct first; `reach` adds the rez of discountTurn or rdSteps', `first` marks the line's first action (exported for tests/winNowReach.test.ts). */
+export function steps(state: GameState, reach: Reach = 'base', first = false): GameAction[] {
   if (reach === 'rd') return rdSteps(state);
   const legal = getLegalActions(state, 'corp');
   if (activePrompt(state)) return legal;
@@ -390,12 +398,18 @@ export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
         // one while a usable card counts remotes with a root and ice (the placesCounters fact, Flood the Market): the
         // install raises that count. Offered only then, so elsewhere the search stays small
         const server = install.targetServerId ? state.corp.servers[install.targetServerId] : undefined;
+        if (reach === 'beside' && server && helpsRoot(server)) return !(a as { faceUp?: boolean; trashFirst?: string[] }).faceUp && !(a as { trashFirst?: string[] }).trashFirst?.length;
         return !!server?.isRemote && server.root.length === 0 && server.ice.length > 0 && countsIced(state);
       }
       default:
         return false;
     }
   });
+  /** The server of an install beside a helping upgrade (the 'beside' search), else ''. */
+  const besideId = (a: GameAction) => {
+    const server = state.corp.servers[(a as { targetServerId?: string }).targetServerId ?? ''];
+    return reach === 'beside' && server && helpsRoot(server) ? `:${server.id}` : '';
+  };
   const inHq = new Set(state.corp.hq.map(c => c.instanceId));
   const rank = (a: GameAction): number => {
     const id = (a as { cardInstanceId?: string }).cardInstanceId ?? '';
@@ -405,8 +419,9 @@ export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
       case 'ADVANCE_CARD':
         return 1;
       case 'INSTALL_CARD': {
-        // The agenda nearest its requirement first
+        // The agenda nearest its requirement first; the 'beside' search starts from the one worth most
         const card = findCardAnywhere(state, id);
+        if (card && first && reach === 'beside') return -scoredPointsOf(state, card);
         return 2 + (card ? advancementRequirement(state, card) / 100 : 0);
       }
       case 'USE_ABILITY':
@@ -420,12 +435,14 @@ export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
     }
   };
   // One agenda install per card into a new remote is enough (every new remote is alike), and one into an empty iced
-  // remote (alike for the count, and no run is made this turn)
+  // remote (alike for the count, and no run is made this turn); beside an upgrade, one into each such remote
   const seen = new Set<string>();
   return keep
     .filter(a => {
+      // The 'beside' search starts with that install: it takes a click and nothing else, and a line without it is the base search's
+      if (first && reach === 'beside' && !besideId(a)) return false;
       if (a.type !== 'INSTALL_CARD') return true;
-      const k = `${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}:${!!(a as { asNewRemote?: boolean }).asNewRemote}`;
+      const k = `${(a as { cardInstanceId?: string }).cardInstanceId ?? ''}:${!!(a as { asNewRemote?: boolean }).asNewRemote}${besideId(a)}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
@@ -447,7 +464,7 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
-    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'rd' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
+    .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'beside' && s.root.some(upgradeClickUse) ? `:${s.id}` : ''}${reach === 'rd' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
     .sort()
     .join(',');
   // With the card an open install question places: the same question about another card is another position
@@ -467,7 +484,7 @@ export function winNowAction(state: GameState): GameAction | null {
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, 'base') ?? (discountTurn(state) ? winLine(state, 'discount') : null) ?? (rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
+  return winLine(state, 'base') ?? (discountTurn(state) ? winLine(state, 'discount') : null) ?? (besideTurn(state) ? winLine(state, 'beside') : null) ?? (rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
 }
 
 /** winNowAction's search. */
@@ -509,7 +526,7 @@ function winLine(state: GameState, reach: Reach): GameAction | null {
     }
     return false;
   };
-  for (const action of steps(state, reach)) {
+  for (const action of steps(state, reach, true)) {
     nodes++;
     let next: GameState;
     try {
@@ -561,6 +578,16 @@ export function scoreNowPlan(state: GameState): ScoreLine | null {
 /** scoreNowAction's search whatever the switch (the stage 0 measurement scripts read it through countedScore.ts scoreThisTurn). */
 export function scoreNowLine(state: GameState): GameAction | null {
   return bestScoreLine(state, true)?.first ?? null;
+}
+
+/**
+ * A score this turn by an agenda installed beside an upgrade with a click ability (The Holo Man's counters), where no other line
+ * scores: a candidate for the look-ahead, not a reflex, since its price (a click and 4 credits a use) can be more than
+ * a small agenda is worth. winNowAction takes such a line when it wins.
+ */
+export function scoreBesidePlan(state: GameState): ScoreLine | null {
+  if (!plan().scoreNow || state.winner || state.activePlayer !== 'corp' || state.activeRun || activePrompt(state) || !besideTurn(state)) return null;
+  return scoreLine(state, true, 'beside');
 }
 
 function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
@@ -651,7 +678,7 @@ function scoreLine(state: GameState, count: boolean, reach: Reach, floor = 0): S
       if (nodes >= WIN_NOW.nodes) return;
     }
   };
-  for (const action of steps(state, reach)) {
+  for (const action of steps(state, reach, true)) {
     nodes++;
     let next: GameState;
     try {

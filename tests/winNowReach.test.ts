@@ -18,7 +18,7 @@ import { TurnFlag } from '../src/core/engine/cardEffects';
 import { pointsToWin } from '../src/core/engine/helpers';
 import { deckGameSetup } from '../src/data/decks';
 import { ownTurnDamage } from '../src/ai/damageClock';
-import { scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
+import { scoreBesidePlan, scoreNowPlan, steps, winNowAction, winNowBound } from '../src/ai/winNow';
 import { answer, giveCard, installCorpForTest, installIceForTest, newGame, play, setIdentity } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -454,8 +454,8 @@ describe('soundness: the cut search finds every win and score the uncut search f
   // 'trade': Moon Pool (33042) installed or in HQ, beside Kingmaking (34113: a 1-point agenda from HQ rides along) and cheap agendas
   const TRADE_AGENDAS = ['34113', '30070', '30052', '34049', '30070'];
   const REQUIREMENT_AGENDAS = ['33096', '33112', '33120', '34031', '30068', '30070']; // OD 4/2, FoI 4/2, RegCap 6/2, Salvo, Orbital, Hub
-  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' | 'draw' = 'base'): GameState {
-    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : family === 'trade' ? 4 : 5));
+  function board(seed: number, family: 'base' | 'issuaq' | 'requirement' | 'discount' | 'trade' | 'draw' | 'beside' = 'base'): GameState {
+    const r = rng(family === 'base' ? seed : seed * 7919 + (family === 'issuaq' ? 1 : family === 'requirement' ? 2 : family === 'discount' ? 3 : family === 'trade' ? 4 : family === 'draw' ? 5 : 6));
     const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
     const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const s = structuredClone(newGame(1));
@@ -500,6 +500,12 @@ describe('soundness: the cut search finds every win and score the uncut search f
       else giveCard(s, 'corp', '33042');
       for (let i = int(1, 2); i > 0; i--) giveCard(s, 'corp', pick(TRADE_AGENDAS));
     }
+    // The Holo Man alone in one remote's root, rezzed or not, and an agenda in HQ to install beside it
+    if (family === 'beside') {
+      installCorpForTest(s, '34120', 'remote-9', r() < 0.5);
+      if (r() < 0.3) installCorpForTest(s, '34120', 'remote-8', r() < 0.5);
+      giveCard(s, 'corp', pick(AGENDAS));
+    }
     // Nebula, flipped or not, with operations that draw and also install, play a card or give a click
     if (family === 'draw') {
       setIdentity(s, 'corp', '35057');
@@ -511,10 +517,11 @@ describe('soundness: the cut search finds every win and score the uncut search f
     return s;
   }
 
-  for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw'] as const) {
+  for (const family of ['issuaq', 'requirement', 'discount', 'trade', 'draw', 'beside'] as const) {
     // A trade or draw board's uncut search takes most of a second
     const FAMILY_BOARDS = Number(process.env.SWEEP_BOARDS ?? (family === 'trade' || family === 'draw' ? 60 : 150));
     it(`family '${family}': over ${FAMILY_BOARDS} built boards the cut search finds every win and score`, () => {
+      const scorePlan = family === 'beside' ? scoreBesidePlan : scoreNowPlan;
       let wins = 0;
       let scores = 0;
       const misses: string[] = [];
@@ -527,13 +534,13 @@ describe('soundness: the cut search finds every win and score the uncut search f
         winNowBound.uncut = true;
         let openScore;
         try {
-          openScore = inDecision(s, 'corp', () => scoreNowPlan(s));
+          openScore = inDecision(s, 'corp', () => scorePlan(s));
         } finally {
           winNowBound.uncut = false;
         }
         if (openScore) {
           scores++;
-          if (!inDecision(s, 'corp', () => scoreNowPlan(s))) misses.push(`score ${seed}`);
+          if (!inDecision(s, 'corp', () => scorePlan(s))) misses.push(`score ${seed}`);
         }
       }
       console.log(`soundness sweep '${family}': ${FAMILY_BOARDS} boards, ${wins} with a win, ${scores} with a score`);

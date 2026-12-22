@@ -22,7 +22,7 @@ import { inDecision } from './handValues';
 import { answerPrompt } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
-import { scoreNowPlan, winNowAction } from './winNow';
+import { scoreBesidePlan, scoreNowPlan, winNowAction } from './winNow';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
@@ -965,6 +965,10 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
   };
+  /** Behind the steps' picks, whatever their number. */
+  const addExtra = (a: GameAction) => {
+    if (!out.some(b => sameAction(a, b))) out.push(a);
+  };
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
   for (const name of SIMPLE.steps) {
@@ -976,8 +980,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
+  // A score beside an upgrade that helps it (The Holo Man), for the look-ahead to price
+  const beside = k > 1 ? scoreBesidePlan(s)?.first : undefined;
+  if (beside && isLegalAction(ctx.state, beside)) addExtra(beside);
   // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
-  if (k > 1) for (const a of extraCandidates(m)) if (!out.some(b => sameAction(a, b))) out.push(a);
+  if (k > 1) extraCandidates(m).forEach(addExtra);
   return { actions: out, reflex: false };
 }
 
