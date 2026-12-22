@@ -346,7 +346,7 @@ function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
 }
 
 /** R-416 part 1 scratch switch (count branch only). */
-export const R416P1 = { on: process.env.R416P1 === '1', passes: 0 };
+export const R416P1 = { on: true, passes: 0 };
 
 /** Average held worth of the cards left in a side's deck (what a draw is expected to bring), each card tested against the money it is played with (drawMoney). */
 function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
