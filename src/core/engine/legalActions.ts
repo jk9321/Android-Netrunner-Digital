@@ -36,6 +36,17 @@ export function getLegalActions(state: GameState, side: SideCode): GameAction[] 
   return [...bySide[side]];
 }
 
+/**
+ * The first action of getLegalActions' list that matches `pred`, without working out the rest: each check builds a
+ * board, so a caller after one kind of action asks here. `pred` reads candidates the engine may still refuse.
+ */
+export function findLegalAction(state: GameState, side: SideCode, pred: (action: GameAction) => boolean): GameAction | undefined {
+  const known = legalActionsCache.get(state)?.[side];
+  if (known) return known.find(pred);
+  if (state.winner) return undefined;
+  return candidateActions(state, side).find(action => pred(action) && isLegalAction(state, action));
+}
+
 const legalActionsCache = new WeakMap<GameState, Partial<Record<SideCode, GameAction[]>>>();
 
 function candidateActions(state: GameState, side: SideCode): GameAction[] {

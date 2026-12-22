@@ -673,19 +673,30 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const justGained = Boolean(subDeltaFx && subDeltaFx.delta > 0 && i >= subs.length - subDeltaFx.delta);
     const isChecked = !isBroken && selectedSubs.includes(i);
 
+    const corpWatch = corpTheme && readOnly;
+    const subCascadeDelay = { animationDelay: `${45 + Math.min(i, 5) * 50}ms` };
+    const subKey = justGained && subDeltaFx ? `sub-${encounterKey}-${i}-gained-${subDeltaFx.seq}` : `sub-${encounterKey}-${i}`;
+
     if (isBroken) {
       return (
         <li
-          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          key={subKey}
           data-testid={`encounter-sub-${i}`}
           data-broken="true"
           data-sub-gained={justGained ? 'true' : undefined}
-          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-emerald-800/80 bg-emerald-950/40 text-emerald-400 ${
-            justBroke ? 'fx-sub-broken-flash' : ''
-          }`}
+          style={justBroke ? undefined : subCascadeDelay}
+          className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 border ${
+            corpWatch
+              ? 'rounded-[5px] border-rose-500/30 bg-rose-950/25 text-rose-300/80'
+              : 'rounded-[2px] border-emerald-800/80 bg-emerald-950/40 text-emerald-400'
+          } ${justBroke ? 'fx-sub-broken-flash' : 'fx-enc-sub-in'}`}
         >
           {canCheckSubs && <TerminalSubBox state="broken" />}
-          <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
+          {corpWatch ? (
+            <span className="text-[10px] font-bold tracking-wider text-rose-400 shrink-0">BROKEN</span>
+          ) : (
+            <SubroutineIcon className="w-3 h-3 shrink-0 text-emerald-500/70" />
+          )}
           <span className="min-w-0 flex-1 leading-snug line-through">{sub.label}</span>
           {justBroke && brokenFx && (
             <span
@@ -702,9 +713,10 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     if (canCheckSubs) {
       return (
         <li
-          key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+          key={subKey}
           data-sub-gained={justGained ? 'true' : undefined}
-          className={justGained ? 'fx-sub-gained' : undefined}
+          style={justGained ? undefined : subCascadeDelay}
+          className={justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}
         >
           <button
             type="button"
@@ -728,14 +740,21 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
 
     return (
       <li
-        key={justGained && subDeltaFx ? `sub-${i}-gained-${subDeltaFx.seq}` : i}
+        key={subKey}
         data-testid={`encounter-sub-${i}`}
         data-sub-gained={justGained ? 'true' : undefined}
-        className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded-[2px] border border-slate-700 bg-black/40 text-slate-200 ${
-          justGained ? 'fx-sub-gained' : ''
-        }`}
+        style={justGained ? undefined : subCascadeDelay}
+        className={`relative overflow-hidden flex items-center gap-1.5 text-xs font-mono px-2 py-1 border ${
+          corpWatch
+            ? 'rounded-[5px] border-sky-400/35 bg-sky-950/35 text-slate-100'
+            : 'rounded-[2px] border-slate-700 bg-black/40 text-slate-200'
+        } ${justGained ? 'fx-sub-gained' : 'fx-enc-sub-in'}`}
       >
-        <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+        {corpWatch ? (
+          <span className="text-[10px] font-bold tracking-wider text-sky-300 shrink-0">ARMED</span>
+        ) : (
+          <SubroutineIcon className="w-3 h-3 shrink-0 text-cyan-400" />
+        )}
         <span className="min-w-0 flex-1 leading-snug">{sub.label}</span>
       </li>
     );
@@ -1191,9 +1210,12 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
             corpTheme ? 'border-sky-300/15 bg-white/[0.025]' : 'border-pink-900/50 bg-[#080d14]'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono">
+          <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in flex items-center gap-1.5 min-w-0 shrink-0 text-xs font-mono">
             <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px] shrink-0" />
-            <span className="text-pink-300 font-bold truncate min-w-0 flex-1" title={cardDef(ice).title}>
+            <span
+              className={`font-bold truncate min-w-0 flex-1 ${corpTheme ? 'text-sky-200 font-corp font-semibold' : 'text-pink-300'}`}
+              title={cardDef(ice).title}
+            >
               {cardDef(ice).title}
             </span>
             <span
@@ -1207,10 +1229,10 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
                 type="button"
                 onClick={onInspectIce}
                 data-testid="encounter-ice-details"
-                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-mono text-amber-300 hover:text-amber-100 border ${
+                className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] border ${
                   corpTheme
-                    ? 'rounded-[6px] bg-white/[0.04] hover:bg-white/[0.1] border-sky-300/20'
-                    : 'rounded-[2px] bg-slate-900/80 hover:bg-slate-800 border-slate-700/80'
+                    ? 'rounded-[6px] font-corp text-sky-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.1] border-sky-300/20'
+                    : 'rounded-[2px] font-mono text-amber-300 hover:text-amber-100 bg-slate-900/80 hover:bg-slate-800 border-slate-700/80'
                 }`}
                 title="Inspect card art and rules text"
               >
@@ -1251,11 +1273,14 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
   }
 
   return (
-    <div className="mt-3 border-t border-pink-900/50 pt-3 space-y-2.5" data-testid="encounter-panel">
-      <div className="text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
+    <div
+      className={`mt-3 border-t pt-3 space-y-2.5 ${corpTheme ? 'border-sky-300/15' : 'border-pink-900/50'}`}
+      data-testid="encounter-panel"
+    >
+      <div key={`enc-hdr-${encounterKey}`} className="fx-enc-header-in text-xs font-mono text-slate-300 flex flex-wrap items-center gap-x-1">
         <Keyword id="encounter">Encountering</Keyword>
         <IceTypeIcons types={currentIceTypes} side="ice" row className="text-[10px]" />
-        <span className="text-pink-300 font-bold">{cardDef(ice).title}</span> —{' '}
+        <span className={`font-bold ${corpTheme ? 'text-sky-200' : 'text-pink-300'}`}>{cardDef(ice).title}</span> —{' '}
         <Keyword id="strength">strength</Keyword>{' '}
         <span className="text-cyan-300 font-bold">{targetStrength}</span>
         {encounter.resolvingIndex !== null && <span className="text-amber-300"> • <Keyword id="subroutine">subroutines</Keyword> resolving</span>}

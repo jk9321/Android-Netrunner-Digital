@@ -95,13 +95,15 @@ async function load(dir: string, planOff: string) {
   // One at a time: vite-node never settles concurrent imports of one circular graph
   for (const p of names) mods.push(await m(p));
   const [ai, po, core, decks, hv, ev, vm, iv, runLine, engine, synergy, evaluate, traversal] = mods;
+  // The damage clock's own file (damageClock.ts); a tree from before it has the clear in effectValues.ts
+  const dc = existsSync(join(dir, 'src/ai/damageClock.ts')) ? await m('ai/damageClock.ts') : ev;
   if (planOff) synergy.applyPlanOff(planOff);
   const work = () => ({ e: evaluate.evalCalls.n as number, q: traversal.walkWork.q as number, w: traversal.walkWork.w as number });
   return {
     ai, po, core, decks, work, kept: engine.keptCounts as { on: boolean; audit: boolean; kept: number; taken: number; dropped: number } | undefined,
     clear: () => {
       hv.clearHandCaches();
-      ev.clearDamageThreats();
+      dc.clearDamageThreats();
       vm.clearBuildTargets?.();
       iv.clearDeckShares?.();
       vm.valueLoops?.clear();
