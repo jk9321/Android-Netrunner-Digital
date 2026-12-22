@@ -367,6 +367,16 @@ it('I Ship It, seed 701388, turn 17, with Hype Machine installed: the win that t
   expect(followWinNow(structuredClone(s)).winner).toBe('corp');
 });
 
+// Flood the Market has left HQ while it asks for its target, and counts the iced remotes then: an agenda installed into an iced
+// remote and one into a new remote are still two positions
+it.each([
+  ['butts in seats, seed 702161, turn 14', 'f366-butts-702161-t14'],
+  ['High Speed Rail, seed 702176, turn 10', 'f366-hsr-702176-t10'],
+])('%s: the agenda goes into the iced remote, and Flood the Market finishes it for 3 points', (_, name) => {
+  const s: GameState = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
+  expect(scoreNowPlan(s)?.points).toBe(3);
+});
+
 describe('win-now rezzes a card that takes a click off a double in HQ', () => {
   const SYNCHRO = '36027';
   const FLOOD = '36053';
