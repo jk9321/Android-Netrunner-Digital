@@ -6,7 +6,7 @@ import { evaluate } from './evaluate';
 import { GameRunner } from './playout';
 import { answerPrompt } from './prompts';
 import { noteSwallowed } from './stepCounts';
-import { SearchBudget, couldKillNextTurn, risksTheGame, turnStartDamage, winFromStartAction } from './winNow';
+import { SearchBudget, couldKillNextTurn, nextTurnAtMost, risksTheGame, turnStartDamage, winFromStartAction } from './winNow';
 
 /**
  * Setting up a kill for the Corp's next turn: which play now leaves a board whose next turn wins from its start
@@ -83,7 +83,7 @@ const winsNext = (state: GameState, budget: SearchBudget): boolean => {
 
 /** A card in HQ a kill next turn can be made of: it deals damage on the Corp's turn or as it begins, or places the counters that score one that does. */
 const killCard = (state: GameState, card: CardInstance): boolean =>
-  ownTurnDamage({ ...state, runner: { ...state.runner, tags: Infinity } }, card.cardCode) > 0 || firesAtStart(state, card) || !!placesCountersOf(card.cardCode);
+  ownTurnDamage(nextTurnAtMost(state).most, card.cardCode) > 0 || firesAtStart(state, card) || !!placesCountersOf(card.cardCode);
 
 /**
  * A discard to hand size that keeps every kill card (killCard): the others go, those `worth` rates least first (hand order

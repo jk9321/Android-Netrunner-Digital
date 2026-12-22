@@ -231,6 +231,13 @@ function mostDamaging(state: GameState, points: number, scored: number): GameSta
   };
 }
 
+/** The agendas in HQ and the remotes, and the board with what damage reads at its most in a coming turn that scores the biggest of them. */
+export function nextTurnAtMost(state: GameState): { agendas: CardInstance[]; most: GameState } {
+  const roots = Object.values(state.corp.servers).flatMap(s => s.root);
+  const agendas = [...state.corp.hq, ...roots].filter(c => cardDef(c).type_code === 'agenda');
+  return { agendas, most: mostDamaging(state, Math.max(0, ...agendas.map(c => scoredPointsOf(state, c))), 0) };
+}
+
 /**
  * Whether a kill on the Corp's next turn is worth asking about (nextTurnWin.ts): canStillKill's count for a turn not begun, over
  * a grip of `grip` cards: what the cards in HQ and the roots could deal, a card in HQ that fires as a turn begins
@@ -239,9 +246,7 @@ function mostDamaging(state: GameState, points: number, scored: number): GameSta
 export function couldKillNextTurn(state: GameState, grip: number): boolean {
   if (!plan().winNow) return false;
   const roots = Object.values(state.corp.servers).flatMap(s => s.root);
-  const agendas = [...state.corp.hq, ...roots].filter(c => cardDef(c).type_code === 'agenda');
-  const points = Math.max(0, ...agendas.map(c => scoredPointsOf(state, c)));
-  const most = mostDamaging(state, points, 0);
+  const { agendas, most } = nextTurnAtMost(state);
   const cards = new Set([...usableSources(state), ...roots, ...agendas, ...state.corp.hq.filter(c => turnStartDamage(state, c) !== null)]);
   let damage = 0;
   for (const card of cards) damage += Math.max(ownTurnDamage(most, card.cardCode), turnStartDamage(most, card) ?? 0);
