@@ -112,10 +112,15 @@ function breaker(s: GameState, code: string): void {
 }
 
 describe('R-261b item 7: the Corp\'s choice as the Runner encounters the ice (ZATO City Grid, Anvil)', () => {
-  /** An agenda behind a rezzed Palisade in remote1, Cleaver and the credits to break it; ZATO rezzed in `zatoIn`'s root. */
+  /**
+   * An agenda the Runner knows behind a rezzed Palisade in remote1, the Runner on 5 points (a steal the Corp gives up the
+   * ice to stop), Cleaver and the credits to break it; ZATO rezzed in `zatoIn`'s root.
+   */
   function zatoBoard(zatoIn: string): GameState {
     const s = newGame(3); blankRig(s); s.runner.credits = 6;
     installIceForTest(s, PALISADE, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
+    s.corp.servers.remote1.root[0].runnerKnows = true;
+    s.runner.score = 5;
     installCorpForTest(s, ZATO, zatoIn, true);
     breaker(s, CLEAVER);
     startRunnerTurn(s);

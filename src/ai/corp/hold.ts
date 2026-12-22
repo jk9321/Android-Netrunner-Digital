@@ -418,6 +418,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
     const roomView = start.runnerTurn && view.activeRun ? { ...view, activeRun: null } : view;
     const room = breakRoom(roomView, up, null);
     const stopped = breakCards.filter(i => breakRoom(roomView, up, start.rig[i]) === 0);
+    const choice = encounterChoiceOf(state, c, facts);
     return {
       card: up,
       id: c.instanceId,
@@ -439,7 +440,8 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       // Mestnichestvo's loss needs a hosted advancement counter to remove (TollFacts.whileAdvanced)
       encounterFacts: facts?.encounter?.whileAdvanced && !(c.advancementCounters > 0) ? undefined : facts?.encounter,
       ...(facts?.pass ? { passFacts: facts.pass } : {}),
-      ...encounterChoiceOf(state, c, facts),
+      ...choice,
+      ...(choice.encounterChoice?.resolve ? { hosts: hostedHere(() => true) } : {}),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),
       broken: encounter?.iceId === c.instanceId ? [...encounter.broken] : undefined,
