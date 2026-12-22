@@ -269,6 +269,14 @@ export interface AccessToll {
   rezzed?: true;
   when?: BoardWhen;
 }
+/** A Runner card's reward for a trash (RunFacts.trashReward). */
+export interface TrashReward {
+  on: 'access' | 'corpCard';
+  firstEachTurn?: true;
+  credits?: number;
+  draws?: number;
+  counter?: 'power' | 'virus';
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -298,6 +306,13 @@ export interface RunFacts {
    * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
    * owner (accessPrices.ts trashHit). */
   trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
+  /**
+   * What trashing a Corp card gives the Runner while this card is active (the identity, or installed): `on` 'access', a
+   * card it is accessing (Loup, Audrey v2); 'corpCard', any Corp card (Demolisher, Solidarity Badge, Cacophony);
+   * `firstEachTurn`, the turn's first such trash only; credits gained, cards drawn, one counter placed on this card. Read
+   * by the trash's owner (accessPrices.ts trashGain).
+   */
+  trashReward?: TrashReward;
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */

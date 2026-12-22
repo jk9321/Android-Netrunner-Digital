@@ -202,6 +202,9 @@ export const ELEVATION: Record<string, CardAI> = {
     },
     counters: { power: () => 1.2 }, // 2 counters sabotage 3
     counterFormulas: { power: cacophonyPower },
+    // Its first-each-turn count includes steals, which a breach takes before its trashes: a steal earlier in the same
+    // breach uses it without the trash price knowing (in no Standard list)
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, counter: 'power' } },
   },
   // Rent Rioters
   '35011': {

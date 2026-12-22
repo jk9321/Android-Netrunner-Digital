@@ -266,6 +266,13 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   // `wins`), and the breach's win chance is 1 where it is taken
   // The root's steals read the tolls this breach has not used
   let rootTolled = tolled;
+  // Without a purse each root trash is priced alone: the first-each-turn tolls and rewards one uses are not met again
+  let trashTolled = tolled;
+  const rootTrash = (card: CardInstance): number => {
+    const t = trashNet(state, card, serverId, undefined, grip, trashTolled);
+    if (t.net > 0 && t.used.length) trashTolled = new Set([...(trashTolled ?? []), ...t.used]);
+    return t.net;
+  };
   const steal = (card: CardInstance, worth: number): { net: number } => {
     if (noSteal) return { net: 0 };
     const wins = stealWins(state, stolenPointsOf(card.cardCode, serverId));
@@ -313,7 +320,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       }
       if (noSteal) continue;
       if (purse) trashes.push(card);
-      else value += trashNet(state, card, serverId, undefined, grip, tolled);
+      else value += rootTrash(card);
     } else if (!card.isRezzed) {
       const agenda = remoteAgendaOdds(state, server, card);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; none where the root
@@ -329,7 +336,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       value -= trapCost(state, card.cardCode, placedOn(card), 'rezzed', grip, purse);
       if (accessDamage(state, card.cardCode, placedOn(card), 'rezzed') > grip || noSteal) continue;
       if (purse) trashes.push(card);
-      else value += trashNet(state, card, serverId, undefined, grip, tolled);
+      else value += rootTrash(card);
     }
   }
   if (out) out.win = Math.min(1, Math.max(0, 1 - miss));

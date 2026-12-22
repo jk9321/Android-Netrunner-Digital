@@ -60,12 +60,14 @@ export const LIBERATION: Record<string, CardAI> = {
     // A counter on turns it trashes a Corp card, each a card or a tag gone
     runner: (state, code) => perTurn(state, PACE.paidTrashes * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: (state, card) => optionalTerm(state.runner.tags > 0 ? Math.max(cardRate(state, 'runner', 'later'), cardTag(state, card.cardCode, true, card) * 0.5) : cardRate(state, 'runner', 'later')) }, // A card or a tag removed
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, counter: 'power' } },
   },
   // Audrey v2 (icebreaker)
   '34004': {
     synergy: { gives: { breakers: 1.5, virus: 1 }, wants: { trash: 1.5, discard: 0.5 } },
     // "Hosted virus counter: Break up to 2 subroutines. Trash 1 card from your grip: +3 strength."
-    runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } } },
+    // "Whenever you trash a card you are accessing, place 1 virus counter on this program."
+    runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } }, trashReward: { on: 'access', counter: 'virus' } },
     counters: { virus: () => 1.5 }, // Breaks up to 2 subroutines
   },
   // Banner
