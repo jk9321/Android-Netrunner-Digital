@@ -66,7 +66,7 @@ goes in the shared files.
 | What a run is worth to the Runner as a whole (`runPrices`, `runRestWorth`), the run options and Runner memory types | `runs.ts` |
 | What an ice's subroutines, tolls and encounters cost the Runner (damage, tags, trashed cards, the end of the run; a tank or pay) | `subroutineCosts.ts` (`subroutineCost`, `payOrTank`, `tankDamage`, `tagCost`) |
 | How a breaker gets past one ice: break plans, boosts, copy and stealth credits | `breakPlans.ts` (`breakPlans`, `bestBreakPlan`, `planCost`) |
-| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownIcePrice`, `breakWays`) |
+| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownRoutePrice`, `unrezzedRouteRisk`, `breakWays`) |
 | What the Runner can tell of a server's cards: agenda and trap odds, deny shares | `serverOdds.ts` (`hqAgendaOdds`, `remoteAgendaOdds`, `isTrap`, `rootDeny`) |
 | What one access is worth to the Runner: steals and the steal set, traps, trashes, the purse, the breached server | `accessPrices.ts` (`stealWorth`, `stealSet`, `trashNet`, `breachedServer`) |
 | What a breach of a server is worth to the Runner, summed over its accesses, and the access answer with its tolls | `breachWorth.ts` (`serverWorth`, `serverValue`, `accessAnswer`, `extraAccessWorth`) |

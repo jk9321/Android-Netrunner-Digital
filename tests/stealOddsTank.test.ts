@@ -20,7 +20,7 @@ const odds = (s: GameState, server: string) => inDecision(s, 'corp', () => steal
 
 describe('steal odds: ice the Runner walks through is no wall', () => {
   // Stolen in play, so open is right. The gate prices the unknown Doomscroll as the Runner's walk does (runs.ts
-  // unknownIcePrice: 1.5 credits and 11.1 damage risk at the 1-card grip it starts its next turn with), so it reads closed:
+  // unknownRoutePrice: 1.5 credits and 11.1 damage risk at the 1-card grip it starts its next turn with), so it reads closed:
   // the Runner draws, then runs, within that turn, and the gate prices no draw in that turn. Its next-turn money is in
   // (stealOdds reads nextTurnMoney.ts runnerMoney) and leaves this at 0.038: the grip it would draw first is still unpriced
   it.fails('seed 2071 T3: Sericulture Expansion behind an unrezzed Doomscroll the Corp can rez (2 credits, 1-card grip: its tag and no net damage at 1 tag)', () => {
@@ -66,7 +66,7 @@ describe('steal odds: ice the Runner walks through is no wall', () => {
   };
 
   // The Runner declined remote-1 the next turn with Attini unrezzed and rezzed alike (attini-runner-turn twins)
-  it('report-107 T2: unrezzed Attini is an unknown ice the Runner prices at 1.5 credits and 11.8 damage risk (unknownIcePrice) against a 1-credit pool and a 27% agenda chance: the gate is closed', () => {
+  it('report-107 T2: unrezzed Attini is an unknown ice the Runner prices at 1.5 credits and 11.8 damage risk (unknownRoutePrice) against a 1-credit pool and a 27% agenda chance: the gate is closed', () => {
     expect(odds(attini(false), 'remote-1')).toBeLessThan(0.1);
   });
 
