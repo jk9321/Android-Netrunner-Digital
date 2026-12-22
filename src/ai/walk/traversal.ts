@@ -307,6 +307,12 @@ export interface WalkBoard {
    * encounter"), by rig index, `per` subroutines a power counter, in rig order (the order the walk spends them). Absent: none.
    */
   vials?: { idx: number; per: number }[];
+  /**
+   * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
+   * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
+   * that card's plan alone (the engine's brokeAllWith). Absent: none.
+   */
+  fullBreakGains?: { idx: number; subtype?: string }[];
   badPublicity: number;
   threat: number;
   hq: number;
@@ -1682,15 +1688,27 @@ export class Traversal<V, S extends WalkState = WalkState> {
               continue;
             }
             const list = this.planList(ice, z, w3);
+            // One plan breaks every subroutine of the encounter: its breaker's full-break gain (Curupira)
+            const whole = z === b && b === subs.length && !ice.broken?.some(Boolean);
             for (let i = 0; i < list.length; i++) {
               const p = list[i];
-              if (this.usable(w3, p)) best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, w => this.payPlan(w, p, resolve)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
+              const then = whole ? (w: S) => resolve(this.fullBreak(w, p.breaker, types)) : resolve;
+              if (this.usable(w3, p)) best = this.atFloor(best) ? best : this.r.runner(best, as(self(w3, w => this.payPlan(w, p, then)), x, byClicks, bySelf, this.st ? { key: this.planKey(ice, z, w3), i } : undefined, p.lower?.n, v));
             }
           }
         }
       }
     }
     return best;
+  }
+
+  /** A power counter on `breaker` where it gains one by fully breaking an ice of these subtypes (WalkBoard.fullBreakGains). */
+  private fullBreak(ws: S, breaker: number, types: string[]): S {
+    const g = this.board.fullBreakGains?.find(x => x.idx === breaker);
+    if (!g || ws.gone.includes(breaker) || (g.subtype && !types.includes(g.subtype))) return ws;
+    const power = [...ws.power];
+    power[breaker]++;
+    return { ...ws, power };
   }
 
   /** The breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */
