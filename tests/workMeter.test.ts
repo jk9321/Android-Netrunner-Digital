@@ -31,8 +31,10 @@ import { inDecision } from './helpers/pricing';
  */
 
 const saved = { ...PLANNER.workCap };
+const savedAgain = { ...PLANNER.askAgain };
 afterEach(() => {
   Object.assign(PLANNER.workCap, saved);
+  Object.assign(PLANNER.askAgain, savedAgain);
 });
 
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -229,6 +231,11 @@ describe("the Runner's work cap (R-270: the Corp cap's shape)", () => {
 
   it('a cap inside a later line: the lines it stopped are not eligible, the ones before keep their values, the line is not kept, the same each time', () => {
     const open = runnerDecision();
+    // A capped decision is not asked again (askAgainWhenClose runs only when nothing was cut): its finished lines keep
+    // their first-deal values, the uncapped decision's values without the second deal
+    PLANNER.askAgain.best = 0;
+    const first = runnerDecision();
+    Object.assign(PLANNER.askAgain, savedAgain);
     // A cap inside the decision that stops it after at least one finished line (the first fraction of its work that does)
     let a: ReturnType<typeof runnerDecision> | undefined;
     for (const f of [0.3, 0.5, 0.7, 0.9]) {
@@ -247,11 +254,11 @@ describe("the Runner's work cap (R-270: the Corp cap's shape)", () => {
     expect(a.corpTallied).toBe(0);
     expect(a.work![0]).toBeGreaterThanOrEqual(PLANNER.workCap.runner);
     expect(a.work![0]).toBeLessThan(open.work![0]);
-    // The lines played are the first candidates, each with its uncapped value or stopped (-Infinity), and one at least
+    // The lines played are the first candidates, each with its first-deal value or stopped (-Infinity), and one at least
     // stopped or not played
     expect(a.values.length).toBeLessThanOrEqual(open.values.length);
-    a.values.forEach((v, i) => expect(v === open.values[i] || v === -Infinity).toBe(true));
-    expect(a.values.length < open.values.length || a.values.some((v, i) => v !== open.values[i])).toBe(true);
+    a.values.forEach((v, i) => expect(v === first.values[i] || v === -Infinity).toBe(true));
+    expect(a.values.length < first.values.length || a.values.some((v, i) => v !== first.values[i])).toBe(true);
     const best = a.values.indexOf(Math.max(...a.values));
     expect(a.pick).toEqual(a.actions[best]);
     expect(a.memory.line).toEqual([]);

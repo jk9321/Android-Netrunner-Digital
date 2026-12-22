@@ -29,7 +29,7 @@ describe('askAgainWhenClose: a second value for the close rows only', () => {
   });
   it('a row the second deal returns null for keeps its first value; with fewer than two close rows nothing is asked', () => {
     const r = rows(5, 4.8);
-    askAgainWhenClose(r, { within: 1.0, best: 3 }, near => near.map((x, i) => (i ? null : 1)));
+    askAgainWhenClose(r, { within: 1.0, best: 3 }, near => near.map((_x, i) => (i ? null : 1)));
     expect(r.map(x => x.value)).toEqual([3, 4.8]);
     let called = false;
     askAgainWhenClose(rows(5, 3.9), { within: 1.0, best: 3 }, near => ((called = true), near.map(() => 0)));
