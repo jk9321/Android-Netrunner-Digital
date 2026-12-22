@@ -38,10 +38,11 @@ export const WIN_NOW = {
 };
 
 /**
- * How far a search reaches: 'base' is every turn's; 'wide' (wideTurn), 'beside' (besideTurn) and 'rd' (rdTurn) are searches
- * of their own after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ * How far a search reaches: 'base' is every turn's; 'wide' (wideTurn), 'beside' (besideTurn), 'rd' (rdTurn) and 'answers' (the
+ * win search alone: lines through a question the Runner answers, tried when the base search met one) are searches of their own
+ * after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
  */
-type Reach = 'base' | 'wide' | 'beside' | 'rd';
+type Reach = 'base' | 'wide' | 'beside' | 'rd' | 'answers';
 
 /** Test-only (tests/winNowReach.test.ts, the soundness sweep): `uncut` switches canStillWin off, so every line is searched. */
 export const winNowBound = { uncut: false };
@@ -107,7 +108,9 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   // A prompt of the Corp's own open (Seamless Launch's target): the card resolving has left HQ and what it places is
   // not on the board yet, so neither side of the count sees it. Not cut there: the bound stays an upper bound (stage 0b,
   // spec-stage0b.md; rules 1.17.2, 1.17.3a), and the line is judged again once the prompt is answered.
-  if (activePrompt(state)?.side === 'corp') return true;
+  // The same for the Runner's answer to a Corp card (Measured Response's 8 credits)
+  const open = activePrompt(state);
+  if (open?.side === 'corp' || (open && reach === 'answers')) return true;
   const installed = Object.values(corp.servers).flatMap(s => s.root);
   const sources = usableSources(state);
   let budget = corp.clicks;
@@ -493,7 +496,7 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
   return `${corp.clicks}|${corp.credits}|${corp.score}/${pointsToWin(state, 'corp')}|${corp.hq
     .map(c => c.cardCode)
     .sort()
-    .join(',')}|${roots}|${prompt ? `${prompt.id}${'source' in prompt ? `:${prompt.source.data?.cardId ?? ''}` : ''}` : ''}${reach === 'rd' ? `|${turnFlag(state, TurnFlag.operationsPlayed) > 0}|${turnFlag(state, TurnFlag.mandatesPlayed) > 0}|${state.corp.archives.faceDown.map(c => c.cardCode).sort().join(',')}` : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}`;
+    .join(',')}|${roots}|${prompt ? `${prompt.id}${'source' in prompt ? `:${prompt.source.data?.cardId ?? ''}` : ''}` : ''}${reach === 'rd' ? `|${turnFlag(state, TurnFlag.operationsPlayed) > 0}|${turnFlag(state, TurnFlag.mandatesPlayed) > 0}|${state.corp.archives.faceDown.map(c => c.cardCode).sort().join(',')}` : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}${reach === 'answers' ? `|${state.runner.credits}|${state.runner.stack.length}` : ''}`;
 }
 
 /**
@@ -507,11 +510,15 @@ export function winNowAction(state: GameState, near = false): GameAction | null 
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, 'base') ?? (wideTurn(state) ? winLine(state, 'wide') : null) ?? (!near && besideTurn(state) ? winLine(state, 'beside') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
+  const met = { runnerPrompt: false };
+  return winLine(state, 'base', met) ?? (wideTurn(state) ? winLine(state, 'wide') : null) ?? (!near && besideTurn(state) ? winLine(state, 'beside') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null) ?? (!near && met.runnerPrompt ? winLine(state, 'answers') : null);
 }
 
-/** winNowAction's search. */
-function winLine(state: GameState, reach: Reach): GameAction | null {
+/**
+ * winNowAction's search. A line stops at a question the Runner answers, noted in `met`; the 'answers' search goes on through it,
+ * and the line wins only when it wins after every answer the Runner may give.
+ */
+function winLine(state: GameState, reach: Reach, met = { runnerPrompt: false }): GameAction | null {
   if (!canStillWin(state, undefined, reach)) return null;
   // Nothing hidden on the Runner's side either (found-list row 27): a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
@@ -520,18 +527,35 @@ function winLine(state: GameState, reach: Reach): GameAction | null {
   // only their number matters (rule 10.4.2), so a card gone to the heap is no leak. A win by points does not read the
   // grip, and score-now never does, so neither is cut: Touch-ups still places its counters on those lines.
   // Per code, no more grip cards than the Corp surely knows are there (certainHandCards; 10.2.2b, 1.12.3)
-  const known = new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
-  const hidden = state.runner.grip.filter(c => !known.has(c.instanceId)).map(c => c.instanceId);
+  const sure = new Set(certainHandCards(state, 'runner').map(c => c.instanceId));
+  const hidden = state.runner.grip.filter(c => !sure.has(c.instanceId)).map(c => c.instanceId);
   const blind = (s: GameState) => hidden.every(id => s.runner.grip.some(c => c.instanceId === id) || s.runner.heap.some(c => c.instanceId === id));
-  const seen = new Set<string>();
+  // Each position's result: a won one can come up again after another of the Runner's answers
+  const seen = new Map<string, boolean>();
   let nodes = 0;
   const search = (s: GameState, depth: number): boolean => {
     if (s.winner === 'corp') return s.corp.score >= pointsToWin(s, 'corp') || blind(s);
     if (s.winner || s.activePlayer !== 'corp' || s.activeRun || depth >= WIN_NOW.depth || nodes >= WIN_NOW.nodes) return false;
+    const asksRunner = activePrompt(s)?.side === 'runner';
+    if (asksRunner && reach !== 'answers') {
+      met.runnerPrompt = true;
+      return false;
+    }
     if (!canStillWin(s, undefined, reach)) return false;
     const k = key(s, true, reach);
-    if (seen.has(k)) return false;
-    seen.add(k);
+    const known = seen.get(k);
+    if (known !== undefined) return known;
+    seen.set(k, false);
+    if (asksRunner) {
+      const answers = getLegalActions(s, 'runner');
+      const wins = answers.length > 0 && answers.every(answer => {
+        nodes++;
+        const next = goesOn(s, answer, executeAction(s, answer), reach);
+        return !!next && search(next, depth);
+      });
+      seen.set(k, wins);
+      return wins;
+    }
     for (const action of steps(s, reach)) {
       nodes++;
       let next: GameState;
@@ -544,7 +568,10 @@ function winLine(state: GameState, reach: Reach): GameAction | null {
       const kept = goesOn(s, action, next, reach);
       if (!kept) continue;
       next = kept;
-      if (search(next, depth + stepOf(action, reach))) return true;
+      if (search(next, depth + stepOf(action, reach))) {
+        seen.set(k, true);
+        return true;
+      }
       if (nodes >= WIN_NOW.nodes) return false;
     }
     return false;
