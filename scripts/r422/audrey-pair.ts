@@ -1,6 +1,6 @@
 /**
- * Audrey v2 pair (count-only, never merges): the Standard-pool pair script on 1,350 fresh deals of the two Runner decks
- * that play Audrey v2 (seeds 422000 to 423349, 45 a Corp list and Runner deck). One JSON line a game: winner and how,
+ * Audrey v2 pair (count-only, never merges): the Standard-pool pair script on 1,350 fresh deals of girl wants her third, one of the two Runner decks
+ * that play Audrey v2 (seeds 424000 to 425349, 90 a Corp list). One JSON line a game: winner and how,
  * scores, turns, per-side agent ms and the behaviour lines. Base and arm run this same script on their own trees.
  *   ai-script script=r422/audrey-pair split=256 (SHARD k/n, OUT_DIR)
  */
