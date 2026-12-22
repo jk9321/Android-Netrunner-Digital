@@ -442,7 +442,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Nanomanagement
   '35043': { synergy: { gives: { advance: 1 } }, clicksGiven: 1 },
   // Top-Down Solutions
-  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } } },
+  '35044': { usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { draw: 1, install: 1 } }, installsFromHq: 2 },
   // Mercia B4LL4RD
   '35045': {
     usableFrom: ['HQ'],
@@ -535,7 +535,7 @@ export const ELEVATION: Record<string, CardAI> = {
     },
   },
   // Nebula Talent Management
-  '35057': { takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
+  '35057': { clicksGiven: 1, takesFromRd: true, synergy: { wants: { operations: 2 }, when: ['successfulRun'] } },
   // Synapse Global
   '35058': {
     usableFrom: ['HQ'],
