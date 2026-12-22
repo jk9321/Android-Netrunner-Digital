@@ -429,11 +429,12 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
     .flatMap(s => s.root.map(c => `${c.cardCode}:${c.advancementCounters ?? 0}${agendaKey(state, c)}${iced && s.ice.length ? ':iced' : ''}${reach === 'trade' && isTrade(c) && c.isRezzed ? ':rezzed' : ''}${c.isRezzed && getCardScript(c.cardCode)?.modifiers?.playClickDiscount ? ':off' : ''}`))
     .sort()
     .join(',');
+  // With the card an open install question places: the same question about another card is another position
   const prompt = activePrompt(state);
   return `${corp.clicks}|${corp.credits}|${corp.score}/${pointsToWin(state, 'corp')}|${corp.hq
     .map(c => c.cardCode)
     .sort()
-    .join(',')}|${roots}|${prompt ? prompt.id : ''}${reach === 'trade' ? `|${state.corp.archives.faceDown.map(c => c.cardCode).sort().join(',')}` : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}`;
+    .join(',')}|${roots}|${prompt ? `${prompt.id}${'source' in prompt ? `:${prompt.source.data?.cardId ?? ''}` : ''}` : ''}${reach === 'trade' ? `|${state.corp.archives.faceDown.map(c => c.cardCode).sort().join(',')}` : ''}${runner ? `|${state.runner.grip.length}|${state.runner.tags}` : ''}`;
 }
 
 /**
