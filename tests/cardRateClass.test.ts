@@ -121,6 +121,8 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
   // R-390 S12: a draw subroutine's card is in HQ now (Jailbreak's success draws' class)
   'subroutineCosts.ts': [['now', 'corpDrawPrice: the cards a draw subroutine gives the Corp']],
   'accessPrices.ts': [['later', "trashedWorth: an accessed R&D card's trash, the next card drawn in its place"]],
+  // A card an effect draws for the Runner now (rules 5.7.2a): in the grip this turn, kept to the hand limit
+  'effectDraw.ts': [['now', 'effectDrawWorth: a card an effect draws for the Runner now']],
 };
 
 const AI = join(import.meta.dirname, '..', 'src', 'ai');
