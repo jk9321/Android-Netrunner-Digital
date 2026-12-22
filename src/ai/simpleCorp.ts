@@ -27,7 +27,7 @@ import { scoreNowPlan, winNowAction } from './winNow';
 
 import { PlanMemory, corpDecisionView, countHonest, planTurn, promptCardsInPlace } from './turnPlanner';
 import { chargeMeter, meterMark, meterSince, type MeterWork } from './workMeter';
-import { type ReplyCall, replySampled } from './runnerReply';
+import { type ReplyCall, corpKnownRdSlots, replySampled } from './runnerReply';
 import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
@@ -624,7 +624,30 @@ function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean 
   return rezAllowed(s, card, keep) && (cost === 0 || s.corp.credits - cost >= keep);
 }
 
-/** The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable, then begin. */
+/** The points a score-this-turn line takes (scoreNowPlan) if the turn begins from `s` now, with only the cards the Corp holds or knows it draws (10.2.2b). */
+function turnScore(s: GameState): number {
+  const begun = settledOnce(s, { type: 'START_TURN', player: 'corp' });
+  if (!begun) return 0;
+  const known = corpKnownRdSlots(s);
+  const unseen = new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+  return scoreNowPlan({ ...begun, corp: { ...begun.corp, hq: begun.corp.hq.filter(c => !unseen.has(c.instanceId)) } })?.points ?? 0;
+}
+
+/**
+ * Whether a rez before the turn begins gives up points this turn would score without it: the credits its advances need, the
+ * tag its line needs (Nihilo Agent removes one as the turn begins).
+ */
+function rezCostsScore(s: GameState, rez: GameAction): boolean {
+  const without = turnScore(s);
+  if (!without) return false;
+  const after = settledOnce(s, rez);
+  return !!after && turnScore(after) < without;
+}
+
+/**
+ * The turn-start window (rule 5.6.1b): rez assets while the money keeps the agenda's ice rezzable and no score this turn is
+ * lost (rezCostsScore), then begin.
+ */
 function turnStart(ctx: Ctx): GameAction {
   const s = ctx.view;
   if (ctx.freeOk) {
@@ -636,7 +659,7 @@ function turnStart(ctx: Ctx): GameAction {
       // Root rezzes by the card's window (rezKeepsMoney): turn-start payers, La Costa Grid, Clearinghouse; other upgrades
       // wait for a run (waitsForRun) or for their own-turn trigger (triggerRez)
       if (waitsForRun(card)) continue;
-      if (rezKeepsMoney(s, card, keep)) return a;
+      if (rezKeepsMoney(s, card, keep) && !rezCostsScore(s, a)) return a;
     }
   }
   return find(ctx, a => a.type === 'START_TURN') ?? fallback(ctx.state);
