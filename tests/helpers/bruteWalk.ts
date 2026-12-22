@@ -280,7 +280,13 @@ export function bruteWith(factsOf: FactsOf) {
               if (self(w2, resolve)) return true;
               continue;
             }
-            for (const p of this.walk['planList'](ice, z, w2) as WalkPlan[]) if (this.usable(w2, p) && self(w2, w => this.payPlan(w, p, resolve))) return true;
+            // One plan breaks every subroutine: its breaker's full-break counter (Curupira; Lobisomem on a code gate; 6.5.7a)
+            const whole = z === b && b === ice.subs.length && !ice.broken?.some(Boolean);
+            const gain = (w: S, i: number): S => {
+              const g = ((this.walk['board'] as WalkBoard).fullBreakGains ?? []).find(x => x.idx === i);
+              return g && !w.gone.includes(i) && (!g.subtype || types.includes(g.subtype)) ? { ...w, power: w.power.map((n, k) => (k === i ? n + 1 : n)) } : w;
+            };
+            for (const p of this.walk['planList'](ice, z, w2) as WalkPlan[]) if (this.usable(w2, p) && self(w2, w => this.payPlan(w, p, whole ? x => resolve(gain(x, p.breaker)) : resolve))) return true;
           }
         }
       }

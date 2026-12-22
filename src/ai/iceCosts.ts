@@ -1,7 +1,7 @@
 import { CardInstance, GameState, getCardDefinition, getCardScript } from '../core';
 import { runDestination } from '../core/engine/priority';
 import { iceScript, iceSubtypes, installedIcebreakers } from '../core/engine/ice';
-import { counters } from '../core/engine/cardEffects';
+import { counters, threatLevel } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
 import { onePool, poolIce } from './hiddenPool';
 import { counterWorthOf, runnerEffect } from './effectValues';
@@ -18,8 +18,8 @@ import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
 import type { RunOptions } from './runs';
 
 /**
- * What an ice and its approach cost the Runner: the price of getting past one ice (icePrice, iceCost; unknownIcePrice
- * and unrezzedDamageRisk for an ice the Runner can't see), whether the Corp can rez it (corpRezzes, rezzableAside), the
+ * What an ice and its approach cost the Runner: the price of getting past one ice (icePrice, iceCost; unknownRoutePrice
+ * and unrezzedRouteRisk for the ice the Runner can't see), whether the Corp can rez it (corpRezzes, rezzableAside), the
  * credits a run needs for the ice ahead (iceCreditNeed, creditsAhead), approach tolls and bioroid clicks
  * (approachCost, bioroidClicks), and the bypasses a run takes (bypassesAhead, runBypasses). It reads no value from
  * runs.ts.
@@ -29,13 +29,13 @@ import type { RunOptions } from './runs';
  * The one "can the Corp rez it" read for a card the Corp has not rezzed, as the Runner's prices and the Corp's steal odds
  * ask it: the Corp's credits (and `income` it gains first) cover `cost`. An unknown ice's default is the measured
  * rich/broke split (K.unknownIceRichAt: the odds re-count measured the pass rates there, effectValues.ts ICE_PASS). Readers
- * whose number differs on purpose pass it in: a known card's own rez cost (unrezzedDamageRisk's pool cards, an Archives
+ * whose number differs on purpose pass it in: a known card's own rez cost (poolDamages' pool cards, an Archives
  * grid the Runner knows, the Corp's ice in HQ for digValue), the walk's "the least it can pay" (corpCanRez: 1 + rezTax).
  * The credit slide's broke point (valueModel.ts K.brokeCredits) is not this read: a learned point on a slope, for both sides.
  */
 export const corpRezzes = (state: GameState, cost: number = P(K.unknownIceRichAt), income = 0): boolean => state.corp.credits + income >= cost;
 export function icePrice(state: GameState, ice: CardInstance): IcePrice {
-  // Unrezzed: a guess at the credits it will take (rezzed on approach, 6.9.2c); its damage risk is the run's (unrezzedDamageRisk)
+  // Unrezzed: a guess at the credits it will take (rezzed on approach, 6.9.2c); its damage risk is the route's (unrezzedRouteRisk)
   if (!ice.isRezzed) return { credits: corpRezzes(state) ? P(K.unknownIceCreditsRich) : P(K.unknownIceCreditsBroke), value: 0 };
   const plain = plainIcePrice(state, ice);
   const physarum = physarumCost(state, ice);
@@ -44,23 +44,32 @@ export function icePrice(state: GameState, ice: CardInstance): IcePrice {
 /**
  * The ice cards of the Corp's decklist the Runner has not seen: HQ, R&D, facedown Archives and the installed ice it
  * doesn't know (no hand or order read; rule 10.2.2a). The pool an unknown facedown ice is drawn from, read by
- * unrezzedDamageRisk and by a trojan's facedown host (counterValues.ts trojanHostWorth).
+ * poolDamages and by a trojan's facedown host (counterValues.ts trojanHostWorth).
  */
 export function unseenIcePool(state: GameState): CardInstance[] {
   return poolIce(onePool(state, 'runner'));
 }
 /**
- * The damage an unrezzed ice may do: each ice still unseen in the Corp's decklist (HQ, R&D, facedown Archives and
- * installed ice the Runner hasn't seen; no hand or order read), as if it were this one rezzed on approach (6.9.2c) by a
- * Corp that can pay its rez cost, does the damage its subroutines let through in order (tankDamage) when the Runner
- * can't pay to break them; priced by damageWorth at the grip, averaged over the pool. Rules 9.8.7b, 10.4.4. Replaces
- * the 0 the flat guess gave (RUNNER-UNREZZED-FLAT: Karunā's 2 net on 1 card, Empiricist and Doomscroll on 2). Read by
- * the Runner's run prices (runRestWorth, and unknownIcePrice for the walk's outside price and the Corp's steal gate), not by
- * icePrice, which the Corp's own ice valuations also read.
- * Priced once per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
+ * The board an ice's subroutines resolve on: with no credits for the Runner where the ice's threat ability stops any credit
+ * being spent while they resolve (holdFacts.resolvingNoSpend, Attini from threat 3; 1.16.11, 9.3.6f), so no "unless the
+ * Runner pays" is paid; else the board itself. Read by every tank of a known or pool ice (plainIcePrice, limitedBreak,
+ * poolDamages); breaking is not resolving, so a break plan still pays.
  */
-export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number {
-  const damages = memo(state, 'unrezzedIceDamage', () => {
+function resolvingBoard(state: GameState, code: string): GameState {
+  const noSpend = CARDS[code]?.holdFacts?.resolvingNoSpend;
+  return noSpend && threatLevel(state) >= noSpend.threatAtLeast ? memo(state, 'resolvingNoSpendBoard', () => ({ ...state, runner: { ...state.runner, credits: 0 } })) : state;
+}
+/**
+ * The damage each ice still unseen in the Corp's decklist (unseenIcePool: HQ, R&D, facedown Archives and installed ice
+ * the Runner hasn't seen; no hand or order read) does as this unrezzed ice, rezzed on approach (6.9.2c) by a Corp that
+ * can pay its rez cost: the damage its subroutines let through in order (tankDamage) when the Runner can't pay to break
+ * them, plus the net damage its rez may do (holdFacts.rezDuringRun.netDamage, Anemone: the Corp trashes a card from HQ,
+ * so only while HQ holds one); its tank on resolvingBoard (Attini's threat ability). Rules 9.8.7b, 10.4.4. A seen card
+ * is not in the pool: a known or rezzed ice is priced as itself.
+ * One list per state: the first unrezzed ice asked about stands for the position (strength bonuses by server aside).
+ */
+function poolDamages(state: GameState, ice: CardInstance): number[] {
+  return memo(state, 'unrezzedIceDamage', () => {
     const pool = unseenIcePool(state);
     const byCode = new Map<string, number>();
     return pool.map(c => {
@@ -71,22 +80,54 @@ export function unrezzedDamageRisk(state: GameState, ice: CardInstance): number 
       const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
       const plan = bestBreakPlan(state, as, subs.length);
       const rezzable = corpRezzes(state, getCardDefinition(c.cardCode).cost ?? 0);
-      const damage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(state, subs).damage;
-      byCode.set(c.cardCode, damage);
-      return damage;
+      const subDamage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(resolvingBoard(state, c.cardCode), subs).damage;
+      const rezDamage = rezzable && state.corp.hq.length > 0 ? (CARDS[c.cardCode]?.holdFacts?.rezDuringRun?.netDamage ?? 0) : 0;
+      byCode.set(c.cardCode, subDamage + rezDamage);
+      return subDamage + rezDamage;
     });
   });
-  if (damages.length === 0) return 0;
-  return damages.reduce((n, d) => n + (d > 0 ? damageWorth(state, d, false, undefined, true) : 0), 0) / damages.length;
 }
 /**
- * The Runner's price of an unknown unrezzed ice: icePrice's credit guess, and in its value the run's damage risk
- * (unrezzedDamageRisk). Read by the walk's outside price (walkWorth.ts outsidePrice) and the Corp's stealOdds gate
- * (effectValues.ts seenWayIn, the Runner's view).
+ * The damage risk of the unknown unrezzed ice on one route, together: each is an independent draw from the unseen pool
+ * (poolDamages; drawn with replacement, a stated approximation), the damages summed over the route and priced once by
+ * damageWorth, so two unknown ice against a small grip read the flatline their sum risks where one by one they did not.
+ * `taken`: the damage the Runner already takes from the known ice on the same route (its tanks), which comes off the
+ * grip first. Read by every Runner-view run price of unknown ice: the walk's outside price, runRestWorth and the Corp's
+ * steal gate (unknownRoutePrice). Memoed per state by the number of ice and `taken`.
  */
-export function unknownIcePrice(state: GameState, ice: CardInstance): IcePrice {
-  const price = icePrice(state, ice);
-  return { credits: price.credits, value: price.value + unrezzedDamageRisk(state, ice) };
+export function unrezzedRouteRisk(state: GameState, ices: CardInstance[], taken = 0): number {
+  if (ices.length === 0) return 0;
+  const damages = poolDamages(state, ices[0]);
+  if (damages.length === 0) return 0;
+  return memo(state, `unrezzedRouteRisk:${ices.length}:${taken}`, () => {
+    const one = new Map<number, number>();
+    for (const d of damages) one.set(d, (one.get(d) ?? 0) + 1 / damages.length);
+    let route = new Map<number, number>([[0, 1]]);
+    for (let k = 0; k < ices.length; k++) {
+      const next = new Map<number, number>();
+      for (const [t, p] of route) for (const [d, q] of one) next.set(t + d, (next.get(t + d) ?? 0) + p * q);
+      route = next;
+    }
+    const grip = Math.max(0, state.runner.grip.length - taken);
+    let risk = 0;
+    for (const [t, p] of route) if (t > 0) risk += p * damageWorth(state, t, false, grip, true);
+    return risk;
+  });
+}
+/**
+ * The Runner's price of the unknown unrezzed ice on one route: icePrice's credit guess for each, and in its value their
+ * damage risk together (unrezzedRouteRisk, after `taken` from the known ice). Read by the walk's outside price
+ * (walkWorth.ts outsidePrice) and the Corp's stealOdds gate (effectValues.ts seenWayIn, the Runner's view).
+ */
+export function unknownRoutePrice(state: GameState, ices: CardInstance[], taken = 0): IcePrice {
+  let credits = 0;
+  let value = 0;
+  for (const ice of ices) {
+    const price = icePrice(state, ice);
+    credits += price.credits;
+    value += price.value;
+  }
+  return { credits, value: value + unrezzedRouteRisk(state, ices, taken) };
 }
 /** Estimated cost to get past one piece of ice, as the Runner sees it: icePrice's credits and value together. */
 export function iceCost(state: GameState, ice: CardInstance): number {
@@ -105,11 +146,12 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
   return credits <= runBudget(state, findInstalledCorpCard(state, ice.instanceId)?.server.id) ? credits : undefined;
 }
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
-  // Botulus breaks the worst subroutines for free; the rest are tanked or broken
-  const { kept, funhouse } = encounterSubs(state, ice);
+  // Botulus breaks the worst subroutines for free; the rest are tanked or broken (the tank on resolvingBoard)
+  const resolving = resolvingBoard(state, ice.cardCode);
+  const { kept, funhouse } = encounterSubs(resolving, ice);
   const subs = kept.map(p => p.cost);
   if (subs.length === 0) return { credits: 0, value: funhouse };
-  const tank = tankOf(state, kept, funhouse);
+  const tank = tankOf(resolving, kept, funhouse);
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
@@ -131,7 +173,7 @@ function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number;
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);
   const value = rest.reduce((n, p) => n + p.cost, 0);
-  const { damage, lethal, tagEnd } = tankDamage(state, rest);
+  const { damage, lethal, tagEnd } = tankDamage(resolvingBoard(state, ice.cardCode), rest);
   return value === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
 }
 /**

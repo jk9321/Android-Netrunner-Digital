@@ -91,6 +91,9 @@ describe("the golden boards (leg 1c)", () => {
   // rises by the toll the Runner pays, its cheaper way: [this turn, the next turn] (2 clicks on the next turn, 2 in
   // earned credits; this turn 2 where the clicks cover it, else the 5 credits; a twin is the next branch's board, so two
   // twins move too); `holds` and every other reader stay.
+  // R-445: the walk reads Curupira's counter gained by a full break, so at 2 counters it breaks Capacitor fully (both
+  // subroutines, 4 credits; the ETR alone is 3) for the third counter and bypasses Pharos: 9 -> 4 (the 2-counter board,
+  // and the 3-counter board's twin); `holds` and every other reader stay.
   const W0B: Record<
     "readers" | "twin",
     Record<string, number | [number, number]>
@@ -100,6 +103,7 @@ describe("the golden boards (leg 1c)", () => {
       "Manegarm Skunkworks / rezzed, 2 clicks: credits": [5, 2],
       "Manegarm Skunkworks / rezzed, neither": [5, 2],
       "Malandragem / counter, strength 3 ice, flag unset": 0,
+      "Curupira / 2 counters": 4,
       "Curupira / 3 counters": 3,
       "Curupira / 6 counters": 0,
       "Laser Pointer / AP ice": 0,
@@ -113,6 +117,7 @@ describe("the golden boards (leg 1c)", () => {
       "Malandragem / counter, its once-per-turn flag set": 0,
       "Malandragem / counter, ice of strength 4 (does not fit)": 0,
       "Curupira / 2 counters": 3,
+      "Curupira / 3 counters": 4,
       "Curupira / 6 counters": 3,
       "Laser Pointer / none ice": 0,
       "Fransofia Ward / Corp 14 credits": 0,
