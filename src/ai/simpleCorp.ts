@@ -343,6 +343,8 @@ function netCredits(view: GameState, a: GameAction): { after: GameState; net: nu
   return { after, net: after.corp.credits - view.corp.credits };
 }
 
+const installedCount = (s: GameState): number => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
+
 /** Whether a played card or ability did something beyond spending itself: the Runner lost something, the Corp gained. */
 function didSomething(before: GameState, after: GameState): boolean {
   if (after.winner === 'corp') return true;
@@ -352,8 +354,7 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (r1.grip.length < r0.grip.length || r1.tags > r0.tags || r1.credits < r0.credits || rig(r1) < rig(r0)) return true;
   if (after.corp.credits > before.corp.credits) return true;
   if (after.corp.score > before.corp.score) return true;
-  const installed = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
-  if (installed(after) > installed(before)) return true;
+  if (installedCount(after) > installedCount(before)) return true;
   // Cards drawn or fetched into HQ (the played card itself left)
   if (after.corp.hq.length >= before.corp.hq.length) return true;
   return countersDoSomething(before, after);
@@ -957,7 +958,12 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const terminal = ctx.legal.filter(a => isTerminalPlay(s, a));
   // Such a card's use is the line's alone (above), never a step's generic ability
   const lineUses = ctx.legal.filter(a => agendaCountersUse(s, a));
-  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses];
+  // An agenda's own ability used from HQ trashes it (Slash and Burn Agriculture: "reveal and trash this agenda from HQ"),
+  // faceup in Archives for the Runner to steal: the uses that score this turn are the score line's (scoreFirst, above), and
+  // of the others only an install (Eminent Domain: install and rez 1 card for 5 less) can be worth the agenda
+  const installs = (a: GameAction) => installedCount(netCredits(s, a)?.after ?? s) > installedCount(s);
+  const agendaUses = ctx.legal.filter(a => a.type === 'USE_ABILITY' && hq.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)) && !installs(a));
+  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
     ctx: stepCtx,
