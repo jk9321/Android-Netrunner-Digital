@@ -59,6 +59,7 @@ The one seam through which the valuation layer and prompts.ts reach a Corp owner
   - The literal count rises by 3 (1,109 to 1,112): the card-text numbers in the new facts (Coalescence's 2 credits a counter, Side Hustle's 6, Lightning Laboratory's 2), facts the walk applies, not worths.
   - Found-list row 60: a Corp subroutine that installs ice (Brân 1.0, Ansel 1.0) is inert in the walk …
 - The card facts the walk reads (`holdFacts` in src/ai/cards/<set>.ts: turn start, turn end, rez …)
+- The Corp's own root defences (`HoldOptions.rootDefences`, src/ai/corp/hold.ts `defendedTurn`: approach tolls and one run stopper in the root, the unrezzed ones it can pay for) are read by `iceFit.ts` `runnerTurnHold` alone. The other readers of `serverHold` do not ask for them: `corp/rezMoney.ts` (feeds `evaluate`), `corp/rez.ts`, `rezTiming.ts` (match-point rez) and `winNow.ts` (score-now's drop rule). Not counted, each toward "does not hold": a stopper's second use in the turn, stopper ice (Event Horizon), an identity's or a scored agenda's stop. Not counted toward "holds": what Void's two HQ cards were worth.
 - The run stand at an open subroutine choice reads the resolved board only (ai-hold-audit-fixes …)
 - CLOSED (R-C1 W0b commit 1, row 88a, cut row 13): whether a rig bypass is walked was decided by a …
 - A credit floor under a locked pool (found-list row 88 f; pinned known-failing at the V-C …)
@@ -201,7 +202,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:42`)]
 - **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:321`)]
 - **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1283`)]
-- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:547`), `fromTurnStart` (`src/ai/walk/traversal.ts:1021`)]
+- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:627`), `turnStartOf` (`src/ai/corp/hold.ts:601`), `fromTurnStart` (`src/ai/walk/traversal.ts:1021`)]
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:507`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -252,7 +253,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Readers:** `agendaWorth` (`src/ai/evaluate.ts:539`), `agendaWorth` (`src/ai/evaluate.ts:539`), `agendaWorth` (`src/ai/handValues.ts:50`).
 - **Caches, context:** none of its own; reads `stealOdds` and `runSuccess` (`memo`). Context: `plan.openSteal`, `plan.oracle.safestRemote`, `K.corpPoints`.
 - **The open-remote rule (Jeff 2026-10-29, `plan.openSteal`): one rule, two readers.** An agenda in a … [names `stealOdds`, `agendaWorth`]
-- **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:387`), `serverHold` (`src/ai/corp/hold.ts:121`)]
+- **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:387`), `serverHold` (`src/ai/corp/hold.ts:128`)]
 
 ### V7. A tag (the Corp's view and the Runner's)
 - **Owner:** `tagsWorth` (`src/ai/evaluate.ts:559`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:109`)]

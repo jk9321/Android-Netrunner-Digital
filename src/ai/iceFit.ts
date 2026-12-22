@@ -22,10 +22,11 @@ import { centralStake } from './corp/pools';
 /**
  * The hold count of `server` on the Runner's next turn with the Corp's money then (corpCreditsOnRunnerTurn: credits and
  * the clicks left after the move judged, less `cost`, what that move pays now). `board`: the board the count walks, the
- * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts.
+ * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts. The server's own
+ * root defences count, the unrezzed ones the Corp can pay for too (serverHold `rootDefences`).
  */
 export function runnerTurnHold(state: GameState, server: string, cost = 0, board: GameState = state) {
-  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
+  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost), rootDefences: true });
 }
 
 /** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside). */
