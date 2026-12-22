@@ -488,13 +488,15 @@ export function key(state: GameState, runner = false, reach: Reach = 'base'): st
 /**
  * The first action of a line that wins the game this turn for the Corp, or null. Only on the Corp's own turn, outside a
  * run, with plan.winNow on.
+ * `near`: without the 'beside' and 'rd' searches, for the look-ahead's playouts. The turn's own decision has
+ * asked them, and a win they had found would have been played instead of looking ahead.
  */
-export function winNowAction(state: GameState): GameAction | null {
+export function winNowAction(state: GameState, near = false): GameAction | null {
   if (!plan().winNow || state.winner || state.activePlayer !== 'corp' || state.activeRun) return null;
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, 'base') ?? (discountTurn(state) ? winLine(state, 'discount') : null) ?? (besideTurn(state) ? winLine(state, 'beside') : null) ?? (rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
+  return winLine(state, 'base') ?? (discountTurn(state) ? winLine(state, 'discount') : null) ?? (!near && besideTurn(state) ? winLine(state, 'beside') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
 }
 
 /** winNowAction's search. */
@@ -581,8 +583,8 @@ export interface ScoreLine {
 }
 
 /** plan.scoreNow's line with its points (SimpleCorpAI's hook), or null. */
-export function scoreNowPlan(state: GameState): ScoreLine | null {
-  return plan().scoreNow ? bestScoreLine(state, true) : null;
+export function scoreNowPlan(state: GameState, near = false): ScoreLine | null {
+  return plan().scoreNow ? bestScoreLine(state, true, near) : null;
 }
 
 /** scoreNowAction's search whatever the switch (the stage 0 measurement scripts read it through countedScore.ts scoreThisTurn). */
@@ -600,14 +602,14 @@ export function scoreBesidePlan(state: GameState): ScoreLine | null {
   return scoreLine(state, true, 'beside');
 }
 
-function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
+function bestScoreLine(state: GameState, count: boolean, near = false): ScoreLine | null {
   if (state.winner || state.activePlayer !== 'corp' || state.activeRun) return null;
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
   const line = scoreLine(state, count, 'base') ?? (discountTurn(state) ? scoreLine(state, count, 'discount') : null);
   // A trade line is taken for more points only: two agendas go back into R&D for it
-  return (rdTurn(state) ? scoreLine(blankRd(state), count, 'rd', line?.points) : null) ?? line;
+  return (!near && rdTurn(state) ? scoreLine(blankRd(state), count, 'rd', line?.points) : null) ?? line;
 }
 
 /** bestScoreLine's search: a line that scores more than `floor` points. The 'rd' search looks on for more points or fewer agendas lost to HQ, not for the same with more credits. */
