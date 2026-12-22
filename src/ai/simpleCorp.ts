@@ -957,7 +957,11 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   const terminal = ctx.legal.filter(a => isTerminalPlay(s, a));
   // Such a card's use is the line's alone (above), never a step's generic ability
   const lineUses = ctx.legal.filter(a => agendaCountersUse(s, a));
-  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses];
+  // An agenda's own ability used from HQ trashes it (Slash and Burn Agriculture: "reveal and trash this agenda from HQ"),
+  // faceup in Archives for the Runner to steal: the uses that score this turn are the score line's (scoreFirst, above), and
+  // no other effect is worth the agenda
+  const agendaUses = ctx.legal.filter(a => a.type === 'USE_ABILITY' && hq.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)));
+  const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
     ctx: stepCtx,
