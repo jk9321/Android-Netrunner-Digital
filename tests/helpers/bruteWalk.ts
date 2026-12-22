@@ -135,10 +135,14 @@ export function bruteWith(factsOf: FactsOf) {
     private approach(ws: S, j: number, pos: number): boolean {
       if (pos < 0) return this.atServer(ws, j, 0);
       const ice = this.targets[j].ice[pos];
-      const next: Next = w => this.approach(w, j, pos - 1);
+      const moved: Next = w => this.approach(w, j, pos - 1);
       const end: Next = w => this.ended(w, j);
+      // Passing the ice met rezzed (6.9.4a; bypassed too, 6.5.8a): its pass facts while their click condition holds
+      // (Vertigo); an unrezzed ice passed has no abilities, an ice trashed in its own encounter is not passed
+      const f = ice.passFacts;
+      const next: Next = f ? w => (!w.trashed.includes(ice.card.instanceId) && (f.if?.clicksAtMost === undefined || w.clicks <= f.if.clicksAtMost) ? this.effects(w, ice.card, f.does, 0, moved, end) : moved(w)) : moved;
       // An ice that trashed itself on an earlier run is not there
-      if (ws.trashed.includes(ice.card.instanceId)) return next(ws);
+      if (ws.trashed.includes(ice.card.instanceId)) return moved(ws);
       if (!ice.rezzed && !ws.up.includes(ice.card.instanceId)) {
         if (ice.inS && ws.corp >= ice.rezCost) {
           // A hosted card that pays the Runner as its host is rezzed (Saci, holdFacts.hostRezPays): into the pool at the rez
@@ -148,7 +152,7 @@ export function bruteWith(factsOf: FactsOf) {
           if (!ice.liability) return this.rezzed(w, ice, next, end);
           return this.rezzed({ ...w, bp: w.bp + 1 }, ice, next, end) && (w.tags === 0 || this.rezzed({ ...w, tags: w.tags - 1 }, ice, next, end));
         }
-        return next(ws);
+        return moved(ws);
       }
       return this.encounter(ws, ice, next, end);
     }
