@@ -710,7 +710,9 @@ describe('the hold walk from where a run stands (the run under way)', () => {
   // list, so the 60 boards the oracle checks change, and the oracle keeps out runs it let Botulus through before)
   // (11 and 11 before X-05: simultaneous abilities ask one at a time, 9.2.8d, so the random runs meet different prompts
   // and the 60 boards the oracle checks change; still no miss the other way)
-  const RUNNER_SIDE = { ice: 9, other: 10 };
+  // (9 and 10 before R-443: the walk reads Vertigo's pass fact, no steal past it with no click left, so 2 of its "in"
+  // boards at an ice are "out" as the engine plays them; still no miss the other way)
+  const RUNNER_SIDE = { ice: 7, other: 10 };
   /** The engine oracle's truth (scripts/stage-d/hold-oracle.ts, 'thisRun'): some set of the unrezzed ice, rezzed as approached, keeps this run out. Null when the search hits its cap. */
   function oracleStand(s: GameState, server: string): 'in' | 'out' | null {
     const ids = s.corp.servers[server].ice.filter(c => !c.isRezzed).map(c => c.instanceId);
