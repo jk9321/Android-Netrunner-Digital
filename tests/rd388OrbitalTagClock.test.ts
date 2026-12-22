@@ -80,7 +80,7 @@ describe('R-388 (b): a tag priced as if given carries the damage clock', () => {
     it(`${code}: both views read the same damage part, and the tag the same where their tag clocks agree`, () => {
       // No resource and no punisher: both tag clocks lose nothing a turn, so the tag's price is the damage part kept or
       // cleared, the same in both views
-      expect(tagDamage(givenBoard(code, 3), 1)).toBeGreaterThan(0);
+      expect(tagDamage(givenBoard(code, 3), 1, 'runner')).toBeGreaterThan(0);
       const runner = tagsWorth(givenBoard(code, 3), 'runner', 1);
       expect(tagsWorth(givenBoard(code, 3), 'corp', 1)).toBeCloseTo(runner, 9);
       expect(runner).toBeGreaterThan(tagsWorth(givenBoard(HEDGE_FUND, 3), 'runner', 1));
@@ -90,18 +90,18 @@ describe('R-388 (b): a tag priced as if given carries the damage clock', () => {
   it('an Orbital Superiority that cannot be scored next Corp turn adds no damage part (R-396)', () => {
     const s = givenBoard(ORBITAL, 3);
     for (const sv of Object.values(s.corp.servers)) for (const c of sv.root) c.advancementCounters = 0;
-    expect(tagDamage(s, 1)).toBe(0);
+    expect(tagDamage(s, 1, 'runner')).toBe(0);
   });
 
   it('tags the Runner has are left to the board clock (no damage part); a deck without the cards reads none', () => {
     for (const viewer of ['runner', 'corp'] as const) expect(tagsWorth(givenBoard(ORBITAL, 3, 1), viewer)).toBe(tagsWorth(givenBoard(HEDGE_FUND, 3, 1), viewer));
-    expect(tagDamage(givenBoard(HEDGE_FUND, 3), 1)).toBe(0);
+    expect(tagDamage(givenBoard(HEDGE_FUND, 3), 1, 'runner')).toBe(0);
   });
 
   it('a Runner already tagged gains no damage part from another tag (the board clock reads the tags it has)', () => {
     for (const code of [ORBITAL, END_OF_THE_LINE, HYPOXIA]) {
-      expect(tagDamage(givenBoard(code, 3, 1), 1)).toBe(0);
-      expect(tagDamage(givenBoard(code, 3), 2)).toBeCloseTo(tagDamage(givenBoard(code, 3), 1), 9);
+      expect(tagDamage(givenBoard(code, 3, 1), 1, 'runner')).toBe(0);
+      expect(tagDamage(givenBoard(code, 3), 2, 'runner')).toBeCloseTo(tagDamage(givenBoard(code, 3), 1, 'runner'), 9);
       // tagTaken (two counts' difference): the first tag carries the clock's step, a second one nothing
       expect(tagTaken(givenBoard(code, 3))).toBeGreaterThan(tagTaken(givenBoard(HEDGE_FUND, 3)));
       expect(tagTaken(givenBoard(code, 3, 1))).toBeCloseTo(tagTaken(givenBoard(HEDGE_FUND, 3, 1)), 9);
