@@ -11,6 +11,7 @@ import {
   getLegalActions,
   isLegalAction,
   rezCostOf,
+  hasKeyword,
   sameNameUniques,
   virusCountersInPlay,
   iceSubtypes,
@@ -1096,9 +1097,12 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
   return find(ctx, a => a.type === 'GAIN_CREDIT');
 }
 
-/** `server`'s root already holds a copy of this unique card, rezzed or not: only one of the two can ever be active (10.1.1). */
-const holdsSameUnique = (server: ServerState, card: CardInstance): boolean =>
-  !!cardDef(card).uniqueness && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
+/**
+ * `server`'s root already holds a copy of this card that a second one adds nothing to: a unique card, rezzed or not (only one
+ * of the two can ever be active, 10.1.1), or a region (the install trashes the one there, 3.6.5d).
+ */
+const holdsSameCard = (server: ServerState, card: CardInstance): boolean =>
+  (!!cardDef(card).uniqueness || hasKeyword(card, 'region')) && server.root.some(c => c.instanceId !== card.instanceId && cardDef(c).title === cardDef(card).title);
 
 /** Step 5: econ assets, upgrades into the scoring remote, other cards that do something, keeping the floor. */
 function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
@@ -1111,7 +1115,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const remote = scoringRemote(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
-    const into = (v: ServerState) => (holdsSameUnique(v, c) ? undefined : installTo(ctx, c, v));
+    const into = (v: ServerState) => (holdsSameCard(v, c) ? undefined : installTo(ctx, c, v));
     const a = (remote && into(remote)) || into(s.corp.servers.hq);
     if (a) return a;
   }
