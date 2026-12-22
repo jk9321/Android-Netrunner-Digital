@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, hqRunStake, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
@@ -142,40 +142,49 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
 export const oneIceBreaker = (card: CardInstance): boolean => CARDS[card.cardCode]?.runFacts?.breaker?.breaksPerEncounter !== undefined;
 
 /**
- * The rezzed ice a one-ice breaker works on: its host once installed, else the first rezzed ice that hosts none yet (it is
- * installed on a piece of ice). None on facedown ice: which subtypes it will have there is not known.
+ * The rezzed ice a one-ice breaker works on: its host once installed. Else, of the rezzed ice that hosts none yet (it is
+ * installed on a piece of ice), the first with a subtype no other installed breaker covers for good (an AI or one-use
+ * breaker does not), or the first with none such. None on facedown ice: which subtypes it will have there is not known.
  */
 export function oneIceHost(state: GameState, card: CardInstance): CardInstance | undefined {
   const up = installedIce(state).filter(i => i.isRezzed);
   if (card.hostedOnId) return up.find(i => i.instanceId === card.hostedOnId);
-  const taken = new Set(state.runner.rig.programs.filter(p => p.hostedOnId && oneIceBreaker(p)).map(p => p.hostedOnId));
-  return up.find(i => !taken.has(i.instanceId));
+  const programs = state.runner.rig.programs;
+  const taken = new Set(programs.filter(p => p.hostedOnId && oneIceBreaker(p)).map(p => p.hostedOnId));
+  const free = up.filter(i => !taken.has(i.instanceId));
+  const lasting = programs.filter(p => !oneIceBreaker(p) && !isOneUse(p)).map(p => breakerTypesNow(state, p));
+  const covered = new Set(lasting.flatMap(t => (t && t !== 'any' ? t : [])));
+  return free.find(i => iceSubtypes(i, state).some(t => !covered.has(t))) ?? free[0];
 }
 
-/** The share of the rezzed ice of each subtype that the one-ice breakers among `cards` work on (1: all of it; empty with none). */
+/**
+ * The share of the ice of each subtype the Runner should expect to meet (iceTypeCounts) that the one-ice breakers among
+ * `cards` work on; empty with none. More of the subtype can come while the decklist holds any, so another breaker of it
+ * still adds the rest.
+ */
 export function oneIceShares(state: GameState, cards: CardInstance[]): Map<string, number> {
   const shares = new Map<string, number>();
   const tied = cards.filter(oneIceBreaker);
   if (!tied.length) return shares;
-  const hosts = new Set(tied.map(c => oneIceHost(state, c)?.instanceId));
-  const up = installedIce(state).filter(i => i.isRezzed);
+  const hosts = new Set(tied.map(c => oneIceHost(state, c)));
+  const expected = iceTypeCounts(state);
   for (const t of ICE_TYPES) {
-    const ofType = up.filter(i => iceSubtypes(i, state).includes(t));
-    const on = ofType.filter(i => hosts.has(i.instanceId)).length;
-    if (on > 0) shares.set(t, on / ofType.length);
+    const on = [...hosts].filter(i => i && iceSubtypes(i, state).includes(t)).length;
+    // A subtype an effect gives the host is not in the count of printed ones: at most all of it
+    if (on > 0) shares.set(t, Math.min(1, on / expected[t]));
   }
   return shares;
 }
 
 /**
  * Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now).
- * `covered` the subtypes broken wherever they stand now, `shares` the part of a subtype only one-ice breakers cover (oneIceShares).
+ * `covered` the subtypes broken wherever they stand; `shares` the part of each subtype the one-ice breakers cover (oneIceShares),
+ * never in `covered`, so the Runner keeps looking for a breaker of the subtype.
  */
 export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number; shares: Map<string, number> } {
   const covered = new Set<string>();
   let anyBreakers = 0;
   const shares = oneIceShares(state, cards);
-  for (const [t, share] of shares) if (share >= 1) covered.add(t);
   for (const card of cards) {
     if (oneIceBreaker(card)) continue;
     const types = breakerTypesNow(state, card);

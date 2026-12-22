@@ -4,6 +4,7 @@ import { breakerOdds } from '../src/ai/effectValues';
 import { breakerTypesNow, coverageWorth, oneIceShares, rigCoverage, runnerRigValue } from '../src/ai/evaluate';
 import { inDecision, playedWorth } from '../src/ai/handValues';
 import { iceFitsRig, rigTypes } from '../src/ai/iceFit';
+import { iceTypeCounts } from '../src/ai/iceValues';
 import { withPricing } from '../src/ai/pricing';
 import { createCardInstance, type CardInstance, type GameState } from '../src/core';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -11,7 +12,7 @@ import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } fr
 // A breaker that works on its host ice only (Slap Vandal, "Interface -> 1 credit: Break 1 subroutine on host ice",
 // runFacts.breaker.breaksPerEncounter) covers that ice's subtypes, not every subtype everywhere. A real breaker keeps its
 // worth for the rest.
-const C = { slap: '34026', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', tatuBola: '34044' };
+const C = { slap: '34026', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', tatuBola: '34044', sentry: '36059' };
 
 /** Ice on HQ, R&D, Archives in the order given (`up`: rezzed), the Runner's turn with 12 credits. */
 function board(ice: string[], up = true): GameState {
@@ -40,7 +41,9 @@ describe('a one-ice breaker covers its host ice only', () => {
     const s = board([C.palisade, C.whitespace]);
     const slap = slapOn(s, 'hq');
     expect(breakerTypesNow(s, slap)).toEqual(['barrier']);
-    expect([...rigCoverage(s, s.runner.rig.programs).covered]).toEqual(['barrier']);
+    const { covered, shares } = rigCoverage(s, s.runner.rig.programs);
+    expect(covered.size).toBe(0);
+    expect([...shares.keys()]).toEqual(['barrier']);
     const down = board([C.palisade, C.whitespace], false);
     expect(breakerTypesNow(down, slapOn(down, 'hq'))).toEqual([]);
     expect(runnerRigValue(down)).toBeLessThan(runnerRigValue(s));
@@ -55,18 +58,33 @@ describe('a one-ice breaker covers its host ice only', () => {
     expect(breakerTypesNow(down, createCardInstance(down, C.slap))).toEqual([]);
   });
 
-  it('on one of two rezzed barriers a fracter still adds half its coverage; on the only one, none', () => {
-    const two = board([C.palisade, C.whitespace, C.tatuBola]);
-    const alone = adds(two, C.propeller);
-    slapOn(two, 'hq');
-    expect(oneIceShares(two, two.runner.rig.programs).get('barrier')).toBe(0.5);
-    expect(adds(two, C.propeller)).toBeCloseTo(alone / 2, 6);
-    const one = board([C.palisade, C.whitespace]);
-    const killer = adds(one, C.revolver);
-    slapOn(one, 'hq');
-    expect(adds(one, C.propeller)).toBe(0);
-    expect(killer).toBeGreaterThan(0);
-    expect(adds(one, C.revolver)).toBe(killer);
+  it('a fracter adds the rest of the barriers to expect: less than with no Slap Vandal, never nothing, more with a second barrier', () => {
+    const left = (ice: string[]) => {
+      const s = board(ice);
+      const alone = adds(s, C.propeller);
+      const killer = adds(s, C.revolver);
+      slapOn(s, 'hq');
+      expect(oneIceShares(s, s.runner.rig.programs).get('barrier')).toBeCloseTo(1 / iceTypeCounts(s).barrier, 9);
+      expect(adds(s, C.revolver)).toBeCloseTo(killer, 9);
+      return adds(s, C.propeller) / alone;
+    };
+    const one = left([C.palisade, C.whitespace]);
+    const two = left([C.palisade, C.whitespace, C.tatuBola]);
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBeGreaterThan(one);
+    expect(two).toBeLessThan(1);
+  });
+
+  it('in hand, it goes on the ice the rig has no breaker for, whatever server that is on', () => {
+    const worth = (ice: string[]) => {
+      const s = board(ice);
+      installProgramForTest(s, C.propeller);
+      expect(breakerTypesNow(s, createCardInstance(structuredClone(s), C.slap))).toEqual(['sentry']);
+      return adds(s, C.slap);
+    };
+    const barrierFirst = worth([C.palisade, C.sentry]);
+    expect(barrierFirst).toBeGreaterThan(0);
+    expect(worth([C.sentry, C.palisade])).toBeCloseTo(barrierFirst, 9);
   });
 
   it('the deck average reads the same share', () => {
