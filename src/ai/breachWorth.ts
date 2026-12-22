@@ -1,6 +1,6 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
-import { STEAL_COST_STEP, stealCost } from '../core/engine/actions/run';
+import { STEAL_COST_STEP, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -14,7 +14,7 @@ import { K } from './params';
 import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
 import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
-import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
+import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
 import type { RunnerMemory } from './runs';
 
 /**
@@ -95,7 +95,7 @@ function rdWorth(state: GameState, accesses: number, odds: number, central: numb
  */
 export function abilityBreachWorth(paid: GameState, server: string, memory?: RunnerMemory): { value: number; win: number } {
   const extra = breachAccesses(paid, server);
-  const priced = serverValueWin(paid, server, extra.accesses, memory);
+  const priced = offeredValueWin(paid, server, extra.accesses, extra.offered, memory);
   return { value: priced.value - extra.cost, win: priced.win };
 }
 /**
@@ -266,6 +266,13 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   // `wins`), and the breach's win chance is 1 where it is taken
   // The root's steals read the tolls this breach has not used
   let rootTolled = tolled;
+  // Without a purse each root trash is priced alone: the first-each-turn tolls and rewards one uses are not met again
+  let trashTolled = tolled;
+  const rootTrash = (card: CardInstance): number => {
+    const t = trashNet(state, card, serverId, undefined, grip, trashTolled);
+    if (t.net > 0 && t.used.length) trashTolled = new Set([...(trashTolled ?? []), ...t.used]);
+    return t.net;
+  };
   const steal = (card: CardInstance, worth: number): { net: number } => {
     if (noSteal) return { net: 0 };
     const wins = stealWins(state, stolenPointsOf(card.cardCode, serverId));
@@ -289,7 +296,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra
       const bangun = runFactsOf(state.corp.identity.cardCode)?.faceupAgendaAccess;
       if (bangun && grip < bangun.meatDamage) return 0; // the grip after the ice's damage, as below (rule 10.4.4)
-      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId)));
+      const stolen = steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId), stealSaves(state, card)));
       // On the purse, BANGUN's tag is priced at the access's clicks and the credits the steal left. BANGUN hits on the access, so whether the steal is taken, declined or can't be paid
       const tag = bangun ? (at ? accessTag(board, at, at.pool) : tagCost(state)) : 0;
       value += stolen.net - (bangun ? damageWorth(state, bangun.meatDamage, false, grip, true) + bangun.tags * tag : 0);
@@ -308,19 +315,19 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       }
       // An agenda left behind (its additional cost to steal unpaid, Méliès City Luxury Line): back for it when it can pay
       if (cardDef(card).type_code === 'agenda') {
-        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId))).net;
+        value += steal(card, stealWorth(state, cardDef(card).agenda_points ?? 1, P(K.denyRemote), stolenPointsOf(card.cardCode, serverId), stealSaves(state, card))).net;
         continue;
       }
       if (noSteal) continue;
       if (purse) trashes.push(card);
-      else value += trashNet(state, card, serverId, undefined, grip, tolled);
+      else value += rootTrash(card);
     } else if (!card.isRezzed) {
       const agenda = remoteAgendaOdds(state, server, card);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda, 'check');
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled });
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled, card });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // A rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
@@ -329,7 +336,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       value -= trapCost(state, card.cardCode, placedOn(card), 'rezzed', grip, purse);
       if (accessDamage(state, card.cardCode, placedOn(card), 'rezzed') > grip || noSteal) continue;
       if (purse) trashes.push(card);
-      else value += trashNet(state, card, serverId, undefined, grip, tolled);
+      else value += rootTrash(card);
     }
   }
   if (out) out.win = Math.min(1, Math.max(0, 1 - miss));
@@ -362,6 +369,16 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
   return { value, win: out.win };
 }
 /**
+ * serverValueWin with `offered` more accesses the Runner may take as the breach begins ("Pretty" Mary's; rules 7.3.5b): the
+ * better of the breach with them and without, so they are worth max(0, their worth), as freeExtraAccess answers the prompt.
+ */
+export function offeredValueWin(state: GameState, serverId: string, extraAccesses: number, offered: number, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number; win: number } {
+  const without = serverValueWin(state, serverId, extraAccesses, memory, rest, grip);
+  if (offered <= 0) return without;
+  const taken = serverValueWin(state, serverId, extraAccesses + offered, memory, rest, grip);
+  return taken.value > without.value ? taken : without;
+}
+/**
  * The Runner's answer at an access,
  * from the owners the walk prices the breach with, on the access board's purse (`purseOf`: runner/walkWorth.ts accessPurse,
  * through runnerPorts; asked only at those two prompts). The trash (an access_trash prompt with a trash cost and no
@@ -390,8 +407,8 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
   const takes = (net: number, after: BreachPurse, used?: string[]) => net > 0 && net + restWorth(after, used?.length ? new Set(used) : undefined) > restWorth(purse);
   if (arrangeAsk) {
     // The walk's breach end (walkWorth.ts endParts) against the same line: the breach as it prices it, on this purse
-    const extra = breachAccesses(state, breached);
-    const breach = serverValueWin(state, breached, run.extraAccesses + extra.accesses, memory, { ...rest, purse }).value - extra.cost;
+    const extra = breachAccesses(state, breached, { runServer: run.server, before: run.extraAccesses });
+    const breach = offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, { ...rest, purse }).value - extra.cost;
     const line = arrangeLineWorth(state, breached, purse.clicks);
     return { kind: 'effect_choice', optionId: line !== undefined && line > breach ? 'yes' : 'no' };
   }
@@ -406,8 +423,9 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     const deny = serverDeny(state, breached);
     const points = cardDef(agenda).agenda_points ?? 1;
     const taken = stolenPointsOf(agenda.cardCode, breached);
+    const saves = !!state.corp.servers[breached]?.isRemote && stealSaves(state, agenda);
     const hit = stealHit(state, run.server, agenda, state.runner.grip.length, purse);
-    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny, taken), hit, purse, stealWins(state, taken));
+    const steal = accessSteal(state, run.server, agenda, stealWorth(state, points, deny, taken, saves), hit, purse, stealWins(state, taken));
     return { kind: 'effect_choice', optionId: takes(steal.net, steal.after ?? purse, hit.used) ? 'steal' : 'no' };
   }
   if (tollAsk && toll?.unless && prompt.kind === 'effect_choice') {
@@ -463,7 +481,10 @@ function tollPays(state: GameState, serverId: string, source: CardInstance, toll
  * cards/liberation.ts freeExtraAccess; Rotary; Devadatta Drone, prompts.ts), the same the breach chain reads via runRestWorth.
  */
 export function extraAccessWorth(state: GameState, serverId: string, memory?: RunnerMemory): number {
-  const extra = state.activeRun?.extraAccesses ?? 0;
+  const run = state.activeRun;
+  // Before the breach, the run's own extra accesses and the cards' (the engine's count; the counters the other prompts may spend are theirs)
+  const cards = run && !run.breached ? cardBreachAccesses(state, serverId, run.server, run.extraAccesses) : undefined;
+  const extra = (run?.extraAccesses ?? 0) + (cards ? cards.forced + cards.offered : 0);
   const rest = breachRest(state);
   if (rest?.under) return serverValue(state, serverId, extra, memory, { ...rest, under: { ...rest.under, zoneLeft: rest.under.zoneLeft + 1 } }) - serverValue(state, serverId, extra, memory, rest);
   return serverValue(state, serverId, extra + 1, memory) - serverValue(state, serverId, extra, memory);

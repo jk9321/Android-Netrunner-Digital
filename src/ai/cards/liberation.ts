@@ -71,12 +71,14 @@ export const LIBERATION: Record<string, CardAI> = {
     // A counter on turns it trashes a Corp card, each a card or a tag gone
     runner: (state, code) => perTurn(state, PACE.paidTrashes * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: (state, card) => optionalTerm(state.runner.tags > 0 ? Math.max(cardRate(state, 'runner', 'later'), cardTag(state, card.cardCode, true, card) * 0.5) : cardRate(state, 'runner', 'later')) }, // A card or a tag removed
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, counter: 'power' } },
   },
   // Audrey v2 (icebreaker)
   '34004': {
     synergy: { gives: { breakers: 1.5, virus: 1 }, wants: { trash: 1.5, discard: 0.5 } },
     // "Hosted virus counter: Break up to 2 subroutines. Trash 1 card from your grip: +3 strength."
-    runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } } },
+    // "Whenever you trash a card you are accessing, place 1 virus counter on this program."
+    runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } }, trashReward: { on: 'access', counter: 'virus' } },
     counters: { virus: () => 1.5 }, // Breaks up to 2 subroutines
   },
   // Banner
@@ -102,10 +104,9 @@ export const LIBERATION: Record<string, CardAI> = {
       const extra = threat(state) >= 3 ? accessWorth(state, 'rd') : 0;
       return perTurn(state, optionalTerm(0.4 * runSuccess(state, 'archives') * (accessWorth(state, 'rd') + extra - 0.5 * cardTag(state, code, false, card))), 'runner');
     },
-    // Archives breaches R&D instead (1 more card at threat 3); the tag it costs is on the paid board (R-189: rule 1.16.9)
-    run: (state?: GameState): RunOptions => {
-      return { breachAs: 'rd', extraAccesses: state && Math.max(state.corp.score, state.runner.score) >= 3 ? 1 : 0 };
-    },
+    // Archives breaches R&D instead; its 1 more card at threat 3 is the engine's (its breachAccesses modifier, read through
+    // accessPrices.ts breachAccesses on a run on Archives); the tag it costs is on the paid board (rule 1.16.9)
+    run: (): RunOptions => ({ breachAs: 'rd' }),
   },
   // Hannah "Wheels" Pilintra
   '34008': {
@@ -158,7 +159,8 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 1 } },
     counters: { power: () => 1 }, // 3 bypass a barrier
     // "Whenever you encounter a barrier, you may spend 3 hosted power counters to bypass it."
-    runFacts: { bypass: [{ fits: { subtype: 'barrier' }, cost: { counter: { kind: 'power', n: 3 } } }] },
+    // "Whenever this program fully breaks a piece of ice, place 1 power counter on this program."
+    runFacts: { bypass: [{ fits: { subtype: 'barrier' }, cost: { counter: { kind: 'power', n: 3 } } }], fullBreakGains: {} },
   },
   // Laser Pointer
   '34016': {
@@ -748,7 +750,8 @@ export const LIBERATION: Record<string, CardAI> = {
     installLoads: { n: 1, counter: 'power' },
     synergy: { gives: { breakers: 1 } },
     // "X credits, hosted power counter: Break X barrier subroutines."
-    runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } } },
+    // "... whenever it fully breaks a code gate, place 1 power counter on this program."
+    runFacts: { breaker: { breakByCounter: { kind: 'power', fits: { subtype: 'barrier' }, creditsPerSubroutine: 1 } }, fullBreakGains: { fits: { subtype: 'code gate' } } },
     counters: { power: () => 1.5 }, // Breaks barrier subroutines
   },
   // Muse

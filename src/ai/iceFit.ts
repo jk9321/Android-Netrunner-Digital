@@ -10,7 +10,7 @@
  * tax). Plans decide lock and fit with remoteLocked / iceFitsRig, and the lock's money with lockRezCost.
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';
-import { breakerTypesNow } from './evaluate';
+import { breakerTypesNow, oneIceBreaker } from './evaluate';
 import { iceCreditNeed, rezzableAside } from './iceCosts';
 import { BLOCK, asRezzed } from './subroutineCosts';
 import { withIceInstalled } from './board';
@@ -22,10 +22,11 @@ import { centralStake } from './corp/pools';
 /**
  * The hold count of `server` on the Runner's next turn with the Corp's money then (corpCreditsOnRunnerTurn: credits and
  * the clicks left after the move judged, less `cost`, what that move pays now). `board`: the board the count walks, the
- * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts.
+ * move's after-board where the move is made; `state`: the board before it, whose clicks the money counts. The server's own
+ * root defences count, the unrezzed ones the Corp can pay for too (serverHold `rootDefences`).
  */
 export function runnerTurnHold(state: GameState, server: string, cost = 0, board: GameState = state) {
-  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost) });
+  return serverHold(board, server, { when: 'runnerTurn', corpCredits: corpCreditsOnRunnerTurn(state, cost), rootDefences: true });
 }
 
 /** The ice on a server that can stop a Runner: rezzed, or one the Corp can rez on this board money aside (iceCosts.ts rezzableAside). */
@@ -96,10 +97,14 @@ export function lockRezCost(s: GameState, serverId: string): number {
   }
 }
 
-/** The subtypes the Runner's installed icebreakers break now ('any' for an AI breaker). A fast pre-check only. */
+/**
+ * The subtypes the Runner's installed icebreakers break now on an ice still to be installed ('any' for an AI breaker; a
+ * one-ice breaker sits on other ice, so it breaks none of it). A fast pre-check only.
+ */
 export function rigTypes(s: GameState): Set<string> | 'any' {
   const out = new Set<string>();
   for (const c of installedIcebreakers(s)) {
+    if (oneIceBreaker(c)) continue;
     const t = breakerTypesNow(s, c);
     if (t === 'any') return 'any';
     for (const x of t ?? []) out.add(x);

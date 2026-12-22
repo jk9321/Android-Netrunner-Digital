@@ -322,15 +322,31 @@ export function jackOut(state: GameState, action: JackOutAction): void {
   endRun(state);
 }
 
-/** Extra accesses for this breach: from the run (Jailbreak, Conduit), installed cards (Docklands Pass) and this turn's first HQ or R&D breach (Climactic Showdown). */
+/**
+ * The accesses cards add to a breach of HQ or R&D (`serverId`) on this board, apart from the run's own (run.extraAccesses;
+ * rules 7.3.5b): `forced`, the installed cards' breachAccesses on a run on `runServer` (Docklands Pass, Manuel Lattes de
+ * Moura, Eru Ayase-Pessoa) and this turn's first HQ or R&D breach (Climactic Showdown); `offered`, the accesses cards then
+ * offer as a "may" (breachAccessOffer: "Pretty" Mary da Silva), on a count of 1 + `before` (the run's own extra accesses,
+ * and on a board before the breach the counters "whenever you breach" prompts would spend first: The Twinning, Devadatta
+ * Drone) + `forced`. Changes no state: the engine's breach reads `forced` (breachBonus), the AI both.
+ */
+export function cardBreachAccesses(state: GameState, serverId: string, runServer: string, before = 0): { forced: number; offered: number } {
+  if (serverId !== 'hq' && serverId !== 'rd') return { forced: 0, offered: 0 };
+  const cards = activeCards(state, 'runner');
+  const forced =
+    cards.reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.breachAccesses?.(state, c, serverId, runServer) ?? 0), 0) +
+    (state.turnFlags[TurnFlag.firstCentralBreachBonus] ?? 0);
+  const count = 1 + before + forced;
+  const offered = cards.reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.breachAccessOffer?.(state, c, serverId, count) ?? 0), 0);
+  return { forced, offered };
+}
+
+/** Extra accesses for this breach: the run's own (Jailbreak, Conduit) and the cards' (cardBreachAccesses); this turn's first HQ or R&D breach bonus is used up. */
 function breachBonus(state: GameState, serverId: string): number {
-  const fromCards = activeCards(state, 'runner').reduce(
-    (n, c) => n + (getCardScript(c.cardCode)?.modifiers?.breachAccesses?.(state, c, serverId) ?? 0),
-    0
-  );
-  const firstBreach = state.turnFlags[TurnFlag.firstCentralBreachBonus] ?? 0;
-  if (firstBreach) delete state.turnFlags[TurnFlag.firstCentralBreachBonus];
-  return state.activeRun!.extraAccesses + fromCards + firstBreach;
+  const run = state.activeRun!;
+  const { forced } = cardBreachAccesses(state, serverId, run.server);
+  delete state.turnFlags[TurnFlag.firstCentralBreachBonus];
+  return run.extraAccesses + forced;
 }
 
 /**
@@ -350,11 +366,6 @@ function breachServer(state: GameState, server: ServerState): void {
   } else if (server.id === 'rd') {
     zone = 'rd';
     zoneLeft = 1 + breachBonus(state, 'rd');
-  }
-  if (zone === 'hq' || zone === 'rd') {
-    // Cards that add accesses once the others are counted ("Pretty" Mary da Silva)
-    const count = zoneLeft;
-    zoneLeft += activeCards(state, 'runner').reduce((n, c) => n + (getCardScript(c.cardCode)?.modifiers?.breachAccessesAfter?.(state, c, server.id, count) ?? 0), 0);
   } else if (server.id === 'archives') {
     const turned = state.corp.archives.faceDown.length;
     state.corp.archives.faceUp.push(...state.corp.archives.faceDown);
@@ -844,16 +855,29 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   noteArchived(state);
 }
 
-/** The Runner trashes a Corp card with a card ability: an installed one (`source` names it in the log: Charm Offensive) or one in R&D or HQ (Stargate). */
-export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): void {
+/** "The Runner cannot trash this" (Kessleroid, while rezzed): it wins over any effect that would (rules 1.2.2). */
+export function runnerCannotTrash(card: CardInstance): boolean {
+  return card.isRezzed && !!getCardScript(card.cardCode)?.runnerCannotTrash;
+}
+
+/**
+ * The Runner trashes a Corp card with a card ability: an installed one (`source` names it in the log: Charm Offensive)
+ * or one in R&D or HQ (Stargate). False, and nothing happens, when the Runner cannot trash it (rules 1.2.2, 1.2.4).
+ */
+export function runnerTrashInstalledCorpCard(state: GameState, card: CardInstance, source?: string): boolean {
   const wasRezzed = card.isRezzed;
   const serverId = findInstalledCorpCard(state, card.instanceId)?.server.id;
+  if (serverId && runnerCannotTrash(card)) {
+    addLog(state, 'runner', `The Runner cannot trash ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
+    return false;
+  }
   const reacting = ownTrashReactors(state, card);
   runnerTrashCorpCard(state, card);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   addLog(state, 'runner', `Runner trashed ${cardDef(card).title}${source ? ` (${source})` : ''}.`);
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!serverId, wasRezzed, ...(serverId && { serverId }) }, reacting);
   if (serverId && !state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId, wasRezzed, byRunner: true }, reacting);
+  return true;
 }
 
 /**

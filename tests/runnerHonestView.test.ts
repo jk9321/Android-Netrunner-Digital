@@ -22,7 +22,8 @@ import { cont, run } from './helpers';
  * same when only WHICH unseen card sits where differs: the variants swap two card codes on fixed instances (the board,
  * the ids and what the Runner has seen stay put). Each variant of the probes (valuation audit P1b, P1c):
  *  (a) a facedown ice swapped for an R&D ice of another cost; (b) a facedown root asset swapped for an R&D agenda;
- *  (c) unseen cards swapped between HQ and R&D; (d) an unseen tag punisher moved between R&D and facedown Archives.
+ *  (c) unseen cards swapped between HQ and R&D; (d) an unseen tag punisher moved between R&D and facedown Archives;
+ *  (e) to (h) unseen cards swapped between HQ and R&D where a price reads the decision's root board (runner/core.ts).
  * The caches are emptied before every variant; plan.hiddenDraws and plan.plannerSeed are on.
  */
 const read = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -65,12 +66,21 @@ function punisher(): GameState {
   return s;
 }
 
+/** Three boards of recorded Standard games (seed-decision, logs dropped) whose scores moved when the frame's root was the real board. */
+const root = (name: string) => (): GameState => (read('hidden-root/boards.json') as unknown as Record<string, GameState>)[name];
+
 const CASES: [string, () => GameState, [string, string][]][] = [
   ['(a) facedown ice: Palisade on HQ swapped for an R&D Brân 1.0', t6, [['inst-24', 'inst-17']]],
   ['(b) facedown root: Regolith in remote 1 swapped for an R&D Offworld Office', t6, [['inst-14', 'inst-5']]],
   // inst-18, inst-29 and inst-12 are HQ cards the Runner has seen (knownToRunner); Government Subsidy (inst-32) it hasn't
   ['(c) HQ and R&D: the unseen HQ card swapped with an R&D agenda', t6, [['inst-32', 'inst-6']]],
   ['(d) tag punisher: Predictive Planogram moved from R&D to facedown Archives', punisher, [['inst-11', 'inst-15']]],
+  // Boards whose prices read the decision's root board: a tag still to come on the tag clock's later turns (evaluate.ts
+  // tagClock) and a run card priced by its tag (cards/liberation.ts). One unseen HQ card swapped with an R&D card each
+  ['(e) a run card with a tag (Privileged Access): Méliès City Luxury Line in HQ swapped for Humanoid Resources', root('700833-180'), [['inst-40', 'inst-29']]],
+  ['(f) the same board: Flood the Market in HQ swapped for Humanoid Resources', root('700833-180'), [['inst-46', 'inst-29']]],
+  ['(g) a close pick v Flower in a Hurricane: Charlotte Caçador in HQ swapped for Hansei Review', root('700454-228'), [['inst-43', 'inst-11']]],
+  ['(h) a run on a remote v A Kingly Gift: Ping in HQ swapped for Hedge Fund', root('700120-168'), [['inst-10', 'inst-17']]],
 ];
 
 /** The deciding Runner's order (each move and its score), its evaluate of its own view and its pick. */

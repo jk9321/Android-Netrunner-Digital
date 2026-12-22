@@ -105,7 +105,7 @@ describe('agendas held in HQ are priced at risk (Corp view)', () => {
       const drone = createCardInstance(s, DEVADATTA);
       drone.tokens = { ...drone.tokens, power: 2 };
       s.runner.rig.hardware.push(drone);
-      entry.breachAccess = { server: 'hq', counter: 'power', most: 2 };
+      entry.breachAccess = { servers: ['hq'], counter: 'power', most: 2 };
       expect(hqAgendasExposure(s, 'corp')).toBeCloseTo(3 * one, 6);
     });
   });

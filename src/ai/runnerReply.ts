@@ -287,7 +287,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
 /**
  * The Corp cards whose identity the Runner can't see, by the slot they fill (rule 10.2.2a): unrezzed ice it doesn't know
  * (B3 commit 0: an ice it saw rezzed stays known through a derez, runnerKnows; rule 1.12.5, "A card that is turned faceup
- * or facedown is still the same object"; the pool unrezzedDamageRisk reads already leaves it out); facedown root
+ * or facedown is still the same object"; the pool unrezzedRouteRisk reads already leaves it out); facedown root
  * cards it hasn't seen (accessed, `memory`; shown in place, runnerKnows; faceup); and the loose cards, HQ, R&D less the
  * places it knows exactly (knownRdSlots), and facedown Archives (what it knows of those is dealt back by code and count). One owner for "which Corp cards the Runner can't see": the deal below
  * and the deciding Runner's prompt guard (runnerAI.ts promptAnswer) all read it.

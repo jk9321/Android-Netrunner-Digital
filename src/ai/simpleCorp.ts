@@ -21,7 +21,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { answerPrompt } from './prompts';
+import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
 import { type SearchBudget, risksTheGame, scoreBesidePlan, scoreNowPlan, winFromStartAction, winNowAction } from './winNow';
@@ -35,10 +35,10 @@ import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, archivesWantsIce, matchPointRez, onRezOnly, ownTurnTrigger, rezAllowed } from './rezTiming';
-import { breachAccesses } from './accessPrices';
+import { type OwnTurnTrigger, archivesWantsIce, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
+import { breachAccessesTaken } from './accessPrices';
 import { isTrap } from './serverOdds';
-import { bypassesAhead, iceCreditNeed } from './iceCosts';
+import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
@@ -126,11 +126,6 @@ export const SIMPLE = {
    * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
    */
   assetWide: false,
-  /**
-   * With the look-ahead: an agenda install into the iced scoring remote that does not lock joins the candidates when the
-   * agenda can be finished next turn (the install-now, score-next-turn line; its steal risk is the replies' to price).
-   */
-  twoTurn: false,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -321,7 +316,8 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
 /**
  * The board after `a` with its prompts answered (promptOutcome.ts settled), once per board, action and pricing frame: one
  * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
- * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it).
+ * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it). The play uses only
+ * cards the Corp holds or knows (sureAnswer).
  */
 const settledPlays = new WeakMap<GameState, Map<string, { after: GameState | null; work: MeterWork }>>();
 function settledOnce(state: GameState, a: GameAction): GameState | null {
@@ -335,9 +331,29 @@ function settledOnce(state: GameState, a: GameAction): GameState | null {
     return had.after;
   }
   const from = meterMark();
-  const after = settled(state, a, 'simpleCorp');
+  const after = settled(state, a, 'simpleCorp', undefined, sureAnswer(state));
   plays.set(key, { after, work: meterSince(from) });
   return after;
+}
+
+/** The cards in R&D whose place the Corp does not know (corpKnownRdSlots): on its view each is one guess of many (10.2.2b). */
+const unseenInRd = (s: GameState): Set<string> => {
+  const known = corpKnownRdSlots(s);
+  return new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+};
+
+/**
+ * Each side's own answer, but the Corp's never uses a card that came to HQ since `from` out of a place in R&D it did not know
+ * (unseenInRd), so a play that card would pay for is not there to count on (Sudden Commandment playing an operation it just
+ * drew). A card a prompt shows it in R&D is not in HQ, and stays its to pick.
+ */
+function sureAnswer(from: GameState): (board: GameState) => GameAction {
+  const unseen = unseenInRd(from);
+  return board => {
+    const { side } = activePrompt(board)!;
+    const drawn = side === 'corp' ? board.corp.hq.map(c => c.instanceId).filter(id => unseen.has(id)) : [];
+    return drawn.length ? answerWithout(board, side, new Set(drawn)) : answerPrompt(board, side);
+  };
 }
 
 /** Credits a played action nets once its prompts are answered (null: the engine refuses it). */
@@ -668,8 +684,7 @@ function rezKeepsMoney(s: GameState, card: CardInstance, keep: number): boolean 
 function turnScore(s: GameState): number {
   const begun = settledOnce(s, { type: 'START_TURN', player: 'corp' });
   if (!begun) return 0;
-  const known = corpKnownRdSlots(s);
-  const unseen = new Set(s.corp.rd.filter((_, i) => !known.has(i)).map(c => c.instanceId));
+  const unseen = unseenInRd(s);
   return scoreNowPlan({ ...begun, corp: { ...begun.corp, hq: begun.corp.hq.filter(c => !unseen.has(c.instanceId)) } })?.points ?? 0;
 }
 
@@ -740,19 +755,26 @@ const rdAgendaShare = (s: GameState) => (s.corp.rd.length ? s.corp.rd.filter(isA
 function rdHitChance(s: GameState): number {
   const n = s.corp.rd.length;
   const a = s.corp.rd.filter(isAgenda).length;
-  const k = Math.min(n, 1 + breachAccesses(s, 'rd').accesses);
+  const k = Math.min(n, 1 + breachAccessesTaken(s, 'rd', { nextTurn: true }));
   let miss = 1;
   for (let i = 0; i < k; i++) miss *= Math.max(0, n - a - i) / (n - i);
   return 1 - miss;
 }
 const rdWorthIcing = (s: GameState) => (SIMPLE.rdHitOdds == null ? rdAgendaShare(s) >= SIMPLE.rdDenseShare : rdHitChance(s) >= SIMPLE.rdHitOdds);
 
+/** The agenda in HQ nearest to its score (most points on a tie) into the scoring remote, while that is iced and free. */
+function agendaInstall(m: Main): GameAction | undefined {
+  const { s, remote, agendasInHq } = m;
+  if (!agendasInHq.length || !remote || !openRemote(remote) || !remote.ice.length) return undefined;
+  const ag = [...agendasInHq].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b) || (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0];
+  return installTo(m.ctx, ag, remote);
+}
+
 /** Window: an agenda into the scoring remote when it is locked, or the anti-hoard valve. */
 function windowStep(m: Main): GameAction | undefined {
   const { s, remote, agendasInHq, credits, hq } = m;
-  if (!agendasInHq.length || !remote || !openRemote(remote) || !remote.ice.length) return undefined;
-  const ag = [...agendasInHq].sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b) || (cardDef(b).agenda_points ?? 0) - (cardDef(a).agenda_points ?? 0))[0];
-  const install = ag && installTo(m.ctx, ag, remote);
+  if (!remote) return undefined;
+  const install = agendaInstall(m);
   if (!install) return undefined;
   if (locked(s, remote, credits)) return install;
   const runnerPts = s.runner.scoreArea.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0);
@@ -1070,7 +1092,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   // A score beside an upgrade that helps it (The Holo Man), for the look-ahead to price
   const beside = k > 1 ? scoreBesidePlan(s)?.first : undefined;
   if (beside && isLegalAction(ctx.state, beside)) addExtra(beside);
-  // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
+  // Actions the steps left out, behind their picks for the look-ahead to price
   if (k > 1) extraCandidates(m).forEach(addExtra);
   return { actions: out, reflex: false };
 }
@@ -1135,7 +1157,11 @@ function agendaCountersAnswer(s: GameState): GameAction | undefined {
   return { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: pick } };
 }
 
-/** The look-ahead's extra candidates (rezOwn, advanceExtra): at most one of each, keeping the money floor. */
+/**
+ * The look-ahead's extra candidates, at most one of each kind: the agenda install windowStep holds back (not locked, no
+ * pressure), whose steal risk there against the risk in HQ is the replies' to price; behind their switches a rez
+ * (rezOwn) and an advance (advanceExtra) that keep the money floor.
+ */
 function extraCandidates(m: Main): GameAction[] {
   const { ctx, s, floor } = m;
   const out: GameAction[] = [];
@@ -1150,12 +1176,8 @@ function extraCandidates(m: Main): GameAction[] {
       .sort((p, q) => p.cost - q.cost)[0];
     if (rez) out.push(rez.a);
   }
-  if (SIMPLE.twoTurn && m.remote && m.remote.ice.length && openRemote(m.remote) && !locked(s, m.remote)) {
-    const next = s.corp.maxClicks + Math.max(0, s.corp.clicks - 1);
-    const ag = m.agendasInHq.filter(c => advancementRequirement(s, c) <= next).sort((a, b) => advancementRequirement(s, a) - advancementRequirement(s, b))[0];
-    const a = ag && installTo(ctx, ag, m.remote);
-    if (a) out.push(a);
-  }
+  const install = agendaInstall(m);
+  if (install) out.push(install);
   if (SIMPLE.advanceExtra) {
     const adv = ctx.legal
       .filter((a): a is Extract<GameAction, { type: 'ADVANCE_CARD' }> => a.type === 'ADVANCE_CARD')
@@ -1270,10 +1292,10 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
-      // Match point (rezTiming.ts matchPointRez): the run can win the Runner the game
-      const atMatch = matchPointRez(state, card);
-      if (atMatch === 'rez') return rez;
-      if (atMatch === 'pass') continue;
+      // The stop at match point is made, and a rez that would spend the run's stop is not (rezTiming.ts rezForRun)
+      const forRun = rezForRun(state, card);
+      if (forRun === 'rez') return rez;
+      if (forRun === 'pass') continue;
       // Ice the run bypasses once rezzed (iceCosts.ts bypassesAhead: S-Dobrado, Malandragem...) is not rezzed, as no subroutine
       // of it resolves (6.5.8a); ice with an effect of its own on rez (CardAI rezEffect: Ping's tag) still is
       if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;
@@ -1291,12 +1313,9 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       const empty = server.isRemote && server.root.length === 0;
       if (empty) continue;
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
-      // the Runner can pass for no credits is a click toll, a bioroid's: Ansel), unless this rez only taxes and its price
-      // takes the money for ice further in that stops the run (starvesInner: pass this one, 6.9.2c)
-      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && clickBreaks(state, card)))) {
-        if (!stops && run.icePosition !== null && starvesInner(state, server, run.icePosition, price, budget - Math.max(0, raw))) continue;
-        return rez;
-      }
+      // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
+      // counters)
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) return rez;
       if (stakes) continue;
       if (credits - price < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
@@ -1315,7 +1334,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // one elsewhere only for a stake here
       const copies = sameNameUniques(state, card);
       if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
-      if (credits - price >= reserve && (stakes || isCentral(serverId))) return rez;
+      if (credits - price >= reserve && (stakes || isCentral(serverId)) && rezForRun(state, card) !== 'pass') return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
     // active copy is no bar: its own draw is spent, and the new one pays again
@@ -1328,21 +1347,6 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (best) return best.action;
   }
   return null;
-}
-
-/**
- * Unrezzed ice further in on this run (below `position`) that stops it, with the Runner on `budgetLeft` after this ice's
- * toll, and that the Corp can rez now but not once it has paid `price` here: the rez here would spend the stop.
- */
-function starvesInner(state: GameState, server: ServerState, position: number, price: number, budgetLeft: number): boolean {
-  const credits = state.corp.credits;
-  return server.ice.slice(0, position).some(c => {
-    if (c.isRezzed) return false;
-    const cost = safeRezCost(state, c);
-    if (cost > credits || cost <= credits - price) return false;
-    const need = runIceNeed(state, c);
-    return need === BLOCK || need > budgetLeft;
-  });
 }
 
 /**

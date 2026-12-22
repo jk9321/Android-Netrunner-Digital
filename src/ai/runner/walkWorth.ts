@@ -22,8 +22,8 @@
  *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
  *                    for the access's steal and trash costs: BreachRest.purse), the
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
- *   unknown ice      unknownIcePrice (icePrice's credits and value with unrezzedDamageRisk) for each unknown
- *                    unrezzed ice ahead (rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
+ *   unknown ice      unknownRoutePrice (icePrice's credits for each unknown unrezzed ice ahead, their damage risk
+ *                    together on the grip the rezzed ice leaves; rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
  * damage (R-253 item 3) and the bounced card's bouncedCardPrice (item 7, the rig-wide card until R-257). R-204: a
  * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
@@ -38,12 +38,12 @@ import { counterWorth, countersWorth } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
-import { serverValue, serverValueWin } from '../breachWorth';
+import { offeredValueWin, serverValue } from '../breachWorth';
 import { arrangeLineWorth, breachAccesses } from '../accessPrices';
-import { corpRezzes, iceCreditNeed, unknownIcePrice } from '../iceCosts';
+import { corpRezzes, iceCreditNeed, unknownRoutePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
-import type { RunOptions } from '../runs';
+import { runPrices, type RunOptions } from '../runs';
 import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -112,9 +112,17 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   const planning = q.entry.kind === 'start';
   const skip = planning && options.bypassFirst && q.unrezzed[0] && q.unrezzed[0] === sv.ice[sv.ice.length - 1] ? q.unrezzed[0] : undefined;
   const share = options.rezTax ? P(K.rezTaxShare) : 1;
-  for (const ice of q.unrezzed) {
-    if (ice === skip) continue;
-    const price = unknownIcePrice(state, ice);
+  const from = q.entry.kind === 'start' || q.entry.kind === 'begin' ? sv.ice.length - 1 : q.entry.pos;
+  // The unknown ice together (unknownRoutePrice), on the grip the rezzed ice ahead leaves: their tanks as the Runner's own
+  // way past prices them (runPrices; none when no way past keeps the grip, which the walk then finds). A named
+  // approximation: the walk's line may break an ice this read tanks, or the reverse
+  const unknown = q.unrezzed.filter(ice => ice !== skip);
+  if (unknown.length > 0) {
+    const taken = memo(state, `outsideTaken:${sv.id}:${from}`, () => {
+      const known = runPrices(state, sv.ice.filter((c, i) => c.isRezzed && i <= from));
+      return known ? [...known.values()].reduce((n, p) => n + (p.damage ?? 0), 0) : 0;
+    });
+    const price = unknownRoutePrice(state, unknown, taken);
     out.credits += share * price.credits;
     out.lost += share * price.value;
   }
@@ -122,13 +130,12 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   // the run's credits already
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (planning ? (options.bonusCredits ?? 0) : 0);
   const canRez = corpCanRez(state, options);
-  const from = q.entry.kind === 'start' || q.entry.kind === 'begin' ? sv.ice.length - 1 : q.entry.pos;
   // The waste term: a named approximation, iceCreditNeed of the rezzed ice
   // outward of an unknown unrezzed one the Corp can rez, per ice and not the walk's line. A known
   // unrezzed ice is walked, so it is never a waste trigger and never counts in `paidOutside` (whether it is
   // rezzed is the line's, which a constant of the question cannot read). Named approximation: on a server with a
   // known and an unknown unrezzed ice, the walk spends the Corp's credits on the known one's rez while this guess for the
-  // unknown one reads the Corp's credits before the walk (corpCanRez, icePrice, unrezzedDamageRisk), so the Corp's money
+  // unknown one reads the Corp's credits before the walk (corpCanRez, icePrice, unrezzedRouteRisk), so the Corp's money
   // is counted for both (tests/runnerV8KnownIce.test.ts pins it)
   let paidOutside = 0;
   for (let i = from; i >= 0; i--) {
@@ -363,7 +370,9 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
     };
-    const extra = e.noSteal ? { accesses: 0, cost: 0 } : breachAccesses(state, id);
+    // The rig's and cards' extra accesses on the end board, as every other price here reads it: a rig card the line lost
+    // (gone) adds none, the line's tags are the ones a tagged access reads; for a run on the attacked server
+    const extra = e.noSteal ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(board, id, { runServer: q.server, before: options.extraAccesses ?? 0 });
     // The access reads the end board's purse (the pool and run-only credits the line left, its clicks), so the
     // line's spend is charged once, here in the worth, not again by accessCredits' per-ice subtraction. The
     // fund apart, the run-only credits that vanish as the run ends and so cost nothing when they pay (accessPrices.ts purseSpend)
@@ -378,7 +387,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
     if (e.noSteal) breach = Math.min(0, serverValue(board, id, options.extraAccesses ?? 0, options.memory, { purse, noSteal: true }, e.grip));
     else {
-      const priced = serverValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, options.memory, { purse }, e.grip);
+      const priced = offeredValueWin(board, id, (options.extraAccesses ?? 0) + extra.accesses, extra.offered, options.memory, { purse }, e.grip);
       breach = priced.value - extra.cost;
       win = priced.win;
       // A rig card's arrange instead of the breach, then its click breach of the card put on top (accessPrices.ts arrangeLineWorth),

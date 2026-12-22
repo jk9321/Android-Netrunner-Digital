@@ -104,6 +104,17 @@ export function answerPrompt(state: GameState, side: SideCode, memory?: RunnerMe
 }
 
 /**
+ * answerPrompt, naming none of `barred`: the side's own answer unless it names one, else the best of the answers that don't
+ * (scoredAnswer), or its own where every answer does.
+ */
+export function answerWithout(state: GameState, side: SideCode, barred: ReadonlySet<string>): GameAction {
+  const names = (a: GameAction) => [...answerNames(undefined, a)].some(id => barred.has(id));
+  const own = answerPrompt(state, side);
+  if (!names(own)) return own;
+  return modelling(side, () => withChainWork(state, w => scoredAnswer(state, side, activePrompt(state)!, undefined, w, a => !names(a)))) ?? own;
+}
+
+/**
  * The no-self-deck guard's prompt seam: the Corp never answers a prompt of its own card that draws or reaches
  * into R&D (takesFromRd) with an answer whose resolution decks it (valueModel.ts selfDecks; rules 1.7.2c, 4.2.7b, the
  * turn's mandatory draw after the turn-begins triggers 5.6.1d-e) while another answer decks it less (deckLevel: losing
@@ -307,7 +318,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // iff one more access of the breached server (accessPrices.ts breachedServer) beats the counter it spends (7.3.5b)
   const access = side === 'runner' && prompt.kind === 'effect_choice' && state.activeRun && 'source' in prompt ? breachAccessOf(prompt.source.cardCode) : undefined;
   const breached = state.activeRun ? breachedServer(state.activeRun) : undefined;
-  const drone = access && access.server === breached && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
+  const drone = access && breached && access.servers.includes(breached) && 'source' in prompt ? findCardAnywhere(state, prompt.source.instanceId) : undefined;
   if (access && drone && breached && prompt.kind === 'effect_choice' && ['use', 'no'].every(id => prompt.options.some(o => o.id === id))) {
     return { ...base, choice: { kind: 'effect_choice', optionId: extraAccessWorth(state, breached, memory) > counterWorth(state, drone, access.counter) ? 'use' : 'no' } };
   }

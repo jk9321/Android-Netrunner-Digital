@@ -284,6 +284,14 @@ export interface AccessToll {
   rezzed?: true;
   when?: BoardWhen;
 }
+/** A Runner card's reward for a trash (RunFacts.trashReward). */
+export interface TrashReward {
+  on: 'access' | 'corpCard';
+  firstEachTurn?: true;
+  credits?: number;
+  draws?: number;
+  counter?: 'power' | 'virus';
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -304,6 +312,10 @@ export interface RunFacts {
   /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
    * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
   breaksAfterFirst?: { per: number };
+  /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
+   * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
+   * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */
+  fullBreakGains?: { fits?: Pick<IceFits, 'subtype'> };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
@@ -313,6 +325,13 @@ export interface RunFacts {
    * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
    * owner (accessPrices.ts trashHit). */
   trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
+  /**
+   * What trashing a Corp card gives the Runner while this card is active (the identity, or installed): `on` 'access', a
+   * card it is accessing (Loup, Audrey v2); 'corpCard', any Corp card (Demolisher, Solidarity Badge, Cacophony);
+   * `firstEachTurn`, the turn's first such trash only; credits gained, cards drawn, one counter placed on this card. Read
+   * by the trash's owner (accessPrices.ts trashGain).
+   */
+  trashReward?: TrashReward;
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */
@@ -418,11 +437,11 @@ export interface CardAI {
   /** Credits the Runner pays to stop this card's own-turn damage ("Do 4 meat damage unless the Runner pays 8 credits",
    * a nested cost the Runner chooses to pay, 1.16.11b): read by damageClock.ts certainHit. */
   unlessPays?: number;
-  /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
-   * (Devadatta Drone on R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
+  /** Runner rig card that may spend one of its counters, when the Runner breaches one of `servers`, to access 1 more card
+   * (Devadatta Drone on R&D; The Twinning on HQ or R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
    * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
-  breachAccess?: { server: string; counter: CounterType; most?: number };
+  breachAccess?: { servers: string[]; counter: CounterType; most?: number };
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,
