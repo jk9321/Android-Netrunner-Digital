@@ -12,7 +12,7 @@
  */
 import type { CardInstance } from '../../core';
 import type { SubEffect, SubFacts } from '../subroutineCosts';
-import { corpDraws, corpInstalls, hqEndsRun } from './hq';
+import { corpDraws, hqEndsRun } from './hq';
 import { smallestMixes } from './trashMix';
 import type { HoldFacts, TollFacts } from '../cards/types';
 
@@ -495,8 +495,6 @@ export interface WalkState {
   /** The run was ended by a stopper just now (`reopen`: the Runner may run the target again, once a walk), or was run again (`reran`). */
   reopen?: boolean;
   reran?: boolean;
-  /** A subroutine that may install a card in or protecting the attacked server resolved (walk/hq.ts corpInstalls): what a rerun meets is not known, so a stopper's end opens none. */
-  refilled?: true;
   /** The server the run approaches and breaches after a redirect (WalkRedirect), this run only; absent, the target's. */
   dest?: string;
   /** The Corp's cards lost to its encounter choices, `${ice id}:z` (ZATO: the ice) or `${ice id}:a` (Anvil: its other card), sorted. */
@@ -1046,7 +1044,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.refilled ? '|R' : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
   }
 
   /** The line's HQ moves and R&D draws, in a memo key where the walk reads them. */
@@ -1153,7 +1151,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // Service's credits), paid as the run is initiated, from the pool, before the fund is filled (6.9.1b)
     const cost = this.board.runCosts?.[this.targets[j].server];
     if (ws.clicks < runs + (cost?.clicks ?? 0)) return this.r.fail;
-    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.refilled ? '|R' : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
+    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     // 6.9.1b, 10.6.3a: the bad publicity fund is filled as each run begins, with what the Corp took on earlier runs
@@ -1392,9 +1390,9 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (!this.retries || !ws.moved) {
       const out = this.r.end(this.runEnds(ws), 'out');
       // After a stopper's end the Runner may run the same target again, once, the stopper spent (`stop`): a bait run's
-      // worth is the run it opens
-      // No rerun at a coarse grain (WalkGrain), nor at a server that may hold a new card (`refilled`)
-      if (!ws.reopen || ws.clicks < 1 || this.r.grain || ws.refilled) return out;
+      // worth is the run it opens. The rerun reads the server without a card a subroutine may have installed there
+      // No rerun at a coarse grain (WalkGrain)
+      if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
       if (letIn !== undefined && !f && this.r.value && this.r.value(out) > this.r.value(letIn)) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
@@ -2134,7 +2132,6 @@ export class Traversal<V, S extends WalkState = WalkState> {
         // not hold"); else the Corp's choice of the card
         return this.r.leavesOut ? next(ws) : this.corpTakes(ws, card, e.kind === 'toGrip' ? 'card' : e.what, e.kind === 'toGrip', next);
       case 'corpSide': {
-        if (!ws.refilled && this.targets[at.j].stoppers && corpInstalls(e)) ws = { ...ws, refilled: true };
         // The Corp's draw grows HQ (its "may" taken: a bigger HQ never helps the Runner, ruling 6), no more than R&D
         // holds (1.7.2c); a forced draw counts in full
         const d = this.hqKeyed && this.draws !== 'none' ? corpDraws(e) : undefined;

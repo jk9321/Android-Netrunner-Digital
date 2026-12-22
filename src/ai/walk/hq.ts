@@ -16,6 +16,3 @@ export function corpDraws(e: SubEffect): { n: number; may: boolean } | undefined
 }
 /** "End the run if there are more cards in HQ than in the grip" (Piranhas), as it resolves: the walk's and the price row's one rule. */
 export const hqEndsRun = (hq: number, grip: number): boolean => hq > grip;
-
-/** Whether a subroutine effect may install a card in or protecting the attacked server ("protecting another server" may not). */
-export const corpInstalls = (e: SubEffect): boolean => e.kind === 'corpSide' && /^(?:you may )?install /.test(e.text) && !e.text.includes('another server');

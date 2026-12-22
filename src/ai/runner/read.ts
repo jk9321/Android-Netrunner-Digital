@@ -228,15 +228,15 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   return { worth, after };
 }
 
-/** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b). */
-function trashedOn(corp: GameState['corp'], ids: string[]): GameState['corp'] {
+/** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b) or `rezzed` first (a stopper's use). */
+function trashedOn(corp: GameState['corp'], ids: string[], rezzed = false): GameState['corp'] {
   let { servers, archives } = corp;
   for (const id of ids) {
     for (const [at, sv] of Object.entries(servers)) {
       const card = [...sv.ice, ...sv.root].find(c => c.instanceId === id);
       if (!card) continue;
       servers = { ...servers, [at]: { ...sv, ice: sv.ice.filter(c => c !== card), root: sv.root.filter(c => c !== card) } };
-      const pile = card.isRezzed || card.faceUp ? 'faceUp' : 'faceDown';
+      const pile = rezzed || card.isRezzed || card.faceUp ? 'faceUp' : 'faceDown';
       archives = { ...archives, [pile]: [...archives[pile], { ...card, isRezzed: false }] };
     }
   }
@@ -268,7 +268,7 @@ function stopsOn(corp: GameState['corp'], flags: GameState['turnFlags'], stopper
       if (identity.instanceId === s.id) identity = counted(identity, kind, n);
       else servers = Object.fromEntries(Object.entries(servers).map(([id, sv]) => [id, { ...sv, root: sv.root.map(c => (c.instanceId === s.id ? counted(c, kind, n) : c)) }]));
     }
-    if (card) ({ servers, archives } = trashedOn({ ...corp, servers, archives }, [card]));
+    if (card) ({ servers, archives } = trashedOn({ ...corp, servers, archives }, [card], true));
     if (s.hq > 0) {
       archives = { ...archives, faceDown: [...archives.faceDown, ...hq.slice(0, s.hq)] };
       hq = hq.slice(s.hq);
