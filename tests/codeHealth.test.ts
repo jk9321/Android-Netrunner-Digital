@@ -22,7 +22,7 @@ import { readersOf } from './helpers/callSites';
  * The shared value files price kinds of things, not cards: a card's own worth goes in its entry in
  * src/ai/cards/. These are the card codes still named in them, each waiting for a home.
  */
-const VALUE_FILES = ['valueModel', 'evaluate', 'effectValues', 'counterValues', 'handValues', 'iceValues'];
+const VALUE_FILES = ['valueModel', 'evaluate', 'effectValues', 'damageClock', 'counterValues', 'handValues', 'iceValues'];
 const CODES_IN_VALUE_FILES: Record<string, string> = {
 };
 
@@ -113,9 +113,9 @@ const PRICING_DECLARATIONS: Record<string, string> = {
  * this list, through stateEntries or memo, or with its reason.
  */
 const STATE_CACHES: Record<string, 'stateEntries' | string> = {
-  'effectValues:threats': 'stateEntries',
-  'effectValues:handThreats': 'stateEntries',
-  'effectValues:certainUses': 'stateEntries',
+  'damageClock:threats': 'stateEntries',
+  'damageClock:handThreats': 'stateEntries',
+  'damageClock:certainUses': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
@@ -123,9 +123,9 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
-  'prompts:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
-  'prompts:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
-  'prompts:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
+  'promptChain:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
+  'promptOutcome:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
+  'promptOutcome:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
   'cards/systemGateway:rootRd': "not tripwired: the decision root's R&D, carried to its look-aheads (not a value)",
   'runner/prompt:shownByState': "freezeAsked: the cards the engine's view shows the Runner in its prompt, per board (B3; tripwired since B4a, brief rev 1d)",
   'boards:built': "freezeAsked on the boards it serves: lever G's board after (board, action), the engine's output only (speed pass, addendum-g.md; frozen and seed in the key)",
@@ -135,7 +135,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
  * Exported mutable module objects that are on-hit audits (a script switches one on and reads its counts; off in play):
  * the module-let guard above sees `let` only (audit SB-AUDIT-FLAG). May only shrink.
  */
-const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'effectValues:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
+const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'damageClock:threatsAudit', 'handValues:clickAudit', 'handValues:drawAudit', 'stepCounts:installChainAudit', 'synergy:ownAudit', 'valueModel:buildAudit'];
 
 /**
  * Every comparison with a card in runs.ts and its peels, runnerAI.ts and every file under runner/, that is a
@@ -327,7 +327,7 @@ describe('AI code health (audit guards)', () => {
       'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
-      'effectValues.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
+      'damageClock.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
       'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],
       'simpleCorp.ts': [3, "the clean-sheet Corp's rules: did a line score (the printed score went up, a fact), and the SC_OVERRIDES measurement log"],
@@ -535,6 +535,10 @@ describe('AI code health (audit guards)', () => {
     'iceCosts.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
+    'damageClock.ts': 'effectValues.ts',
+    'promptOutcome.ts': 'prompts.ts',
+    'promptChain.ts': 'prompts.ts',
+    'promptCards.ts': 'prompts.ts',
   };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
@@ -600,7 +604,7 @@ describe('AI code health (audit guards)', () => {
       // R-149: the rest of a run once the breach has begun (past the run term's bound, the walk's own `past` value, counted
       // as inRunStats.deep; prompts.ts's sibling 0.8 has its own tracker line)
       runRestWorth: {
-        'prompts.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
+        'promptOutcome.ts#scoreOutcome': 'the breach begun (no ice ahead; R-149)',
         'runner/inRun.ts#rest': "the breach begun, or past the last ice (no ice ahead), or past the run term's bound (DEPTH, MAX_ANSWERS: counted, inRunStats.deep; R-149)",
       },
       runPrices: { 'runs.ts#runRestWorth': HELPER('runRestWorth'), 'effectValues.ts#passOdds': "the Corp's steal and run-success odds read the Runner's own way past (ruling-steal-odds 12-17)", 'effectValues.ts#seenWayIn': "stealOdds' run gate: the way in as the Runner sees the ice (R-D ruling, rd-coread-steal-odds 12-18)" },
@@ -615,7 +619,7 @@ describe('AI code health (audit guards)', () => {
     const all = aiFiles().map(f => aiText(f)).join('\n');
     for (const decl of ['function runScore(', 'function runShortfall(', 'function runCreditSpend(', 'fencedRunCredits =', 'function bypassSkips(', 'function windowDerez(', 'function walkReads(', 'walkAnswers =', 'callerRows:', 'runPriceAnswer', 'function callerFor(', 'type CallerKind', 'readonly caller:', 'caller: ']) expect(all.includes(decl), decl).toBe(false);
     // The walk pays the Manegarm toll; prompts.ts has no block of its own
-    expect(aiText('prompts.ts')).not.toMatch(/toll\?\.toll /);
+    for (const f of ['prompts.ts', 'promptOutcome.ts', 'promptChain.ts', 'promptCards.ts']) expect(aiText(f), f).not.toMatch(/toll\?\.toll /);
   });
 
   // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner
@@ -853,12 +857,12 @@ describe('AI code health (audit guards)', () => {
   const DEAD_VALUATION_EXPORTS: Record<string, string> = {
     'valueModel:clearBuildTargets': 'test and script cache reset (scripts/cache-bisect.ts)',
     'handValues:clearHandCaches': 'test and script cache reset',
-    'effectValues:clearDamageThreats': 'test and script cache reset',
+    'damageClock:clearDamageThreats': 'test and script cache reset',
     'iceValues:clearDeckShares': 'test and script cache reset',
     'cardValues:upgradeValue': "no src reader since the old Corp's deletion; its tests and registry row go with it (follow-up row)",
   };
   it('has a src reader for every valuation export but the listed ones (V-A; shrink only)', () => {
-    const VALUATION = ['valueModel', 'handValues', 'effectValues', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];
+    const VALUATION = ['valueModel', 'handValues', 'effectValues', 'damageClock', 'evaluate', 'cardValues', 'cardProfiles', 'counterValues', 'iceValues'];
     const src = (readdirSync(new URL('../src/', import.meta.url), { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f)).map(f => f.replace(/\\/g, '/'));
     const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
     const raw: Record<string, string> = Object.fromEntries(src.map(f => [f, readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')]));

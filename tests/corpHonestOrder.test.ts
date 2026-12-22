@@ -7,7 +7,7 @@ import { breakerScript, iceSubtypes } from '../src/core/engine/ice';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
 import { corpSeenGrip } from '../src/ai/oracle';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearBuildTargets } from '../src/ai/valueModel';
 // A namespace import, so that on a tree without the view (beta decad444) only the tests that read it fail
 

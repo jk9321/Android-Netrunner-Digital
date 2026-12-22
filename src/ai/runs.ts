@@ -19,7 +19,7 @@ import { breachRest, serverValue } from './breachWorth';
 /** Cards the Runner has already accessed (instance id -> card code), so it doesn't keep checking them. */
 export type RunnerMemory = Map<string, string>;
 
-/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (prompts.ts scoreOutcome). */
+/** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (promptOutcome.ts scoreOutcome). */
 export const NOTHING = 1e-9;
 
 export interface RunOptions {

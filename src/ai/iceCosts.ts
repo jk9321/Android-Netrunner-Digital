@@ -4,7 +4,8 @@ import { iceScript, iceSubtypes, installedIcebreakers } from '../core/engine/ice
 import { counters } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
 import { onePool, poolIce } from './hiddenPool';
-import { counterWorthOf, damageWorth, runnerEffect } from './effectValues';
+import { counterWorthOf, runnerEffect } from './effectValues';
+import { damageWorth } from './damageClock';
 import { clickRate, memo } from './valueModel';
 import { modelling, P } from './pricing';
 import { CARDS } from './cards';

@@ -21,7 +21,7 @@ import { breakUseCost, encounteredIce, iceSubroutines } from '../../core/engine/
 import { activeIceScript } from '../../core/engine/lostAbilities';
 import { CARDS } from '../cards';
 import type { TollFacts } from '../cards/types';
-import { simulate } from '../prompts';
+import { simulate } from '../promptOutcome';
 import { TRACE_FLIP_STEP, isTraceStep, linkValue } from '../../core/scripts/effects';
 import { breakPlans, lowerView } from '../breakPlans';
 import { iceFacts, onlyEndsTheRun, subroutineFacts } from '../subroutineCosts';

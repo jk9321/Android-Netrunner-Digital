@@ -177,9 +177,9 @@ function recordedRigValues(): Record<string, number[]> {
 describe('ai-tag-loss-bp: a resource priced by its own term plus its share of the combo plans', () => {
   // The fixture is re-recorded (WRITE_RIG_VALUES=1) when a reader under the rig value moves on purpose; last: the re-counted
   // run pace (scripts/odds-recount.ts), then the bare-remote belief (hiddenPool.ts rootAgendaBelief: bare root cards hold
-  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (effectValues.ts certainHit); no ice
+  // fewer of the agendas, so HQ and R&D hold more), and the damage clock's certain hits (damageClock.ts certainHit); no ice
   // bump (R-325): 5 of 1,883 boards move (report-103, by at most 1.23%), the rig's access cards reading an iced remote's
-  // unseen card at the pool's share. The damage clock on the Corp's hand chance (effectValues.ts handThreatOdds): 63 of
+  // unseen card at the pool's share. The damage clock on the Corp's hand chance (damageClock.ts handThreatOdds): 63 of
   // 1,986 boards move (median 1.7%); report-38 board 8 23.7 -> 47.4 (Rotary 4.3 -> 25.7: HQ empty and R&D's top seen, so
   // the hand chance is 0)
   // runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices; canTank gone): 372 of

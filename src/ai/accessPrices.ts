@@ -7,7 +7,8 @@ import { forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceableCode } from
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
 import { averagedCardValue, corpCardValue } from './evaluate';
-import { AccessZone, accessDamage, accessHit, agendaOdds, coreStep, damageWorth, flatlineOdds, lifeGrip, stealDamage } from './effectValues';
+import { AccessZone, accessDamage, accessHit, agendaOdds, stealDamage } from './effectValues';
+import { coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
 import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';

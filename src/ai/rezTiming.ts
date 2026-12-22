@@ -8,7 +8,7 @@ import { stealWins } from './valueModel';
 import { serverHold } from './corp/hold';
 import { rezSetCost } from './rezPayment';
 import { digValue } from './evaluate';
-import { simulate } from './prompts';
+import { simulate } from './promptOutcome';
 import { CARD_PROFILES } from './cardProfiles';
 import { isEconAsset } from './cardValues';
 

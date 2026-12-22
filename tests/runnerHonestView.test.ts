@@ -6,7 +6,7 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { evaluate } from '../src/ai/evaluate';
 import { boardNeed, clearBuildTargets } from '../src/ai/valueModel';
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { dealRunnerUnknowns, guessRunnerView } from '../src/ai/runnerReply';
 import { getCardDefinition } from '../src/core';
 import { isAdvanceable } from '../src/core/engine/helpers';

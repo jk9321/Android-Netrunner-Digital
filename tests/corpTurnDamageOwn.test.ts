@@ -4,7 +4,7 @@
  * ranking put Tithe on HQ first, the planner put it on a new remote and drew twice, and Send a Message was stolen.
  *
  * The planner's whole gap was its Runner reply's end position: the reply Runner ran the new remote into Tithe (net damage)
- * and ended its turn on 1 card, and the leaf's damage clock (effectValues.ts damageThreat on the Corp's turn) counted a
+ * and ended its turn on 1 card, and the leaf's damage clock (damageClock.ts damageThreat on the Corp's turn) counted a
  * 4-damage burst from Orbital Superiority ("if the Runner is tagged, do 4 meat damage", and it had no tag) and Urtica
  * Cipher (damage when the Runner accesses it: rules 7.1.3, 7.2.1, only in the Runner's runs). That flatline worth (about
  * 33 points) outweighed a 2-point steal. plan.corpTurnDamageOwn reads what each card can deal on the Corp's own turn from
@@ -16,7 +16,7 @@ import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameAction, GameState, actingSide, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { damageThreat, flatlineOdds } from '../src/ai/effectValues';
+import { damageThreat, flatlineOdds } from '../src/ai/damageClock';
 
 /** Game 12 replayed to the Corp's first main-phase decision of turn `turn`. */
 function corpTurn(turn: number): GameState {

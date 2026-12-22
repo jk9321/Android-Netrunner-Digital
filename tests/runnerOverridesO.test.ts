@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { answerPrompt, promptAnswers, scoreAnswer, simulate, withChainWork } from '../src/ai/prompts';
+import { answerPrompt, promptAnswers } from '../src/ai/prompts';
+import { scoreAnswer, withChainWork } from '../src/ai/promptChain';
+import { simulate } from '../src/ai/promptOutcome';
 import { createAgent } from '../src/ai';
 import { evaluate, runnerRigValue } from '../src/ai/evaluate';
 import { accessWorth } from '../src/ai/effectValues';

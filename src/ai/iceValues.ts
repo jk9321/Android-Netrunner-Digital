@@ -81,7 +81,7 @@ export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode):
 
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
-  // the rest is discarded at the end of the turn), as the damage clock reads it (effectValues lifeGrip)
+  // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
   const limit = state.runner.handSizeLimit;
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;

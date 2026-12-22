@@ -84,7 +84,7 @@ export const tuning = {
      * the new numbers and deleted once it no longer adds strength at 2 SE.
      *   hqRepeat         I83: a same-turn HQ re-run is worth half per earlier run (breachWorth.ts serverWorth), covering for a
      *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
-     *   mulliganRule     the Runner's mulligan by its own rule (prompts.ts mulligan); off: the answer chain decides
+     *   mulliganRule     the Runner's mulligan by its own rule (promptCards.ts mulligan); off: the answer chain decides
      *   fullShareShuffle a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
      *   tag              REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for the clear's
      *                    price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn and 0.1 an

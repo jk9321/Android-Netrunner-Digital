@@ -3,7 +3,7 @@ import { ALL_CARDS, CardInstance, GameState, SideCode, actingSide, cardDef, crea
 import { breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes } from '../src/core/engine/ice';
 import { activeCards } from '../src/core/engine/triggers';
 import { BLOCK, creditCost, knownSubroutineCost, tagCost, trashedCardCost } from '../src/ai/subroutineCosts';
-import { coreStep, damageWorth } from '../src/ai/effectValues';
+import { coreStep, damageWorth } from '../src/ai/damageClock';
 import { clickRate } from '../src/ai/valueModel';
 import { withPricing } from '../src/ai/pricing';
 import { deckGameSetup } from '../src/data/decks';

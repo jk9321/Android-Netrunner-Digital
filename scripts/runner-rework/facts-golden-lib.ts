@@ -33,7 +33,7 @@ import { runEventOptions } from '../../src/ai/prompts';
 import { CARDS } from '../../src/ai/cards';
 import { asSide } from '../../src/ai/pricing';
 import { inDecision, clearHandCaches } from '../../src/ai/handValues';
-import { clearDamageThreats } from '../../src/ai/effectValues';
+import { clearDamageThreats } from '../../src/ai/damageClock';
 import { clearBuildTargets, valueLoops } from '../../src/ai/valueModel';
 import { clearDeckShares } from '../../src/ai/iceValues';
 import { newGame, startRunnerTurn, cont, passTurn } from '../../tests/helpers';

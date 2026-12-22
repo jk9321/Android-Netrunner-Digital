@@ -137,7 +137,7 @@ function liveThreat(state: GameState, p: HiddenPool): boolean {
  * advances (advancesFrom, 5.2.6a, f), or one click spent on an operation in the Runner's unseen pool that places
  * counters (Seamless Launch: 2, its printed cost paid first) and the rest on advances. The operation's own play
  * conditions are not read, so it errs toward a threat. Read by liveThreat and the damage clock's scorable test
- * (effectValues.ts agendaScorable).
+ * (damageClock.ts agendaScorable).
  */
 export function advanceReach(state: GameState, p: HiddenPool, { clicks, credits }: { clicks: number; credits: number }): number {
   let reach = advancesFrom(clicks, credits);

@@ -6,7 +6,7 @@ import { availableCredits, counters, currentMark, threatLevel, turnFlag } from '
 import { linkValue } from '../core/scripts/effects';
 import { findInstalledCorpCard, sureInHand } from '../core/engine/helpers';
 import { coverageLost, coverageWorth, tagTaken } from './evaluate';
-import { coreStep, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit } from './effectValues';
+import { coreStep, damageWorth, drawBackClicks, flatlineOdds, lifeGrip, payableHit } from './damageClock';
 import { clickPrice } from './handValues';
 import { cardRate, clickRate, corpDrawRoom, creditNeed, creditSlide, creditsLessCost, flatlineWorth, memo } from './valueModel';
 import { P, pricing } from './pricing';

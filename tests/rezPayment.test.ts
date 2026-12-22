@@ -13,7 +13,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameState, activePrompt, executeAction, findCardAnywhere } from '../src/core';
-import { answerPrompt, freeRezSaving } from '../src/ai/prompts';
+import { answerPrompt } from '../src/ai/prompts';
+import { freeRezSaving } from '../src/ai/promptOutcome';
 import { forfeits, rezSetCost } from '../src/ai/rezPayment';
 import { serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';

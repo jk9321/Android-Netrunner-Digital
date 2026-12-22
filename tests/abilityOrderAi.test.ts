@@ -9,7 +9,8 @@ import '../src/ai';
 import { GameState, activePrompt, getLegalActions } from '../src/core';
 import { ABILITY_ORDER_STEP } from '../src/core/engine/triggers';
 import { runRest } from '../src/ai/runner/inRun';
-import { abilityOrderAnswer, answerPrompt, promptAnswers, simulate, walkStepTerms } from '../src/ai/prompts';
+import { abilityOrderAnswer, answerPrompt, promptAnswers } from '../src/ai/prompts';
+import { simulate, walkStepTerms } from '../src/ai/promptOutcome';
 import { asSide } from '../src/ai/pricing';
 import { cont, installCorpForTest, newGame, run, startRunnerTurn } from './helpers';
 

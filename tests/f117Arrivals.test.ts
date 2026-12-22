@@ -14,7 +14,9 @@ import { ALL_CARDS } from '../src/core/cards';
 import { readFileSync } from 'node:fs';
 import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
-import { CHAIN_BUDGET, answerPrompt, chainStats, scoreAnswer, scoreOutcome, simulate, withChainWork } from '../src/ai/prompts';
+import { answerPrompt, chainStats } from '../src/ai/prompts';
+import { CHAIN_BUDGET, scoreAnswer, withChainWork } from '../src/ai/promptChain';
+import { scoreOutcome, simulate } from '../src/ai/promptOutcome';
 import { evaluate, handCount, keepValue } from '../src/ai/evaluate';
 import { inDecision, ownHandValue, withKnownCards } from '../src/ai/handValues';
 

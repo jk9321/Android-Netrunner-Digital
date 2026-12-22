@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { type GameAction, type GameState, activePrompt, createCardInstance, executeAction, getCardDefinition, getLegalActions } from '../src/core';
-import { simulate } from '../src/ai/prompts';
+import { simulate } from '../src/ai/promptOutcome';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { inRunOptions } from '../src/ai/runner/inRun';

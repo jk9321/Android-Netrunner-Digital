@@ -44,7 +44,7 @@ export const PRICED_ELSEWHERE: Record<string, string> = {
   '33031': "Élivágar Bifurcation: its derez is as the Corp scores it, not in a run: its prompt is answered by the chain (each answer simulated and priced)",
   // Downfall
   '26003': "Chisel: its strength loss is the engine's ice strength, which the break plans read; its trash of a host met at 0 strength or less is not walked (the hand-off's follow-up)",
-  '26013': "Flip Switch: its trace interrupt is answered by the trace answer (prompts.ts traceAnswer, the engine's reducesTraceBase); its jack out and tag removal are paid abilities the generic chain prices",
+  '26013': "Flip Switch: its trace interrupt is answered by the trace answer (promptCards.ts traceAnswer, the engine's reducesTraceBase); its jack out and tag removal are paid abilities the generic chain prices",
   '26017': '"Baklan" Bochkin: its derez of the encountered ice is a paid ability in the encounter, priced only as a rig card (its effect formula); the walk does not read it (the hand-off\'s follow-up)',
   '26040': "Project Yagi-Uda: its swap in a run is the Corp's paid ability, its counters priced by counterWorth; the Runner's walk does not read it (the hand-off's follow-up)",
   '26046': "Letheia Nisei: its psi game at the approach is answered by psiBid (prompts.ts); its move to the outermost position is not walked (the hand-off's follow-up)",

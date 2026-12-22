@@ -12,10 +12,11 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './c
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
-import { PACE, coreSlotWorth, flatlineOdds, lifeGrip, rootSlot, runSuccess, tagsMoveClock, turnStartPlacerWorth } from './effectValues';
+import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
+import { coreSlotWorth, flatlineOdds, lifeGrip, tagsMoveClock } from './damageClock';
 import { breachAccesses } from './accessPrices';
-import { remoteAgendaOdds } from './serverOdds';
 import { corpRezzes, rezzableAside } from './iceCosts';
+import { remoteAgendaOdds } from './serverOdds';
 import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
@@ -731,7 +732,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): number {
  * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play. The
  * Runner's view counts every entry the clock counts. In both views a use whose whole effect is damage the damage clock
  * already carries on the Corp's turn (its corpTurnDamage entry: Orbital Superiority, End of the Line, Hypoxia) is the
- * damage clock's (effectValues.ts ownTurnDamage), not a punisher: one owner prices that damage, in both views.
+ * damage clock's (damageClock.ts ownTurnDamage), not a punisher: one owner prices that damage, in both views.
  * Exported for tests/tagUse.test.ts.
  */
 export function tagPunisher(card: CardInstance, viewer: SideCode, state: GameState): boolean {

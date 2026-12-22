@@ -519,7 +519,7 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
 // of 62 such boards; none of the 25 held two non-agenda cards in HQ (beta's trash step took the non-agenda card first on
 // every board that had one), and on 5 of them a trashed agenda was later stolen from Archives.
 // Turned over by F171a (2026-12-02, tests/f171aStopperCost.test.ts): at runLoss 0 the stopper answer is scored on its
-// paid board (prompts.ts stopperPaidScore), so "no" wins here by its board, not by list order.
+// paid board (promptChain.ts stopperPaidScore), so "no" wins here by its board, not by list order.
 // The board: deal 2141 (g1 base 44381468776, Normal v Normal), the source game's decision 250, turn 15: the Runner
 // approaches remote-3 (root Regolith Mining License and Anoetic Void, no agenda); HQ holds Send a Message and a Regolith
 // Mining License; the Corp has 11 credits. Saved by scripts/stage-d/prompt-chain-pin-boards.ts (BOARDS=2141:250 DUMP=...)

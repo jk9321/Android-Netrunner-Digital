@@ -2,7 +2,7 @@ import { CardInstance, GameState, getCardScript } from '../core';
 import { boostCostOf, breakableTogether, breakBlocker, breakerScript, breakerStrength, iceScript, iceStrength, iceSubroutines, iceSubtypes, installedIcebreakers, isBioroid, isIcebreaker } from '../core/engine/ice';
 import { activeIceScript } from '../core/engine/lostAbilities';
 import { availableCredits, counters, stealthCredits } from '../core/engine/cardEffects';
-import { damageWorth } from './effectValues';
+import { damageWorth } from './damageClock';
 import { modelling, pricing, withPricing } from './pricing';
 import { counterWorth } from './counterValues';
 import { isCentral, isStealthCard, runCreditKind } from './walk/runCredits';

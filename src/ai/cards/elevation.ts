@@ -7,7 +7,8 @@ import { mean, paidOneATurn, paidOutRate, paidOut, recurring } from '../counterV
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, ranSuccessfully, threatReach, counterWorthOf, damageWorth, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { accessWorth, anySuccess, counterWorthOf, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { ranSuccessfully, threatReach, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
@@ -699,7 +700,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Measured Response
   // Its 4 meat only while it can be played: the threat level 4 or more (the most it can reach, threatReach; 1.17.1a) and a
   // successful run on the Runner's last turn, read as met during the Runner's own turn (it can still run: a named
-  // approximation); the Runner stops it by paying 8 (unlessPays, effectValues.ts certainHit)
+  // approximation); the Runner stops it by paying 8 (unlessPays, damageClock.ts certainHit)
   '35078': {
     damageAtOnce: 4,
     synergy: { gives: { damage: 1.5, denial: 0.5 }, when: ['successfulRun', 'threat'] },

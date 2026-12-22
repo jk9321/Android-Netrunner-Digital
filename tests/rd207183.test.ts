@@ -18,7 +18,7 @@ import { ALL_CARDS, type GameState, type Prompt, createCardInstance, executeActi
 import { actingSide } from '../src/core/engine/priority';
 import { createAgent } from '../src/ai';
 import { CARDS } from '../src/ai/cards';
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { asSide } from '../src/ai/pricing';
 import { runEventOptions } from '../src/ai/prompts';
 import { inRunOptions, runRest } from '../src/ai/runner/inRun';

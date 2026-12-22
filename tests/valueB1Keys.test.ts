@@ -11,7 +11,7 @@ import { createCardInstance } from '../src/core/engine/gameState';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { anchorAt, clearHandCaches, clickAudit, clickWorth, drawAudit, inDecision } from '../src/ai/handValues';
-import { clearDamageThreats, damageThreat, threatsAudit } from '../src/ai/effectValues';
+import { clearDamageThreats, damageThreat, threatsAudit } from '../src/ai/damageClock';
 import { Pricing, asSide, frameKeys, pricing, withPricing } from '../src/ai/pricing';
 import { askedFreeze, cardRate } from '../src/ai/valueModel';
 import { planWith, tuning } from '../src/ai/synergy';

@@ -14,7 +14,7 @@ import { serverValue } from '../src/ai/breachWorth';
 import { accessTag, type BreachPurse } from '../src/ai/accessPrices';
 import { creditCost, tagCost } from '../src/ai/subroutineCosts';
 import { corpCardValue } from '../src/ai/evaluate';
-import { damageWorth } from '../src/ai/effectValues';
+import { damageWorth } from '../src/ai/damageClock';
 import { runLine } from '../src/ai/runner/runLine';
 import { HeuristicRunnerAI } from '../src/ai';
 import { tuning } from '../src/ai/synergy';

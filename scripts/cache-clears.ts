@@ -6,7 +6,7 @@
  * plan.oneCurrency in Step 3.
  */
 import { clearHandCaches } from '../src/ai/handValues';
-import { clearDamageThreats } from '../src/ai/effectValues';
+import { clearDamageThreats } from '../src/ai/damageClock';
 import { clearDeckShares } from '../src/ai/iceValues';
 import { clearBuildTargets } from '../src/ai/valueModel';
 import { installTop } from '../src/ai/pricing';
