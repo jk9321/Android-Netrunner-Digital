@@ -2,8 +2,10 @@ import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { CARDS, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
-import { certainWin, runLoss, stakeServer, stealPrice } from './pools';
+import { runLoss, stakeServer } from './pools';
 import { stealWins } from '../valueModel';
+import { fixedAgendas } from '../accessRisk';
+import { canPaySteal, stealSet } from '../accessPrices';
 import { serverHold } from './hold';
 import { serverStoppers } from '../walk/stoppers';
 import { K } from '../params';
@@ -135,9 +137,11 @@ const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st,
 
 /**
  * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
- * at the server it breaches (stakeServer). Root agendas stolen (the turn handed on by `next`); a winning root set
- * the Runner may not be able to steal priced on the clock (stealPrice); else the board with the run over and the
- * turn handed on less the run's loss (runLoss, the centrals by the odds). Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
+ * at the server it breaches (stakeServer). Of the agendas the breach is sure to reach (fixedAgendas) the Runner steals the
+ * ones accessPrices' stealSet takes: a steal whose additional cost it can't pay is not made (1.16.10b), nor one it would
+ * decline (1.16.10a), and that agenda stays on the board valued here. Root agendas stolen (the turn handed on by `next`);
+ * else the board with the run over and the turn handed on less the run's loss (runLoss, the centrals by the odds).
+ * Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
  */
 export function letInValue(state: GameState): number | undefined {
   const run = state.activeRun;
@@ -149,17 +153,11 @@ export function letInValue(state: GameState): number | undefined {
   const blocked = runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
   // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
   const titles = new Set(run.protectedTitles ?? []);
-  const agendas = blocked ? [] : server.root.filter(c => type(c) === 'agenda' && !titles.has(cardDef(c).title));
+  const open = blocked ? [] : fixedAgendas(state, server.id).filter(c => !titles.has(cardDef(c).title));
+  const set = stealSet(state, server.id, open, undefined, state.runner.grip.length);
+  const taken = new Set(set.steps.map(step => step.card.instanceId));
+  const agendas = server.root.filter(c => taken.has(c.instanceId));
   const rootPoints = agendas.reduce((n, a) => n + stolenPointsOf(a.cardCode, server.id), 0);
-  if (agendas.length > 0 && stealWins(state, rootPoints) && !certainWin(state, server.id, 1)) {
-    // A winning root set the Runner may not be able to steal: its price on the clock (stealPrice), off the
-    // board with the agendas gone and the score unchanged
-    const gone = copyBoard(state);
-    const root = gone.corp.servers[server.id].root;
-    for (const a of agendas) root.splice(root.findIndex(c => c.instanceId === a.instanceId), 1);
-    gone.activeRun = null;
-    return evaluate(next(gone), 'corp') - stealPrice(state, rootPoints);
-  }
   if (agendas.length > 0) {
     const stolen = copyBoard(state);
     const root = stolen.corp.servers[server.id].root;
@@ -173,28 +171,30 @@ export function letInValue(state: GameState): number | undefined {
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
     return evaluate(next(stolen), 'corp');
   }
-  // runLoss reads the breached server itself (stakeServer), with the protected copies out of its pool (shielded).
+  // What this breach can't take: a protected title, a sure agenda the set leaves, and in the pool (HQ, R&D) one whose
+  // steal the Runner can't pay on the purse the set left
+  const sure = new Set(open.map(c => c.instanceId));
+  const kept = (c: CardInstance) => titles.has(cardDef(c).title) || (sure.has(c.instanceId) ? !taken.has(c.instanceId) : !canPaySteal(state, server.id, c, set.purse));
+  // runLoss reads the breached server itself (stakeServer), with the kept agendas out of its pool (shielded).
   // The board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
   // of a stop's compare hand over the turn the same way
-  return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, titles)));
+  return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, kept)));
 }
 
-/** A non-agenda card (Hedge Fund, an operation) in place of a protected copy, so runLoss's pool keeps its size (part 2 rev 1 M4). */
+/** A non-agenda card (Hedge Fund, an operation) in place of an agenda the run can't take, so runLoss's pool keeps its size (part 2 rev 1 M4). */
 const NOT_AN_AGENDA = '30075';
 
 /**
- * The board runLoss reads for a run with protected titles (Perfect Recall): every copy of a protected agenda, in HQ, R&D,
- * Archives or a root, swapped for NOT_AN_AGENDA on a clone (pools.ts, runLoss's owner, stays as it is). `state` itself
- * when no title is protected.
+ * The board runLoss reads: every agenda the run under way can't take (`kept`: Perfect Recall's protected copies, steals
+ * the Runner can't pay), in HQ, R&D, Archives or a root, swapped for NOT_AN_AGENDA on a clone (pools.ts, runLoss's owner,
+ * stays as it is). `state` itself when there is none.
  */
-function shielded(state: GameState, titles: Set<string>): GameState {
-  if (!titles.size) return state;
+function shielded(state: GameState, kept: (agenda: CardInstance) => boolean): GameState {
+  const piles = ({ corp }: GameState) => [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, ...Object.values(corp.servers).map(v => v.root)].flat();
+  const ids = new Set(piles(state).filter(c => type(c) === 'agenda' && kept(c)).map(c => c.instanceId));
+  if (!ids.size) return state;
   const board = copyBoard(state);
-  const swap = (cards: CardInstance[]) => {
-    for (const c of cards) if (type(c) === 'agenda' && titles.has(cardDef(c).title)) c.cardCode = NOT_AN_AGENDA;
-  };
-  const corp = board.corp;
-  for (const pile of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, ...Object.values(corp.servers).map(v => v.root)]) swap(pile);
+  for (const c of piles(board)) if (ids.has(c.instanceId)) c.cardCode = NOT_AN_AGENDA;
   return board;
 }
 
