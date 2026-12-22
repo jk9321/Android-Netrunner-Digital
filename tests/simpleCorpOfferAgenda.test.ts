@@ -1,13 +1,13 @@
 /**
- * F332 (SIMPLE.offerAgenda): an agenda in HQ beside a free iced scoring remote is a candidate for the look-ahead when the
+ * F332: an agenda in HQ beside a free iced scoring remote is a candidate for the look-ahead when the
  * steps leave it out, and only the look-ahead can pick it.
  */
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { cardDef, findCardAnywhere, type GameAction, type GameState } from '../src/core';
 import '../src/ai';
 import { installDiagnostics } from '../src/ai/diagnostics';
-import { SIMPLE, SimpleCorpAI } from '../src/ai/simpleCorp';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { installCorpForTest } from './helpers';
 
 /** I Ship It 700942, move 141: 12 credits, 1 click, Off the Books in HQ, remote-1 with three unrezzed ice and no root (the Runner has 17 credits). */
@@ -32,32 +32,18 @@ function decide(s: GameState): { pick: GameAction; lines: GameAction[] } {
   }
 }
 
-afterEach(() => {
-  SIMPLE.offerAgenda = false;
-});
-
 describe('F332: a waiting agenda is offered to the look-ahead', () => {
-  it('the steps leave the install out; offered, the look-ahead takes it into the iced remote', () => {
-    const off = decide(board());
-    expect(off.lines.some(a => isAgendaInstall(board(), a))).toBe(false);
-    SIMPLE.offerAgenda = true;
-    const on = decide(board());
-    const installs = on.lines.filter(a => isAgendaInstall(board(), a));
+  it('the steps leave the install out, so the rules alone wait; offered, the look-ahead takes it into the iced remote', () => {
+    expect(isAgendaInstall(board(), new SimpleCorpAI({ search: false }).chooseAction(board()))).toBe(false);
+    const { pick, lines } = decide(board());
+    const installs = lines.filter(a => isAgendaInstall(board(), a));
     expect(installs).toHaveLength(1);
     expect(installs[0]).toMatchObject({ targetServerId: 'remote-1' });
-    expect(on.lines.slice(0, off.lines.length)).toEqual(off.lines); // behind the steps' own picks
-    expect(on.pick).toEqual(installs[0]);
-  });
-
-  it('it is never a rule: the rules alone play the same with it on', () => {
-    const rules = () => new SimpleCorpAI({ search: false }).chooseAction(board());
-    const off = rules();
-    SIMPLE.offerAgenda = true;
-    expect(rules()).toEqual(off);
+    expect(lines[0]).not.toEqual(installs[0]); // behind the steps' own picks
+    expect(pick).toEqual(installs[0]);
   });
 
   it('a remote with no ice, or with its root taken, is not offered', () => {
-    SIMPLE.offerAgenda = true;
     const bare = board();
     bare.corp.servers['remote-1'].ice = [];
     expect(decide(bare).lines.some(a => isAgendaInstall(bare, a) && 'targetServerId' in a && a.targetServerId === 'remote-1')).toBe(false);

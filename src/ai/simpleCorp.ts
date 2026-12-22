@@ -125,12 +125,6 @@ export const SIMPLE = {
    * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
    */
   assetWide: false,
-  /**
-   * With the look-ahead: while the Corp holds an agenda and the scoring remote is iced and free, installing it there joins
-   * the candidates when the steps left it out (windowStep's lock and pressure checks); its steal risk there against the
-   * risk in HQ is the replies' to price.
-   */
-  offerAgenda: false,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -1036,7 +1030,7 @@ function mainCandidates(ctx: Ctx, k: number): { actions: GameAction[]; reflex: b
   // A score beside an upgrade that helps it (The Holo Man), for the look-ahead to price
   const beside = k > 1 ? scoreBesidePlan(s)?.first : undefined;
   if (beside && isLegalAction(ctx.state, beside)) addExtra(beside);
-  // Kinds the steps never propose, behind the steps' picks for the look-ahead to price (switches, off by default)
+  // Actions the steps left out, behind their picks for the look-ahead to price
   if (k > 1) extraCandidates(m).forEach(addExtra);
   return { actions: out, reflex: false };
 }
@@ -1101,7 +1095,11 @@ function agendaCountersAnswer(s: GameState): GameAction | undefined {
   return { type: 'RESOLVE_PROMPT', player: 'corp', promptId: p.id, choice: { kind: 'effect_cards', cardInstanceIds: pick } };
 }
 
-/** The look-ahead's extra candidates (offerAgenda, rezOwn, advanceExtra): at most one of each; the rez and the advance keep the money floor. */
+/**
+ * The look-ahead's extra candidates, at most one of each kind: the agenda install windowStep holds back (not locked, no
+ * pressure), whose steal risk there against the risk in HQ is the replies' to price; behind their switches a rez
+ * (rezOwn) and an advance (advanceExtra) that keep the money floor.
+ */
 function extraCandidates(m: Main): GameAction[] {
   const { ctx, s, floor } = m;
   const out: GameAction[] = [];
@@ -1116,10 +1114,8 @@ function extraCandidates(m: Main): GameAction[] {
       .sort((p, q) => p.cost - q.cost)[0];
     if (rez) out.push(rez.a);
   }
-  if (SIMPLE.offerAgenda) {
-    const a = agendaInstall(m);
-    if (a) out.push(a);
-  }
+  const install = agendaInstall(m);
+  if (install) out.push(install);
   if (SIMPLE.advanceExtra) {
     const adv = ctx.legal
       .filter((a): a is Extract<GameAction, { type: 'ADVANCE_CARD' }> => a.type === 'ADVANCE_CARD')
