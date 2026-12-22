@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState } from '../src/core';
 import { THINK } from '../src/ai/oracle';
-import { REPLY, type ReplyBudget, type ReplyLine, type ReplyRange, replyBudget, topBudget, topLines } from '../src/ai/runnerReply';
+import { REPLY, type ReplyBudget, type ReplyLine, type ReplyRange, closeLines, decisionBudget, replyBudget, topBudget, topLines } from '../src/ai/runnerReply';
 import { tuning } from '../src/ai/synergy';
 import { type PlannerAI, replyRounds } from '../src/ai/turnPlanner';
 
@@ -167,5 +167,58 @@ describe('the top(k, extra) budget (level-up 4a)', () => {
     expect(r.capped).toBe(true);
     expect(ranges.slice(5)).toEqual([{ at: 1, from: 1 }, { at: 2, from: 1 }]);
     expect(acc.map(l => l.n)).toEqual([2, 2, 1, 1, 1]);
+  });
+});
+
+describe('more samples on the lines too close to call (closeLines, REPLY.top close)', () => {
+  // Paired differences of the first two: 1, -1, 1, 1 (mean 0.5, standard error 0.5); the third is far behind both
+  const near = () => [got(10, 0, 10, 10, 10), got(9, 0, 11, 9, 9), got(1, 0, 1, 1, 1)];
+
+  it('close: behind the leader by no more than one standard error of the paired difference, bonus included', () => {
+    expect(closeLines(near(), [0, 1, 2], 4)).toEqual([0, 1]);
+    // A bonus counts in the lead: it can put a line outside, or make it the leader
+    const [a, b, c] = near();
+    expect(closeLines([{ ...a, bonus: 0.1 }, b, c], [0, 1, 2], 4)).toEqual([]);
+    expect(closeLines([a, b, { ...c, bonus: 20 }], [0, 1, 2], 4)).toEqual([]);
+    // The same swings on both lines are no spread between them: a steady lead of 1 stands
+    expect(closeLines([got(10, 0, -50, 30, 4), got(9, 0, -51, 29, 3)], [0, 1], 4)).toEqual([]);
+    // Not decided on fewer samples than asked for (a cap)
+    expect(closeLines([got(10, 0, 10), got(9, 0, 11)], [0, 1], 4)).toEqual([]);
+  });
+
+  it('only the close lines play on, sample-major, to `close` more, and the pick is among them', () => {
+    const b = topBudget(3, 3, undefined, undefined, 2);
+    const lines = near();
+    expect(b.next(lines, 12, false, 0)).toEqual([0, 1].map(i => ({ line: i, from: 4, count: 1 })));
+    // Later samples never change who is close: the first 1 + extra decide it
+    lines[0] = got(10, 0, 10, 10, 10, -90);
+    expect(b.next(lines, 13, false, 0)).toEqual([{ line: 1, from: 4, count: 1 }]);
+    lines[0] = got(10, 0, 10, 10, 10, -90, -90);
+    lines[1] = got(9, 0, 11, 9, 9, 0, 0);
+    expect(b.next(lines, 16, false, 0)).toBeNull();
+    expect(b.pickable!(lines)).toEqual([0, 1]);
+  });
+
+  it('a leader that stands alone gets no more, and the pick is as without `close`', () => {
+    const b = topBudget(3, 3, undefined, undefined, 2);
+    const clear = [got(10, 0, 10, 10, 10), got(1, 0, 1, 1, 1)];
+    expect(b.next(clear, 8, false, 0)).toBeNull();
+    expect(b.pickable!(clear)).toBeNull();
+  });
+
+  it("a cap before the lines' first 1 + extra samples leaves the pick as without `close`", () => {
+    expect(topBudget(3, 3, undefined, undefined, 2).pickable!([got(10, 0, 10), got(9)])).toBeNull();
+  });
+
+  it("play's budget: 4 samples a line, then 8 more on the close ones", () => {
+    const b = decisionBudget();
+    const lines = near();
+    let played = 12;
+    for (let asks = b.next(lines, played, false, 0); asks; asks = b.next(lines, played, false, 0))
+      for (const { line: i, count } of asks) {
+        lines[i] = got(lines[i].values[0], 0, ...lines[i].values.slice(1), ...Array<number>(count).fill(5));
+        played += count;
+      }
+    expect(lines.map(l => l.n)).toEqual([12, 12, 4]);
   });
 });

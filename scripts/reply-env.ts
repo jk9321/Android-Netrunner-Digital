@@ -1,7 +1,7 @@
 /**
  * The batch reply settings (measurement; the ai-batch label sets them, .github/workflows/ai-batch.yml): REPLY_SAMPLES=n,
  * a uniform n samples on every line of the Corp's planner (REPLY.top null), or REPLY_POLICY=top<k>+<extra>, another
- * top(k, extra) budget (runnerReply.ts topBudget, REPLY.top; play's is top 3 + 3). Applied to the tree this script imports, the one
+ * top(k, extra) budget (runnerReply.ts topBudget, REPLY.top; play's is top 3 + 3 and 8 more on the close lines, which a policy set here leaves out). Applied to the tree this script imports, the one
  * that plays the Corp under test: every Corp in corp-losses.ts, the new tree's Corp in head-to-head.ts (H2H=corp). The
  * Runner's look-ahead has no reply samples, so only the Corp's play changes. Play keeps REPLY's defaults. The workflow refuses these labels on any other script, so a switch is never set and silently
  * not read.

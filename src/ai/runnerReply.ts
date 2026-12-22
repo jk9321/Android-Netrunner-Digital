@@ -39,12 +39,15 @@ export const REPLY = {
    * that sample, the pick among those k (Jeff 12-11, level-up 4a: top 3 + 3 measured +2.8 ± 1.2 Corp win points for
    * +28% Corp think time against 2 a line; netrunner-ai/levelup-step1/reply-alloc/results.md). Null: uniform `samples`
    * a line. Batches set it from REPLY_POLICY / REPLY_SAMPLES (scripts/reply-env.ts).
+   * `close`: when other lines of those k are within one standard error of the leader (closeLines), those lines play 8 more
+   * samples each and the pick is among them. One is the unit of the measured spread, not a tuned value; the 8 is a price in
+   * think time.
    */
-  top: { k: 3, extra: 3 } as ReplyPolicy | null,
+  top: { k: 3, extra: 3, close: 8 } as ReplyPolicy | null,
 };
 
-/** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample. */
-export interface ReplyPolicy { k: number; extra: number }
+/** topBudget's shape: 1 sample on every replied line, then `extra` more on the `k` best by that sample, then `close` more on the ones too close to call (closeLines; left out: none). */
+export interface ReplyPolicy { k: number; extra: number; close?: number }
 
 /** Which samples a reply plays: guessHidden deals `from` .. `from + count - 1`. */
 export interface ReplyRange { from: number; count: number }
@@ -144,6 +147,29 @@ export function topLines(lines: readonly ReplyLine[], k: number): number[] {
 }
 
 /**
+ * The lines among `from` that their first `n` samples cannot tell from the leader: the leader (best mean plus bonus) and
+ * each line behind it by no more than one standard error of the paired difference (sample i of every line is the same
+ * deal, so the lines compare deal by deal). Empty when the leader stands alone, or a line has fewer than `n` samples.
+ * It reads the first `n` samples only, so the answer holds while the close lines play more.
+ */
+export function closeLines(lines: readonly ReplyLine[], from: readonly number[], n: number): number[] {
+  if (n < 2 || from.some(i => lines[i].values.length < n)) return [];
+  const gap = (a: number, b: number) => {
+    const d = lines[a].values.slice(0, n).map((v, i) => v - lines[b].values[i]);
+    const mean = d.reduce((t, x) => t + x, 0) / n;
+    const error = Math.sqrt(d.reduce((t, x) => t + (x - mean) ** 2, 0) / (n - 1) / n);
+    return { lead: mean + lines[a].bonus - lines[b].bonus, error };
+  };
+  const leader = from.reduce((best, i) => (gap(i, best).lead > 0 ? i : best), from[0]);
+  const close = from.filter(i => {
+    if (i === leader) return true;
+    const { lead, error } = gap(leader, i);
+    return lead <= error;
+  });
+  return close.length > 1 ? close : [];
+}
+
+/**
  * The top(k, extra) budget (4a; paper check corp-value-net/overnight-results.md "Run 3 follow-up": top 3 +1 matched
  * today's picks at 82% of the samples, top 3 +3 came near 4 a line at 147%). Every line plays sample 0 as it comes;
  * once all are in, the k best by that sample (topLines) play samples 1 .. extra, sample-major so a cap starves none of
@@ -151,24 +177,34 @@ export function topLines(lines: readonly ReplyLine[], k: number): number[] {
  * With k or fewer lines every line gets 1 + extra and all are pickable (uniform). `pinned` lines (by index, filled as
  * the lines come) join the k for the extras and the pick (the support slot's line). Under plan.oracle.think the
  * decision plays THINK.samples a line (decisionBudget). The work cap `cap` is its `over`, as replyBudget's.
+ * `close`: the lines among them too close to call (closeLines) then play `close` more, and the pick is among those.
  */
-export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp, pinned: ReadonlySet<number> = new Set()): ReplyBudget {
+export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp, pinned: ReadonlySet<number> = new Set(), close = 0): ReplyBudget {
   // The k best by first sample, then the pinned lines (the support slot's line) not among them
   const topOf = (lines: readonly ReplyLine[]) => {
     const top = topLines(lines, k);
     return [...top, ...[...pinned].filter(i => i < lines.length && !top.includes(i)).sort((a, b) => a - b)];
+  };
+  const closeOf = (lines: readonly ReplyLine[], top: readonly number[]) => (close > 0 ? closeLines(lines, top, 1 + extra) : []);
+  // One more sample for each of `of` still at the fewest, up to `to`
+  const round = (lines: readonly ReplyLine[], of: readonly number[], to: number) => {
+    const low = Math.min(...of.map(i => lines[i].n));
+    return low >= to ? null : of.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
   };
   return {
     next: (lines, _spent, open) => {
       const fresh = lines.flatMap((l, line) => (l.n ? [] : [{ line, from: 0, count: 1 }]));
       if (fresh.length || open) return fresh.length ? fresh : null;
       const top = topOf(lines);
-      const low = Math.min(...top.map(i => lines[i].n));
-      if (low >= 1 + extra) return null;
-      return top.filter(i => lines[i].n === low).map(line => ({ line, from: low, count: 1 }));
+      return round(lines, top, 1 + extra) ?? round(lines, closeOf(lines, top), 1 + extra + close);
     },
     // Not decided while a line has no sample (a cap in the first pass): every line, as today's capped rule
-    pickable: lines => (lines.length <= k || lines.some(l => !l.n) ? null : topOf(lines)),
+    pickable: lines => {
+      if (lines.some(l => !l.n)) return null;
+      const top = topOf(lines);
+      const tied = closeOf(lines, top);
+      return tied.length ? tied : lines.length <= k ? null : top;
+    },
     over: meter => overWorkCap('corp', meter, cap),
   };
 }
@@ -176,7 +212,7 @@ export function topBudget(k: number, extra: number, cap = PLANNER.workCap.corp, 
 /** The budget a Corp planner decision builds (in its frame): topBudget on REPLY.top with the decision's `pinned` lines; uniform when it is null or under plan.oracle.think (THINK.samples a line). */
 export function decisionBudget(pinned?: ReadonlySet<number>): ReplyBudget {
   const p = REPLY.top;
-  return p && !thinking() ? topBudget(p.k, p.extra, undefined, pinned) : replyBudget();
+  return p && !thinking() ? topBudget(p.k, p.extra, undefined, pinned, p.close) : replyBudget();
 }
 
 /** Whether the Corp planner's reply is this sampled Runner turn (SimpleCorpAI's look-ahead: plan.runnerReply). auditSearch's noise probe re-samples only then. */
