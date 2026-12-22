@@ -1298,7 +1298,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * something a later run reads in the Runner's favour. Everything a failed run leaves for the Runner sets
    * it, and a fact added to "what stays" must be added here: a rez (with it the Corp's credits spent, a lasting
    * choice such as Lycian's, a rez-time fact used up such as Ping's tag; set at any rez, one the Corp pays 0 for too),
-   * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain. All else a run changes (a click, tags, damage, credits, counters
+   * a Corp gain of credits, an ice that trashed itself, a credit Side Hustle placed, Knickknack's gain, a counter a full break gains (Curupira). All else a run changes (a click, tags, damage, credits, counters
    * or cards spent) leaves the Runner no better off than at its start, where every way on was open already, so a retry
    * finds nothing new. The brute-force reference (tests/holdWalkReference.test.ts) keeps no cut.
    *
@@ -1708,7 +1708,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (!g || ws.gone.includes(breaker) || (g.subtype && !types.includes(g.subtype))) return ws;
     const power = [...ws.power];
     power[breaker]++;
-    return { ...ws, power };
+    // A counter a later run may spend (its bypass): progress the run leaves the Runner (`moved`, ended's retry cut)
+    return { ...ws, power, moved: true };
   }
 
   /** The breaks Poison Vial's counters still hold (WalkBoard.vials; a card gone holds none). */
