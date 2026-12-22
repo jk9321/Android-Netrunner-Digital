@@ -52,6 +52,14 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 // ------------------------------------------------------------------------------------------------ the trees
 function makeTrees(): { base: string; next: string } {
   if (!/^[0-9a-f]{7,40}$/.test(BASE)) throw new Error('BASE=<commit sha> is required');
+  // git fetch origin <sha> needs the full SHA: a short one fails on every runner, so stop here unless it is already local
+  if (BASE.length < 40) {
+    try {
+      execSync(`git cat-file -e ${BASE}^{commit}`, { stdio: 'ignore' });
+    } catch {
+      throw new Error(`BASE=${BASE} is a short SHA not in this checkout: give all 40 characters (git rev-parse ${BASE})`);
+    }
+  }
   const base = join(root, 'base');
   const next = join(root, 'new');
   for (const d of [base, next]) {
