@@ -346,6 +346,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       rezFacts: facts?.rezDuringRun,
       // Mestnichestvo's loss needs a hosted advancement counter to remove (TollFacts.whileAdvanced)
       encounterFacts: facts?.encounter?.whileAdvanced && !(c.advancementCounters > 0) ? undefined : facts?.encounter,
+      ...(facts?.pass ? { passFacts: facts.pass } : {}),
       ...encounterChoiceOf(state, c, facts),
       noSpendFrom: facts?.resolvingNoSpend?.threatAtLeast,
       granters: hostedHere(r => !!getCardScript(r.cardCode)?.grantsIceSubtypes?.length),

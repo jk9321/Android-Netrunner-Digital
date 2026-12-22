@@ -38,10 +38,10 @@ export const WIN_NOW = {
 };
 
 /**
- * How far a search reaches: 'base' is every turn's; 'discount' (discountTurn) and 'rd' (rdTurn) are searches of their own
+ * How far a search reaches: 'base' is every turn's; 'wide' (wideTurn) and 'rd' (rdTurn) are searches of their own
  * after it, so their extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
  */
-type Reach = 'base' | 'discount' | 'rd';
+type Reach = 'base' | 'wide' | 'rd';
 
 /** Test-only (tests/winNowReach.test.ts, the soundness sweep): `uncut` switches canStillWin off, so every line is searched. */
 export const winNowBound = { uncut: false };
@@ -120,16 +120,13 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   }
   // Nebula flipped: the turn's first operation gives a click back
   if (corp.identity.flipped && turnFlag(state, TurnFlag.operationsPlayed) === 0 && corp.hq.some(c => cardDef(c).type_code === 'operation')) budget += clicksGivenOf(corp.identity.cardCode);
-  // The 'discount' search: a Double played for one click (Synchrocyclotron, rezzed or rezzed on the line) has no second click to
+  // The 'wide' search: a Double played for one click (Synchrocyclotron, rezzed or rezzed on the line) has no second click to
   // cover the one more counter an agenda installed into an iced remote gives it (places): one more, once, as only the first
   // double is discounted
   const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
-  if (reach === 'discount' && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
-  // A card whose use takes no click (Hype Machine and Vladisibirsk City Grid installed, Remastered Edition once scored): no click
-  // covers its first counter, so that is one more. A trade card's only in the 'rd' search, which alone uses it, and each needs an
-  // agenda to trade
-  const scored = corp.scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0);
-  budget += [...installed, ...corp.hq.filter(c => cardDef(c).type_code === 'agenda'), ...scored].filter(c => freeCounters(c) && !isTrade(c)).length;
+  if (reach === 'wide' && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
+  // And no click covers the first counter of a card whose use takes none (freeCounterCards): one more for each
+  if (reach !== 'base') budget += freeCounterCards(state).length;
   if (reach === 'rd') budget += Math.min(tradable(state), installed.filter(isTrade).length);
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
@@ -230,14 +227,22 @@ const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[
 const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
 
 /**
- * Whether the turn is worth the 'discount' search: an installed card takes, or would take once rezzed, a click off a double in
- * HQ (playDiscountUse). It tries that rez and counts that click (canStillWin).
+ * Cards that place counters by an ability that takes no click: Hype Machine and Vladisibirsk City Grid installed, Remastered Edition
+ * scored with its counter left, or still to score. Not a trade card (isTrade), which only the search that uses it counts.
  */
-const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
+function freeCounterCards(state: GameState): CardInstance[] {
+  const { hq, scoreArea, servers } = state.corp;
+  const free = (card: CardInstance) => !!placesCountersOf(card.cardCode) && !isTrade(card) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
+  return [...Object.values(servers).flatMap(s => s.root), ...hq.filter(c => cardDef(c).type_code === 'agenda'), ...scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0)].filter(free);
+}
 
-/** A card that places counters by an ability that takes no click. */
-const freeCounters = (card: CardInstance): boolean =>
-  !!placesCountersOf(card.cardCode) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
+/**
+ * Whether the turn is worth the 'wide' search: an installed card takes, or would take once rezzed, a click off a double in HQ
+ * (playDiscountUse), or a card places counters for no click (freeCounterCards). It tries that rez and counts that click and those
+ * counters (canStillWin); in the base search the wider bound would use up the positions of a line that does without them.
+ */
+const wideTurn = (state: GameState): boolean =>
+  Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0))) || freeCounterCards(state).length > 0;
 
 /** A card whose use trades agendas for advancement counters (CardAI agendaCounters: Moon Pool). */
 const isTrade = (card: CardInstance): boolean => !!agendaCountersOf(card.cardCode);
@@ -362,11 +367,11 @@ function rdSteps(state: GameState): GameAction[] {
 /** What an action takes of WIN_NOW.depth: 1, but nothing for an answer in the 'rd' search, where each trade asks up to four. */
 const stepOf = (action: GameAction, reach: Reach): number => (reach === 'rd' && action.type === 'RESOLVE_PROMPT' ? 0 : 1);
 
-/** The actions worth trying, most direct first; `reach` adds the rez of discountTurn or rdSteps' (exported for tests/winNowReach.test.ts). */
+/** The actions worth trying, most direct first; `reach` adds the rez of wideTurn or rdSteps' (exported for tests/winNowReach.test.ts). */
 export function steps(state: GameState, reach: Reach = 'base'): GameAction[] {
   if (reach === 'rd') return rdSteps(state);
   if (activePrompt(state)) return getLegalActions(state, 'corp');
-  if (reach === 'discount') {
+  if (reach === 'wide') {
     // The rez as soon as it can be paid, before anything else: it takes no click, and a line without it is the base search's
     const rez = findLegalAction(state, 'corp', a => a.type === 'REZ_CARD' && playDiscountUse(state, findCardAnywhere(state, a.cardInstanceId)!));
     if (rez) return [rez];
@@ -476,7 +481,7 @@ export function winNowAction(state: GameState, near = false): GameAction | null 
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, 'base') ?? (discountTurn(state) ? winLine(state, 'discount') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
+  return winLine(state, 'base') ?? (wideTurn(state) ? winLine(state, 'wide') : null) ?? (!near && rdTurn(state) ? winLine(blankRd(state), 'rd') : null);
 }
 
 /** winNowAction's search. */
@@ -577,7 +582,7 @@ function bestScoreLine(state: GameState, count: boolean, near = false): ScoreLin
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  const line = scoreLine(state, count, 'base') ?? (discountTurn(state) ? scoreLine(state, count, 'discount') : null);
+  const line = scoreLine(state, count, 'base') ?? (wideTurn(state) ? scoreLine(state, count, 'wide') : null);
   // A trade line is taken for more points only: two agendas go back into R&D for it
   return (!near && rdTurn(state) ? scoreLine(blankRd(state), count, 'rd', line?.points) : null) ?? line;
 }
