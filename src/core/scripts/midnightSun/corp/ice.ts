@@ -3,7 +3,7 @@ import { addLog } from '../../../engine/log';
 import { dealDamage, giveTags, trashInstalledRunnerCard } from '../../../engine/damage';
 import { iceSubtypes } from '../../../engine/ice';
 import { addCounters, availableCredits, corpTrashFromHQ, counters, derez, installedIce, loseCredits, spendCredits, trashInstalledCard } from '../../../engine/cardEffects';
-import { CardScript, Subroutine } from '../../types';
+import { CardScript, RezCounters, Subroutine } from '../../types';
 import { gainCredits, takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
 import { ids, installedCorpCards, isSelf, placeAdvancement, placeAdvancementQuestion, title, type, yesNo } from '../../liberation/corp/helpers';
@@ -14,16 +14,20 @@ import { endTheRunSub } from '../../cardHelpers';
 
 // Echo (Barrier - Harmonic): Whenever you rez a piece of harmonic ice, place 1 power counter on
 // this ice. This ice gains "[subroutine] End the run." for each hosted power counter.
+/** Echo's counter for a harmonic ice rezzed, its own rez included (rule 8.1.2e: a card is rezzed at the end of its rez). */
+const ECHO_COUNTERS: RezCounters = { kind: 'power', count: 1 };
+
 const echo: CardScript = {
   liveValue: (_state, card) => `${counters(card, 'power')} "End the run." subroutine(s)`,
   triggers: {
     rezzed: (ctx, e) => {
       if (!ctx.card.isRezzed || !isHarmonic(e.card)) return;
-      addCounters(ctx.card, 'power', 1);
-      addLog(ctx.state, 'corp', 'Echo: 1 power counter placed on it.');
+      addCounters(ctx.card, 'power', ECHO_COUNTERS.count);
+      addLog(ctx.state, 'corp', `Echo: ${ECHO_COUNTERS.count} power counter placed on it.`);
     },
   },
   ice: {
+    countersOnRez: () => ECHO_COUNTERS,
     ownGains: (_state, ice) => ({ subroutine: endTheRunSub, count: counters(ice, 'power'), before: false }),
     subroutines: [],
   },
@@ -188,13 +192,15 @@ const vasilisa: CardScript = {
 // Envelopment (Barrier): When you rez this ice, place 4 power counters on it. When your turn
 // begins, remove 1 hosted power counter. This ice gains "[subroutine] End the run." before its
 // other subroutines for each hosted power counter. [subroutine] Trash this ice.
+const ENVELOPMENT_COUNTERS: RezCounters = { kind: 'power', count: 4 };
+
 const envelopment: CardScript = {
   liveValue: (_state, card) => `${counters(card, 'power')} "End the run." subroutine(s) before "Trash this ice."`,
   triggers: {
     rezzed: (ctx, e) => {
       if (!isSelf(ctx, e.card)) return;
-      addCounters(ctx.card, 'power', 4);
-      addLog(ctx.state, 'corp', 'Envelopment: 4 power counters placed on it.');
+      addCounters(ctx.card, 'power', ENVELOPMENT_COUNTERS.count);
+      addLog(ctx.state, 'corp', `Envelopment: ${ENVELOPMENT_COUNTERS.count} power counters placed on it.`);
     },
     turn_begins: (ctx, e) => {
       if (e.side !== 'corp' || !ctx.card.isRezzed || counters(ctx.card, 'power') === 0) return;
@@ -203,6 +209,7 @@ const envelopment: CardScript = {
     },
   },
   ice: {
+    countersOnRez: () => ENVELOPMENT_COUNTERS,
     ownGains: (_state, ice) => ({ subroutine: endTheRunSub, count: counters(ice, 'power'), before: true }),
     subroutines: [
       {

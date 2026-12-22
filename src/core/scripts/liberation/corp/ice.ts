@@ -781,7 +781,7 @@ export const logjam: CardScript = {
   },
   ice: {
     strengthModifier: (_state, ice) => ice.advancementCounters,
-    countersOnRez: logjamRezCounters,
+    countersOnRez: state => ({ kind: 'advancement', count: logjamRezCounters(state) }),
     subroutines: [
       {
         label: 'Gain 2 [credit]. End the run.',
