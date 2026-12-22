@@ -117,6 +117,8 @@ function canStillWin(state: GameState, need?: number, wide = false): boolean {
   // double is discounted
   const cheapDouble = (c: CardInstance) => !!placesCountersOf(c.cardCode) && (getCardScript(c.cardCode)?.extraClicks ?? 0) > 0;
   if (wide && icedInstalls(state) > 0 && installed.some(c => playDiscountUse(state, c)) && corp.hq.some(cheapDouble)) budget++;
+  // And no click covers the first counter of a card whose use takes none (freeCounterCards): one more for each
+  if (wide) budget += freeCounterCards(state).length;
   const hq = new Set(corp.hq.map(c => c.instanceId));
   // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
   const lowered = [...corp.hq, ...installed].some(c => cardDef(c).type_code === 'agenda' && !!getCardScript(c.cardCode)?.advancementRequirement);
@@ -211,13 +213,25 @@ const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[
 const countsIced = (state: GameState): boolean => usableSources(state).some(c => !!placesCountersOf(c.cardCode));
 
 /**
- * Whether the turn is worth a second, `wide` search once the first found nothing: an installed card takes, or would take once
- * rezzed, a click off a double in HQ (playDiscountUse). The wide search tries that rez and counts that click (canStillWin). A
- * search of its own, so its extra branches never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ * Cards that place counters by an ability that takes no click: Hype Machine and Vladisibirsk City Grid installed, Remastered Edition
+ * scored with its counter left, or still to score.
  */
-const discountTurn = (state: GameState): boolean => Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0)));
+function freeCounterCards(state: GameState): CardInstance[] {
+  const { hq, scoreArea, servers } = state.corp;
+  const free = (card: CardInstance) => !!placesCountersOf(card.cardCode) && !!getCardScript(card.cardCode)?.abilities?.some(a => !a.clicks);
+  return [...Object.values(servers).flatMap(s => s.root), ...hq.filter(c => cardDef(c).type_code === 'agenda'), ...scoreArea.filter(c => (c.tokens?.agenda ?? 0) > 0)].filter(free);
+}
 
-/** The actions worth trying, most direct first; `wide` adds the rez of discountTurn (exported for tests/winNowReach.test.ts). */
+/**
+ * Whether the turn is worth a second, `wide` search once the first found nothing: an installed card takes, or would take once
+ * rezzed, a click off a double in HQ (playDiscountUse), or a card places counters for no click (freeCounterCards). The wide search
+ * tries that rez and counts that click and those counters (canStillWin). A search of its own, so the lines its wider bound lets
+ * through never use up the positions (WIN_NOW.nodes) of a line that does without them.
+ */
+const wideTurn = (state: GameState): boolean =>
+  Object.values(state.corp.servers).some(s => s.root.some(c => playDiscountUse(state, c) && (!c.isRezzed || icedInstalls(state) > 0))) || freeCounterCards(state).length > 0;
+
+/** The actions worth trying, most direct first; `wide` adds the rez of wideTurn (exported for tests/winNowReach.test.ts). */
 export function steps(state: GameState, wide = false): GameAction[] {
   const legal = getLegalActions(state, 'corp');
   if (activePrompt(state)) return legal;
@@ -327,10 +341,10 @@ export function winNowAction(state: GameState): GameAction | null {
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return winLine(state, false) ?? (discountTurn(state) ? winLine(state, true) : null);
+  return winLine(state, false) ?? (wideTurn(state) ? winLine(state, true) : null);
 }
 
-/** winNowAction's search (`wide`: discountTurn). */
+/** winNowAction's search (`wide`: wideTurn). */
 function winLine(state: GameState, wide: boolean): GameAction | null {
   if (!canStillWin(state, undefined, wide)) return null;
   const rd = state.corp.rd.map(c => c.instanceId).join();
@@ -426,10 +440,10 @@ function bestScoreLine(state: GameState, count: boolean): ScoreLine | null {
   const prompt = activePrompt(state);
   if (prompt && prompt.side !== 'corp') return null;
   if (state.turnStep?.kind === 'corp_turn_start') return null;
-  return scoreLine(state, count, false) ?? (discountTurn(state) ? scoreLine(state, count, true) : null);
+  return scoreLine(state, count, false) ?? (wideTurn(state) ? scoreLine(state, count, true) : null);
 }
 
-/** bestScoreLine's search (`wide`: discountTurn). */
+/** bestScoreLine's search (`wide`: wideTurn). */
 function scoreLine(state: GameState, count: boolean, wide: boolean): ScoreLine | null {
   if (!canStillWin(state, 1, wide)) return null;
   if (count) tally('scoreNow', 'searches');
