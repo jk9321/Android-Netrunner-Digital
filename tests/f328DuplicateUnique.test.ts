@@ -66,6 +66,19 @@ describe('a second copy of a unique upgrade', () => {
   });
 });
 
+describe('a second copy of a region (3.6.5d: the install trashes the region already in that root)', () => {
+  const REGION = 'Tranquility Home Grid';
+
+  it('is not installed over the first', { timeout: 60_000 }, () => {
+    const s = load('same-region-700048-t14');
+    const held = s.corp.hq.find(c => cardDef(c).title === REGION)!;
+    expect(inRoot(s, 'remote-4', REGION)).toHaveLength(1);
+    const over = { type: 'INSTALL_CARD', cardInstanceId: held.instanceId, targetServerId: 'remote-4' };
+    new SimpleCorpAI({ search: false }).rankMain(s).forEach(r => expect(r.action).not.toMatchObject(over));
+    expect(new SimpleCorpAI().chooseAction(s)).not.toMatchObject(over);
+  });
+});
+
 describe('a second Spin Doctor', () => {
   it('is still rezzed in a run while the first is active: its draw on rez pays again', () => {
     const s = newGame();
