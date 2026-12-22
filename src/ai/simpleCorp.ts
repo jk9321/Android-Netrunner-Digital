@@ -351,8 +351,10 @@ function netCredits(view: GameState, a: GameAction): { after: GameState; net: nu
  */
 const incomeChange = (before: GameState, after: GameState): number => knownIncome(after, 'most') - knownIncome(before, 'most');
 
+type PlayOrUse = Extract<GameAction, { type: 'PLAY_OPERATION_OR_EVENT' | 'USE_ABILITY' }>;
+
 /** Whether a played card or ability did something beyond spending itself: the Runner lost something, the Corp gained. */
-function didSomething(before: GameState, after: GameState): boolean {
+function didSomething(before: GameState, after: GameState, a: PlayOrUse): boolean {
   if (after.winner === 'corp') return true;
   const r0 = before.runner,
     r1 = after.runner;
@@ -362,8 +364,12 @@ function didSomething(before: GameState, after: GameState): boolean {
   if (after.corp.score > before.corp.score) return true;
   const installed = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
   if (installed(after) > installed(before)) return true;
-  // Cards drawn or fetched into HQ (the played card itself left)
-  if (after.corp.hq.length >= before.corp.hq.length) return true;
+  // Cards drawn or fetched into HQ: more than are left once a card played or used from HQ has gone
+  const fromHq = before.corp.hq.some(c => c.instanceId === a.cardInstanceId) ? 1 : 0;
+  if (after.corp.hq.length > before.corp.hq.length - fromHq) return true;
+  // An agenda taken out of Archives, where any run steals it (Spin Doctor)
+  const exposed = (s: GameState) => [...s.corp.archives.faceUp, ...s.corp.archives.faceDown].filter(isAgenda).length;
+  if (exposed(after) < exposed(before)) return true;
   return countersDoSomething(before, after);
 }
 
@@ -1160,7 +1166,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
     // Not one that gives up more turn-start money than it pays now (Charlotte Caçador cashed for 3 with 4 due)
     const income = incomeChange(s, r.after);
     if (income < 0 && r.net + income <= 0) continue;
-    if (!didSomething(s, r.after)) continue;
+    if (!didSomething(s, r.after, a)) continue;
     return a;
   }
   // Traps as bluffs into their own remote while the money is spare
