@@ -118,8 +118,10 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   // approximation: the walk's line may break an ice this read tanks, or the reverse
   const unknown = q.unrezzed.filter(ice => ice !== skip);
   if (unknown.length > 0) {
-    const known = runPrices(state, sv.ice.filter((c, i) => c.isRezzed && i <= from));
-    const taken = known ? [...known.values()].reduce((n, p) => n + (p.damage ?? 0), 0) : 0;
+    const taken = memo(state, `outsideTaken:${sv.id}:${from}`, () => {
+      const known = runPrices(state, sv.ice.filter((c, i) => c.isRezzed && i <= from));
+      return known ? [...known.values()].reduce((n, p) => n + (p.damage ?? 0), 0) : 0;
+    });
     const price = unknownRoutePrice(state, unknown, taken);
     out.credits += share * price.credits;
     out.lost += share * price.value;
