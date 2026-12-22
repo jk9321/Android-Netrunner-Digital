@@ -30,7 +30,7 @@ describe('an open boardDamage card: one flatline counted once (keep beside the d
       it(`${name}, grip ${grip}: keep + the clock's step <= flatlineWorth, both views`, () => {
         const { without, with: s, id } = board(code, grip);
         const W = flatlineWorth(structuredClone(s));
-        const step = damageClock(structuredClone(s)) - damageClock(structuredClone(without));
+        const step = damageClock(structuredClone(s), 'runner') - damageClock(structuredClone(without), 'runner');
         if (grip === 0) expect(step).toBeGreaterThan(0.9 * W); // a lethal next turn: the clock carries the game
         for (const viewer of ['corp', 'runner'] as const) {
           const card = findCardAnywhere(s, id)!;

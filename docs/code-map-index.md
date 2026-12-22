@@ -109,7 +109,7 @@ set's `index.ts` and `helpers.ts`. Where things live and which helper to reach f
 - `forfeitAgenda(state, card)` Forfeits an agenda from the Corp's score area: it is removed from the game and its points are lost.
 - `removeTags(state, count)` Removes tags from the Runner and fires "whenever a tag is removed" (Synapse Global).
 - `corpTrashFromHQ(state, ids, revealed?)` The Corp trashes cards from HQ and fires "hq_trashed" (AU Co.).
-- `corpTrashFromRD(state, count)` The Corp trashes the top `count` cards of R&D (sabotage).
+- `corpTrashFromRD(state, cards)` The Corp trashes these cards from R&D, facedown into Archives, and fires "rd_trashed" (Nuvem SA).
 - `maxHandSize(state, side)` Maximum hand size: 5, plus card modifiers, minus the Runner's core damage.
 - `memoryLimit(state)` The Runner's memory units: 4 plus hardware bonuses.
 - `syncDerivedStats(state)` Copies derived stats into the state fields the UI reads.
@@ -578,7 +578,7 @@ set's `index.ts` and `helpers.ts`. Where things live and which helper to reach f
 - `archivesToHQ(state, id, source)` Adds a card from Archives to HQ, revealing it if it was faceup.
 - `returnInstalledToHQ(state, card)` An installed Corp card goes back to HQ (Tatu-Bola, Descent, Hermes): it leaves play, so programs hosted on it are trashed and its counters go.
 - `swapInstalledWithHQ(state, installed, incoming)` Swaps an installed Corp card with a card from HQ (rules 8.8.4b: Tatu-Bola, Project Yagi-Uda): the installed card goes to HQ (hosted cards and counters trashe...
-- `trashTopOfRD(state, source)` The Corp trashes the top card of R&D (Nuvem SA, The Basalt Spire).
+- `trashTopOfRD(state, source)` The Corp trashes the top card of R&D (Nuvem SA, The Basalt Spire, Méliès U).
 - `installAmongQuestion(state, cardId, options)` Where to install a card, among the given server options (ids from corpInstallOptions); null if there are none.
 - `placeAdvancementQuestion(ctx, n, advanceable?, among?)` Which installed card gets `n` advancement counters (only cards that can be advanced, if `advanceable`); null if none.
 - `placeAdvancement(state, id, n, source)`

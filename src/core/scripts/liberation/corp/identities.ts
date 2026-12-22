@@ -7,7 +7,7 @@ import { findInstalledCorpCard, turnKey } from '../../../engine/helpers';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
 import { grantRunSubroutines } from '../../../engine/ice';
-import { addCounters, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, gainFromCard, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { corpInstallOptions, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
@@ -174,6 +174,11 @@ export const nuvem: CardScript = {
   triggers: {
     operation_finished: ctx => nuvemLook(ctx),
     expendable_action_finished: ctx => nuvemLook(ctx),
+    rd_trashed: ({ state, card }) => {
+      if (state.activePlayer !== 'corp' || !useOncePerTurn(state, onceKey(card))) return;
+      gainFromCard(state, 'corp', 2, card);
+      addLog(state, 'corp', 'Corp gained 2 [credit] (Nuvem SA: Law of the Land).');
+    },
   },
   ...nuvemFlow.script,
 };
