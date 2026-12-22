@@ -349,7 +349,7 @@ export function agendaWorth(
   const steal = stealChance ?? openNew ?? (
     success === undefined && serverId
       ? oracleSteal(state, serverId) ?? breachChance(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
-      : runRate(serverId) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
+      : runRate(serverId, state) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
   // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of

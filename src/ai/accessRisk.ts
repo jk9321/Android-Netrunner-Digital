@@ -3,7 +3,7 @@ import { heldWorth, unseenInHand, unseenKey } from './handValues';
 import { StealPrice, memo, stolenAgendaCost } from './valueModel';
 import { corpRd } from './hiddenPool';
 import { PACE, runSuccess, stealOdds } from './effectValues';
-import { P } from './pricing';
+import { P, plan } from './pricing';
 import { K } from './params';
 
 /**
@@ -85,16 +85,26 @@ export function centralAccess(state: GameState, price: StealPrice | 'held'): { h
 }
 
 /**
- * The Runner's runs on `id` a turn, each server by its own rule: HQ and R&D PACE's runs a turn at their shares
- * (hqShare, rdShare); Archives holding facedown cards its measured breach rate (PACE.facedownBreach, breaches rather
- * than runs); a remote holding an agenda the entry stealRun (measured on agenda turns behind ice the Runner can afford;
- * `id` undefined: a remote not made yet). PACE.remoteShare stays the generic share of runs on any remote (effectValues
- * runShare, anySuccess). Read alone by what the ice protects (iceValues serverStake, hqRunStake: the stake a run puts
- * at risk, never times the ice's own success) and by breachChance.
+ * The Runner's runs a turn on HQ by whether HQ has ice (plan.hqRunsByIce), measured on recording 50958196932 (beta
+ * 5fa78611, 2,700 Standard games): Runner turns that began with an agenda in HQ and ended, HQ runs that turn. Bare 0.858
+ * (1,780 turns), one or more ice 0.320 (15,708: one ice 0.34, two or more 0.22, pooled). Bare v iced is 2x or more in
+ * every turn (1-3, 4-6, 7+) by Runner credits (0-4, 5-9, 10+) cell (2.0 to 4.0). One iced row: a second and third
+ * ice is not paid for as a rate (Jeff's HQ cap of 2 ice). Counts: /mnt/project-files/netrunner-ai/simple-corp/f338/.
  */
-export function runRate(id?: string): number {
+export const HQ_RUNS = { bare: 0.86, iced: 0.32 };
+
+/**
+ * The Runner's runs on `id` a turn, each server by its own rule: HQ, with `state` and plan.hqRunsByIce, HQ_RUNS by
+ * whether HQ has ice, else PACE's runs a turn at hqShare; R&D PACE's runs a turn at rdShare; Archives holding facedown
+ * cards its measured breach rate (PACE.facedownBreach, breaches rather than runs); a remote holding an agenda the entry
+ * stealRun (measured on agenda turns behind ice the Runner can afford; `id` undefined: a remote not made yet).
+ * PACE.remoteShare stays the generic share of runs on any remote (effectValues runShare, anySuccess). Read alone by what
+ * the ice protects (iceValues serverStake, hqRunStake: the stake a run puts at risk, never times the ice's own success)
+ * and by breachChance (times the pass odds, runSuccess).
+ */
+export function runRate(id?: string, state?: GameState): number {
   if (id === 'archives') return PACE.facedownBreach;
-  if (id === 'hq') return PACE.runs * PACE.hqShare;
+  if (id === 'hq') return state && plan().hqRunsByIce ? (state.corp.servers.hq.ice.length ? HQ_RUNS.iced : HQ_RUNS.bare) : PACE.runs * PACE.hqShare;
   if (id === 'rd') return PACE.runs * PACE.rdShare;
   return P(K.stealRun);
 }
@@ -106,6 +116,6 @@ export function runRate(id?: string): number {
  */
 export function breachChance(state: GameState, id: string): number {
   if (id === 'archives') return runRate(id);
-  if (id === 'hq' || id === 'rd') return runRate(id) * runSuccess(state, id);
+  if (id === 'hq' || id === 'rd') return runRate(id, state) * runSuccess(state, id);
   return stealOdds(state, id);
 }

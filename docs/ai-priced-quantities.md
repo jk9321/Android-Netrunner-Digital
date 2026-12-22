@@ -349,7 +349,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **V24, a memory unit:** `muWorth` (`src/ai/effectValues.ts:109`): `MU`, doubled while the programs …
 - **V25, advancement counters on ice (K3, ai-corp-ice-counters; folded 2026-12-15):** owner … [names `placedIceWorth`, `advanceTempo`]
 - **V27, an agenda lost to an HQ access (F262, brief netrunner-ai/hq-exposure/brief.md rev 1; folded …**) [at `hqAgendasExposure` (`src/ai/evaluate.ts:442`), `hqRunStake` (`src/ai/iceValues.ts:318`), `corpBoardValue` (`src/ai/evaluate.ts:529`), `stolenAgendaCost` (`src/ai/valueModel.ts:288`), `loss` (`src/ai/corp/pools.ts:236`); names `heldWorth`, `runSuccess`, `plannedStake`, `agendaWorth`]
-- **V28, an agenda lost from a remote on the Runner's next turn (F265 2b, Corp frames only; the floor …**) [at `remoteAgendasExposure` (`src/ai/evaluate.ts:468`), `breachChance` (`src/ai/accessRisk.ts:107`); names `agendaWorth`]
+- **V28, an agenda lost from a remote on the Runner's next turn (F265 2b, Corp frames only; the floor …**) [at `remoteAgendasExposure` (`src/ai/evaluate.ts:468`), `breachChance` (`src/ai/accessRisk.ts:117`); names `agendaWorth`]
 - **V26, a card the Corp loses to sabotage (rules 10.12):** `sabotageWorth` … [at `sabotageWorth` (`src/ai/effectValues.ts:557`)]
 - **A side's progress to its win (F201, brief netrunner-ai/fixes/f201-f202 rev 1):** `progress` … [at `progress` (`src/ai/valueModel.ts:89`); names `pointsTerm`]
 - **Points an agenda adds as it is scored now (Uprising):** `scoredPointsOf` (cards/index.ts, CardAI …)

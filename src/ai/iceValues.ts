@@ -253,7 +253,7 @@ export function serverStake(state: GameState, server: ServerState): number {
     // One access each run (7.4.1b-c), at the agenda loss centralAccess prices one access at (the Runner's points), on the
     // runs the Runner makes there over the turns left (PACE); HQ as it is on the next turn's runs (hqRunStake), the deck's average after
     const { density } = centralAccess(state, 'runner');
-    const runs = runRate(server.id);
+    const runs = runRate(server.id, state);
     return server.id === 'hq' ? hqRunStake(state, 'runner') + runs * density * Math.max(0, turns - 1) : runs * density * turns;
   }
   if (server.id === 'archives') {
@@ -316,7 +316,7 @@ function plannedStake(state: GameState): number {
  * density). serverStake's next turn on HQ.
  */
 export function hqRunStake(state: GameState, price: StealPrice | 'held'): number {
-  return runRate('hq') * centralAccess(state, price).hqNow;
+  return runRate('hq', state) * centralAccess(state, price).hqNow;
 }
 
 /*

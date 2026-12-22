@@ -384,7 +384,7 @@ function installedBoard(state: GameState, server: ServerState): GameState {
  * turn's earning but the run's click, nextTurnMoney.ts runnerMoney; 12,100 agenda turns measured). Open remotes are a sure
  * steal (86% measured).
  */
-export function stealOdds(state: GameState, serverId: string, run = runRate(serverId), income?: number): number {
+export function stealOdds(state: GameState, serverId: string, run = runRate(serverId, state), income?: number): number {
   state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
