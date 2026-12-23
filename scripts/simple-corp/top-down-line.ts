@@ -67,13 +67,10 @@ const memoryOf = (c: SimpleCorpAI) => c as unknown as CorpMemory;
  */
 export function warmBoard(b: Board): { state: GameState; memory: CorpMemory; differ: number } {
   const T = boardAt(b, b.at).turnNumber;
+  // t0: the first position of the Corp's turn T (the board itself when it is that turn's first decision)
   let s = boardAt(b, 0);
-  let t0 = -1;
-  for (let i = 0; i < b.at; i++) {
-    if (t0 < 0 && s.activePlayer === 'corp' && s.turnNumber === T) t0 = i;
-    s = executeAction(s, b.moves[i]);
-  }
-  s = boardAt(b, t0);
+  let t0 = 0;
+  while (t0 < b.at && !(s.activePlayer === 'corp' && s.turnNumber === T)) s = executeAction(s, b.moves[t0++]);
   const corp = new SimpleCorpAI();
   let differ = 0;
   for (let i = t0; i < b.at; i++) {
