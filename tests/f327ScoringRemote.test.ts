@@ -42,18 +42,23 @@ describe('F327: the scoring remote, two questions', () => {
     expect(nextAgendaRemote(s)).toBeNull();
   });
 
-  it('an advanced card counts as held for both, and ties go to the lowest remote number', () => {
+  it("an advanced asset is not the rules' agenda remote; ties go to the lowest remote number", () => {
     const s = newGame();
     const advanced = { ...asset(s), advancementCounters: 1 };
     remote(s, 1, 1, []);
     remote(s, 2, 1, [advanced]);
     remote(s, 3, 1, []);
-    expect(scoringRemoteNow(s)?.id).toBe('remote-2');
-    // The stake leaves a root holding an asset out, unless an agenda waits in HQ (the asset form)
+    expect(scoringRemoteNow(s)?.id).toBe('remote-1');
+    // The stake leaves a root holding an asset out, unless an agenda waits in HQ (the asset form: held breaks the tie)
     expect(nextAgendaRemote(s)?.id).toBe('remote-1');
     expect(nextAgendaRemote(s, true)?.id).toBe('remote-2');
-    delete s.corp.servers['remote-2'];
-    expect(scoringRemoteNow(s)?.id).toBe('remote-1');
+  });
+
+  it('of two agenda remotes, the rules take the one with more ice', () => {
+    const s = newGame();
+    remote(s, 1, 1, [createCardInstance(s, OFFWORLD_OFFICE)]);
+    remote(s, 2, 2, [createCardInstance(s, OFFWORLD_OFFICE)]);
+    expect(scoringRemoteNow(s)?.id).toBe('remote-2');
   });
 
   it("an asset's remote is never the rules' open remote", () => {
