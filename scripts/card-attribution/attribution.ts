@@ -89,7 +89,7 @@ function terms(state: GameState, side: SideCode, viewer: SideCode): Buckets {
       'corp.identityCounters': countersWorth(state, state.corp.identity, 'power'),
     };
   }
-  const rig = runnerRigValue(state);
+  const rig = runnerRigValue(state, viewer);
   const coverage = coverageWorth(state, state.runner.rig.programs);
   const plans = boardPlansWorth(state, 'runner');
   // runnerEffect's memory term (the one owner of "+N MU", R-395) inside each rig card's own term

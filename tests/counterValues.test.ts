@@ -8,6 +8,7 @@ import '../src/ai';
 import { CardInstance, GameState } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { addCounters, rezCost } from '../src/core/engine/cardEffects';
+import { FIRST_COUNTER } from '../src/ai/cards';
 import { COUNTER_WORTH, counterWorth, countersWorth, paidOutRate } from '../src/ai/counterValues';
 import { installCorpForTest, installIceForTest, newGame, runnerInstall } from './helpers';
 import { P } from '../src/ai/pricing';
@@ -66,7 +67,8 @@ describe('counters are worth what they do on their card (value model step 3)', (
       ['34084', 'power'], ['34086', 'power'], ['34087', 'credit'], ['34088', 'power'], ['34089', 'power'], ['34090', 'power'],
       ['34097', 'agenda'], ['34099', 'power'], ['34115', 'credit'], ['34123', 'agenda'],
     ];
-    for (const [code, type] of lib) expect(worth(code, type), code).toBeGreaterThan(0);
+    // Audrey v2: a later counter adds nothing, the first is priced apart (tests/firstCounter.test.ts)
+    for (const [code, type] of lib) expect(FIRST_COUNTER[code]?.[type] ?? worth(code, type), code).toBeGreaterThan(0);
     expect(worth('34081', 'power')).toBeCloseTo(2); // Malandragem: a bypass
     expect(worth('34089', 'power')).toBeCloseTo(1.7); // Coalescence: 2 credits, no click
     expect(worth('34097', 'agenda')).toBeCloseTo(3); // Lightning Laboratory: 2 ice rezzed free

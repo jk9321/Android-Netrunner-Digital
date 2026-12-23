@@ -98,6 +98,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runner/runLine:LINED': STATIC,
   'runner/terms:terms': 'NONE: the ranking terms that stay (L-48 debts, frozen as RUNNER_TERMS); facedownTrojanHost is an entry',
   'runner/walkView:walkApproachAsks': STATS,
+  'runner/walkWorth:steppedByRig': 'NONE: the rig places whose card entry has a firstCounter (card facts, by the question\'s rig array; a WeakMap, dies with its question)',
   'runnerAI:HeuristicRunnerAI.freeActions': 'NONE: counts free actions in a row (a loop guard), per instance',
   'runnerAI:HeuristicRunnerAI.memory': 'NONE: the Runner\'s memory of cards seen (facts)',
   'runnerAI:HeuristicRunnerAI.planMemory': 'NONE across tables: as the Corp\'s planMemory',

@@ -289,7 +289,7 @@
     {
      "breaker": "34004",
      "credits": 0,
-     "value": 2.75,
+     "value": 11.25,
      "boosts": 1,
      "byAbility": false,
      "spends": {
@@ -301,7 +301,7 @@
      }
     }
    ],
-   "iceCost": 2.75,
+   "iceCost": 11.25,
    "corpRez": "pass"
   },
   "twin": {
@@ -317,7 +317,7 @@
     {
      "breaker": "34004",
      "credits": 0,
-     "value": 2.75,
+     "value": 11.25,
      "boosts": 1,
      "byAbility": false,
      "spends": {
@@ -329,7 +329,7 @@
      }
     }
    ],
-   "iceCost": 2.75,
+   "iceCost": 11.25,
    "corpRez": "pass"
   }
  },

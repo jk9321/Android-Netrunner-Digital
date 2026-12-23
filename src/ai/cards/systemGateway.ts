@@ -16,7 +16,7 @@ import { damageAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
-import { laterTurns } from '../iceValues';
+import { emptied, laterTurns } from '../iceValues';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
@@ -49,7 +49,7 @@ const BOTULUS_TURN_START = 1;
  * One of `n` Botulus counters on its host, on average. The counters break the
  * host's dearest subroutines to let resolve first (subroutineCosts.ts subroutinesDearestFirst, the order plainIcePrice breaks them
  * in), one each, then those of a later encounter in the same order; each is worth the lesser of letting it resolve and
- * breaking it otherwise (3 if nothing breaks it). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
+ * breaking it otherwise (3 if nothing breaks it, or only a breaker's own counters: iceValues.ts emptied). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
  * rule 5.7.1d), which the entry's own per-turn worth already counts, so on the Corp's turn the counters held now break the
  * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; subroutineCosts.ts
  * runTargetNow) is met at most once a turn, and the fresh counter covers it: only the first counter there counts.
@@ -59,7 +59,7 @@ const BOTULUS_TURN_START = 1;
 /** One Botulus counter's worth on each of `host`'s subroutines, dearest first: once per board and host, for every count. */
 function botulusSubroutines(state: GameState, host: CardInstance): number[] {
   return memo(state, `botulusSubroutines:${host.instanceId}:${host.cardCode}`, () => {
-    const plan = bestBreakPlan(state, host, 1);
+    const plan = bestBreakPlan(emptied(state), host, 1);
     const broken = Math.min(3, plan ? planCost(plan) : 3);
     return subroutinesDearestFirst(laterTurns(state), host).map(s => Math.max(0, Math.min(broken, s.cost)));
   });

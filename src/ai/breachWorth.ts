@@ -152,7 +152,7 @@ function hqAgendaWorth(state: GameState, odds: number, central: number, grip: nu
  * can be paid. The steal taxes were spent before (serverWorth: a steal is forced, rule 1.17.3d). The credits only a trash
  * of one card can use are read for each card as the engine has them (purseCredits), not spent from the purse.
  */
-function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurse, grip: number, tolled0?: ReadonlySet<string>): number {
+function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurse, grip: number, tolled0?: ReadonlySet<string>, out?: BreachWin): number {
   let value = 0;
   let left = cards;
   let board = spentBoard(state, purse);
@@ -167,6 +167,7 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
     }
     if (!best) break;
     value += best.net;
+    if (out) out.trashes++;
     if (best.used.length) tolled = new Set([...(tolled ?? []), ...best.used]);
     at = best.after;
     board = spentBoard(state, at);
@@ -180,9 +181,10 @@ const winFrac = (state: GameState, points: number): number => {
   if (!each.length) return stealWins(state, points) ? 1 : 0;
   return each.filter(p => stealWins(state, p)).length / each.length;
 };
-/** Where serverWorth writes the chance its breach steals the game (10.3.1c), for serverValueWin. */
+/** Where serverWorth writes the chance its breach steals the game (10.3.1c) and the known root cards it trashes on the walk's purse, for serverValueWin. */
 interface BreachWin {
   win: number;
+  trashes: number;
 }
 function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, repeat: number, rest?: BreachRest, grip = state.runner.grip.length, out?: BreachWin): number {
   const server = state.corp.servers[serverId];
@@ -340,7 +342,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     }
   }
   if (out) out.win = Math.min(1, Math.max(0, 1 - miss));
-  return at ? value + purseTrashes(board, trashes, at, grip, tolled) : value;
+  return at ? value + purseTrashes(board, trashes, at, grip, tolled, out) : value;
 }
 /** What accessing this server is worth to the Runner right now. */
 export function serverValue(state: GameState, serverId: string, extraAccesses = 0, memory?: RunnerMemory, rest?: BreachRest, grip?: number): number {
@@ -363,16 +365,16 @@ function priceServer(state: GameState, serverId: string, extraAccesses: number, 
  * apart, so in [0, 1]). Read by the walk's end worth (walkWorth.ts endParts), which charges a line's
  * spends only in the share that does not win.
  */
-export function serverValueWin(state: GameState, serverId: string, extraAccesses = 0, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number; win: number } {
-  const out: BreachWin = { win: 0 };
+export function serverValueWin(state: GameState, serverId: string, extraAccesses = 0, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number } & BreachWin {
+  const out: BreachWin = { win: 0, trashes: 0 };
   const value = priceServer(state, serverId, extraAccesses, memory, rest, grip, out);
-  return { value, win: out.win };
+  return { value, ...out };
 }
 /**
  * serverValueWin with `offered` more accesses the Runner may take as the breach begins ("Pretty" Mary's; rules 7.3.5b): the
  * better of the breach with them and without, so they are worth max(0, their worth), as freeExtraAccess answers the prompt.
  */
-export function offeredValueWin(state: GameState, serverId: string, extraAccesses: number, offered: number, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number; win: number } {
+export function offeredValueWin(state: GameState, serverId: string, extraAccesses: number, offered: number, memory?: RunnerMemory, rest?: BreachRest, grip?: number): { value: number } & BreachWin {
   const without = serverValueWin(state, serverId, extraAccesses, memory, rest, grip);
   if (offered <= 0) return without;
   const taken = serverValueWin(state, serverId, extraAccesses + offered, memory, rest, grip);
