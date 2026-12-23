@@ -10,7 +10,8 @@ import { runLine } from '../src/ai/runner/runLine';
 import { runPrices, runRestWorth } from '../src/ai/runs';
 import { BLOCK, total } from '../src/ai/subroutineCosts';
 import { smallestMixes } from '../src/ai/walk/trashMix';
-import { type GameState, createCardInstance, executeAction, getCardScript, getLegalActions } from '../src/core';
+import { stealWinWorth } from '../src/ai/valueModel';
+import { type GameState, createCardInstance, executeAction, getCardScript, getLegalActions, iceStrength } from '../src/core';
 import { actingSide } from '../src/core/engine/priority';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -283,5 +284,25 @@ describe('the credit readers count a Crew for one ice', () => {
     expect(run.reaches).toBe(true);
     expect(run.parts?.win).toBe(1);
     expect(createAgent('runner').chooseAction(structuredClone(s))).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-1' });
+  });
+
+  it('at match point a chance to win behind a trashed ice is worth more than the trash alone', () => {
+    // The same board at two clicks with the priced-high ice before R&D, whose top card may be the winning agenda
+    const s = fixture('match-point-crew');
+    s.runner.clicks = 2;
+    const ice = Object.values(s.corp.servers).filter(x => x.isRemote).flatMap(x => x.ice).filter(i => i.isRezzed).sort((a, b) => iceStrength(s, a) - iceStrength(s, b))[0];
+    for (const server of Object.values(s.corp.servers)) server.ice = server.ice.filter(i => i !== ice);
+    s.corp.servers.rd.ice = [ice];
+    read(s, () => {
+      const run = runLine(s, 'rd', {});
+      const parts = run.parts!;
+      const game = stealWinWorth(s, 'runner');
+      expect(parts.win).toBeGreaterThan(0);
+      expect(parts.win).toBeLessThan(1);
+      expect(parts.corpLoss).toBeGreaterThan(game);
+      // On the board after the run both lines lack the ice, so the worths compare: this is the trash with no breach
+      const trashOnly = -parts.clicks - parts.labels - parts.outside + game - parts.corpLoss;
+      expect(runOutcome(s, 'rd', {})!.worth).toBeGreaterThan(trashOnly);
+    });
   });
 });

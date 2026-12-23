@@ -305,7 +305,11 @@ export interface EndParts {
 export function endWorth(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): number {
   const p = endParts(state, q, options, outside, pool0, e, lost, breaches);
   const k = 1 - p.win;
-  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * p.corpLoss + k * p.payoff;
+  // The Corp's lost cards never more than the game itself: the price of ice counts what it protects over the turns to
+  // come, so at match point a trashed ice would outbid the winning steal behind it. The part itself stays raw: the
+  // readers that put it on their own board give it back whole (runner/read.ts runOutcome)
+  const corpLoss = p.corpLoss > 0 ? Math.min(p.corpLoss, stealWinWorth(state, 'runner')) : p.corpLoss;
+  return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * corpLoss + k * p.payoff;
 }
 
 /**
@@ -448,9 +452,6 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
     corpLoss += (l.endsWith(':z') ? ice?.trashLoss : ice?.anvilLoss) ?? 0;
   }
-  // Never more than the game itself (stealWinWorth): the price of ice counts what it protects over the turns to come, so at
-  // match point a trashed ice would outbid the winning steal behind it, and the line would end the run on the trash
-  if (corpLoss > 0) corpLoss = Math.min(corpLoss, stealWinWorth(state, 'runner'));
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
   // The card's credits at the owner's slide from the end's pool (the question's credits less the line's spend)
   const g = cardGain(options, e);
