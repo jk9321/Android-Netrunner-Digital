@@ -19,6 +19,7 @@ import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
+import { stakeServer } from '../../src/ai/corp/pools';
 import { applyPlanOff } from '../../src/ai/synergy';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
@@ -30,7 +31,9 @@ const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.mat
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
 const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
-const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+// Jeff's bypass Runner deck, read from his recorded game
+const BYPASS_DECK = JSON.parse(readFileSync('tests/fixtures/human-games/report-123.json', 'utf8')).config.runnerDeck as (typeof STANDARD_POOL_DECKS)[number];
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, BYPASS_DECK];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
   if (!d) throw new Error('no deck ' + name);
@@ -90,6 +93,9 @@ for (const [seed, corpName, runnerName] of jobs) {
   let openWindowTurn = -1;
   let lastTurn = -1;
   const stolen: Record<string, number> = {};
+  // Runs that breach another server than they attack, by `attacked>breached`: [runs, agenda points stolen on them]
+  const doors: Record<string, [number, number]> = {};
+  let run: { at: string; door?: [number, number] } | null = null;
   // Ice installs and credits spent on ice (install + rez) by server kind: HQ v R&D v Archives v remote
   const iceSpend: Record<string, { n: number; cr: number; rez: number }> = {};
   const iceAt = (st: typeof gr.state, id: string) => {
@@ -118,6 +124,9 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (!gr.step()) break;
     const a = gr.state;
     const act = gr.last as GameAction;
+    run = s.activeRun ? (run ?? { at: s.activeRun.server }) : null;
+    const breached = s.activeRun && stakeServer(s.activeRun);
+    if (run && !run.door && breached && breached !== run.at) (run.door = doors[`${run.at}>${breached}`] ??= [0, 0])[0]++;
     // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
     if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
       lastTurn = s.turnNumber;
@@ -299,6 +308,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (a.runner.scoreArea.length > s.runner.scoreArea.length) {
       const where = s.activeRun?.server ?? '?';
       const k = where.startsWith('remote') ? 'remote' : where;
+      if (run?.door) run.door[1] += a.runner.score - s.runner.score;
       stolen[k] = (stolen[k] ?? 0) + (cardDef(a.runner.scoreArea[a.runner.scoreArea.length - 1]).agenda_points ?? 0);
     }
     if (process.env.TRACE === '2' && act.player === 'corp') {
@@ -341,6 +351,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       iceRezzed,
       brokeTurns,
       stolen,
+      doors,
       iceSpend,
       steps,
       secs: (Date.now() - t0) / 1000,
