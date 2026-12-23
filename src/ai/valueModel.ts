@@ -25,15 +25,15 @@ import { printedGain } from './printedGains';
  * (Regolith, Azimat...), virusCounter, scoredAgendaCounter (Dividends, Next Big Thing), identityPowerCounter (AU Co.),
  * cardDrawn (each card a card draws, added to its CARD_VALUES worth), and the defaults for cards with no CARD_VALUES
  * entry: defaultKeep (Corp asset or upgrade) and defaultRig (Runner rig card); an upgrade with no entry keeps its flat
- * [1, 0.5] in cardValues.ts upgradeValue (rows 18/19 deleted: no reads, learned round 1 proof 7). RATES.click (no reader: the click entry owns the click) and
- * RATES.point (no reader) went with learned round 1 part 1.
+ * [1, 0.5] in cardValues.ts upgradeValue (no reads). RATES has no click (the click entry owns it)
+ * and no point.
  */
 export const RATES = {
-  /** How many cards in hand count as the core (structural: an int edge, fixed in round 1). */
+  /** How many cards in hand count as the core (structural: an int edge, not learned). */
   handCoreCards: 3,
-  /** The multiplier on rig cards' CARD_VALUES worth (an anchor: it holds the scale, spec D1). */
+  /** The multiplier on rig cards' CARD_VALUES worth (an anchor: it holds the scale). */
   rigCardScale: 2,
-  /** An advancement counter on a card (Hearts and Minds moves them; per-card, out of round 1). */
+  /** An advancement counter on a card (Hearts and Minds moves them; per-card, not learned). */
   advancement: 1.5,
 } as const;
 
@@ -57,7 +57,7 @@ export const payoutClick = (): number => logValue('click', 'payoutClick', undefi
 
 /**
  * Worth of `credits` against a need (Jeff's rule): each extra credit is worth 1 + slideBelow (1.8)
- * when broke, sliding to 1 at the need (the anchor, spec D1), then fading toward slideOver (0.3), with a bank of up to
+ * when broke, sliding to 1 at the need (the anchor), then fading toward slideOver (0.3), with a bank of up to
  * slideBank (3.5) over about slideBankSpan (5) credits past the need. The sum of those marginal values. Below
  * brokeCredits (4) a side is broke (the Corp can't rez a typical ice in the Runner's turn): `broke` more for the first
  * credit, sliding to nothing there.
@@ -86,7 +86,7 @@ export function creditSlide(credits: number, need: number, broke = 0): number {
  * (registry row "A side's progress to its win"; raw score reads stay only at the classed sites, tests/codeHealth.test.ts).
  */
 export function progress(state: GameState, side: SideCode): number {
-  // Fast path (review S1): only an identity with a pointsToWin modifier moves the target
+  // Fast path: only an identity with a pointsToWin modifier moves the target
   const score = state[side].score;
   return getCardScript(state[side].identity.cardCode)?.modifiers?.pointsToWin ? score + WINNING_SCORE - pointsToWin(state, side) : score;
 }
@@ -101,7 +101,7 @@ export function pointValue(score: number, scale = 1): number {
 /**
  * What a position holds that the value helpers read: two calls with the same fingerprint on the same state agree.
  * Built by concatenation (memo builds it on every call). Only with frameChecks on: the memo hangs on the state object, so
- * this guards against a test editing a state in place, not an in-play key. F201/F202: it carries the inputs of the win
+ * this guards against a test editing a state in place, not an in-play key. It carries the inputs of the win
  * target and of an agenda's requirement (the Corp's pointsToWin, the Runner's core damage, the Corp's bad publicity) and
  * each card's advancement counters.
  */
@@ -166,7 +166,7 @@ export function memo<T>(state: GameState, key: string, work: () => T): T {
  * One level: what the recomputation itself asks is served from the entries as in play, not audited again (each of those
  * entries is audited where it is asked outside an audit). Entries that are homes, not values (an object other entries
  * hang on: `HOMES`), are not worked out again. A hit counts `otherFrame` whether or not its value differs, and
- * `otherKnown` where the two frames' known hands differ (the part of the context F117's key is about).
+ * `otherKnown` where the two frames' known hands differ (the part of the context the line frame's key is about).
  */
 export const memoAudit = {
   on: false,
@@ -298,7 +298,7 @@ export function flatlineWorth(state: GameState): number {
 
 /**
  * A steal of `points` more ends the game: the Runner's progress reaches 7 from below (its winning score) (rules 10.3.1c, 1.17.1; a board whose
- * game is already over is priced on the clock). The fact the Runner's steal prices (accessPrices.ts) and the Corp's F173 shares.
+ * game is already over is priced on the clock). The fact the Runner's steal prices (accessPrices.ts) and the Corp's shares.
  */
 export const stealWins = (state: GameState, points: number): boolean => pointsWin(state, 'runner', points);
 /** `points` more take `side` to its winning score from below it (stealWins' test, for either side). */
@@ -349,7 +349,7 @@ export const rdAfterDraw = (state: GameState): number => state.corp.rd.length - 
 
 /**
  * The Corp's points scale for `viewer` (default the frame's side): P(K.corpPoints) in the Corp's own view only, 1 in the
- * Runner's (the entry is Corp-only; learned round 1 part 1 review R2 gated its last three ungated readers, play identical
+ * Runner's (the entry is Corp-only; every reader is gated
  * at round-0's 1).
  */
 export const corpPointScale = (viewer: SideCode | null = actingSide()): number => (viewer === 'corp' ? P(K.corpPoints) : 1);
@@ -383,7 +383,7 @@ export function sampleWinner(last: GameState, end: GameState): SideCode | null {
 }
 
 /**
- * A game end met inside a SAMPLED Runner reply (audit Step 1, spec-step1-terminal-price.md), priced for the Corp on the
+ * A game end met inside a SAMPLED Runner reply (spec-step1-terminal-price.md), priced for the Corp on the
  * point clock instead of evaluate's ±1000: the points term settles to winner 7, loser 0 (1.7.2a: 7 agenda points win;
  * 1.7.2b flatline; 1.7.2c Corp decked), so ±pointValue(7), and the rest is `rootBoard`, the board before the Runner's
  * reply (the reply root's leaf less its points term). evaluate is not zero-centred (a quiet mid-game board reads ~100),
@@ -450,8 +450,8 @@ export function corpIceMean(state: GameState): number {
  * Decklists are public, so the Normal AI stays fair.
  */
 export function buildTarget(state: GameState, side: SideCode): number {
-  // The game id carries its seed, so this is worked out once per game and table (the frame's: learned round 1 part 1,
-  // spec red team S1: a Corp frame's layers must not serve a Runner frame's)
+  // The game id carries its seed, so this is worked out once per game and table (the frame's: a Corp
+  // frame's layers must not serve a Runner frame's)
   const key = `${side}:${pricingFrame().table.id}:${state.id}:${state.corp.identity.cardCode}:${state.runner.identity.cardCode}`;
   const cached = buildTargets.get(key);
   if (cached !== undefined && !buildAudit.on) return cached;
@@ -466,7 +466,7 @@ export function buildTarget(state: GameState, side: SideCode): number {
     target = P(K.buildLayers) * ice + mean(costs.slice(0, 3), 3);
   }
   if (cached !== undefined) {
-    // The audit (test-only, learned round 1 proof 3): a value served from the map, worked out again in the asking frame
+    // The audit (test-only): a value served from the map, worked out again in the asking frame
     buildAudit.checked++;
     if (target !== cached) buildAudit.mismatches++;
     return cached;
@@ -474,7 +474,7 @@ export function buildTarget(state: GameState, side: SideCode): number {
   buildTargets.set(key, target);
   return target;
 }
-/** On-hit audit of buildTarget's map (test-only: scripts/learn/proofs, proof 3), as drawAudit is for handValues. */
+/** On-hit audit of buildTarget's map (test-only: scripts/learn/proofs), as drawAudit is for handValues. */
 export const buildAudit = { on: false, checked: 0, mismatches: 0 };
 
 
@@ -487,11 +487,11 @@ export const buildAudit = { on: false, checked: 0, mismatches: 0 };
 export function boardNeed(state: GameState, side: SideCode, viewer: SideCode): number {
   const servers = Object.values(state.corp.servers);
   if (side === 'corp') {
-    // B5: the Corp prices rez money's keep (corp/rezMoney.ts, through corpPorts: unset throws, R1) for its own view in its
+    // The Corp prices rez money's keep (corp/rezMoney.ts, through corpPorts: unset throws) for its own view in its
     // own decision; every Runner view reads what the Runner can know below, a Runner-view price worked out in a Corp
     // frame (the imagined Runner, the tag clock's trash cost) included, and the Runner's frames never read the keep
     if (viewer === 'corp' && actingSide() === 'corp') return corpPorts.keep(state);
-    // ai-honest-runner-view (rule 10.2.2a; valuation audit VAL-RUNNER-BOARDNEED): the Runner reads only what it can know.
+    // Rule 10.2.2a: the Runner reads only what it can know.
     // An unrezzed ice it can't see costs the decklist's typical ice (corpIceMean; public rez-cost modifiers such as
     // Tread Lightly can't be applied to an unknown card: a known gap, docs/ai-priced-quantities.md). A remote counts by
     // the chance it holds an agenda (where the agendas are: hiddenPool.ts rootAgendaBelief; several hidden root cards: one

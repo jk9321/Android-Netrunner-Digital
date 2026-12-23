@@ -34,17 +34,17 @@ const BOREHOLE_TURN_KEPT = 0.75;
 const boreholeWorth = (state: GameState, left: number): number => flatlineWorth(state) * BOREHOLE_TURN_KEPT ** Math.max(0, left - 1);
 
 
-/** Hypoxia's tag use (F119): "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
+/** Hypoxia's tag use: "Play only if the Runner is tagged. Do 1 core damage. The Runner gets -1 allotted click for
  * their next turn." (the click is no kind yet). */
 const HYPOXIA_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) };
-/** Shipment from Vladisibirsk's tag use (F119): "Play only if the Runner has at least 2 tags. Place a total of 4
+/** Shipment from Vladisibirsk's tag use: "Play only if the Runner has at least 2 tags. Place a total of 4
  * advancement counters on installed cards you can advance." */
 const SHIPMENT_USE: TagUse = { from: 'hq', needs: 2, spends: () => 0, does: () => ({ advance: 4 }) };
-/** End of the Line's tag use (F119): "As an additional cost to play this operation, remove 1 tag. Do 4 meat damage." */
+/** End of the Line's tag use: "As an additional cost to play this operation, remove 1 tag. Do 4 meat damage." */
 const END_OF_THE_LINE_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: () => ({ damage: 4 }) };
 
 /**
- * R-261b: Tsakhia "Bankhar" Gantulga's server as its turn begins. The swap (the walk's first encounter there resolves as
+ * Tsakhia "Bankhar" Gantulga's server as its turn begins. The swap (the walk's first encounter there resolves as
  * "Do 1 net damage", WalkBoard.swapFirst) changes only a run on its own server, so the turn's best run is read once
  * (runnerPorts.bestServer) and each option's flagged run on its server against it; the option that beats it most, or
  * "Don't choose" (`no`) when none does.
@@ -82,7 +82,7 @@ export const PARHELION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, draw: 0.5 } },
     counters: { power: state => cardRate(state, 'runner', 'now') }, // A card drawn when the run ends
-    // R-261a: 3 credits when the run ends, successful or not (and a card for each subroutine that resolved: its counters)
+    // 3 credits when the run ends, successful or not (and a card for each subroutine that resolved: its counters)
     run: (): RunOptions => ({ endCredits: 3 }),
   },
   // Time Bomb
@@ -92,7 +92,7 @@ export const PARHELION: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { denial: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    // R-261a: sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
+    // Sabotage 3 as the Runner's 3rd turn after its install begins (1 counter at install, 1 more at each turn's start
     // until 3; the Corp trashes 3 cards of its choice: its least useful)
     runner: state => sabotageWorth(state, 3),
     counters: { power: () => 0.5 }, // A turn closer to the sabotage
@@ -114,7 +114,7 @@ export const PARHELION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { denial: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
+    // Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => 0.7 * cardRate(state, 'corp', 'now') }, // Sabotage 1 on a successful run
   },
@@ -128,9 +128,9 @@ export const PARHELION: Record<string, CardAI> = {
     // The first encounter each turn on the chosen server resolves "Do 1 net damage" for each subroutine: a breaker's cost
     // saved on about half the turns (the card's worth; the walk reads the swap on the server chosen, holdFacts)
     runner: state => perTurn(state, 0.5 * 2, 'runner'),
-    // R-261b: the chosen server whose first encounter this turn has not come (the engine's turn flags)
+    // The chosen server whose first encounter this turn has not come (the engine's turn flags)
     holdFacts: { firstEncounterSwap: (state, card) => tsakhiaPending(state, card.instanceId) },
-    // R-261b (rev 1 item 5c): the server whose swap makes the turn's best run worth most, tried through the walk
+    // The server whose swap makes the turn's best run worth most, tried through the walk
     promptAnswer: ({ state, side, prompt }) =>
       side === 'runner' && prompt.kind === 'effect_choice' && prompt.source.step === 'server'
         ? { kind: 'effect_choice', optionId: tsakhiaPick(state, prompt.source.instanceId, prompt.options.map(o => o.id)) }
@@ -158,14 +158,14 @@ export const PARHELION: Record<string, CardAI> = {
     // during this encounter." (the walk's break source)
     runFacts: { cardBreaks: { per: 2, pay: 'counter', afterFirst: true } },
     value: { rig: 1.5 },
-    // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
+    // Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 1.5 }, // 2 more subroutines broken after a first
   },
   // WAKE Implant v2A-JRJ
   '33078': {
     takesFromRd: true,
-    // R-261a: up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
+    // Up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
     breachAccess: { servers: ['rd'], counter: 'power', most: 3 },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
@@ -250,7 +250,7 @@ export const PARHELION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { draw: 2 } },
     value: { rig: 1.5, draws: 3 },
-    // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
+    // Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => 3 * cardRate(state, 'runner', 'later') - P(K.click) }, // 3 cards for a click
   },
@@ -267,7 +267,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
 
   // Thule Subsea: Safety Below. "Whenever the Runner steals an agenda, do 1 core damage unless they spend [click] and
-  // 2[credit]" (R-246: the Runner's steal price, accessPrices.ts stealHit; its prompt, accessAnswer's tollPays)
+  // 2[credit]" (the Runner's steal price, accessPrices.ts stealHit; its prompt, accessAnswer's tollPays)
   '33095': { runTimed: true, damageAtOnce: 1, synergy: { gives: { damage: 1 } }, runFacts: { stealToll: { damage: { kind: 'core', n: 1 }, unless: { clicks: 1, credits: 2 } } } },
   // Ontological Dependence
   '33096': { synergy: { wants: { damage: 1 } } },
@@ -331,7 +331,7 @@ export const PARHELION: Record<string, CardAI> = {
   // Issuaq Adaptics: Sustaining Diversity
   '33104': {
     synergy: { wants: { advance: 0.5 }, when: ['onScore'] },
-    // F201: progress (valueModel.ts) prices the counters as the points they are; 0 here so they are not priced twice (and
+    // Progress (valueModel.ts) prices the counters as the points they are; 0 here so they are not priced twice (and
     // not at the identity power fallback either)
     counters: { power: () => 0 },
     // Rules 1.17.2, 1.18.2: a score of an agenda not installed or advanced this turn earns a counter. The engine's
@@ -375,7 +375,7 @@ export const PARHELION: Record<string, CardAI> = {
     runTimed: true,
     synergy: { wants: { ice: 1, discard: 0.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
-    // R-261b: the approach's subroutine from a facedown ice in Archives, each walk reader's own view (WalkBoard.archivesSub)
+    // The approach's subroutine from a facedown ice in Archives, each walk reader's own view (WalkBoard.archivesSub)
     holdFacts: { approachArchivesSub: true },
     // A subroutine from a facedown ice in Archives on approaches here, while Archives holds facedown cards (their count
     // is public; which are ice is not read, RULE-HIDDEN-INFO)
@@ -388,8 +388,8 @@ export const PARHELION: Record<string, CardAI> = {
   // Freedom of Information
   '33112': {
     synergy: { wants: { tags: 1 } },
-    // F202 (red team #4, option a): -1 advancement requirement per Runner tag, up to its printed 4 (the requirement itself
-    // is read through advancementRequirement); clock: false, so the tag clock does not price it as a punisher (play identical)
+    // -1 advancement requirement per Runner tag, up to its printed 4 (the requirement itself
+    // is read through advancementRequirement); clock: false, so the tag clock does not price it as a punisher
     tagUse: { from: 'onScore', needs: 0, spends: () => 0, does: (_state, n) => ({ advance: Math.min(n, 4) }), clock: false },
   },
   // Post-Truth Dividend
@@ -433,7 +433,7 @@ export const PARHELION: Record<string, CardAI> = {
     damageAtOnce: 2,
     // When the Runner trashes the Corp's cards: its turn, not the Corp's
     corpTurnDamage: 0,
-    // R-247: the Runner's trash price (accessPrices.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
+    // The Runner's trash price (accessPrices.ts trashHit): 2 meat the first time each turn it trashes an installed Corp card
     runFacts: { trashToll: { of: 'anyInstalled', damage: { kind: 'meat', n: 2 }, firstEachTurn: true, rezzed: true } },
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 2 },
@@ -442,7 +442,7 @@ export const PARHELION: Record<string, CardAI> = {
   },
   // Superdeep Borehole: "When you rez this asset, load 6 bad publicity counters onto it. When it is empty, you win the
   // game. When your turn begins, take 1 bad publicity from this asset." Priced as the game end (flatlineWorth, the
-  // registry's owner) by the counters left (Corp review R1, 2026-12-02): rezzed, from its own counters (`spent`, read by
+  // registry's owner) by the counters left: rezzed, from its own counters (`spent`, read by
   // the Runner's trash price through corpCardValue); unrezzed and at the rez, at the 6 it loads
   '33123': {
     synergy: {},
@@ -454,7 +454,7 @@ export const PARHELION: Record<string, CardAI> = {
   // Anvil
   '33124': {
     synergy: { gives: { ice: 1, econ: 0.5, denial: 1 } },
-    // R-261b: as the Runner encounters it, another installed card trashed for its printed subroutines unbreakable
+    // As the Runner encounters it, another installed card trashed for its printed subroutines unbreakable
     holdFacts: { encounterChoice: { unbreakable: true } },
   },
   // End of the Line
@@ -478,7 +478,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33127': {
     synergy: { gives: { ice: 0.5, denial: 0.5 } },
     value: { keep: 1.5, upgrade: [2, 0] },
-    // R-261b: each ice protecting its server gains "trash this ice to resolve 1 subroutine of your choice" at encounter
+    // Each ice protecting its server gains "trash this ice to resolve 1 subroutine of your choice" at encounter
     holdFacts: { serverIceEncounter: { resolve: true } },
     // Remote only: each ice here may be trashed to resolve a chosen subroutine
     corp: (_state, _code, { cost }) => {

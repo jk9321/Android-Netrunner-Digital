@@ -269,8 +269,8 @@ export const archivesAgendaShare = (state: GameState): number => centralOdds(one
  * 2,901 such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (scripts/odds-recount.ts,
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md); Jeff's own Corp games 0 of 35. Read by the BELIEF only
  * (rootAgendaBelief: where the Corp's agendas are), never as the price of checking a card the Corp could score next turn
- * (serverOdds.ts remoteAgendaOdds, bareLiveThreat): the share is the Corp's answer to a Runner that checks (red team
- * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md F1, F2).
+ * (serverOdds.ts remoteAgendaOdds, bareLiveThreat): the share is the Corp's answer to a Runner that checks
+ * (/mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md).
  */
 export const BARE_REMOTE_AGENDA_SHARE = 0.09;
 
@@ -320,7 +320,7 @@ export function anyPlacerSeen(state: GameState): boolean {
  * the engine's isAdvanceableCode, rule 1.18.3), and an advanced facedown root card's agenda share in both views: `check`
  * (the price of checking it, serverOdds.ts remoteAgendaOdds) the agendas over the agendas and the advanceable assets and
  * upgrades, never ice; `belief` the same, or over every root kind while an any-card placer is seen (anyPlacerSeen). The
- * kinds an unadvanced root reads are the pool's less what the advanced roots are expected to hold (S4): each takes its
+ * kinds an unadvanced root reads are the pool's less what the advanced roots are expected to hold: each takes its
  * agenda share of an agenda and the rest of a non-agenda, split as the kinds it can be (the advanceable ones, or every
  * asset and upgrade while an any-card placer is seen), so the roots never hold more agendas than the pool. Memoised per
  * position and viewer; `p` must be the pool onePool returns for p.viewer.
@@ -376,8 +376,8 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
  * - 'belief' (where the agendas are: zoneAgendas, boardNeed, rootCardAccess; rootAgendaBelief);
  * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; serverOdds.ts
  *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
- *   serverOdds.ts bareLiveThreat: the Corp could score from it on its next turn), so no agenda left bare is a free score (red
- *   team /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1).
+ *   serverOdds.ts bareLiveThreat: the Corp could score from it on its next turn), so no agenda left bare is a free score
+ *   (/mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md).
  */
 export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInstance, view: 'belief' | 'check', live = false): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;

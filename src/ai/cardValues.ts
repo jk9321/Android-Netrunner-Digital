@@ -58,14 +58,14 @@ export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_
 /** An upgrade's worth in a scoring remote and on HQ or R&D; at `slot` (an installed one, effectValues.ts rootSlot) both read that server. */
 export const upgradeValue = (code: string, state?: GameState, slot?: RootSlot): [number, number] => {
   const fx = state ? effect(state, code, false, false, slot)?.upgrade : undefined;
-  const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [1, 0.5]; // never reached in the pool (learned round 1 proof 7: 0 reads in 690 games; part 0 rows 18/19 deleted)
+  const pair: [number, number] = fx ? [P(K.econScale) * fx[0], P(K.econScale) * fx[1]] : CARD_VALUES[code]?.upgrade ?? [1, 0.5]; // never reached in the pool (0 reads in 690 games)
   logValue('cardBeforeInstall', 'upgradeValue', state, pair[0], code, pair[1]);
   return pair;
 };
 /**
  * Worth of an installed Runner card beyond icebreaker coverage (2 if not listed). Owner of a Runner rig card's worth (registry).
  * A card with a profile (Telework Contract, Open Market) is worth what it will still pay out: its payouts from `hosted`
- * credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (L-02 item 35, one owner
+ * credits over the turns left, each payout's wait, on the Runner's money slide, in rig points (one owner
  * for addRigCard and the grip's price). The hosted credits are the caller's and must be passed: the board's credit
  * counters, or the profile's load for a card not installed (a default would price either a half-spent card at its load
  * or a grip card at 0). Its credits are its payouts, so its readers do not add them again as counters. Asked before the

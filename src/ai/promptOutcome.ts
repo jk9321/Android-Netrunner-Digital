@@ -160,7 +160,7 @@ export function walkDamage(before: GameState, after: GameState, named: ReadonlyS
   return { board, lost: gone.length };
 }
 
-/** An in-run step's board terms (reader 3's M1 step, bar 6's measure): walkBoardTerms' move, a card lost by chance held (`lost`, for the walk to price). */
+/** An in-run step's board terms (reader 3's step): walkBoardTerms' move, a card lost by chance held (`lost`, for the walk to price). */
 export function walkStepTerms(before: GameState, after: GameState): { terms: number; lost: number } {
   const d = walkDamage(before, after, NONE);
   return { terms: walkBoardTerms(d.board) - walkBoardTerms(before), lost: d.lost };
@@ -291,7 +291,7 @@ export function arrivalHow(state: GameState, side: SideCode, real: boolean): Arr
 const facesShown = new WeakMap<GameState, ReadonlySet<string>>();
 /**
  * The cards `before`'s active prompt shows `side` by face (core/view.ts's face rule), once per prompt state: the one copy
- * (D1's seen arrivals here, and runner/prompt.ts promptShownIds, which reads it with its own filter and F3's freeze).
+ * (the seen arrivals here, and runner/prompt.ts promptShownIds, which reads it with its own filter and freeze).
  */
 export function shownByPrompt(before: GameState, side: SideCode): ReadonlySet<string> {
   const prompt = activePrompt(before);

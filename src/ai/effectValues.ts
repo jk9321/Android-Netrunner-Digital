@@ -122,7 +122,7 @@ export function muWorth(state: GameState): number {
 export const optionalTerm = (x: number): number => Math.max(0, x);
 /** The risk each turn of losing a card that pays each turn (perTurn's `owner`: a number is a Corp card's ctx.risk). */
 export const payoutRisk = (owner: 'corp' | 'runner' | number): number =>
-  // A Runner card at the untagged rate, tagged or not (F108): what a tag puts at risk is the tag clock's (tagsWorth)
+  // A Runner card at the untagged rate, tagged or not: what a tag puts at risk is the tag clock's (tagsWorth)
   typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
 
 /** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
@@ -284,7 +284,7 @@ function answerComing(state: GameState, stopped: number, answered: number, noWay
  * The Runner's breaker odds: the chance that on its next turn it has icebreakers that break every subtype of an ice line,
  * from its rig, else from its deck list less what is public (RULE-HIDDEN-INFO: the Corp may know the list, not the grip).
  * A pure find chance, no Corp policy. Its reader in play is the Corp's steal odds (effectValues.ts answerComing: the
- * Runner's answer coming for a remote's ice the rig has no way past); Jeff asked for it as a reusable piece for the
+ * Runner's answer coming for a remote's ice the rig has no way past); it is a reusable piece for the
  * level-up search too. It lives beside its reader (a module of its own joined the import cycle). Its pins are
  * tests/breakerOdds.test.ts and tests/answerComing.test.ts.
  *
@@ -428,14 +428,14 @@ export const lock = (): number => P(K.lockdown);
 /**
  * An unseen Corp card's agenda odds, as `viewer` sees it (the viewer is passed, never read from the
  * pricing frame), over that viewer's one hidden-card pool (hiddenPool.ts centralOdds): the Runner's is HQ, R&D,
- * facedown Archives and the facedown root cards, less what the engine's marks hold certain (R-98, R-178; rules 10.2.2b,
+ * facedown Archives and the facedown root cards, less what the engine's marks hold certain (rules 10.2.2b,
  * 1.12.3), so installed ice and open root cards are out of the count; the Corp's is its R&D. `unseen`: the count the odds divide by, which the trap share of a central access
- * divides by too (breachWorth.ts centralTraps, R-181). Points are the decklist's (deckAgendas). Only
+ * divides by too (breachWorth.ts centralTraps). Points are the decklist's (deckAgendas). Only
  * the Corp's own card formulas pass 'corp' (tests/hiddenPool.test.ts pins the list); its models of the Runner pass 'runner'.
  */
 export function agendaOdds(state: GameState, viewer: SideCode = 'runner'): { odds: number; points: number; unseen: number } {
   return memo(state, `agendaOdds:${viewer}`, () => {
-    // V1-3 (arm Ac, R-98's Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
+    // V1-3 (the Corp side): the Corp knows its HQ, its installed cards and Archives, so an unseen card of its
     // own is one of R&D (corpRd's odds over R&D, never its order, 10.2.2a)
     return { ...deckAgendas(state), ...centralOdds(onePool(state, viewer)) };
   });
@@ -455,7 +455,7 @@ export type AccessHit = { damage: number; tags: number; credits: number };
 const NO_HIT: AccessHit = { damage: 0, tags: 0, credits: 0 };
 
 /**
- * What a card does to the Runner when accessed with `advancements` counters on it in `zone` (R-181), from its entry's
+ * What a card does to the Runner when accessed with `advancements` counters on it in `zone`, from its entry's
  * accessHit fact (cards/types.ts: its access sentence, not the first "do N damage" in the text: Angelique's Threat ability
  * does 1 meat, her access 2). Where it springs is the sentence's own (Urtica "while it is installed", Angelique "while it
  * is rezzed", Byte! and Behold! "anywhere except in Archives"). Byte!: a tag and 3 net if the Corp pays 4; Behold!: 2 tags
@@ -679,7 +679,7 @@ export function deckShare(state: GameState, side: 'corp' | 'runner', keywords: R
 /** Copies in a side's decklist matching a test. */
 export const deckCount = (state: GameState, side: 'corp' | 'runner', test: (c: CardInstance) => boolean): number => sideCards(state, side).filter(test).length;
 
-/** Worth of one counter of a type on a card, priced against the board (counterValues.ts), for a card not installed yet; an unlisted counter reads the owner's default (V-B B6). */
+/** Worth of one counter of a type on a card, priced against the board (counterValues.ts), for a card not installed yet; an unlisted counter reads the owner's default. */
 export function counterWorthOf(state: GameState, code: string, type: 'credit' | 'virus' | 'power'): number {
   const probe = { cardCode: code, instanceId: 'probe', tokens: {} } as unknown as CardInstance;
   return logValue('counter', 'counterWorthOf', state, COUNTER_WORTH[code]?.[type]?.(state, probe) ?? defaultWorth(probe, type), code, type);
@@ -757,7 +757,7 @@ export function firesOnIceApproach(card: CardInstance): boolean {
 }
 
 /**
- * A trap the Runner has accessed (spec-jeff-games-48-50.md Part D; card.runnerKnows): the Runner saw it (7.1.2) and
+ * A trap the Runner has accessed (card.runnerKnows): the Runner saw it (7.1.2) and
  * learned it through a rule (10.2.2b), and the Corp saw that access too, so it knows the Runner knows. Advancing it no
  * longer reads as an agenda, and the Runner has no reason to access it again. Read by placedCounterWorth.
  */
@@ -773,7 +773,7 @@ export function placedCounterWorth(state: GameState, card: CardInstance, count =
   const def = cardDef(card);
   if (def.type_code === 'ice' && !runnerFrame()) return logValue('ice', 'placedCounterWorth', state, iceCounterStep(state, card, count), card, count);
   if (def.type_code === 'agenda') {
-    // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth (V-B B6)
+    // The owner's step on the board's own term (corpBoardValue's arguments): the steal by its server is in agendaWorth
     const server = Object.values(state.corp.servers).find(s => s.root.some(c => c.instanceId === card.instanceId))?.id;
     const worth = (n: number) => agendaWorth(state, n, advancementRequirement(state, card), def.agenda_points ?? 1, server);
     return logValue('agenda', 'placedCounterWorth', state, worth(card.advancementCounters + count) - worth(card.advancementCounters), card);

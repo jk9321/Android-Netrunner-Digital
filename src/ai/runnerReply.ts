@@ -36,7 +36,7 @@ export const REPLY = {
   maxSteps: 300,
   /**
    * The Corp decision's reply budget (topBudget): 1 sample on every replied line, then `extra` more on the `k` best by
-   * that sample, the pick among those k (Jeff 12-11, level-up 4a: top 3 + 3 measured +2.8 ± 1.2 Corp win points for
+   * that sample, the pick among those k (top 3 + 3 measured +2.8 ± 1.2 Corp win points for
    * +28% Corp think time against 2 a line; netrunner-ai/levelup-step1/reply-alloc/results.md). Null: uniform `samples`
    * a line. Batches set it from REPLY_POLICY / REPLY_SAMPLES (scripts/reply-env.ts).
    */
@@ -57,7 +57,7 @@ export interface ReplyResult { mean: number; values: number[]; work: number; sto
 
 /**
  * What one reply call plays (the reply hook's input): its samples (the default range when left out), and `redeal`
- * (F138): the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ *: the line's unseen draws, which each sample deals again with R&D (guessHidden).
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
@@ -110,7 +110,7 @@ export interface ReplyAsk { line: number; from: number; count: number }
  * planner's pick may come from among the replied lines, or null for all of them. A policy that gives some lines more
  * samples names them, so a line on fewer samples cannot win by a lucky draw (winner's curse). A policy without it
  * leaves every line pickable. Lines with no reply (a game end, a failed first action) are not the budget's.
- * Lines that reach one end board are one budget line (F275, turnPlanner.ts replyRounds `key`): the budget sees distinct boards.
+ * Lines that reach one end board are one budget line (turnPlanner.ts replyRounds `key`): the budget sees distinct boards.
  */
 export interface ReplyBudget {
   next(lines: readonly ReplyLine[], spent: number, open: boolean, meter: number): ReplyAsk[] | null;
@@ -119,7 +119,7 @@ export interface ReplyBudget {
 }
 
 /**
- * The uniform budget (the Corp's default until 12-11; now plan.oracle.think's and a batch's REPLY_SAMPLES): every line
+ * The uniform budget (plan.oracle.think's and a batch's REPLY_SAMPLES): every line
  * `perLine` samples from sample 0. `perLine` is read when the budget is built, inside the planner's decision frame:
  * REPLY.samples, THINK.samples under plan.oracle.think.
  * Sample-major, so a cap starves no line: while lines come, each new line plays its sample 0; once all are
@@ -271,7 +271,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
   if (corpKnowsRd()) return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd: [...state.corp.rd] } };
   const fixed = corpKnownRdSlots(state);
-  // F138 (rules 10.2.2a, 4.2.3): a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
+  // Rules 10.2.2a; 4.2.3: a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
   // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
   // of what the line drew, not the playout's one deal. No extra randomness: R&D is then the cards a
   // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again
@@ -286,7 +286,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
 
 /**
  * The Corp cards whose identity the Runner can't see, by the slot they fill (rule 10.2.2a): unrezzed ice it doesn't know
- * (B3 commit 0: an ice it saw rezzed stays known through a derez, runnerKnows; rule 1.12.5, "A card that is turned faceup
+ * (an ice it saw rezzed stays known through a derez, runnerKnows; rule 1.12.5, "A card that is turned faceup
  * or facedown is still the same object"; the pool unrezzedRouteRisk reads already leaves it out); facedown root
  * cards it hasn't seen (accessed, `memory`; shown in place, runnerKnows; faceup); and the loose cards, HQ, R&D less the
  * places it knows exactly (knownRdSlots), and facedown Archives (what it knows of those is dealt back by code and count). One owner for "which Corp cards the Runner can't see": the deal below
@@ -328,7 +328,7 @@ export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: 
     if (!(e instanceof Error && e.message.startsWith(NO_CODE))) throw e;
     // Recorded first, so a catch in a play-out can't hide it; a throw under the tests and fuzzer (frameChecks)
     if (dealTripwire.failures.push(e.message) && frameChecks.on) throw e;
-    // R-109 safety net: in play a knowledge bug must not end a game; dealt again without what the Runner knows
+    // Safety net: in play a knowledge bug must not end a game; dealt again without what the Runner knows
     dealFallbacks.count++;
     console.warn(`[deal-fallback] ${e.message}; this guess is dealt without the Runner's knowledge (${dealFallbacks.count} so far)`);
     cards.forEach((c, i) => (c.cardCode = was[i]));
@@ -339,7 +339,7 @@ export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: 
 const NO_CODE = 'dealRunnerUnknowns: a slot found no code';
 
 /**
- * R-109: the deals that fell back to an unkept guess (dealRunnerUnknowns). In play only: with frameChecks on (the tests,
+ * The deals that fell back to an unkept guess (dealRunnerUnknowns). In play only: with frameChecks on (the tests,
  * tests/setup.ts, and the engine fuzzer) a slot that finds no code stays a throw.
  */
 export const dealFallbacks = { count: 0 };
@@ -439,7 +439,7 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
     }
   }
   const rest = loose.filter(c => !kept.has(c));
-  // R-308: `hqOdds` (guessRunnerView: an unseen HQ card's agenda odds, hiddenPool.ts zoneAgendaOdds, where above the
+  // `hqOdds` (guessRunnerView: an unseen HQ card's agenda odds, hiddenPool.ts zoneAgendaOdds, where above the
   // pool's spread): each unseen HQ card is an agenda at those odds while one is left, so a playout's HQ breach steals what
   // the price expects; R&D and facedown Archives take the codes left in their shuffled order. Without it every loose card
   // takes the next code (a type-blind deal)
@@ -479,9 +479,9 @@ export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemo
   const { rng, order } = dealFor(state, k);
   const stack = shuffleInPlace(rng, order([...state.runner.stack]));
   const view = withCorpCardCopies(state);
-  // R-308: HQ dealt by its zone odds where they are above the pool's spread (read on the real board, before the deal)
+  // HQ dealt by its zone odds where they are above the pool's spread (read on the real board, before the deal)
   const hq = zoneAgendaOdds(state).hq;
-  // R-394: an unadvanced facedown remote root card dealt at the owner's belief (a bare remote's measured share included)
+  // An unadvanced facedown remote root card dealt at the owner's belief (a bare remote's measured share included)
   const pool = onePool(state, 'runner');
   const roots = new Map(Object.values(state.corp.servers).filter(v => v.isRemote).flatMap(v => v.root).filter(c => c.advancementCounters <= 0 && hiddenFromRunner(c)).map(c => [c.instanceId, rootAgendaBelief(state, pool, c)] as const));
   dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined, roots);

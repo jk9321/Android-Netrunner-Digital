@@ -1,7 +1,7 @@
 import { IllegalActionError } from '../core/engine/errors';
 
 /**
- * F117's chain counts: widened chains by source and depth, Runner prompts answered on the root
+ * The chain counts: widened chains by source and depth, Runner prompts answered on the root
  * (`rootRunner`, must be 0), chains past the budget (`capped`), cards set aside at a chain's end (`aside`, by why), scored
  * answers per prompt (`used`). Counted only with `on` (tests/setup.ts and the scripts); play never reads
  * them. Their own file, not prompts.ts (which re-exports them) or diagnostics.ts (whose exports are the sink's), so the test
@@ -34,7 +34,7 @@ export const runnerOtherKinds = new Map<string, number>();
 export const installChainAudit = { on: false, asks: 0, pruned: 0, cut: 0, diffs: [] as string[] };
 
 /**
- * R-272b's look-ahead install picks (prompts.ts installPlays): asks that took the short path (`asks`), answers
+ * The look-ahead install picks (prompts.ts installPlays): asks that took the short path (`asks`), answers
  * folded into a play scored once (`folded`), and distinct plays the two stages left unscored (`staged`, installStages). Counted only with `on`; play never reads them. A root or real answer never
  * adds to either (tests/r272bInstallPlays.test.ts).
  */

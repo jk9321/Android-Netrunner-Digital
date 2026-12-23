@@ -6,11 +6,11 @@
  * the click it costs is counted against each payout as well.
  */
 /*
- * The guesses are settings entries (params.ts; learned round 1 part 1): payoutWait (a credit that comes a turn later,
+ * The guesses are settings entries (params.ts): payoutWait (a credit that comes a turn later,
  * or a few at a time, is worth this much now: the Runner may trash the card first; the one wait for payouts, paid-out
  * counters and Petty Cash's replay), payoutClickWait (taken with a click: worth this much per turn it waits),
  * payoutCorpBare (a Corp card that is not an asset trashed by the Runner, per turn) and payoutRunnerUntagged (a Runner
- * card, tagged or not; F108: a tag's loss is the tag clock's, tagsWorth). The measured rates stay here.
+ * card, tagged or not; a tag's loss is the tag clock's, tagsWorth). The measured rates stay here.
  */
 export const PAYOUT_RISK = {
   /**

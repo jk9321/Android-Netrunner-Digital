@@ -43,7 +43,7 @@ export const PLANNER = {
    * (docs/ai-priced-quantities.md): the p99 over that side's look-ahead decisions counted by the meter, rounded up,
    * touching about 1% of them. The Corp's is the reply budget's `over` (Jeff's ruling; changes go through the Corp
    * coordinator). The Runner's stops its playouts: a line stopped is not eligible (planTurn). It is 8,000, not
-   * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): R-D's ruling, the smallest cap that keeps the
+   * the rule's 6,000 (round 0 p99 5,663, lockstep of the whole pool): the smallest cap that keeps the
    * capped share of Runner main decisions under the kept Runner table at most 2% of the pool (0.68%) and 10% of any one
    * deck (Topan "They Are Huge With It" 9.01%; 11.24% at 6,000); about the round 0 p99.3 (runner-rework/r270/sizing.md).
    */
@@ -58,7 +58,7 @@ export const overWorkCap = (side: SideCode, work: number, cap = PLANNER.workCap[
 
 
 /**
- * The work meter of one look-ahead decision (the Corp's, and the Runner's since R-270): the work counted since it was opened, read as a difference of the
+ * The work meter of one look-ahead decision (the Corp's and the Runner's): the work counted since it was opened, read as a difference of the
  * always-on counters (so a planner nested in the frame, plan.oracle.safestRemote's playout, adds to it and opens nothing).
  * The one reader of the counters; the reply budget reads it through replyRounds.
  */
@@ -69,7 +69,7 @@ export function decisionWork(): () => number {
 
 /**
  * How a playout continues after its first action. 'rule': the rule-based ranking's best each step. 'hold'
- * (spec-search S1, measurement only): the same, but no agenda is installed from HQ this turn. 'finish' (spec-search S1): an agenda
+ * (spec search, measurement only): the same, but no agenda is installed from HQ this turn. 'finish' (spec search): an agenda
  * score (rule 7.1.1, 1.17.3a) and then an advance on an installed agenda (rules 1.18.1, 5.2.6a) are taken before
  * anything else the ranking allows, the rule ranking for the rest.
  */
@@ -78,7 +78,7 @@ export type LineMode = 'rule' | 'hold' | 'finish';
 /** One continuation of a candidate: its value (null: the first action failed) and whether its line differs from the rule line. */
 export interface SearchLine { mode: LineMode; value: number | null; distinct: boolean }
 
-/** Spec-search S1: one Corp planner decision, the candidate the planner picked and every candidate's continuations. */
+/** Spec search: one Corp planner decision, the candidate the planner picked and every candidate's continuations. */
 export interface SearchRow {
   /** 'installed': an agenda installed and unscored; 'hq': agenda(s) in HQ only; 'neither' */
   kind: 'installed' | 'hq' | 'neither';
@@ -97,7 +97,7 @@ export interface SearchRow {
   extraMs: number;
 }
 
-/** Time spent in the Runner reply (ms, process total): S1's time split. */
+/** Time spent in the Runner reply (ms, process total): the spec search's time split. */
 export const searchClock = { replyMs: 0 };
 
 export interface PlannerAI {
@@ -203,7 +203,7 @@ const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: {
 /**
  * A click for 1 credit while a click takes more from a money card (Regolith Mining License, Telework Contract):
  * the same click for fewer credits. Read by the Corp's purgePass to name its money click, and by the Runner's
- * planner (the order's pick and planTurn's intake) while the L-48 debt plan.runnerDebts.dominated is on,
+ * planner (the order's pick and planTurn's intake) while the debt plan.runnerDebts.dominated is on,
  * so the planner does not pick the basic click just to steer the rest of the turn.
  */
 export function dominated(state: GameState, action: GameAction, ranked: ScoredAction[]): boolean {
@@ -217,9 +217,9 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 }
 
 /** Where a playout ended (the reply is sampled from it) and what it added on the way; installedAgenda: its continuation installed an agenda. */
-/** What a playout hands on: its end board, bonus, and (F117 D1, the line frame) the seen arrivals the line holds at its end. */
+/** What a playout hands on: its end board, bonus, and (the line frame) the seen arrivals the line holds at its end. */
 type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
-/** The line's leaf in the line frame (F117 D1): `seen` joined to the known hand, cut to the cards still in the hand it prices. */
+/** The line's leaf in the line frame: `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
   if (!ids.length) return ids;
@@ -293,7 +293,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (ran || !ai.runOutcome || !after.activeRun) return null;
     ran = true;
     // The line's worth charges the run's own click, as a plain run's (below); the card's cost (its clicks, Eru's tag) is on
-    // the board the play left (R-190/R-189: no card option charges a click), so the one
+    // the board the play left (no card option charges a click), so the one
     // click is given back, the play's other clicks are the board's
     const out = ai.runOutcome(mainBefore, after.activeRun.server, mainCard, after);
     if (out === null) return null;
@@ -307,7 +307,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
       ran = true;
       const out = ai.runOutcome(state, action.targetServerId);
       if (out === null) return null;
-      bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both (S8)
+      bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both
       return out.after;
     }
     if (!activePrompt(state)) {
@@ -323,7 +323,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
       return null;
     }
   };
-  // F117, the line frame: the seen arrivals the line holds (named by a search of the side's own deck, known at the
+  // The line frame: the seen arrivals the line holds (named by a search of the side's own deck, known at the
   // decision's root, or from a public or own-known zone), cut to the cards still in the hand after each step; the line's
   // prompt answers and its leaf are priced with them known, never its rankings (the line frame stays off the
   // rankings). A look inside the playout makes nothing seen (the same card in every deal only)
@@ -369,7 +369,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     const now = state;
     const dropped = skip?.board === now ? skip : undefined;
     const ranked = dropped ? dropped.ranked : ai.rank(now);
-    // A3 (the dominated credit click): the Runner's order only, while the L-48 debt plan.runnerDebts.dominated is on
+    // The dominated credit click: the Runner's order only, while the debt plan.runnerDebts.dominated is on
     const ruled = ranked.find(r => r.score > -Infinity && r.action.type !== 'END_TURN' && (!outOfClicks || r.action.type === 'SCORE_AGENDA') && !(ran && r.action.type === 'INITIATE_RUN') && !dropped?.dropped.has(r.action) && !(side === 'runner' && plan().runnerDebts.dominated && dominated(now, r.action, ranked)) && !(hold && agendaInstall(now, r.action)));
     const finish = mode === 'finish' && side === 'corp' ? finishStep(now, ranked) : undefined;
     const best = finish && (!outOfClicks || finish.action.type === 'SCORE_AGENDA') ? finish : ruled;
@@ -505,7 +505,7 @@ function leafValue(state: GameState, side: SideCode): number {
  * The planner's pick among the rule-based AI's best candidates (`ranked`,
  * best first): the one whose turn ends best. Falls back to the favourite.
  */
-/** Whether a playout from `start` ended with a card in `side`'s hand that was in its deck (R&D, the stack) at the start (S6 measurement). */
+/** Whether a playout from `start` ended with a card in `side`'s hand that was in its deck (R&D, the stack) at the start (measurement). */
 function drewFromDeck(side: SideCode, start: GameState, end: GameState | undefined): boolean {
   if (!end) return false;
   const deck = new Set((side === 'corp' ? start.corp.rd : start.runner.stack).map(c => c.instanceId));
@@ -545,7 +545,7 @@ export function runnerDecisionView(state: GameState, memory?: RunnerMemory): Gam
   return view;
 }
 const runnerViews = new WeakMap<GameState, { sig: string; view: GameState }>();
-const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan object (C2: in play a plan is replaced, never edited; tests flip switches in place, so the frameChecks part adds a fresh one)
+const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan object (in play a plan is replaced, never edited; tests flip switches in place, so the frameChecks part adds a fresh one)
 const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.set(p, JSON.stringify(p)).get(p) as string);
 
 /**
@@ -681,7 +681,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   // Corp's is its reply budget's `over` (replyRounds)
   let runnerCapped = false;
   const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
-  // A3 on the Runner's side only, while the L-48 debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
+  // The dominated click on the Runner's side only, while the debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
   const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
@@ -782,7 +782,7 @@ function redealOf(root: GameState, end: GameState, seen: readonly string[] | und
  */
 const NOISE_PROBE = 2;
 
-/** The Corp's agenda situation at a decision (spec-search S1 kinds). */
+/** The Corp's agenda situation at a decision (spec search kinds). */
 function agendaKind(state: GameState): SearchRow['kind'] {
   const installed = Object.values(state.corp.servers).some(s => s.root.some(c => cardDef(c).type_code === 'agenda'));
   if (installed) return 'installed';
@@ -792,7 +792,7 @@ function agendaKind(state: GameState): SearchRow['kind'] {
 const lineKey = (first: GameAction, line: Line) => JSON.stringify([first, ...line.map(l => l.action)]);
 
 /**
- * Spec-search S1 (measurement only, the diagnostics' onSearch): every candidate of a Corp decision also played on the hold
+ * Spec search (measurement only, the diagnostics' onSearch): every candidate of a Corp decision also played on the hold
  * and the finish-first lines, after the pick is made, so play is unchanged (the pick, its line and the plan memory come
  * from the shipped search). The rule line is the one already played.
  */

@@ -220,7 +220,7 @@ function rootStopper(state: GameState, server: string, thisRun = false): WalkSto
 
 /**
  * The board of the Runner's next turn (a turn that has not begun): the run under way over (afterRun: its rez cost
- * increase, boosts, flags and gained subroutines end with it, 6.8.5, 6.9.6d; the review's AI-HOLD-RUNNER-TURN-ACTIVERUN)
+ * increase, boosts, flags and gained subroutines end with it, 6.8.5, 6.9.6d)
  * and the Runner cards' "once per turn" uses unused: the turn's flags reset as a turn passes, and the
  * engine names a card's once-per-turn use `once:<instance id>` or `once:<instance id>:<n>`, so the flags of that name on
  * the Runner's installed cards and identity are left out. The other flags stay: the Corp's that this turn's end reads
@@ -455,7 +455,7 @@ export function walkIce(state: GameState, start: WalkStart, ice: CardInstance[])
       rezGains: anyIce && !iceHushed(state, c) && (cardDef(c).keywords ?? '').toLowerCase().split(/\s*-\s*/).some(k => anyIce.subtypes.includes(k)) ? subroutineFacts(anyIce.gains) : undefined,
       liability: !!facts?.rezBadPublicityOrTag,
       // Saci's credits go to the pool, which a run that locks it cannot spend from (Aircheck: "you cannot lose or spend
-      // credits from your credit pool"; the "cannot" wins, 1.2.2): under the lock they pay nothing (AI-HOLD-MINOR-GAPS 1)
+      // credits from your credit pool"; the "cannot" wins, 1.2.2): under the lock they pay nothing
       rezPays: locked ? [] : hostedHere(r => !!CARDS[r.cardCode]?.holdFacts?.hostRezPays).map(i => [i, CARDS[start.rig[i].cardCode].holdFacts!.hostRezPays!] as [number, number]),
       choices,
     };
@@ -801,7 +801,7 @@ function lenders(state: GameState, targets: WalkTarget[], derezzed: Set<string>)
 /**
  * Each ice of the board as a lender both ways, in board order: as met when `walked` holds it, and as the board has it at
  * the walk's start (rezzed ice only, less the ice the start derezzes, WalkStart.derezzed: Lycian derezzes itself "when a
- * turn ends", the Corp's (5.6.3d) or the Runner's (5.7.2d), and Tranquilizer's host; the review's AI-HOLD-MINOR-GAPS 3).
+ * turn ends", the Corp's (5.6.3d) or the Runner's (5.7.2d), and Tranquilizer's host).
  * Known gap: Lightning Laboratory's pick is read on the asked servers only (turnEndDerezPicks), so a lender on another
  * server it derezzes still lends.
  */
@@ -823,12 +823,12 @@ function lenderViews(state: GameState, walked: Map<string, WalkIce>, derezzed: S
 }
 
 /**
- * The run-time credits on the Runner's cards, split with no overlap (audit AI-HOLD-STEALTH-TWICE, found-list row 31):
+ * The run-time credits on the Runner's cards, split with no overlap (each credit counted once):
  * `stealth`, the credits on stealth cards, which pay a plan's stealth part (Corsair) and, during a run, any other cost
  * too; `hosted`, the credits on the other cards that pay during runs, any cost but a stealth part. On the Runner's turn,
  * the rig's (runStealthCredits' stealth cards; Methuselah, Touchstone); during the run under way, the engine's: its run payers
  * (availableCredits less the pool it counts, none with the pool locked, and the fund; Trick Shot's and Aircheck's
- * hosted credits too) and its stealth credits. R-284 `programs`: the credits on cards that pay only programs' costs
+ * hosted credits too) and its stealth credits. `programs`: the credits on cards that pay only programs' costs
  * (Trickster Taka, Mantle; rules 1.10.4b), in neither of the others. Read by the turn's first state and the run under way alike.
  */
 function runCredits(state: GameState, start: WalkStart, servers?: string[]): { hosted: number; stealth: number; programs: number } {
@@ -904,7 +904,7 @@ function turnInput(state: GameState, start: WalkStart, targets: WalkTarget[], co
  * The Corp's HQ size as a walk of `targets` reads it, so that boards differing in HQ size alone ask the same
  * question: the size, no more than the largest threshold a reader asks (walk/traversal.ts hqScan names the readers and
  * the changers; tests/f241HqKey.test.ts and tests/r290CorpHqDraw.test.ts pin each), plus, where HQ can shrink before a
- * later read (R-290: Anemone's, Boto's, a stopper's or Shred's trash), the most cards that can leave it, so that a
+ * later read (Anemone's, Boto's, a stopper's or Shred's trash), the most cards that can leave it, so that a
  * board at or above the key reads every threshold alike on every line. Piranhas' threshold is the grip and the stack + 1
  * (the walk raises the grip only by draws from the stack: the Corp's reading bounces no card to the grip). The runs are
  * the Runner's clicks for the turn (`clicks`: each run takes one) and the turn-start run. A Corp draw only grows HQ, so it needs no more.
@@ -937,7 +937,7 @@ interface WalkMemos {
 const walkMemos = (): WalkMemos => ({ one: new Map(), turn: new Map(), bounds: { none: { one: new Map(), turn: new Map() }, grow: { one: new Map(), turn: new Map() } } });
 
 /**
- * Whether one turn's walk of `targets` needs at most `budget` (the gate's question). R-290: where the Corp's draws move
+ * Whether one turn's walk of `targets` needs at most `budget` (the gate's question). Where the Corp's draws move
  * HQ before a read (Traversal.drawsRead), the exact walk, in which the Runner may break a draw, can cost many times the
  * walk without it; it is bracketed first by the walk that never grows HQ (at most the exact need) and the one that
  * grows it with no break (at least the exact need), and asked only where the budget falls between them. The verdict is
@@ -1000,7 +1000,7 @@ export function fitMasks(board: GameState, serverId: string): number[] | undefin
   const ice = board.corp.servers[serverId]?.ice ?? [];
   const modes = bypassModes(board, ice.filter(c => c.isRezzed));
   if (!modes.length) return undefined;
-  // R-139's guard: a mask is `1 << k`, so more than 30 modes would wrap (tests/runnerWalkFacts.test.ts: the pool's most is far under)
+  // Guard: a mask is `1 << k`, so more than 30 modes would wrap (tests/runnerWalkFacts.test.ts: the pool's most is far under)
   if (modes.length > MAX_FIT_MODES) throw new Error(`fitMasks: ${modes.length} bypass modes, over the masks' ${MAX_FIT_MODES}`);
   return ice.map(c => modes.reduce((m, x, k) => (x.fits.includes(c.instanceId) ? m | (1 << k) : m), 0));
 }
@@ -1488,8 +1488,8 @@ function runQuestion(state: GameState, server: string, opts: HoldOptions): RunQu
   // The Runner's credits, and on its turn what its hosted counters pay with no click (counterCredits; 6.9.3b: a paid
   // ability's window during the run). Both are the pool's: a counter's credits are gained into the pool (1.10.3a), so
   // while the run locks the pool (Aircheck: "you cannot lose or spend credits from your credit pool"; the "cannot"
-  // wins, 1.2.2) neither can be spent, as the engine spends none (spendablePool) and runCredits counts none
-  // (audit AI-RUN-POOL-LOCKED). The hosted credits that still pay are the first state's.
+  // wins, 1.2.2) neither can be spent, as the engine spends none (spendablePool) and runCredits counts none.
+  // The hosted credits that still pay are the first state's.
   const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
   const budget = runFlagOf(run, RunFlag.poolLocked) > 0 ? 0 : state.runner.credits + (state.activePlayer === 'runner' ? rig.reduce((n, c) => n + counterCredits(c), 0) : 0);
   // The approach tolls still ahead (6.9.4g): with one, a run with no position (no ice, 6.9.1; the server's approach not
@@ -1646,7 +1646,7 @@ export function runStands(state: GameState, server: string): RunStand | null {
   let approached: string | undefined;
   // The Runner's position empty (its ice left during the run: 6.2.4, 8.5.10): server.ice[icePosition] is then the ice
   // just outward of it, already passed (6.2.6b), so in every phase the Runner moves on inward as from the Movement Phase
-  // (audit AI-RUN-POSITION-EMPTY; the engine keeps the index, src/core/engine/helpers.ts iceLeavingPosition)
+  // (the engine keeps the index, src/core/engine/helpers.ts iceLeavingPosition)
   if (atServer) {
     // At the server, its approach still to resolve (6.9.4g): past the last ice
     from = -1;
@@ -1664,7 +1664,7 @@ export function runStands(state: GameState, server: string): RunStand | null {
       // that one is partly resolved (Semak-samun's choice before its effect, Karunā's after 2 net damage), and the walk
       // reads it resolved. Sound because by the walk's facts a subroutine still ahead never lowers what the Runner needs
       // (every SubEffect ends the run, takes credits, clicks or cards, adds tags or is inert; ended() is FAIL with no
-      // retries), so reading it ahead too never changes a verdict (audit AI-RUNSTAND-SECOND-READING). The one
+      // retries), so reading it ahead too never changes a verdict. The one
       // line that would make it false: an ice still ahead that trashes itself (trashThisIce) whose subroutine an ice
       // further in would have borrowed (borrow skips a trashed lender). None can today (tests/codeHealth.test.ts); if
       // one comes, read that subroutine both ways again for that case only, "out" only if both readings are

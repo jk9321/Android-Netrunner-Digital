@@ -62,7 +62,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     installLoads: { n: 3, counter: 'power' },
     synergy: { gives: { trash: 1.5 }, wants: { runs: 1 } },
     value: { rig: 1.5 }, // Three paid trashes, with stealth credits
-    // 3 counters, each a paid trash of an accessed card (stealth credits only). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // 3 counters, each a paid trash of an accessed card (stealth credits only). Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => (stealthCredits(state) > 0 ? 2 : 0.5) }, // A paid trash of an accessed card, with stealth credits only
   },
@@ -144,7 +144,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36014': {
     takesFromRd: true,
     // The board score doesn't see the extra access the tag buys, so weigh it here: take the tag when one more access is
-    // worth more than what the tag costs (cheap for Vic; prompts.ts before B3 commit 1). R-181: the access priced as the
+    // worth more than what the tag costs (cheap for Vic). The access priced as the
     // access price prices it (extraAccessWorth, traps in), on the board after the tag (Esca's "if tagged"); a run is under
     // way, so tagCost takes no click off
     promptAnswer: ({ state, side, prompt, memory }) => {
@@ -174,8 +174,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
       const saved = Math.max(0, Math.min(4, Math.max(ice('hq'), ice('rd'))) - ice('archives'));
       return perTurn(state, (stealth ? 0.5 : 0.1) * (saved + accessWorth(state, 'any')), 'runner');
     },
-    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice (R-211;
-    // the walk's redirect node). A basic Archives run is not Baker's and is not redirected (the engine's bakerRedirect flag)
+    // Its ability's run: at the Archives approach, HQ or R&D instead for 1 stealth credit, the Runner's choice
+    // (the walk's redirect node). A basic Archives run is not Baker's and is not redirected (the engine's bakerRedirect flag)
     runFacts: { redirect: { at: 'archives', to: ['hq', 'rd'], forced: false, stealth: 1 } },
   },
   // Underdome Irregulars
@@ -384,7 +384,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36051': { usableFrom: ['Archives'], takesFromRd: true, synergy: { gives: { ice: 1, tags: 1, discard: 0.5 } } },
   // Paywall
   // "When the Runner encounters this ice, they lose 1 [credit]" (6.9.3a)
-  // holdFacts Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
+  // holdFacts Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's
   '36052': { synergy: { gives: { ice: 1, denial: 1 } }, holdFacts: { encounter: { loses: 1 } } },
   // Flood the Market
   // "Place 1 advancement counter on that card for each remote server that has a card in its root and is protected by ice."

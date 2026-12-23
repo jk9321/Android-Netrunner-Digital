@@ -30,7 +30,7 @@ export function runWorth(state: GameState, server: string, options: RunOptions =
   return a.refused ? -Infinity : a.worth;
 }
 
-/** The best server of `servers` for a caller that reads the best alone (C6), and its worth; null with none. */
+/** The best server of `servers` for a caller that reads the best alone, and its worth; null with none. */
 export function bestServer(state: GameState, servers: string[], options: (server: string) => RunOptions): { server: string | null; worth: number } {
   let best: { server: string | null; worth: number } = { server: null, worth: -Infinity };
   for (const id of servers) {
@@ -58,7 +58,7 @@ export interface RunRow {
    */
   surcharge?: number;
   /**
-   * The line's success credits (successGain: 0 unless the card's run succeeded on its end; R-261a cardGain adds
+   * The line's success credits (successGain: 0 unless the card's run succeeded on its end; cardGain adds
    * the card's endCredits on every end), the card they leave (successFrom), and what W1 holds of them ((1 - win) x EndParts.payoff): the
    * ranking's row gives that back and carries the gain on its board.
    */
@@ -110,7 +110,7 @@ export function rankRunRows(state: GameState, asks: RunAsk[]): RunRow[] {
 
 /**
  * Audit AI-W2-OUTCOME-HOSTED-FREE: the credits the line spent from cards come
- * off the cards that held them. R-146: which cards, and in which order, is cardCredits.ts cardTakes' (the
+ * off the cards that held them. Which cards, and in which order, is cardCredits.ts cardTakes' (the
  * engine's order, the one the walk's money part prices), so the board the leaf prices and the worth's card part agree card
  * by card. Unlike a run event's fund (it does not outlive the run, 10.6.3b), they stay on the board, so the board carries
  * them and the playout's leaf prices them. Returns the rig and the takes that could not be written (a kept card the walk
@@ -132,12 +132,12 @@ function spendFromCards(rig: CardInstance[][], takes: CardTake[]): { rig: CardIn
 }
 
 /**
- * Reader 4 (the planner's playout, S8): a run on `server` asked from `state` (the board before its click), its end put on
+ * Reader 4 (the planner's playout): a run on `server` asked from `state` (the board before its click), its end put on
  * `onto` (`state` for a plain run; for a run event, the board after the card is played and its run begun). Each quantity
  * is priced once: the board carries what the line left (the pool, the clicks, the grip and the hand size after core
  * damage, the tags, the counters, the rig cards gone or bounced, the Corp's credits, the run's record), so the worth
  * keeps only what the board does not (the breach, the clicks, the labels, the outside price); the clicks are also taken
- * off the board (S8: the leaf gives a click left no worth, so the rest of the turn must not spend it again). Under
+ * off the board (the leaf gives a click left no worth, so the rest of the turn must not spend it again). Under
  * Diviner's chance the board is the run going on (the line pass's end board). Each change is the line's, from `state`,
  * applied to `onto`.
  */

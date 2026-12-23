@@ -430,11 +430,11 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     if (plan.boostByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId));
     return only(legal.find(a => a.type === 'BOOST_BREAKER' && a.breakerInstanceId === breakerId));
   }
-  // Lobisomem on barriers, Banner, Matryoshka: the card's own ability (R-261a: the one its plan names, where it has two)
+  // Lobisomem on barriers, Banner, Matryoshka: the card's own ability (the one its plan names, where it has two)
   if (plan.breakByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId && (plan.abilityIndex === undefined || a.abilityIndex === plan.abilityIndex)));
   const wanted = new Set(open);
   const breaks = legal.filter((a): a is Extract<GameAction, { type: 'BREAK_SUBROUTINE' }> => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === breakerId);
-  // The breaker breaks its own part only, the break cards' left for them (R-261a: the plan's count, not the most it can)
+  // The breaker breaks its own part only, the break cards' left for them (the plan's count, not the most it can)
   const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)) && a.subroutineIndices.length <= open.length - byCards);
   const pool = fitting.length > 0 ? fitting : breaks;
   // The use the plan priced (breakCredits takes the cheaper ability): least credits a subroutine by the engine's own

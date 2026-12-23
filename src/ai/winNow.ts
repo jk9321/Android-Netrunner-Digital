@@ -60,8 +60,8 @@ const typeOf = (state: GameState, id: string | undefined) => {
 /** Advancement counters one use of a card can place at most (its entry's placesCounters fact), 0 when the entry has none. */
 function places(code: string, state: GameState): number {
   // A text that counts the board (Flood the Market) is a fact of the card entry, read on this board: never cached by code.
-  // It can grow inside the search: steps() installs an agenda into an empty iced remote while such a card is usable
-  // (row 26), and each such install adds one to every later use. The bound, re-derived for that (n: the fact now; k:
+  // It can grow inside the search: steps() installs an agenda into an empty iced remote while such a card is usable,
+  // and each such install adds one to every later use. The bound, re-derived for that (n: the fact now; k:
   // such installs before a use; F: uses, each a Double of 2 clicks): the budget counts every click as a counter and
   // adds n - 1 for each copy, so F uses are counted as F(n + 1); they place at most F(n + k). An install's click is
   // charged once, by the agenda's cost when that agenda is scored (an agenda in HQ costs a click more) or by the budget
@@ -73,7 +73,7 @@ function places(code: string, state: GameState): number {
   const fact = placesCountersOf(code);
   return fact ? fact(state) + Math.max(0, icedInstalls(state) - 1) : 0;
 }
-/** Agenda installs this turn can make into an empty iced remote (steps(), row 26): the fewer of those remotes and agendas in HQ. */
+/** Agenda installs this turn can make into an empty iced remote (steps()): the fewer of those remotes and agendas in HQ. */
 function icedInstalls(state: GameState): number {
   const empty = Object.values(state.corp.servers).filter(s => s.isRemote && s.root.length === 0 && s.ice.length > 0).length;
   return Math.min(empty, state.corp.hq.filter(c => cardDef(c).type_code === 'agenda').length);
@@ -111,8 +111,8 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   const target = need ?? pointsToWin(state, 'corp') - corp.score;
   if (target <= 0) return true;
   // A prompt of the Corp's own open (Seamless Launch's target): the card resolving has left HQ and what it places is
-  // not on the board yet, so neither side of the count sees it. Not cut there: the bound stays an upper bound (stage 0b,
-  // spec-stage0b.md; rules 1.17.2, 1.17.3a), and the line is judged again once the prompt is answered.
+  // not on the board yet, so neither side of the count sees it. Not cut there: the bound stays an upper bound
+  // (spec-stage0b.md; rules 1.17.2, 1.17.3a), and the line is judged again once the prompt is answered.
   // The same for the Runner's answer to a Corp card (Measured Response's 8 credits)
   const open = activePrompt(state);
   if (open?.side === 'corp' || (open && reach === 'answers')) return true;
@@ -137,7 +137,7 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
   if (reach !== 'base') budget += freeCounterCards(state).length;
   if (reach === 'rd') budget += Math.min(tradable(state), installed.filter(isTrade).length);
   const hq = new Set(corp.hq.map(c => c.instanceId));
-  // Only an agenda with a requirement modifier reads the raised inputs (review S1: built only then)
+  // Only an agenda with a requirement modifier reads the raised inputs (built only then)
   const lowered = [...corp.hq, ...installed].some(c => cardDef(c).type_code === 'agenda' && !!getCardScript(c.cardCode)?.advancementRequirement);
   const atMost: GameState = lowered
     ? { ...state, corp: { ...corp, badPublicity: Infinity }, runner: { ...state.runner, tags: Infinity, coreDamage: Infinity } }
@@ -185,7 +185,7 @@ function canStillWin(state: GameState, need?: number, reach: Reach = 'base'): bo
 }
 
 /**
- * The kill side of the win bound (found-list row 24: Measured Response flatlined a Runner on 2
+ * The kill side of the win bound (Measured Response flatlined a Runner on 2
  * cards while win-now answered null, since the bound counted agenda points only and cut the search before any move):
  * whether the damage the Corp's cards could still deal this turn is more than the Runner's grip. Rules 1.7.2b and
  * 10.4.4: the Runner is flatlined when it suffers more damage than it has cards in its grip (the grip's size is public);
@@ -253,7 +253,7 @@ export function couldKillNextTurn(state: GameState, grip: number): boolean {
   return damage > grip;
 }
 
-/** A root agenda's part of the search key: its requirement left and its scoreProgress (red team #6). */
+/** A root agenda's part of the search key: its requirement left and its scoreProgress. */
 const agendaKey = (state: GameState, card: CardInstance): string =>
   cardDef(card).type_code === 'agenda' ? `:r${advancementRequirement(state, card) - (card.advancementCounters ?? 0)}:e${scoreProgress(state, card)}` : '';
 
@@ -261,7 +261,7 @@ const agendaKey = (state: GameState, card: CardInstance): string =>
 const scoreProgress = (state: GameState, agenda: CardInstance): number => CARDS[state.corp.identity.cardCode]?.scoreProgress?.(state, agenda) ?? 0;
 
 /**
- * Whether a card's count can still read remotes with a root and ice (the placesCounters fact; row 26): a usable card's, or that of
+ * Whether a card's count can still read remotes with a root and ice (the placesCounters fact): a usable card's, or that of
  * the card whose own prompt is open, which has left HQ but counts when its target is chosen (Flood the Market).
  */
 const countsIced = (state: GameState): boolean => {
@@ -452,7 +452,7 @@ export function steps(state: GameState, reach: Reach = 'base', first = false): G
         if (typeOf(state, id) !== 'agenda') return false;
         const install = a as { asNewRemote?: boolean; targetServerId?: string };
         if (install.asNewRemote) return true;
-        // Found-list row 26: an existing remote with an empty root and ice is not like a new
+        // An existing remote with an empty root and ice is not like a new
         // one while a usable card counts remotes with a root and ice (the placesCounters fact, Flood the Market): the
         // install raises that count. Offered only then, so elsewhere the search stays small
         const server = install.targetServerId ? state.corp.servers[install.targetServerId] : undefined;
@@ -511,14 +511,14 @@ export function steps(state: GameState, reach: Reach = 'base', first = false): G
 /**
  * A position as the search tells them apart. `runner`: the win search also tells the Runner's grip and tags apart, so a
  * line that dealt damage or gave a tag is not cut as seen when a line without it reached the same Corp board first
- * (Phật Gioan Baotixita's counters removed or not, which the key does not hold; row 24). F201/F202 (red team #6): the
+ * (Phật Gioan Baotixita's counters removed or not, which the key does not hold). The
  * Corp's winning score (pointsToWin: Issuaq's counters), and for each root agenda its requirement left (the requirement now
  * less its counters: tags, core damage and bad publicity as they bear on it) and whether its score now earns progress
  * (scoreProgress), so an advanced agenda and one placed on by an effect are not the same position. Exported for tests.
  */
 export function key(state: GameState, runner = false, reach: Reach = 'base'): string {
   const corp = state.corp;
-  // While steps() can install into an empty iced remote (row 26), a card in an iced root is told apart from the same card
+  // While steps() can install into an empty iced remote, a card in an iced root is told apart from the same card
   // in a new remote; otherwise not
   const iced = countsIced(state);
   const roots = Object.values(corp.servers)
@@ -555,7 +555,7 @@ export function winNowAction(state: GameState, near = false, budget?: SearchBudg
  */
 function winLine(state: GameState, reach: Reach, met: { runnerPrompt: boolean }, budget?: SearchBudget): GameAction | null {
   if (!canStillWin(state, undefined, reach)) return null;
-  // Nothing hidden on the Runner's side either (found-list row 27): a
+  // Nothing hidden on the Runner's side either: a
   // kill counts only on a line that took no grip card the Corp has not seen other than by damage. Touch-ups reveals the
   // grip and shuffles cards of a type the Corp names into the stack; the search plays it in the real engine, so it
   // would name the type knowing the grip and count the kill on the smaller grip. Damage picks its cards at random and

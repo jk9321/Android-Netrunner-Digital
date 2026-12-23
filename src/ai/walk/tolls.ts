@@ -20,7 +20,7 @@ import type { TollFacts } from '../cards/types';
 export function serverApproachTolls(state: GameState, server: string, thisRun: boolean, facts: (card: CardInstance) => TollFacts | undefined): TollFacts[] {
   const run = state.activeRun;
   const past = thisRun && run?.server === server && !!run.serverApproached;
-  // Pending: a question open, or parked behind another ability's (rules 9.2.8d; the engine's one owner, X-05 S2)
+  // Pending: a question open, or parked behind another ability's (rules 9.2.8d; the engine's one owner)
   const open = past ? new Set(pendingAbilitySources(state)) : null;
   const out: TollFacts[] = [];
   for (const card of state.corp.servers[server]?.root ?? []) {

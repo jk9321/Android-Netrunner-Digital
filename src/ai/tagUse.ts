@@ -166,7 +166,7 @@ function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer:
 }
 
 /**
- * plan.tagUseWorth (Jeff 12-20, Behold!): what the Corp's tag punishers (`punishes`, tagPunisher's view) take from a
+ * plan.tagUseWorth (Behold!): what the Corp's tag punishers (`punishes`, tagPunisher's view) take from a
  * tagged Runner on the Corp's next turn, as `viewer` sees it, read by tagLoss in place of one trashed rig card each. Each
  * is priced by its own tag use at its floor (tagFloor: the tags it needs, at least one); what a use gains from more tags
  * is tagScaleWorth's alone (one owner for the growth, else it is counted twice). The Corp's view: the best

@@ -14,7 +14,7 @@ export { accessPurse } from './walkWorth';
 /**
  * Readers 2 and 3: the Runner's decisions inside a run read the walk, for every Runner (deciding, rollout and the Corp's
  * reply). Where the walk refuses or its step has no legal action, runner/run.ts runAction answers (both
- * Runners' fallback, counted: tracker F142).
+ * Runners' fallback, counted).
  *
  *   walkRunAction  reader 2: at a decision of the run with no prompt, the walk asked from where the run stands, and its
  *                  line's first step through the translator (runner/walkTranslate.ts); undefined (runAction answers) when
@@ -29,7 +29,7 @@ export { accessPurse } from './walkWorth';
  * board priced by the walk from the board it leaves, its hand terms kept, corpBoardValue's ice terms not added (S4a).
  */
 
-/** The prompts deep the run term follows before it takes the breach's term (a bound on work: M1's subroutine count). */
+/** The prompts deep the run term follows before it takes the breach's term (a bound on work: the subroutine count). */
 const DEPTH = 4;
 /** The answers a prompt deep in the run term may have before it takes the breach's term (a bound on work). */
 const MAX_ANSWERS = 12;
@@ -77,7 +77,7 @@ export interface LineHolder {
 }
 const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
 
-/** Reader 2: the walk's next action in the run under way (no prompt open), or undefined where the walk refuses or has no step (runAction answers: F142). */
+/** Reader 2: the walk's next action in the run under way (no prompt open), or undefined where the walk refuses or has no step (runAction answers). */
 export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
   if (!run || activePrompt(state)) return undefined;
@@ -168,7 +168,7 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
   if (!a.refused) return Number.isFinite(a.worth) ? a.worth : deep(over());
   if (a.refused === 'past') return past();
   if (a.refused === 'over' || a.refused === 'otherServer') return over();
-  // M1: a prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board. Past the
+  // A prompt open (inside a resolution or not): each answer played by the engine, the walk asked from its board. Past the
   // bound (DEPTH, MAX_ANSWERS), with no prompt to follow or no answer simulated, the run goes on unasked: `past`, counted
   const prompt = activePrompt(state);
   if (!prompt || depth >= DEPTH) return deep(past());

@@ -78,8 +78,8 @@ const onePerTurn = (worth: number, card: CardInstance): number => worth * paidOn
 
 /**
  * Embedded Reporting: 0 until the board can price a known top card of R&D. Its use puts a money
- * operation on top, which the board doesn't hold, so a priced counter is bought and never cashed. F211 restores the
- * formula (the best money operation left in R&D as the next draw, over an average draw; beta 24d852cc).
+ * operation on top, which the board doesn't hold, so a priced counter is bought and never cashed. The formula for then:
+ * the best money operation left in R&D as the next draw, over an average draw.
  */
 const embeddedAgenda = (): number => 0;
 
@@ -106,7 +106,7 @@ function proprionegationAgenda(state: GameState): number {
  * Devadatta Drone: one more card on an R&D breach. A counter pays only on the NEXT R&D breach, so it is worth the access
  * on the turn that breach comes: each turn the Runner breaches R&D with p = PACE runs x R&D share x success, the first
  * breach comes on turn t with p(1-p)^(t-1), paid at perTurn's turn discount (the Runner's payout risk), over the turns
- * left. At most one access by construction (audit RUNNER-BREACH-EXTRA-ACCESS: priced as an access next turn, a
+ * left. At most one access by construction (priced as an access next turn, a
  * counter would be worth more than the access it buys at the breach, so the Drone would never be used).
  */
 const devadattaPower = (state: GameState): number => {
@@ -159,7 +159,7 @@ export const ELEVATION: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     synergy: { gives: { runs: 1, denial: 0.5 } },
     // "The first time the Corp would end that run, prevent the run from ending unless the Corp reveals and trashes X cards
-    // from HQ at random": a walk fact (R-180: WalkBoard.firstEnd; 6.1.4, an interrupt 9.9.1b)
+    // from HQ at random": a walk fact (WalkBoard.firstEnd; 6.1.4, an interrupt 9.9.1b)
     run: (): RunOptions => ({ firstEndUnless: 'hqTrashRoot' }),
   },
   // Bling
@@ -236,8 +236,8 @@ export const ELEVATION: Record<string, CardAI> = {
   // Maintenance Access
   '35016': {
     synergy: { gives: { runs: 1, hq: 1 } },
-    // Archives' ice, then HQ is approached instead (its tolls, its breach: R-211); the extra click it costs is on
-    // the paid board (R-189: rule 1.16.10)
+    // Archives' ice, then HQ is approached instead (its tolls, its breach); the extra click it costs is on
+    // the paid board (rule 1.16.10)
     runFacts: { redirect: { at: 'archives', to: ['hq'], forced: true } },
   },
   // Transfer of Wealth

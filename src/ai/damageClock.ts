@@ -122,7 +122,7 @@ export function lifeGrip(state: GameState, grip = state.runner.grip.length, draw
 
 /**
  * The clicks the Runner has left on its own turn to draw cards back before the Corp's turn (rule 5.2.7c: a click draws
- * a card), the one count both draw-backs read (RM-DRAWBACK-TWO): lifeGrip's free draws outside a run, and damageWorth's
+ * a card), the one count both draw-backs read: lifeGrip's free draws outside a run, and damageWorth's
  * paid ones (P(K.click) each) for damage taken in a run. `runClick`: a run not yet started still takes its own click.
  */
 export function drawBackClicks(state: GameState, runClick = false): number {

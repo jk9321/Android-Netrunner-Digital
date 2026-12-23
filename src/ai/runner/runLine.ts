@@ -124,7 +124,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
 });
 
-/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; R-211: the redirect's destination). */
+/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
   `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
@@ -136,7 +136,7 @@ const dyadic = (p: number): boolean => Math.abs(p) < 2 ** 30 && Number.isInteger
 class NotDyadic extends Error {}
 
 /**
- * F143 C: the tail for the owners' worth, the labels by their price total (walkWorth.ts endParts adds labelPrice over
+ * The tail for the owners' worth, the labels by their price total (walkWorth.ts endParts adds labelPrice over
  * the end board's labels, and reads them in no other way). Exact only while every price is dyadic: two lists with the
  * same total then reach, with the same labels added later, the same total in endParts' order, bit for bit. A label
  * priced otherwise throws NotDyadic and the question is walked again with the labels as they are.
@@ -247,7 +247,7 @@ export interface Asked {
   startClicks?: number;
   /**
    * The credits on cards the run had at its start (the question's first state: `hosted`, on the cards that pay during
-   * runs; `stealth`, on stealth cards; `programs`, on cards that pay only programs' costs, R-284): with the end board's,
+   * runs; `stealth`, on stealth cards; `programs`, on cards that pay only programs' costs): with the end board's,
    * what the line spent from cards.
    */
   startCards?: { hosted: number; stealth: number; programs: number };
@@ -258,7 +258,7 @@ export interface Asked {
 }
 
 export interface LineOptions {
-  /** The line pass (S5): on by default; off, only the worth (the search alone). */
+  /** The line pass: on by default; off, only the worth (the search alone). */
   line?: boolean;
   /** Replaces the end-board worth and the outside price (the poison test: the walk without the owners). */
   worth?: (e: EndBoard) => number;
@@ -272,7 +272,7 @@ export interface LineOptions {
  * noSteal mark from the start).
  */
 function startOf(state: GameState, server: string, q: RunnerQuestion, outside: Outside): RunnerWalkState {
-  // "Reaches" is judged on the pool less the credits kept back for the unknown ice ahead (S7); none under the lock
+  // "Reaches" is judged on the pool less the credits kept back for the unknown ice ahead; none under the lock
   const pool = q.locked ? q.pool : Math.max(0, q.pool - outside.credits);
   const run = state.activeRun;
   const noSteal = !!run && run.server === server && runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
@@ -290,7 +290,7 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
  * options (RunOptions, the run card's facts). The best line's worth, whether it breaches, the line and its end board.
  */
 export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
-  // Window of Opportunity (C7, M8), planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
+  // Window of Opportunity, planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
   // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
   // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3); at a run-begin prompt
   // ahead of it (Knickknack's trash queued first, 6.9.1c) it is still to come, so it is read as planned, once
@@ -312,7 +312,7 @@ export function runLine(state: GameState, server: string, options: RunOptions = 
 /** A run-begin prompt open (walkView beginCard) with a prompt of the run's source card queued behind it: Window's derez. */
 function derezToCome(state: GameState): boolean {
   const ids = new Set(state.activeRun?.runEffects.map(r => r.instanceId));
-  // Queued: a question open, or an ability parked behind the begin prompt (rules 9.2.8d, X-05 S2)
+  // Queued: a question open, or an ability parked behind the begin prompt (rules 9.2.8d)
   return !!beginCard(state) && pendingAbilitySources(state).some(id => ids.has(id));
 }
 
@@ -325,7 +325,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const start = startOf(state, server, q, outside);
   // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
-  // constants and its key's fields only, so a memo hit is the same number: play identical
+  // constants and its key's fields only, so a memo hit is the same number
   const ends = new Map<string, number>();
   const breaches: BreachMemo = new Map();
   const worth = own ?? ((e: EndBoard) => endWorth(state, q, options, outside, start.pool, e, opts.lost, breaches));

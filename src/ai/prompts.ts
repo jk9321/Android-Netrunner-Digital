@@ -41,7 +41,7 @@ const ANSWER_CAP = 200;
  * Corp's trash-first ice answers (rules 8.5.6b), which the engine does not list.
  */
 export function promptAnswers(state: GameState, side: SideCode): GameAction[] {
-  // X-05: an order question the side does not price has one answer, option 0 (abilityOrderAnswer)
+  // An order question the side does not price has one answer, option 0 (abilityOrderAnswer)
   const order = abilityOrderAnswer(state);
   if (order) return [order];
   const legal = getLegalActions(state, side).filter(a => a.type === 'RESOLVE_PROMPT').slice(0, ANSWER_CAP);
@@ -89,7 +89,7 @@ export function badPublicityWorth(state: GameState): number {
 export function runEventOptions(cardCode: string, state?: GameState, serverId?: string): RunOptions {
   const e = CARDS[cardCode];
   const options = e?.run?.(state, serverId) ?? {};
-  // R-211: the card's redirect at the approach, a fact of its entry; R-284: a program's (Baker) stealth cost is its own
+  // The card's redirect at the approach, a fact of its entry; a program's (Baker) stealth cost is its own
   // ability's (the engine's abilityPurpose), which the program-only payers help pay
   if (!e?.runFacts?.redirect) return options;
   const program = getCardDefinition(cardCode).type_code === 'program';
@@ -195,13 +195,13 @@ export function orderQuestion(state: GameState): Extract<Prompt, { kind: 'effect
 }
 
 /**
- * F280: the sides whose order questions are priced. The pricing (answerBoard, the generic answer) is the same for either
- * side; the Runner's is not wired yet (its decision answers option 0 first, runner/core.ts; tracker row for R-D).
+ * The sides whose order questions are priced. The pricing (answerBoard, the generic answer) is the same for either
+ * side; the Runner's is not wired yet (its decision answers option 0 first, runner/core.ts).
  */
 const ordersPriced = (side: SideCode): boolean => side === 'corp' && !runnerFrame();
 
 /**
- * F280: an order question the answering side prices (ordersPriced). Each order is played to where the abilities have
+ * An order question the answering side prices (ordersPriced). Each order is played to where the abilities have
  * resolved (answerBoard) and priced there by the generic answer (the Corp's run term, then scoredAnswer), never by a
  * per-card block (the question carries its first card's code). A tie keeps option 0, the engine's order.
  */
@@ -211,7 +211,7 @@ function pricedOrder(state: GameState): boolean {
 }
 
 /**
- * X-05 (red team S7): an order question the side does not price (pricedOrder: the Runner's, and the Corp's in a Runner
+ * An order question the side does not price (pricedOrder: the Runner's, and the Corp's in a Runner
  * frame) is answered with option 0, the engine's order, never scored or walked
  * (tests/abilityOrderGames.test.ts). Read first by answerAt, promptAnswers (so settledStand, runAnswer, the scored
  * fallback and runner/prompt.ts price only option 0), the Runner's decision (runner/core.ts) and the in-run walk's
@@ -226,7 +226,7 @@ export function abilityOrderAnswer(state: GameState): GameAction | undefined {
 }
 
 /**
- * F280: the board an answer leads to, as the scorers price it (scoredAnswer, the run term). An answer to a priced order
+ * The board an answer leads to, as the scorers price it (scoredAnswer, the run term). An answer to a priced order
  * question (pricedOrder) is played on with each side's own answers until no prompt waits (settled): the orders differ
  * only once the abilities have resolved (one step leaves a different card's question waiting: Anoetic Void's own, or
  * Manegarm Skunkworks' for the Runner). Every other answer: one step (simulate).
@@ -296,7 +296,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return scoredAnswer(state, side, prompt, memory, at, a => !keep || ![...answerNames(prompt, a)].some(agenda)) ?? promptAnswers(state, side)[0];
   }
   // Synapse Global's pick: the chain's, with the agendas left out before scoring. The reveal's price is
-  // hidden information the score cannot see (L-48, Blind: the Runner knowing an installed agenda's identity and server). The server step that follows is the chain's too.
+  // hidden information the score cannot see (Blind: the Runner knowing an installed agenda's identity and server). The server step that follows is the chain's too.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === SYNAPSE && prompt.source.step === 'pick') {
     const agenda = (a: GameAction) => [...answerNames(prompt, a)].some(id => { const c = findCardAnywhere(state, id); return !!c && cardDef(c).type_code === 'agenda'; });
     return scoredAnswer(state, side, prompt, memory, at, a => !agenda(a)) ?? { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [] } };
@@ -346,7 +346,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // Peer Review: keep the best agenda hidden (the Runner already knows the other cards it might
   // hide); with no unknown agenda, the card the Corp most wants to keep. The board score can't
   // see hidden information, so trying each answer would not tell them apart. Known = surely still there (certainHandCards,
-  // departures counted; I83): a card seen before an unseen departure that could have been it is not known.
+  // departures counted): a card seen before an unseen departure that could have been it is not known.
   if (side === 'corp' && prompt.kind === 'effect_cards' && prompt.source.cardCode === PEER_REVIEW && prompt.source.step === 'hide') {
     return { ...base, choice: { kind: 'effect_cards', cardInstanceIds: [peerReviewHide(state, prompt)] } };
   }
@@ -391,7 +391,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
     return greedyDiscard(state, side, prompt, base, memory, at);
   }
 
-  // R-188, R-153: the Runner's trash at an access (no alternatives) and its additional cost to steal are
+  // The Runner's trash at an access (no alternatives) and its additional cost to steal are
   // answered by the owners the walk prices them with (breachWorth.ts accessAnswer), on the access board's purse, not the margin
   if (side === 'runner') {
     const access = accessAnswer(state, s => runnerPorts.accessPurse(s), memory);
@@ -449,7 +449,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
   let best: GameAction | undefined = options[0];
   let bestScore = -Infinity;
   const simulated = side === 'corp' ? runAfters.get(state) : undefined;
-  // F171a: a Corp run stopper's answer at runLoss 0 is scored on its paid board (stopperPaidScore)
+  // A Corp run stopper's answer at runLoss 0 is scored on its paid board (stopperPaidScore)
   const stopper = side === 'corp' && at.depth === 0 && 'source' in prompt && !!CARDS[prompt.source.cardCode]?.stopper && !orderQuestion(state);
   /** One answer's score; NaN when the engine refuses it. */
   const scoreOf = (action: GameAction): number => {
@@ -464,7 +464,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       })
     );
   };
-  // R-272b: in look-ahead, a Runner install pick scores each distinct play once (installPlays); the real answer and
+  // In look-ahead, a Runner install pick scores each distinct play once (installPlays); the real answer and
   // every root ranking (not frozen) score every answer
   const plays = pricing().frozen ? installPlays(state, side, prompt, options) : null;
   if (plays && installPlayStats.on) {
@@ -478,8 +478,8 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     return score;
   };
   // A pick with trash answers inside a Corp decision (its imagined Runner turns): stage 1, then the plays of the card
-  // stage 1 scores best (installStages). The Runner's own look-ahead scores every distinct play (R-D ruling (c) after
-  // the keep test). The decision's side is in the context keys through the anchor (frameKeys).
+  // stage 1 scores best (installStages). The Runner's own look-ahead scores every distinct play.
+  // The decision's side is in the context keys through the anchor (frameKeys).
   const stages = plays && pricing().rootSide === 'corp' ? installStages(state, options, plays, scored) : null;
   if (stages) {
     if (installPlayStats.on) installPlayStats.staged += plays!.unique.length - stages.length;
@@ -508,7 +508,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
 }
 
 /**
- * R-272b, the distinct plays of a Runner install pick (an effect_cards prompt whose source data says install: Muse,
+ * The distinct plays of a Runner install pick (an effect_cards prompt whose source data says install: Muse,
  * Prognostic Q-Loop, Simulchip, Gachapon...): two answers are one play when they name the same programs to trash
  * first (by instance: installed copies differ in counters and hosted cards) and cards alike in content from the same
  * deck zone (stack or heap; the content is the whole card but its instance id). Copies in the grip, hosted on a card or
@@ -546,8 +546,8 @@ export function installPlays(state: GameState, side: SideCode, prompt: Prompt, o
 }
 
 /**
- * R-272b, a look-ahead install pick with trash answers (Muse with the memory full) inside a Corp decision (the Corp's
- * imagined Runner turns; the Runner's own look-ahead keeps every distinct play) in two stages, R-D's ruling (a)
+ * A look-ahead install pick with trash answers (Muse with the memory full) inside a Corp decision (the Corp's
+ * imagined Runner turns; the Runner's own look-ahead keeps every distinct play) in two stages
  * (runner-rework/r272b/ruling-step0.md): stage 1 scores in full, among the distinct plays, every decline, for each card
  * the play whose trash the filter (installFilter) rates best, and for each trash set the card the filter rates best;
  * stage 2 adds every play of the card whose stage 1 play scored best. The answer is the best full score among them
@@ -581,7 +581,7 @@ function installStages(state: GameState, options: GameAction[], plays: NonNullab
 }
 
 /**
- * R-272b's FILTER of a Runner install answer, never a worth (R-D ruling (d)): it only chooses which look-ahead plays the
+ * The FILTER of a Runner install answer, never a worth: it only chooses which look-ahead plays the
  * full scorer sees (installStages). What the board gains by the played-worth owner (handValues.ts playedWorth): the
  * card on the board with the trashed programs gone, with the click playedWorth charges given back (an effect's install
  * takes none), less each trashed program's playedWorth on the board without it with its printed cost and that click
@@ -613,7 +613,7 @@ function installFilter(state: GameState, action: GameAction): number {
 
 /**
  * A Dividends agenda's counter is spent only when its use is worth more than keeping it: on a tie (a target worth
- * nothing now) the counter is kept, since a target installed on a later turn is not priced (Dividends brief rev 1).
+ * nothing now) the counter is kept, since a target installed on a later turn is not priced.
  */
 const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
   'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
@@ -667,7 +667,7 @@ function aimedIceTie(state: GameState, prompt: Prompt, action: GameAction, best:
 export const optionOf = (a: GameAction): string | undefined => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;
 
 /**
- * F117 bar 7: a tie between two answers that each name a card of a deck (a search's candidates, listed in the deck's
+ * A tie between two answers that each name a card of a deck (a search's candidates, listed in the deck's
  * order: a guess in a dealt view) goes to the one whose named codes sort first, not to the list's order. Answers naming
  * the same codes stay in the prompt's order (either is the same play); every other tie keeps the list's order, as today.
  */

@@ -36,7 +36,7 @@ export { CARD_PROFILES } from './cards';
 
 /**
  * Worth kept per turn a payout of this card waits. `left`: the card as the other side would leave it (the Runner pricing
- * its own trash-or-leave choice, RUNNER-ASSET-TRASH): the wait only, without the chance that side trashes it, which is
+ * its own trash-or-leave choice): the wait only, without the chance that side trashes it, which is
  * the choice being priced.
  */
 export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp' | 'runner', iced = false, left = false): number {
@@ -48,7 +48,7 @@ export function payoutWait(state: GameState, profile: CardProfile, owner: 'corp'
 }
 
 /**
- * Owner of a Corp asset's risk of being trashed, per Runner turn (V10; read by every asset since V-B B3): measured. Iced:
+ * Owner of a Corp asset's risk of being trashed, per Runner turn (V10; read by every asset): measured. Iced:
  * the measured iced rate, never above the bare rate (bareAssetRisk follows this game's record and can fall below it
  * against a Runner who leaves bare assets alone; ice in front of an asset never makes it riskier) in the Runner's frames
  * (pricing.ts runnerFrame, as the frozen Runner reads it); the Corp's frames read the iced rate alone. Shared by every iced

@@ -14,7 +14,7 @@ import { counters, isStealth } from '../../core/engine/cardEffects';
  * card fact read from src/core (it imports no value of the rest of src/ai).
  */
 export function runCreditKind(card: CardInstance, central = true, programs = false): RunCreditKind | undefined {
-  // R-284 `programs`: the card's credits pay programs' costs during runs and no other run cost (the caller reads CardAI
+  // `programs`: the card's credits pay programs' costs during runs and no other run cost (the caller reads CardAI
   // programRunCredits: Trickster Taka, Mantle; the engine's paysFor with purpose 'program'; rules 1.10.4b): the walk's
   // `programs` sum, spent by a break plan only. Before the Stealth test (both cards are Stealth). Mantle's hardware uses
   // are not read: the walk pays no hardware ability in credits
@@ -52,4 +52,4 @@ export function successPayers(state: GameState, central = true): CardInstance[] 
 export const successCredits = (state: GameState, central = true): number => successPayers(state, central).reduce((n, c) => n + counters(c, 'credit'), 0);
 /** A central server (HQ, R&D, Archives): where a run's paysDuringCentralRunsOnly credits pay. */
 export const isCentral = (server: string): boolean => server === 'hq' || server === 'rd' || server === 'archives';
-export const isStealthCard = isStealth; // the engine's own Stealth test, read by the walk's sums and runner/cardCredits.ts runPayers (R-146: one copy)
+export const isStealthCard = isStealth; // the engine's own Stealth test, read by the walk's sums and runner/cardCredits.ts runPayers (one copy)

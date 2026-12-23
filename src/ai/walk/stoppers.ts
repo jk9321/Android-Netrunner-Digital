@@ -8,7 +8,7 @@ import type { StopperFacts } from '../cards/types';
 import type { StopUse, WalkStopper } from './traversal';
 
 /**
- * R-38, R-160, R-220's LEO end: the one collector of the Corp's run stoppers on `server`, as the Runner sees them, for its walk's Corp choice at the server
+ * The one collector of the Corp's run stoppers on `server`, as the Runner sees them, for its walk's Corp choice at the server
  * (traversal.ts `stops`). Read by the Runner's gathering (runner/walkView.ts gatherRun) and by the Corp's count of its root
  * defences (corp/hold.ts rootStopper); the Corp's stop decision is corp/rez.ts STOPPER_POLICY's. `facts` is the card's stopper entry and `loss` the
  * Runner's worth of a Corp card lost (the caller passes both, so the walk imports no card table and no price,
@@ -30,7 +30,7 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
   if (!sv) return [];
   const run = state.activeRun;
   const past = thisRun && run?.server === server && !!run.serverApproached;
-  const pending = past ? new Set(pendingAbilitySources(state)) : null; // asked or parked (rules 9.2.8d, X-05 S2)
+  const pending = past ? new Set(pendingAbilitySources(state)) : null; // asked or parked (rules 9.2.8d)
   const here = new Set([...sv.ice, ...sv.root].map(c => c.instanceId));
   const installed: { card: CardInstance; at: string }[] = Object.entries(state.corp.servers).flatMap(([id, s]) => [...s.ice, ...s.root].map(card => ({ card, at: id })));
   // The identity and the scored agendas act always (Transport Monopoly); installed cards as below

@@ -13,7 +13,7 @@ import { K } from './params';
  *  - `breachPool`: what one breach of it takes (rules 7.3.2-7.3.5, 7.4): the agendas every breach takes (`fixed`: the
  *    root's, and on Archives every agenda there) and, for HQ and R&D, the pool its accesses draw from (`drawn`).
  * Readers keep their own price for a stolen agenda (valueModel stolenAgendaCost's 'runner' or 'swing', corp/pools.ts
- * stealPrice at a win): that split is tracker F263's, not this owner's.
+ * stealPrice at a win): that split is not this owner's.
  */
 
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';

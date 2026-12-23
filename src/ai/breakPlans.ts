@@ -19,7 +19,7 @@ export interface BreakPlan {
   /** Credits paid to break every subroutine in `indices`, boosts included: real credits, the only part checked against the Runner's credits. */
   credits: number;
   /**
-   * What the plan costs besides credits, in credits' worth (RUNNER-BUDGET-UNITS): counters spent (Lobisomem's power
+   * What the plan costs besides credits, in credits' worth: counters spent (Lobisomem's power
    * counter, Audrey's and Hantu's virus counters), cards discarded (Audrey) and the breaker trashed (Mayfly). Priced
    * once, never compared with the credits the Runner has.
    */
@@ -57,7 +57,7 @@ export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
  * damageWorth on their number (the walk's damageMark: discards and damage are one quantity, cards lost). The draw-back:
  * in a run, the Runner's own turn (damageMark's flag); with none, the plan stands for the Runner's run on its own turn
  * (the Corp co-read). On the Corp's turn the flag is inert: drawBackClicks is 0 when the Runner is not the active player
- * (effectValues.ts), so a discard reads about the flatline clock's step there (tests/rd253CountFirst, C1 follow-up 1).
+ * (effectValues.ts), so a discard reads about the flatline clock's step there (tests/rd253CountFirst).
  */
 const discardDrawBack = (state: GameState): boolean => (state.activeRun ? state.activePlayer === 'runner' : true);
 /**

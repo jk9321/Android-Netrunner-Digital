@@ -23,7 +23,7 @@ import { agendasUnseen } from './pools';
  * restOfTurn (F1): the same keep through the rest of the Runner's
  * current turn instead of its next one: the board with the run over, the Runner's clicks left and the credits it will
  * have once this run is paid (hold.ts's 'restOfTurn' start, the same walk). `except` leaves the run's own server out (the
- * rez in question pays for it). `except` on the next turn (AI-SCORING-SHORT-DOUBLE-COUNT) leaves a server out the same
+ * rez in question pays for it). `except` on the next turn leaves a server out the same
  * way.
  *
  * The valuation reaches it through corpPorts (boardNeed reads keep, rezBudget the holding rezzes; registry
@@ -51,7 +51,7 @@ export function stakedServers(state: GameState, without: string[] = []): string[
 /**
  * Rez money (see the file comment). Every form reads the board with the run under way over: the next turn and the rest of
  * this one have no run of this turn in them (6.8.5, 6.9.6d), and keepFor's reach (reachQuestion, which does not go through
- * serverHold) reads the same board as byServer (AI-HOLD-RUNNER-TURN-ACTIVERUN). The next turn's
+ * serverHold) reads the same board as byServer. The next turn's
  * board is nextTurnBoard's (the Runner's once-per-turn uses unused too); the rest of this turn keeps this turn's flags.
  */
 export function rezMoney(state: GameState, opts: { without?: string[]; restOfTurn?: { runnerCredits: number }; except?: string } = {}): RezMoney {

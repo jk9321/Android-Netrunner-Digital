@@ -3,7 +3,7 @@ import type { SearchRow } from './turnPlanner';
 import { installTop, pricing, withPricing } from './pricing';
 
 /**
- * Diagnostics sink (AI-STATS-IN-SRC). Measurement scripts and tests install one sink in the pricing
+ * Diagnostics sink. Measurement scripts and tests install one sink in the pricing
  * context. Every counter and hook of the AI is written into it. With no sink installed, which is default play, each site costs one undefined check.
  *
  * No decision may read the sink. Code under src/ai only writes to it, through tally, note and inReply here.
@@ -22,7 +22,7 @@ export interface Diagnostics {
   /** oracle.ts: oracle turns played out, hits, time. */
   oracle: { turns: number; hits: number; ms: number };
   /**
-   * turnPlanner.ts: decisions, added candidates and their wins; F136 passIn / passPicked: the pass put in a
+   * turnPlanner.ts: decisions, added candidates and their wins; passIn / passPicked: the pass put in a
    * dead purge's intake place, and picked; `capped`: Corp look-ahead decisions the work cap stopped; `runnerCapped`: the Runner's.
    */
   planner: { decisions: number; agendaSlot: number; agendaSlotWins: number; supportSlot: number; supportSlotWins: number; moneySlot: number; moneySlotWins: number; purgeSlot: number; purgeSlotWins: number; supportEnabled: number; supportEnabledTaken: number; supportOutOfPick: number; passIn: number; passPicked: number; capped: number; runnerCapped: number };
@@ -31,11 +31,11 @@ export interface Diagnostics {
   /** Hooks, called with what the site saw. */
   onReplySamples?: (values: number[]) => void;
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
-  /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side (the Runner's since R-270), and its own ms. */
+  /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side, and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
-  /** Spec-search S1 (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
+  /** Spec search (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
   onSearch?: (row: SearchRow) => void;
-  /** plan.hiddenDraws (S6, measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */
+  /** plan.hiddenDraws (measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */
   onDraws?: (state: GameState, drawLines: number, lines: number, pick: GameAction | null) => void;
   /**
    * scripts/oracle-reach.ts: each oracle answer (oracle.ts oracleSteal), keyed by the Corp decision it was given in (its

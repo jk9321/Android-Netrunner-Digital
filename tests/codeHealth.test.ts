@@ -933,4 +933,21 @@ describe('AI code health (audit guards)', () => {
     expect(found.filter(x => !LEFT.includes(x)), 'history in a comment: move it to docs/ai-history.md').toEqual([]);
     expect(LEFT.filter(x => !found.includes(x)), 'a listed line is gone: take it off LEFT').toEqual([]);
   });
+
+  // Tracker and review ids (F199, R-235, L-48, I83) and dates belong in commit messages (RULE-CHECKS-BEFORE-PUSH), not in
+  // src/ai comments. A path's own date (docs/batch-logs/2026-11-05-...) is a name, not history. Comment lines that still
+  // carry one, counted per file: the counts may only shrink.
+  it('keeps tracker ids and dates out of src/ai comments (per-file counts, shrink only)', () => {
+    const LEFT: Record<string, number> = {};
+    const tracker = /\b(F\d{2,3}[a-z]?|R-\d{1,3}[a-z]?|L-\d{1,3}|I\d{2,3}|20\d\d-\d\d-\d\d|1[0-2]-[0-3]\d)\b/;
+    const comment = (l: string) => l.match(/^\s*(?:\/\/|\/\*|\*)(.*)$/)?.[1] ?? l.match(/\s\/\/\s(.*)$/)?.[1];
+    const counts: Record<string, number> = {};
+    for (const f of aiFiles().map(f => f.replace(/\\/g, '/')))
+      for (const l of aiText(f).split('\n')) {
+        const c = comment(l)?.replace(/\S*\/\S*/g, '');
+        if (c && tracker.test(c)) counts[f] = (counts[f] ?? 0) + 1;
+      }
+    expect(Object.entries(counts).filter(([f, n]) => n > (LEFT[f] ?? 0)), 'a tracker id or date in a comment: it goes in the commit message').toEqual([]);
+    expect(Object.entries(LEFT).filter(([f, n]) => (counts[f] ?? 0) < n), 'fewer left now: lower its count in LEFT').toEqual([]);
+  });
 });

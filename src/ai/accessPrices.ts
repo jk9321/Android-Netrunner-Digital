@@ -643,7 +643,7 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
   return { worth, credits, used };
 }
 /**
- * A trash of this accessed root card: its worth as left (RUNNER-ASSET-TRASH, corpCardValue's `left`) less the engine's
+ * A trash of this accessed root card: its worth as left (corpCardValue's `left`) less the engine's
  * trash cost on the Runner's slide, less what the trash does to the Runner (trashHit: a tag priced by tagCost after the
  * trash is paid, a toll's damage at `grip`); never below 0, and 0 where the engine offers no trash (offerMidAccess: the
  * cost, the credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).

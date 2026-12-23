@@ -77,7 +77,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     case 'upgrade':
       return corpKeepValue(card.cardCode, state) - P(K.click);
   }
-  // Runner rig cards (a profiled one, Telework Contract or Open Market, by the owner's payout at its load, below: L-02 item 35)
+  // Runner rig cards (a profiled one, Telework Contract or Open Market, by the owner's payout at its load, below)
   const profile = CARD_PROFILES[card.cardCode];
   // (Not while the deck's average card is worked out, nor inside any breaker's pricing: its rig walks the hosted breakers,
   // which nesting would price at 1 + 2k R(k-1) rig values for k hosted (minutes with four on Madani); depth 1 is 1 + 2k)
@@ -226,7 +226,7 @@ export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T 
 }
 
 /**
- * Runs `fn` with `ids` added to what the deciding AI knows of `side`'s hand (F117 D1: the seen arrivals of an answer or a
+ * Runs `fn` with `ids` added to what the deciding AI knows of `side`'s hand (the seen arrivals of an answer or a
  * planner line, priced by the hand's owner like any card it holds). A new frame, the current one's set and `ids`; none
  * when every id is known already. The null slot: where `side`'s set is null (the modelled other side: every card of that
  * hand counts as known) no frame is made and nothing is added, since a set "the old one plus ids" made from null would
@@ -256,7 +256,7 @@ export function unseenInHand(state: GameState, side: SideCode): CardInstance[] {
 }
 
 /**
- * The key part of a cached value that reads what the deciding AI knows of HQ (F117): the ids of the
+ * The key part of a cached value that reads what the deciding AI knows of HQ: the ids of the
  * board's HQ cards it hasn't seen (unseenInHand). A value that reads `known` only through unseenInHand(state, 'corp')
  * (centralAccess, and the iceProtects entries above it) depends on the frame only through these ids, so a board asked in
  * two frames that see its HQ alike shares one entry, and a board seen apart gets one entry per reading.
@@ -332,10 +332,10 @@ function atDeckRoot(state: GameState): boolean {
 /**
  * The money a deck card drawn `when` is tested against (heldFromPlayed: payable soon or not): the side's credits on the
  * board for a card in hand now or lost from it now ('now'). For a card that arrives on a later turn ('later'), the money
- * it is played with on that turn (R-14h, issue #65; the form ruled at step 0.3, runner-rework/r14h-fix/ and rulings 16):
+ * it is played with on that turn (issue #65; the form ruled at step 0.3, runner-rework/r14h-fix/ and rulings 16):
  * the Runner, its credits and what its cards and every click but two make on its next turn (two clicks kept: one draws
  * the card, one plays it), read from the next-turn money's owner (nextTurnMoney.ts runnerEarnings), never a copy, and
- * worked out once per board (memo). The Corp, its credits on the board, as 'now': its 'later' rows keep their class as plumbing, with today's money; its own form is R-14q's.
+ * worked out once per board (memo). The Corp, its credits on the board, as 'now': its 'later' rows keep their class as plumbing, with today's money; its own form is not built.
  */
 function drawMoney(state: GameState, side: SideCode, when: DrawWhen): number {
   if (side === 'corp') return state.corp.credits;
@@ -357,7 +357,7 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   if (rootAvg !== undefined) return rootAvg;
   // By position (F3, netrunner-ai/cache-keys/: the string key of game, turn, credits, fingerprint and deck let wrong
   // hits through from another board): the map is on the asked state (stateEntries), the inner key only what is not in
-  // the state, the pricing key, the side, the money the cards are tested against (R-14h: drawMoney, not `when`) and the
+  // the state, the pricing key, the side, the money the cards are tested against (drawMoney, not `when`) and the
   // Pricing fields outside the pricing key (frameKeys().context)
   const keys = frameKeys();
   const key = `${keys.deck}:${side}:${money}:${keys.context}`;

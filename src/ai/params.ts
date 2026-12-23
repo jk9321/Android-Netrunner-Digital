@@ -1,16 +1,16 @@
 /**
- * The AI's learnable settings (learned round 1, part 1: part1-brief.md 2.1; RULE-NUMBERS-SWITCHES): one record per entry
- * ruled learnable in part 0 (netrunner-ai/learned-round-1/part0/ruling.csv, keyed to beta 779cc722; `rows` names the
+ * The AI's learnable settings (RULE-NUMBERS-SWITCHES): one record per entry
+ * ruled learnable (netrunner-ai/learned-round-1/part0/ruling.csv; `rows` names the
  * ruling rows each entry replaced, a frozen copy is tests/fixtures/learn/ruled-literals.csv). An entry's VALUE lives in
  * one place only: a table (round-0.json holds today's values, the play table). The registry holds no value: what an
- * entry is, which sides' vectors it is in (part 0's (side, side) read cell), its bounds and scale, its group (entries that
+ * entry is, which sides' vectors it is in (its (side, side) read cell), its bounds and scale, its group (entries that
  * move as one in training), the quantity that owns it (docs/ai-priced-quantities.md) and why the game state cannot give it.
  *
  * Reading: `RATES.handCore` (pricing.ts P) reads the current pricing frame's table by numeric key. Which table a frame
  * reads is pricing.ts's (asSide, modelling). A read is always inside a function body (tests/learnParams.test.ts): a
  * value computed at module load would keep round-0 for the whole run.
  *
- * Anchors, not entries (spec D1): creditSlide's slope of 1 per credit at the need (valueModel.ts) and RATES.rigCardScale
+ * Anchors, not entries: creditSlide's slope of 1 per credit at the need (valueModel.ts) and RATES.rigCardScale
  * 2 stay fixed constants; they hold the scale the entries are measured in.
  */
 import ROUND_0 from './params/round-0.json';
@@ -23,7 +23,7 @@ export interface ParamEntry {
   readonly id: string;
   /** The ruling.csv rows (literal ids at beta 779cc722) this entry replaced; several rows: one quantity read in several places. */
   readonly rows: readonly number[];
-  /** The training vectors it is in: the sides whose own frames read it in part 0's count (empty: no reads counted). */
+  /** The training vectors it is in: the sides whose own frames read it in the ruling's count (empty: no reads counted). */
   readonly sides: readonly ('corp' | 'runner')[];
   /** Lowest and highest value training may give it. */
   readonly bounds: readonly [number, number];
@@ -381,12 +381,12 @@ export type ParamId = (typeof ENTRIES)[number]['id'];
 /** The numeric key of each entry: its index in ENTRIES (and in every table's values). */
 export const K: { readonly [I in ParamId]: number } = Object.freeze(Object.fromEntries(ENTRIES.map((e, i) => [e.id, i])) as { [I in ParamId]: number });
 
-/** A side's training vector: the entries its own frames read (part 0's (side, side) cell, red team M8). */
+/** A side's training vector: the entries its own frames read (its (side, side) read cell). */
 export const vectorOf = (side: 'corp' | 'runner'): ParamId[] => ENTRIES.filter(e => (e.sides as readonly string[]).includes(side)).map(e => e.id);
 
 /**
- * A set of values for every entry. `values` is a frozen plain array indexed by K (a typed array can't be frozen, red team
- * M3); `id` is unique per table made in this process (a counter) and names its content (a hash), so two tables with the
+ * A set of values for every entry. `values` is a frozen plain array indexed by K (a typed array can't be frozen);
+ * `id` is unique per table made in this process (a counter) and names its content (a hash), so two tables with the
  * same values made apart still key caches apart. A table is never written: make a new one (makeTable).
  */
 export interface Table {
@@ -432,7 +432,7 @@ export const ROUND_0_TABLE: Table = makeTable();
 type Side = 'corp' | 'runner';
 
 /**
- * The tables play reads, by side (learned round 1 part 7): each side's kept changes over round 0 (round-1.json, one
+ * The tables play reads, by side: each side's kept changes over round 0 (round-1.json, one
  * record per side). A side with no changes plays round-0's own table, so with both halves empty play is round 0 itself
  * (same objects, same ids). pricing.ts makes the play composites from these (each side's frames read its own table, a
  * one-sided entry its owner's).
@@ -442,7 +442,7 @@ export const PLAY_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
   runner: Object.keys(ROUND_1.runner).length ? makeTable(ROUND_1.runner) : ROUND_0_TABLE,
 });
 /**
- * The table a frame of side `frame` reads inside a decision of `root` (learned round 1 part 1 review R2): entry by entry,
+ * The table a frame of side `frame` reads inside a decision of `root`: entry by entry,
  * one in both vectors from the frame side's role (`active[frame]` when it is the root's, else `published[frame]`), one in
  * exactly one side's vector from its owner's role the same way (a Runner-only entry the Corp's frames read is the
  * Runner's table, as the Corp's model of the Runner), one in neither from round-0. Made once per (frame, root) by

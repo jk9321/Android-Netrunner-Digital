@@ -17,17 +17,17 @@ import { isEconAsset } from '../cardValues';
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 
-// The run-stopper thresholds the gated stoppers keep (registry debt; their retirement, waits on F212's re-price)
+// The run-stopper thresholds the gated stoppers keep (registry debt, until their counters are re-priced)
 const STOP_IMPORTANCE = 6;
 const SELF_TRASH_IMPORTANCE = 7;
 type StopperUse = { action: GameAction; stopper: StopperFacts };
 type StopStep = { cost: StopperCost['kind'] } & ({ priced: true } | { priced: false; fires: (state: GameState, use: StopperUse, importance: number) => boolean });
 
 /**
- * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper; learned round 1 part 2, brief rev 2, the
+ * The run-stopper policy, keyed by the card entry's cost (CardAI.stopper; the priced and gated
  * hybrid). Fire or not:
  *  - `priced` (LEO's trashBioroid, Event Horizon's trashSelf): the use fires when its stopGain is above 0 (the stop
- *    against letting the run in, less its cost; the rerun gate inside: S3).
+ *    against letting the run in, less its cost; the rerun gate inside).
  *  - the others keep today's gate (`fires`): a hosted counter at STOP_IMPORTANCE (counterStopFires), a tag removed to
  *    end the run (B-1001) only for a run that would take an agenda (SELF_TRASH_IMPORTANCE). Their counter worth is
  *    re-priced first, then they join the compare.
@@ -44,7 +44,7 @@ export const STOPPER_POLICY: StopStep[] = [
 ];
 
 /**
- * An agenda in Archives, faceup or facedown (F185's Archives half): every card in Archives
+ * An agenda in Archives, faceup or facedown: every card in Archives
  * is a candidate when it is breached (rules 7.4.1d), the facedown ones turned faceup first (7.3.2), and an accessed agenda
  * is stolen (7.2.3). pools.ts runLoss reads both piles the same way.
  */
@@ -84,20 +84,20 @@ export function stopReadings(state: GameState): { action: GameAction; cost: Stop
 }
 
 /**
- * What a stopper use costs beyond the board evaluate reads after it (part 2 rev 1 item 3, S1): a trashed stopper card
+ * What a stopper use costs beyond the board evaluate reads after it: a trashed stopper card
  * its future stops (K.stopCardKept, Event Horizon); 0 for a counter (evaluate's counterWorth already charges it), a
  * bioroid trashed and a tag removed (evaluate sees the bioroid gone and the tag removed).
  */
 const stopCost = (use: StopperUse): number => (use.stopper.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0);
 
 /**
- * A stopper use against letting the run in (part 2 rev 1 item 2): the board after the use (played in the engine, the
+ * A stopper use against letting the run in: the board after the use (played in the engine, the
  * Corp's own prompts answered, at most three) less its cost less the let-in (letInValue). The after-board: an end
  * (`endRun`) is the run over, the turn handed on when the Runner has no click (`next`); a redirect (Proprionegation) or
- * protected titles (Perfect Recall) leave the run going on, valued by the let-in on the after-board (rev 0 item 2; an
- * Archives run read as a breach, M3's stated limit). `gate` (S3, the priced uses): with a Runner click left, the server
+ * protected titles (Perfect Recall) leave the run going on, valued by the let-in on the after-board (an
+ * Archives run read as a breach, a stated limit). `gate` (the priced uses): with a Runner click left, the server
  * open for the rest of the turn (serverHold restOfTurn) and no other stopper use left for this server this turn, the
- * use only delays a breach that still comes: gain 0 (F195's gate, LEO's since corp-cp-fix), unless the Runner back
+ * use only delays a breach that still comes: gain 0 (LEO's gate too), unless the Runner back
  * there can't pay to steal anything (canStealOnReturn). `value`: the after-board
  * less the cost. A run that breaches nothing (Burner) takes nothing to stop: gain 0.
  */
@@ -115,7 +115,7 @@ function stopGain(state: GameState, use: StopperUse, gate: boolean): { gain: num
 }
 
 /**
- * S3 (part 2 rev 1, the red team's option 2): another stopper use left for this run's server this turn on the
+ * Another stopper use left for this run's server this turn on the
  * after-board, the run over: an end the stopper gather reads (walk/stoppers.ts serverStoppers: the once-per-turn flags,
  * the counters, LEO's targets), or a rezzed card or scored agenda with a redirect or titles counter still hosted.
  */
@@ -151,7 +151,7 @@ function canStealOnReturn(after: GameState, server: string): boolean {
 const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp', turnStep: { kind: 'corp_turn_start' } });
 
 /**
- * The let-in owner (learned round 1 part 2, RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
+ * The let-in owner (RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
  * at the server it breaches (stakeServer). Of the agendas the breach is sure to reach (fixedAgendas) the Runner steals the
  * ones accessPrices' stealSet takes: a steal whose additional cost it can't pay is not made (1.16.10b), nor one it would
  * decline (1.16.10a), and that agenda stays on the board valued here. Root agendas stolen (the turn handed on by `next`);
@@ -196,7 +196,7 @@ export function letInValue(state: GameState): number | undefined {
   return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, kept)));
 }
 
-/** A non-agenda card (Hedge Fund, an operation) in place of an agenda the run can't take, so runLoss's pool keeps its size (part 2 rev 1 M4). */
+/** A non-agenda card (Hedge Fund, an operation) in place of an agenda the run can't take, so runLoss's pool keeps its size. */
 const NOT_AN_AGENDA = '30075';
 
 /**

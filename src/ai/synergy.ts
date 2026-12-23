@@ -24,14 +24,14 @@ export const tuning = {
     /**
      * The tag clock prices a tag punisher by what its tag use does (CardAI tagUse.does, tagUse.ts punisherWorth over tagUseWorth), and the
      * Corp's view also counts a punisher its next draw may bring (R&D's contents, never the order). Off: a punisher is
-     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ. Jeff 12-20 (Behold!). On: the first
+     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ (Jeff's rule, Behold!). On: the first
      * pair's loss was the Runner's view dodging tags (a Runner gain); on the Standard pair with the read folded it is
      * +0.4 +- 0.5 for the Corp.
      */
     tagUseWorth: true,
-    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). Remove after learned round 1's ablations. */
+    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). */
     runnerReply: true,
-    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). Remove after learned round 1's ablations. */
+    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). */
     turnPlanner: { runner: true },
     /**
      * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
@@ -41,14 +41,12 @@ export const tuning = {
     /**
      * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
      * 1.17.2, 1.17.3). Off: the planner plays on with the rule ranking. scoreNow does not cover it:
-     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda. Remove after learned
-     * round 1's ablations.
+     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda.
      */
     winNow: true,
     /**
      * The same exact search as winNow with the target "score an agenda this turn" (winNow.ts scoreNowAction; rules
      * 1.17.3a-c, 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner.
-     * Remove after learned round 1's ablations.
      */
     scoreNow: true,
     /**
@@ -78,23 +76,23 @@ export const tuning = {
      */
     oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
     /**
-     * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES; tracker L-48), each with its off switch,
+     * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES), each with its off switch,
      * its deletion arm: on in play (on is today's play), off in a learned round's training batches
      * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over
      * the new numbers and deleted once it no longer adds strength at 2 SE.
-     *   hqRepeat         I83: a same-turn HQ re-run is worth half per earlier run (breachWorth.ts serverWorth), covering for a
+     *   hqRepeat         A same-turn HQ re-run is worth half per earlier run (breachWorth.ts serverWorth), covering for a
      *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
      *   mulliganRule     the Runner's mulligan by its own rule (promptCards.ts mulligan); off: the answer chain decides
      *   fullShareShuffle a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
      *   tag              REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for the clear's
-     *                    price on the tag clock (tracker F134: the clock's flat clear; F166: its regime A per-turn and 0.1 an
+     *                    price on the tag clock (the clock's flat clear; its regime A per-turn and 0.1 an
      *                    extra tag); its deletion lost people's clears; off: the board's difference
      *   dig              digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
      *                    grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion
      *                    lost people's draws)
-     *   dominated        R-184: the Runner's planner drops the credit click while Telework pays more (turnPlanner.ts order
-     *                    and intake); its deletion lost strength in Telework decks: it covers for the intake of four (R-179:
-     *                    a near-transposition) and the cRoot cliff on money moves (R-202); off: the credit click joins the
+     *   dominated        The Runner's planner drops the credit click while Telework pays more (turnPlanner.ts order
+     *                    and intake); its deletion lost strength in Telework decks: it covers for the intake of four
+     *                    (a near-transposition) and the cRoot cliff on money moves; off: the credit click joins the
      *                    intake
      */
     runnerDebts: { hqRepeat: true, dominated: true, mulliganRule: true, fullShareShuffle: true, tag: true, dig: true },
@@ -104,7 +102,7 @@ export const tuning = {
 /**
  * Plan switches off for one side only (Jeff's rule), on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
  * list is the Corp's own pieces (its scoring searches, its trash and ice pricing, its knowledge of its own ice) and the
- * measurement oracles. The Corp pieces folded 12-15 that the frozen Runner reads differently are split by frame in
+ * measurement oracles. The folded Corp pieces that the frozen Runner reads differently are split by frame in
  * pricing.ts runnerFrame, not here.
  */
 export const sideOff: Record<SideCode, string[]> = {
@@ -114,8 +112,8 @@ export const sideOff: Record<SideCode, string[]> = {
 
 /**
  * Switches folded into the code: always on, their off paths deleted. A PLAN_OFF or planWith naming one throws, so a batch
- * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md. The Corp pieces folded
- * 2026-12-15 (hqExposure to orderPriced, last line) were off in the Runner's frames: those keep the off path there
+ * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md. The folded Corp pieces
+ * (hqExposure to orderPriced, last line) were off in the Runner's frames: those keep the off path there
  * (pricing.ts runnerFrame).
  */
 export const FOLDED: readonly string[] = [
@@ -196,7 +194,7 @@ export const DELETED_PARTS: readonly string[] = [
 export const FOLDED_PARTS: readonly string[] = ['rezPlacement.upgradeWorth', 'rezPlacement.rootReads', 'corpDebts.untaianPick'];
 
 /** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
- *  isn't its object switch's own key (F162, F194: else a debt could stay on). */
+ *  isn't its object switch's own key (else a debt could stay on). */
 function checkSwitch(name: string, part?: string) {
   if (part !== undefined && DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
   if (part !== undefined && FOLDED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was folded into the code: it is always on`);
@@ -299,7 +297,7 @@ function buildOwn(state: GameState, side: SideCode): Profile {
   return p;
 }
 
-/** Profiles by the table their weights came from (learned round 1 part 1: the frame's table), side and position. */
+/** Profiles by the table their weights came from (the frame's table), side and position. */
 let ownCache = new WeakMap<Table, Record<SideCode, WeakMap<GameState, Profile>>>();
 /** Empties the profiles (between games of a training run: scripts/cache-clears.ts). */
 export const clearOwnCache = (): void => {
@@ -313,14 +311,14 @@ export function deckProfile(state: GameState, side: SideCode): Profile {
   if (!byTable) ownCache.set(table, (byTable = { corp: new WeakMap(), runner: new WeakMap() }));
   let p = byTable[side].get(state);
   if (p && ownAudit.on) {
-    // The audit (test-only, learned round 1 proof 3): a profile served from the map, worked out again in the asking frame
+    // The audit (test-only): a profile served from the map, worked out again in the asking frame
     ownAudit.checked++;
     if (JSON.stringify(buildOwn(state, side)) !== JSON.stringify(p)) ownAudit.mismatches++;
   }
   if (!p) byTable[side].set(state, (p = buildOwn(state, side)));
   return p;
 }
-/** On-hit audit of deckProfile's map (test-only: scripts/learn/proofs, proof 3). */
+/** On-hit audit of deckProfile's map (test-only: scripts/learn/proofs). */
 export const ownAudit = { on: false, checked: 0, mismatches: 0 };
 
 /** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */

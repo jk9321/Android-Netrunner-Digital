@@ -21,7 +21,7 @@ import { K } from '../params';
  *
  * A credit host not installed (Aircheck's and Trick Shot's event: their credits go back as the run ends, or carry into
  * their second run only) holds credits that vanish: worth 0, as the fund (10.6.3), while they keep their kind for what they
- * may pay (Aircheck is a Stealth card). Debbie (installed) keeps hers (tracker R-165: her planning fund is not fixed here).
+ * may pay (Aircheck is a Stealth card). Debbie (installed) keeps hers (her planning fund is not fixed here).
  */
 export interface CardPayer {
   card: CardInstance;
@@ -38,7 +38,7 @@ const rigOf = (s: GameState): CardInstance[] => [...s.runner.rig.programs, ...s.
  * The cards whose credits a run's hosted and stealth sums are, in the engine's order. On a run under way: the engine's
  * payers (creditSources, the hosts and the cards that pay during runs), each by its Stealth keyword, as the walk's first
  * state counts them on a live run (corp/hold.ts runCredits: stealthCredits, and the rest as hosted). Planning (no run under
- * way): the rig cards the walk's first state sums (walk/runCredits.ts runCreditKind). R-284: the cards that pay only
+ * way): the rig cards the walk's first state sums (walk/runCredits.ts runCreditKind). The cards that pay only
  * programs' costs are kind `programs` in both, by runCreditKind, as the walk's first state sums them. The cards whose
  * credits pay only once the run is successful (Fencer Fueno) are kind `success` while they are not yet the engine's
  * payers (walk/runCredits.ts successPayers: before the run, and in it before its success), in rig order among the

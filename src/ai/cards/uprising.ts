@@ -131,7 +131,7 @@ export const UPRISING: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { econ: 1, runs: 0.5 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    // Its credits are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
+    // Its credits are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { credit: () => 0.9 }, // Run credits
   },
@@ -172,7 +172,7 @@ export const UPRISING: Record<string, CardAI> = {
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
     runner: state => perTurn(state, 0.9, 'runner'),
-    programRunCredits: true, // R-284: its recurring credit pays programs' (and hardware's) costs, no run cost besides
+    programRunCredits: true, // its recurring credit pays programs' (and hardware's) costs, no run cost besides
   },
   // Penrose (icebreaker): code gates; barriers too the turn it is installed (the script's alsoBreaks); strength bought only
   // with stealth credits (boostStealthOnly)

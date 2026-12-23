@@ -53,7 +53,7 @@ export const clearPlayedOut = (): void => playedOut.clear();
 const ORACLE_STEPS = 400;
 
 /**
- * The whole position as a key (review 1 R2: a partial key let a sibling line with a different shuffle or deeper deck
+ * The whole position as a key (a partial key let a sibling line with a different shuffle or deeper deck
  * order share a cached turn): the state itself (every zone in order, counters, the shuffler's state, the heap) and the
  * cards the deciding sides had noted, which the play-out's decisions read, hashed (cyrb53).
  */
@@ -80,7 +80,7 @@ function positionKey(state: GameState): string {
  * position (a look-ahead's hand-built board).
  */
 function runnerNextTurn(state: GameState): RunnerTurn | null {
-  // Both sides' tables: the turn is played by AIs reading them (learned round 1 part 1)
+  // Both sides' tables: the turn is played by AIs reading them
   const key = `${rolesKey()}|${positionKey(state)}`;
   if (!hooks.playout) throw new Error('oracle.ts: no play-out registered (index.ts registers it as the AI loads)');
   if (playedOut.has(key)) {

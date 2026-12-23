@@ -61,7 +61,7 @@ const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?
  * breaker for an ice type the Runner faces), the chance the next card is an
  * answer, more while the opponent is close to winning or about to score.
  * Each side only looks at its own deck's contents, never its order. Owner of digging for an answer (registry V17).
- * The Corp's half is read by the Spin Doctor rez-timing rule (corp/rez.ts). The Runner's half is an L-48 debt
+ * The Corp's half is read by the Spin Doctor rez-timing rule (corp/rez.ts). The Runner's half is a debt
  * (plan.runnerDebts.dig, read in runnerAI.ts scoreMain's draw): it covers for the grip's draw value below the
  * hand size, which nothing else prices; its deletion lost people's draws.
  */
@@ -258,7 +258,7 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
  */
 function addRigCard(state: GameState, card: CardInstance, value: number, viewer: SideCode = 'runner'): number {
   // A breaker is worth its coverage above (no flat extra for having one). A card that pays out money
-  // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout (L-02 item 35)
+  // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout
   const profiled = !!profileOf(card.cardCode);
   value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profiled ? counters(card, 'credit') : undefined);
   // Counters by what they do on this card, or the flat rates
@@ -266,7 +266,7 @@ function addRigCard(state: GameState, card: CardInstance, value: number, viewer:
   value += (profiled ? 0 : countersWorth(state, card, 'credit')) + counted('virus') + counted('power');
   // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip; Madani's install
   // takes no click, so its programs keep the click they will save. Matryoshka's copies of itself (hostsCopies): each a
-  // later break, worth what it was in the grip (R-261a: hosting is not a loss). Another host's (Read-Write Share's
+  // later break, worth what it was in the grip (hosting is not a loss). Another host's (Read-Write Share's
   // facedown cards) are worth nothing here, nor Corp cards hosted on Detente (Detente's own value covers them)
   const entry = CARDS[card.cardCode];
   const hosted = (card.hostedCards ?? []).filter(h => (entry?.playsHosted && cardDef(h).side_code === 'runner') || (entry?.hostsCopies && h.cardCode === card.cardCode));
@@ -278,7 +278,7 @@ function addRigCard(state: GameState, card: CardInstance, value: number, viewer:
 /**
  * Worth of an installed Corp root card (assets and upgrades). `left` (the Runner's trash-or-leave reader only, breachWorth.ts
  * serverWorth): what the card still pays the Corp if it is left alone, its payouts not discounted by the chance the
- * Runner trashes it (RUNNER-ASSET-TRASH; the hold count reads the default, the expected worth). Owner of a Corp card's
+ * Runner trashes it (the hold count reads the default, the expected worth). Owner of a Corp card's
  * worth on the board (docs/ai-priced-quantities.md, valuation table).
  */
 export function corpCardValue(card: CardInstance, state?: GameState, viewer: SideCode = 'corp', left = false): number {
@@ -310,7 +310,7 @@ export function averagedCardValue(card: CardInstance, state: GameState, viewer: 
 
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
-  if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it (V-B B6)
+  if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it
   const hosted = counters(card, 'credit');
   // An open card's damage on the Corp's next turn is the damage clock's (certainHit) on this board; as `left` (the
   // Runner's trash price) the card leaves with its clock, so the whole of it stays there: its keep and its damage counters
@@ -358,7 +358,7 @@ function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left:
  * `other` the average worth of the assets and upgrades it could be instead.
  */
 export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): { agendaCost: number; agendaPoints: number; other: number } {
-  // Memoised per position, viewer and pricing context (review-2 R5: +18% time per decision unmemoised)
+  // Memoised per position, viewer and pricing context (+18% time per decision unmemoised)
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
 
@@ -456,7 +456,7 @@ function runnerTurnsUntil(state: GameState, clicks: number, budget: number): num
  * 7.4), so a discarded agenda is a likely steal: its points to the Runner,
  * by the odds of a successful Archives run (as often as the Runner breaches
  * an Archives that holds facedown cards, scripts/pace.ts) on one of the turns left.
- * Found (Jeff 12-15: a person checks Archives): the Runner's points, read off the leaf's board. In the Runner's frames
+ * Found (Jeff's rule: a person checks Archives): the Runner's points, read off the leaf's board. In the Runner's frames
  * (pricing.ts runnerFrame) the measured breach rate below, as the frozen Runner reads it.
  */
 export function archivedAgendaLoss(state: GameState, points: number): number {
@@ -610,7 +610,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
  * and 2 credits, rule 4.4.1) or a card to a tag punisher (Retribution) the
  * Corp holds, as far as `viewer` knows. The Runner clears a tag for a click
  * and 2 credits when keeping it costs more, so tags are worth the cheaper. Owner of a tag, both views (registry).
- * Enters evaluate once (the Runner's strength); no other reader discounts a Runner card for a tag (F108).
+ * Enters evaluate once (the Runner's strength); no other reader discounts a Runner card for a tag.
  */
 export function tagsWorth(state: GameState, viewer: SideCode, count?: number, memoHome?: GameState): number {
   // Tags the Runner has now, or a count priced as if given (an ice subroutine, an operation)
@@ -678,13 +678,13 @@ function tagDamagePossible(state: GameState): boolean {
   tagDamageDecks.set(state.corp, possible);
   return possible;
 }
-/** One tag the Runner takes (`n` tags at once), and one it removes, as the Runner sees it: the owner's own difference (V-B B5; tagCost's). */
+/** One tag the Runner takes (`n` tags at once), and one it removes, as the Runner sees it: the owner's own difference (tagCost's). */
 export const tagTaken = (state: GameState, home?: GameState, n = 1): number => tagsWorth(state, 'runner', state.runner.tags + n, home) - tagsWorth(state, 'runner', state.runner.tags, home);
 export const tagRemoved = (state: GameState): number => tagsWorth(state, 'runner', state.runner.tags) - tagsWorth(state, 'runner', state.runner.tags - 1);
-/** On the board (B5 arm F): this instance in the rig; with no instance, or counterWorthOf's 'probe', any copy of the code. */
+/** On the board: this instance in the rig; with no instance, or counterWorthOf's 'probe', any copy of the code. */
 export const onBoard = (state: GameState, code: string, card?: CardInstance): boolean =>
   [state.runner.rig.programs, state.runner.rig.hardware, state.runner.rig.resources].some(cs => cs.some(c => (card && card.instanceId !== 'probe' ? c.instanceId === card.instanceId : c.cardCode === code)));
-/** A card's own tag (B5 arm F): the owner's difference for a card on the board; drawn, in the deck's average or in the hand, the flat rate (as Vic's drawn card). */
+/** A card's own tag: the owner's difference for a card on the board; drawn, in the deck's average or in the hand, the flat rate (as Vic's drawn card). */
 export const cardTag = (state: GameState, code: string, removed = false, card?: CardInstance): number =>
   pricing().averaging || !onBoard(state, code, card) ? P(K.tagAgainstRunner) : removed ? tagRemoved(state) : tagTaken(state);
 
@@ -756,8 +756,8 @@ export function tagLossPerTurn(
   punish: () => number = () => punisherPart(state, viewer),
 ): number {
   // The tag clock is pricing the rig: tags are the flat rate in there (a copy of the position, so it is not a value loop).
-  // The trash's cost (part C) is read in here too, inside the frame: read outside it, its need (creditNeed -> the keep
-  // -> the hold walk -> tagCost -> tagsWorth) re-entered the clock on new boards without end (F110 step 9, NRDB deal
+  // The trash's cost is read in here too, inside the frame: read outside it, its need (creditNeed -> the keep
+  // -> the hold walk -> tagCost -> tagsWorth) re-entered the clock on new boards without end (NRDB deal
   // 1281; tests/tagClockInput.test.ts). Inside, tagsWorth is the flat rate and the walk ends
   return parts.rig + (parts.punisher === undefined ? parts.flat : punish()) + parts.identity;
 }
@@ -799,7 +799,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts
     const extra = (r: CardInstance) => (plan().hqTrashCost ? hqTrashCardsLoss(state, r) : 0);
     const nets = resources.map((v, i) => v - extra(owned[i])).sort((a, b) => b - a);
     // plan.tagTrashNow: a Corp that can trash now takes the best one this turn; the turns after lose the next best.
-    // The basic action's cost is its owners' price as `viewer` prices it (F110 part C, rule 5.2.6g): the click's owner
+    // The basic action's cost is its owners' price as `viewer` prices it (rule 5.2.6g): the click's owner
     // and the 2 credits on the credit's owner's slide, read on this board (a stated approximation: the board's own
     // change for the click and the credits is not read; registry). Inside an
     // open hold count the cost is the flat P(K.click) + 2, so the credit's need (the keep's own hold count) is not asked there
@@ -813,7 +813,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts
   let held: number;
   if (viewer === 'corp') held = corp.hq.some(punishes) ? 1 : 0;
   else {
-    // ai-honest-runner-view (valuation audit VAL-RUNNER-TAG-POOL): the Runner's one hidden-card pool (hiddenPool.ts),
+    // The Runner's one hidden-card pool (hiddenPool.ts),
     // facedown Archives included, so the share doesn't tell where an unseen punisher went
     const share = centralShare(onePool(state, 'runner'), code => punishes({ instanceId: '', cardCode: code } as CardInstance));
     held = 1 - (1 - share) ** corp.hq.length;
@@ -822,9 +822,9 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts
 }
 
 /**
- * A tag punisher for the tag clock, as `viewer` sees it. Which card is one, by view (F114 part P), the one place the two
+ * A tag punisher for the tag clock, as `viewer` sees it. Which card is one, by view, the one place the two
  * views differ. A punisher is a card whose entry states a tag use the clock counts
- * (CardAI tagUse, F119; never the ifTagged synergy flag). Today's set is in the entries (the flag's set:
+ * (CardAI tagUse; never the ifTagged synergy flag). Today's set is in the entries (the flag's set:
  * tests/tagUse.test.ts pins it), so a new set's punisher is one by its entry. The Corp's view: one the Corp plays from HQ
  * on its own turn (`from` 'hq', an operation); an ice, an agenda, an asset or an identity is no card to play. The
  * Runner's view counts every entry the clock counts. In both views a use whose whole effect is damage the damage clock
@@ -858,7 +858,7 @@ export function handAndClicks(state: GameState, side: SideCode, viewer: SideCode
 
 /**
  * A side's hand priced by count, as `viewer` prices it where the hand is not priced card by card (handAndClicks' count
- * line; F117 D2 reads it as the count's part C, on a board and on the same board without the seen arrivals).
+ * line; the line frame reads it on a board and on the same board without the seen arrivals).
  */
 export function handCount(state: GameState, side: SideCode, viewer: SideCode): number {
   const player = side === 'corp' ? state.corp : state.runner;
@@ -892,7 +892,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
       handAndClicks(state, 'corp', viewer) +
       pointValue(progress(state, 'corp'), corpPointScale(viewer)) +
       corpBoardValue(state, viewer) +
-      // No tag line: the Runner's side holds the clock, once (F108)
+      // No tag line: the Runner's side holds the clock, once
       // Dividends and Next Big Thing counters, AU Co. power counters
       corp.scoreArea.reduce((n, a) => n + countersWorth(state, a, 'agenda'), 0) +
       countersWorth(state, corp.identity, 'power')

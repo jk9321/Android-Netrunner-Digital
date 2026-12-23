@@ -32,7 +32,7 @@ const isTrojan = (code: string) => !!CARDS[code]?.runFacts?.trojan;
  * left it (its play cost paid, rule 1.16.7, before its run begins). The Runner's side is the engine's post-play one (`after`), not one patched field, so the played event is
  * out of the grip (rule 8.6.7a: placed in the play area before its cost is paid; there for the run, 8.6.5), and the walk's
  * grip (its flatline test, 10.4.4, and its damage mark) is the grip the run has. The clicks are the play's left plus the
- * run's own (R-190: the run's click is the run's own; rules 1.16.7, 1.16.9, 1.16.10). Kept from
+ * run's own (the run's click is the run's own; rules 1.16.7, 1.16.9, 1.16.10). Kept from
  * `state`: the stack (the deciding view's: the Runner does not know its order), less
  * the cards the play took from it (Side Hustle paying out as the run begins draws one, which would otherwise stand in the
  * grip and the stack at once, a value loop) and with any it put there at the end.
@@ -244,7 +244,7 @@ export class HeuristicRunnerAI implements Agent {
 
   /**
    * A prompt answered from the Runner's own view (rule 10.2.2a): an answer that draws (LilyPAD, Read-Write Share) is
-   * scored on the guessed stack, not the real next cards. B3 commit 2: the deciding Runner answers on the honest view,
+   * scored on the guessed stack, not the real next cards. The deciding Runner answers on the honest view,
    * the dealt view with what the prompt shows kept as it is (runner/prompt.ts: shown by identity, in place, named), never
    * on the real state. With the planner off (the rollout and reply Runners) the state handed in is already a deal.
    */
@@ -256,13 +256,13 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   /**
-   * Tracker R-147, V7: a run row on the board's scale, the
+   * V7: a run row on the board's scale, the
    * row = W1 + p.clicks + evaluate(B1) - evaluate(B0). The walk's worth W1 keeps the breach and the run's costs on its
    * line; its click part (a cost inside W1) is given back once, and the board charges the clicks and the card instead:
    * B0 the board before (`before`), B1 the board the walk was asked on (`board`: never the post-play state, which carries
    * the run under way) with the line's n clicks spent, clamped at 0. A refused row stays minus infinity;
    * a row with no parts stays W1. The walk-scale exceptions (Maintenance Access, Beatriz, Eru, Hannah: an extra click or
-   * tag in their run facts, on success only) are R-189's.
+   * tag in their run facts, on success only) are priced there.
    * a line on which the run card's run succeeds carries its success
    * credits on B1 (the pool, less the card they leave: Red Team's), and W1's price of them (RunRow.payoff) is given back, so
    * the board's owners price the gain once, as they price the card's cost.
@@ -330,7 +330,7 @@ export class HeuristicRunnerAI implements Agent {
       // Ending the turn changes nothing on the board (legal at 0 clicks only, every other row above 0 or -Infinity)
       case 'END_TURN':
         return 0;
-      // REMOVE_TAG's flat is an L-48 debt (plan.runnerDebts.tag), covering for the clear's price on the tag
+      // REMOVE_TAG's flat is a debt (plan.runnerDebts.tag), covering for the clear's price on the tag
       // clock: its deletion arm lost people's clears. Off, the clear is the board's difference
       case 'REMOVE_TAG':
         if (plan().runnerDebts.tag) return view.runner.rig.resources.length > 0 ? RUNNER_TERMS.tagRemovalResource : RUNNER_TERMS.tagRemovalNoResource;
@@ -362,7 +362,7 @@ export class HeuristicRunnerAI implements Agent {
     // the card's whole cost is the board's, charged once by onBoard's B1; the basic run's board is the view
     const paidView = action.type === 'INITIATE_RUN' ? view : paidBoard(view, after);
     // The free-action cut below on the card-begun run returns too (Hannah's run, no net click), at
-    // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows); R-281: on the
+    // the walk's rounding tolerance NOTHING, as the basic run's cut reads it (runner/read.ts rankRunRows); on the
     // row before its surcharge (RunRow.surcharge), as that cut
     const freeRunCut = (row: RunRow, board: GameState): number => {
       const s = this.onBoard(row, board, before);
@@ -398,7 +398,7 @@ export class HeuristicRunnerAI implements Agent {
 
     const resolved = this.promptsFollowed(after);
     let score = evaluate(resolved, 'runner') - before;
-    // A drawn card's worth is the board's (evaluate's hand and the planner's deal of the stack). digValue's Runner half is an L-48 debt
+    // A drawn card's worth is the board's (evaluate's hand and the planner's deal of the stack). digValue's Runner half is a debt
     // (plan.runnerDebts.dig), covering for the grip's draw value below the hand size (the chance the next card is a breaker
     // for a shown ice type nothing breaks, or money when short), which nothing else prices: its deletion lost people's
     // draws. Off, a draw is the board's difference. A card drawn past the hand size is discarded at
@@ -446,7 +446,7 @@ export function makeRoomInstalls(state: GameState): GameAction[] {
 
 /**
  * plan.runnerDebts.fullShareShuffle: a program holding its limit of hosted cards (CardAI shuffleWhenFull, Read-Write Share's 4)
- * can host no more, so it only takes up memory. Trash it to shuffle them back (free). An L-48 debt; the trash ranks at 0.
+ * can host no more, so it only takes up memory. Trash it to shuffle them back (free). A debt; the trash ranks at 0.
  */
 export function readWriteFullShuffle(state: GameState, legal: GameAction[]): GameAction | undefined {
   const full = state.runner.rig.programs.find(p => {

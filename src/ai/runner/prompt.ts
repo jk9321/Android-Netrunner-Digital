@@ -52,7 +52,7 @@ export type PromptPath = 'view' | 'again' | 'last' | 'today';
  * The prompts that keep today's answer path, so the honest view is not built for them:
  *  - 'host': a host step during a run (which ice a program installs on: core/scripts/steps.ts RunnerHostData), pinned
  *    as known failures ("In a run").
- * A prompt that shows by face a card of the Runner's own stack (Mutual Favor; R-93, F117) is answered on the honest
+ * A prompt that shows by face a card of the Runner's own stack (Mutual Favor) is answered on the honest
  * view: the shown card is a seen arrival priced by its owner, and the search's install is followed.
  */
 export function todayPathKind(state: GameState): 'host' | null {
@@ -65,7 +65,7 @@ export function todayPathKind(state: GameState): 'host' | null {
 }
 
 /**
- * Today's path (before B3 commit 2): on the real state when the prompt names a stack card or a card the deal may have
+ * Today's path: on the real state when the prompt names a stack card or a card the deal may have
  * recoded, else the view's answer if the real prompt allows it.
  */
 function todaysAnswer(state: GameState, ports: PromptViewPorts): GameAction {
@@ -79,7 +79,7 @@ function todaysAnswer(state: GameState, ports: PromptViewPorts): GameAction {
 /**
  * The ids of the cards the engine shows the Runner face up in its active prompt: promptOutcome.ts shownByPrompt (the screen's
  * face rule, core/view.ts promptCardFaces, on what the Runner's view shows before its prompts), the cards still in the
- * game, without building the whole view (F117, tracker R-96). The active prompt is the first pending one, so no earlier
+ * game, without building the whole view. The active prompt is the first pending one, so no earlier
  * prompt of the view has shown a card first.
  */
 export function promptShownIds(state: GameState): ReadonlySet<string> {
@@ -93,7 +93,7 @@ export function promptShownIds(state: GameState): ReadonlySet<string> {
 /** promptShownIds per state (worked out once a prompt; a state is never edited once read). */
 const shownByState = new WeakMap<GameState, ReadonlySet<string>>();
 
-/** The cards the active prompt shows in place (prompts.ts owns it since F117: D1 (iii) reads it there, and prompts.ts cannot import this file). */
+/** The cards the active prompt shows in place (prompts.ts owns it: the line frame reads it there, and prompts.ts cannot import this file). */
 export { promptInPlaceIds };
 
 /**
@@ -144,7 +144,7 @@ export function honestPromptAnswer(state: GameState, ports: PromptViewPorts): { 
   const action = ports.answer(view);
   if (isLegalAction(state, action)) return { action, path: 'view' };
   // The view's answer is not one the real prompt allows: the best on the view among those it allows, each scored by
-  // prompts.ts's one-answer scorer (its chain and answer frame; F117, the Runner read: no copy of it here)
+  // prompts.ts's one-answer scorer (its chain and answer frame, the Runner read: no copy of it here)
   const prompt = activePrompt(view)!;
   const best = withChainWork(view, at => {
     let pick: GameAction | undefined;

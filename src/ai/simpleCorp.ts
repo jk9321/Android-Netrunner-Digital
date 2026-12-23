@@ -54,7 +54,7 @@ import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 import './corpPortOwners';
 
 /**
- * Clean-sheet Corp (Jeff 12-19, Gemini's proposal): one readable gameplan, no valuation layer of its own.
+ * Clean-sheet Corp: one readable gameplan, no valuation layer of its own.
  *
  *   Reflexes: win now, score now (winNow.ts), prompts (prompts.ts answerPrompt), trash a tagged Runner's resource.
  *   Then each click takes the first step that applies:
@@ -106,11 +106,11 @@ export const SIMPLE = {
   /** react: R&D's second ice only while this share of R&D is agendas. */
   rdDenseShare: 0.15,
   /**
-   * react (Jeff 12-19, R1): when set, R&D's second ice instead waits for the odds that one R&D run finds an agenda,
+   * react (Jeff's rule): when set, R&D's second ice instead waits for the odds that one R&D run finds an agenda,
    * with the rig's extra R&D accesses (breachAccesses: Deva Drone-style diggers) counted, to reach this; null = rdDenseShare.
    */
   rdHitOdds: null as number | null,
-  /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. 3 = the 12-19 milestone (path B). */
+  /** Candidates (the steps' top few) the look-ahead ranks; 0 or 1 = rules only. 3 = the path B milestone. */
   lookahead: 3,
   /** B3 (with lookahead): agenda decisions priced after the Corp's next turn (rules) and a second Runner reply. */
   depth2: false,
@@ -121,13 +121,13 @@ export const SIMPLE = {
   /** Free actions (no click) a decision point allows before it only takes clicks. */
   freeLimit: 6,
   /**
-   * Assets go behind ice (lesson A1, Jeff 2.5 a game): into an iced remote with an empty root (the lightest), not the
+   * Assets go behind ice (corp-lessons.md A1): into an iced remote with an empty root (the lightest), not the
    * scoring remote while agendas wait in HQ; a new remote only when there is none.
    */
   assetIced: false,
   /**
-   * Wide (Jeff 12-20, F372): a deck whose starting decklist holds this many cards whose payoff counts iced remotes with a
-   * root card (countsIcedRoots: Flood the Market, Fully Operational; Jeff 12-21: a 1-of must not sway it) puts one ice in
+   * Wide (Jeff's rule): a deck whose starting decklist holds this many cards whose payoff counts iced remotes with a
+   * root card (countsIcedRoots: Flood the Market, Fully Operational; a 1-of must not sway it) puts one ice in
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
@@ -288,7 +288,7 @@ function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): G
 /**
  * The Corp's starting decklist holds at least `SIMPLE.wideCopies` cards that count iced remotes with a root card: every
  * zone (it knows its deck list, never R&D's order), so the plan holds once copies are played (Archives: a deck built on
- * them has its ways back, Jeff 12-21) and one copy is no plan to build around. Exported for tests/simpleCorpWide.test.ts.
+ * them has its ways back) and one copy is no plan to build around. Exported for tests/simpleCorpWide.test.ts.
  */
 export const deckCountsIcedRoots = (s: GameState): boolean => startingCorpCards(s).filter(c => countsIcedRootsOf(c.cardCode)).length >= SIMPLE.wideCopies;
 
@@ -523,7 +523,7 @@ export class SimpleCorpAI implements Agent {
     if (!c.wins) addKillSetups(ctx, c, budget);
     if (c.reflex || c.actions.length < 2) return c.actions[0];
     // protectAgenda: the rules' agenda install or advance into a remote that holds over the Runner's next turn (hold walk)
-    // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand (Fable 12-19)
+    // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
     const rollout = new SimpleCorpAI({ playout: true, budget });
@@ -853,7 +853,7 @@ const STEPS: Record<string, Step> = {
   },
   // R&D's first, light ice
   rdFirst: m => (m.iceInHq.length && !m.rd.ice.length ? bestIceFor(m.ctx, m.rd, m.iceInHq, true)?.action : undefined),
-  // Reaction (Jeff 12-19): HQ's second ice (a new subtype) at 2+ agendas or after HQ was hit lately, once the remote has its
+  // Reaction (Jeff's rule): HQ's second ice (a new subtype) at 2+ agendas or after HQ was hit lately, once the remote has its
   // ice; R&D's second after repeated R&D hits while agendas are dense enough there to make digging pay
   react: m => {
     if (!m.iceInHq.length) return undefined;
@@ -967,7 +967,7 @@ const STEPS: Record<string, Step> = {
 /** The v1 order; arms reorder or swap steps (scripts/simple-corp/play.ts steps=...). */
 export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'build', 'purge', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
 /**
- * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
+ * The milestone's order (path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
  * so behind any other step it was never offered).
  */
 export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];

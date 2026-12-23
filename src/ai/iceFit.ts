@@ -6,7 +6,7 @@
  * information only: the installed rig, never the grip (rules 1.13).
  *
  * serverBreakIn / iceNeedNow are the window-count bar metric (iceCreditNeed summed, 4 clicks per ice, credits + 3), kept
- * so bar numbers compare with the 12-16 count; iceNeedNow also ranks ice for the Simple Corp's install pick (the dearest
+ * so bar numbers compare with the window count; iceNeedNow also ranks ice for the Simple Corp's install pick (the dearest
  * tax). Plans decide lock and fit with remoteLocked / iceFitsRig, and the lock's money with lockRezCost.
  */
 import { CardInstance, GameState, iceSubtypes, installedIcebreakers } from '../core';

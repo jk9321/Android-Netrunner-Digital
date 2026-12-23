@@ -186,7 +186,7 @@ function accessPool(state: GameState, id: string): { each: number[]; size: numbe
 
 /**
  * The mean of `f` over every set of k cards drawn from `size` cards of which `each` are the agendas' points (the rest
- * score 0), every set alike (M1: exact over the access sets; equal to the per-card share at k = 1).
+ * score 0), every set alike (exact over the access sets; equal to the per-card share at k = 1).
  */
 function setMean(each: number[], size: number, k: number, f: (points: number) => number): number {
   k = Math.min(k, size);
@@ -249,12 +249,12 @@ function loss(state: GameState, id: string, accesses: number): number {
     const agendas = state.corp.hq.filter(isAgenda);
     loss += (Math.min(accesses, state.corp.hq.length) / state.corp.hq.length) * agendas.reduce((n, c) => n + steal(c), 0);
   } else if (server.id === 'rd') {
-    // R&D's odds by the Corp's own list (rdAgendaOdds, R4's pool; spec-match-point-rez.md E2), not the deck-wide
+    // R&D's odds by the Corp's own list (rdAgendaOdds), not the deck-wide
     // pool the Runner prices from (agendaOdds: it can't see HQ)
     const { odds, points } = rdAgendaOdds(state);
     loss += Math.min(accesses, state.corp.rd.length) * odds * pointGain(progress(state, 'runner'), points);
   } else if (server.id === 'archives') {
-    // Every agenda in Archives, faceup or facedown (F185's pools half; rules 7.4.1d, 7.3.2,
+    // Every agenda in Archives, faceup or facedown (rules 7.4.1d, 7.3.2,
     // 7.2.3), as points and fixedAgendas read it
     loss += [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(isAgenda).reduce((n, c) => n + steal(c), 0);
   }
@@ -270,7 +270,7 @@ export function centralStake(state: GameState, leaving: string): { hq: number; r
   const score = progress(state, 'runner');
   const hand = state.corp.hq.filter(c => c.instanceId !== leaving);
   const rd = rdAgendaOdds(state);
-  // A central where one card's steal wins is priced card by card through stealPrice (the game where it wins; M2: R&D
+  // A central where one card's steal wins is priced card by card through stealPrice (the game where it wins; R&D
   // per code only there); elsewhere today's
   const view: GameState = { ...state, corp: { ...state.corp, hq: hand } };
   return {

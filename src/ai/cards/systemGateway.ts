@@ -98,7 +98,7 @@ const rdIdsAt = (root: GameState) => rootRd.get(root) ?? rootRd.set(root, new Se
  * Tāo Salonga: the swap of 2 installed ice (on two servers) that most raises what the Runner's runs on those two servers
  * are worth, read from reader 1's line (runnerPorts.runWorth, the walk: the server's reach and its breach together),
  * asked as a run on a fresh turn (the Runner's clicks for a turn, no run under way: the swap is for later runs). Each
- * server's worth is at least 0 (R-206: the Runner need not run it), so a trap server made harder is no gain and a
+ * server's worth is at least 0 (the Runner need not run it), so a trap server made harder is no gain and a
  * server the walk cannot get into counts 0 until a swap opens it. None if no swap gains at least 2. Rare (Tāo's own
  * trigger), so no bound.
  */
@@ -263,7 +263,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1 } },
     // "When your turn begins, place 1 virus counter ... Then, if there are 3 or more hosted virus counters, derez host ice"
-    // Corp-only (the walk): the Runner's price holds no copy of the derez (A-log L3, a B5 item)
+    // Corp-only (the walk): the Runner's price holds no copy of the derez
     holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: 1 }, derezHostAt: 3 } },
     // A second Tranquilizer on the same host does nothing the first doesn't: each derezzes at its own 3 counters (trojanHostWorth: worth 0)
     runFacts: { trojan: { second: 'idle' } },
@@ -294,7 +294,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Tāo Salonga
   '30019': {
     synergy: { when: ['onScore'] },
-    // Deck-aware AI: moves the hardest ice off the servers worth attacking (taoSwap; prompts.ts before B3 commit 1)
+    // Deck-aware AI: moves the hardest ice off the servers worth attacking (taoSwap)
     promptAnswer: ({ state, side, prompt, memory }) => (side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
   },
   // Creative Commission
@@ -478,9 +478,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     synergy: { gives: { discard: 1, ice: 0.5 } },
     value: { keep: 3, upgrade: [1.5, 0.8] },
-    // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda. R-268: its use is optional and it
+    // Pay 2 and 2 cards from HQ to end a run; worth it on a server holding an agenda. Its use is optional and it
     // costs nothing to keep (rez 0), so it is never worth less than 0 to the Corp (a negative worth read the Runner's
-    // trash as a loss); its worth as an option on later runs is tracker R-269
+    // trash as a loss); its worth as an option on later runs is not priced
     // Installed (slot): each run its server draws that it stops is an access there kept (slot.access), less the use, when
     // the access is worth the use; not installed, the old guesses (half an agenda in a remote, two accesses on a central)
     corp: (state, _code, { agenda, card, slot }) => {
@@ -492,7 +492,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
     },
     // "Whenever the Runner approaches this server, you may pay 2 credits and trash 2 cards from HQ. If you do, end the run."
-    // A prompt, not a paid ability: its decision stays in promptChain.ts runAnswer; the cost is for F171's compare
+    // A prompt, not a paid ability: its decision stays in promptChain.ts runAnswer; the cost is for the compare of paid uses
     stopper: { cost: { kind: 'creditsAndHq', credits: 2, hqCards: 2 }, effect: { kind: 'endRun' }, where: 'thisServer' },
   },
   // NBN: Reality Plus
@@ -629,7 +629,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Orbital Superiority
   '30068': {
     damageAtOnce: 4,
-    // 4 meat only if the Runner is tagged (F119: read from its tag use)
+    // 4 meat only if the Runner is tagged (read from its tag use)
     corpTurnDamage: state => (state.runner.tags >= ORBITAL_USE.needs ? (ORBITAL_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     synergy: { gives: { tags: 1, damage: 1 }, wants: { tags: 1 }, when: ['ifTagged', 'onScore'] },
     tagUse: ORBITAL_USE,

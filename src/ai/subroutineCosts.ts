@@ -160,8 +160,8 @@ export function subroutineCost(state: GameState, label: string, host?: CardInsta
   return knownSubroutineCost(state, label, host) ?? P(K.subUnknown);
 }
 /**
- * Damage the Runner takes in its own run, priced by the Runner on its own turn (RUNNER-DAMAGE-NO-DRAWBACK,
- * RM-DRAWBACK-RUN-START): damageWorth's draw-back input, whether the run is under way or being chosen (the clicks it
+ * Damage the Runner takes in its own run, priced by the Runner on its own turn:
+ * damageWorth's draw-back input, whether the run is under way or being chosen (the clicks it
  * will have left after the run's own click; drawBackClicks). The Corp's view of the same subroutine leaves it off.
  */
 const ownRun = (state: GameState): boolean => state.activePlayer === 'runner' && actingSide() === 'runner';
@@ -288,7 +288,7 @@ const SUB_ROWS: Record<string, SubRow> = {
   },
   // Elevation conditions. Damage that only equals the grip is survived: the Runner is flatlined by more damage than the
   // cards in its grip (rule 10.4.4), so each lethal test is `>`, as in damageWorth. The Runner chooses the damage when
-  // it can survive it (else the run ends): priced as that damage (RM-SUBDAMAGE-TEXT)
+  // it can survive it (else the run ends): priced as that damage
   endRunUnlessDamage: { for: ['End the run unless the Runner suffers 3 net damage.'], fits: f => f.unless?.netDamage !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => damageOf(state, sel.facts.unless!.netDamage!), blocks: (state, sel) => lethal(state, sel.facts.unless!.netDamage!) },
   endRunIfThreat: { for: ['If the threat level is 2 or greater, end the run.', 'If the threat level is 4 or greater, end the run.'], fits: f => endRunIf(f, 'threatAtLeast'), price: (state, sel) => (threatOver(state, sel) ? BLOCK : 0), blocks: (state, sel) => threatOver(state, sel) },
   endRunIfTagged: { for: ['End the run if the Runner is tagged.'], fits: f => endRunIf(f, 'runnerTagsAtLeast'), price: (state, sel) => (state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n ? BLOCK : 1), blocks: (state, sel) => state.runner.tags >= condOf<'runnerTagsAtLeast'>(sel).n },
@@ -755,7 +755,7 @@ export function trashedCardCost(state: GameState, what: Effect<'trashInstalled'>
   });
 }
 /**
- * What getting past one piece of ice costs the Runner, as two numbers (RUNNER-BUDGET-UNITS; the owner of "cost to get
+ * What getting past one piece of ice costs the Runner, as two numbers (the owner of "cost to get
  * past one ice", docs/ai-priced-quantities.md): `credits`, the credits it pays (the only part a budget compares with its
  * credits), and `value`, the rest in credits' worth (subroutines let through, a bioroid's clicks, counters and cards a
  * break spends), priced once. The way past is the cheapest in total. BLOCK in both: no way past.

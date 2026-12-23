@@ -59,7 +59,7 @@ export function paidOneATurn(n: number): number {
  *   holds such counters are worth the formula only up to the room the earlier ones leave in one encounter (the host's
  *   subroutine count; step 0 ruling, rulings 19), past that 0; the first one's counters keep the formula's worth. A later
  *   copy of an 'idle' trojan (runFacts.trojan.second) is worth 0. (Encounters per horizon, which would also price a lone
- *   trojan's counters kept for later encounters, is a debt for R-D.)
+ *   trojan's counters kept for later encounters, is a debt.)
  * Not installed yet (in hand): on the best rezzed ice it could go on, else 0.5 (unchanged).
  * `key`: what else `worth` reads (Botulus: how many counters it prices), so the pool's memo holds one read per key.
  */
@@ -119,7 +119,7 @@ function hostShare(state: GameState, card: CardInstance, host: CardInstance, sub
   return n > 0 ? Math.min(n, room) / n : room > 0 ? 1 : 0;
 }
 
-/** Step-1 rates, for cards without an entry: the owner's default (counterWorth, and counterWorthOf for a card not installed; V-B B6). */
+/** Step-1 rates, for cards without an entry: the owner's default (counterWorth, and counterWorthOf for a card not installed). */
 export function defaultWorth(card: CardInstance, type: CounterType): number {
   switch (type) {
     case 'credit':

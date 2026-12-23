@@ -243,7 +243,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
     // set's owner (stealSet): each step on the purse and grip the steps before it left; where some order reaches 7
     // (10.3.1c) the unseen ones add nothing, else they add their odds
     const knownAgendas = known.filter(k => k.def.type_code === 'agenda');
-    // M4: the order stealSet tries first: the cheapest additional costs first, then the most points (an unpayable one last)
+    // The order stealSet tries first: the cheapest additional costs first, then the most points (an unpayable one last)
     const sureCards = [...faceUp, ...knownAgendas.flatMap(k => Array<CardInstance>(k.n).fill(k.c))]
       .map(c => ({ c, tax: stealTax(state, serverId, c, purse) ?? Infinity }))
       .sort((x, y) => x.tax - y.tax || (cardDef(y.c).agenda_points ?? 1) - (cardDef(x.c).agenda_points ?? 1))

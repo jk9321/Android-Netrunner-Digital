@@ -33,10 +33,10 @@ const MARK_TURNS = 0.4;
  */
 const bladderwortFires = (state: GameState): boolean => state.corp.credits + 1 <= 4;
 
-/** Backroom Machinations' tag use (F119): "As an additional cost to play this operation, remove 1 tag. Add this operation
+/** Backroom Machinations' tag use: "As an additional cost to play this operation, remove 1 tag. Add this operation
  * to your score area as an agenda worth 1 agenda point." */
 const BACKROOM_USE: TagUse = { from: 'hq', needs: 1, spends: () => 1, does: () => ({ corpPoints: 1 }) };
-/** Trust Operation's tag use (F119): "Play only if the Runner is tagged. Trash 1 installed resource. Install and rez 1 card
+/** Trust Operation's tag use: "Play only if the Runner is tagged. Trash 1 installed resource. Install and rez 1 card
  * from Archives, ignoring all costs." */
 const TRUST_OPERATION_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, does: () => ({ trashRig: 1, install: 1 }) };
 
@@ -207,7 +207,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     installLoads: { n: 3, counter: 'power' },
     synergy: { gives: { breakers: 0.5 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
+    // Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 1 }, // Half of a 2-subroutine break
   },

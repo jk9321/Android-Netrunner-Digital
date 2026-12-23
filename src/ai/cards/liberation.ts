@@ -118,7 +118,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
     runner: (state, code, card) => Math.max(2 * P(K.click) + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (P(K.click) - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
-    // Hannah: the click comes back, on the paid board; the failure tag is unpriced (tracker row)
+    // Hannah: the click comes back, on the paid board; the failure tag is unpriced
     run: (): RunOptions => {
       return {};
     },
@@ -216,7 +216,7 @@ export const LIBERATION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: {},
     value: { rig: 1 },
-    // Its counters prevent net damage or an end-the-run during runs. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Its counters prevent net damage or an end-the-run during runs. Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: state => Math.max(0.5, Math.min(2, damageWorth(state, 1))) }, // A net damage prevented (or a run kept going)
   },
@@ -250,7 +250,7 @@ export const LIBERATION: Record<string, CardAI> = {
     runFacts: { attacks: 'hq' },
     // A click more for an R&D breach of 2 cards past HQ's ice, now and then
     runner: state => perTurn(state, 0.3 * runSuccess(state, 'hq') * (2 * accessWorth(state, 'rd') - P(K.click)), 'runner'),
-    // HQ breaches R&D with 1 more card; the extra click is on the paid board (R-189: rule 1.16.9)
+    // HQ breaches R&D with 1 more card; the extra click is on the paid board (rule 1.16.9)
     run: (): RunOptions => {
       return { breachAs: 'rd', extraAccesses: 1 };
     },
@@ -298,7 +298,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // "If the Runner is tagged, do 1 core damage." (a subroutine, during a run)
     tagUse: { from: 'run', needs: 1, spends: () => 0, does: () => ({ coreDamage: 1 }) },
     // "Threat 4 -> When the Runner encounters this ice, give them 1 tag unless they spend [click]"
-    // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
+    // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's
     holdFacts: { encounter: { threatAtLeast: 4, toll: { tags: 1 }, unless: { clicks: 1 } } },
   },
   // M.I.C.
@@ -518,8 +518,8 @@ export const LIBERATION: Record<string, CardAI> = {
   '34065': {
     synergy: { wants: { tags: 1.5 } },
     value: { keep: 1.5 },
-    // A tag spent to end a run elsewhere; the tag itself is the clock's (F108: no second read). 2 and 0.5 are
-    // placeholders; the stop's own price, max(0, R - the clock's price of the tag removed), is tracker F111's
+    // A tag spent to end a run elsewhere; the tag itself is the clock's (no second read). 2 and 0.5 are
+    // placeholders; the stop's own price, max(0, R - the clock's price of the tag removed), is not built
     corp: (state, _code, { cost }) => ({ keep: Math.max(0.3, (state.runner.tags > 0 ? 2 : 0.5) - cost) }),
     // "Remove 1 tag: End the run. Use this ability only during a run against another server." Read by
     // corp/rez.ts STOPPER_POLICY (only on a run that would take an agenda) and by the Runner's walk (walk/stoppers.ts)
@@ -618,8 +618,8 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Alarm Clock
   '34078': {
-    // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins (R-171:
-    // promptOutcome.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
+    // Its "run HQ?" as the turn begins is the chain's, each answer priced with the run it begins
+    // (promptOutcome.ts scoreOutcome, the walk's rest of the run from the run as it begins, its bypass the run's own)
     synergy: { gives: { runs: 1, hq: 1 } },
     value: { rig: 1.5 },
     // A free HQ run each turn, with a bypass for 2 clicks
@@ -650,7 +650,7 @@ export const LIBERATION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { runs: 1 }, when: ['threat'] },
     value: { rig: 2 },
-    // Two bypasses of small ice (or one removal at threat 4). R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Two bypasses of small ice (or one removal at threat 4). Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 2 }, // A bypass of an ice of strength 3 or less
     // "Once per turn -> ... if its strength is 3 or less, you may remove 1 hosted power counter to bypass it. Threat 4 -> ...
@@ -679,7 +679,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { wants: { hq: 1, rd: 1 } },
     value: { rig: 1 },
     // After three big central runs the Corp loses 10 credits: the counters still to come, at half (the ones it holds are
-    // countersWorth's on the board, R-143; R-186)
+    // countersWorth's on the board)
     runner: (state, code, card) => Math.max(0, 3 - (card?.tokens.power ?? 0)) * counterWorthOf(state, code, 'power') * 0.5,
     counters: { power: () => 0.8 }, // A third of a disruption
   },
@@ -689,7 +689,7 @@ export const LIBERATION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 1.5 },
-    // A click back on 4 turns it uses a resource. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // A click back on 4 turns it uses a resource. Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => P(K.click) }, // A click back
   },
@@ -726,7 +726,7 @@ export const LIBERATION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { rd: 1 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 1 },
-    // Twice, an R&D run arranges the top 4 instead of breaching. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
+    // Twice, an R&D run arranges the top 4 instead of breaching. Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here
     runner: () => 0,
     counters: { power: () => 1.2 }, // The top 4 of R&D arranged
     // "[click], hosted power counter: Breach R&D" (after a successful R&D run this turn), and the arrange it follows
@@ -739,7 +739,7 @@ export const LIBERATION: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
-    // 2 counters of 2 credits each, for a memory unit. R-143: its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
+    // 2 counters of 2 credits each, for a memory unit. Its counters are priced by countersWorth on the board and loadedWorth in the grip, so not here: the memory unit is left
     runner: state => -0.3 * muWorth(state),
     counters: { power: () => 2 * paidOutRate() }, // 2 credits, no click
     // "Hosted power counter: Gain 2 credits. Use this ability only during your turn."
@@ -919,7 +919,7 @@ export const LIBERATION: Record<string, CardAI> = {
     damageAtOnce: 2,
     synergy: { gives: { ice: 1, damage: 1, tags: 1, denial: 1 } },
     // "When the Runner encounters this ice, they lose 3 [credit] unless they suffer 2 net damage or take 1 tag" (the Runner's choice)
-    // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's (A-log L3, a B5 item)
+    // Corp-only (the walk): the Runner's price reads no encounter toll but Funhouse's
     holdFacts: { encounter: { toll: { loses: 3 }, unless: { netDamage: 2, tags: 1 } } },
   },
   // Sudden Commandment

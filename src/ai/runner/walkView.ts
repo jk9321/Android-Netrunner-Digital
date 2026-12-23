@@ -39,7 +39,7 @@ import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkRedire
 
 /** Where the question starts: the run's start (planning, 6.9.1), or the live run's position: at an ice, in a Movement
  * Phase, or at the server with its approach under way (6.9.4e-g, past the jack-out window: no jack-out); or a run
- * begun, at its run-begin prompt (R-174: `begin`, the live run walked from its start, its click paid). */
+ * begun, at its run-begin prompt (`begin`, the live run walked from its start, its click paid). */
 export type Entry = { kind: 'start' } | { kind: 'begin' } | { kind: 'ice'; pos: number } | { kind: 'movement'; pos: number; after: string } | { kind: 'server'; pos: -1 } | { kind: 'redirect'; pos: -1 };
 
 /** Why the question is not asked of a board (the count names each). */
@@ -145,7 +145,7 @@ function plannedFirstIce(state: GameState, server: string, options: RunOptions):
 /**
  * Where the live run stands on `server` (as corp/hold.ts runStands reads the engine's run, its three position reads), or
  * why the question is not asked: a mid-resolution position (a Runner prompt inside a subroutine's resolution, or the
- * subroutines resolving: S6, cut-table row 22's position), another open prompt, another server, a run past its ice.
+ * subroutines resolving: cut-table row 22's position), another open prompt, another server, a run past its ice.
  */
 function standing(state: GameState, server: string): Entry | Refusal {
   if (state.winner) return 'over';
@@ -188,7 +188,7 @@ function standing(state: GameState, server: string): Entry | Refusal {
   return { kind: 'ice', pos: from };
 }
 
-/** R-207's reach count (measurement only, the lockstep reads it): the asks at 6.9.4e with no toll left, walked since R-207. */
+/** The reach count (measurement only, the lockstep reads it): the asks at 6.9.4e with no toll left that the walk counts. */
 export const walkApproachAsks = { n: 0 };
 
 /**
@@ -288,7 +288,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   const tax = planning ? (options.rezTax ?? 0) : 0;
   // A Corp card lost, at the Runner's worth of it: corpCardValue's `left` (the owner of an installed trash), a trashed ice
   // (LEO's bioroid, Event Horizon) at its iceWorth in the Runner's view, and a stopper ice trashed to end the run its
-  // later stops too (K.stopCardKept, the Corp's stopCost: learned round 1 part 2, rev 1 S4 (i) and the rev 2 hybrid).
+  // later stops too (K.stopCardKept, the Corp's stopCost).
   // Read by the stoppers below and by an encounter choice's losses
   const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(c => c.instanceId)));
   const loss = (c: CardInstance) =>
@@ -311,7 +311,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // way), which the rerun after a stopper's end, a new run (5.2.7f), does not pay
   const target: SearchTarget = { server, ice: ice.map((w, i) => (w ? asMet(w, i) : passed(sv.ice[i].instanceId))), ...(approach.length ? { approach } : {}), ...(redirect ? { redirect } : {}), ...(options.rezTax ? { rezTax: options.rezTax } : {}) };
   // The Corp's run stoppers at the server, each card lost at `loss` and an HQ card at the Corp's card in hand now (a
-  // counter's use keeps 0 until its re-price, tracker F212). Not where the question asks for none (RunOptions.noStoppers)
+  // counter's use keeps 0 until its re-price). Not where the question asks for none (RunOptions.noStoppers)
   if (!options.noStoppers) {
     const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, loss, () => cardRate(state, 'corp', 'now'));
     // A redirect destination's approach triggers (6.9.4g, the attacked server changed: Anoetic Void), asked on a line

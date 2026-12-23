@@ -5,10 +5,10 @@
  * sound (every path quantity it reads is an end-board field, in the reading's key). Each quantity is priced once, on the
  * end board, by today's owner (`RULE-ONE-OWNER`), never per step:
  *   credits spent    spendCost on the question's board (what they are spent from), the pool spent and the unknown ice's
- *                    guessed credits in one call; a gain at the credit slide. R-146: the hosted and stealth credits
+ *                    guessed credits in one call; a gain at the credit slide. The hosted and stealth credits
  *                    spent, each card's at its own counterWorth (cardCredits.ts), with the counters
  *   clicks           runClick a click (the run's own when planning, and each click the line spends)
- *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total; R-253: the
+ *   cards lost       damageWorth for the cards damage and a plan's discards take (one call on the total; the
  *                    discards' owner, which the plans' value reads too), and
  *                    coreStep for the core damage (its hand size at the end's grip and clicks; SUB_RULES' core rule's form)
  *   tags             tagCost a tag taken
@@ -25,7 +25,7 @@
  *   unknown ice      unknownRoutePrice (icePrice's credits for each unknown unrezzed ice ahead, their damage risk
  *                    together on the grip the rezzed ice leaves; rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
- * damage (R-253 item 3) and the bounced card's bouncedCardPrice (item 7, the rig-wide card until R-257). R-204: a
+ * damage and the bounced card's bouncedCardPrice (the rig-wide card). A
  * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
  * a known gap).
  */
@@ -279,7 +279,7 @@ export interface EndParts {
    * at the credit owner's slide from the end's pool (creditCost: the walk's spend owner, so the line's credit effect is
    * slide(have - spent + gain) - slide(have)), less the counters it takes off its card (successFrom, at counterWorth). Raw:
    * endWorth weights it by 1 - win like the spends; runOutcome and the ranking's row give that back and carry the gain on
-   * their board. 0 on an end that is not the card's success (successful, not a rerun). R-261a: with its endCredits on
+   * their board. 0 on an end that is not the card's success (successful, not a rerun). With its endCredits on
    * every end (cardGain).
    */
   payoff: number;
@@ -435,7 +435,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     breach = successRiders(state, options);
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
-  // ice's guessed credits, in one call. R-146: the hosted and stealth credits the line spent are not on
+  // ice's guessed credits, in one call. The hosted and stealth credits the line spent are not on
   // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
   // A line that lands made a successful run (6.9.5a): the server its record names, as the end board's (read.ts)
   const landed = e.kind === 'breach' ? e.dest ?? q.server : undefined;
@@ -457,7 +457,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   for (const i of e.gone) {
     if (e.bounced.includes(i)) lostCards += bouncedCardPrice(state);
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
-    // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). R-143: its
+    // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). Its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else lostCards += lostCardPrice(state, rig[i], e.virus[i], e.power[i]);
   }
@@ -511,7 +511,7 @@ export const cardGain = (options: RunOptions, e: Pick<EndBoard, 'kind' | 'reran'
 
 /**
  * A run card's success riders (successBonus, the successDraws; the credits are EndParts.payoff), on every successful
- * end. R-203: Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
+ * end. Jailbreak's draw ("If successful, draw 1 card", 6.9.5a) is a rider here, each card
  * at the owner of a drawn card (cardRate, class 'now': drawn mid-turn into the grip), once per question board.
  */
 function successRiders(state: GameState, options: RunOptions): number {
@@ -529,12 +529,12 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
 }
 
 /**
- * One rig card's loss as the end board prices it (`endParts`' lostCards, its one owner; R-C2 Part 1d, R-143): the card as
+ * One rig card's loss as the end board prices it (`endParts`' lostCards, its one owner): the card as
  * it leaves, with `virus` and `power` counters, at its rig worth plus the counters it holds. Its rig worth is the
  * `runner` hook; with no hook, a card with a payout profile (Telework Contract, Open Market) is addRigCard's term
  * (evaluate.ts runnerRigValue: `RATES.rigCardScale * runnerCardValue` at its hosted credits, which count there and not
- * again as a counter; R-254 rev 1); any other card with no hook (every icebreaker) is the rig-wide `trashedCardCost`
- * until R-257 (a known breaker lost at its coverage delta). F199 reads it as the take's static price (runLine.ts
+ * again as a counter); any other card with no hook (every icebreaker) is the rig-wide `trashedCardCost`
+ * (not yet a known breaker lost at its coverage delta). The take reads it as the take's static price (runLine.ts
  * runnerReading's takePrice).
  */
 export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {
