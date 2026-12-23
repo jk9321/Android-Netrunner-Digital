@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoringRemote } from '../src/ai/board';
+import { nextAgendaRemote } from '../src/ai/board';
 import { iceWorth, serverStake } from '../src/ai/iceValues';
 import { cardDef, createCardInstance, GameState } from '../src/core';
 import { newGame } from './helpers';
@@ -8,7 +8,7 @@ import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports (src
 
 /**
  * F139 (untangle U9; brief netrunner-ai/untangle/briefs/f139-stake-cliff.md rev 2): one owner of the scoring remote
- * (board.ts scoringRemote, which placement reads through corp/lines.ts), and the planned stake on that remote while its
+ * (board.ts nextAgendaRemote, which placement reads through corp/lines.ts), and the planned stake on that remote while its
  * root holds no agenda: empty, or upgrades only. Rules: a remote server's root can contain 1 asset or agenda and any
  * number of upgrades (4.6.6e; 3.6.2: no limit to upgrades in a root; 3.3.1: one agenda or asset per remote root), so an
  * iced remote holding only an upgrade is a ready place for the next agenda, as an empty one is.
@@ -39,7 +39,7 @@ describe('F139: one owner of the scoring remote', () => {
   it('an iced upgrade-only remote is the scoring remote and is staked at least as an empty one (no cliff when the upgrade leaves)', () => {
     const withUpgrade = board(true);
     const empty = board(false);
-    expect(scoringRemote(withUpgrade)?.id).toBe('remote-1');
+    expect(nextAgendaRemote(withUpgrade)?.id).toBe('remote-1');
     const a = read(withUpgrade);
     const b = read(empty);
     // The planned stake is added to the upgrade's own: the upgrade root stakes at least what the empty root does
@@ -53,7 +53,7 @@ describe('F139: one owner of the scoring remote', () => {
     const s = board(false);
     const office = createCardInstance(s, OFFWORLD_OFFICE);
     s.corp.servers['remote-2'] = { id: 'remote-2', name: 'Remote Server 2', isRemote: true, ice: [createCardInstance(s, PALISADE)], root: [office] };
-    expect(scoringRemote(s)?.id).toBe('remote-2');
+    expect(nextAgendaRemote(s)?.id).toBe('remote-2');
     const stake = inDecision(s, 'corp', () => serverStake(s, s.corp.servers['remote-1']));
     expect(stake).toBe(0);
   });

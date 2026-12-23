@@ -4,13 +4,13 @@ import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { GameState, cardDef } from '../src/core';
 import { evaluate } from '../src/ai/evaluate';
-import { scoringRemote } from '../src/ai/board';
+import { nextAgendaRemote } from '../src/ai/board';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 
 /**
  * Tracker F273 (Jeff 12-15: the Corp trashes its own unrezzed cards for others; count netrunner-ai/support-builds/f273/):
- * an asset in the most-iced remote took that remote's ice stake away (board.ts scoringRemote skipped a root holding an
+ * an asset in the most-iced remote took that remote's ice stake away (board.ts nextAgendaRemote skipped a root holding an
  * asset; iceValues.ts serverStake gave the planned agenda stake to the scoring remote alone), so the leaf paid the Corp to
  * trash the asset. Now the next agenda goes there by trashing the asset (rule 8.5.6a), so the remote keeps the stake (Corp
  * frames; the Runner's frame still reads an asset root as closed, handValues.ts). Board: std-butts-in-seats v seed 101, Corp turn 12, 3 clicks; remote-2 holds an unrezzed Synchrocyclotron
@@ -29,8 +29,8 @@ function boardWorth(s: GameState, title: string): number {
 describe('F273: an asset does not close the iced remote it sits in', () => {
   it('the scoring remote may hold an asset, after an open root of as much ice', () => {
     const s = board();
-    expect(scoringRemote(s)?.id).toBeUndefined();
-    expect(scoringRemote(s, true)?.id).toBe('remote-2');
+    expect(nextAgendaRemote(s)?.id).toBeUndefined();
+    expect(nextAgendaRemote(s, true)?.id).toBe('remote-2');
   });
 
   it('Synchrocyclotron behind two ice is worth something on the board', { timeout: 60_000 }, () => {

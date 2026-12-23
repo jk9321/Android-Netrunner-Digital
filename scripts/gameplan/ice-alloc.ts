@@ -17,7 +17,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
-import { scoringRemote } from '../../src/ai/board';
+import { nextAgendaRemote } from '../../src/ai/board';
 import { iceCost, iceCreditNeed } from '../../src/ai/iceCosts';
 import { asRezzed } from '../../src/ai/subroutineCosts';
 
@@ -40,7 +40,7 @@ type Install = GameAction & { type: 'INSTALL_CARD'; cardInstanceId: string; targ
 const classOf = (s: GameState, id: string | undefined) => {
   if (!id) return 'new';
   if (!id.startsWith('remote')) return id;
-  return scoringRemote(s)?.id === id ? 'scoring' : 'remote';
+  return nextAgendaRemote(s)?.id === id ? 'scoring' : 'remote';
 };
 
 for (const [seed, corpName, runnerName] of jobs) {
