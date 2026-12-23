@@ -15,7 +15,7 @@ export interface Agent {
   chooseRez?(state: GameState, cards: CardInstance[]): GameAction | null;
   /**
    * Runner only: a paid ability to use on the Corp's turn (Madani), or null
-   * to let the Corp carry on. Asked when runnerOffTurnWindow opens.
+   * to let the Corp carry on. Asked by worker.ts's 'offturn' message.
    */
   chooseOffTurn?(state: GameState): GameAction | null;
 }

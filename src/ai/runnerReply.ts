@@ -310,7 +310,7 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
  * unrezzed ice gets an ice, a facedown root card a kind it can be (an advanced one an advanceable card), and
  * whatever is left goes back into HQ, R&D and Archives (sizes unchanged). `s` must be a copy whose slot cards may be
  * changed. `canonical` (the decision's common deal): the codes are dealt from a fixed order (sorted), so the deal depends only on
- * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
+ * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards";
  * guessRunnerView calls it.
  */
 export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>, hqOdds?: number, rootOdds?: ReadonlyMap<string, number>): void {
