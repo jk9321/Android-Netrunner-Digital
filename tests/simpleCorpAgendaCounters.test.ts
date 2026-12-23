@@ -32,6 +32,7 @@ const picked = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind 
 describe('SimpleCorpAI plays Moon Pool for its line (agendaCounters)', () => {
   it('trashes the HQ agendas, reveals them, and puts both counters on the installed agenda', () => {
     const { s, pool, target, hq } = board(true);
+    s.corp.clicks = 1; // both counters are needed to score it this turn; with more clicks the search trades fewer
     const ai = new SimpleCorpAI({ search: false });
     let b = executeAction(s, use(s, pool));
     expect(step(b)).toBe('hq');
@@ -54,14 +55,21 @@ describe('SimpleCorpAI plays Moon Pool for its line (agendaCounters)', () => {
 
   // F309 (R-406 step 0 deals 700105, 700060: rezzed, never used; traced: the line was open 7 times, offered behind the
   // steps and never picked, and the card was rezzed by the root-rez step with nothing to use it on)
-  it('unrezzed with the line open: the rules rez it, then use it; with no installed agenda it is never rezzed', () => {
+  it('unrezzed with the line open: the rules rez it, advance, then use it for the last counter; with no installed agenda it is never rezzed', () => {
     const open = board(true, false);
     open.s.corp.clicks = 2; // no score-this-turn line by clicks alone (that reflex comes first)
     const ai = new SimpleCorpAI({ search: false });
     const rez = ai.chooseAction(structuredClone(open.s));
     expect(rez).toMatchObject({ type: 'REZ_CARD', cardInstanceId: open.pool });
-    const b = executeAction(open.s, rez);
-    expect(ai.chooseAction(structuredClone(b))).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: open.pool });
+    let b = executeAction(open.s, rez);
+    const played: string[] = [];
+    while (b.corp.scoreArea.length === 0 && played.length < 10) {
+      const a = ai.chooseAction(b);
+      played.push(a.type);
+      b = executeAction(b, a);
+    }
+    expect(played.filter(t => t !== 'RESOLVE_PROMPT')).toEqual(['ADVANCE_CARD', 'ADVANCE_CARD', 'USE_ABILITY', 'SCORE_AGENDA']);
+    expect(b.corp.hq.filter(c => c.cardCode === HUB).length).toBe(1);
     const none = board(false, false);
     none.s.turnStep = { kind: 'corp_turn_start' } as GameState['turnStep'];
     expect(new SimpleCorpAI({ search: false }).chooseAction(structuredClone(none.s))).not.toMatchObject({ type: 'REZ_CARD', cardInstanceId: none.pool });

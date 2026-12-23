@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameAction, GameState, createCardInstance, executeAction } from '../src/core';
+import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame } from './helpers';
 
@@ -49,5 +49,32 @@ describe('SimpleCorpAI: a placed counter counts only where it is worth something
     installIceForTest(s, PALISADE, 'remote-9');
     installCorpForTest(s, '30067', 'remote-9');
     expect(turn(s)).toContainEqual(expect.objectContaining({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: seamless }));
+  });
+});
+
+describe('SimpleCorpAI: an agenda in HQ is not spent for an effect that does not score', () => {
+  const SLASH_AND_BURN = '34057'; // [click], 1 credit, reveal and trash this agenda from HQ: 2 counters on a card you can advance
+
+  function withSlashAndBurn(): { s: GameState; agenda: string } {
+    const { s } = board(PHAROS);
+    const agenda = createCardInstance(s, SLASH_AND_BURN);
+    s.corp.hq = [agenda];
+    s.corp.clicks = 1;
+    return { s, agenda: agenda.instanceId };
+  }
+
+  it('keeps it when only ice could take the counters, even where they are worth something', () => {
+    const { s, agenda } = withSlashAndBurn();
+    expect(getLegalActions(s, 'corp')).toContainEqual(expect.objectContaining({ type: 'USE_ABILITY', cardInstanceId: agenda }));
+    expect(turn(s)).not.toContainEqual(expect.objectContaining({ type: 'USE_ABILITY', cardInstanceId: agenda }));
+  });
+
+  it('still spends it to score an installed agenda this turn', () => {
+    const { s, agenda } = withSlashAndBurn();
+    const target = installCorpForTest(s, '30067', 'remote-9'); // Offworld Office, 4 to score
+    s.corp.servers['remote-9'].root[0].advancementCounters = 2;
+    const actions = turn(s);
+    expect(actions[0]).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: agenda });
+    expect(actions).toContainEqual(expect.objectContaining({ type: 'SCORE_AGENDA', cardInstanceId: target }));
   });
 });

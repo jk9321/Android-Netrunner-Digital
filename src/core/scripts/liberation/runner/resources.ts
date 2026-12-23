@@ -31,7 +31,7 @@ export const eru: CardScript = {
     },
   ],
   modifiers: {
-    breachAccesses: (state, _self, serverId) => (serverId === 'rd' && state.activeRun?.server === 'archives' && threatLevel(state) >= 3 ? 1 : 0),
+    breachAccesses: (state, _self, serverId, runServer) => (serverId === 'rd' && runServer === 'archives' && threatLevel(state) >= 3 ? 1 : 0),
   },
 };
 
@@ -319,11 +319,17 @@ const maryFlow = prompts({
   }),
 });
 
+/** Mary's offer: 1 more R&D access when the breach may access 2 or more there. */
+const maryOffer = (serverId: string, count: number): number => (serverId === 'rd' && count >= 2 ? 1 : 0);
+
 const prettyMary: CardScript = {
+  modifiers: {
+    breachAccessOffer: (_state, _self, serverId, count) => maryOffer(serverId, count),
+  },
   triggers: {
     breach_begins: (ctx, e) => {
       const breach = ctx.state.activeRun?.breach;
-      if (e.server !== 'rd' || !breach || breach.zone !== 'rd' || breach.zoneLeft < 2) return;
+      if (e.server !== 'rd' || !breach || breach.zone !== 'rd' || !maryOffer('rd', breach.zoneLeft)) return;
       maryFlow.ask(ctx, 'extra', choiceQuestion('runner', '"Pretty" Mary da Silva: access 1 additional card in R&D?', yesNo('Access 1 more')));
     },
   },
