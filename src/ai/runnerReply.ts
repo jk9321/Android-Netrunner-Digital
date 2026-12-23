@@ -56,8 +56,8 @@ export interface ReplyRange { from: number; count: number }
 export interface ReplyResult { mean: number; values: number[]; work: number; stopped?: boolean }
 
 /**
- * What one reply call plays (the reply hook's input): its samples (the default range when left out), and `redeal`
- *: the line's unseen draws, which each sample deals again with R&D (guessHidden).
+ * What one reply call plays (the reply hook's input): its samples (the default range when left out), and `redeal`:
+ * the line's unseen draws, which each sample deals again with R&D (guessHidden).
  * `stop` (the work cap's inner check): asked before each sample and after every engine step; once true the
  * sample under way ends with no value and no further sample starts (a check at the step boundary, never a throw).
  */
@@ -271,7 +271,7 @@ export function guessHidden(state: GameState, k: number, redeal?: ReadonlySet<st
   // plan.oracle.rd: the Corp knows its R&D order, so its guess keeps it; otherwise the places the Corp knows stay put
   if (corpKnowsRd()) return { ...state, rng: createRng(rng.state), runner: { ...state.runner, grip, stack }, corp: { ...state.corp, rd: [...state.corp.rd] } };
   const fixed = corpKnownRdSlots(state);
-  // Rules 10.2.2a; 4.2.3: a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
+  // Rules 10.2.2a, 4.2.3: a planner line's unseen draws (`redeal`, turnPlanner.ts redealOf)
   // go back on top of R&D before its one shuffle and are dealt from the top again, as a draw is: each sample sees a guess
   // of what the line drew, not the playout's one deal. No extra randomness: R&D is then the cards a
   // line that drew nothing shuffles, so the common deal holds. Only cards still in HQ are dealt again

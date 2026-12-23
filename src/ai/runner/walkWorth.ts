@@ -534,8 +534,8 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
  * `runner` hook; with no hook, a card with a payout profile (Telework Contract, Open Market) is addRigCard's term
  * (evaluate.ts runnerRigValue: `RATES.rigCardScale * runnerCardValue` at its hosted credits, which count there and not
  * again as a counter); any other card with no hook (every icebreaker) is the rig-wide `trashedCardCost`
- * (not yet a known breaker lost at its coverage delta). The take reads it as the take's static price (runLine.ts
- * runnerReading's takePrice).
+ * (not yet a known breaker lost at its coverage delta). runLine.ts runnerReading's takePrice reads it as the take's
+ * static price.
  */
 export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {
   const gone = { ...card, tokens: { ...card.tokens, virus, power } };
