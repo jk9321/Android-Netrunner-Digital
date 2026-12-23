@@ -305,4 +305,23 @@ describe('the credit readers count a Crew for one ice', () => {
       expect(runOutcome(s, 'rd', {})!.worth).toBeGreaterThan(trashOnly);
     });
   });
+
+  it('each -2 is a tag on the line end and on the after-board', () => {
+    const s = board([TREE_LINE], { crews: 2 });
+    read(s, () => {
+      expect(line(s).end!.tags).toBe(s.runner.tags + 2);
+      expect(runOutcome(s, 'remote1')!.after.runner.tags).toBe(s.runner.tags + 2);
+    });
+  });
+
+  it('a program hosted on the ice Crew trashes goes with it (1.13.13)', () => {
+    const s = board([TATU], { breakers: ['30003'] });
+    const p = s.runner.rig.programs[0];
+    const ice = s.corp.servers.remote1.ice[0];
+    p.hostedOnId = ice.instanceId;
+    ice.hostedCardIds = [p.instanceId];
+    expect(trashes(s)).toHaveLength(1);
+    read(s, () => expect(runOutcome(s, 'remote1')!.after.runner.rig.programs).toEqual([]));
+    expect(playRun(s, 'remote1').runner.rig.programs).toEqual([]);
+  });
 });

@@ -3,7 +3,7 @@
  * `lowers` trashers' own lowerings (a tag each), the rest lowering counters (Leech). `over`: how far the ice stands above
  * that strength; `lower`: what one own lowering takes; `fresh`: how many are unused this turn; `counters`: the lowering
  * counters held; `charm`: what Devil Charm takes off first (0: not used), and then only mixes that need it.
- * One list for the walk (traversal.ts trashMixes) and the credit readers (iceTrash.ts iceTrashOn).
+ * One list for the walk (traversal.ts trashMixes) and the credit readers (iceCosts.ts iceTrashOn).
  */
 export function smallestMixes(over: number, lower: number, fresh: number, counters: number, charm: number): { lowers: number; counters: number }[] {
   const out: { lowers: number; counters: number }[] = [];
