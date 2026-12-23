@@ -156,28 +156,31 @@ describe('AI with Vantage Point cards', () => {
   });
 
   // R-C2 Part 3 (F3, Jeff 2026-12-01 12:38Z) deleted Methuselah's own feed rule (A15): the deciding Runner's answer chain
-  // (its honest view, as it plays) answers. Jeff's Sourdough behaviour holds there: a live Touchstone is not fed, a dead
-  // second Methuselah is. The bare chain on the true state (answerPrompt with no agent) would feed the Touchstone in both.
+  // (its honest view, as it plays) answers: a card worth clearly more than the 2 run credits is not fed, a dead second
+  // Methuselah is. A live Touchstone alone is a close call that may go either way (Jeff 2026-12-23), so no test holds it.
   // A dead second Methuselah is held and kept at 0, below the floor a held Touchstone keeps (handValues.ts deadCopy), so
   // the two no longer tie in hand
-  it('Methuselah: feeds it only a copy of installed hardware, never a card it still wants (Jeff, Sourdough)', () => {
+  it('Methuselah: is not fed a card worth clearly more than its credits (Jeff, Sourdough)', () => {
     let s = newGame();
     startRunnerTurn(s);
     [s] = runnerInstall(s, V.methuselah);
     s.runner.grip = [];
     s.runner.credits = 10;
-    giveCard(s, 'runner', '36021');
+    giveCard(s, 'runner', '30022'); // DZMZ Optimizer
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    let a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([]);
-    s = newGame();
+  });
+
+  it('Methuselah: a dead second copy is fed, the live Touchstone beside it kept (Jeff, Sourdough)', () => {
+    let s = newGame();
     startRunnerTurn(s);
     [s] = runnerInstall(s, V.methuselah);
     s.runner.grip = [];
     giveCard(s, 'runner', '36021');
     const copy = giveCard(s, 'runner', V.methuselah);
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
-    a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
+    const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([copy]);
   });
 

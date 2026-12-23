@@ -43,6 +43,9 @@ describe("the golden boards (leg 1c)", () => {
     expect(stops).toEqual([
       "BANGUN / faceup agenda, grip 3: no reader differs from its twin (another identity)",
       "BANGUN / faceup agenda, grip 1 (less than its 2 damage): no reader differs from its twin (grip 3)",
+      // The twins differed only in the hand size the damage clock read Clearinghouse's 1 damage against (0 on the Runner's
+      // turn: cards/answers.ts turnStartDamage)
+      "Chain Reaction / two centrals run, Archives left: no reader differs from its twin (no Chain Reaction in grip)",
     ]);
     expect(golden.map((g) => `${g.case} / ${g.branch}`)).toEqual(
       GOLDEN.boards.map((g: any) => `${g.case} / ${g.branch}`),
@@ -294,6 +297,10 @@ describe("the golden boards (leg 1c)", () => {
   // (42 entries over readers and twins, rez and pass both ways); no other reader moves
   // The Runner's decision frame stands on its own view (runner/core.ts): the Corp's average draw (subroutineCosts.ts corpDrawRate) is read
   // on the dealt R&D, not the real one: Botulus's install score on its two grip boards 16.2468 -> 16.0468, the order unchanged
+  // Damage "when your turn begins" out of the Runner's own turn (cards/answers.ts turnStartDamage; the core deck's Clearinghouse):
+  // rankMainActions' scores on 9 boards (18 entries with the twins); Chain Reaction's board reads as its twin. One top pick:
+  // Window of Opportunity steps behind Mayfly's install, its scores in the same order, as the click order (bestClick.ts) reads
+  // it worth 0.005 more a click later (0.75 less while a hand card was cover against Clearinghouse)
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
@@ -364,14 +371,14 @@ describe("the golden boards (leg 1c)", () => {
       // R-389: iceCost moved by the overlay is live by the same rule
       const costMoved = R253_READERS[name]?.readers?.iceCost !== undefined || R253_READERS[name]?.twin?.iceCost !== undefined;
       const moved = (k: string) =>
-        k === "serverHold" || k === "serverHoldNextTurn" || (k === "corpRez" && rezMoved) || (k === "iceCost" && costMoved);
+        k === "serverHold" || k === "serverHoldNextTurn" || (k === "rankMainActions" && stops.some((x) => x.startsWith(`${name}:`))) || (k === "corpRez" && rezMoved) || (k === "iceCost" && costMoved);
       const w0bLive = Object.keys(readers).filter((k) =>
         moved(k)
           ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])
           : U1CLive(B3BLive(want.live)).includes(k),
       );
       expect(got.live).toEqual(
-        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined || rezMoved
+        W0B.readers[name] !== undefined || W0B.twin[name] !== undefined || rezMoved || stops.some((x) => x.startsWith(`${name}:`))
           ? w0bLive
           : U1CLive(B3BLive(want.live)),
       );

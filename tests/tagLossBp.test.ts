@@ -213,6 +213,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // the board at the flat share): 2 of 2,332 boards move (report-99 boards 11 and 12, down 1.1% and 0.7%)
   // Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): 42 of 2,447
   // boards move, all report-22's
+  // Damage "when your turn begins" out of the Runner's own turn (cards/answers.ts turnStartDamage): 8 of 2,447 boards move
+  // (report-99 only, at most 0.02%)
   // Ice the Runner's trashers take is no longer priced as a break (iceCosts.ts iceTrashOn: Arruaceiras Crew, Devil Charm): 6 of
   // 2,447 boards move (report-99 only, all up, at most 0.13%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {

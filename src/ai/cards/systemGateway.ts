@@ -3,6 +3,7 @@ import { counters, rezCost, TurnFlag, turnFlag } from '../../core/engine/cardEff
 import { findInstalledCorpCard } from '../../core/engine/helpers';
 import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer, turnsLeft } from '../cardProfiles';
+import { turnStartDamage } from './answers';
 
 import { counterWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
 import { cardRate, memo, payoutClick, payoutSlide } from '../valueModel';
@@ -588,6 +589,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     advancePayload: true,
     // "When your turn begins, you may trash this asset to do 1 meat damage for each hosted advancement counter" (5.6.1d)
     boardDamage: (_state, card) => [{ damage: card.advancementCounters ?? 0, clicks: 0 }],
+    corpTurnDamage: turnStartDamage(1),
     // A placed counter: its step in damage
     placedCounter: (state, _card, bluff) => bluff + 0.6 * damageWorth(state, 1),
     value: { keep: 2 }, // Meat damage once advanced

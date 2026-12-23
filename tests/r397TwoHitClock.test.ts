@@ -19,7 +19,7 @@ import { K } from '../src/ai/params';
 
 const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r397/seed3001-t14-runner.json', import.meta.url), 'utf8'));
 const lands = (grip: number, hit: number, burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
-const MR = '35078';
+const MR = '35078', CLEARINGHOUSE = '30061', ANGELIQUE = '34063';
 
 describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
   it('foundAtMost: j = 0 is noneFound; the hypergeometric at most one', () => {
@@ -67,6 +67,9 @@ describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
       s.corp.rd = s.corp.rd.filter(x => x !== c);
       s.corp.archives.faceUp.push(c);
     }
+    // The 1-damage card: Angelique Garza Correa (from HQ, threat 3) in the seat of Clearinghouse, whose damage "when
+    // your turn begins" can't come from HQ on the turn ahead (answers.ts turnStartDamage)
+    s.corp.rd.find(c => c.cardCode === CLEARINGHOUSE)!.cardCode = ANGELIQUE;
     inDecision(s, 'runner', () => {
       expect(damageThreat(s, true).top).toEqual([{ damage: 4, pays: 8 }, { damage: 1 }]);
       const grip = lifeGrip(s);

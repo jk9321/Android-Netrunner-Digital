@@ -155,8 +155,9 @@ describe('R-281: runSpend, the weight of a run line\'s spend', () => {
   }
 
   // Tracker R-271 (values): with a second, deeper remote beside it (Palisade + Pharos) and 9 credits, the kept Runner
-  // table skips the same 1-credit steal for Botulus and draws; round 0 takes it. Known failing until R-271 says otherwise
-  it.fails('R-271: shipped tables, 9 credits, the deeper remote beside it: still takes the 1-credit steal', () => {
+  // table skipped the same 1-credit steal for Botulus and draws while the damage clock counted a Clearinghouse in HQ for the
+  // Corp's next turn (cards/answers.ts turnStartDamage)
+  it('R-271: shipped tables, 9 credits, the deeper remote beside it: still takes the 1-credit steal', () => {
     const { s, log } = turn(twoRemotes(9, [PALISADE, PHAROS]));
     expect(s.runner.score, log).toBe(2);
   });
