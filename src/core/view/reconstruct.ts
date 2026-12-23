@@ -16,7 +16,8 @@
  *
  * A card the viewer's own prompt shows from a hidden zone (the card being
  * accessed, the top of R&D) takes the place of a placeholder in the zone it is
- * most likely in, so the prompt's helpers can find it.
+ * most likely in, so the prompt's helpers can find it. With no placeholder left
+ * there, it is in the set-aside zone (rules 4.8).
  *
  * Engine internals the view drops get dummy values (rng, counters). Legality
  * must never be worked out on a reconstruction except for the seat's own-side
@@ -249,6 +250,8 @@ export function stateFromView(view: GameView): GameState {
   // Cards the viewer's prompts show from hidden zones: in place of a placeholder where they most likely are.
   // A Corp card the Runner sees is being accessed from HQ or R&D (the breach says which); one the Corp sees is
   // in R&D (HQ and Archives are open to it). A Runner card the Corp sees is in the grip; one the Runner sees, in the stack.
+  // A zone with no placeholder left can't hold the card: an effect set it aside (rules 4.8.1; Gachapon with 6 or fewer
+  // cards in the stack). Every card a prompt shows must be in the state, or the prompt can't draw it or be answered.
   const present = allIds(state);
   for (const p of view.pendingPrompts) {
     for (const c of p.cards) {
@@ -263,7 +266,9 @@ export function stateFromView(view: GameView): GameState {
         : me === 'corp'
           ? runner.grip
           : runner.stack;
-      if (place(zone, fromCard(c, corpCard ? 'corp' : 'runner'))) present.add(c.instanceId);
+      const shown = fromCard(c, corpCard ? 'corp' : 'runner');
+      if (!place(zone, shown)) (state.setAside ??= []).push(shown);
+      present.add(c.instanceId);
     }
   }
   return state;
