@@ -43,10 +43,10 @@ const sideDoor = (code: string): boolean => {
   return attacks === 'hq' || attacks === 'rd' || card?.runFacts?.redirect?.at === 'archives';
 };
 
-/** The rule: the ice it puts on Archives here, or null. */
+/** The rule: the ice it puts on Archives here, or null. A Corp under 3 credits takes its credit first (the Runner prices an unknown ice as unlikely to be rezzed then). */
 function spare(s: GameState): { ice: CardInstance; action: GameAction } | null {
   const { hq, rd, archives } = s.corp.servers;
-  if (s.activePlayer !== 'corp' || s.activeRun || s.pendingPrompts.length || s.corp.clicks <= 0 || archives.ice.length || !hq.ice.length || !rd.ice.length) return null;
+  if (s.activePlayer !== 'corp' || s.activeRun || s.pendingPrompts.length || s.corp.clicks <= 0 || s.corp.credits < 3 || archives.ice.length || !hq.ice.length || !rd.ice.length) return null;
   const rig = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources];
   if (![...rig, ...s.runner.grip, ...s.runner.stack, ...s.runner.heap].some(c => sideDoor(c.cardCode))) return null;
   const inHq = s.corp.hq.filter(c => type(c) === 'ice');
