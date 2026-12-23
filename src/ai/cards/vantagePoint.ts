@@ -35,7 +35,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36001': {
     takesFromRd: true,
     synergy: { gives: { trash: 2 }, wants: { runs: 2, hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
-    archivesPayoff: true,
     runFacts: { playsAfterSuccessfulRuns: ['hq', 'rd', 'archives'] },
   },
   // Take a Dive
@@ -80,7 +79,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Nurse Hạnh
   '36007': {
     takesFromRd: true,
-    archivesPayoff: true, // Nurse Hạnh: draws when Archives cards turn faceup
     synergy: { gives: { draw: 1 }, wants: { archives: 1.5 } },
     value: { rig: 1 },
     // 2 cards when an Archives breach turns 2 or more cards faceup
@@ -166,7 +164,6 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Baker
   '36015': {
     takesFromRd: true,
-    archivesPayoff: true, // Baker: run Archives, pay 1 to approach HQ or R&D instead
     synergy: { gives: { runs: 1.5, hq: 1, rd: 1, archives: 0.5 } },
     value: { rig: 2 },
     // Once a turn, an HQ or R&D breach past Archives' ice instead of theirs, for a stealth credit

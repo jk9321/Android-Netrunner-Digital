@@ -204,8 +204,8 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:270`), `runRow` (`src/ai/runner/read.ts:69`)]
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:42`)]
 - **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:110`), `walkPromptStep` (`src/ai/runner/inRun.ts:122`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:313`)]
-- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:164`), `ended` (`src/ai/walk/traversal.ts:1374`)]
-- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:634`), `turnStartOf` (`src/ai/corp/hold.ts:683`), `fromTurnStart` (`src/ai/walk/traversal.ts:1092`)]
+- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:163`), `ended` (`src/ai/walk/traversal.ts:1374`)]
+- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:630`), `turnStartOf` (`src/ai/corp/hold.ts:683`), `fromTurnStart` (`src/ai/walk/traversal.ts:1092`)]
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:506`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -227,7 +227,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:129`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:48`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:258`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:348`), `drawMoney` (`src/ai/handValues.ts:340`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:398`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:996`), `placedIceWorth` (`src/ai/iceValues.ts:230`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:258`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:348`), `drawMoney` (`src/ai/handValues.ts:340`), `DrawWhen` (`src/ai/valueModel.ts:263`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:398`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:984`), `placedIceWorth` (`src/ai/iceValues.ts:230`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:469`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -260,7 +260,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:398`), `serverHold` (`src/ai/corp/hold.ts:129`)]
 
 ### V7. A tag (the Corp's view and the Runner's)
-- **Owner:** `tagsWorth` (`src/ai/evaluate.ts:615`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:109`)]
+- **Owner:** `tagsWorth` (`src/ai/evaluate.ts:615`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:107`)]
 - **Copies:**
   - The flat `RATES.tagAgainstRunner` 3 a tag, twice inside the owner: while the tag clock prices the … [names `tagsWorth`]
   - Gone in V-B B5 (replayed on beta as ai-value-b5-retime): the flat 3 in six Runner formulas … [at `tagTaken` (`src/ai/evaluate.ts:682`), `tagRemoved` (`src/ai/evaluate.ts:683`), `cardTag` (`src/ai/evaluate.ts:688`), `optionalTerm` (`src/ai/effectValues.ts:122`)]
@@ -315,7 +315,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - `econValue` was deleted in V-B B2 (ruling 3): its readers (`rez.ts` server importance and …) [at `isEconAsset` (`src/ai/cardValues.ts:57`)]
   - `upgradeValue` (`src/ai/cardValues.ts:62`): `K.econScale` x the formula's `[remote, central]`, or … [names `corpKeepValue`]
-  - `rezzedWorth` (`src/ai/effectValues.ts:701`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:142`); names `corpKeepValue`]
+  - `rezzedWorth` (`src/ai/effectValues.ts:701`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:134`); names `corpKeepValue`]
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
   - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:330`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today …
@@ -342,7 +342,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
-- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:109`), `digValue` (`src/ai/runnerAI.ts:406`)]
+- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:101`), `digValue` (`src/ai/runnerAI.ts:406`)]
 - **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:406`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:909`), `damageClock` (`src/ai/evaluate.ts:631`), `handThreatOdds` (`src/ai/damageClock.ts:333`), `handThreatCounts` (`src/ai/damageClock.ts:343`), `payOff` (`src/ai/damageClock.ts:434`), `ranSuccessfully` (`src/ai/damageClock.ts:378`), `openedStep` (`src/ai/runner/walkWorth.ts:187`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
 - **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:688`) … [at `coreStep` (`src/ai/damageClock.ts:703`); names `handValue`, `flatlineOdds`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:183`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:208`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:388`), `agendaScorable` (`src/ai/damageClock.ts:300`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:282`), `threatReach` (`src/ai/damageClock.ts:664`), `ownStealOpen` (`src/ai/damageClock.ts:647`)]
@@ -394,11 +394,11 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V5 | Ingatan's ice in Archives | `K.ice` (`src/ai/cards/elevation.ts:63`) | live | owner is right (recount 2026-11-17, VB-INGATAN-LABEL): the owner already prices an ice in no server … [names `protects`] | V-C or tuning (a Corp card formula; not redirected in V-B) |
 | V7 | the flat 3 a tag inside the owner (tag clock and loop) | `tagsWorth flat` (`src/ai/evaluate.ts:621`) | live | loop guard (ruling 10) | B5, label only |
 | V7 | Solidarity Badge's tag removed | `cardTag` (`src/ai/cards/liberation.ts:73`) | reader | was the flat 3 (x the card's 0.5); since B5 (arm F, `cardTag`: on the board) reads the owner's … | done (B5) |
-| V7 | Eru Ayase-Pessoa's flat tag | `cardTag` (`src/ai/cards/liberation.ts:109`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
-| V7 | Hannah "Wheels" Pilintra's flat tag | `cardTag` (`src/ai/cards/liberation.ts:121`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
-| V7 | Arruaceiras Crew's flat tag | `cardTag` (`src/ai/cards/liberation.ts:583`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
-| V7 | Friend of a Friend's flat tag | `cardTag` (`src/ai/cards/liberation.ts:598`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
-| V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:143`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
+| V7 | Eru Ayase-Pessoa's flat tag | `cardTag` (`src/ai/cards/liberation.ts:108`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
+| V7 | Hannah "Wheels" Pilintra's flat tag | `cardTag` (`src/ai/cards/liberation.ts:120`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
+| V7 | Arruaceiras Crew's flat tag | `cardTag` (`src/ai/cards/liberation.ts:579`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
+| V7 | Friend of a Friend's flat tag | `cardTag` (`src/ai/cards/liberation.ts:594`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
+| V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:141`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
 | V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:685`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
 | V9 | Cookbook's virus counters at the flat default | `K.virusCounter` (`src/ai/cards/systemGateway.ts:216`) | live | found by the recount of 2026-11-17 (VB-V9-COOKBOOK): every virus program in grip and stack at the … | Runner rework |
 | V10 | x a turn at the 0.06 guess | `perTurn` (`src/ai/effectValues.ts:129`) | live | owner has a bug for Corp assets (ruled correction, ruling 5): done in B3, the 18 asset formulas … [names `assetRisk`] | B3 (assets, done); V-C (the rest) |
@@ -417,7 +417,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V1 | run credits at face value | `payoff` (`src/ai/runner/walkWorth.ts:486`; runScore's copy deleted by untangle U1c) | closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) | recorded for the Runner cleanup; not ruled a copy (ruling 12) | Runner cleanup |
 | V3 | grip: digging for an answer | `digValue` (`src/ai/evaluate.ts:68`) | not comparable | V17's owner (a draw's extra); the Runner's read an L-48 debt since R-C2 Part 3 F6 | none |
 | V4 | a deck card from the top | `topDownWorth` | gone | deleted in V-B B6 (Jeff's yes, dead list) | done (B6) |
-| V4 | Vic's clear inside the tag owner | `tagClear` (`src/ai/cards/vantagePoint.ts:109`) | inside owner | part of V7's owner (ruling 12: B5) | B5 |
+| V4 | Vic's clear inside the tag owner | `tagClear` (`src/ai/cards/vantagePoint.ts:107`) | inside owner | part of V7's owner (ruling 12: B5) | B5 |
 | V7 | the Runner's move score | REMOVE_TAG's flat | debt | kept in R-C2 Part 3 F5 as the L-48 debt `plan.runnerDebts.tag` (its deletion lost people's clears) | the tag clock's clear price (F134, F166) |
 | V8 | the empty grip in a run's score | `flatlineOdds(state, 0)` (runScore's, deleted by untangle U1c commit 2) | not comparable | Runner row "Damage taken" (ruling 4e) | Runner cleanup |
 | V10 | the owner's own bare/iced split | `unrezzedWorth` (`src/ai/cardProfiles.ts:116`) | inside owner | closed by support build 2 A (`rootPlace`, the Corp's view) and R-316 (the Runner's view and `left`) | R-316 |
@@ -466,7 +466,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 32007 |
+| lines of src/ai | 31972 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

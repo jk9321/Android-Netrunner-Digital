@@ -1,9 +1,9 @@
 import { CardInstance, GameAction, GameState, cardDef, getCardScript, getLegalActions } from '../core';
 import { accessTrap } from './serverOdds';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
-import { deckCount, rezzedWorth, runTimed } from './effectValues';
-import { CARDS, agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
-import { reachablePoints, stake, stakeServer } from './corp/pools';
+import { rezzedWorth, runTimed } from './effectValues';
+import { CARDS, agendaCountersOf, turnStartPlacesOf } from './cards';
+import { reachablePoints, stakeServer } from './corp/pools';
 import { stealWins } from './valueModel';
 import { rootDefenceCost, serverHold, withRootRezzed } from './corp/hold';
 import { rezSetCost } from './rezPayment';
@@ -57,14 +57,6 @@ export function rezForRun(state: GameState, card: CardInstance): 'rez' | 'pass' 
   if (!withIt.holds) return without.holds ? 'pass' : null;
   if (!without.holds) return wins || stakeServer(run) !== 'rd' ? 'rez' : null;
   return wins && without.rezCost >= withIt.rezCost ? 'rez' : null;
-}
-
-/**
- * Archives is worth ice (Jeff's rule): it has a stake (an agenda in it, by the stake owner),
- * or the Runner's deck list has a card that pays off an Archives run (CardAI archivesPayoff).
- */
-export function archivesWantsIce(state: GameState): boolean {
-  return stake(state, 'archives').points > 0 || deckCount(state, 'runner', c => archivesPayoffOf(c.cardCode)) > 0;
 }
 
 // ------------------------------------------------------------- A root card's rez on the Corp's own turn

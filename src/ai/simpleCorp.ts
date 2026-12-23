@@ -39,7 +39,7 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { reachablePoints, stakeServer } from './corp/pools';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, archivesWantsIce, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
+import { type OwnTurnTrigger, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
 import { breachAccessesTaken } from './accessPrices';
 import { isTrap } from './serverOdds';
 import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
@@ -145,11 +145,6 @@ export const SIMPLE = {
    * depends on its server: Scatter Field +4 only while alone), read on the board after the install with the ice rezzed.
    */
   keepStrength: false,
-  /**
-   * Archives' first ice, once the remote is built and the floor kept, only while Archives is worth ice (Jeff 12-19: the
-   * Runner's deck pays off Archives runs, or Archives holds an agenda; corp/rez.ts archivesWantsIce).
-   */
-  archivesIce: false,
 };
 
 const typeOf = (c: CardInstance): string => cardDef(c).type_code;
@@ -949,13 +944,6 @@ const STEPS: Record<string, Step> = {
     }
     return undefined;
   },
-  archives: m => {
-    if (!SIMPLE.archivesIce || !m.iceInHq.length || !m.remote || m.remote.ice.length < SIMPLE.remoteIce) return undefined;
-    const archives = m.s.corp.servers.archives;
-    if (!archives || archives.ice.length || !archivesWantsIce(m.s)) return undefined;
-    const pick = bestIceFor(m.ctx, archives, m.iceInHq, true);
-    return pick && m.credits - installCost(archives) >= m.floor ? pick.action : undefined;
-  },
   engine: m => engineAction(m.ctx, m.floor),
   // v1: a rich Corp ices deeper
   rich: m => {
@@ -982,7 +970,7 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  * The milestone's order (12-19, path B): v1 with hqFirst after trash, and the purge first (it takes all three clicks,
  * so behind any other step it was never offered).
  */
-export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
+export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */

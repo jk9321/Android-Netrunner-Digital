@@ -506,9 +506,6 @@ export interface CardAI {
   holdFacts?: HoldFacts;
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */
   runFacts?: RunFacts;
-  /** Runner card that pays off an Archives run, or turns one into a run on something else (Maintenance Access, Baker):
-   * the Corp ices and rezzes Archives only against these, or with an agenda there (rezTiming.ts archivesWantsIce). */
-  archivesPayoff?: true;
   /** Upgrade that moves itself to the root of another server (The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac
    * Liberdade): worth its keep wherever it sits now, not its server's slot (effectValues.ts rootSlot). */
   movesItself?: true;
