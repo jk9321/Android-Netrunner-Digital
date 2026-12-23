@@ -16,7 +16,7 @@ import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { WIDE_LIST_DECKS } from './wide-lists-decks';
 import { createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, deckCountsIcedRoots, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
@@ -57,6 +57,8 @@ const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
   const s0 = createInitialGameState(deckGameSetup(seed, deckNamed(corpName) as never, deckNamed(runnerName) as never));
+  // assetIced is measured on decks with the wide trait only (12-23 asset-iced plan): stop on any other deck
+  if (SIMPLE.assetIced && !deckCountsIcedRoots(s0)) throw new Error('assetIced arm on a deck without the wide trait: ' + corpName);
   const corp = new SimpleCorpAI();
   // Corp think time: every agent call timed (chooseAction, chooseRez, prompts), so B3's budget reads per decision.
   const clock = { ms: 0, calls: 0, depth: 0 };
@@ -98,6 +100,10 @@ for (const [seed, corpName, runnerName] of jobs) {
     return e ? (e[1].isRemote ? 'remote' : e[0]) : null;
   };
   let acted = false;
+  // Full remotes (ice and a root card: what Flood the Market and Fully Operational count) at Corp turns 6 and 10, at each
+  // play of those two, and the Corp assets the Runner trashes (measurement only)
+  const fullOf = (st: typeof gr.state) => Object.values(st.corp.servers).filter(v => v.isRemote && v.root.length > 0 && v.ice.length > 0).length;
+  const full = { t6: null as number | null, t10: null as number | null, fo: [] as number[], ftm: [] as number[], assetsTrashed: 0 };
   // Per Corp card title: [turns held in HQ at turn start, plays, installs, rezzes, abilities, advances]
   const cards: Record<string, number[]> = {};
   const kinds: Record<string, number> = {};
@@ -122,6 +128,8 @@ for (const [seed, corpName, runnerName] of jobs) {
     // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
     if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
       lastTurn = s.turnNumber;
+      if (s.turnNumber === 6) full.t6 = fullOf(s);
+      if (s.turnNumber === 10) full.t10 = fullOf(s);
       for (const c of new Set(s.corp.hq.map(c => cardDef(c).title))) use(c)[0]++;
       corpTurns++;
       const hqAg = s.corp.hq.filter(c => typ(c) === 'agenda').length;
@@ -158,6 +166,17 @@ for (const [seed, corpName, runnerName] of jobs) {
         agendaLine.counters += ids.length;
         agendaLine.onAgenda += Object.values(s.corp.servers).flatMap(v => v.root).filter(c => ids.includes(c.instanceId) && typ(c) === 'agenda').length;
       }
+    }
+    if (act.player === 'corp' && act.type === 'PLAY_OPERATION_OR_EVENT') {
+      const t = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
+      if (t && cardDef(t).title === 'Fully Operational') full.fo.push(fullOf(s));
+      if (t && cardDef(t).title === 'Flood the Market') full.ftm.push(fullOf(s));
+    }
+    if (act.player === 'runner') {
+      const installedAssets = (st: typeof gr.state) => Object.values(st.corp.servers).flatMap(v => v.root).filter(c => typ(c) === 'asset').map(c => c.instanceId);
+      const now = new Set(installedAssets(a));
+      const trashed = new Set([...a.corp.archives.faceUp, ...a.corp.archives.faceDown].map(c => c.instanceId));
+      full.assetsTrashed += installedAssets(s).filter(id => !now.has(id) && trashed.has(id)).length;
     }
     if (act.player === 'corp') {
       const id = (act as { cardInstanceId?: string }).cardInstanceId;
@@ -356,6 +375,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       remoteSteals,
       engineTurns,
       scatter,
+      full,
     })
   );
 }
