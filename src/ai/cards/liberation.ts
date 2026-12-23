@@ -361,7 +361,7 @@ export const LIBERATION: Record<string, CardAI> = {
     usableFrom: ['HQ'],
     takesFromRd: true,
     synergy: { gives: { econ: 1, draw: 1, damage: 0.5 }, wants: { tags: 0.5 } },
-    // "Do X net damage. X is equal to the number of tags the Runner has, up to 3." The text's X read as 0 (ai-winnow-reach);
+    // "Do X net damage. X is equal to the number of tags the Runner has, up to 3." The text's X read as 0;
     // Read from its tag use
     corpTurnDamage: state => (state.runner.tags >= MINDSCAPING_USE.needs ? (MINDSCAPING_USE.does(state, state.runner.tags).damage ?? 0) : 0),
     tagUse: MINDSCAPING_USE,

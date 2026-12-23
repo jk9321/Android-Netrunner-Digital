@@ -8,7 +8,7 @@ import { freezeAsked } from './valueModel';
  * spareAfter, a rollout's GameRunner.apply); a real game's GameRunner builds its own. The engine reads only the board and
  * the action (randomness and the instance counter live in the state), so a served board is the board the engine would
  * build. The key is the action, its fields sorted, plus the asker's `frozen` flag and decision seed (a memo whose key
- * leaves the frame out, freeOrder, would be served across them once the board is shared). A miss runs on G's own copy
+ * leaves the frame out, freeOrder, would be served across them once the board is shared). A miss runs on its own copy
  * of the action (no served board holds a caller's action object). A board is read only once built (in the
  * tests freezeAsked freezes it, so a write throws). Past BOARDS_CAP boards held since the top-level decision began
  * (handValues.ts inDecision with no anchor), a board is built and not kept: the same board, so no value changes.

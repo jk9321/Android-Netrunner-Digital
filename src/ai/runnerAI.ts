@@ -115,7 +115,7 @@ export class HeuristicRunnerAI implements Agent {
   /** The off-turn question's scores, best first (runner/core.ts runnerOffTurn takes the first): not the ranking. */
   private offTurnRank(state: GameState): ScoredAction[] {
     this.freeActions.start(state, state.runner.clicks);
-    // ai-honest-runner-view: the baseline is scored on the same view as the actions
+    // The baseline is scored on the same view as the actions
     const view = this.ownView(state);
     const before = evaluate(view, 'runner');
     return getLegalActions(state, 'runner')
@@ -187,7 +187,7 @@ export class HeuristicRunnerAI implements Agent {
     return inDecision(view, 'runner', () => {
       this.freeActions.start(state, state.runner.clicks);
       this.b1 = new WeakMap();
-      // ai-honest-runner-view (rule 10.2.2a): the baseline, the runs and the actions are all scored on the
+      // Rule 10.2.2a: the baseline, the runs and the actions are all scored on the
       // Runner's own view, so the guess of the Corp's hidden cards is not a constant offset against END_TURN, REMOVE_TAG,
       // the runs' worth and the free-action cut; scoreMain is handed the view alone. The raw state left here reads
       // only the Runner's own cards

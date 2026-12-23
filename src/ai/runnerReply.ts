@@ -311,7 +311,7 @@ export function runnerUnknownSlots(state: GameState, memory?: RunnerMemory): { i
  * whatever is left goes back into HQ, R&D and Archives (sizes unchanged). `s` must be a copy whose slot cards may be
  * changed. `canonical` (the decision's common deal): the codes are dealt from a fixed order (sorted), so the deal depends only on
  * which cards are unseen, not on where they really are. The one owner of "the Runner's guess of the Corp's hidden cards"
- * (ai-honest-runner-view): guessRunnerView calls it.
+ * guessRunnerView calls it.
  */
 export function dealRunnerUnknowns(s: GameState, random: () => number, memory?: RunnerMemory, canonical = false, pins?: ReadonlySet<string>, hqOdds?: number, rootOdds?: ReadonlyMap<string, number>): void {
   const all = runnerUnknownSlots(s, memory);
@@ -470,7 +470,7 @@ function withCorpCardCopies(state: GameState): GameState {
  * so a later shuffle can't be foreseen either. The engine records no stack position the Runner knows (a card put on top
  * of the stack, damage.ts uninstallRunnerCard 'stackTop', is not remembered), so no position is kept.
  *
- * The Corp's hidden cards are re-dealt too (ai-honest-runner-view, valuation audit VAL-OPP-DECK-AVERAGE): every Corp
+ * The Corp's hidden cards are re-dealt too: every Corp
  * card the Runner can't see gets a guessed identity (dealRunnerUnknowns), so "a card from the Corp's deck" (cardRate,
  * the Corp formulas' card input, the R&D counters) and the facedown cards the playouts meet read a guess, not where
  * the unseen cards really are. `memory`: the cards the deciding Runner has accessed, which keep their identity.

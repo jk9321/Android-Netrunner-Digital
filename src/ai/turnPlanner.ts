@@ -115,7 +115,7 @@ export interface PlannerAI {
   reply?(state: GameState, leaf: (state: GameState) => number, call?: ReplyCall): ReplyResult;
   /** The rest of this AI's last plan (one per agent, so a new game or a reloaded one starts without it). */
   memory?: PlanMemory;
-  /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen; ai-honest-runner-view). */
+  /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen). */
   known?: RunnerMemory;
 }
 
@@ -523,7 +523,7 @@ export function decisionSeedFor(state: GameState, side: SideCode): number {
 /**
  * The Runner's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a): the same deal its planner's
  * playouts start from, so the rule ranking that picks the planner's candidates scores a draw on the same guessed stack
- * and reads the same guess of the Corp's hidden cards (runnerReply.ts guessRunnerView; ai-honest-runner-view). Kept per
+ * and reads the same guess of the Corp's hidden cards (runnerReply.ts guessRunnerView). Kept per
  * real state while what it deals from is the same (as corpDecisionView), so the ranking, the prompt
  * answers and the planner's root are one object. `memory`: the cards the deciding Runner has accessed (they keep their
  * identity). Off (hiddenDraws): the state itself.
@@ -549,7 +549,7 @@ const planTexts = new WeakMap<Plan, string>(); // a plan's JSON once per plan ob
 const planText = (p: Plan = plan()): string => planTexts.get(p) ?? (planTexts.set(p, JSON.stringify(p)).get(p) as string);
 
 /**
- * ai-honest-corp-decision: the deciding Corp's decisions taken again on the real state when its view (corpDecisionView) disagrees (an answer not legal there, a
+ * The deciding Corp's decisions taken again on the real state when its view (corpDecisionView) disagrees (an answer not legal there, a
  * prompt the view cannot hold), by cause, for the fire count (scripts/honest-corp-decision); expected near zero.
  */
 export const honestCorpCounts: Record<string, number> = {};
@@ -560,7 +560,7 @@ export const countHonest = (cause: string) => void (honestCorpCounts[cause] = (h
  * see its own draws): the guessHidden deal with the decision's seed, so R&D's order (outside the places the Corp
  * knows, corpKnownRdSlots: the cards it put there or looked at since the last shuffle), the Runner's unseen grip (with the stack) and the rng are a guess. The same object is the root
  * its planner's playouts start from (planTurn), and every question of the deciding Corp's decision reads it (simpleCorp.ts
- * chooseAction and chooseRez; ai-honest-corp-decision): kept per real state while what it deals from
+ * chooseAction and chooseRez): kept per real state while what it deals from
  * is the same. Off (hiddenDraws): the state itself.
  *
  * A view is marked and is its own view, so a question handed the view does not deal

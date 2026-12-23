@@ -17,7 +17,7 @@ export class GameRunner {
   /** The last action applied (for the batch logs). */
   last: GameAction | null = null;
 
-  /** `share`: a rollout inside a decision (the reply samples, the oracle, the search AI), whose boards are lever G's (boards.ts). */
+  /** `share`: a rollout inside a decision (the reply samples, the oracle, the search AI), whose boards are shared (boards.ts). */
   constructor(
     state: GameState,
     private agents: Record<SideCode, Agent>,

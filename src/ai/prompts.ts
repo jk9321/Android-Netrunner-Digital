@@ -552,7 +552,7 @@ export function installPlays(state: GameState, side: SideCode, prompt: Prompt, o
  * the play whose trash the filter (installFilter) rates best, and for each trash set the card the filter rates best;
  * stage 2 adds every play of the card whose stage 1 play scored best. The answer is the best full score among them
  * (scoredAnswer, in the list's order). The filter only chooses which plays are scored, never a score. Null (every
- * play scored) when no play trashes first. Step 0 (r272b/step0.md, 12 deals): the full pick in the set 99.6% of the
+ * play scored) when no play trashes first. Measured (r272b/step0.md, 12 deals): the full pick in the set 99.6% of the
  * time, a miss 0.76 credits on average.
  */
 function installStages(state: GameState, options: GameAction[], plays: NonNullable<ReturnType<typeof installPlays>>, scored: (i: number) => number): number[] | null {

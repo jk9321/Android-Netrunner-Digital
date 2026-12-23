@@ -423,7 +423,7 @@ export const clearBuildTargets = (): void => {
 /**
  * The Corp's typical ice cost: the mean printed cost of the ice in its decklist (3 for none). Decklists are public, so
  * either side may read it. buildTarget's 2.5 layers and the Runner's guess of an unseen ice's rez cost (boardNeed) both
- * read this one number (ai-honest-runner-view).
+ * read this one number.
  */
 export function corpIceMean(state: GameState): number {
   // The game id carries its seed, so this is worked out once per game (as buildTarget is)

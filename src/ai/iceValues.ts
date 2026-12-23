@@ -394,7 +394,7 @@ export function hqRunStake(state: GameState, price: StealPrice | 'held'): number
 export function rezBudget(state: GameState, placed?: { ice: CardInstance; install: number }): Map<string, number> {
   // Keyed by what it reads that tests change in place (credits, the unrezzed ice, the free-rez switch). Every board works
   // out its own stops: a stop reads the rest of the board (Mycoweb borrows a rezzed sentry's subroutine), so a stop noted
-  // once per decision would serve one board's answer to another (ai-rez-stops)
+  // once per decision would serve one board's answer to another
   const ice = Object.values(state.corp.servers).flatMap(s => s.ice.filter(c => !c.isRezzed).map(c => c.instanceId + c.cardCode)).join();
   const extra = placed ? `:+${placed.ice.instanceId}${placed.ice.cardCode}:${placed.install}` : '';
   return memo(state, `rezBudget:${state.corp.credits}:${ice}${extra}`, () => countRezBudget(state, placed));

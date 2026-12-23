@@ -469,7 +469,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   '30049': {
     synergy: { gives: { damage: 1.5 }, wants: { advance: 0.5 }, when: ['scoredThisTurn'] },
     // "Do X net damage, where X is equal to the sum of the printed agenda points on agendas you scored this turn." The text's
-    // X read as 0 (ai-winnow-reach): the points scored this turn so far
+    // X read as 0: the points scored this turn so far
     corpTurnDamage: state => turnFlag(state, TurnFlag.agendaPointsScored),
   },
   // Anoetic Void

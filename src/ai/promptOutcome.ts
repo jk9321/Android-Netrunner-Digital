@@ -22,7 +22,7 @@ import { runnerPorts } from './runnerPorts';
 import { noteSwallowed } from './stepCounts';
 import { answerPrompt } from './prompts';
 
-/** Applies an action, or returns null if the engine rejects it (the board is lever G's, boards.ts). */
+/** Applies an action, or returns null if the engine rejects it (the board is the shared one, boards.ts). */
 export function simulate(state: GameState, action: GameAction): GameState | null {
   try {
     return builtBoard(state, action);

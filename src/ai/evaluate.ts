@@ -362,7 +362,7 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
   return memo(state, `hiddenCardOdds:${viewer}`, () => rootCardOdds(onePool(state, viewer), code => corpKeepValue(code, state)));
 }
 
-// valueModel.ts boardNeed (the Runner's estimate of the Corp's need, ai-honest-runner-view) reads where the Corp's agendas
+// valueModel.ts boardNeed (the Runner's estimate of the Corp's need) reads where the Corp's agendas
 // are (hiddenPool.ts rootAgendaBelief) for a facedown root card through this port
 setRunnerAgendaBelief((state, _server, card) => rootAgendaBelief(state, onePool(state, 'runner'), card));
 // hiddenPool.ts anyPlacerSeen reads the card table's placesOn through this port
@@ -784,13 +784,13 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts
   const corp = state.corp;
   const owned = state.runner.rig.resources;
   // The best resource the Corp would trash, net of what trashing costs it (the basic action "[click], 2[credit]: Trash 1
-  // resource", rule 5.2.6g). No rig is priced when no resource could be the answer (ai-tag-loss-time arm 0, exact: the
+  // resource", rule 5.2.6g). No rig is priced when no resource could be the answer (exact: the
   // loss is the same number): the Runner has none; none is left past `skip` (the one tagTrashNow takes this turn); or
   // the Corp has under the 2 credits the action costs. The trash part is then 0, as max(trash, 0) below made it
   let trash = 0;
   if (owned.length > skip && corp.credits >= 2) {
     // A resource is priced by its own term in the rig (addRigCard, no new board) plus its share of the combo plans (only the
-    // plans priced without it). Left out, as a stated approximation (ai-tag-loss-bp; registry V7): what its leaving does
+    // plans priced without it). Left out, as a stated approximation (registry V7): what its leaving does
     // to the other cards' terms (the deck average, credit sources, breaker coverage); 0.23% of clocks, measured
     const plans = hasBoardPlan(state, 'runner') ? boardPlansWorth(state, 'runner') : undefined;
     const share = (r: CardInstance) => (plans === undefined ? 0 : plans - boardPlansWorth({ ...state, runner: { ...state.runner, rig: { ...state.runner.rig, resources: owned.filter(c => c !== r) } } }, 'runner'));

@@ -215,7 +215,7 @@ export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T 
   // Already this decision's frame (the Runner's ranking inside runnerDecide): no
   // second frame. Outside one (a caller that asks the ranking on its own: tests, scripts), the ranking is the entry
   const at = pricing().anchor;
-  // A top-level decision (no anchor yet) begins: lever G's held boards are counted from 0 (boards.ts BOARDS_CAP)
+  // A top-level decision (no anchor yet) begins: the shared boards held are counted from 0 (boards.ts BOARDS_CAP)
   if (!at) boardsTop();
   if (at?.root === state && at.side === side && pricing().known[side]) return fn();
   const hand = side === 'corp' ? state.corp.hq : state.runner.grip;

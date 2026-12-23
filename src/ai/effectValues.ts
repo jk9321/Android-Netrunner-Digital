@@ -588,7 +588,7 @@ export function corpEffect(state: GameState, code: string, rezzed = false, iced 
   const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, iced) : P(K.payoutCorpBare);
   const agenda = pointGain(progress(state, 'corp'), agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
-  // A tag on the Runner (ai-value-time step 2): 4 of the formulas read it, so it is worked out on the first read, at the
+  // A tag on the Runner: 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
   const fx = corpFormula(state, code, { cost, rezzed, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
