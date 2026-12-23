@@ -73,7 +73,7 @@ const allCards = (s: GameState): CardInstance[] => {
   const { corp, runner } = s;
   [corp.identity, runner.identity].forEach(add);
   for (const srv of Object.values(corp.servers)) [...srv.ice, ...srv.root].forEach(add);
-  for (const l of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, corp.scoreArea, runner.grip, runner.stack, runner.heap, runner.rig.programs, runner.rig.hardware, runner.rig.resources, runner.scoreArea, s.removedFromGame]) l.forEach(add);
+  for (const l of [corp.hq, corp.rd, corp.archives.faceUp, corp.archives.faceDown, corp.scoreArea, runner.grip, runner.stack, runner.heap, runner.rig.programs, runner.rig.hardware, runner.rig.resources, runner.scoreArea, s.removedFromGame, s.setAside ?? []]) l.forEach(add);
   return out;
 };
 
@@ -193,6 +193,12 @@ export function reconChecks(checker: LeakChecker, { state, side, view, ids, hidd
   }
   for (const p of recon.pendingPrompts) for (const id of JSON.stringify(p).match(/\b[cr]\d+\b/g) ?? []) run('findCardAnywhere', () => findCardAnywhere(recon, id));
   if (prev) run('cardFates', () => cardFates(prev, recon));
+
+  // Every card a prompt offers is in the rebuilt state: the prompt draws nothing for one that isn't, and it can't be picked
+  for (const p of recon.pendingPrompts) {
+    if (p.kind !== 'effect_cards') continue;
+    for (const id of p.candidateIds) if (!findCardAnywhere(recon, id)) fail('recon', `${id}, offered by "${p.message}", is not on screen`);
+  }
 
   // 3. The seat against the engine (the acting side only: the others have no legal actions)
   if (actingSide(state) === side && !state.winner) {
