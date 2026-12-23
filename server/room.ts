@@ -646,6 +646,9 @@ export class RoomCore {
     if (keys.has(unorderedKey(action))) return true;
     if (legal.length === 0) return false;
     if (action.type === 'INSTALL_CARD') return !!action.trashFirst?.length || action.hostInstanceId !== undefined;
+    // Any exact set for a listed breaker: past a limit the list names one set per count of each subroutine
+    // (legalActions.ts breakSets); the engine checks the set
+    if (action.type === 'BREAK_SUBROUTINE') return legal.some(a => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === action.breakerInstanceId);
     if (action.type !== 'RESOLVE_PROMPT') return false;
     const prompt = this.viewsFor(side).views[side].pendingPrompts[0];
     if (!prompt || prompt.id !== action.promptId) return false;

@@ -3,7 +3,7 @@ import { GameAction } from '../types/actions';
 import { GameState } from '../types/state';
 import { isLegalAction } from './gameEngine';
 import { activePrompt } from './prompts';
-import { breakerScript, encounteredIce } from './ice';
+import { breakerScript, encounteredIce, iceSubroutines } from './ice';
 import { abilitySources, abilityUsableFrom } from './actions/ability';
 import { ANY_DISCOUNT, canInstallFaceUp, combinationsOf, makeRoomSets, playableHostZones } from './actions/install';
 import { findCardAnywhere, namesRepeat, offeredCandidates } from './helpers';
@@ -197,10 +197,8 @@ function breakCandidates(state: GameState): GameAction[] {
     const script = breakerScript(card);
     if (!script) continue;
     actions.push({ type: 'BOOST_BREAKER', player: 'runner', breakerInstanceId: card.instanceId });
-    for (let k = 1; k <= script.breakMax; k++) {
-      for (const subroutineIndices of combinations(unbroken, k)) {
-        actions.push({ type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: card.instanceId, subroutineIndices });
-      }
+    for (const subroutineIndices of breakSets(state, unbroken, script.breakMax)) {
+      actions.push({ type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: card.instanceId, subroutineIndices });
     }
   }
   for (const subroutineIndex of unbroken) {
@@ -292,6 +290,42 @@ function makeRoomAnswers(state: GameState, card: CardInstance, answer: (trashFir
     if (answers.length > 0) return answers;
   }
   return [];
+}
+
+/** Most break sets listed for one breaker before interchangeable subroutines are listed by count. */
+const BREAK_SET_LIMIT = 256;
+
+/**
+ * The sets of unbroken subroutines a breaker that breaks up to `max` at once is offered: every set of 1 to `max`, while
+ * there are at most BREAK_SET_LIMIT of them. Past that (Orca against Starlit Knight at many tags, rules 9.8.3: 2^n sets)
+ * copies of the same subroutine are interchangeable, so each count of each one is listed once, lowest indices first.
+ * Any other exact set stays legal: the engine judges the action itself (seatCan and the game server accept a set of
+ * a listed breaker), so a player still picks which subroutines to break.
+ */
+function breakSets(state: GameState, unbroken: number[], max: number): number[][] {
+  const k = Math.min(max, unbroken.length);
+  let total = 0;
+  for (let j = 1, c = 1; j <= k && total <= BREAK_SET_LIMIT; j++) total += c = (c * (unbroken.length - j + 1)) / j;
+  if (total <= BREAK_SET_LIMIT) return Array.from({ length: k }, (_, j) => combinations(unbroken, j + 1)).flat();
+  const ice = encounteredIce(state);
+  const subs = ice ? iceSubroutines(state, ice) : [];
+  const kinds = new Map<unknown, number[]>();
+  for (const i of unbroken) {
+    const kind = subs[i] ?? i;
+    kinds.set(kind, [...(kinds.get(kind) ?? []), i]);
+  }
+  const groups = [...kinds.values()];
+  const sets: number[][] = [];
+  const pick = (g: number, chosen: number[]) => {
+    if (sets.length >= BREAK_SET_LIMIT * 16) return;
+    if (g === groups.length) {
+      if (chosen.length > 0 && chosen.length <= k) sets.push([...chosen].sort((a, b) => a - b));
+      return;
+    }
+    for (let n = 0; n <= groups[g].length && chosen.length + n <= k; n++) pick(g + 1, [...chosen, ...groups[g].slice(0, n)]);
+  };
+  pick(0, []);
+  return sets;
 }
 
 function combinations<T>(items: T[], k: number): T[][] {

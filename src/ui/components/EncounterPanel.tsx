@@ -208,7 +208,9 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     }
     if (state === q.lastState) return;
     const [next, ...rest] = q.actions;
-    const matched = legal.find(a => sameEncounterAction(a, next));
+    // A break of an exact set the list doesn't spell out (it lists interchangeable subroutines by count when there are
+    // many: Orca against Starlit Knight) is the seat's to judge
+    const matched = legal.find(a => sameEncounterAction(a, next)) ?? (next.type === 'BREAK_SUBROUTINE' && seat.can(next) ? next : undefined);
     if (!matched) {
       q.actions = [];
       return;
@@ -216,7 +218,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     q.actions = rest;
     q.lastState = state;
     onAction(matched);
-  }, [state, encounterKey, readOnly, encounter?.resolvingIndex, legal, onAction]);
+  }, [state, encounterKey, readOnly, encounter?.resolvingIndex, legal, onAction, seat]);
 
   if (!encounter || !ice) return null;
 
