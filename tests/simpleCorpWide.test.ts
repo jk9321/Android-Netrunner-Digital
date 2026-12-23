@@ -73,8 +73,8 @@ describe('a wide deck plays WIDE_STEPS', () => {
     expect(rules(s)).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
   });
 
-  it("wide: a bare remote holding an asset gets its first ice with no money to spare (that install costs 0, rule 1.16.6b)", () => {
-    const s = wide([DRAFTER], 0);
+  it('wide: a bare remote holding an asset gets its first ice while the money keeps the floor', () => {
+    const s = wide([DRAFTER], 10);
     installIceForTest(s, DRAFTER, 'hq', false);
     installIceForTest(s, DRAFTER, 'rd', false);
     installCorpForTest(s, WAGE, 'remote-1', true);
@@ -85,7 +85,7 @@ describe('a wide deck plays WIDE_STEPS', () => {
     let s = deck([DRAFTER], [FULLY, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
     for (const id of Object.keys(s.corp.servers)) if (s.corp.servers[id].isRemote) delete s.corp.servers[id];
     if (s.turnStep?.kind === 'corp_turn_start') s = executeAction(s, getLegalActions(s, 'corp').find(a => a.type === 'START_TURN')!);
-    s.corp.credits = 0;
+    s.corp.credits = 10;
     s.corp.clicks = 3;
     installIceForTest(s, DRAFTER, 'hq', false);
     installIceForTest(s, DRAFTER, 'rd', false);

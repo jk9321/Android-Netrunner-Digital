@@ -913,8 +913,8 @@ const STEPS: Record<string, Step> = {
     if (!m.iceInHq.length || !wideDeck(m.s)) return undefined;
     const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
     if (!bare) return undefined;
-    // A server's first ice installs for 0 (rule 1.16.6b): no money test
-    return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
+    const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
+    return pick && m.credits - installCost(bare) >= m.floor ? pick.action : undefined;
   },
   // Wide deck: an agenda as a root only where it holds over the Runner's next turn (windowStep without its jam valve)
   windowLocked: m => windowStep(m, false),
