@@ -16,7 +16,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | Steal and access risk by server (how often the Runner gets in; what one breach takes) | `runRate`, `breachChance`, `breachPool`, `centralAccess` (src/ai/accessRisk.ts; ai-risk-by-server …) [names `runShare`, `anySuccess`, `stealOdds`, `agendaWorth`, `runSuccess`, `hqAgendasExposure`] | **0** | AI-RISK-BY-SERVER | ai-risk-by-server |
 | Agenda odds (what an access is worth) | two pools: the Corp's own knowledge, `corpPools` and `stake` (src/ai/corp/pools.ts, Step 4 Stage A …) | 6 (5, plus 1 found by Stage D item 4: below): the Corp pool is single (its three stake computations …) | AI-AGENDA-ODDS | Step 4 Stage A (Corp pool) |
 | Price of a game end | `sampledEndWorth` beside `flatlineWorth` (valueModel) | 3, but the sampled Runner reply no longer reads evaluate's ±1000 (Step 1, 004c789: a sampled end is …) [names `HeuristicRunnerAI`] | AI-TERMINAL-PRICE | Step 1 (sampled reply only) |
-| The scoring remote (the remote the next agenda goes to, and the one the planned stake sits on) | `scoringRemote` (src/ai/board.ts) [names `protects`, `playedWorth`] | **0 after F139** (was 2: `board.ts mainRemote`, read by `iceValues.ts`, and …) | F139 (red team adversarial/2026-12-02-f139 S2, M3) | F139 |
+| The scoring remote: where the next agenda goes (the planned stake) and where the Corp is scoring now (the Corp's rules), one list and one sort | `nextAgendaRemote`, `scoringRemoteNow` (src/ai/board.ts) [names `protects`, `playedWorth`] | **0 after F327** (F139 folded `board.ts mainRemote`; F327 folded `simpleCorp.ts scoringRemote`) | F139 (red team adversarial/2026-12-02-f139 S2, M3), F327 | F139, F327 |
 | A card held in HQ | `ownHandValue` (handValues; valuation row V3), no winner picked in V-A | **5** (recounted by the valuation audit, AI-HAND-TWO-CURRENCIES; corrected in V-A …) [names `ownHandValue`, `handValue`, `scoreOutcome`, `keepValue`, `hqTrashCardsLoss`, `arrivalTerms`] | AI-HAND-TWO-CURRENCIES | Stage C (the flat), Step 5 |
 | An advance on an unknown asset (bluff) | `placedCounterWorth` (effectValues) | **0 after Stage C: single.** The flat 1.2 went with `advanceScore` (C7). | AI-FLAT-NUMBERS | Stage C |
 | Runner-reply samples a Corp planner line gets (the reply budget) | `decisionBudget` (src/ai/runnerReply.ts, untangle U1d commit 1: a `ReplyBudget` policy built once …) | **0: single.** The reply's default range (`replySampled`, read at call time) serves only callers … | untangle plan rev 2, U1d | ai-untangle-u1d |
@@ -466,7 +466,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 1 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 31993 |
+| lines of src/ai | 31988 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
