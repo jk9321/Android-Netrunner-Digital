@@ -29,9 +29,9 @@ export const tuning = {
      * +0.4 +- 0.5 for the Corp.
      */
     tagUseWorth: true,
-    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). */
+    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). An off switch for ablations; delete it when they are done. */
     runnerReply: true,
-    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). */
+    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). An off switch for ablations; delete it when they are done. */
     turnPlanner: { runner: true },
     /**
      * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
@@ -41,12 +41,14 @@ export const tuning = {
     /**
      * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
      * 1.17.2, 1.17.3). Off: the planner plays on with the rule ranking. scoreNow does not cover it:
-     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda.
+     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda. An off switch for ablations; delete it
+     * when they are done.
      */
     winNow: true,
     /**
      * The same exact search as winNow with the target "score an agenda this turn" (winNow.ts scoreNowAction; rules
      * 1.17.3a-c, 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner.
+     * An off switch for ablations; delete it when they are done.
      */
     scoreNow: true,
     /**
