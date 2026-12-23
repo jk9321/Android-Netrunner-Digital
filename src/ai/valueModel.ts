@@ -2,12 +2,6 @@
  * The AI's exchange rates, in credits: what a click, a card, a credit, a
  * counter, a point, a tag and the like are worth, in one place, so every
  * part of the AI prices them the same way.
- *
- * Step 1 of the value model (plan: https://claude.ai/artifact/FRSCNV6bvpe1iExG7VmNod)
- * only gathers the numbers the board evaluation already used, so play is
- * unchanged. Later steps replace them with the curves in the plan (the
- * credit slide against a need, clicks set by the best play, points and
- * damage clocks), each behind its own tuning.plan switch.
  */
 import { CardInstance, GameState, SideCode, cardDef, getCardScript, rezCostOf } from '../core';
 import { openInstalled, pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
@@ -18,7 +12,7 @@ import { Diagnostics, note } from './diagnostics';
 import { printedGain } from './printedGains';
 
 /**
- * The rates that are not learnable settings. The learnable rates that stood here are entries of the settings table
+ * The rates that are not learnable settings. The learnable rates are entries of the settings table
  * (params.ts; read `P(K.<id>)`): handCore and drawnCard (a card in hand: each of the first handCoreCards, and one beyond
  * them up to the limit), tagAgainstRunner (the flat rate of a tag; tagsWorth prices tags on the tag clock), ice and
  * rezzedIceCostShare (installed ice: unrezzed, and rezzed plus a share of its rez cost), the counters by what they do on the card (Jeff's rule: never by counter type alone): hostedCreditCounter
@@ -38,9 +32,9 @@ export const RATES = {
 } as const;
 
 /*
- * Step 2: the agreed curves. Each is switched by its own tuning.plan flag
- * (clickRate, creditSlide, pointClock, handFilter); with a flag off the
- * step-1 number above is used.
+ * The curves, each switched by its own tuning.plan flag (clickRate,
+ * creditSlide, pointClock, handFilter); with a flag off the flat number above
+ * is used.
  */
 
 /**
@@ -349,8 +343,7 @@ export const rdAfterDraw = (state: GameState): number => state.corp.rd.length - 
 
 /**
  * The Corp's points scale for `viewer` (default the frame's side): P(K.corpPoints) in the Corp's own view only, 1 in the
- * Runner's (the entry is Corp-only; every reader is gated
- * at round-0's 1).
+ * Runner's (the entry is Corp-only; 1 is its round-0 value).
  */
 export const corpPointScale = (viewer: SideCode | null = actingSide()): number => (viewer === 'corp' ? P(K.corpPoints) : 1);
 
@@ -687,7 +680,7 @@ export function positionSerial(state: GameState): number {
 }
 
 /**
- * The entries of a value map keyed by the position itself (F3):
+ * The entries of a value map keyed by the position itself:
  * the map hangs on the GameState object, so a value is only ever served for the board it was worked out on, and the
  * entries die with their state (no size cap, no game scope). The inner key holds only what is not in the state. Exact
  * only while no code writes to a state after a value was asked on it (askedFreeze checks that in the tests).
@@ -720,7 +713,7 @@ export function freezeAsked(state: GameState): GameState {
   return state;
 }
 /**
- * Test-only tripwire (F3): an asked state is read only. With `on`, a state is frozen
+ * Test-only tripwire: an asked state is read only. With `on`, a state is frozen
  * through and through when its first stateEntries entry is made, so any later write to it throws (strict mode). On in
  * the test runs (tests/setup.ts), off in play.
  */

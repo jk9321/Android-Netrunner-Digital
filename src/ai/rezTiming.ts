@@ -12,10 +12,10 @@ import { simulate } from './promptOutcome';
 import { CARD_PROFILES } from './cardProfiles';
 import { isEconAsset } from './cardValues';
 
-// Rez timing for the Corp, read by every Corp agent (SimpleCorpAI and the old corp/ pipeline): when a root card's rez is
+// Rez timing for the Corp (SimpleCorpAI and winNow read it): when a root card's rez is
 // due on the Corp's own turn (its window by the card: turn-start payers, click money, click-only assets, Spin Doctor,
 // La Costa Grid's counter, Clearinghouse's switch), what a rez at a run's window does to the Corp's stop (rezForRun), and
-// whether Archives is worth ice. Moved out of corp/rez.ts so the shared rule outlives the old decision code.
+// whether Archives is worth ice.
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 

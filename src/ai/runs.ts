@@ -25,7 +25,7 @@ export const NOTHING = 1e-9;
 export interface RunOptions {
   /**
    * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Runner's line with the stoppers left
-   * out, as the tests compare it (the old Corp's rez model read it so; its port went with it).
+   * out, as the tests compare it.
    */
   noStoppers?: boolean;
   bonusCredits?: number;

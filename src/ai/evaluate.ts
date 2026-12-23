@@ -689,7 +689,7 @@ export const cardTag = (state: GameState, code: string, removed = false, card?: 
   pricing().averaging || !onBoard(state, code, card) ? P(K.tagAgainstRunner) : removed ? tagRemoved(state) : tagTaken(state);
 
 /**
- * `memoHome` (ai-value-time step 1): the state `state` was copied from with only the Runner's clicks changed (tagCost's
+ * `memoHome`: the state `state` was copied from with only the Runner's clicks changed (tagCost's
  * one-click-fewer copy). The clock's per-turn loss is then kept on that original, keyed with the copy's clicks, so it
  * is worked out once per original board and not once per copy; the work still runs on the copy.
  */

@@ -16,9 +16,9 @@ import { serverHold } from './corp/hold';
  *
  * At 6-6 with Above the Law and Slash and Burn Agriculture in HQ and 18 credits, the Corp could install Above the Law,
  * use Slash and Burn ("[click], 1[credit], reveal and trash this agenda from HQ: place 2 advancement counters on 1
- * installed card that you can advance") on it, advance it once and score it: 8 points. Neither Normal nor the old Hard level found it:
- * the planner plays each candidate on with the rule ranking, which never chains an HQ ability onto the agenda it just
- * installed, and Hard's look-ahead takes the rule ranking's top four.
+ * installed card that you can advance") on it, advance it once and score it: 8 points. The planner alone misses it:
+ * it plays each candidate on with the rule ranking, which never chains an HQ ability onto the agenda it just
+ * installed.
  *
  * Rules: an agenda whose advancement counters reach its requirement may be scored, which is not an action and costs no
  * click (1.17.3a-c); a player with 7 or more points wins at the next checkpoint (1.17.2).

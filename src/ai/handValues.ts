@@ -355,10 +355,9 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
   const money = drawMoney(state, side, when);
   const rootAvg = rootDeckAverage(state, side, deck, money);
   if (rootAvg !== undefined) return rootAvg;
-  // By position (F3, netrunner-ai/cache-keys/: the string key of game, turn, credits, fingerprint and deck let wrong
-  // hits through from another board): the map is on the asked state (stateEntries), the inner key only what is not in
-  // the state, the pricing key, the side, the money the cards are tested against (drawMoney, not `when`) and the
-  // Pricing fields outside the pricing key (frameKeys().context)
+  // By position: the map is on the asked state (stateEntries), the inner key only what is not in the state: the pricing
+  // key, the side, the money the cards are tested against (drawMoney, not `when`) and the pricing fields outside the
+  // pricing key (frameKeys().context)
   const keys = frameKeys();
   const key = `${keys.deck}:${side}:${money}:${keys.context}`;
   const entries = stateEntries(deckAverage, state);
@@ -387,11 +386,11 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
  */
 export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, checked: 0, mismatches: 0 };
 /**
- * Planner speed tier 2 (bars/planner-fast-deckavg.md): in the Corp's decisions, either side's deck average prices each
+ * In the Corp's decisions, either side's deck average prices each
  * deck card's played worth once, on the decision's own board (its root, the anchor inDecision made), and averages
  * them over the deck the asking board holds (a card the line drew is out of it), held as soon as that board's
- * credits allow. Repricing every deck card on every board was 59% of the Corp's decision time
- * (planner-fast-step1.md). Undefined (the per-board price) where atDeckRoot says no.
+ * credits allow (repricing every deck card on every board cost 59% of the Corp's decision
+ * time). Undefined (the per-board price) where atDeckRoot says no.
  * Cache: anchor.deckValues, per decision (a new anchor each time inDecision opens another board), keyed by the
  * pricing context and side, then the card. Audited by tests/rootDeckAverage.test.ts (every hit priced again).
  */
@@ -498,9 +497,9 @@ export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
 export function clickWorth(state: GameState, side: SideCode): number {
   const player = side === 'corp' ? state.corp : state.runner;
   const clicks = Math.max(1, player.clicks);
-  // By position (F3, netrunner-ai/cache-keys/count-note.md; valueModel stateEntries): the map hangs on the GameState
-  // object, so the board is the key; inside it, the pricing context (frameKeys().pricing, frameKeys().context) and the side. Before, a key of
-  // game, turn, clicks, credits, hand and fingerprint let 8,404 of 262k checked hits through from another board
+  // By position (valueModel stateEntries): the map hangs on the GameState object, so the board is the key; inside it,
+  // the pricing context (frameKeys().pricing, frameKeys().context) and the side. A key built from game, turn, clicks,
+  // credits, hand and fingerprint serves hits from another board
   const keys = frameKeys();
   const key = `${keys.pricing}:${side}:${keys.context}`;
   const entries = stateEntries(clickCache, state);
