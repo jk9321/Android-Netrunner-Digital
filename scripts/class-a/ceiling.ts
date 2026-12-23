@@ -2,6 +2,8 @@
  * Class A: how much would one better habit win? Ceilings, with the Corp's real cards known to the script.
  *   gift: hq (turns 4 to 12, HQ open for nothing: the first click runs HQ) | steal (at a turn's start, an agenda in a remote
  *   that a run with today's play steals: that run is made) | reach (the same, with programs installed during the run)
+ *   plan (steal, and up to two set-up plays and credit clicks before the run: the shortest line that steals is played)
+ *   | econ (no hidden cards: a click for 1 credit or 1 card becomes one of the deck's own money or draw cards, if one is playable)
  * From boon.ts:
  * Class A: what is a deck short of? Plays the class-a deals with one gift to the Runner at the start of its turns, and
  * writes who won. The base is the plain recording of the same deals on the same commit. Measurement only.
@@ -48,8 +50,10 @@ function give(s0: GameState): { state: GameState; given: boolean } {
 let reached: string[] = [];
 let kept: string[] = [];
 
+const mayRun = (s: GameState, server: string): boolean => getLegalActions(s, 'runner').some(a => a.type === 'INITIATE_RUN' && a.targetServerId === server);
 /** The run made from here with both computer players' own play; `use`: at ice the rig can't break, a program installed during the run may open it. */
 function forced(s0: GameState, server: string, use: boolean): GameState {
+  if (!mayRun(s0, server)) return s0;
   for (const c of Object.values(aiCacheClears)) (c as () => void)();
   let s = executeAction(s0, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server } as GameAction);
   const agents = { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') };
@@ -76,14 +80,72 @@ function forced(s0: GameState, server: string, use: boolean): GameState {
   return s;
 }
 
+const MONEY = ['Sure Gamble', 'Environmental Testing', 'Coalescence', 'Daily Casts', 'Creative Commission', 'Fermenter', 'Dr. Nuka Vrolyck', 'Urban Art Vernissage', 'LilyPAD', 'Ritual', 'VRcation', 'Blueberry!™ Diesel', 'Steelskin Scarring', 'Carpe Diem', 'DreamNet', 'Info Bounty', 'The Class Act'];
+const ONE = ['Dr. Nuka Vrolyck', 'LilyPAD', 'Environmental Testing', 'Urban Art Vernissage'];
+/** The money or draw card in the grip the Runner can play now for no extra trash, in the list's order. */
+function money(s: GameState): GameAction | undefined {
+  const legal = getLegalActions(s, 'runner').filter(a => a.type === 'INSTALL_CARD' || a.type === 'PLAY_OPERATION_OR_EVENT');
+  for (const title of MONEY) {
+    const c = s.runner.grip.find(x => cardDef(x).title === title);
+    if (!c || (ONE.includes(title) && [...s.runner.rig.resources, ...s.runner.rig.hardware].some(x => cardDef(x).title === title))) continue;
+    if ((title === 'Ritual' && s.runner.clicks < 3) || (['VRcation', 'Steelskin Scarring'].includes(title) && s.runner.grip.length > 3)) continue;
+    const a = legal.find(x => 'cardInstanceId' in x && x.cardInstanceId === c.instanceId && !Object.entries(x).some(([k, v]) => /trash/i.test(k) && Array.isArray(v) && v.length));
+    if (a) return a;
+  }
+  return undefined;
+}
+
+/** The set-up plays worth trying: every install, money event and paid ability, and a credit; the computer answers their prompts. */
+function setups(s: GameState): GameAction[] {
+  const seen = new Set<string>();
+  return getLegalActions(s, 'runner').filter(a => {
+    if (a.type !== 'INSTALL_CARD' && a.type !== 'USE_ABILITY' && a.type !== 'PLAY_OPERATION_OR_EVENT') return false;
+    const c = [...s.runner.grip, ...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].find(x => x.instanceId === a.cardInstanceId);
+    if (!c || (a.type === 'PLAY_OPERATION_OR_EVENT' && !/^(gain|draw)/i.test(cardDef(c).stripped_text ?? ''))) return false;
+    const key = JSON.stringify({ ...a, cardInstanceId: cardDef(c).title });
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+function play(s0: GameState, a: GameAction): GameState | undefined {
+  let s = executeAction(s0, a);
+  const agents = { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') };
+  for (let q = 0; q < 20 && activePrompt(s); q++) { const g = new GameRunner(s, agents); if (!g.step()) return undefined; s = g.state; }
+  return s.winner || s.activeRun || s.activePlayer !== 'runner' || activePrompt(s) ? undefined : s;
+}
+const credit = (s: GameState): GameState | undefined => (s.runner.clicks > 1 ? play(s, { type: 'GAIN_CREDIT', player: 'runner' }) : undefined);
+
+/** The shortest line this turn that steals from a remote holding an agenda: 0 to 2 set-ups, then credits, then the run. */
+function plan(s0: GameState): GameState | undefined {
+  const target = Object.values(s0.corp.servers).filter(v => v.isRemote && v.root.some(c => cardDef(c).type_code === 'agenda')).map(v => v.id);
+  if (!target.length) return undefined;
+  let budget = 220, layer: GameState[] = [s0];
+  for (let depth = 0; depth <= 2; depth++) {
+    const next: GameState[] = [];
+    for (const b of layer) {
+      for (let x: GameState | undefined = b, k = 0; x && k < 4 - depth; x = credit(x), k++) for (const id of target) {
+        if (budget-- <= 0) return undefined;
+        if (!x.corp.servers[id] || x.runner.clicks < 1) continue;
+        const end = forced(x, id, false);
+        if (end.runner.score > s0.runner.score && end.winner !== 'corp') return end;
+      }
+      if (depth < 2 && b.runner.clicks > 1) for (const a of setups(b)) { const y = play(b, a); if (y) next.push(y); }
+    }
+    layer = next;
+  }
+  return undefined;
+}
+
 function act(s: GameState): { state: GameState; given: boolean } {
   if (gift === 'hq') {
-    const free = s.turnNumber >= 4 && s.turnNumber <= 12 && s.corp.servers.hq.ice.every(c => {
+    const free = mayRun(s, 'hq') && s.turnNumber >= 4 && s.turnNumber <= 12 && s.corp.servers.hq.ice.every(c => {
       const up = { ...c, isRezzed: true };
       return (!c.isRezzed && (cardDef(c).cost ?? 0) > s.corp.credits) || !/end the run/i.test(cardDef(c).stripped_text ?? '') || bestBreakPlan(s, up, iceSubroutines(s, up).length)?.credits === 0;
     });
     return free ? { state: executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' } as GameAction), given: true } : { state: s, given: false };
   }
+  if (gift === 'plan') { const end = plan(s); return { state: end ?? s, given: !!end }; }
   for (const v of Object.values(s.corp.servers)) {
     if (!v.isRemote || !v.root.some(c => cardDef(c).type_code === 'agenda')) continue;
     for (const use of gift === 'reach' ? [false, true] : [false]) {
@@ -105,9 +167,17 @@ for (const [seed, corp, runner] of deals.filter(d => only.test(d[2])).filter((_,
   kept = [];
   while (!game.state.winner && n++ < 20000) {
     const s = game.state;
+    if (gift === 'econ') {
+      if (!game.step()) break;
+      if (s.activePlayer === 'runner' && !s.activeRun && !activePrompt(s) && (game.last?.type === 'GAIN_CREDIT' || game.last?.type === 'DRAW_CARD') && game.last.player === 'runner') {
+        const a = money(s);
+        if (a) { game.state = executeAction(s, a); given++; }
+      }
+      continue;
+    }
     if (gift !== 'none' && s.activePlayer === 'runner' && s.turnNumber !== turn && s.runner.clicks > 0 && !s.activeRun && !activePrompt(s)) {
       turn = s.turnNumber;
-      const g = ['hq', 'steal', 'reach'].includes(gift) ? act(s) : give(s);
+      const g = ['hq', 'steal', 'reach', 'plan'].includes(gift) ? act(s) : give(s);
       if (g.given) { game.state = g.state; given++; }
     }
     if (!game.step()) break;
