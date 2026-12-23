@@ -80,7 +80,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // "Whenever you trash a card you are accessing, place 1 virus counter on this program."
     runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } }, trashReward: { on: 'access', counter: 'virus' } },
     // Measured by games played on with the counter kept and with it taken off (160 boards, two Standard decks, 8 credits a
-    // point): on an empty Audrey +1.21 points (2 SE 0.29), alike with and without an ice only she breaks and for a card
+    // point): on an empty Audrey +1.10 points (2 SE 0.24), alike with and without an ice only she breaks and for a card
     // trashed from HQ, R&D or a server; on one that holds a counter -0.32 (2 SE 0.46)
     counters: { virus: () => 0 },
     firstCounter: { virus: 10 },
