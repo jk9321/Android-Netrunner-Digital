@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCardInstance, executeAction, GameAction, GameState, getLegalActions, isLegalAction } from '../src/core';
 import { seatCan } from '../src/ui/seatLegality';
-import { cont, installIceForTest, newGame, run } from './helpers';
+import { answer, cont, installIceForTest, keepGoing, newGame, run, useAbility } from './helpers';
 
 const ORCA = '33089';
 const STARLIT = '34053';
@@ -52,4 +52,28 @@ describe('break sets for a breaker with no limit', () => {
   it('a short list is unchanged: every subset at 2 tags', () => {
     expect(breaks(knightBoard(2))).toHaveLength(2 ** 4 - 1);
   });
+
+  // Matryoshka's "X credits: break X subroutines" asks X, then which X (rules 1.15.1): the same list by count
+  it('Matryoshka against Starlit Knight at 25 tags: the list and the "which X" question stay small', { timeout: 60_000 }, () => {
+    const s0 = newGame();
+    installIceForTest(s0, STARLIT, 'hq');
+    const m = createCardInstance(s0, '33094');
+    m.isRezzed = true;
+    m.hostedCards = [createCardInstance(s0, '33094')];
+    s0.runner.rig.programs.push(m);
+    s0.runner.tags = 25;
+    s0.corp.score = 4;
+    s0.runner.credits = 30;
+    let s = cont(run(s0, 'hq'));
+    for (let i = 0; i < 3 && !s.activeRun?.encounter; i++) s = cont(s);
+    const t0 = Date.now();
+    expect(getLegalActions(s, 'runner').length).toBeGreaterThan(0);
+    s = useAbility(s, 'runner', m.instanceId, 1);
+    s = keepGoing(answer(s, { kind: 'effect_choice', optionId: '3' }));
+    const p = s.pendingPrompts[0];
+    // 1 or 2 of the two printed tag subroutines (each its own) with the rest from the 25 "End the run.": 4 sets of 3
+    expect(p?.kind === 'effect_choice' && p.options.length).toBe(4);
+    expect(Date.now() - t0).toBeLessThan(20_000);
+  });
 });
+

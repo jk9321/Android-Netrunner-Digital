@@ -16,8 +16,7 @@ import {
   installedIce,
   spendCredits,
 } from '../../../engine/cardEffects';
-import { breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, isIcebreaker, markSubroutinesBroken } from '../../../engine/ice';
-import { combinationsOf } from '../../../engine/actions/install';
+import { breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, isIcebreaker, markSubroutinesBroken, subroutineSets } from '../../../engine/ice';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import { encounterFlag, setEncounterFlag } from '../../../engine/flags';
 import { CardScript, EffectContext } from '../../types';
@@ -304,7 +303,7 @@ function matryoshkaSets(state: GameState, self: CardInstance, x: number): number
   const ice = encounteredIce(state);
   if (!ice || availableCredits(state, 'runner', abilityPurpose(self)) < x) return [];
   const restrict = activeIceScript(state, ice)?.breakRestriction;
-  return [...combinationsOf(breakableBy(state, self), x)].filter(set => !restrict?.(state, ice, self, set));
+  return subroutineSets(state, breakableBy(state, self), x, x).filter(set => !restrict?.(state, ice, self, set));
 }
 
 function matryoshkaBreak(state: GameState, self: CardInstance, chosen: number[]): void {

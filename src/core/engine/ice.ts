@@ -161,6 +161,47 @@ export function iceStrength(state: GameState, ice: CardInstance): number {
  * the encounter (Stick and Poke, rules 9.8.3a), then its printed ones.
  * Outside an encounter with it, just the printed ones.
  */
+/** Most sets of subroutines one break choice lists before copies of the same subroutine are listed by count. */
+export const SUBROUTINE_SET_LIMIT = 256;
+
+/**
+ * The sets of `min` to `max` of `indices` (subroutines of the encountered ice) a break choice offers, by size: every
+ * one while there are at most SUBROUTINE_SET_LIMIT. Past that (Starlit Knight's X gained "End the run." at X tags,
+ * rules 9.8.3: 2^n sets) copies of the same subroutine are interchangeable, so each count of each is listed once,
+ * lowest indices first.
+ */
+export function subroutineSets(state: GameState, indices: number[], min: number, max: number): number[][] {
+  const n = indices.length;
+  const hi = Math.min(max, n);
+  let total = 0;
+  for (let j = 1, c = 1; j <= hi && total <= SUBROUTINE_SET_LIMIT; j++) {
+    c = (c * (n - j + 1)) / j;
+    if (j >= min) total += c;
+  }
+  if (total <= SUBROUTINE_SET_LIMIT) {
+    const out: number[][] = [];
+    const pick = (from: number, size: number, chosen: number[]) => {
+      if (chosen.length === size) return void out.push(chosen);
+      for (let i = from; i <= n - (size - chosen.length); i++) pick(i + 1, size, [...chosen, indices[i]]);
+    };
+    for (let size = Math.max(1, min); size <= hi; size++) pick(0, size, []);
+    return out;
+  }
+  const ice = encounteredIce(state);
+  const subs = ice ? iceSubroutines(state, ice) : [];
+  const kinds = new Map<unknown, number[]>();
+  for (const i of indices) kinds.set(subs[i] ?? i, [...(kinds.get(subs[i] ?? i) ?? []), i]);
+  const groups = [...kinds.values()];
+  const out: number[][] = [];
+  const pick = (g: number, chosen: number[]) => {
+    if (out.length >= SUBROUTINE_SET_LIMIT * 16) return;
+    if (g === groups.length) return void (chosen.length >= Math.max(1, min) && out.push([...chosen].sort((a, b) => a - b)));
+    for (let k = 0; k <= groups[g].length && chosen.length + k <= hi; k++) pick(g + 1, [...chosen, ...groups[g].slice(0, k)]);
+  };
+  pick(0, []);
+  return out.sort((a, b) => a.length - b.length);
+}
+
 export function iceSubroutines(state: GameState, ice: CardInstance): Subroutine[] {
   const own = ownGains(state, ice);
   const printed = own.before.length || own.after.length ? [...own.before, ...(iceScript(ice)?.subroutines ?? []), ...own.after] : iceScript(ice)?.subroutines ?? [];
