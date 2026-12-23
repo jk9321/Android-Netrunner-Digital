@@ -111,6 +111,11 @@ for (const [seed, corpName, runnerName] of jobs) {
   // agendaCounters cards (Moon Pool): uses, HQ agendas trashed, counters placed on agendas
   const agendaLine = { uses: 0, hqAgendas: 0, counters: 0, onAgenda: 0 };
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
+  // Cards thrown away at the hand limit (`useful`: its own cost was payable with the Corp's credits; agendas counted apart), by title
+  // [cards, useful]; turns with such a discard; turns ending with ice in HQ beside a remote asset with no ice
+  const waste = { turns: 0, cards: 0, useful: 0, agendas: 0, ice: 0, spareIceTurns: 0, thrown: {} as Record<string, number[]> };
+  // Remotes with ice and a root card (what Flood the Market and Fully Operational count) at Corp turns 4, 6 and 10; assets installed
+  const wide = { full: {} as Record<number, number>, assets: 0 };
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
@@ -121,6 +126,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
     if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
       lastTurn = s.turnNumber;
+      if ([4, 6, 10].includes(s.turnNumber)) wide.full[s.turnNumber] = Object.values(s.corp.servers).filter(v => v.isRemote && v.root.length > 0 && v.ice.length > 0).length;
       for (const c of new Set(s.corp.hq.map(c => cardDef(c).title))) use(c)[0]++;
       corpTurns++;
       const hqAg = s.corp.hq.filter(c => typ(c) === 'agenda').length;
@@ -146,6 +152,23 @@ for (const [seed, corpName, runnerName] of jobs) {
       }
     }
     const lp = activePrompt(s);
+    if (lp?.kind === 'discard' && act.player === 'corp' && act.type === 'RESOLVE_PROMPT' && act.choice.kind === 'discard') {
+      const ids = act.choice.cardInstanceIds;
+      waste.turns++;
+      for (const c of s.corp.hq.filter(h => ids.includes(h.instanceId))) {
+        const agenda = typ(c) === 'agenda';
+        const useful = !agenda && (cardDef(c).cost ?? 0) <= s.corp.credits;
+        waste.cards++;
+        waste.agendas += Number(agenda);
+        waste.useful += Number(useful);
+        waste.ice += Number(typ(c) === 'ice');
+        const t = (waste.thrown[cardDef(c).title] ??= [0, 0]);
+        t[0]++;
+        t[1] += Number(useful);
+      }
+    }
+    if (act.player === 'corp' && act.type === 'INSTALL_CARD' && s.corp.hq.some(c => c.instanceId === act.cardInstanceId && typ(c) === 'asset')) wide.assets++;
+    if (s.activePlayer === 'corp' && a.activePlayer === 'runner' && a.corp.hq.some(c => typ(c) === 'ice') && Object.values(a.corp.servers).some(v => v.isRemote && !v.ice.length && v.root.some(c => typ(c) === 'asset'))) waste.spareIceTurns++;
     const lineFact = lp && 'source' in lp ? agendaCountersOf(lp.source.cardCode) : undefined;
     if (lineFact && lp && 'source' in lp && act.type === 'RESOLVE_PROMPT' && act.choice.kind === 'effect_cards') {
       const ids = act.choice.cardInstanceIds;
@@ -349,6 +372,8 @@ for (const [seed, corpName, runnerName] of jobs) {
       cards,
       kinds,
       agendaLine,
+      waste,
+      wide,
       leaks,
       fate: [...fate.values()].map(f => `${f.bare ? 'bare' : 'iced'}:${f.state}${f.state === 'notRun' ? ':' + f.rc : ''}`),
       fateEx,
