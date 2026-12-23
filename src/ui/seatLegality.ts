@@ -124,6 +124,16 @@ export function seatCan(legal: GameAction[], side: SideCode, state: GameState, a
   if (legal.some(a => canonical(a) === key)) return true;
   if (legal.length === 0) return false;
   if (widerTrashOfListed(legal, state, action)) return true;
+  // Any exact set for a breaker the list offers breaks for: past a limit the list names one set per count of each
+  // subroutine (legalActions.ts breakSets), so the engine judges the set the player picked
+  if (action.type === 'BREAK_SUBROUTINE') {
+    if (!legal.some(a => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === action.breakerInstanceId)) return false;
+    try {
+      return isLegalAction(state, action);
+    } catch {
+      return false;
+    }
+  }
   if (validCardsAnswer(state, action)) {
     // A card to install may first need programs trashed (rules 8.5.6c): the engine decides, not the prompt's candidates
     const p = state.pendingPrompts[0];
