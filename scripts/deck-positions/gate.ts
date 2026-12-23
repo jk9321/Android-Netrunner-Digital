@@ -13,7 +13,7 @@
  *       every position of that side, in up to 5 looks; prints fixed, broken, stale, unsteady by kind, the warning and
  *       stop lines (a stop: STOP_BROKEN or more broken and STOP_SHARE of a kind's passing boards), and the time. --base:
  *       compare with another run's results file (--out) of the same position set instead of the stored results. --opt:
- *       SIMPLE settings for this run (the known-duds check: --opt assetWide:true).
+ *       SIMPLE settings for this run (e.g. --opt assetIced:true).
  *   import <draft positions.json> <records> --deck <deck id>
  *       draft positions ({id, kind, seed | game, at, right, wrong?, why, backing}) plus the recorded games become fixture
  *       entries, after the entry check: 5 looks, stored `pass` at 4+ right, `known-fail` at 1 or fewer, `unsteady` at 2

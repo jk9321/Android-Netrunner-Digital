@@ -45,7 +45,7 @@ import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
-import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
+import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, placesCountersOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
@@ -123,11 +123,8 @@ export const SIMPLE = {
    * scoring remote while agendas wait in HQ; a new remote only when there is none.
    */
   assetIced: false,
-  /**
-   * Wide (Jeff 12-20): a deck holding a card whose payoff counts iced remotes with a root card (countsIcedRoots: Flood the
-   * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
-   */
-  assetWide: false,
+  /** A deck plays wide (WIDE_STEPS) when its starting decklist holds this many iced-root payoff cards (Jeff 12-21: a 1-of must not sway it). */
+  wideCopies: 3,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -295,13 +292,43 @@ function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): G
   return find(ctx, a => into(a) && !a.faceUp) ?? find(ctx, a => into(a) && !!a.faceUp);
 }
 
-/** The Corp's own deck (every zone: it knows its deck list, never R&D's order) holds a card that counts iced remotes with a root card. */
-const deckCountsIcedRoots = (s: GameState): boolean =>
-  [...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceUp, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap(v => v.root)].some(c => countsIcedRootsOf(c.cardCode));
+/**
+ * The Corp's starting decklist holds at least `SIMPLE.wideCopies` cards that count iced remotes with a root card: every
+ * zone (it knows its deck list, never R&D's order), so the plan holds once copies are played (Archives: a deck built on
+ * them has its ways back, Jeff 12-21) and one copy is no plan to build around. Exported for tests/simpleCorpWide.test.ts.
+ */
+export const deckCountsIcedRoots = (s: GameState): boolean => startingCorpCards(s).filter(c => countsIcedRootsOf(c.cardCode)).length >= SIMPLE.wideCopies;
+
+/**
+ * The Corp's starting decklist: every Corp card made at setup sits in one of these zones all game (a played operation goes
+ * to Archives as it is played, or to the play area as a lockdown), so a count over them never changes mid-game.
+ */
+function startingCorpCards(s: GameState): CardInstance[] {
+  const corp = s.corp;
+  const installed = Object.values(corp.servers).flatMap(v => [...v.ice, ...v.root]);
+  const away = [...s.runner.scoreArea, ...s.removedFromGame, ...(s.setAside ?? []), ...installed.flatMap(c => c.hostedCards ?? [])].filter(c => cardDef(c).side_code === 'corp');
+  return [...corp.hq, ...corp.rd, ...corp.archives.faceUp, ...corp.archives.faceDown, ...installed, ...corp.scoreArea, ...(corp.lockdown ? [corp.lockdown] : []), ...away];
+}
+
+/**
+ * A wide deck (F372, Jeff 12-20/12-21 deck trait): its starting decklist counts iced roots (deckCountsIcedRoots), so its
+ * main phase follows WIDE_STEPS (one ice a server, roots paired with ice, Fully Operational once a remote is full,
+ * draw-and-install operations before money) and its assets go into empty iced remotes (assetInstall).
+ */
+const wideDeck = (s: GameState): boolean => deckCountsIcedRoots(s);
+/** Remotes with a card in the root and ice in front: what Flood the Market and Fully Operational count. */
+const fullRemotes = (s: GameState): number => remotes(s).filter(v => v.root.length > 0 && v.ice.length > 0).length;
+/** The iced-root payoff that pays out (Fully Operational), not the one that places counters (Flood the Market). */
+const icedRootsPayoff = (code: string): boolean => countsIcedRootsOf(code) && !placesCountersOf(code);
+/** A legal play of an operation in HQ whose card passes `pred`. */
+const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | undefined =>
+  find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
+/** The steps this deck's main phase follows. */
+const stepsOf = (s: GameState): string[] => (wideDeck(s) ? WIDE_STEPS : SIMPLE.steps);
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
-  if (SIMPLE.assetIced) {
+  if (SIMPLE.assetIced || wideDeck(ctx.view)) {
     const s = ctx.view;
     const keep = s.corp.hq.some(isAgenda) ? scoringRemote(s) : undefined;
     const homes = remotes(s)
@@ -780,12 +807,13 @@ function agendaInstall(m: Main): GameAction | undefined {
 }
 
 /** Window: an agenda into the scoring remote when it is locked, or the anti-hoard valve. */
-function windowStep(m: Main): GameAction | undefined {
+function windowStep(m: Main, jam = true): GameAction | undefined {
   const { s, remote, agendasInHq, credits, hq } = m;
   if (!remote) return undefined;
   const install = agendaInstall(m);
   if (!install) return undefined;
   if (locked(s, remote, credits)) return install;
+  if (!jam) return undefined;
   const runnerPts = s.runner.scoreArea.reduce((n, c) => n + (cardDef(c).agenda_points ?? 0), 0);
   const pressure = agendasInHq.length >= SIMPLE.jamHqAgendas || runnerPts >= SIMPLE.jamRunnerPoints || s.corp.rd.length <= SIMPLE.jamRdCards;
   const full = hq.length >= s.corp.handSizeLimit;
@@ -880,14 +908,30 @@ const STEPS: Record<string, Step> = {
     const room = have < SIMPLE.remoteIce || (fitsIt && have < SIMPLE.remoteIceMax && !(where !== 'new' && locked(m.s, where)));
     return room && (fitsIt || have === 0) && canRez(m, where, pick.card) ? pick.action : undefined;
   },
-  // Wide (assetWide): one cheap ice in front of each bare remote holding a non-agenda card, in a deck that counts them
+  // Wide deck: one ice in front of each bare remote holding a non-agenda card
   wide: m => {
-    if (!SIMPLE.assetWide || !m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
+    if (!m.iceInHq.length || !wideDeck(m.s)) return undefined;
     const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
     if (!bare) return undefined;
-    const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
-    return pick && m.credits - installCost(bare) >= m.floor ? pick.action : undefined;
+    // A server's first ice installs for 0 (rule 1.16.6b): no money test
+    return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
   },
+  // Wide deck: an agenda as a root only where it holds over the Runner's next turn (windowStep without its jam valve)
+  windowLocked: m => windowStep(m, false),
+  // Wide deck: a root card into an empty iced remote (assetInstall's homes), never a new remote here
+  pair: m => {
+    for (const c of m.hq.filter(isAsset)) {
+      const a = assetInstall(m.ctx, c);
+      if (a?.type === 'INSTALL_CARD' && !a.asNewRemote) return a;
+    }
+    return undefined;
+  },
+  // Wide deck: Fully Operational once a remote is full, for the look-ahead to judge
+  flop: m => (fullRemotes(m.s) >= 1 ? playFromHq(m, icedRootsPayoff) : undefined),
+  // Wide deck: a draw-and-install operation (Top-Down Solutions) once HQ has ice
+  drawInstall: m => (m.hqServer.ice.length ? playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install) : undefined),
+  // Wide deck: the next ice starts a new remote (a root follows it there: pair)
+  firstIce: m => (m.iceInHq.length ? bestIceFor(m.ctx, 'new', m.iceInHq, true)?.action : undefined),
   // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
   // use, click money with a click left, an upgrade worth it), keeping the floor; a rez costs no click
   rootRez: m => {
@@ -958,9 +1002,11 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  */
 export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'archives', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
+/** A wide deck's order (wideDeck): no second ice anywhere, no jam valve, pairing before the engine, money last. */
+export const WIDE_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'rdFirst', 'windowLocked', 'pair', 'wide', 'flop', 'drawInstall', 'engine', 'firstIce', 'solvent', 'draw', 'money'];
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */
-const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'hq2', 'centrals', 'archives', 'rich']);
+const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'firstIce', 'hq2', 'centrals', 'archives', 'rich']);
 
 /**
  * Where these rules would install the ice `card` now: the first ice step in SIMPLE.steps order that installs it, on a
@@ -1000,7 +1046,7 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     rd: view.corp.servers.rd,
     hqServer: view.corp.servers.hq,
   };
-  for (const name of SIMPLE.steps) {
+  for (const name of stepsOf(view)) {
     if (!ICE_STEPS.has(name)) continue;
     const a = STEPS[name]?.(m);
     if (a?.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId) return [a.asNewRemote ? 'new' : (a.targetServerId ?? 'new')];
@@ -1094,7 +1140,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   };
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
-  for (const name of SIMPLE.steps) {
+  for (const name of stepsOf(s)) {
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
     add(a);
