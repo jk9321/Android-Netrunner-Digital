@@ -18,7 +18,7 @@
  *   (arms=A,C to play some arms only). TRACE=1 prints the Corp's moves of the board's turn and its next turn.
  */
 import { readFileSync } from 'node:fs';
-import { GameAction, GameState, actingSide, cardDef, executeAction, getLegalActions, isLegalAction } from '../../src/core';
+import { GameAction, GameState, actingSide, availableCredits, cardDef, executeAction, getLegalActions, isLegalAction, rezCostOf } from '../../src/core';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { guessHidden } from '../../src/ai/runnerReply';
@@ -122,7 +122,8 @@ function playOut(start: GameState, memory: CorpMemory, arm: Arm, trace: boolean)
   for (const clear of Object.values(aiCacheClears)) clear();
   const T = start.turnNumber;
   const pointsAt0 = start.runner.score;
-  const corp = Object.assign(new SimpleCorpAI(), structuredClone(memory));
+  const corp = new SimpleCorpAI();
+  Object.assign(corp, structuredClone(memory));
   const own = corp.chooseAction.bind(corp);
   let first = true;
   let ruled = 0;
@@ -159,9 +160,30 @@ function playOut(start: GameState, memory: CorpMemory, arm: Arm, trace: boolean)
   const plays = { topDown: 0, fullyOperational: 0, floodTheMarket: 0, handDiscards: 0, freeDiscards: 0, agendaDiscards: 0, topDownDiscards: 0 };
   let installedTurnT = 0;
   const installed0 = installedCount(start);
+  // Going broke (read beside the win result): the Corp's credits at the start of its turns T+1 to T+4, and each Runner
+  // approach to unrezzed ice the Corp could not pay to rez (from the board to the end; `early`: Runner turns T to T+2)
+  const turnStarts: number[] = [];
+  const unpaid = { approaches: 0, unpaid: 0, early: 0, earlyApproaches: 0 };
+  const approached = new Set<string>();
   for (let i = 0; i < 8000 && !g.state.winner; i++) {
     const s = g.state;
     if (!threeOn && s.activePlayer === 'corp' && s.turnNumber === T + 3) threeOn = { credits: s.corp.credits, stolen: s.runner.score - pointsAt0, fullRemotes: fullRemotes(s), freeInHq: s.corp.hq.filter(isFreeKind).length };
+    if (s.activePlayer === 'corp' && s.turnNumber > T && s.turnNumber <= T + 4 && turnStarts.length < s.turnNumber - T) turnStarts.push(s.corp.credits);
+    const run = s.activeRun;
+    if (run?.phase === 'approach_ice' && run.icePosition !== null && !run.positionEmpty) {
+      const ice = s.corp.servers[run.server]?.ice[run.icePosition];
+      const key = `${s.turnNumber}|${s.runsThisTurn.length}|${run.server}|${run.icePosition}`;
+      if (ice && !ice.isRezzed && !approached.has(key)) {
+        approached.add(key);
+        const early = s.turnNumber <= T + 2;
+        unpaid.approaches++;
+        if (early) unpaid.earlyApproaches++;
+        if (rezCostOf(s, ice) > availableCredits(s, 'corp', { kind: 'rez', card: ice })) {
+          unpaid.unpaid++;
+          if (early) unpaid.early++;
+        }
+      }
+    }
     const server = s.activeRun?.server;
     const before = s.runner.score;
     if (!g.step()) break;
@@ -170,7 +192,7 @@ function playOut(start: GameState, memory: CorpMemory, arm: Arm, trace: boolean)
     if (g.state.runner.score > before) stolen[bucket(server)] += g.state.runner.score - before;
     countPlay(s, g.last!, plays);
   }
-  return { agreed, win: g.state.winner === 'corp' ? 1 : 0, points: g.state.corp.score - g.state.runner.score, stolen, threeOn, ruled, installedTurnT, plays };
+  return { agreed, win: g.state.winner === 'corp' ? 1 : 0, points: g.state.corp.score - g.state.runner.score, stolen, threeOn, ruled, installedTurnT, plays, turnStarts, unpaid };
 }
 
 if (import.meta.main) {
