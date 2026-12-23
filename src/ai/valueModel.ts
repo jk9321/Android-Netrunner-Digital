@@ -32,9 +32,9 @@ export const RATES = {
 } as const;
 
 /*
- * The curves, each switched by its own tuning.plan flag (clickRate,
- * creditSlide, pointClock, handFilter); with a flag off the flat number above
- * is used.
+ * The curves: the click prices (clickRate, clickPrice), the credit slide
+ * against a need (creditSlide), the point clock (pointValue) and the
+ * hand-size filter (handFilter).
  */
 
 /**
