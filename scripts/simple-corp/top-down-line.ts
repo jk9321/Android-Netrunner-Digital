@@ -5,8 +5,9 @@
  * wrappers around today's Corp.
  *   A  this click a credit, then today's Corp
  *   B  this click Top-Down Solutions, then today's Corp
- *   C  Top-Down, then on this Corp turn and the next: wherever today's Corp clicks for a credit in its main phase, a legal
- *      install that costs 0 comes first: an asset into an iced remote with an empty root, else a first ice in front of
+ *   C  Top-Down, then on this Corp turn and the next: Top-Down's own install question is answered by the install rule
+ *      below (topDownAnswer), and wherever today's Corp clicks for a credit in its main phase, a legal install that costs
+ *      0 comes first: an asset into an iced remote with an empty root, else a first ice in front of
  *      a remote holding a bare asset, else an asset or a first ice on a new remote. Agendas are not part of the rule.
  *   D  a credit, then the same install rule as C
  * Every sample starts from today's Corp as it stood at the board in the recorded game (warmBoard: the plan it made
@@ -83,6 +84,42 @@ export function warmBoard(b: Board): { state: GameState; memory: CorpMemory; dif
   return { state: s, memory: structuredClone({ ...memoryOf(corp) }) as CorpMemory, differ };
 }
 
+/**
+ * Arm C's answer to Top-Down Solutions' own "install up to 2 cards from HQ" question, by the install rule's order over
+ * the cards it offers: an asset into an iced remote with an empty root, else a first ice in front of a remote holding a
+ * bare asset, else an asset or a first ice on a new remote (all install for 0). `plan` carries the picked card's server
+ * from the card question to the server question. Undefined: not that question, or no card fits (today's Corp answers).
+ */
+function topDownAnswer(s: GameState, plan: { card?: string; target?: string }): GameAction | undefined {
+  const p = s.pendingPrompts[0];
+  if (!p || p.side !== 'corp' || !p.message?.startsWith('Top-Down Solutions: you may install')) {
+    if (p?.kind === 'effect_choice' && plan.card && (p.source?.data as { cardId?: string } | undefined)?.cardId === plan.card) {
+      const pick = getLegalActions(s, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId === plan.target);
+      plan.card = undefined;
+      return pick;
+    }
+    return undefined;
+  }
+  const offered = new Set((p as { candidateIds?: string[] }).candidateIds ?? []);
+  const cards = s.corp.hq.filter(c => offered.has(c.instanceId));
+  const rs = remotes(s);
+  const icedEmpty = rs.find(v => v.ice.length > 0 && v.root.length === 0);
+  const bareAsset = rs.find(v => !v.ice.length && v.root.some(c => cardDef(c).type_code === 'asset') && !v.root.some(c => cardDef(c).type_code === 'agenda'));
+  const asset = cards.find(c => cardDef(c).type_code === 'asset');
+  const ice = cards.find(c => cardDef(c).type_code === 'ice');
+  const pick =
+    (asset && icedEmpty && { card: asset.instanceId, target: icedEmpty.id }) ||
+    (ice && bareAsset && { card: ice.instanceId, target: bareAsset.id }) ||
+    ((asset ?? ice) && { card: (asset ?? ice)!.instanceId, target: 'new' });
+  if (!pick) return undefined;
+  const answer = getLegalActions(s, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds.length === 1 && a.choice.cardInstanceIds[0] === pick.card);
+  if (answer) Object.assign(plan, pick);
+  return answer;
+}
+
+/** Trace only: each remote as id (ice count) root titles. */
+const remotesLine = (s: GameState) => remotes(s).map(v => `${v.id}(${v.ice.length} ice)[${v.root.map(c => cardDef(c).title).join(',')}]`).join(' ');
+
 const credit = (s: GameState) => getLegalActions(s, 'corp').find(a => a.type === 'GAIN_CREDIT');
 const fullRemotes = (s: GameState) => remotes(s).filter(v => v.root.length > 0 && v.ice.length > 0).length;
 const installedCount = (s: GameState) => Object.values(s.corp.servers).reduce((n, v) => n + v.ice.length + v.root.length, 0);
@@ -130,6 +167,7 @@ function playOut(start: GameState, memory: CorpMemory, arm: Arm, trace: boolean)
   // A and D: today's Corp makes the first move itself (so its remembered plan moves on as in the recorded game); the
   // credit is forced only if it picks anything else, and `agreed` says which
   let agreed = 1;
+  const topDown: { card?: string; target?: string } = {};
   corp.chooseAction = s => {
     if (first) {
       first = false;
@@ -141,12 +179,19 @@ function playOut(start: GameState, memory: CorpMemory, arm: Arm, trace: boolean)
       if (!a || !isLegalAction(s, a)) throw new Error(`arm ${arm}: the first move is not legal on the dealt board`);
       return a;
     }
+    if (arm === 'C' && (s.turnNumber === T || s.turnNumber === T + 1)) {
+      const t = topDownAnswer(s, topDown);
+      if (t) {
+        if (trace) console.error(`  [${arm} T${s.turnNumber} c${s.corp.clicks} $${s.corp.credits}] (rule) Top-Down's install question answered by the install rule; remotes ${remotesLine(s)}`);
+        return t;
+      }
+    }
     const a = own(s);
     if ((arm === 'C' || arm === 'D') && a.type === 'GAIN_CREDIT' && corpMain(s) && (s.turnNumber === T || s.turnNumber === T + 1)) {
       const f = freeInstall(s);
       if (f) {
         ruled++;
-        if (trace) console.error(`  [${arm} T${s.turnNumber} c${s.corp.clicks} $${s.corp.credits}] (rule) today's credit click becomes the free install below`);
+        if (trace) console.error(`  [${arm} T${s.turnNumber} c${s.corp.clicks} $${s.corp.credits}] (rule) today's credit click becomes the free install below; remotes ${remotesLine(s)}`);
         return f;
       }
       if (trace) console.error(`  [${arm} T${s.turnNumber} c${s.corp.clicks} $${s.corp.credits}] (rule) no free install: HQ ${s.corp.hq.map(c => cardDef(c).title).join(', ')}`);
