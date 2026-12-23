@@ -625,6 +625,7 @@ function trashStrength(state: GameState, ice: CardInstance): NonNullable<WalkIce
 
 /** The rig's ice trashers and what lowers an ice for them (WalkBoard.iceTrashers), by rig index; none without a trasher. */
 function iceTrashersOf(state: GameState, start: WalkStart): Pick<WalkBoard, 'iceTrashers'> {
+  if (pricing().rootSide === 'corp') return {};
   const rig = start.rig.map((card, idx) => ({ card, idx, facts: CARDS[card.cardCode]?.runFacts }));
   const crews = rig.flatMap(({ card, idx, facts }) => {
     if (!facts?.trashIce) return [];
