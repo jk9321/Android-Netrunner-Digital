@@ -21,6 +21,19 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-23-stronger-corp-ai',
+    date: 'December 23, 2026',
+    title: 'A tougher Corp AI and new run panels',
+    items: [
+      { text: 'AI: The Corp AI is a tougher opponent. It finds more ways to score and win in one turn, plans kills a turn ahead, keeps its kill cards while you are tagged, and stops wasting advancements on cards that gain nothing from them' },
+      { text: 'AI: The Runner AI goes all out for a steal that stops you winning next turn, gets more out of trashing your cards, refills Audrey v2, uses Boomerang properly and thinks twice before running into unknown ice' },
+      { text: 'AI: The Runner AI now uses Arruaceiras Crew to trash your ice' },
+      { text: 'UI/UX: New run panels for both sides, with their own look and animations. Subroutines are now a checklist you tick to break, in encounters and in prompts such as Boomerang\'s' },
+      { text: 'UI/UX: Double-faced identities flip in place with an animation, and the Large card size no longer shrinks cards when Auto fit is on' },
+      { text: 'Bug fixes: Gachapon no longer freezes the game when your stack is low, Nuvem SA pays out whichever card trashes from R&D, and Runner cards can no longer trash a rezzed Kessleroid' },
+    ],
+  },
+  {
     id: '2026-12-21-corp-ai-animations',
     date: 'December 21, 2026',
     title: 'A rebuilt Corp AI, faster turns and more animations',
