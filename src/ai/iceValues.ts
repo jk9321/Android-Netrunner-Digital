@@ -1,5 +1,5 @@
 import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
-import { rezCost } from '../core/engine/cardEffects';
+import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
 import { asRezzed } from './subroutineCosts';
@@ -54,6 +54,46 @@ function stopIncome(state: GameState): number {
   return memo(board, 'runnerTurnIncome', () => runnerTurnIncome(board));
 }
 
+/** More counters than one ice takes to break, so a standing price reads a stocked breaker's later counters only. */
+const STOCKED = 8;
+
+/**
+ * The board with `to` counters on each breaker that spends its own counters and earns them back (its first counter priced
+ * apart, CardAI firstCounter: Audrey v2), where `when` its count holds; itself where none does.
+ */
+function recounted(state: GameState, to: number, key: string, when: (held: number) => boolean): GameState {
+  const kindOf = (c: CardInstance): 'virus' | 'power' | undefined => {
+    const entry = CARDS[c.cardCode];
+    const kind = entry?.firstCounter ? entry.runFacts?.breaker?.breakByCounter?.kind : undefined;
+    return kind && entry.firstCounter?.[kind] !== undefined && when(counters(c, kind)) ? kind : undefined;
+  };
+  if (!state.runner.rig.programs.some(kindOf)) return state;
+  return memo(state, `recounted:${key}`, () => {
+    const programs = state.runner.rig.programs.map(c => {
+      const kind = kindOf(c);
+      return kind ? { ...c, tokens: { ...c.tokens, [kind]: to } } : c;
+    });
+    return { ...state, runner: { ...state.runner, rig: { ...state.runner.rig, programs } } };
+  });
+}
+
+/**
+ * The board the odds that a run gets in read (stealOdds and runSuccess, effectValues.ts): such a breaker that holds a
+ * counter holds enough, an empty one stays empty, since its ice stops the Runner until a refill.
+ */
+export const heldStocked = (state: GameState): GameState => recounted(state, STOCKED, 'held', n => n > 0 && n < STOCKED);
+
+/**
+ * The board a standing price of ice reads in the Runner's view: such a breaker holds enough counters, an empty one too.
+ * The Runner prices the counters on the card, so its ice prices must not move with the count as well. In the Corp's view it is
+ * the other way round, once each: the ice reads the real count, and the Corp's board takes no price for the counters
+ * (evaluate.ts addRigCard).
+ */
+const stocked = (state: GameState): GameState => recounted(heldStocked(state), STOCKED, 'empty', n => n === 0);
+
+/** The board a standing price of another card's break reads (Botulus): such a breaker is empty, since what the other card saves is its counters. */
+export const emptied = (state: GameState): GameState => recounted(state, 0, 'none', n => n > 0);
+
 /**
  * The board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
@@ -99,6 +139,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
   // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
   const limit = state.runner.handSizeLimit;
+  if (viewer === 'runner') state = stocked(state);
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
   // The ice protects on later turns, so its break price reads the board as they see it, less the break cards spent at

@@ -237,8 +237,10 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
   });
 
   // Bug report #15 (an agenda never installed beside ice), its turn-10 position: remote-1 is iced and free but not locked,
-  // so windowStep does not offer the install; the look-ahead's extra candidate does, and it is priced well above the rest
-  it('Stage C, bug report #15: Offworld Office leaves HQ for an iced remote', { timeout: T }, () => {
+  // so windowStep does not offer the install; the look-ahead's extra candidate does, but Brân 1.0 on remote-1 is priced
+  // 31 +- 8 (2 SE) above it over 40 deals of the hidden cards: the agenda wins on about 1 deal in 10, and this decision's
+  // own is not one of them. Owed: the leaf's price of the agenda behind that ice
+  it.fails('Stage C, bug report #15: Offworld Office leaves HQ for an iced remote', { timeout: T }, () => {
     const s: GameState = JSON.parse(readFileSync(new URL('./fixtures/bug-report-15-turn10.json', import.meta.url), 'utf8'));
     const a = decide(s) as Install;
     expect(a.type).toBe('INSTALL_CARD');

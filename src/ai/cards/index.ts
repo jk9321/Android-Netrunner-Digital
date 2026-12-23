@@ -52,6 +52,7 @@ setSynergy(SYNERGY);
 export const CARD_VALUES: Record<string, CardValue> = pick('value');
 export const CARD_PROFILES: Record<string, CardProfile> = pick('profile');
 export const COUNTER_WORTH: Record<string, Partial<Record<CounterType, CounterWorth>>> = pick('counters');
+export const FIRST_COUNTER: Record<string, Partial<Record<CounterType, number>>> = pick('firstCounter');
 export const COUNTER_FORMULAS: Record<string, Partial<Record<CounterType, CounterWorth>>> = pick('counterFormulas');
 /** The cards priced by an effect formula (for the audit). */
 export const EFFECT_CODES: string[] = Object.keys(CARDS).filter(code => CARDS[code].corp || CARDS[code].runner);

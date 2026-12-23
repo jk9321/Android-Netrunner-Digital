@@ -114,7 +114,7 @@ describe('R-281: runSpend, the weight of a run line\'s spend', () => {
   });
 
   it('weighs only the Runner\'s own spend: not the Corp\'s credits, not a net credit gain, not the gains (red team S2)', () => {
-    const p: EndParts = { breach: 9, money: -3, clicks: 2, damage: 1, tags: 0.5, counters: 1.5, lostCards: 0.25, labels: 0.75, outside: 2, corpMoney: -4, corpLoss: 3, payoff: 2, win: 0.5, sure: false };
+    const p: EndParts = { breach: 9, money: -3, clicks: 2, damage: 1, tags: 0.5, counters: 1.5, lostCards: 0.25, labels: 0.75, outside: 2, corpMoney: -4, corpLoss: 3, payoff: 2, win: 0.5, sure: false, trashes: 0 };
     const at = (w: number) => withParams({ corp: ROUND_0_TABLE, runner: runnerAt(w) }, () => asSide('runner', () => runSpendSurcharge(p)));
     expect(at(1)).toBe(0);
     // (2 - 1) x (0.5 x (0 + 2 + 1 + 0.5 + 1.5 + 0.25 + 0.75) + 2)

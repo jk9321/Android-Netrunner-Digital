@@ -4,7 +4,7 @@ import { activeIceScript } from '../core/engine/lostAbilities';
 import { availableCredits, counters, stealthCredits } from '../core/engine/cardEffects';
 import { damageWorth } from './damageClock';
 import { modelling, pricing, withPricing } from './pricing';
-import { counterWorth } from './counterValues';
+import { counterSteps, counterWorth } from './counterValues';
 import { isCentral, isStealthCard, runCreditKind } from './walk/runCredits';
 import { fitsIce, iceFacts, meets, onceFlag, onceFree, runFactsOf } from './subroutineCosts';
 
@@ -53,7 +53,7 @@ const valueOnRead = (made: Omit<BreakPlan, 'value'>, worth: () => number): Break
 export const planCost = (plan: BreakPlan): number => plan.credits + plan.value;
 /**
  * A plan's spends are the Runner's choice, so each is priced as the Runner prices it, in every frame: a
- * counter at counterWorth (the walk's end price of a spent counter, walkWorth.ts endParts), Audrey's discards at
+ * counter at its step (counterSteps: the walk's end price of a spent counter, walkWorth.ts endParts), Audrey's discards at
  * damageWorth on their number (the walk's damageMark: discards and damage are one quantity, cards lost). The draw-back:
  * in a run, the Runner's own turn (damageMark's flag); with none, the plan stands for the Runner's run on its own turn
  * (the Corp co-read). On the Corp's turn the flag is inert: drawBackClicks is 0 when the Runner is not the active player
@@ -303,7 +303,7 @@ function plansAt(state: GameState, ice: CardInstance, breaker: CardInstance, typ
     const discards = perCard ? boosts : 0;
     if (uses > counters(breaker, byCounter.kind) || discards > (view.gripCards ?? state.runner.grip.length)) return plans;
     // Counters and discards (or the script's boost credits)
-    const plan = valueOnRead({ breaker, credits: perCard ? 0 : boostCredits(state, breaker, boosts), boostsNeeded: boosts }, () => uses * counterWorth(state, breaker, byCounter.kind) + (discards > 0 ? damageWorth(state, discards, discardDrawBack(state), undefined, true) : 0));
+    const plan = valueOnRead({ breaker, credits: perCard ? 0 : boostCredits(state, breaker, boosts), boostsNeeded: boosts }, () => counterSteps(state, breaker, byCounter.kind, counters(breaker, byCounter.kind) - uses, uses) + (discards > 0 ? damageWorth(state, discards, discardDrawBack(state), undefined, true) : 0));
     plans.push({ plan, spends: { counters: { cardId: breaker.instanceId, kind: byCounter.kind, n: uses }, gripCards: discards } });
     return plans;
   }

@@ -79,7 +79,11 @@ export const LIBERATION: Record<string, CardAI> = {
     // "Hosted virus counter: Break up to 2 subroutines. Trash 1 card from your grip: +3 strength."
     // "Whenever you trash a card you are accessing, place 1 virus counter on this program."
     runFacts: { breaker: { breakByCounter: { kind: 'virus' }, boostPerGripCard: { strength: 3 } }, trashReward: { on: 'access', counter: 'virus' } },
-    counters: { virus: () => 1.5 }, // Breaks up to 2 subroutines
+    // Measured by games played on with the counter kept and with it taken off (160 boards, two Standard decks, 8 credits a
+    // point): on an empty Audrey +1.10 points (2 SE 0.24), alike with and without an ice only she breaks and for a card
+    // trashed from HQ, R&D or a server; on one that holds a counter -0.32 (2 SE 0.46)
+    counters: { virus: () => 0 },
+    firstCounter: { virus: 10 },
   },
   // Banner
   // "2 credits: Subroutines on the barrier you are encountering cannot end the run for the remainder of this encounter."

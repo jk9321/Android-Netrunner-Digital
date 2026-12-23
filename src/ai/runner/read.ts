@@ -1,9 +1,11 @@
 import type { CardInstance, GameState } from '../../core';
+import type { CounterType } from '../cards';
 import { counters } from '../../core/engine/cardEffects';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, type RunOptions } from '../runs';
-import { runClick } from '../subroutineCosts';
+import { counterSteps, firstCounterPriced } from '../counterValues';
+import { runClick, runFactsOf } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { loweringFlag } from '../iceTrash';
@@ -162,7 +164,20 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   // W1 holds of them ((1 - win) x payoff; endWorth's weight), and the leaf prices the gain once, with every term that reads the pool
   const gain = cardGain(options, e);
   // Less the run's start-of-run surcharge on its spend (walkWorth.ts runSpendSurcharge; 0 at runSpend 1)
-  const worth = a.worth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
+  // The counters the breach's sure trashes place on a card whose first counter has its own price are on the board (below), so
+  // the next run of the turn has them and a second refill is not paid as a first; the breach's price of them is given back
+  const earned = new Map<string, CounterType>();
+  let earnedWorth = 0;
+  if (p.trashes > 0) {
+    for (const card of [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources]) {
+      const reward = firstCounterPriced(card.cardCode) ? runFactsOf(card.cardCode)?.trashReward : undefined;
+      const i = a.rig.indexOf(card.instanceId);
+      if (i < 0 || e.gone.includes(i) || reward?.on !== 'access' || !(reward.counter === 'virus' || reward.counter === 'power') || !firstCounterPriced(card.cardCode, reward.counter)) continue;
+      earned.set(card.instanceId, reward.counter);
+      earnedWorth += counterSteps(state, card, reward.counter, e[reward.counter][i], p.trashes);
+    }
+  }
+  const worth = a.worth - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
@@ -179,6 +194,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       const tokens = { ...c.tokens };
       if (tokens.virus !== undefined || e.virus[i]) tokens.virus = e.virus[i];
       if (tokens.power !== undefined || e.power[i]) tokens.power = e.power[i];
+      const placed = earned.get(c.instanceId);
+      if (placed) tokens[placed] = (tokens[placed] ?? 0) + p.trashes;
       return { ...c, tokens };
     });
   // The grip: damage takes cards (which ones is chance; the playout keeps the first ones), a bounce adds the card back

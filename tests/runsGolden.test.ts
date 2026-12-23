@@ -46,6 +46,8 @@
  * A breaker in the deck average priced by the rig's coverage (handValues.ts playedWorth on evaluate.ts coverageWorth): the
  * table's Runner deck holds breakers, so the average its damage and draw prices read moves: 35 of 58 rows, 994 of 5,336
  * lines (189 of them with Audrey v2 as the breaker), median 0.05; re-recorded the same way.
+ * Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): every row she
+ * breaks on moves (38 rows); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

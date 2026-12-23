@@ -110,8 +110,8 @@ describe('Audrey v2: every access trash places a virus counter', () => {
     // breaker still in the deck adds less coverage), which the card's worth reads, so a board without her prices it otherwise
     const on = board(URTICA, true);
     const plain = inDecision(on.s, 'runner', () => corpCardValue(findCardAnywhere(on.s, on.id)!, on.s, 'runner', true) - creditCost(on.s, 2));
-    expect(trashAt(on.s, on.id).net - plain).toBeCloseTo(1.5, 9);
-    expect(trashAt(on.s, on.id).used).toEqual([]);
+    expect(trashAt(on.s, on.id).net - plain).toBeCloseTo(10, 9);
+    expect(trashAt(on.s, on.id).used).toEqual([AUDREY]);
   });
   it('turns a Clearinghouse trash from a pass into a take', () => {
     expect(trashAt(board(CLEARINGHOUSE, false).s, board(CLEARINGHOUSE, false).id).net).toBe(0);

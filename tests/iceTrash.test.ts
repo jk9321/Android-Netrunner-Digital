@@ -11,7 +11,7 @@ import { runPrices, runRestWorth } from '../src/ai/runs';
 import { BLOCK, total } from '../src/ai/subroutineCosts';
 import { smallestMixes } from '../src/ai/walk/trashMix';
 import { stealWinWorth } from '../src/ai/valueModel';
-import { type GameState, createCardInstance, executeAction, getCardScript, getLegalActions, iceStrength } from '../src/core';
+import { type GameState, cardDef, createCardInstance, executeAction, getCardScript, getLegalActions, iceStrength } from '../src/core';
 import { actingSide } from '../src/core/engine/priority';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -27,6 +27,12 @@ const CREW = '34073', CHARM = '26068', LEECH = '30008', BUZZSAW = '30005';
 const TATU = '34044', ABLATIVE = '34034', SLEIPNIR = '36030', TREE_LINE = '34059', FLYSWATTER = '35079', SCATTER = '35042', KESSLEROID = '35075', AGENDA = '30067';
 
 const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/iceTrash/${name}.json`, import.meta.url), 'utf8'));
+/** A recorded board without its Audrey v2: the ice she can break once refilled is worth little (iceValues.ts), and these tests need ice that is worth a lot. */
+const withoutAudrey = (name: string): GameState => {
+  const s = fixture(name);
+  s.runner.rig.programs = s.runner.rig.programs.filter(c => cardDef(c).title !== 'Audrey v2');
+  return s;
+};
 const read = <T>(s: GameState, f: () => T): T => inDecision(s, 'runner', f);
 
 interface Rig {
@@ -268,7 +274,7 @@ describe('the credit readers count a Crew for one ice', () => {
 
   it('Devil Charm and Crew take the ice, and LEO Construction still ends the run on a bioroid the Runner knows in the root (6.9.4e)', () => {
     // remote-1 of a recorded board: Sleipnir over a rezzed Drafter, Mercia B4LL4RD known and unrezzed in the root, no click for a second run
-    const s = fixture('leo-known-mercia');
+    const s = withoutAudrey('leo-known-mercia');
     s.runner.clicks = 1;
     const { ice, root } = s.corp.servers['remote-1'];
     const run = read(s, () => runLine(s, 'remote-1', {}));
@@ -279,7 +285,7 @@ describe('the credit readers count a Crew for one ice', () => {
 
   it('at match point a trashed ice is no reason to pass up the winning steal behind it (10.3.1c)', () => {
     // A recorded board set to 6 points and one click, a known agenda in remote-1; the ice Crew can take there is priced above the game
-    const s = fixture('match-point-crew');
+    const s = withoutAudrey('match-point-crew');
     const run = read(s, () => runLine(s, 'remote-1', {}));
     expect(run.reaches).toBe(true);
     expect(run.parts?.win).toBe(1);
@@ -288,7 +294,7 @@ describe('the credit readers count a Crew for one ice', () => {
 
   it('at match point a chance to win behind a trashed ice is worth more than the trash alone', () => {
     // The same board at two clicks with the priced-high ice before R&D, whose top card may be the winning agenda
-    const s = fixture('match-point-crew');
+    const s = withoutAudrey('match-point-crew');
     s.runner.clicks = 2;
     const ice = Object.values(s.corp.servers).filter(x => x.isRemote).flatMap(x => x.ice).filter(i => i.isRezzed).sort((a, b) => iceStrength(s, a) - iceStrength(s, b))[0];
     for (const server of Object.values(s.corp.servers)) server.ice = server.ice.filter(i => i !== ice);
