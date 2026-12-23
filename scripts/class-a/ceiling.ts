@@ -128,7 +128,7 @@ function plan(s0: GameState): GameState | undefined {
         if (budget-- <= 0) return undefined;
         if (!x.corp.servers[id] || x.runner.clicks < 1) continue;
         const end = forced(x, id, false);
-        if (end.runner.score > s0.runner.score && end.winner !== 'corp') return end;
+        if (end.runner.score > s0.runner.score && end.winner !== 'corp') { kept.push(`T${s0.turnNumber} set-ups ${depth} credits ${k} points ${end.runner.score - s0.runner.score}`); return end; }
       }
       if (depth < 2 && b.runner.clicks > 1) for (const a of setups(b)) { const y = play(b, a); if (y) next.push(y); }
     }
