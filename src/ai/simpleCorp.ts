@@ -354,11 +354,13 @@ const wideDeck = (s: GameState): boolean => SIMPLE.assetWide && deckCountsIcedRo
 /**
  * The wide bundle's parts (F372 attribution arms): order = WIDE_STEPS and the iced-remote homes; free = the wide step with
  * no money test; rez = asset installs with no rez-money test; floor = wideFloorOf; locked = the scoring remote kept only if
- * locked (with the iced homes); hq = HQ's first ice as a rule row; cards = wideHold and flop.
+ * locked (with the iced homes); hq = HQ's first ice as a rule row; cards = wideHold and flop. Two variants of order (no
+ * effect without it): hqRows puts beta's cover and hq2 back into WIDE_STEPS (H); lockRows puts back build and the window's
+ * jam valve, window in windowLocked's place (S).
  */
-export const WIDE_PARTS = ['order', 'free', 'rez', 'floor', 'locked', 'hq', 'cards'] as const;
+export const WIDE_PARTS = ['order', 'free', 'rez', 'floor', 'locked', 'hq', 'cards', 'hqRows', 'lockRows'] as const;
 const widePart = (s: GameState, part: (typeof WIDE_PARTS)[number]): boolean =>
-  wideDeck(s) && (SIMPLE.wideParts === 'all' || SIMPLE.wideParts.split(',').includes(part));
+  wideDeck(s) && (SIMPLE.wideParts === 'all' ? part !== 'hqRows' && part !== 'lockRows' : SIMPLE.wideParts.split(',').includes(part));
 /** Remotes with a card in the root and ice in front: what Flood the Market and Fully Operational count. */
 const fullRemotes = (s: GameState): number => remotes(s).filter(v => v.root.length > 0 && v.ice.length > 0).length;
 /** The iced-root payoff that pays out (Fully Operational), not the one that places counters (Flood the Market). */
@@ -369,7 +371,17 @@ const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | unde
   find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
 /** The steps this deck's main phase follows. */
 const stepsOf = (s: GameState): string[] =>
-  widePart(s, 'order') ? WIDE_STEPS : widePart(s, 'cards') ? SIMPLE.steps.flatMap(n => (n === 'engine' ? ['flop', n] : [n])) : SIMPLE.steps;
+  widePart(s, 'order') ? wideStepsOf(s) : widePart(s, 'cards') ? SIMPLE.steps.flatMap(n => (n === 'engine' ? ['flop', n] : [n])) : SIMPLE.steps;
+/** WIDE_STEPS with the order variants (F372 H and S) in beta's places: cover after hqFirst, hq2 after wide; window
+ * (with its jam valve) for windowLocked, build after it. */
+function wideStepsOf(s: GameState): string[] {
+  const h = widePart(s, 'hqRows');
+  const l = widePart(s, 'lockRows');
+  if (!h && !l) return WIDE_STEPS;
+  return WIDE_STEPS.flatMap(n =>
+    n === 'hqFirst' && h ? [n, 'cover'] : n === 'wide' && h ? [n, 'hq2'] : n === 'windowLocked' && l ? ['window', 'build'] : [n]
+  );
+}
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
