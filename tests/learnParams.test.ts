@@ -51,7 +51,7 @@ describe('the registry and round-0', () => {
 
   it('each value is the literal it replaced (part 0 ruling rows, frozen copy)', () => {
     const rows = readFileSync(new URL('./fixtures/learn/ruled-literals.csv', import.meta.url), 'utf8').trim().split('\n').slice(1);
-    expect(rows.length).toBe(118); // 131 ruled; row 256 deleted with canTank (tankShare: the Corp's pass odds read the Runner's own run price, ruling-steal-odds 12-17); row 267 deleted with flatlinePresence (R-336: the clock's per-hand chance); rows 218-220 deleted with iceBump (R-325); row 1381 deleted by R-253 (a copy of row 188), rows 18/19 by proof 7 (no reads); rows 221, 222, 257, 258, 260 became measured rates (odds re-count)
+    expect(rows.length).toBe(116); // 131 ruled; rows 9 and 122 deleted with playedWorth's own breaker price (coverageWorth prices it); row 256 deleted with canTank (tankShare: the Corp's pass odds read the Runner's own run price, ruling-steal-odds 12-17); row 267 deleted with flatlinePresence (R-336: the clock's per-hand chance); rows 218-220 deleted with iceBump (R-325); row 1381 deleted by R-253 (a copy of row 188), rows 18/19 by proof 7 (no reads); rows 221, 222, 257, 258, 260 became measured rates (odds re-count)
     const covered = new Set<string>();
     for (const line of rows) {
       const [row, entry, , , text] = line.split(',');
@@ -371,22 +371,26 @@ describe('model sites read the modelled side\'s table (part 1 review R1, R2): pi
   // R1: Karunā with 2 credits, Audrey (2 virus counters) beside Carmen (rd253CountFirst's C1 board). The plan's spends
   // are the Runner's (valueOnRead in modelling('runner')): in a Corp decision they read published.runner
   it('R1 Audrey: the Corp\'s plan choice moves with published.runner, not with active.corp', () => {
-    const pick = (turn: 'corp' | 'runner') => {
+    const plan = (turn: 'corp' | 'runner') => {
       const { s, ice } = board(turn, KARUNA, [{ code: AUDREY, tokens: { virus: 2 } }, { code: CARMEN }], grip);
       s.runner.credits = 2;
-      return decision(s, 'corp', () => bestBreakPlan(s, ice, 2)?.breaker.cardCode);
+      return decision(s, 'corp', () => bestBreakPlan(s, ice, 2)!);
     };
+    const pick = (turn: 'corp' | 'runner') => plan(turn).breaker.cardCode;
     expect(pick('corp')).toBe(CARMEN);
     moved('activeCorp', by(0.4));
     expect(pick('corp')).toBe(CARMEN);
     moved('publishedRunner', by(0.4));
     expect(pick('corp')).toBe(AUDREY);
     setTables(null);
+    // On the Runner's turn her spare counter is priced 0 and only the discard counts, so she stays the choice under any
+    // table: the plan's value shows which table it read
     expect(pick('runner')).toBe(AUDREY);
+    const { value } = plan('runner');
     moved('activeCorp', by(2.5));
-    expect(pick('runner')).toBe(AUDREY);
+    expect(plan('runner').value).toBe(value);
     moved('publishedRunner', by(2.5));
-    expect(pick('runner')).toBe(CARMEN);
+    expect(plan('runner').value).toBeGreaterThan(value);
   });
 
   // R1, the self-break click: a rezzed Ansel and no breaker, 3 clicks at clickRate, the Runner's spend

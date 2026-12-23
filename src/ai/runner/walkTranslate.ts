@@ -25,7 +25,7 @@ import { simulate } from '../promptOutcome';
 import { TRACE_FLIP_STEP, isTraceStep, linkValue } from '../../core/scripts/effects';
 import { breakPlans, lowerView } from '../breakPlans';
 import { iceFacts, onlyEndsTheRun, subroutineFacts } from '../subroutineCosts';
-import type { LineStep, WalkPlan } from '../walk/traversal';
+import { breakCardSplit, type LineStep, type WalkPlan } from '../walk/traversal';
 
 /** What the translator reads of one ask: the line from where the run stands, the rig by the walk's index, the plans. */
 export interface LineAt {
@@ -326,7 +326,7 @@ function breakCount(state: GameState, at: LineAt, list: { a: GameAction; d: Did 
   // The question is the step's breaker's own
   const wp = at.plans[s.plan.key]?.[s.plan.i];
   if (!wp || sourceOf(state)?.instanceId !== at.rig[wp.breaker]) return undefined;
-  const n = s.broken.filter(i => !enc!.broken[i]).length - (s.vial ?? 0);
+  const n = s.broken.filter(i => !enc!.broken[i]).length - (s.byCards ?? 0);
   const hit = list.find(x => x.a.type === 'RESOLVE_PROMPT' && x.a.choice.kind === 'effect_choice' && x.a.choice.optionId === String(n) && !x.d.broke.length && !x.d.ended);
   return hit && { action: hit.a, step: s };
 }
@@ -385,11 +385,19 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
     const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
     return use ? { action: use, uses: { lowers: 1 } } : undefined;
   }
-  // Poison Vial's part once the other parts are done (the walk, asked again, names no plan then): its ability,
-  // the first Vial in rig order holding a counter (the walk's spend order); its question is answered by the step's set
-  const vial = s.vial ?? 0;
-  if (!s.plan && vial > 0) {
-    const card = rigOf(state).find(c => !!CARDS[c.cardCode]?.runFacts?.breaksAfterFirst && counters(c, 'power') > 0);
+  // The break cards' part once the other parts are done (the walk, asked again, names no plan then): the first card in
+  // rig order of the part the walk's split spends first (breakCardSplit: a card that needs no first break, Boomerang on
+  // its chosen ice, or one that does, Poison Vial, holding a counter); its question is answered by the step's set
+  const byCards = s.byCards ?? 0;
+  if (!s.plan && byCards > 0) {
+    const cards = rigOf(state).flatMap(c => {
+      const f = CARDS[c.cardCode]?.runFacts?.cardBreaks;
+      const n = !f || (f.chosenIce && c.chosenCardId !== ice.instanceId) ? 0 : f.pay === 'trash' ? f.per : f.per * counters(c, 'power');
+      return n > 0 ? [{ c, after: !!f!.afterFirst, n }] : [];
+    });
+    const held = (after: boolean) => cards.reduce((t, x) => t + (x.after === after ? x.n : 0), 0);
+    const split = breakCardSplit(open.length, encounter.broken.some(Boolean), held(false), held(true));
+    const card = split && cards.find(x => x.after === !split.free)?.c;
     const use = card && legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === card.instanceId);
     return use ? { action: use } : undefined;
   }
@@ -404,8 +412,8 @@ function breakAction(state: GameState, legal: GameAction[], at: LineAt, s: Extra
   if (plan.breakByAbility) return only(legal.find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === breakerId && (plan.abilityIndex === undefined || a.abilityIndex === plan.abilityIndex)));
   const wanted = new Set(open);
   const breaks = legal.filter((a): a is Extract<GameAction, { type: 'BREAK_SUBROUTINE' }> => a.type === 'BREAK_SUBROUTINE' && a.breakerInstanceId === breakerId);
-  // The breaker breaks its own part only, the Vial's left for it (R-261a: the plan's count, not the most it can)
-  const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)) && a.subroutineIndices.length <= open.length - vial);
+  // The breaker breaks its own part only, the break cards' left for them (R-261a: the plan's count, not the most it can)
+  const fitting = breaks.filter(a => a.subroutineIndices.every(i => wanted.has(i)) && a.subroutineIndices.length <= open.length - byCards);
   const pool = fitting.length > 0 ? fitting : breaks;
   // The use the plan priced (breakCredits takes the cheaper ability): least credits a subroutine by the engine's own
   // charge (breakUseCost: Euler's and Odore's 0-credit 1-sub use where it is usable), ties to more subroutines

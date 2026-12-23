@@ -2,7 +2,7 @@ import type { DeckList } from '../decks';
 
 /**
  * More NetrunnerDB decklists (test-only, deck picker in beta builds only), one for each
- * identity that had no deck in nrdb.ts worth keeping as its beta default (see BETA_DEFAULT_DECK_IDS
+ * identity that had no deck in nrdb.ts worth keeping as its beta default (see BETA_OTHER_DECK_IDS
  * in decks.ts). Picked from every NetrunnerDB decklist that is fully playable with our sets:
  * tournament results first, then the most-liked lists. Each credits its author and links the
  * list; the cards are as published. Decks legal in a current format carry it; the rest (cards

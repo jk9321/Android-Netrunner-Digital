@@ -1,8 +1,8 @@
 import { CardInstance, GameState, cardDef, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import { encounteredIce } from '../core/engine/ice';
-import { availableCredits, counters, trashCost } from '../core/engine/cardEffects';
-import { additionalRunCost, cannotStealOrTrash, stealCost } from '../core/engine/actions/run';
+import { TurnFlag, availableCredits, counters, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { additionalRunCost, cannotStealOrTrash, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
 import { forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceableCode } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
@@ -13,11 +13,12 @@ import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, pointsWin, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';
 import { CARDS, abilityBreachOf, arrangeInsteadOf, breachAccessOf, stolenPointsOf } from './cards';
-import { counterWorth } from './counterValues';
+import { counterSteps, counterWorth, firstCounterPriced } from './counterValues';
 import type { AccessToll } from './cards/types';
 import { isCentral, successCredits } from './walk/runCredits';
 import { K } from './params';
-import { creditCost, meets, rigCardTrashCost, runClick, runFactsOf, tagCost } from './subroutineCosts';
+import { creditCost, gainWorth, meets, rigCardTrashCost, runClick, runFactsOf, tagCost } from './subroutineCosts';
+import { effectDrawWorth } from './effectDraw';
 import { runBudget } from './breakPlans';
 import { approachCost, bioroidClicks, creditsAhead, iceCreditNeed, icePrice } from './iceCosts';
 import { accessTrap, eachRdPlace, fittingTraps, rootTrapShare } from './serverOdds';
@@ -596,29 +597,78 @@ function trashHit(state: GameState, card: CardInstance, grip: number, tag: () =>
   fire('toll');
   return { price: hurtPrice(state, n, core, tags, grip, tag), used };
 }
+/** What a trash gives the Runner (trashGain): its worth, the credits it adds to the purse, the codes whose first-each-turn reward or first counter it uses. */
+export interface TrashGain { worth: number; credits: number; used: string[] }
+/**
+ * The one owner of what trashing an accessed Corp card gives the Runner: each trashReward fact (cards/types.ts) on its
+ * identity and its installed rig cards. A first-each-turn reward is live while the engine's own count is 0 (an 'access'
+ * reward: the turn's access trashes, run.ts trashAccessedCard; a 'corpCard' one: firstsThisTurn of the card) and no earlier
+ * trash of this breach used it (`tolled`, the codes a breach's tolls and rewards used). Every reader prices a trash of a
+ * card being accessed, so both kinds apply. Credits at gainWorth on the board after the trash is paid (`creditsAfter`),
+ * the cards drawn at effectDrawWorth (`grip` at the access, `clicks` left), a counter at the step from the ones its card holds (counterSteps, V9).
+ * Approximations: a reward this trash uses is not kept for a better trash later the same turn outside this breach; Loup
+ * draws before a trash toll's damage (the engine fires trashed_on_access first), which trashHit prices at the grip before
+ * the draw (errs safe).
+ */
+function trashGain(state: GameState, creditsAfter: number, grip: number, clicks: number, tolled?: ReadonlySet<string>): TrashGain {
+  const r = state.runner;
+  let worth = 0;
+  let credits = 0;
+  let draws = 0;
+  const used: string[] = [];
+  for (const card of [r.identity, ...r.rig.programs, ...r.rig.hardware, ...r.rig.resources]) {
+    const reward = runFactsOf(card.cardCode)?.trashReward;
+    if (!reward) continue;
+    if (reward.firstEachTurn) {
+      const count = reward.on === 'access' ? turnFlag(state, TurnFlag.accessTrashes) : firstsThisTurn(state, card.cardCode);
+      if (count > 0 || tolled?.has(card.cardCode)) continue;
+      used.push(card.cardCode);
+    }
+    credits += reward.credits ?? 0;
+    draws += reward.draws ?? 0;
+    if (reward.counter) {
+      // The breach's later trashes start from the counter this one places (`tolled`), so the first counter is paid once
+      worth += counterSteps(state, card, reward.counter, counters(card, reward.counter) + (tolled?.has(card.cardCode) ? 1 : 0), 1);
+      if (firstCounterPriced(card.cardCode, reward.counter)) used.push(card.cardCode);
+    }
+  }
+  // On the board the trash leaves (a copy board: kept per board and credit count, as accessTag's)
+  if (credits) worth += memo(state, `trashGainCredits:${creditsAfter}:${credits}`, () => gainWorth({ ...state, runner: { ...r, credits: creditsAfter } }, credits));
+  if (draws) worth += effectDrawWorth(state, draws, grip, clicks);
+  return { worth, credits, used };
+}
 /**
  * A trash of this accessed root card: its worth as left (RUNNER-ASSET-TRASH, corpCardValue's `left`) less the engine's
  * trash cost on the Runner's slide, less what the trash does to the Runner (trashHit: a tag priced by tagCost after the
  * trash is paid, a toll's damage at `grip`); never below 0, and 0 where the engine offers no trash (offerMidAccess: the
  * cost, the credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).
  */
-export function trashNet(state: GameState, card: CardInstance, serverId: string, at: BreachPurse | undefined, grip: number, tolled?: ReadonlySet<string>): number {
-  return at ? accessTrash(state, card, at, grip, tolled)?.net ?? 0 : trashNetNoPurse(state, card, serverId, grip, tolled);
+export function trashNet(state: GameState, card: CardInstance, serverId: string, at: BreachPurse | undefined, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
+  if (!at) return trashNetNoPurse(state, card, serverId, grip, tolled);
+  const t = accessTrash(state, card, at, grip, tolled);
+  return t ? { net: t.net, used: t.used } : { net: 0, used: [] };
 }
-/** trashNet without a purse (runRestWorth and accessCredits: no purse). */
-function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): number {
+/**
+ * trashNet without a purse (runRestWorth and accessCredits: no purse). `used`: the first-each-turn tolls and rewards the
+ * trash uses, which a root's later trashes must not use again (serverWorth threads them).
+ */
+function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
   const cost = trashCost(state, card);
-  if (cost == null || cannotStealOrTrash(state, card)) return 0;
+  if (cost == null || cannotStealOrTrash(state, card)) return { net: 0, used: [] };
   // The credits left at the access, after the run's ice (accessCredits), not the purse before the run
   const { left: purse, pool } = accessCredits(state, serverId, card);
-  if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return 0;
+  if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return { net: 0, used: [] };
   fire('trash');
   // Inside a draw's average the trashed card at its listed keep (averagedCardValue: the board price would loop there)
-  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost);
   // The pool pays what the other credits that can pay a trash do not (spendCredits pays those first); the ice took its part first
-  const left = pool - Math.max(0, cost - Math.max(0, purse - pool));
+  const paid = pool - Math.max(0, cost - Math.max(0, purse - pool));
+  // The reward on the pool the trash leaves, as accessTrash prices it on the purse's pool
+  const gain = trashGain(state, paid, grip, state.runner.clicks, tolled);
+  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost) + gain.worth;
+  const left = paid + gain.credits;
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
-  return Math.max(0, net - trashHit(state, card, grip, tag, tolled).price);
+  const hit = trashHit(state, card, grip, tag, tolled);
+  return { net: Math.max(0, net - hit.price), used: [...hit.used, ...gain.used] };
 }
 /**
  * The Corp's loss when the Runner trashes this accessed card, read
@@ -665,10 +715,13 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   const { left: purse, only } = purseCredits(state, at, card);
   if (purse < cost || state.runner.grip.length < (getCardScript(card.cardCode)?.trashGripCost ?? 0)) return undefined;
   fire('trash');
-  const { slide, cards, after } = purseSpend(at, cost, only);
-  const net = trashedWorth(state, card) + trashClockStep(state, card, grip) - creditCost(state, slide) - cards;
+  const { slide, cards, after: paid } = purseSpend(at, cost, only);
+  // A reward's credits join the purse the trash leaves, for the breach's later costs
+  const gain = trashGain(state, paid.pool, grip, at.clicks, tolled);
+  const after = gain.credits ? { ...paid, pool: paid.pool + gain.credits } : paid;
+  const net = trashedWorth(state, card) + trashClockStep(state, card, grip) - creditCost(state, slide) - cards + gain.worth;
   const hit = trashHit(state, card, grip, () => accessTag(state, at, after.pool), tolled);
-  return { net: Math.max(0, net - hit.price), after, used: hit.used };
+  return { net: Math.max(0, net - hit.price), after, used: gain.used.length ? [...hit.used, ...gain.used] : hit.used };
 }
 /** The walk's end board after the access spent part of its purse: the pool's credits are the board's. */
 export const spentBoard = (state: GameState, purse: BreachPurse): GameState => (purse.pool === state.runner.credits ? state : { ...state, runner: { ...state.runner, credits: purse.pool } });
@@ -684,10 +737,10 @@ export function rootCardAccess(state: GameState, serverId: string, card: CardIns
   if (!server || (cardDef(card).type_code === 'agenda' && (card.faceUp || card.isRezzed || !hiddenFromRunner(card)))) return 0;
   if (card.isRezzed) {
     const hit = trapCost(state, card.cardCode, card.advancementCounters, 'rezzed', grip);
-    return accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip ? -hit : trashNet(state, card, runServer, undefined, grip) - hit;
+    return accessDamage(state, card.cardCode, card.advancementCounters, 'rezzed') > grip ? -hit : trashNet(state, card, runServer, undefined, grip).net - hit;
   }
   if (!hiddenFromRunner(card)) {
-    return accessTrap(card.cardCode) ? -trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip) : trashNet(state, card, runServer, undefined, grip);
+    return accessTrap(card.cardCode) ? -trapCost(state, card.cardCode, card.advancementCounters, 'remote', grip) : trashNet(state, card, runServer, undefined, grip).net;
   }
   // Where the agendas are (the belief): an agenda here is neither stolen nor trashed, so its chance only thins the trash
   const agenda = rootAgendaBelief(state, onePool(state, 'runner'), card);
@@ -703,7 +756,7 @@ export const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'i
  * `rerun`, a line that ran the server again after a stopper's end (the walk's rerun, traversal.ts `ended`; runner/runLine.ts);
  * `tao`, Tāo Salonga's swap read (cards/systemGateway.ts taoSwap: the swap reads the walk's worth);
  * `walkCoarse`, a Runner question over its memo budget answered with no rerun after a stop, `walkJack` by the
- * jack-out line after that (runner/runLine.ts WALK_BUDGET).
+ * jack-out line after that (walk/traversal.ts WALK_BUDGET).
  */
 export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse' | 'walkJack') => fire(k);
 /**
@@ -714,20 +767,40 @@ export const runFire = (k: 'stopper' | 'failed' | 'rerun' | 'tao' | 'walkCoarse'
  * the planned one is the walk's (Traversal.arrive, EndBoard.dest), and they agree once the redirect is made.
  */
 export const breachedServer = (run: NonNullable<GameState['activeRun']>): string => (run.breachInstead && run.breachInstead !== 'none' ? run.breachInstead : runDestination(run));
+/** A breach's frame for breachAccesses: the server the run attacks (default the breached one), the run's own extra accesses, and whether the breach is on the Runner's next turn. */
+export interface BreachFrame {
+  /** The server the run attacks (Eru's Archives run breaching R&D); default the breached server. */
+  runServer?: string;
+  /** The run's own extra accesses (run.extraAccesses, RunOptions.extraAccesses), for the cards that read the count so far. */
+  before?: number;
+  /** The breach is on the Runner's next turn (the Corp's readers): this turn's flags are not read (Docklands Pass is back, Climactic Showdown's bonus gone). */
+  nextTurn?: boolean;
+}
 /**
- * The accesses the Runner's rig can add when it breaches `serverId`, and what they spend: one per counter spent (up to the
- * entry's `most`, else 1) on each card whose entry has a breachAccess for that server (rules 7.3.5b: an ability that lets the Runner access
- * additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7), the counter priced at its worth.
+ * The accesses the Runner's rig and cards add when it breaches `serverId`, and what they spend (rules 7.3.5b: an ability
+ * that lets the Runner access additional cards raises the breach's access limit; R&D is accessed from the top down, 7.4.7):
+ * one per counter spent (up to the entry's `most`, else 1) on each card whose breachAccess names that server, the counter
+ * priced at its worth; then the engine's own count of the cards' accesses (cardBreachAccesses: Docklands Pass, Manuel Lattes
+ * de Moura, Eru Ayase-Pessoa, Climactic Showdown's bonus), at no cost; `offered`, the accesses cards offer as a "may"
+ * ("Pretty" Mary), apart (breachWorth.ts offeredValueWin takes them where they are worth it). Not for a breach under way:
+ * the engine has counted them into its zoneLeft (breachRest's `under`).
  */
-export function breachAccesses(state: GameState, serverId: string): { accesses: number; cost: number } {
+export function breachAccesses(state: GameState, serverId: string, frame: BreachFrame = {}): { accesses: number; offered: number; cost: number } {
   let accesses = 0;
   let cost = 0;
   for (const card of [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources]) {
     const use = breachAccessOf(card.cardCode);
-    const n = use && use.server === serverId ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
+    const n = use && use.servers.includes(serverId) ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
     if (!use || n <= 0) continue;
     accesses += n;
     cost += n * counterWorth(state, card, use.counter);
   }
-  return { accesses, cost };
+  const board = frame.nextTurn ? { ...state, turnFlags: {} } : state;
+  const cards = cardBreachAccesses(board, serverId, frame.runServer ?? serverId, (frame.before ?? 0) + accesses);
+  return { accesses: accesses + cards.forced, offered: cards.offered, cost };
 }
+/** The extra accesses a breach of `serverId` can make, the offered ones taken (breachAccesses): the Corp's read of what a breach may take. */
+export const breachAccessesTaken = (state: GameState, serverId: string, frame: BreachFrame = {}): number => {
+  const b = breachAccesses(state, serverId, frame);
+  return b.accesses + b.offered;
+};

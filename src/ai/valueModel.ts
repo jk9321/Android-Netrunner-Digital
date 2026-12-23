@@ -21,8 +21,7 @@ import { printedGain } from './printedGains';
  * The rates that are not learnable settings. The learnable rates that stood here are entries of the settings table
  * (params.ts; read `P(K.<id>)`): handCore and drawnCard (a card in hand: each of the first handCoreCards, and one beyond
  * them up to the limit), tagAgainstRunner (the flat rate of a tag; tagsWorth prices tags on the tag clock), ice and
- * rezzedIceCostShare (installed ice: unrezzed, and rezzed plus a share of its rez cost), anyBreaker (owning a "break any"
- * breaker), the counters by what they do on the card (Jeff's rule: never by counter type alone): hostedCreditCounter
+ * rezzedIceCostShare (installed ice: unrezzed, and rezzed plus a share of its rez cost), the counters by what they do on the card (Jeff's rule: never by counter type alone): hostedCreditCounter
  * (Regolith, Azimat...), virusCounter, scoredAgendaCounter (Dividends, Next Big Thing), identityPowerCounter (AU Co.),
  * cardDrawn (each card a card draws, added to its CARD_VALUES worth), and the defaults for cards with no CARD_VALUES
  * entry: defaultKeep (Corp asset or upgrade) and defaultRig (Runner rig card); an upgrade with no entry keeps its flat

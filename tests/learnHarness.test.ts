@@ -64,21 +64,21 @@ describe('learn settings and deals', () => {
     expect(() => planFirst(corp, 'corp-1', 0, 'pilot', SHA)).toThrow(/no pilot/);
     // the fixed ids leave the Corp vector; the opponent (Runner) entries keep theirs
     const fixed = corp.fixed!;
-    expect(fixed).toHaveLength(11);
+    expect(fixed).toHaveLength(9);
     const f = blockFrame(corp);
     const tunedIds = f.tuned.entries.map(e => e.id);
     for (const id of fixed) expect(tunedIds).not.toContain(id);
     expect(tunedIds.length).toBe(vectorOf('corp').length - fixed.length);
-    expect(f.opponent.entries.map(e => e.id)).toContain('anyBreaker');
+    expect(f.opponent.entries.map(e => e.id)).toContain('aiBreakerShare');
     // every arm of a screen pair plays the published value of each fixed id, the published table set by the file
-    const over = { ...corp, published: { corp: { defaultKeep: 1.7 }, runner: { anyBreaker: 2.5 } } } as LearnSettings;
+    const over = { ...corp, published: { corp: { defaultKeep: 1.7 }, runner: { aiBreakerShare: 0.5 } } } as LearnSettings;
     const screen = planFirst({ ...over, screen: { ...over.screen, pairs: 4 } }, 'corp-1', 1, 'screen', SHA);
     for (const i of [0, 1, 2, 3]) {
       const t = rebuildPair(screen, i);
       for (const id of fixed) expect([t.plus[id], t.minus[id]]).toEqual([screen.tuned.published[id], screen.tuned.published[id]]);
       expect(t.plus.defaultKeep).toBe(1.7);
     }
-    expect(screen.opponent.published.anyBreaker).toBe(2.5);
+    expect(screen.opponent.published.aiBreakerShare).toBe(0.5);
     expect(() => parseSettings({ ...corp, fixed: ['noSuchEntry'] })).toThrow(/fixed id noSuchEntry/);
     expect(() => parseSettings({ ...round1, fixed: ['promptDrawnKeep'] })).toThrow(/not in the runner vector/);
   });

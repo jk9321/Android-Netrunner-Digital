@@ -284,6 +284,21 @@ export interface AccessToll {
   rezzed?: true;
   when?: BoardWhen;
 }
+/** A Runner card's reward for a trash (RunFacts.trashReward). */
+export interface TrashReward {
+  on: 'access' | 'corpCard';
+  firstEachTurn?: true;
+  credits?: number;
+  draws?: number;
+  counter?: 'power' | 'virus';
+}
+/** RunFacts.cardBreaks: a non-icebreaker card's subroutine breaks, each spend kind its own branch in the walk. */
+export interface CardBreaks {
+  per: number;
+  pay: 'counter' | 'trash';
+  afterFirst?: true;
+  chosenIce?: true;
+}
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
   breaker?: BreakerFacts;
@@ -301,9 +316,18 @@ export interface RunFacts {
    * while the grip holds cards of its largest type (the worst case, 10.4.4).
    */
   damageByGripType?: true;
-  /** R-261a: a hosted power counter breaks up to `per` subroutines, only after a subroutine was broken this encounter
-   * (Poison Vial; "When it is empty, trash it"). Read by the walk as a break source (WalkBoard.vials). */
-  breaksAfterFirst?: { per: number };
+  /**
+   * A card ability, not an icebreaker's, that breaks up to `per` subroutines a use. `pay`: what a use costs, a hosted
+   * power counter ('counter': Poison Vial, "When it is empty, trash it") or the card itself ('trash': Boomerang, one use).
+   * `afterFirst`: only once a subroutine was broken this encounter (Poison Vial). `chosenIce`: only during encounters with
+   * the ice the card chose as it was installed (CardInstance.chosenCardId: Boomerang). Read by the walk as a break source
+   * (hold.ts breakCardsOf, WalkBoard.breakCards) and by the ice's credit need (iceCosts.ts cardBreaksOn).
+   */
+  cardBreaks?: CardBreaks;
+  /** "Whenever this program fully breaks a piece of ice, place 1 power counter on this program" (Curupira; Lobisomem's
+   * code gates: `fits`). Fully broken by this card alone, every subroutine of the encounter (the engine's brokeAllWith,
+   * rules 6.5.7a). Read by the walk as a counter its later bypasses and breaks spend (WalkBoard.fullBreakGains). */
+  fullBreakGains?: { fits?: Pick<IceFits, 'subtype'> };
   trojan?: { second: 'adds' | 'idle' }; // a trojan: what a second copy on its host does (counterValues.ts trojanHostWorth, input 2)
   faceupAgendaAccess?: { meatDamage: number; tags: number }; // identity: accessing a faceup installed agenda (BANGUN)
   /** R-246: what the Runner suffers when it steals an agenda while this Corp card is active (Thule Subsea, Phật Gioan
@@ -313,6 +337,13 @@ export interface RunFacts {
    * Access Plaza); `anyInstalled`, any installed Corp card, this one included (Hostile Architecture). Read by the trash's
    * owner (accessPrices.ts trashHit). */
   trashToll?: AccessToll & { of: 'self' | 'anyInstalled' };
+  /**
+   * What trashing a Corp card gives the Runner while this card is active (the identity, or installed): `on` 'access', a
+   * card it is accessing (Loup, Audrey v2); 'corpCard', any Corp card (Demolisher, Solidarity Badge, Cacophony);
+   * `firstEachTurn`, the turn's first such trash only; credits gained, cards drawn, one counter placed on this card. Read
+   * by the trash's owner (accessPrices.ts trashGain).
+   */
+  trashReward?: TrashReward;
   hostileNotTrap?: true; // an ambush/hostile asset that does nothing accessed or left (Idiosyncresis; isTrap)
   playsAfterSuccessfulRuns?: string[]; // an event playable only after successful runs on these this turn (Chain Reaction)
   /** R-211: the run this card makes is redirected at the approach (RedirectFacts). */
@@ -381,6 +412,13 @@ export interface CardAI {
   shuffleWhenFull?: { hosts: number };
   /** One counter on it, by type (counterValues.ts COUNTER_WORTH). */
   counters?: Partial<Record<CounterType, CounterWorth>>;
+  /**
+   * The first counter of a type on it, in credits, where it is worth more than the later ones (`counters`): it turns an
+   * empty breaker back into one that breaks. Read by the step (counterValues.ts counterSteps). Each side pays for it once:
+   * the Runner on the card (its ice prices don't move with the count), the Corp in its ice, which reads the real count (its
+   * board takes no price for these counters; iceValues.ts stocked, evaluate.ts addRigCard).
+   */
+  firstCounter?: Partial<Record<CounterType, number>>;
   /** One counter on it worked out from what it turns into. */
   counterFormulas?: Partial<Record<CounterType, CounterWorth>>;
   /** Corp card faceup in Archives that plays again from there: its worth waiting there (read by archivedWorth). */
@@ -418,11 +456,11 @@ export interface CardAI {
   /** Credits the Runner pays to stop this card's own-turn damage ("Do 4 meat damage unless the Runner pays 8 credits",
    * a nested cost the Runner chooses to pay, 1.16.11b): read by damageClock.ts certainHit. */
   unlessPays?: number;
-  /** Runner rig card that may spend one of its counters, when the Runner breaches `server`, to access 1 more card
-   * (Devadatta Drone on R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
+  /** Runner rig card that may spend one of its counters, when the Runner breaches one of `servers`, to access 1 more card
+   * (Devadatta Drone on R&D; The Twinning on HQ or R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most` (R-261a): up to that many counters a breach, an access each
    * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
-  breachAccess?: { server: string; counter: CounterType; most?: number };
+  breachAccess?: { servers: string[]; counter: CounterType; most?: number };
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,
@@ -487,6 +525,9 @@ export interface CardAI {
   /** An agenda that, as it is scored, may add a facedown agenda from Archives to the score area while no Corp card went
    * to Archives this turn (Regenesis): read by winNow.ts's count of what this turn can still score. */
   scoresArchivedAgenda?: true;
+  /** An agenda that, as it is scored, may add an agenda from HQ worth up to this many points to the score area (Kingmaking):
+   * read by winNow.ts's count of what this turn can still score. */
+  scoresHqAgenda?: number;
   /** An advancement counter the Corp may place on an installed card before the Runner accesses it (Pravdivost: the
    * Runner's first successful run of the turn; Vasilisa: each encounter, for `credits`; Syailendra: each encounter at
    * `minHosted` or more hosted advancement counters, and a `subroutine`; Akhet: a subroutine): read once per server by
@@ -507,9 +548,12 @@ export interface CardAI {
    */
   placesOn?: 'advanceable' | 'any' | 'ice';
   /** Clicks one use gives beyond the click it costs (Nanomanagement: gain 2, 1 to play it), the most it can give where
-   * conditional (Wage Workers), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
+   * conditional (Wage Workers; an identity's: the first operation of a turn while it is flipped, Nebula), read by winNow.ts's count of what this turn can still score. Absent: 0. Only clicks this
    * action phase can spend (Otto Campaign's come as the turn begins; Luminal Transubstantiation's can't score). */
   clicksGiven?: number;
+  /** Cards one use installs from HQ for the one click it costs (Top-Down Solutions: 2): each past the first saves a click in
+   * winNow.ts's count of what this turn can still score. */
+  installsFromHq?: number;
   /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
   countsIcedRoots?: boolean;
   /**

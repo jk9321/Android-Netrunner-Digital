@@ -54,29 +54,31 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // runSuccess's pass odds on the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices): the run cards'
     // worths read the servers' new odds, and a Mayfly in the rig is now a way past the ice it breaks, so the two move by
     // different amounts (-0.0499, -0.0150; were 56.91964286275811, 57.87564286275811) and the Mayfly's worth rises
-    // 0.1157 -> 0.1656
+    // 0.1157 -> 0.1656. The deck's average prices a breaker by what it adds to the rig: with a Mayfly installed the Unity
+    // still in the stack adds less, so the Mayfly's own worth takes that in (0.1656 -> -0.0907)
     expect(runnerRigValue(hangState(0))).toBe(56.86976786275811);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(57.86068036275812);
+    expect(runnerRigValue(hangState(1))).toBe(57.6812700101501);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)
     const s = hangState(1);
-    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(0.1655892857142902, 12);
+    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(-0.0907112180114, 12);
     clearHandCaches();
     // a Mayfly in the grip, nothing hosted beside it: two rig values, as on beta
     const [g, m] = gripMayfly(0);
     const [w0, n0] = counted(() => playedWorth(g, m));
     expect(n0).toBe(2);
-    expect(w0).toBeCloseTo(0.1655892857142902, 12);
+    expect(w0).toBeCloseTo(-0.0907112180114, 12);
   });
 
   it('a breaker in the grip beside a hosted one prices the rig twice, the hosted one rule-based (beta: 6 calls)', () => {
     const [g, m] = gripMayfly(1);
     const [v, n] = counted(() => playedWorth(g, m));
     expect(n).toBe(2);
-    // the same worth as with nothing hosted (a hosted breaker is rule-based on both sides of the difference)
-    expect(v).toBeCloseTo(0.1655892857142902, 10);
+    // less than with nothing hosted: once this Mayfly is installed, the hosted one is a second copy that adds no coverage
+    expect(v).toBeCloseTo(-0.5467112180114, 10);
+    expect(v).toBeLessThan(-0.0907112180114);
   });
 
   it('two and four hosted breakers: finite, the same on a second call, whatever the host order', () => {

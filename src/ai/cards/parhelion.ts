@@ -156,7 +156,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 0.5 } },
     // "Hosted power counter: Break up to 2 subroutines. Use this ability only if you have already broken a subroutine
     // during this encounter." (the walk's break source)
-    runFacts: { breaksAfterFirst: { per: 2 } },
+    runFacts: { cardBreaks: { per: 2, pay: 'counter', afterFirst: true } },
     value: { rig: 1.5 },
     // Its counters are priced by countersWorth on the board and loadedWorth in the grip (R-143), so not here
     runner: () => 0,
@@ -166,7 +166,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33078': {
     takesFromRd: true,
     // R-261a: up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
-    breachAccess: { server: 'rd', counter: 'power', most: 3 },
+    breachAccess: { servers: ['rd'], counter: 'power', most: 3 },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // A counter on each successful HQ run, each an R&D card

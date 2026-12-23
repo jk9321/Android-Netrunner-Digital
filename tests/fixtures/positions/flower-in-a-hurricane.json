@@ -90,9 +90,9 @@
   "why": "La Costa Grid is already in the remote. Installing the second copy there trashes the first: a click and a card for nothing.",
   "backing": "Rule 3.6.5 (one region a server; installing another trashes the one there); lesson A3",
   "board": "T2 corp clicks C2/R0 credits C13/R10 score C0/R0 tags 0 | HQ: Charlotte Caçador, Neurospike, La Costa Grid | grip: Devil Charm, Katorga Breakout, Devil Charm, Pinhole Threading | rig:  | hq:[]{} rd:[]{} archives:[]{} remote-1:[u:Vampyronassa]{u:La Costa Grid}",
-  "result": "unsteady",
-  "rights": 2,
-  "oneLook": "known-fail"
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass"
  },
  {
   "id": "flower-safety-void-saves-game",
@@ -262,10 +262,10 @@
   "why": "Fujii on 4 of 5, one click left, two Neurospikes in HQ, grip 4, 16 credits. Scoring now leaves no click for a spike. Leave it, and next turn score with two clicks spare: 2 + 3 + 3 damage beats any grip of 5.",
   "backing": "Both answers played forward to the end by the rules players from the same guessed hidden cards, 'hold' against 'advance and score': hold 100%, score 58%, 40 samples, +42 points, 1 SE 8. With the full AI on both sides (8 samples) both won every game",
   "board": "T12 corp clicks C1/R0 credits C16/R12 score C0/R3 tags 0 | HQ: Neurospike, Neurospike, Anemone, Vampyronassa, Anoetic Void, Malapert Data Vault | grip: Info Bounty, Transfer of Wealth, Sure Gamble, Rising Tide | rig: Shibboleth, Propeller, Cezve, Cezve, Docklands Pass, WAKE Implant v2A-JRJ, Hermes, Info Bounty | hq:[Attini]{} rd:[Tatu-Bola/u:Boto]{} archives:[]{} remote-1:[Boto/u:Anemone]{u:Manegarm Skunkworks/u:Fujii Asset Retrieval+4}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":3,"hqAgendas":0,"corpCredits":22,"corpScore":3,"runnerScore":3,"turn":13}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":2,"hqAgendas":0,"corpCredits":17,"corpScore":0,"runnerScore":6,"turn":13}
  },
  {
   "id": "flower-pattern-hold-the-score-700461",
@@ -282,10 +282,10 @@
   "why": "Fujii on 4 of 5 behind four ice with two Anoetic Voids and two Manegarms, one click left, two Neurospikes, grip 5. Next turn it scores with two clicks spare: 2 + 3 + 3 damage. As played, the Corp scored and lost three turns later.",
   "backing": "Both answers played forward to the end by the rules players from the same guessed hidden cards, 'hold' against 'advance and score': hold 100%, score 59%, 32 samples, +41 points, 1 SE 9",
   "board": "T13 corp clicks C1/R0 credits C17/R9 score C3/R3 tags 0 | HQ: Neurospike, Spin Doctor, Neurospike, Tatu-Bola | grip: Monkeywrench, Self-modifying Code, Overclock, Conduit, Chromatophores | rig: Slap Vandal, Stowaway, Revolver, Coalescence, GAMEDRAGON™ Pro, Simulchip, Simulchip, Dr. Nuka Vrolyck, Paladin Poemu, The Twinning, Daily Casts, Daily Casts, Urban Art Vernissage, Environmental Testing | hq:[Vampyronassa/u:Tatu-Bola]{} rd:[u:Anemone/u:Vampyronassa]{} archives:[]{} remote-1:[u:Anemone/Tatu-Bola/u:Boto/u:Attini]{u:Anoetic Void/u:Manegarm Skunkworks/u:Anoetic Void/u:Malapert Data Vault/u:Manegarm Skunkworks/u:Fujii Asset Retrieval+4} remote-2:[]{Spin Doctor}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":5,"hqAgendas":0,"corpCredits":12,"corpScore":6,"runnerScore":3,"turn":14}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":4,"hqAgendas":0,"corpCredits":11,"corpScore":6,"runnerScore":3,"turn":14}
  },
  {
   "id": "flower-pattern-neurospikes-kill",
@@ -322,10 +322,10 @@
   "why": "Fujii on 4 of 5 behind three ice and Anoetic Void, one click left, two Neurospikes, grip 4, 15 credits, Runner on 4 credits and 6 points.",
   "backing": "Jeff, 2026-12-22 04:36Z, picked \"Wait if the remote is strong\" for these two boards: three ice and Void waits, two ice with no Void scores now. Both answers played forward to the end by the rules players from the same guessed hidden cards, 'hold' against 'advance and score': hold 81%, score 50%, 32 samples, +31 points, 1 SE 9.5",
   "board": "T12 corp clicks C1/R0 credits C15/R4 score C0/R6 tags 0 | HQ: Neurospike, Neurospike, Fujii Asset Retrieval, Tatu-Bola, Tatu-Bola | grip: Wildcat Strike, Daily Casts, Daily Casts, Running Hot | rig: Begemot, Unity, Revolver, Marrow | hq:[Attini]{} rd:[u:Boto/u:Attini]{} archives:[]{} remote-1:[Boto/Anemone/u:Vampyronassa]{u:Anoetic Void/u:Fujii Asset Retrieval+4}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":4,"hqAgendas":0,"corpCredits":14,"corpScore":3,"runnerScore":6,"turn":13}
+  "result": "pass",
+  "rights": 5,
+  "oneLook": "pass",
+  "readout": {"centralIce":3,"hqAgendas":0,"corpCredits":10,"corpScore":3,"runnerScore":6,"turn":13}
  },
  {
   "id": "flower-pattern-score-now-weak-remote-700454",

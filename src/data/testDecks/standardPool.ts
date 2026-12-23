@@ -1,7 +1,7 @@
 import type { DeckList } from '../decks';
 
 /**
- * The full-Standard learning pool (test-only, not in the deck picker): current Standard tournament lists from
+ * The full-Standard learning pool (test-only: beta's deck picker lists it, main's doesn't): current Standard tournament lists from
  * NetrunnerDB, fully playable with our sets and legal under Standard Balance Update 26.08. Picked from every list
  * published 2026-03-02 to 2026-12-07 on the 26.08 ban list (scripts/deck-playability.ts): for each identity with two or
  * more tournament lists, its best-placed list (most recent first), and a second list for the most-played identities.
@@ -312,3 +312,9 @@ export const STANDARD_POOL_DECKS: DeckList[] = [
 ];
 
 export const STANDARD_HELD_OUT = { corp: ["std-no-docs-allowed","std-a-perfect-flag"], runner: ["std-retrograded-abomination","std-up-in-arms"] };
+
+/** Decks the AI is never tuned on or traced with, only scored in totals; beta's picker marks them "[Held back]". */
+export const STANDARD_HELD_BACK: string[] = [
+  'std-a-perfect-flag', 'std-nobody-has-to-drown', 'std-twink-by-the-pool',
+  'std-khusyum', 'std-up-in-arms', 'std-blue-tsunami', 'std-goodstuff-muslihat',
+];

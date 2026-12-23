@@ -31,7 +31,6 @@ const NOT_REGISTERED: Record<string, string> = {
   'iceCosts:weakIce': 'accessor of K.weakIce (params owner WEAK_ICE)',
   'synergy:buildOwn': "a card's synergy profile (params owner of K.synergy*: synergy.ts)",
   'synergy:keepBonus': "a card's synergy keep bonus (params owner of K.synergyLive: synergy.ts)",
-  'valueModel:handFilter': 'accessor of K.handFilter (params owner handFilter)',
   'runner/walkWorth:labelPrice': "the walk's price of an effect it cannot carry, by SUB_RULES (K.subUnknown; params owner icePrice/subroutineCost)",
   'cardPlans:tagReady': 'params owner of K.tagReadyInHand/K.tagReadyNone (F181): can the Corp tag soon',
   'cardPlans:net': "a card plan's worth less its cost and a click (K.click, V2); a step of CARD_PLANS",

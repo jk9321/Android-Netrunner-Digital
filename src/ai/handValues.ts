@@ -5,8 +5,8 @@ import { CARD_PROFILES } from './cardProfiles';
 import { CARDS } from './cards';
 import { printedGain } from './printedGains';
 import { corpKeepValue, runnerCardValue } from './cardValues';
-import { breakerTypeWorth, iceWorth, placedIceWorth } from './iceValues';
-import { agendaWorth, breakerTypesNow, isOneUse, oneIceBreaker, oneIceShares, rootAssetKeep, runnerRigValue } from './evaluate';
+import { iceWorth, placedIceWorth } from './iceValues';
+import { agendaWorth, coverageWorth, rootAssetKeep, runnerRigValue } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
@@ -95,16 +95,11 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     return adds - cost - P(K.click);
   }
   if (isIcebreaker(card)) {
-    // Each subtype it breaks now that no installed breaker does (breakerTypesNow); 1 when the rig already breaks them all.
-    // A one-ice breaker covers only its share of a subtype (oneIceShares), so another breaker still adds the rest
-    const types = breakerTypesNow(state, card);
-    const covered = new Set(state.runner.rig.programs.filter(p => isIcebreaker(p) && !oneIceBreaker(p)).flatMap(p => { const t = breakerTypesNow(state, p); return t && t !== 'any' ? t : []; }));
-    const open = types && types !== 'any' ? types.filter(t => !covered.has(t)) : [];
-    const shares = oneIceShares(state, state.runner.rig.programs);
-    const withCard = oneIceBreaker(card) ? oneIceShares(state, [...state.runner.rig.programs, card]) : undefined;
-    const adds = (t: string) => (withCard ? withCard.get(t) ?? 0 : 1) - (shares.get(t) ?? 0);
-    let worth = !types || types === 'any' ? P(K.anyBreaker) + P(K.anyBreakerExtra) : open.length ? open.reduce((n, t) => n + adds(t) * breakerTypeWorth(state, t), 0) : 1;
-    if (isOneUse(card)) worth /= P(K.oneUseDivisor); // Mayfly: one run, then trashed
+    // In the average, or inside another breaker's pricing: what it adds to the rig's coverage alone (evaluate.ts
+    // coverageWorth), which prices no hosted breaker and so does not nest. A hosted breaker being priced is on the rig
+    // twice, installed and still on its host: its own installed copy is left out, or it would read as a spare of itself
+    const rig = state.runner.rig.programs.filter(p => p.instanceId !== card.instanceId);
+    const worth = coverageWorth(state, [...rig, card]) - coverageWorth(state, rig);
     return worth - cost - P(K.click);
   }
   if (deadCopy(state, card)) return -cost - P(K.click); // a second copy only replaces the first

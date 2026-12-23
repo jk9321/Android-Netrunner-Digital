@@ -5,7 +5,7 @@ import { advancementRequirement, counters, installedIce, rezCost } from '../core
 import { findInstalledCorpCard, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
-import { countersWorth } from './counterValues';
+import { countersWorth, firstCounterPriced } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
 import { breakerTypeWorth, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf, turnsLeft } from './cardProfiles';
@@ -14,7 +14,7 @@ import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInH
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
-import { breachAccesses } from './accessPrices';
+import { breachAccessesTaken } from './accessPrices';
 import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { trashedCardCost } from './subroutineCosts';
@@ -218,11 +218,12 @@ export function coverageLost(state: GameState, card: CardInstance, coverage = co
   return programs.includes(card) ? coverage - coverageWorth(state, programs.filter(x => x !== card)) : 0;
 }
 
-export function runnerRigValue(state: GameState): number {
+/** What the Runner's rig is worth on `viewer`'s board (addRigCard: the one term that differs). */
+export function runnerRigValue(state: GameState, viewer: SideCode = 'runner'): number {
   const rig = state.runner.rig;
   const cards = [...rig.programs, ...rig.hardware, ...rig.resources];
   let value = coverageWorth(state, rig.programs);
-  for (const card of cards) value = addRigCard(state, card, value);
+  for (const card of cards) value = addRigCard(state, card, value, viewer);
   // Combos in play (Knickknack burning Principia, Baker on stealth credits)
   return value + boardPlansWorth(state, 'runner');
 }
@@ -252,14 +253,17 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
 /**
  * One rig card's term in runnerRigValue, added to `value` (the running total) and returned: the loop's own body, so the
  * rig's sum keeps its order bit for bit. From 0 it is the card's own term, which the tag clock reads (tagLoss).
+ * On the Corp's board (`viewer`) the counters of a breaker whose first counter has its own price (Audrey v2) are not a term:
+ * its ice carries them, a stop while the breaker is empty (iceValues.ts iceWorthOf).
  */
-function addRigCard(state: GameState, card: CardInstance, value: number): number {
+function addRigCard(state: GameState, card: CardInstance, value: number, viewer: SideCode = 'runner'): number {
   // A breaker is worth its coverage above (no flat extra for having one). A card that pays out money
   // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout (L-02 item 35)
   const profiled = !!profileOf(card.cardCode);
   value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profiled ? counters(card, 'credit') : undefined);
   // Counters by what they do on this card, or the flat rates
-  value += (profiled ? 0 : countersWorth(state, card, 'credit')) + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
+  const counted = (type: 'virus' | 'power') => (viewer === 'corp' && firstCounterPriced(card.cardCode, type) ? 0 : countersWorth(state, card, type));
+  value += (profiled ? 0 : countersWorth(state, card, 'credit')) + counted('virus') + counted('power');
   // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip; Madani's install
   // takes no click, so its programs keep the click they will save. Matryoshka's copies of itself (hostsCopies): each a
   // later break, worth what it was in the grip (R-261a: hosting is not a loss). Another host's (Read-Write Share's
@@ -479,7 +483,7 @@ function archivedAgendasValue(state: GameState, viewer: SideCode): number {
  * hqAgendasExposure.
  */
 export function hqRunBreach(state: GameState): { success: number; accesses: number } {
-  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccesses(state, 'hq').accesses, state.corp.hq.length) };
+  return { success: runSuccess(state, 'hq'), accesses: Math.min(1 + breachAccessesTaken(state, 'hq', { nextTurn: true }), state.corp.hq.length) };
 }
 
 /**
@@ -903,7 +907,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
     logValue('damage', 'board clock', state, damageClock(state, viewer) + lifeCards(runner.grip.length)) +
-    runnerRigValue(state)
+    runnerRigValue(state, viewer)
   );
 }
 

@@ -52,6 +52,7 @@ setSynergy(SYNERGY);
 export const CARD_VALUES: Record<string, CardValue> = pick('value');
 export const CARD_PROFILES: Record<string, CardProfile> = pick('profile');
 export const COUNTER_WORTH: Record<string, Partial<Record<CounterType, CounterWorth>>> = pick('counters');
+export const FIRST_COUNTER: Record<string, Partial<Record<CounterType, number>>> = pick('firstCounter');
 export const COUNTER_FORMULAS: Record<string, Partial<Record<CounterType, CounterWorth>>> = pick('counterFormulas');
 /** The cards priced by an effect formula (for the audit). */
 export const EFFECT_CODES: string[] = Object.keys(CARDS).filter(code => CARDS[code].corp || CARDS[code].runner);
@@ -96,7 +97,7 @@ export const rezPaymentOf = (code: string): CardAI['rezPayment'] => CARDS[code]?
 export const clickMoneyOf = (code: string): CardAI['clickMoney'] => CARDS[code]?.clickMoney;
 /** Dividends N (CardAI dividends), 0 for a card without it. */
 export const dividendsOf = (code: string): number => CARDS[code]?.dividends ?? 0;
-/** A rig card's extra access on a breach of one server (CardAI.breachAccess). */
+/** A rig card's extra access on a breach of its servers (CardAI.breachAccess). */
 export const breachAccessOf = (code: string): CardAI['breachAccess'] => CARDS[code]?.breachAccess;
 export const abilityBreachOf = (code: string): CardAI['abilityBreach'] => CARDS[code]?.abilityBreach;
 export const arrangeInsteadOf = (code: string): CardAI['arrangeInstead'] => CARDS[code]?.arrangeInstead;
@@ -111,6 +112,10 @@ export const stolenPointsOf = (code: string, serverId: string): number =>
   (serverId !== 'archives' ? CARDS[code]?.stolenPoints : undefined) ?? getCardDefinition(code).agenda_points ?? 0;
 /** Does scoring this agenda also take a facedown agenda from Archives (CardAI scoresArchivedAgenda: Regenesis)? */
 export const scoresArchivedAgendaOf = (code: string): boolean => !!CARDS[code]?.scoresArchivedAgenda;
+/** The most points of an agenda from HQ that scoring this one may add (CardAI scoresHqAgenda: Kingmaking), or undefined. */
+export const scoresHqAgendaOf = (code: string): number | undefined => CARDS[code]?.scoresHqAgenda;
+/** Cards one use of the card installs from HQ (CardAI installsFromHq: Top-Down Solutions), 0 when none. */
+export const installsFromHqOf = (code: string): number => CARDS[code]?.installsFromHq ?? 0;
 /** Ice with an effect of its own when it is rezzed (CardAI rezEffect). */
 export const rezEffectOf = (code: string): boolean => !!CARDS[code]?.rezEffect;
 export const runnerFormula = (state: GameState, code: string, card?: CardInstance): number | undefined => CARDS[code]?.runner?.(state, code, card);

@@ -403,10 +403,13 @@ export interface CardModifiers {
   runnerInstallCost?(state: GameState, self: Card, installing: Card): number;
   /** Cards drawn by the first basic draw action each turn, instead of 1 (Verbal Plasticity). */
   firstBasicDraw?: number;
-  /** Extra cards to access when breaching a server (Docklands Pass). */
-  breachAccesses?(state: GameState, self: Card, serverId: string): number;
-  /** Extra cards to access once the others are counted, given how many the Runner may access so far ("Pretty" Mary da Silva). */
-  breachAccessesAfter?(state: GameState, self: Card, serverId: string, count: number): number;
+  /** Extra cards to access when breaching `serverId` on a run on `runServer` (Docklands Pass; Eru Ayase-Pessoa's R&D breach on an Archives run). */
+  breachAccesses?(state: GameState, self: Card, serverId: string, runServer: string): number;
+  /**
+   * Extra cards the Runner MAY access, once the others are counted (`count`: how many it may access so far), asked by the
+   * card's own prompt as the breach begins ("Pretty" Mary da Silva). Never added by the engine itself.
+   */
+  breachAccessOffer?(state: GameState, self: Card, serverId: string, count: number): number;
   /** Strength for the icebreaker hosting this card (GAMEDRAGON™ Pro). */
   hostStrength?: number;
   /** Strength increases on the hosting icebreaker last for the rest of the run (GAMEDRAGON™ Pro). */
@@ -454,6 +457,12 @@ export interface Subroutine {
   resolve(ctx: EffectContext): void;
 }
 
+/** Counters an ice places on itself as it is rezzed (IceScript.countersOnRez). */
+export interface RezCounters {
+  kind: 'advancement' | 'power';
+  count: number;
+}
+
 export interface IceScript {
   subroutines: Subroutine[];
   /**
@@ -465,11 +474,12 @@ export interface IceScript {
   /** Change to printed strength (e.g. Palisade on remotes). */
   strengthModifier?(state: GameState, ice: Card): number;
   /**
-   * Advancement counters this ice places on itself as it is rezzed, by the state now (Logjam: 1, plus 1 for each card type
-   * among faceup cards in Archives). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
+   * The counters this ice places on itself as it is rezzed, their kind and number by the state now (Logjam: advancement, 1
+   * plus 1 for each card type among faceup cards in Archives; Envelopment: 4 power; Echo: 1 power, its own harmonic rez,
+   * rule 8.1.2e). The one count: its rez trigger places it, and the AI reads the ice once rezzed with it
    * (src/ai/subroutineCosts.ts asRezzed).
    */
-  countersOnRez?(state: GameState, ice: Card): number;
+  countersOnRez?(state: GameState, ice: Card): RezCounters;
   /** "When the Runner encounters this ice" (Funhouse). */
   onEncounter?(ctx: EffectContext): void;
   /** "When you rez this ice during a run against this server" (Ping). */

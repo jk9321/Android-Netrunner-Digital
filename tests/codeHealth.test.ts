@@ -324,7 +324,7 @@ describe('AI code health (audit guards)', () => {
       'valueModel.ts': [2, "fingerprint's frameChecks key (with pointsToWin beside it)"],
       'winNow.ts': [4, "the win target (pointsToWin - score), the search key's score (with pointsToWin), the win test score >= pointsToWin, and the kill side's modelled score (canStillKill: the points it scores this turn added for the threat gates)"],
       'subroutineCosts.ts': [2, 'threatOver: a Threat condition reads the printed score (rules 10.12.3)'],
-      'cards/liberation.ts': [4, 'Threat reads the printed score (rules 10.12.3)'],
+      'cards/liberation.ts': [2, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
       'damageClock.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
@@ -381,10 +381,9 @@ describe('AI code health (audit guards)', () => {
     const REZ_WINDOW = 'a rez window only, and the engine allows no rez at an empty position (src/core/engine/actions/corp.ts, iceAtPosition)';
     const INWARD = 'slice(0, icePosition) is exactly the ice inward of the Runner, empty position or not';
     const READS: [file: string, line: string, why: string][] = [
-      ['rezTiming.ts', 'if (!run || !server || run.icePosition === null) return null;', `matchPointRez: ${REZ_WINDOW}`],
+      ['rezTiming.ts', 'const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : [])', `rezForRun: ${INWARD}`],
       ['simpleCorp.ts', 'if (run.icePosition !== null && !rezEffectOf(card.cardCode) && bypassedOnRez(state, server, run.icePosition, card)) continue;', `runRez's bypass read: ${REZ_WINDOW}`],
-      ['simpleCorp.ts', 'starvesInner(state, server, run.icePosition, price,', `runRez's starvesInner: ${INWARD}`],
-      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
+      ['corp/hold.ts', 'const pos = opts.from ?? run?.icePosition ?? (tolls.length || stoppers.length ? -1 : null);', `runQuestion's default: every caller without \`from\` is ${REZ_WINDOW}; with no position and an approach toll ahead, past the last ice (R-C1 W0b commit 2)`],
       ['corp/hold.ts', 'from = run.icePosition === null ? -1 : Math.min(run.icePosition, sv.ice.length) - 1;', 'runStands, the Movement Phase or an empty position: icePosition - 1 is the next ice inward either way'],
       ['corp/hold.ts', 'from = run.icePosition ?? -1;', "runStands' encounter: an empty position takes the Movement branch before it"],
       ['corp/hold.ts', 'from = run.icePosition ?? sv.ice.length - 1;', "runStands' approach: an empty position takes the Movement branch before it"],
@@ -681,7 +680,7 @@ describe('AI code health (audit guards)', () => {
     const body = core.slice(core.indexOf('export interface RunnerContext {'), core.indexOf('\n}\n', core.indexOf('export interface RunnerContext {')));
     const keys = [...body.matchAll(/^ {2}(\w+)\??[(:]/gm)].map(m => m[1]);
     // walkLine: the walk readers' one (runner/inRun.ts: the last line asked in a run)
-    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'note']);
+    expect(keys).toEqual(['view', 'memory', 'walkLine', 'remember', 'prompt', 'counted', 'rank', 'lookahead', 'offTurnRank', 'clearInstead', 'note']);
     const UNREAD: Record<string, string> = {};
     const read = (k: string) => new RegExp(`\\bctx\\.${k}\\b`).test(core);
     expect(keys.filter(k => !read(k) && !(k in UNREAD)), 'a context field with no reader: read it in runner/core.ts or delete it').toEqual([]);
@@ -748,6 +747,7 @@ describe('AI code health (audit guards)', () => {
       'runner/cardCredits.ts': "the run-credit card filter (walk/runCredits.ts) for the payers the walk's money part prices card by card and the playout writes (R-C1 CP2 R-146; read.ts reads it there now)",
       'workMeter.ts': "the work meter's walk counters (walkWork, untangle U1w): decisionWork reads them as differences, never a value; the caches that serve a stored answer charge them again (chargeWork)",
       'corp/rez.ts': "the stopper gather (walk/stoppers.ts serverStoppers, learned round 1 part 2 S3): stopGain's rerun gate asks whether another stopper use is left for the server this turn, facts only (its losses passed as 0)",
+      'runner/walkTranslate.ts': "the break cards' split (walk/traversal.ts breakCardSplit, R-432): the real play spends Boomerang and Poison Vial in the order the walk priced",
     };
     const found = Object.keys(graph).filter(f => !f.startsWith('walk/') && graph[f].some(d => d.startsWith('walk/')));
     expect(found.filter(f => !(f in READERS)), 'a new reader of the traversal: list it with its reason (both coordinators review src/ai/walk)').toEqual([]);
@@ -810,7 +810,7 @@ describe('AI code health (audit guards)', () => {
       'index.ts': 'the AI entry',
       'simpleCorp.ts': 'the Corp agent: corp/legal.ts keptActions and corp/rez.ts stopReadings',
       'iceFit.ts': "runnerTurnHold (remoteLocked / iceFitsRig) reads the hold owner (corp/hold.ts serverHold), the Corp's money on the Runner's turn (corp/rezMoney.ts) and the stake (corp/pools.ts)",
-      'rezTiming.ts': "the Corp's rez timing for every Corp agent: matchPointRez reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
+      'rezTiming.ts': "the Corp's rez timing for every Corp agent: rezForRun reads the hold owner (corp/hold.ts serverHold) and the agenda pool (corp/pools.ts stake, reachablePoints)",
       'winNow.ts': "score-now's F196 drop rule (corp-cp-fix item 2): the hold owner's runnerTurn hold (corp/hold.ts serverHold) on a newly installed winning agenda's server",
       // runner/walkView.ts reads the Corp's gathering through walk/gathering.ts, so runner/ imports nothing of corp/
     };

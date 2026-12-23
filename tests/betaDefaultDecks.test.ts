@@ -1,22 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS } from '../src/data/cards';
-import { BETA_DEFAULT_DECK_IDS, STARTER_DECKS, betaDefaultDecks, deckCodes, identitySide } from '../src/data/decks';
+import { BETA_OTHER_DECK_IDS, DeckList, STARTER_DECKS, betaDefaultDecks, deckCodes, identitySide, isTestPoolDeck } from '../src/data/decks';
 import { NSG_SAMPLE_DECKS } from '../src/data/testDecks/nsgSamples';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
-import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { validateDeck } from '../src/core';
 
 describe('beta default decks', () => {
   const decks = betaDefaultDecks();
 
-  it('has exactly one deck for every identity in the game', () => {
-    // Identities with no NetrunnerDB list playable with our sets yet (checked with scripts/deck-playability.ts over every
-    // list since their set came out): Parhelion's Ampère and Nova Initiumia (every list also needs System Update 2021 or
-    // Ashes cards). Take each off this list when its deck goes in.
-    const identities = ALL_CARDS.filter(c => c.type_code === 'identity').map(c => c.title).sort();
-    expect(decks.map(d => d.identity).sort()).toEqual(identities);
-    expect(new Set(BETA_DEFAULT_DECK_IDS).size).toBe(BETA_DEFAULT_DECK_IDS.length);
+  it('lists the whole Standard pool and exactly one deck for every identity the pool lacks', () => {
+    expect(decks.filter(isTestPoolDeck).map(d => d.id).sort()).toEqual(STANDARD_POOL_DECKS.map(d => d.id).sort());
+    const others = decks.filter(d => !isTestPoolDeck(d));
+    expect(others.map(d => d.id).sort()).toEqual([...BETA_OTHER_DECK_IDS].sort());
+    const covered = new Set(STANDARD_POOL_DECKS.map(d => d.identity));
+    const uncovered = ALL_CARDS.filter(c => c.type_code === 'identity' && !covered.has(c.title)).map(c => c.title).sort();
+    expect(others.map(d => d.identity).sort()).toEqual(uncovered);
+  });
+
+  it('goes Corp then Runner, the starter first, then faction by faction with an identity\'s decks together', () => {
+    const faction = (d: DeckList) => ALL_CARDS.find(c => c.title === d.identity)!.faction_code;
+    const runs = (xs: string[]) => xs.filter((x, i) => x !== xs[i - 1]);
+    const side = (s: string) => decks.filter(d => d.side === s);
+    expect(runs(decks.map(d => d.side))).toEqual(['corp', 'runner']);
+    expect(side('corp')[0].id).toBe('syndicate-starter');
+    expect(side('runner')[0].id).toBe('catalyst-starter');
+    expect(runs(side('corp').slice(1).map(faction))).toEqual(['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium', 'neutral-corp']);
+    expect(runs(side('runner').slice(1).map(faction))).toEqual(['anarch', 'criminal', 'shaper', 'neutral-runner']);
+    const identities = runs(decks.map(d => d.identity));
+    expect(new Set(identities).size).toBe(identities.length);
+  });
+
+  it('marks the held-back decks by name only', () => {
+    expect(decks.filter(d => d.name.startsWith('[Held back] ')).map(d => d.id).sort()).toEqual([...STANDARD_HELD_BACK].sort());
+    for (const d of STANDARD_POOL_DECKS) expect(decks.find(x => x.id === d.id)!.cards).toEqual(d.cards);
   });
 
   it('lists every built-in deck under its identity\'s side (Ampère was listed as a Runner deck)', () => {

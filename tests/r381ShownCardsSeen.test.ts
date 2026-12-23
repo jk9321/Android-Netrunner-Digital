@@ -7,6 +7,7 @@ import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { runnerUnknownSlots } from '../src/ai/runnerReply';
 import { answerPrompt } from '../src/ai/prompts';
 import { seenArrivals } from '../src/ai/promptOutcome';
+import { isIcebreaker } from '../src/core/engine/ice';
 import { GameAction, GameState, cardDef, createCardInstance, executeAction } from '../src/core';
 import { giveCard, newGame, passTurn, play, runnerInstall, setIdentity, startRunnerTurn, useAbility } from './helpers';
 
@@ -55,9 +56,10 @@ describe('R-381: tutors read the cards they are shown', () => {
   });
 
   /** The Class Act installed, `drawn` then `next` on top of the stack, one basic draw: its bottom prompt. */
-  function classAct(drawn: string, next: string): { s: GameState; drawn: string; next: string } {
+  function classAct(drawn: string, next: string, noBreakers = false): { s: GameState; drawn: string; next: string } {
     let { s, top } = onTop([drawn, next], b => {
       let t = runnerInstall(b, CLASS_ACT)[0];
+      if (noBreakers) t = { ...t, runner: { ...t.runner, stack: t.runner.stack.filter(c => !isIcebreaker(c)) } };
       if (drawn === DOCKLANDS || next === DOCKLANDS) t = runnerInstall(structuredClone(t), DOCKLANDS)[0];
       return t;
     });
@@ -68,8 +70,9 @@ describe('R-381: tutors read the cards they are shown', () => {
   }
 
   it('The Class Act: swapping a card for the same card ties; the dead copy goes to the bottom in either place', () => {
-    // identical: today's first option (the drawn one) stands only on an exact tie
-    const same = classAct(SURE_GAMBLE, SURE_GAMBLE);
+    // identical: today's first option (the drawn one) stands only on an exact tie. No breakers in this stack: the deck's
+    // average is summed in stack order, and their prices have no exact float, so the two orders would differ in the last bit
+    const same = classAct(SURE_GAMBLE, SURE_GAMBLE, true);
     expect(ids(new HeuristicRunnerAI().chooseAction(same.s))).toEqual([same.drawn]);
     const a = classAct(DOCKLANDS, SURE_GAMBLE);
     expect(ids(new HeuristicRunnerAI().chooseAction(a.s))).toEqual([a.drawn]);

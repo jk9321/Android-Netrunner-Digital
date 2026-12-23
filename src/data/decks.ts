@@ -7,13 +7,13 @@ import { FormatId } from '../core/formats';
 import { NSG_SAMPLE_DECKS } from './testDecks/nsgSamples';
 import { NRDB_TEST_DECKS } from './testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from './testDecks/identityDecks';
-import { STANDARD_POOL_DECKS } from './testDecks/standardPool';
+import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from './testDecks/standardPool';
 
 /**
  * Premade decks that ship with the game: only the two official System Gateway
  * starter decks (Null Signal Games product page). Other people's lists (NSG's
  * sample decklists, NetrunnerDB decks) are in src/data/testDecks and listed only in
- * beta builds (__ALL_DECKS__, set in vite.config.ts): one deck per identity, BETA_DEFAULT_DECK_IDS.
+ * beta builds (__ALL_DECKS__, set in vite.config.ts): betaDefaultDecks.
  * Main builds list the starters alone.
  */
 
@@ -64,58 +64,38 @@ export const STARTER_DECKS: DeckList[] = [
 ];
 
 /**
- * Beta's deck picker: one deck for each identity in the game, to test the AI and rules against
- * every identity. Human-built NetrunnerDB lists (tournament results, then the most-liked lists
- * fully playable with our sets); The Syndicate and The Catalyst only have their official starters.
- * Grouped Corp then Runner, by faction. Other test decks stay importable with Bulk import.
+ * Beta's deck picker lists the whole Standard pool, the decks the AI test games play, then one deck
+ * for each identity the pool doesn't cover, so every identity can be tested. Those are human-built
+ * NetrunnerDB lists (tournament results, then the most-liked lists fully playable with our sets);
+ * The Syndicate and The Catalyst only have their official starters. betaDefaultDecks sorts them.
+ * Other test decks stay importable with Bulk import.
  */
-export const BETA_DEFAULT_DECK_IDS: string[] = [
+export const BETA_OTHER_DECK_IDS: string[] = [
   // Corp
   'syndicate-starter',
-  'std-butts-in-seats', // Haas-Bioroid: Precision Design
-  'std-myoshued-leogards', // LEO Construction
   'nrdb-nightmare-of-the-moon', // Poétrï Luxury Brands
   'nrdb-brasilia-df', // Thunderbolt Armaments
-  'std-flower-in-a-hurricane', // Jinteki: Restoring Humanity
-  'std-ca-phe-trung', // AU Co.
   'nrdb-honest-pt', // PT Untaian
   'vp-reflections-on-the-past', // Méliès U (banned in Standard: its Startup list stays)
   'nrdb-lizard-enforcement', // A Teia
-  'nrdb-il-y-aura-du-sang', // NBN: Reality Plus
-  'nrdb-warpdrive-nebula', // Nebula Talent Management
   'nrdb-dark-fate-but-its', // Synapse Global
   'nrdb-pride-final', // Editorial Division
   'nrdb-big-hands', // Epiphany Analytica (Steal a Stoke's IP Enforcement loop was too hard for the AI)
-  'std-no-docs-allowed', // Weyland Consortium: Built to Last
   'nrdb-improved-handgun', // BANGUN
   'nrdb-standard-corp-mundial-2026', // The Zwicky Group
-  'nrdb-startup-regards', // Nuvem SA
-  'std-nobody-has-to-drown', // Thule Subsea (Parhelion)
   'nrdb-absolution-is-denied-for', // Issuaq Adaptics (Parhelion)
   'nrdb-hmrc-cordon', // Pravdivost Consulting (Midnight Sun)
-  'std-efficiency-ob', // Ob Superheavy Logistics (Midnight Sun)
   'nrdb-purple-snake-fa-mirrormorph', // MirrorMorph: Endless Iteration (Downfall)
   'nrdb-only-hyoubu', // Hyoubu Institute (Downfall)
   'nrdb-live-service', // GameNET (Uprising)
-  'nrdb-space-prison', // Earth Station (Uprising)
   'nrdb-gimme-that-pin', // Ampère (Parhelion)
   // Runner
   'catalyst-starter',
-  'std-i-love-hate', // René "Loup" Arcemont
   'nrdb-new-bananas', // Ryō "Phoenix" Ōno
   'nrdb-crash-box', // Topan
-  'nrdb-kessleroid-isnt-real', // Sebastião Souza Pessoa
-  'std-cemmodeluxe-s-ma-zahya', // Zahya Sadeghi
   'nrdb-tranq-deck', // Barry "Baz" Wong
-  'std-goodstuff-muslihat', // MuslihaT
-  'std-ribbon-factory', // Virtual Intelligence, P.I.
-  'nrdb-bypass-orris-bypass', // Mercury
-  'std-up-in-arms', // Tāo Salonga
   'nrdb-dewi-and-the-drones', // Dewi Subrotoputri
-  'std-the-emerald-tablet', // Magdalene Keino-Chemutai
   'nrdb-hiram-made-me-want', // Hiram "0mission" Svensson
-  'std-umbrella-supremacy', // Arissana Rocha Nahu
-  'nrdb-sleazy-way', // Esâ Afontov (Midnight Sun)
   'nrdb-florian-sable', // Nyusha "Sable" Sintashta (Midnight Sun)
   'nrdb-powercharges', // Captain Padma Isbister (Midnight Sun)
   'nrdb-real-reg-crim', // Az McCaffrey (Downfall)
@@ -124,19 +104,6 @@ export const BETA_DEFAULT_DECK_IDS: string[] = [
   'nrdb-learning-to-adapt', // Nova Initiumia (Parhelion)
 ];
 
-/** The decks of BETA_DEFAULT_DECK_IDS. A function, so main builds (which never call it) drop the test decks. */
-export function betaDefaultDecks(): DeckList[] {
-  const pool = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
-  return BETA_DEFAULT_DECK_IDS.map(id => {
-    const deck = pool.find(d => d.id === id);
-    if (!deck) throw new Error(`Unknown beta default deck ${id}`);
-    return deck;
-  });
-}
-
-/** The decks the picker lists: the starters, or one deck per identity in beta builds. */
-export const DECKS: DeckList[] = __ALL_DECKS__ ? betaDefaultDecks() : STARTER_DECKS;
-
 const codeByTitle = new Map(ALL_CARDS.map(c => [c.title, c.code]));
 
 function codeOf(title: string): string {
@@ -144,6 +111,39 @@ function codeOf(title: string): string {
   if (!code) throw new Error(`Unknown card title in decklist: ${title}`);
   return code;
 }
+
+/** Picker order of the factions: neutral last. */
+const FACTION_ORDER = ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium', 'anarch', 'criminal', 'shaper'];
+
+/** True for a deck of the Standard pool, the decks the AI test games play (its ids alone start with `std-`). */
+export function isTestPoolDeck(deck: DeckList): boolean {
+  return deck.id.startsWith('std-');
+}
+
+/**
+ * Beta's picker decks: Corp then Runner, each side's starter first, then by faction and identity title
+ * (an identity's decks sit together). A function, so main builds (which never call it) drop the test decks.
+ */
+export function betaDefaultDecks(): DeckList[] {
+  const others = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS];
+  const decks = [
+    ...STANDARD_POOL_DECKS.map(d => (STANDARD_HELD_BACK.includes(d.id) ? { ...d, name: `[Held back] ${d.name}` } : d)),
+    ...BETA_OTHER_DECK_IDS.map(id => {
+      const deck = others.find(d => d.id === id);
+      if (!deck) throw new Error(`Unknown beta deck ${id}`);
+      return deck;
+    }),
+  ];
+  const rank = (deck: DeckList) => {
+    if (deck.source === 'official starter') return -1;
+    const i = FACTION_ORDER.indexOf(getCardDefinition(codeOf(deck.identity)).faction_code);
+    return i < 0 ? FACTION_ORDER.length : i;
+  };
+  return decks.sort((a, b) => a.side.localeCompare(b.side) || rank(a) - rank(b) || a.identity.localeCompare(b.identity));
+}
+
+/** The decks the picker lists: the starters, or betaDefaultDecks in beta builds. */
+export const DECKS: DeckList[] = __ALL_DECKS__ ? betaDefaultDecks() : STARTER_DECKS;
 
 /** The side a deck plays: its identity card's side, whatever the list's `side` field says. */
 export function identitySide(deck: DeckList): SideCode {

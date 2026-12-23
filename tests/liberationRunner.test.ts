@@ -5,6 +5,8 @@ import { purgeVirusCounters, removeFromGame } from '../src/core/engine/cardEffec
 import { dealNetDamage, giveTags, trashInstalledRunnerCard } from '../src/core/engine/damage';
 import { answer, cont, runIntoFirstIce, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
 import { RunFlag, runFlag } from '../src/core/engine/flags';
+import { getCardScript } from '../src/core/scripts';
+import { runnerTrashInstalledCorpCard } from '../src/core/engine/actions/run';
 
 const L = {
   strikeFund: '34001', price: '34002', badge: '34003', audrey: '34004', banner: '34005', monkeywrench: '34006', eru: '34007',
@@ -762,6 +764,21 @@ describe('Rebellion Without Rehearsal: Anarch', () => {
     s = useAbility(s, 'runner', ac, 1);
     expect(s.corp.archives.faceUp.map(c => c.instanceId)).toContain(pal);
     expect(pastIce(s)).toBe(true);
+  });
+
+  // Kessleroid: "The Runner cannot trash this ice (while it is rezzed)" wins over Crew's trash (rules 1.2.2)
+  it('Arruaceiras Crew cannot trash a rezzed Kessleroid, nor can any Runner card trash it', () => {
+    let s = newGame();
+    const kess = installIceForTest(s, '35075', 'hq');
+    const ac = rig(s, L.arruaceiras, 'resources');
+    s.runner.credits = 5;
+    s = cont(run(s, 'hq'));
+    const crew = getCardScript(L.arruaceiras)!.abilities![1];
+    expect(crew.canUse!({ state: s, card: card(s, ac), side: 'runner' })).toMatch(/cannot trash Kessleroid/);
+    expect(isLegalAction(structuredClone(s), { type: 'USE_ABILITY', player: 'runner', cardInstanceId: ac, abilityIndex: 1 })).toBe(false);
+    // The shared path every Runner card trash goes through (Chisel, Chain Reaction, Charm Offensive) refuses it too
+    expect(runnerTrashInstalledCorpCard(s, card(s, kess), 'test')).toBe(false);
+    expect(s.corp.servers.hq.ice.map(c => c.instanceId)).toContain(kess);
   });
 
   it('Friend of a Friend gains 5 and removes a tag, or 9 and a tag when untagged', () => {

@@ -1,3 +1,4 @@
+import { counters } from '../core/engine/cardEffects';
 import { CardInstance, GameState, ServerState, SideCode, advancementRequirement, cardDef, getCardDefinition, getCardScript } from '../core';
 import { certainHandCards, hiddenFromRunner, isAdvanceable, openInstalled } from '../core/engine/helpers';
 import { nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
@@ -21,7 +22,7 @@ import { serverDeny, unseenStealWorth } from './accessPrices';
 import { serverValue } from './breachWorth';
 import { centralOdds, noneFound, onePool, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { modelling, plan, pricing, runnerFrame, withPricing } from './pricing';
-import { iceCounterStep, laterTurns, rezBudget } from './iceValues';
+import { heldStocked, iceCounterStep, laterTurns, rezBudget } from './iceValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -133,6 +134,11 @@ export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | 
   return logValue('effectOverTurns', 'perTurn', state, value, x, owner, minTurns, maxTurns, wait, lock, risk);
 }
 
+/** Hosted credits at which Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu ask for their upkeep as the Runner's turn ends (their text). */
+const UPKEEP_AT = 3;
+/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep (no card: a copy not installed yet, empty). */
+export const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
+
 /*
  * Run openness (Jeff's rule): cards that pay off on
  * successful runs (Leech, Conduit, Pennyshaver, Docklands Pass, Red Team,
@@ -163,7 +169,7 @@ export const pricingIce = (): boolean => pricing().pricingIce;
 
 /** Chance a run on `serverId` succeeds now, from its ice against the rig and the Runner's credits. */
 export function runSuccess(state: GameState, serverId: string): number {
-  state = laterTurns(state); // A standing input, read on the Runner's next turn (one rezBudget per board)
+  state = laterTurns(heldStocked(state)); // A standing input, read on the Runner's next turn (one rezBudget per board)
   const server = state.corp.servers[serverId];
   // Pricing the ice can come back here (a subroutine that trashes a card prices the rig): the guess, inside
   if (!server || pricingIce()) return PACE.success;
@@ -390,7 +396,7 @@ function installedBoard(state: GameState, server: ServerState): GameState {
  * steal (86% measured).
  */
 export function stealOdds(state: GameState, serverId: string, run = runRate(serverId), income?: number): number {
-  state = laterTurns(state); // The Runner's next turn, the clicks it will have (not this turn's)
+  state = laterTurns(heldStocked(state)); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
   if (!server || pricingIce()) return run * PACE.success;
   const coming = income ?? memo(state, 'runnerMoney', () => runnerMoney(state));

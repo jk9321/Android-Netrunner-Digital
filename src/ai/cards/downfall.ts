@@ -1,9 +1,8 @@
-import { type CardInstance, cardDef, type GameState } from '../../core';
-import { counters } from '../../core/engine/cardEffects';
+import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, PACE, perTurn, rootRunShare } from '../effectValues';
+import { accessWorth, PACE, perTurn, rootRunShare, turnsToUpkeep } from '../effectValues';
 import { coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
@@ -24,11 +23,6 @@ const stings = (area: { cardCode: string }[]): number => area.filter(c => c.card
 const ICE_MET = 0.3;
 /** Share of turns an install or once-a-turn trigger comes up (a rough guess, new-set rule). */
 const SOME_TURNS = 0.5;
-
-/** Hosted credits at which Fencer Fueno and Trickster Taka ask for their upkeep as the Runner's turn ends (their text). */
-const UPKEEP_AT = 3;
-/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep. */
-const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
 
 /** Khusyuk's X (its text): the installed Runner cards sharing a printed install cost above 0, up to 6; the cost with most. */
 function khusyukCost(state: GameState): { cost: number; x: number } {
@@ -51,6 +45,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
     runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
+    runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, credits: 1 } },
   },
   // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
   '26003': {

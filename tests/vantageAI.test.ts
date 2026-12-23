@@ -166,7 +166,7 @@ describe('AI with Vantage Point cards', () => {
     [s] = runnerInstall(s, V.methuselah);
     s.runner.grip = [];
     s.runner.credits = 10;
-    giveCard(s, 'runner', '30030'); // Sure Gamble
+    giveCard(s, 'runner', '30022'); // DZMZ Optimizer
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
     const a = createAgent('runner', 'normal').chooseAction(structuredClone(s));
     expect(a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds).toEqual([]);
