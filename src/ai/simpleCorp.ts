@@ -134,6 +134,11 @@ export const SIMPLE = {
   assetWide: false,
   /** assetWide's lean needs this many copies of such cards in the starting decklist (Jeff 12-21: a 1-of must not sway it). */
   wideCopies: 3,
+  /**
+   * F372 step 1, for the attribution arms only (folded before any merge): the wide bundle's parts that play, 'all' or a
+   * comma list of WIDE_PARTS.
+   */
+  wideParts: 'all' as string,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -232,7 +237,7 @@ function remoteMoney(s: GameState, server: ServerState | undefined): number {
 
 /** The credit floor: the scoring remote's lock money + 3, within [floorMin, floorMax]. */
 export function creditFloor(s: GameState): number {
-  if (wideDeck(s)) return wideFloorOf(s);
+  if (widePart(s, 'floor')) return wideFloorOf(s);
   const r = scoringRemote(s);
   return Math.min(SIMPLE.floorMax, Math.max(SIMPLE.floorMin, remoteMoney(s, r) + SIMPLE.floorAbove));
 }
@@ -346,6 +351,14 @@ function startingCorpCards(s: GameState): CardInstance[] {
 
 /** The wide bundle plays this deck (SIMPLE.assetWide on, deckCountsIcedRoots). */
 const wideDeck = (s: GameState): boolean => SIMPLE.assetWide && deckCountsIcedRoots(s);
+/**
+ * The wide bundle's parts (F372 attribution arms): order = WIDE_STEPS and the iced-remote homes; free = the wide step with
+ * no money test; rez = asset installs with no rez-money test; floor = wideFloorOf; locked = the scoring remote kept only if
+ * locked (with the iced homes); hq = HQ's first ice as a rule row; cards = wideHold and flop.
+ */
+export const WIDE_PARTS = ['order', 'free', 'rez', 'floor', 'locked', 'hq', 'cards'] as const;
+const widePart = (s: GameState, part: (typeof WIDE_PARTS)[number]): boolean =>
+  wideDeck(s) && (SIMPLE.wideParts === 'all' || SIMPLE.wideParts.split(',').includes(part));
 /** Remotes with a card in the root and ice in front: what Flood the Market and Fully Operational count. */
 const fullRemotes = (s: GameState): number => remotes(s).filter(v => v.root.length > 0 && v.ice.length > 0).length;
 /** The iced-root payoff that pays out (Fully Operational), not the one that places counters (Flood the Market). */
@@ -355,15 +368,16 @@ const icedRootsScorer = (code: string): boolean => countsIcedRootsOf(code) && !!
 const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | undefined =>
   find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
 /** The steps this deck's main phase follows. */
-const stepsOf = (s: GameState): string[] => (wideDeck(s) ? WIDE_STEPS : SIMPLE.steps);
+const stepsOf = (s: GameState): string[] =>
+  widePart(s, 'order') ? WIDE_STEPS : widePart(s, 'cards') ? SIMPLE.steps.flatMap(n => (n === 'engine' ? ['flop', n] : [n])) : SIMPLE.steps;
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
-  if (SIMPLE.assetIced || wideDeck(ctx.view)) {
+  if (SIMPLE.assetIced || widePart(ctx.view, 'order') || widePart(ctx.view, 'locked')) {
     const s = ctx.view;
     const r = scoringRemote(s);
     // The wide bundle keeps the scoring remote only for an agenda that can go in now (it holds: locked)
-    const keep = !s.corp.hq.some(isAgenda) ? undefined : wideDeck(s) ? (r && locked(s, r) ? r : undefined) : r;
+    const keep = !s.corp.hq.some(isAgenda) ? undefined : widePart(s, 'locked') ? (r && locked(s, r) ? r : undefined) : r;
     const homes = remotes(s)
       .filter(v => !bareBonusOf(card.cardCode) && v.ice.length > 0 && v.root.length === 0 && v !== keep)
       .sort((a, b) => a.ice.length - b.ice.length);
@@ -943,11 +957,13 @@ const STEPS: Record<string, Step> = {
   },
   // Wide (assetWide): one cheap ice in front of each bare remote holding a non-agenda card, in a deck that counts them
   wide: m => {
-    if (!SIMPLE.assetWide || !m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
+    const free = widePart(m.s, 'free');
+    if (!m.iceInHq.length || !(free || widePart(m.s, 'order'))) return undefined;
     const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
     if (!bare) return undefined;
+    const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
     // A server's first ice installs for 0 (rule 1.16.6b): no money test
-    return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
+    return pick && (free || m.credits - installCost(bare) >= m.floor) ? pick.action : undefined;
   },
   // Wide bundle: an agenda as a root only where it holds over the Runner's next turn (windowStep without its jam valve)
   windowLocked: m => windowStep(m, false),
@@ -1154,7 +1170,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   const agendaUses = ctx.legal.filter(a => a.type === 'USE_ABILITY' && hq.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)) && !installs(a));
   // Wide bundle, rule rows: Flood the Market waits for its scoring turn (the reflex above), Fully Operational for a full
   // remote (at none it gives one gain or draw, no more than a click does)
-  const wideHold = wideDeck(s) ? ctx.legal.filter(a => a.type === 'PLAY_OPERATION_OR_EVENT' && hq.some(c => c.instanceId === a.cardInstanceId && (icedRootsScorer(c.cardCode) || (icedRootsPayoff(c.cardCode) && fullRemotes(s) === 0)))) : [];
+  const wideHold = widePart(s, 'cards') ? ctx.legal.filter(a => a.type === 'PLAY_OPERATION_OR_EVENT' && hq.some(c => c.instanceId === a.cardInstanceId && (icedRootsScorer(c.cardCode) || (icedRootsPayoff(c.cardCode) && fullRemotes(s) === 0)))) : [];
   const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses, ...wideHold];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m: Main = {
@@ -1185,7 +1201,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
     // Wide bundle, rule rows: HQ's first ice stands over the look-ahead
-    if (!out.length && a && name === 'hqFirst' && wideDeck(s)) rule = true;
+    if (!out.length && a && name === 'hqFirst' && widePart(s, 'hq')) rule = true;
     add(a);
     // A card the engine also lets the Corp install faceup (BANGUN's agendas): that form beside it, for the look-ahead to price
     if (k > 1 && a?.type === 'INSTALL_CARD' && !a.faceUp)
@@ -1351,7 +1367,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   // Other assets into their own remote (not traps: those wait as bluffs below)
   for (const c of hq.filter(c => isAsset(c) && !isTrap(c.cardCode))) {
     // An install costs nothing (rule 1.16.6c): the wide bundle doesn't wait for the rez money
-    if (!wideDeck(s) && s.corp.credits - safeRezCost(s, c) < floor - SIMPLE.floorAbove) continue;
+    if (!widePart(s, 'rez') && s.corp.credits - safeRezCost(s, c) < floor - SIMPLE.floorAbove) continue;
     const a = assetInstall(ctx, c);
     if (a) return a;
   }
