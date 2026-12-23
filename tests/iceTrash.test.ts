@@ -266,13 +266,22 @@ describe('the credit readers count a Crew for one ice', () => {
   });
 
   it('Devil Charm and Crew take the ice, and LEO Construction still ends the run on a bioroid the Runner knows in the root (6.9.4e)', () => {
-    // remote-1 of a recorded board: Sleipnir over a rezzed Drafter, Mercia B4LL4RD known and unrezzed in the root, two clicks
+    // remote-1 of a recorded board: Sleipnir over a rezzed Drafter, Mercia B4LL4RD known and unrezzed in the root, no click for a second run
     const s = fixture('leo-known-mercia');
-    s.runner.clicks = 2;
+    s.runner.clicks = 1;
     const { ice, root } = s.corp.servers['remote-1'];
     const run = read(s, () => runLine(s, 'remote-1', {}));
     expect(run.line.filter(l => l.kind === 'charm' || l.kind === 'trashIce').map(l => 'ice' in l && l.ice)).toEqual([ice[1].instanceId, ice[1].instanceId]);
     expect(run.line.at(-1)).toMatchObject({ kind: 'corp', what: 'stop', choice: root[0].instanceId });
     expect(run.reaches).toBe(false);
+  });
+
+  it('at match point a trashed ice is no reason to pass up the winning steal behind it (10.3.1c)', () => {
+    // A recorded board set to 6 points and one click, a known agenda in remote-1; the ice Crew can take there is priced above the game
+    const s = fixture('match-point-crew');
+    const run = read(s, () => runLine(s, 'remote-1', {}));
+    expect(run.reaches).toBe(true);
+    expect(run.parts?.win).toBe(1);
+    expect(createAgent('runner').chooseAction(structuredClone(s))).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-1' });
   });
 });

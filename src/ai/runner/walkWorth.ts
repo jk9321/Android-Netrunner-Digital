@@ -35,7 +35,7 @@ import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { runnerEffect } from '../effectValues';
 import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterWorth, countersWorth } from '../counterValues';
-import { RATES, cardRate, creditsLessCost, flatlineWorth, memo } from '../valueModel';
+import { RATES, cardRate, creditsLessCost, flatlineWorth, memo, stealWinWorth } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
 import { offeredValueWin, serverValue } from '../breachWorth';
@@ -448,6 +448,9 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
     corpLoss += (l.endsWith(':z') ? ice?.trashLoss : ice?.anvilLoss) ?? 0;
   }
+  // Never more than the game itself (stealWinWorth): the price of ice counts what it protects over the turns to come, so at
+  // match point a trashed ice would outbid the winning steal behind it, and the line would end the run on the trash
+  if (corpLoss > 0) corpLoss = Math.min(corpLoss, stealWinWorth(state, 'runner'));
   const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
   // The card's credits at the owner's slide from the end's pool (the question's credits less the line's spend)
   const g = cardGain(options, e);
