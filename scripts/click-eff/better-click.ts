@@ -2,7 +2,7 @@
  * Whole games, Standard pool: when the Runner AI picks a basic click (1 credit or 1 card) while one of its own cards gives
  * more of the same thing for one click, the arm plays that card instead. The AI decides everything else. One JSON line a
  * game: result, how it ended, swaps by card, and the Runner's hand-limit discards (last = no other copy in hand or
- * installed, the useful ones as far as a count can tell). Measurement only: no src change, no price touched.
+ * installed, the useful ones as far as a count can tell), and what it played, installed and used by card. Measurement only: no src change, no price touched.
  *   arm=base   the AI as it is (what it would have swapped is still counted)
  *   arm=money  credit clicks only: a click for 2+ net credits, no new tag, no clicks lost, no other installed card lost,
  *              Fermenter and Friend of a Friend left out (LEFT_OUT)
@@ -57,6 +57,7 @@ function gives(s: GameState, a: GameAction, by: 'credits' | 'cards') {
 }
 // Holding these can be right: Fermenter grows by waiting; Friend of a Friend is kept for a tag, or for 9 credits
 const LEFT_OUT = new Set(['Fermenter', 'Friend of a Friend']);
+const KINDS: Record<string, string> = { PLAY_OPERATION_OR_EVENT: 'play', INSTALL_CARD: 'install', USE_ABILITY: 'use' };
 /** The better one-click card for a basic click, if any. */
 function better(s: GameState, a: GameAction): { action: GameAction; card: string } | null {
   if (a.player !== 'runner' || s.activeRun || activePrompt(s) || s.activePlayer !== 'runner') return null;
@@ -77,6 +78,7 @@ function better(s: GameState, a: GameAction): { action: GameAction; card: string
 for (const [seed, corp, runner] of deals.slice(from, from + n).filter((_, i) => i % shards === shard)) {
   const start = { ...createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), stops: { corp: 'ai', runner: 'ai' } as const };
   const ai = createAgent('runner', 'normal');
+  const used: Record<string, number> = {};
   const disc = { all: 0, last: 0 };
   const swaps: Record<string, number> = {};
   const choose = ai.chooseAction.bind(ai);
@@ -93,6 +95,11 @@ for (const [seed, corp, runner] of deals.slice(from, from + n).filter((_, i) => 
     const before = game.state;
     const prompt = activePrompt(before);
     if (!game.step()) break;
+    const did = game.last;
+    if (did?.player === 'runner' && KINDS[did.type] && 'cardInstanceId' in did) {
+      const card = findCardAnywhere(before, did.cardInstanceId as string);
+      if (card) used[`${KINDS[did.type]}:${cardDef(card).title}`] = (used[`${KINDS[did.type]}:${cardDef(card).title}`] ?? 0) + 1;
+    }
     if (prompt?.kind !== 'discard' || prompt.side !== 'runner') continue;
     const kept = game.state.runner.grip.map(c => c.instanceId);
     const have = new Set([...game.state.runner.grip, ...installed(before)].map(c => cardDef(c).title));
@@ -101,5 +108,5 @@ for (const [seed, corp, runner] of deals.slice(from, from + n).filter((_, i) => 
     disc.last += new Set(gone.filter(t => !have.has(t))).size;
   }
   const s = game.state;
-  console.log(JSON.stringify({ seed, corp, runner, arm, winner: s.winner ?? null, why: s.winReason ?? null, corpPts: s.corp.score, runnerPts: s.runner.score, turns: s.turnNumber, steps, disc, swaps }));
+  console.log(JSON.stringify({ seed, corp, runner, arm, winner: s.winner ?? null, why: s.winReason ?? null, corpPts: s.corp.score, runnerPts: s.runner.score, turns: s.turnNumber, steps, disc, used, swaps }));
 }
