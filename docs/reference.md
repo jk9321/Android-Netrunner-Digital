@@ -66,5 +66,5 @@ UI work builds on Gemini's light UI.
 ## Decks
 - `RULE-MAIN-DECKS` `main` ships only the two official System Gateway starters (Syndicate, Catalyst) in `src/data/decks.ts`.
 - `RULE-TEST-DECKS` Third-party decks (NSG samples, NetrunnerDB lists) are test-only in `src/data/testDecks/` and appear in the picker only on `beta` (`__ALL_DECKS__` in `vite.config.ts`). Never ship them on main without Jeff's permission.
-- `RULE-BETA-PICKER` Beta picker shows the whole Standard test pool (`standardPool.ts`), then one deck for each identity the pool lacks (`BETA_OTHER_DECK_IDS`); add one when you add an identity.
+- `RULE-BETA-PICKER` Beta picker shows the whole Standard test pool (`standardPool.ts`) and one deck for each identity the pool lacks (`BETA_OTHER_DECK_IDS`), sorted by faction and identity; add one when you add an identity.
 - `RULE-DECK-LEGALITY` Deck legality: `validateDeck` in `src/core/deckValidation.ts`; formats and ban lists in `src/core/formats.ts` (Casual/Startup/Standard; Eternal is out of scope).
