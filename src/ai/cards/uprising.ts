@@ -391,4 +391,3 @@ export const UPRISING: Record<string, CardAI> = {
   // NAPD Cordon: lockdown; 4 credits plus 2 an advancement counter to steal (the engine's stealCost)
   '26130': { synergy: { gives: { denial: 1.5 } } },
 };
-

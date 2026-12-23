@@ -15,7 +15,7 @@ import { iceCreditNeed, icePrice } from '../src/ai/iceCosts';
 import { iceWorth } from '../src/ai/iceValues';
 import { runnerTurnHold } from '../src/ai/iceFit';
 import { stealOdds } from '../src/ai/effectValues';
-import { walkIce, walkStart } from '../src/ai/corp/hold';
+import { turnReach, walkIce, walkStart } from '../src/ai/corp/hold';
 import { breakCardSplit } from '../src/ai/walk/traversal';
 import { BLOCK } from '../src/ai/subroutineCosts';
 import { CARDS } from '../src/ai/cards';
@@ -115,6 +115,28 @@ describe('R-432: Boomerang is one card fact, read by the walk and the ice prices
     expect(b, text).toBeGreaterThanOrEqual(0);
     expect(v, text).toBeGreaterThan(b);
     expect(after.runner.score, text).toBeGreaterThan(0);
+  });
+
+  it('Boomerang breaks once: a turn of two runs through its ice reaches the second breach only with a second copy', () => {
+    const { s, ice } = board(KESSLEROID, 10);
+    boomerang(s, ice);
+    const reach = (x: GameState) => inDecision(x, 'corp', () => turnReach(x, ['remote1', 'remote1'], [[], []]).reaches);
+    expect(inDecision(s, 'corp', () => turnReach(s, ['remote1'], [[]]).reaches)).toBe(true);
+    expect(reach(s)).toBe(false);
+    const two = structuredClone(s);
+    boomerang(two, ice);
+    expect(reach(two)).toBe(true);
+  });
+
+  it('two Boomerangs, the first in rig order aimed elsewhere: the real run trashes the one aimed at the ice it meets', () => {
+    const { s, ice } = board(KESSLEROID);
+    const elsewhere = boomerang(s, s.corp.servers.hq.ice[0].instanceId);
+    const right = boomerang(s, ice);
+    const { s: after, log } = turn(remoteRun(s));
+    expect(log.join('\n')).toMatch(/trashed Boomerang to break 2 subroutine/);
+    expect(after.runner.rig.hardware.map(c => c.instanceId)).toEqual([elsewhere]);
+    expect(after.runner.heap.some(c => c.instanceId === right) || after.runner.stack.some(c => c.instanceId === right)).toBe(true);
+    expect(after.runner.score, log.join('\n')).toBeGreaterThan(0);
   });
 
   it('the split: a first break spends the Vial while it covers all; else Boomerang breaks its most, the Vial the rest', () => {

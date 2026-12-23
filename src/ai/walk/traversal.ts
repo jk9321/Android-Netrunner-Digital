@@ -1749,7 +1749,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   private cardBreaksHeld(ws: S, ice: SearchIce): { free: number; after: number } {
     if (!this.board.breakCards) return { free: 0, after: 0 };
     const held = { free: 0, after: 0 };
-    for (const c of this.board.breakCards ?? []) {
+    for (const c of this.board.breakCards) {
       if (!this.breaksHere(ws, ice, c)) continue;
       held[c.afterFirst ? 'after' : 'free'] += c.pay === 'trash' ? c.per : c.per * ws.power[c.idx];
     }
