@@ -3,6 +3,9 @@
  *   gift: hq (turns 4 to 12, HQ open for nothing: the first click runs HQ) | steal (at a turn's start, an agenda in a remote
  *   that a run with today's play steals: that run is made) | reach (the same, with programs installed during the run)
  *   plan (steal, and up to two set-up plays and credit clicks before the run: the shortest line that steals is played)
+ *   | fair (plan without peeking: lines are found and judged on boards the Runner could be in, and one is played when it steals
+ *   at least 1 point on average over five of them and dies on none)
+ *   | peek (fair's search and bar on the real board: fair less peek is what not knowing the facedown cards costs)
  *   | econ (no hidden cards: a click for 1 credit or 1 card becomes one of the deck's own money or draw cards, if one is playable)
  * From boon.ts:
  * Class A: what is a deck short of? Plays the class-a deals with one gift to the Runner at the start of its turns, and
@@ -15,6 +18,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { activePrompt, cardDef, createInitialGameState, executeAction, getLegalActions, type GameAction, type GameState } from '../../src/core';
 import { iceSubroutines } from '../../src/core/engine/ice';
 import { bestBreakPlan } from '../../src/ai/breakPlans';
+import { decisionSeedFor, HIDDEN_DRAW_SAMPLE } from '../../src/ai/turnPlanner';
+import { guessRunnerView } from '../../src/ai/runnerReply';
+import { withPricing } from '../../src/ai/pricing';
 import { aiCacheClears } from '../cache-clears';
 import { canBreak, enc, reach } from './lib';
 import { createAgent } from '../../src/ai';
@@ -137,6 +143,66 @@ function plan(s0: GameState): GameState | undefined {
   return undefined;
 }
 
+type Line = { acts: GameAction[]; target: string };
+/** The shortest line on this board that steals from a remote (as `plan`), as the plays to make. */
+function lineOf(s0: GameState, budget: number): Line | undefined {
+  const target = Object.values(s0.corp.servers).filter(v => v.isRemote && v.root.some(c => cardDef(c).type_code === 'agenda')).map(v => v.id);
+  if (!target.length) return undefined;
+  let layer: { s: GameState; acts: GameAction[] }[] = [{ s: s0, acts: [] }];
+  for (let depth = 0; depth <= 2; depth++) {
+    const next: typeof layer = [];
+    for (const b of layer) {
+      let x: GameState | undefined = b.s;
+      const acts = [...b.acts];
+      for (let k = 0; x && k < 4 - depth; k++) {
+        for (const id of target) {
+          if (budget-- <= 0) return undefined;
+          if (!x.corp.servers[id] || x.runner.clicks < 1) continue;
+          const end = forced(x, id, false);
+          if (end.runner.score > s0.runner.score && end.winner !== 'corp') return { acts: [...acts], target: id };
+        }
+        x = credit(x);
+        acts.push({ type: 'GAIN_CREDIT', player: 'runner' });
+      }
+      if (depth < 2 && b.s.runner.clicks > 1) for (const a of setups(b.s)) { const y = play(b.s, a); if (y) next.push({ s: y, acts: [...b.acts, a] }); }
+    }
+    layer = next;
+  }
+  return undefined;
+}
+/** The line played on `s0`: the plays in order, then the run; undefined where one of them can't be made. */
+function playLine(s0: GameState, line: Line): GameState | undefined {
+  let s: GameState | undefined = s0;
+  for (const a of line.acts) { try { s = play(s, a); } catch { return undefined; } if (!s) return undefined; }
+  return mayRun(s, line.target) ? forced(s, line.target, false) : undefined;
+}
+const mix = (seed: number, j: number) => (Math.imul(seed ^ (j * 0x9e3779b9), 0x85ebca6b) ^ (j * 0xc2b2ae35)) >>> 0;
+function fair(s0: GameState): GameState | undefined {
+  if (!Object.values(s0.corp.servers).some(v => v.isRemote && v.root.length)) return undefined;
+  const seed = decisionSeedFor(s0, 'runner');
+  const worlds = gift === 'peek' ? [s0] : [0, 1, 2, 3, 4].map(w => {
+    const g = structuredClone(withPricing({ decisionSeed: mix(seed, 100 + w) }, () => guessRunnerView(s0, HIDDEN_DRAW_SAMPLE)));
+    g.rng = { ...g.rng, seed: mix(seed, w), state: mix(seed, w) };
+    return g;
+  });
+  let best: { line: Line; pts: number } | undefined;
+  let searched = 0;
+  for (const w of worlds) {
+    if (searched >= 2 || !Object.values(w.corp.servers).some(v => v.isRemote && v.root.some(c => cardDef(c).type_code === 'agenda'))) continue;
+    searched++;
+    const line = lineOf(w, 60);
+    if (!line) continue;
+    const ends = worlds.map(x => playLine(x, line));
+    if (ends.some(e => e?.winner === 'corp')) continue;
+    const pts = ends.reduce((n, e) => n + (e ? e.runner.score - s0.runner.score : 0), 0) / worlds.length;
+    if (pts >= 1 && (!best || pts > best.pts)) best = { line, pts };
+  }
+  if (!best) return undefined;
+  const end = playLine(s0, best.line);
+  if (end) kept.push(`T${s0.turnNumber} set-ups ${best.line.acts.filter(a => a.type !== 'GAIN_CREDIT').length} credits ${best.line.acts.filter(a => a.type === 'GAIN_CREDIT').length} points ${end.runner.score - s0.runner.score} expected ${best.pts.toFixed(1)}`);
+  return end;
+}
+
 function act(s: GameState): { state: GameState; given: boolean } {
   if (gift === 'hq') {
     const free = mayRun(s, 'hq') && s.turnNumber >= 4 && s.turnNumber <= 12 && s.corp.servers.hq.ice.every(c => {
@@ -145,6 +211,7 @@ function act(s: GameState): { state: GameState; given: boolean } {
     });
     return free ? { state: executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' } as GameAction), given: true } : { state: s, given: false };
   }
+  if (gift === 'fair' || gift === 'peek') { const end = fair(s); return { state: end ?? s, given: !!end }; }
   if (gift === 'plan') { const end = plan(s); return { state: end ?? s, given: !!end }; }
   for (const v of Object.values(s.corp.servers)) {
     if (!v.isRemote || !v.root.some(c => cardDef(c).type_code === 'agenda')) continue;
@@ -177,7 +244,7 @@ for (const [seed, corp, runner] of deals.filter(d => only.test(d[2])).filter((_,
     }
     if (gift !== 'none' && s.activePlayer === 'runner' && s.turnNumber !== turn && s.runner.clicks > 0 && !s.activeRun && !activePrompt(s)) {
       turn = s.turnNumber;
-      const g = ['hq', 'steal', 'reach', 'plan'].includes(gift) ? act(s) : give(s);
+      const g = ['hq', 'steal', 'reach', 'plan', 'fair', 'peek'].includes(gift) ? act(s) : give(s);
       if (g.given) { game.state = g.state; given++; }
     }
     if (!game.step()) break;
