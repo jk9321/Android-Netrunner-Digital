@@ -267,7 +267,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Readers (F108, 2026-11-25: one owner, read once; ruling `netrunner-ai/tag-owner/ruling.md` A and …**) [at `tagsWorth` (`src/ai/evaluate.ts:906`); names `payoutWait`]
   - **The marginal, correct:** `tagTaken` (`src/ai/subroutineCosts.ts:721`) (`tagCost`, the run's price of one …) [at `tagsWorth` (`src/ai/cardPlans.ts:126`)]
   - **A tag it gives, priced as a first tag from zero whatever the Runner holds (the owner's number …**) [at `tagsWorth` (`src/ai/cards/systemGateway.ts:577`), `tagsWorth` (`src/ai/effectValues.ts:594`)]
-  - **Reads "tagged", prices no tag:** B-1001 (`src/ai/cards/liberation.ts:416`): its `tag` term …
+  - **Reads "tagged", prices no tag:** B-1001 (`src/ai/cards/liberation.ts:418`): its `tag` term …
   - **The lazy `tag` input is the Corp's clock in both views (red team 2026-11-25 finding 8, not …**) [names `tagsWorth`]
   - **A third path of the deleted tagged rate, gone with it (F108):** the click's price (`clickPrice` …) [at `clickPrice` (`src/ai/handValues.ts:536`), `cardRate` (`src/ai/valueModel.ts:271`); names `clickWorth`, `playedWorth`]
 - **Caches, context:** `memo` keys `tagLoss:<viewer>:<skip>` and, for `tagCost`'s copy, `tagLoss:<viewer>:<skip>:c<clicks>` on the original board. Context: `pricingTagLoss`, `plan.tagTrashNow`, `plan.hqTrashCost`, `actingSide` (through the rig's prices).
@@ -398,7 +398,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V7 | Arruaceiras Crew's flat tag | `cardTag` (`src/ai/cards/liberation.ts:582`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Friend of a Friend's flat tag | `cardTag` (`src/ai/cards/liberation.ts:597`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:143`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
-| V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:683`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
+| V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:685`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
 | V9 | Cookbook's virus counters at the flat default | `K.virusCounter` (`src/ai/cards/systemGateway.ts:216`) | live | found by the recount of 2026-11-17 (VB-V9-COOKBOOK): every virus program in grip and stack at the … | Runner rework |
 | V10 | x a turn at the 0.06 guess | `perTurn` (`src/ai/effectValues.ts:129`) | live | owner has a bug for Corp assets (ruled correction, ruling 5): done in B3, the 18 asset formulas … [names `assetRisk`] | B3 (assets, done); V-C (the rest) |
 | V10 | hosted credits paid out (Nico Campaign, Otto Campaign, Anthill Excavation Contract) | `paidOut` | gone | deleted in F356: a rezzed profiled card's credits left read the owner, `payoutWorth` (`src/ai/evaluate.ts:323`) | F356, done |

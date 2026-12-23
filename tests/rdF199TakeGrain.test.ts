@@ -29,7 +29,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cardDef, createCardInstance, type GameState } from '../src/core';
+import { cardDef, createCardInstance, executeAction, type GameState } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { asSide, withParams } from '../src/ai/pricing';
@@ -163,12 +163,13 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
     expect(r1.dropped).toBeGreaterThan(0);
   }, 60_000); // a whole Runner and Corp turn
 
-  // F311 (the Corp missed rezzes that stop a steal): read at round 0 (withParams), the Runner runs without Tread Lightly
-  // and the Corp rezzes Ansel (10 -> 4), so nothing is stolen and the Runner keeps its programs. It passed Ansel before:
+  // F311 (the Corp missed rezzes that stop a steal): read at round 0 (withParams), the Runner runs the remote without Tread
+  // Lightly (the run is made here: at round 0 the Runner installs Docklands Pass and runs HQ on this board) and the Corp rezzes Ansel (10 -> 4), so nothing is stolen and the Runner keeps its programs. It passed Ansel before:
   // its run-ending subroutine costs the Runner no credits (a bioroid's click break), which simpleCorp.ts runRez now
   // counts as a toll.
   it('F311: at round 0 the Corp rezzes Ansel (10 -> 4) and the Runner steals nothing', () => {
-    const r0 = withParams(ROUND_0_TABLE, () => turnR1(boardR1()));
+    const run = (s: GameState) => executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' });
+    const r0 = withParams(ROUND_0_TABLE, () => turnR1(run(boardR1())));
     expect(r0.log).toEqual(['4/0']);
     expect(r0.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
     expect(r0.dropped).toBeGreaterThan(0);
