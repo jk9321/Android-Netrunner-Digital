@@ -7,7 +7,6 @@ import { addLog } from '../../../engine/log';
 import { findCardAnywhere, findInstalledCorpCard, illegal, removeCard } from '../../../engine/helpers';
 import { answerBoostDiscard, BOOST_DISCARD_STEP } from '../../../engine/actions/breaking';
 import { trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
-import { combinationsOf } from '../../../engine/actions/install';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import {
   abilityPurpose,
@@ -25,7 +24,7 @@ import {
   TurnFlag,
   useOncePerTurn,
 } from '../../../engine/cardEffects';
-import { addBreakerStrength, breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, iceSubtypes, markSubroutinesBroken } from '../../../engine/ice';
+import { addBreakerStrength, breakBlocker, breakerStrength, encounteredIce, iceStrength, iceSubroutines, iceSubtypes, markSubroutinesBroken, subroutineSets } from '../../../engine/ice';
 import { CardScript, EffectContext } from '../../types';
 import { effectTrashableFirst, gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
@@ -454,7 +453,7 @@ function lobisomemSets(state: GameState, self: CardInstance, x: number): number[
   const ice = encounteredIce(state);
   if (!ice || breakBlocker(state, ice, self) || availableCredits(state, 'runner', abilityPurpose(self)) < x) return [];
   const restrict = activeIceScript(state, ice)?.breakRestriction;
-  return [...combinationsOf(unbrokenIndices(state), x)].filter(set => !restrict?.(state, ice, self, set));
+  return subroutineSets(state, unbrokenIndices(state), x, x).filter(set => !restrict?.(state, ice, self, set));
 }
 
 function lobisomemBreak(state: GameState, self: CardInstance, chosen: number[]): void {
