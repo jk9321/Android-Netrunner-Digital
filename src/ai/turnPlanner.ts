@@ -2,6 +2,7 @@ import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywher
 import { profileOf } from './cardProfiles';
 import { ScoredAction } from './agent';
 import { evaluate } from './evaluate';
+import { corpLeaf } from './leafWeights';
 import { THIRDS, workNow } from './workMeter';
 import { RunnerMemory } from './runs';
 import { runClick } from './subroutineCosts';
@@ -498,7 +499,7 @@ export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): Ga
 
 /** The end of the turn: hand by what each card will do later, clicks as the model prices them. */
 function leafValue(state: GameState, side: SideCode): number {
-  return withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, () => evaluate(state, side));
+  return withPricing({ leaves: [...pricing().leaves, { side, plan: plan() }] }, () => (side === 'corp' && pricing().rootSide === 'corp' ? corpLeaf(state) : evaluate(state, side)));
 }
 
 /**

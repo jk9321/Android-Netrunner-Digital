@@ -20,6 +20,7 @@ import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
+import { LEAF } from '../../src/ai/leafWeights';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
@@ -50,6 +51,12 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   const [k, v] = kv.split(':');
   if (!(k in SIMPLE)) throw new Error(`no SIMPLE setting named ${k}`);
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
+}
+// leaf=a,b,... : other weights on the look-ahead's leaf (leafWeights.ts), ten numbers in its order
+const leafArg = ARGS.match(/leaf=(\S+)/)?.[1];
+if (leafArg) {
+  LEAF.weights = leafArg.split(',').map(Number);
+  if (LEAF.weights.length !== 10 || LEAF.weights.some(x => !Number.isFinite(x))) throw new Error('leaf= takes ten numbers');
 }
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
 
