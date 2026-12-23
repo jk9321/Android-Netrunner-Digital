@@ -734,7 +734,7 @@ export function scoreNowPlan(state: GameState, near = false): ScoreLine | null {
   return plan().scoreNow ? bestScoreLine(state, true, near) : null;
 }
 
-/** scoreNowAction's search whatever the switch (the stage 0 measurement scripts read it through countedScore.ts scoreThisTurn). */
+/** scoreNowAction's search whatever the switch (scripts/plan-measure-lib.ts and tests/supportSlot.test.ts read it). */
 export function scoreNowLine(state: GameState): GameAction | null {
   return bestScoreLine(state, true)?.first ?? null;
 }

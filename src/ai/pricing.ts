@@ -97,7 +97,7 @@ export interface Pricing {
   readonly pricingTagDamage: boolean;
   /** Ice is being priced against the rig: run odds are the flat guesses inside (effectValues.ts). */
   readonly pricingIce: boolean;
-  /** A hold count is open (corp/hold.ts holdRunnerTurn): the rez budget inside keeps its stop order (iceValues.ts). */
+  /** A hold count is open (corp/hold.ts counted, around serverHold): the rez budget inside keeps its stop order (iceValues.ts). */
   readonly countingHold: boolean;
   /** A card's plan is being priced (cardPlans.ts handPlanWorth): no plan inside a plan. */
   readonly planning: boolean;

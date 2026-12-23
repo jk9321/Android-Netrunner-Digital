@@ -250,7 +250,7 @@ export function drawnAgendas(n: number, a: number, k: number, lo: number, hi: nu
 
 /**
  * The share of the pool's agenda odds a facedown Archives card keeps (the Corp chose to discard it, so rarely an agenda):
- * open Archives and Archives behind ice. Measured in the odds re-count (scripts/odds-recount.ts): open 1.0% agendas of 23,411
+ * open Archives and Archives behind ice. Measured in the odds re-count (scripts/odds-recount.ts on tag archive/ai-odds-recount): open 1.0% agendas of 23,411
  * card-turns, where pool odds x 0.05 forecast 1.0%; iced 5.7% of 1,025, where x 0.10 forecast 2.0% (so 0.28).
  */
 export const ARCHIVES_CHOSEN_SHARE = { open: 0.05, iced: 0.28 };
@@ -266,7 +266,7 @@ export const archivesAgendaShare = (state: GameState): number => centralOdds(one
 
 /**
  * How often a facedown unadvanced card in a remote with no ice is an agenda, against the pool's share: measured 3.3% of
- * 2,901 such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (scripts/odds-recount.ts,
+ * 2,901 such card-turns in 900 Standard-pool self-play games against a pool share of 37.6% (scripts/odds-recount.ts on tag archive/ai-odds-recount,
  * /mnt/project-files/netrunner-ai/ideas/odds-recount/report.md); Jeff's own Corp games 0 of 35. Read by the BELIEF only
  * (rootAgendaBelief: where the Corp's agendas are), never as the price of checking a card the Corp could score next turn
  * (serverOdds.ts remoteAgendaOdds, bareLiveThreat): the share is the Corp's answer to a Runner that checks

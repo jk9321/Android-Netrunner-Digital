@@ -522,8 +522,8 @@ export interface CardAI {
    * `holdFacts.rezBadPublicityOrTag`, read there too.
    */
   rezPayment?: { forfeitPays?: number; additional?: RezExtra[] };
-  /** Installed Runner card with a click ability that pays credits, one use on the Runner's next turn (countedScore.ts
-   * runnerBudget): the clicks it costs and the credits it pays. hosted 'cap': no more than the credits hosted on it
+  /** Installed Runner card with a click ability that pays credits, one use on the Runner's next turn (nextTurnMoney.ts
+   * runnerEarnings): the clicks it costs and the credits it pays. hosted 'cap': no more than the credits hosted on it
    * (Telework Contract); 'add': plus every credit hosted on it (Pennyshaver). perVirus: credits per hosted virus counter,
    * with turnStart counters added as the Runner's turn begins (Fermenter). once: once per turn, or the card is trashed. */
   clickMoney?: { clicks: number; credits: number; hosted?: 'cap' | 'add'; perVirus?: { credits: number; turnStart: number }; once?: true };

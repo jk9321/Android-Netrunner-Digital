@@ -752,7 +752,7 @@ export function rootCardAccess(state: GameState, serverId: string, card: CardIns
   const trapShare = rootTrapShare(state, card, agenda, 'belief');
   return 1 - agenda - trapShare - trapShare * trapHit(state, card.advancementCounters, grip);
 }
-/** The lockstep scripts' tags (scripts/runner-rework/rd2a/lockstep.ts, rd2g/lockstep.ts): what fired in one decision; counted only while a script turns it on. `instead`, an access answer on a run that breaches another server; `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
+/** The lockstep scripts' tags (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. `instead`, an access answer on a run that breaches another server; `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */
 export const accessFires = { on: false, trash: 0, tax: 0, noSteal: 0, answer: 0, winSteal: 0, instead: 0, zone: 0, stopper: 0, failed: 0, rerun: 0, tao: 0, toll: 0, walkCoarse: 0, walkJack: 0 };
 export const fire = (k: 'trash' | 'tax' | 'noSteal' | 'answer' | 'winSteal' | 'instead' | 'zone' | 'stopper' | 'failed' | 'rerun' | 'tao' | 'toll' | 'walkCoarse' | 'walkJack') => void (accessFires.on && accessFires[k]++);
 /**

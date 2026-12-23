@@ -38,7 +38,7 @@ export interface Diagnostics {
   /** plan.hiddenDraws (measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */
   onDraws?: (state: GameState, drawLines: number, lines: number, pick: GameAction | null) => void;
   /**
-   * scripts/oracle-reach.ts: each oracle answer (oracle.ts oracleSteal), keyed by the Corp decision it was given in (its
+   * Each oracle answer (oracle.ts oracleSteal), keyed by the Corp decision it was given in (its
    * noted HQ set), with the board, the server and the odds told.
    */
   onOracleTold?: (decision: object, state: GameState, serverId: string, told: number) => void;
