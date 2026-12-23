@@ -202,7 +202,7 @@ const sharedPlan: Record<SideCode, PlanMemory> = { corp: { line: [] }, runner: {
 
 /**
  * A click for 1 credit while a click takes more from a money card (Regolith Mining License, Telework Contract):
- * the same click for fewer credits. Read by the Corp's purgePass to name its money click, and by the Runner's
+ * the same click for fewer credits. Read by the Runner's
  * planner (the order's pick and planTurn's intake) while the debt plan.runnerDebts.dominated is on,
  * so the planner does not pick the basic click just to steer the rest of the turn.
  */

@@ -509,8 +509,8 @@ export interface CardAI {
   /** Upgrade that moves itself to the root of another server (The Holo Man, Mercia B4LL4RD, Vovô Ozetti, Adrian Seis, Isaac
    * Liberdade): worth its keep wherever it sits now, not its server's slot (effectValues.ts rootSlot). */
   movesItself?: true;
-  /** Agenda that gains the Corp credits when it is scored (Offworld Office 7): counted scoring's money left after a
-   * two-turn line (countedScore.ts afterLineFloor). */
+  /** Agenda that gains the Corp credits when it is scored (Offworld Office 7): read through cards/index.ts
+   * scoreCreditsOf, which no code calls today. */
   scoreCredits?: number;
   /** Agenda that gains the Corp credits when it is forfeited (Greenmail 4): what a forfeit pays back (rezPayment.ts). */
   forfeitCredits?: number;

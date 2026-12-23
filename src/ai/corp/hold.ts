@@ -963,7 +963,7 @@ function passes(input: TurnInput, targets: SearchTarget[], budget: number, memos
   return needAtMost(input, targets, budget, memos, false) || needAtMost(input, targets, budget, memos, true);
 }
 
-/** turnNeed with its walk made (reachOrders shares a walk's memo with the walks that read the same). */
+/** turnNeed with its walk made (reachOrder shares a walk's memo with the walks that read the same). */
 function walkNeed(input: TurnInput, walk: Walk, runs: number): number {
   const { earn, first } = input;
   const c = Math.max(0, input.maxClicks);

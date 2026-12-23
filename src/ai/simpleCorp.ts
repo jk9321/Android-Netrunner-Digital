@@ -321,7 +321,7 @@ function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
 
 /**
  * The board after `a` with its prompts answered (promptOutcome.ts settled), once per board, action and pricing frame: one
- * decision asks the same play several times (moneyAction, forkOf, engineAction, placedNeed), and settled is a function of
+ * decision asks the same play several times (netCredits, turnScore, rezCostsScore), and settled is a function of
  * those three, so a repeat ask is served the board the first one made (the caller reads it, never edits it). The play uses only
  * cards the Corp holds or knows (sureAnswer).
  */
