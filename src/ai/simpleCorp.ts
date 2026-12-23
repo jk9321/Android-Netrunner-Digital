@@ -21,7 +21,7 @@ import { runDestination } from '../core/engine/priority';
 import { trashCost } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
-import { stateEntries } from './valueModel';
+import { stateEntries, stealWins } from './valueModel';
 import { inDecision } from './handValues';
 import { agendaRemote, scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
@@ -37,6 +37,7 @@ import { GameRunner } from './playout';
 import { HeuristicRunnerAI } from './runnerAI';
 import { plan } from './pricing';
 import { keptActions } from './corp/legal';
+import { reachablePoints, stakeServer } from './corp/pools';
 import { stopReadings } from './corp/rez';
 import { type OwnTurnTrigger, archivesWantsIce, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
 import { breachAccessesTaken } from './accessPrices';
@@ -1297,7 +1298,16 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
   if (!server) return null;
   const credits = state.corp.credits;
   const held = agendaRemote(state);
-  const stakes = server.root.some(c => isAgenda(c) || c.advancementCounters > 0) || (serverId === 'hq' && state.corp.hq.some(isAgenda));
+  // What the run stakes, read where it takes cards (stakeServer), not where it attacks: the agendas and advanced cards in
+  // that root, an agenda in HQ, R&D where a steal wins the Runner the game, and any run that takes from another server than
+  // it attacks (Maintenance Access, Eru: past the ice of the server it takes from). A run that breaches nothing stakes nothing
+  const to = stakeServer(run);
+  const stakes =
+    !!to &&
+    (to !== serverId ||
+      server.root.some(c => isAgenda(c) || c.advancementCounters > 0) ||
+      (to === 'hq' && state.corp.hq.some(isAgenda)) ||
+      (to === 'rd' && stealWins(state, reachablePoints(state))));
   // Money promised to the agenda's ice elsewhere
   const reserve = held && held.id !== serverId ? remoteMoney(state, held) : 0;
   for (const card of cards) {
@@ -1306,7 +1316,8 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
     if (isIce(card)) {
-      // The stop at match point is made, and a rez that would spend the run's stop is not (rezTiming.ts rezForRun)
+      // The last stop of a run that takes agendas is made, and a rez that would spend the run's stop is not (rezTiming.ts
+      // rezForRun)
       const forRun = rezForRun(state, card);
       if (forRun === 'rez') return rez;
       if (forRun === 'pass') continue;

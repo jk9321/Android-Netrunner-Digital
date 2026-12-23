@@ -3,7 +3,7 @@ import { accessTrap } from './serverOdds';
 import { rezCost, sameNameUniques } from '../core/engine/cardEffects';
 import { deckCount, rezzedWorth, runTimed } from './effectValues';
 import { CARDS, agendaCountersOf, archivesPayoffOf, turnStartPlacesOf } from './cards';
-import { reachablePoints, stake } from './corp/pools';
+import { reachablePoints, stake, stakeServer } from './corp/pools';
 import { stealWins } from './valueModel';
 import { rootDefenceCost, serverHold, withRootRezzed } from './corp/hold';
 import { rezSetCost } from './rezPayment';
@@ -31,10 +31,11 @@ export function onRezOnly(card: CardInstance): boolean {
  * Void) the Corp can still pay for. It gets each of their windows (6.4.3, 6.9.2b, 6.9.4e).
  *
  * 'pass': some set stops the run without this rez, and none does once it is paid for: the rez would spend the stop.
- * Asked where the run can take agenda points (reachablePoints) and the money left after this rez would not pay for
- * everything still ahead.
- * 'rez', at match point alone (the run can take the points that win the Runner the game, stealWins: rules 1.7.2a,
- * 10.3.1c): rezzing this ice stops the run, and no set without it stops it for less.
+ * Asked where the run can take agenda points (reachablePoints); of a root card, only when the money left after its rez
+ * would not pay for everything still ahead.
+ * 'rez': rezzing this ice stops the run, and no set without it does. Asked where the Corp knows the agendas the run can take
+ * (HQ, Archives, a root); R&D's are a chance, so there only at match point (the points win the Runner the game, stealWins:
+ * rules 1.7.2a, 10.3.1c). At match point also where another set stops the run for no less.
  * null: neither. The other rules decide (a rez that only tolls, or one of several stops).
  */
 export function rezForRun(state: GameState, card: CardInstance): 'rez' | 'pass' | null {
@@ -48,14 +49,14 @@ export function rezForRun(state: GameState, card: CardInstance): 'rez' | 'pass' 
   const paid = rezSetCost(state, [card]);
   const left = state.corp.credits - paid.pool + paid.back;
   const root = rootDefenceCost(state, run.server, card);
-  const ahead = (ice ? server.ice.slice(0, run.icePosition ?? 0) : []).filter(c => !c.isRezzed).reduce((n, c) => n + rezCost(state, c), root);
-  if (!wins && left >= ahead) return null;
+  if (!ice && left >= root) return null;
   const ask = { when: 'thisRun', further: true, rootDefences: root > 0 } as const;
   const withIt = ice ? serverHold(state, run.server, { ...ask, mustRez: [card.instanceId] }) : serverHold(withRootRezzed(state, run.server, [card.instanceId]), run.server, { ...ask, corpCredits: left });
-  if (withIt.holds && !wins) return null;
+  if (withIt.holds && !ice) return null;
   const without = serverHold(state, run.server, { ...ask, mustRez: [] });
   if (!withIt.holds) return without.holds ? 'pass' : null;
-  return without.rezCost < withIt.rezCost ? null : 'rez';
+  if (!without.holds) return wins || stakeServer(run) !== 'rd' ? 'rez' : null;
+  return wins && without.rezCost >= withIt.rezCost ? 'rez' : null;
 }
 
 /**
