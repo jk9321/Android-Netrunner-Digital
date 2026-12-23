@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, Dices, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Star, Trash2, X } from 'lucide-react';
 import { SideCode, getFormat } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
-import { DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
+import { DeckList, isTestPoolDeck, pickRandomDeck, randomDeckPool } from '../../data/decks';
 import { ColumnOpts, DeckSummary, matchesDeckQuery, scrollDeckIntoView } from '../deckPickerUtils';
 
 interface DeckListColumnProps {
@@ -216,6 +216,15 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                       >
                         {s.deck.source === 'official starter' ? 'Official starter' : s.deck.source === 'official sample' ? 'Official sample' : s.deck.source === 'netrunnerdb' ? 'NetrunnerDB' : 'Custom'}
                       </span>
+                      {isTestPoolDeck(s.deck) && (
+                        <span
+                          className="text-[11px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-fuchsia-300"
+                          title="One of the decks our AI test games play"
+                          data-testid={`test-deck-${s.deck.id}`}
+                        >
+                          Test deck
+                        </span>
+                      )}
                       {isHidden && (
                         <span className="text-[11px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Hidden</span>
                       )}

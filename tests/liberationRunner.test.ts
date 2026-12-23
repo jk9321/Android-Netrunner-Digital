@@ -967,6 +967,61 @@ describe('Rebellion Without Rehearsal: Criminal', () => {
     expect(s.corp.credits).toBe(2);
   });
 
+  describe('Amelia Earhart places a counter as a run on HQ or R&D ends with 3+ accesses (the attacked server counts, rules 6.1.2)', () => {
+    /** Runs with the breach set to `accesses` cards; returns [attacked server, cards accessed, Amelia's counters]. */
+    const amRun = (start: (s: GameState) => GameState, accesses: number, setup: (s: GameState) => void = () => {}, ended: (s: GameState) => void = () => {}): [string, number, number] => {
+      let s = newGame();
+      const am = rig(s, L.amelia, 'resources');
+      setup(s);
+      startRunnerTurn(s);
+      s.runner.credits = 20;
+      s = start(s);
+      let server = '';
+      let accessed = 0;
+      for (let i = 0; i < 40 && (s.activeRun || s.pendingPrompts.length > 0); i++) {
+        const p = prompt(s);
+        if (s.activeRun?.breach && s.activeRun.breach.chosen.length === 1) s.activeRun.breach.zoneLeft = accesses - 1;
+        if (s.activeRun) server = s.activeRun.server;
+        const before = s.log.length;
+        if (!p) s = cont(s);
+        else if (p.kind === 'access_trash') s = declineAccess(s);
+        else if (p.kind === 'access_order') s = keepGoing(answer(s, { kind: 'access_order', optionId: p.options[0].id }));
+        else throw new Error(`unexpected prompt ${p.kind}`);
+        accessed += s.log.slice(before).filter(l => /^Runner accessed /.test(l.message)).length;
+      }
+      expect(s.activeRun).toBeNull();
+      ended(s);
+      return [server, accessed, card(s, am).tokens.power ?? 0];
+    };
+    /** Nico Campaigns in HQ and on R&D, so every access stops on a trash question. */
+    const nicos = (s: GameState) => {
+      emptyHQ(s);
+      for (let i = 0; i < 5; i++) giveCard(s, 'corp', SG.nico);
+      nicosOnRD(s);
+    };
+    for (const server of ['hq', 'rd']) {
+      it(`${server}: 3 accesses place one, 2 do not`, () => {
+        expect(amRun(s => run(s, server), 3, nicos)).toEqual([server, 3, 1]);
+        expect(amRun(s => run(s, server), 2, nicos)).toEqual([server, 2, 0]);
+      });
+    }
+    it('logs the counter, although the script itself is silent', () => {
+      const lines = (accesses: number) => {
+        let log: string[] = [];
+        amRun(s => run(s, 'hq'), accesses, nicos, s => (log = s.log.map(l => l.message)));
+        return log.filter(m => m.includes('Amelia Earhart'));
+      };
+      expect(lines(3)).toEqual(['1 power counter placed on Amelia Earhart (now 1).']);
+      expect(lines(2)).toEqual([]);
+    });
+    it('Eru Ayase-Pessoa: 3 cards of R&D accessed in a run on Archives place none', () => {
+      expect(amRun(s => useAbility(s, 'runner', rig(s, L.eru, 'resources')), 3, nicos)).toEqual(['archives', 3, 0]);
+    });
+    it('Maintenance Access: the attacked server changed to HQ, so the run counts', () => {
+      expect(amRun(s => playRunner(s, '35016', 2)[0], 3, nicos)).toEqual(['hq', 3, 1]);
+    });
+  });
+
   it('Juli Moreira Lee gives a click the first time each turn the Runner uses a click ability on a resource', () => {
     let s = newGame();
     const [s1, juli] = runnerInstall(s, L.juli);

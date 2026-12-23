@@ -67,8 +67,8 @@ export const STARTER_DECKS: DeckList[] = [
  * Beta's deck picker lists the whole Standard pool, the decks the AI test games play, then one deck
  * for each identity the pool doesn't cover, so every identity can be tested. Those are human-built
  * NetrunnerDB lists (tournament results, then the most-liked lists fully playable with our sets);
- * The Syndicate and The Catalyst only have their official starters. Grouped Corp then Runner, by
- * faction. Other test decks stay importable with Bulk import.
+ * The Syndicate and The Catalyst only have their official starters. betaDefaultDecks sorts them.
+ * Other test decks stay importable with Bulk import.
  */
 export const BETA_OTHER_DECK_IDS: string[] = [
   // Corp
@@ -104,22 +104,6 @@ export const BETA_OTHER_DECK_IDS: string[] = [
   'nrdb-learning-to-adapt', // Nova Initiumia (Parhelion)
 ];
 
-/** Beta's picker decks. A function, so main builds (which never call it) drop the test decks. */
-export function betaDefaultDecks(): DeckList[] {
-  const others = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS];
-  return [
-    ...STANDARD_POOL_DECKS.map(d => (STANDARD_HELD_BACK.includes(d.id) ? { ...d, name: `[Held back] ${d.name}` } : d)),
-    ...BETA_OTHER_DECK_IDS.map(id => {
-      const deck = others.find(d => d.id === id);
-      if (!deck) throw new Error(`Unknown beta deck ${id}`);
-      return deck;
-    }),
-  ];
-}
-
-/** The decks the picker lists: the starters, or betaDefaultDecks in beta builds. */
-export const DECKS: DeckList[] = __ALL_DECKS__ ? betaDefaultDecks() : STARTER_DECKS;
-
 const codeByTitle = new Map(ALL_CARDS.map(c => [c.title, c.code]));
 
 function codeOf(title: string): string {
@@ -127,6 +111,39 @@ function codeOf(title: string): string {
   if (!code) throw new Error(`Unknown card title in decklist: ${title}`);
   return code;
 }
+
+/** Picker order of the factions: neutral last. */
+const FACTION_ORDER = ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium', 'anarch', 'criminal', 'shaper'];
+
+/** True for a deck of the Standard pool, the decks the AI test games play (its ids alone start with `std-`). */
+export function isTestPoolDeck(deck: DeckList): boolean {
+  return deck.id.startsWith('std-');
+}
+
+/**
+ * Beta's picker decks: Corp then Runner, each side's starter first, then by faction and identity title
+ * (an identity's decks sit together). A function, so main builds (which never call it) drop the test decks.
+ */
+export function betaDefaultDecks(): DeckList[] {
+  const others = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS];
+  const decks = [
+    ...STANDARD_POOL_DECKS.map(d => (STANDARD_HELD_BACK.includes(d.id) ? { ...d, name: `[Held back] ${d.name}` } : d)),
+    ...BETA_OTHER_DECK_IDS.map(id => {
+      const deck = others.find(d => d.id === id);
+      if (!deck) throw new Error(`Unknown beta deck ${id}`);
+      return deck;
+    }),
+  ];
+  const rank = (deck: DeckList) => {
+    if (deck.source === 'official starter') return -1;
+    const i = FACTION_ORDER.indexOf(getCardDefinition(codeOf(deck.identity)).faction_code);
+    return i < 0 ? FACTION_ORDER.length : i;
+  };
+  return decks.sort((a, b) => a.side.localeCompare(b.side) || rank(a) - rank(b) || a.identity.localeCompare(b.identity));
+}
+
+/** The decks the picker lists: the starters, or betaDefaultDecks in beta builds. */
+export const DECKS: DeckList[] = __ALL_DECKS__ ? betaDefaultDecks() : STARTER_DECKS;
 
 /** The side a deck plays: its identity card's side, whatever the list's `side` field says. */
 export function identitySide(deck: DeckList): SideCode {

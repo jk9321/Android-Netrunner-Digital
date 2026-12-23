@@ -8,6 +8,7 @@ import { pushPrompt } from './prompts';
 import { abilitiesLost, hushedIce } from './lostAbilities';
 import { resolveFrom, withSource } from './signals';
 import { copyBoard } from './boardCopy';
+import { addLog } from './log';
 
 /**
  * Cards whose abilities are active: identities, rezzed Corp cards in
@@ -276,7 +277,9 @@ function runHandlers(
       const mark = ordering ? fingerprint(state) : undefined;
       const snap = mark !== undefined && abilityOrderHook.audit ? copyBoard(state) : undefined;
       const logAt = state.log.length;
+      const held = { ...card.tokens };
       resolveFrom(state, card, () => handler({ state, card, side: cardDef(card).side_code }, event));
+      if (state.log.length === logAt) withSource(card, () => logCountersGained(state, card, held));
       if (chosen) ordering = !abilityOrderHook.off;
       if (state.pendingPrompts.length === before) continue;
       // It asked: the rest wait. If another card's ability would ask too, the player picks which resolves first
@@ -291,6 +294,16 @@ function runHandlers(
     return undefined;
   } finally {
     firstsAt = outer;
+  }
+}
+
+/** Logs the counters a triggered ability placed on its own card (`held`: those it had before) when the script wrote no line itself. */
+function logCountersGained(state: GameState, card: CardInstance, held: CardInstance['tokens']): void {
+  for (const [kind, now] of Object.entries(card.tokens)) {
+    const gained = (now ?? 0) - (held[kind as keyof typeof held] ?? 0);
+    if (gained <= 0) continue;
+    const what = kind === 'credit' ? `${gained} [credit]` : `${gained} ${kind} counter${gained === 1 ? '' : 's'}`;
+    addLog(state, cardDef(card).side_code, `${what} placed on ${cardDef(card).title} (now ${now}).`);
   }
 }
 
