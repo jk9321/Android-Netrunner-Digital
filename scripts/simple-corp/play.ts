@@ -15,7 +15,8 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { createAgent } from '../../src/ai';
-import { SIMPLE, SimpleCorpAI, locked, scoringRemote } from '../../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
+import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
@@ -195,7 +196,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (act.player === 'corp' && s.activePlayer === 'corp' && !s.activeRun && !s.pendingPrompts.length) {
       const k = (n: string) => (kinds[n] = (kinds[n] ?? 0) + 1);
       const at = (st: typeof s, id: string) => Object.entries(st.corp.servers).find(([, v]) => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id));
-      const sr = scoringRemote(s);
+      const sr = scoringRemoteNow(s);
       if (act.type === 'INSTALL_CARD') {
         const card = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
         const t = card ? typ(card) : '';
@@ -304,7 +305,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       const id = (act as { cardInstanceId?: string }).cardInstanceId;
       const c = id ? [...s.corp.hq, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].find(x => x.instanceId === id) : undefined;
       const to = (act as { targetServerId?: string; asNewRemote?: boolean }).asNewRemote ? 'new' : ((act as { targetServerId?: string }).targetServerId ?? '');
-      const sr = s.corp.hq.some(x => typ(x) === 'agenda') ? scoringRemote(s) : undefined;
+      const sr = s.corp.hq.some(x => typ(x) === 'agenda') ? scoringRemoteNow(s) : undefined;
       const lk = sr ? ` [remote ${Object.entries(s.corp.servers).find(([, v]) => v === sr)?.[0]} breakIn ${serverBreakIn(s, sr.id)} lockRezCost ${lockRezCost(s, sr.id)}]` : '';
       console.error(`     T${s.turnNumber} ${act.type} ${c ? cardDef(c).title : ''} ${to} (cr ${s.corp.credits}, clicks ${s.corp.clicks})${lk}`);
     }

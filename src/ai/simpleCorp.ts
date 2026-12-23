@@ -23,6 +23,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
+import { scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
@@ -200,17 +201,8 @@ function safeRezCost(s: GameState, c: CardInstance): number {
 
 /** A remote that can take an agenda: no agenda or asset in its root. */
 const openRemote = (v: ServerState) => v.root.every(c => isUpgrade(c));
-/** The remote holding an installed (unscored) agenda, or an advanced card, if any. */
+/** The remote holding an installed (unscored) agenda, if any. */
 const agendaRemote = (s: GameState): ServerState | undefined => remotes(s).find(v => v.root.some(c => isAgenda(c)));
-
-/** The one scoring remote: an open remote with the most ice (ties: the dearer break-in), or the agenda's remote. */
-export function scoringRemote(s: GameState): ServerState | undefined {
-  const held = agendaRemote(s);
-  if (held) return held;
-  const open = remotes(s).filter(openRemote);
-  if (!open.length) return undefined;
-  return open.reduce((best, v) => (v.ice.length > best.ice.length ? v : best));
-}
 
 /**
  * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
@@ -231,7 +223,7 @@ function remoteMoney(s: GameState, server: ServerState | undefined): number {
 
 /** The credit floor: the scoring remote's lock money + 3, within [floorMin, floorMax]. */
 export function creditFloor(s: GameState): number {
-  const r = scoringRemote(s);
+  const r = scoringRemoteNow(s) ?? undefined;
   return Math.min(SIMPLE.floorMax, Math.max(SIMPLE.floorMin, remoteMoney(s, r) + SIMPLE.floorAbove));
 }
 
@@ -322,7 +314,7 @@ function startingCorpCards(s: GameState): CardInstance[] {
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
   if (SIMPLE.assetIced) {
     const s = ctx.view;
-    const keep = s.corp.hq.some(isAgenda) ? scoringRemote(s) : undefined;
+    const keep = s.corp.hq.some(isAgenda) ? scoringRemoteNow(s) : null;
     const homes = remotes(s)
       .filter(v => !bareBonusOf(card.cardCode) && v.ice.length > 0 && v.root.length === 0 && v !== keep)
       .sort((a, b) => a.ice.length - b.ice.length);
@@ -769,11 +761,27 @@ interface Main {
   hq: CardInstance[];
   iceInHq: CardInstance[];
   agendasInHq: CardInstance[];
+  /** The remote the Corp is scoring in now (board.ts scoringRemoteNow, the one owner). */
   remote: ServerState | undefined;
   held: ServerState | undefined;
   rd: ServerState;
   hqServer: ServerState;
 }
+
+/** The board the steps read, the one place it is built. */
+const mainOf = (ctx: Ctx, s: GameState, iceInHq: CardInstance[]): Main => ({
+  ctx,
+  s,
+  floor: creditFloor(s),
+  credits: s.corp.credits,
+  hq: s.corp.hq,
+  iceInHq,
+  agendasInHq: s.corp.hq.filter(isAgenda),
+  remote: scoringRemoteNow(s) ?? undefined,
+  held: agendaRemote(s),
+  rd: s.corp.servers.rd,
+  hqServer: s.corp.servers.hq,
+});
 
 const canRez = (m: Main, server: ServerState | 'new', card: CardInstance) => m.credits - installCost(server) >= Math.min(safeRezCost(m.s, card), SIMPLE.floorMax);
 
@@ -1005,20 +1013,7 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     near: true,
     hits,
   };
-  const hq = view.corp.hq;
-  const m: Main = {
-    ctx,
-    s: view,
-    floor: creditFloor(view),
-    credits: view.corp.credits,
-    hq,
-    iceInHq: [card],
-    agendasInHq: hq.filter(isAgenda),
-    remote: scoringRemote(view),
-    held: agendaRemote(view),
-    rd: view.corp.servers.rd,
-    hqServer: view.corp.servers.hq,
-  };
+  const m = mainOf(ctx, view, [card]);
   for (const name of SIMPLE.steps) {
     if (!ICE_STEPS.has(name)) continue;
     const a = STEPS[name]?.(m);
@@ -1090,19 +1085,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   const agendaUses = ctx.legal.filter(a => a.type === 'USE_ABILITY' && hq.some(c => c.instanceId === a.cardInstanceId && isAgenda(c)) && !installs(a));
   const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
-  const m: Main = {
-    ctx: stepCtx,
-    s,
-    floor: creditFloor(s),
-    credits: s.corp.credits,
-    hq,
-    iceInHq: hq.filter(isIce),
-    agendasInHq: hq.filter(isAgenda),
-    remote: scoringRemote(s),
-    held: agendaRemote(s),
-    rd: s.corp.servers.rd,
-    hqServer: s.corp.servers.hq,
-  };
+  const m = mainOf(stepCtx, s, hq.filter(isIce));
   const out: GameAction[] = [];
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
@@ -1271,7 +1254,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const money = moneyAction(ctx);
   if (money && money.type !== 'GAIN_CREDIT') return money;
   // Upgrades into the scoring remote (or a central when there is none)
-  const remote = scoringRemote(s);
+  const remote = scoringRemoteNow(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
     const into = (v: ServerState) => (holdsSameCard(v, c) ? undefined : installTo(ctx, c, v));

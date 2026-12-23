@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
-import { scoringRemote } from '../../src/ai/simpleCorp';
+import { scoringRemoteNow } from '../../src/ai/board';
 
 const dir = 'tests/fixtures/human-games';
 const typ = (c: { cardCode: string }) => cardDef(c as never).type_code;
@@ -24,7 +24,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
   for (const act of report.moves as GameAction[]) {
     if (act.player === 'corp' && s.activePlayer === 'corp' && !s.activeRun && !s.pendingPrompts.length) {
       const at = (id: string) => Object.entries(s.corp.servers).find(([, v]) => v.root.some(c => c.instanceId === id) || v.ice.some(c => c.instanceId === id));
-      const sr = scoringRemote(s);
+      const sr = scoringRemoteNow(s);
       if (act.type === 'INSTALL_CARD') {
         const card = s.corp.hq.find(c => c.instanceId === act.cardInstanceId);
         const t = card ? typ(card) : '';
