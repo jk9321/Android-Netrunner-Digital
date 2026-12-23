@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextAgendaRemote, scoringRemoteNow } from '../src/ai/board';
+import { agendaRemote, nextAgendaRemote, scoringRemoteNow } from '../src/ai/board';
 import { cardDef, createCardInstance, GameState, ServerState } from '../src/core';
 import { newGame } from './helpers';
 
@@ -54,11 +54,12 @@ describe('F327: the scoring remote, two questions', () => {
     expect(nextAgendaRemote(s, true)?.id).toBe('remote-2');
   });
 
-  it('of two agenda remotes, the rules take the one with more ice', () => {
+  it('of two agenda remotes, the rules and the held remote name the same one: the first, though the second has more ice', () => {
     const s = newGame();
     remote(s, 1, 1, [createCardInstance(s, OFFWORLD_OFFICE)]);
     remote(s, 2, 2, [createCardInstance(s, OFFWORLD_OFFICE)]);
-    expect(scoringRemoteNow(s)?.id).toBe('remote-2');
+    expect(agendaRemote(s)?.id).toBe('remote-1');
+    expect(scoringRemoteNow(s)?.id).toBe('remote-1');
   });
 
   it("an asset's remote is never the rules' open remote", () => {

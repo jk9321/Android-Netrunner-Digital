@@ -25,14 +25,21 @@ export function nextAgendaRemote(state: GameState, assets = false): ServerState 
 }
 
 /**
- * The remote the Corp is scoring in now, for the Corp's rules (simpleCorp.ts): a remote holding an installed agenda
- * first (the Corp knows its own cards: an advanced asset is not one); else an open remote (root empty or upgrades only),
- * iced ones first. Ties by the shared sort.
+ * The remote holding an installed (unscored) agenda, the first in server order when two do: the one owner of that
+ * answer for the Corp's rules (simpleCorp.ts Main.held, rezKeep, and scoringRemoteNow below, so they name the same remote).
+ * The Corp knows its own cards: an advanced asset is not an agenda.
+ */
+export function agendaRemote(state: GameState): ServerState | null {
+  return Object.values(state.corp.servers).find(v => v.isRemote && v.root.some(c => cardDef(c).type_code === 'agenda')) ?? null;
+}
+
+/**
+ * The remote the Corp is scoring in now, for the Corp's rules (simpleCorp.ts): the remote holding an installed agenda
+ * (agendaRemote); else an open remote (root empty or upgrades only), iced ones first, ties by the shared sort.
  */
 export function scoringRemoteNow(state: GameState): ServerState | null {
-  const agenda = (v: ServerState) => v.root.some(c => cardDef(c).type_code === 'agenda');
   const open = (v: ServerState) => v.root.every(c => cardDef(c).type_code === 'upgrade');
-  return firstRemote(state, agenda) ?? firstRemote(state, open);
+  return agendaRemote(state) ?? firstRemote(state, open);
 }
 
 /** The board with `ice` installed outermost on `server` (a new remote when null), for ice whose strength depends on where it sits (Scatter Field, 4.6.9). Shallow: only the corp's servers are copied. */

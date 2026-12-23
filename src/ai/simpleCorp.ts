@@ -23,7 +23,7 @@ import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { stateEntries } from './valueModel';
 import { inDecision } from './handValues';
-import { scoringRemoteNow } from './board';
+import { agendaRemote, scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
 import { settled, simulate } from './promptOutcome';
 import { isTerminalPlay } from './bestClick';
@@ -201,9 +201,6 @@ function safeRezCost(s: GameState, c: CardInstance): number {
 
 /** A remote that can take an agenda: no agenda or asset in its root. */
 const openRemote = (v: ServerState) => v.root.every(c => isUpgrade(c));
-/** The remote holding an installed (unscored) agenda, if any. */
-const agendaRemote = (s: GameState): ServerState | undefined => remotes(s).find(v => v.root.some(c => isAgenda(c)));
-
 /**
  * Whether the Runner can't get into `server` next turn, with the ice the Corp can afford to rez after spending down to
  * `creditsAfter`: beta's Runner-turn hold walk (iceFit.ts remoteLocked, the one owner).
@@ -689,7 +686,7 @@ export function triggerRez(state: GameState, action: GameAction): GameAction | u
 }
 
 /** The credits an own-turn root rez leaves at least: what the agenda remote's ice needs to rez (remoteMoney), at least 2. */
-const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s)));
+const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s) ?? undefined));
 
 /**
  * An own-turn root rez that keeps the rez money (turnStart, triggerRez): the card's window (rezTiming.ts rezAllowed) and
@@ -763,6 +760,7 @@ interface Main {
   agendasInHq: CardInstance[];
   /** The remote the Corp is scoring in now (board.ts scoringRemoteNow, the one owner). */
   remote: ServerState | undefined;
+  /** The remote holding an installed agenda (board.ts agendaRemote, the one owner): the same remote as `remote` when there is one. */
   held: ServerState | undefined;
   rd: ServerState;
   hqServer: ServerState;
@@ -778,7 +776,7 @@ const mainOf = (ctx: Ctx, s: GameState, iceInHq: CardInstance[]): Main => ({
   iceInHq,
   agendasInHq: s.corp.hq.filter(isAgenda),
   remote: scoringRemoteNow(s) ?? undefined,
-  held: agendaRemote(s),
+  held: agendaRemote(s) ?? undefined,
   rd: s.corp.servers.rd,
   hqServer: s.corp.servers.hq,
 });
