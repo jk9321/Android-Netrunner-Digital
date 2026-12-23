@@ -114,10 +114,10 @@
   "why": "T10, Runner on 3 credits, 10 credits, three Reapers in HQ. All three clicks install Reapers; 6 damage at next turn start.",
   "backing": "Played forward on 24 deals of the unseen cards with the kill finished: 24 of 24 won next turn. With today's finish it wins no more than Ping does (gaps.md 2), so this board only pays with the turn-start fix.",
   "board": "T10 corp clicks C3/R0 credits C10/R3 score C6/R2 tags 12 | HQ: Reaper Function, Reaper Function, Gaslight, Reaper Function, Federal Fundraising, Ping | grip: Daily Casts, Daily Casts, “Knickknack” O’Brian, DZMZ Optimizer, Hermes | rig: Muse, Propeller, Azimat, Touchstone, DZMZ Optimizer, Simulchip | hq:[]{} rd:[]{} archives:[]{} remote-2:[Ping/u:Doomscroll]{} remote-5:[]{Svyatogor Excavator}",
-  "result": "known-fail",
-  "rights": 0,
-  "oneLook": "known-fail",
-  "readout": {"centralIce":0,"hqAgendas":0,"corpCredits":13,"corpScore":6,"runnerScore":2,"turn":11}
+  "result": "pass",
+  "rights": 4,
+  "oneLook": "pass",
+  "readout": {"centralIce":0,"hqAgendas":0,"corpCredits":1,"corpScore":6,"runnerScore":2,"turn":11}
  },
  {
   "id": "reapality-three-reapers-701220",

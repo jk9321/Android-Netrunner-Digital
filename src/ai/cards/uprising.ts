@@ -2,7 +2,7 @@ import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
 import { cardRate } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, perTurn } from '../effectValues';
+import { accessWorth, perTurn, turnsToUpkeep } from '../effectValues';
 import { coreStep, damageCardsAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
@@ -68,14 +68,14 @@ export const UPRISING: Record<string, CardAI> = {
   '26072': {
     synergy: { gives: { econ: 1 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, COMPANION_SPEND, 'runner'),
+    runner: (state, _code, card) => perTurn(state, COMPANION_SPEND, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => COMPANION_SPEND }, // An event's credit
   },
   // Paladin Poemu: a credit on itself as the turn begins and on each steal, spent on installs; 3 hosted trash an installed card
   '26073': {
     synergy: { gives: { econ: 1, install: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, COMPANION_SPEND, 'runner'),
+    runner: (state, _code, card) => perTurn(state, COMPANION_SPEND, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => COMPANION_SPEND }, // An install's credit
   },
   // Bravado: run a server protected by ice; when that run ends, 6 credits plus 1 for each ice passed

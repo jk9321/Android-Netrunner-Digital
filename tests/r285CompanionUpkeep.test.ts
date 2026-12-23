@@ -1,8 +1,9 @@
 /**
- * R-285: Fencer Fueno and Trickster Taka each place 1 credit on themselves as the Runner's turn begins; when that turn
- * ends with 3 or more hosted, the Runner pays 1 credit (Fueno) or takes 1 tag (Taka), or trashes the card (card text;
- * a conditional ability, comprehensive rules 9.6). Their worth counts the turns of income until that upkeep, not every
- * turn left; the hosted credits keep their own worth, so spending them brings the income back.
+ * R-285, R-455: Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu each place 1 credit on themselves as the
+ * Runner's turn begins; when that turn ends with 3 or more hosted, the Runner pays 1 credit (Fueno), takes 1 tag (Taka)
+ * or trashes a random grip card (Maemi), or trashes the card; Poemu trashes an installed card (card text; a conditional
+ * ability, comprehensive rules 9.6). Their worth counts the turns of income until that upkeep, not every turn left; the
+ * hosted credits keep their own worth, so spending them brings the income back.
  */
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
@@ -12,7 +13,7 @@ import { addCounters, counters } from '../src/core/engine/cardEffects';
 import { newGame, runnerInstall, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
-const FUENO = '26007', TAKA = '26009', DAILY_CASTS = '26094';
+const FUENO = '26007', TAKA = '26009', MAEMI = '26072', POEMU = '26073', DAILY_CASTS = '26094';
 
 function board(code: string, hosted: number): { s: GameState; card: CardInstance } {
   let s = newGame();
@@ -31,7 +32,7 @@ const worth = (code: string, hosted: number): number => {
 };
 
 describe('R-285: a companion pays until its upkeep starts', () => {
-  for (const [name, code] of [['Fencer Fueno', FUENO], ['Trickster Taka', TAKA]] as const) {
+  for (const [name, code] of [['Fencer Fueno', FUENO], ['Trickster Taka', TAKA], ['Mystic Maemi', MAEMI], ['Paladin Poemu', POEMU]] as const) {
     it(`${name}: less income to come with each hosted credit, none from 3 on`, () => {
       const [w0, w1, w2, w3, w5] = [0, 1, 2, 3, 5].map(n => worth(code, n));
       expect(w0).toBeGreaterThan(w1);

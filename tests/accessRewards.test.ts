@@ -11,6 +11,8 @@ import { GameAction, GameState, createCardInstance, findCardAnywhere } from '../
 import { TurnFlag } from '../src/core/engine/cardEffects';
 import { accessTrash, rootCardAccess, type BreachPurse } from '../src/ai/accessPrices';
 import { serverValue } from '../src/ai/breachWorth';
+import { corpCardValue } from '../src/ai/evaluate';
+import { creditCost } from '../src/ai/subroutineCosts';
 import { installCorpForTest, installProgramForTest, newGame, setIdentity, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
@@ -104,14 +106,19 @@ describe('Audrey v2: every access trash places a virus counter', () => {
     return { s, id: installCorpForTest(s, code, 'remote-1', true) };
   };
   it('adds its counter\'s worth to a trash after the turn\'s first', () => {
-    const [off, on] = [board(URTICA, false), board(URTICA, true)];
-    expect(trashAt(on.s, on.id).net - trashAt(off.s, off.id).net).toBeCloseTo(10, 9);
+    // Against the card's worth and the 2 credits on the same board: Audrey in the rig also lowers the deck average (a
+    // breaker still in the deck adds less coverage), which the card's worth reads, so a board without her prices it otherwise
+    const on = board(URTICA, true);
+    const plain = inDecision(on.s, 'runner', () => corpCardValue(findCardAnywhere(on.s, on.id)!, on.s, 'runner', true) - creditCost(on.s, 2));
+    expect(trashAt(on.s, on.id).net - plain).toBeCloseTo(10, 9);
     expect(trashAt(on.s, on.id).used).toEqual([AUDREY]);
   });
   it('turns a Clearinghouse trash from a pass into a take', () => {
     expect(trashAt(board(CLEARINGHOUSE, false).s, board(CLEARINGHOUSE, false).id).net).toBe(0);
     const on = board(CLEARINGHOUSE, true);
-    expect(trashAt(on.s, on.id).net).toBeGreaterThan(1);
+    const plain = inDecision(on.s, 'runner', () => corpCardValue(findCardAnywhere(on.s, on.id)!, on.s, 'runner', true) - creditCost(on.s, 3));
+    expect(plain).toBeLessThan(0); // still a pass without the counter
+    expect(trashAt(on.s, on.id).net).toBeGreaterThan(0.5);
   });
 });
 

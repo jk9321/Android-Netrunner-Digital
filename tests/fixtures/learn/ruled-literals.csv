@@ -4,7 +4,6 @@ row,entry,file,line,text,name
 6,tagAgainstRunner,src/ai/valueModel.ts,29,3,RATES.tagAgainstRunner
 7,ice,src/ai/valueModel.ts,31,1,RATES.ice
 8,rezzedIceCostShare,src/ai/valueModel.ts,32,0.6,RATES.rezzedIceCostShare
-9,anyBreaker,src/ai/valueModel.ts,34,2,RATES.anyBreaker
 12,hostedCreditCounter,src/ai/valueModel.ts,42,0.6,RATES.counters.hostedCredit
 13,virusCounter,src/ai/valueModel.ts,44,0.7,RATES.counters.virus
 14,scoredAgendaCounter,src/ai/valueModel.ts,46,1.5,RATES.counters.scoredAgenda
@@ -43,7 +42,6 @@ row,entry,file,line,text,name
 119,soonNow,src/ai/handValues.ts,27,0.7,SOON.now
 120,soonLater,src/ai/handValues.ts,27,0.45,SOON.later
 121,handFloor,src/ai/handValues.ts,29,0.5,HAND_FLOOR
-122,anyBreakerExtra,src/ai/handValues.ts,77,4,
 123,oneUseDivisor,src/ai/handValues.ts,78,3,
 126,clickWorthCap,src/ai/handValues.ts,364,3,
 129,iceStop,src/ai/iceValues.ts,25,8,ICE_STOP

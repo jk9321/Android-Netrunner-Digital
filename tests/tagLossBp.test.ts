@@ -205,6 +205,10 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // One-ice breakers (evaluate.ts oneIceBreaker: Slap Vandal covers its rezzed host's subtypes, not every subtype): 98 of
   // 2,447 boards move, all in the four games whose Runner plays it (report-47 39, report-121 33, report-115 18,
   // report-101 8; at most 48%, report-121)
+  // A breaker in the deck average priced by the rig's coverage (handValues.ts playedWorth on evaluate.ts coverageWorth): 148 of
+  // 2,447 boards move; more than 1% only in games whose Runner plays Mayfly or Audrey v2 (report-103 up to 31%, -120 21%,
+  // -99 11%, -92 9%, -20 6%, -47 4%); and report-51 board 6, 14.0 -> 19.1: a breaker hosted on Madani is no longer read as a spare
+  // of itself while it is priced)
   // Bladderwort's keep reads its fire test only for a rezzed copy (cards/midnightSun.ts bladderwortFires; a copy not on
   // the board at the flat share): 2 of 2,332 boards move (report-99 boards 11 and 12, down 1.1% and 0.7%)
   // Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): 42 of 2,447
