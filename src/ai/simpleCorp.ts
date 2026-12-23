@@ -124,10 +124,11 @@ export const SIMPLE = {
    */
   assetIced: false,
   /**
-   * Wide (Jeff 12-20): a deck holding a card whose payoff counts iced remotes with a root card (countsIcedRoots: Flood the
-   * Market, Fully Operational) puts one cheap ice in front of each remote whose root holds a non-agenda card and no ice.
+   * Wide (Jeff 12-20, F372): a deck whose starting decklist holds this many cards whose payoff counts iced remotes with a
+   * root card (countsIcedRoots: Flood the Market, Fully Operational; Jeff 12-21: a 1-of must not sway it) puts one ice in
+   * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
-  assetWide: false,
+  wideCopies: 3,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -299,9 +300,23 @@ function installTo(ctx: Ctx, card: CardInstance, server: ServerState | 'new'): G
   return find(ctx, a => into(a) && !a.faceUp) ?? find(ctx, a => into(a) && !!a.faceUp);
 }
 
-/** The Corp's own deck (every zone: it knows its deck list, never R&D's order) holds a card that counts iced remotes with a root card. */
-const deckCountsIcedRoots = (s: GameState): boolean =>
-  [...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceUp, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap(v => v.root)].some(c => countsIcedRootsOf(c.cardCode));
+/**
+ * The Corp's starting decklist holds at least `SIMPLE.wideCopies` cards that count iced remotes with a root card: every
+ * zone (it knows its deck list, never R&D's order), so the plan holds once copies are played (Archives: a deck built on
+ * them has its ways back, Jeff 12-21) and one copy is no plan to build around. Exported for tests/simpleCorpWide.test.ts.
+ */
+export const deckCountsIcedRoots = (s: GameState): boolean => startingCorpCards(s).filter(c => countsIcedRootsOf(c.cardCode)).length >= SIMPLE.wideCopies;
+
+/**
+ * The Corp's starting decklist: every Corp card made at setup sits in one of these zones all game (a played operation goes
+ * to Archives as it is played, or to the play area as a lockdown), so a count over them never changes mid-game.
+ */
+function startingCorpCards(s: GameState): CardInstance[] {
+  const corp = s.corp;
+  const installed = Object.values(corp.servers).flatMap(v => [...v.ice, ...v.root]);
+  const away = [...s.runner.scoreArea, ...s.removedFromGame, ...(s.setAside ?? []), ...installed.flatMap(c => c.hostedCards ?? [])].filter(c => cardDef(c).side_code === 'corp');
+  return [...corp.hq, ...corp.rd, ...corp.archives.faceUp, ...corp.archives.faceDown, ...installed, ...corp.scoreArea, ...(corp.lockdown ? [corp.lockdown] : []), ...away];
+}
 
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
@@ -884,13 +899,13 @@ const STEPS: Record<string, Step> = {
     const room = have < SIMPLE.remoteIce || (fitsIt && have < SIMPLE.remoteIceMax && !(where !== 'new' && locked(m.s, where)));
     return room && (fitsIt || have === 0) && canRez(m, where, pick.card) ? pick.action : undefined;
   },
-  // Wide (assetWide): one cheap ice in front of each bare remote holding a non-agenda card, in a deck that counts them
+  // Wide (deckCountsIcedRoots): one ice in front of each bare remote holding a non-agenda card
   wide: m => {
-    if (!SIMPLE.assetWide || !m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
+    if (!m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
     const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
     if (!bare) return undefined;
-    const pick = bestIceFor(m.ctx, bare, m.iceInHq, true);
-    return pick && m.credits - installCost(bare) >= m.floor ? pick.action : undefined;
+    // A server's first ice installs for 0 (rule 1.16.6b): no money test
+    return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
   },
   // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
   // use, click money with a click left, an upgrade worth it), keeping the floor; a rez costs no click

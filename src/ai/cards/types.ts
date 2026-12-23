@@ -570,7 +570,7 @@ export interface CardAI {
   /** Cards one use installs from HQ for the one click it costs (Top-Down Solutions: 2): each past the first saves a click in
    * winNow.ts's count of what this turn can still score. */
   installsFromHq?: number;
-  /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): a deck holding it leans wide (simpleCorp assetWide). */
+  /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): 3+ copies in the starting decklist turn on the wide step (simpleCorp deckCountsIcedRoots). */
   countsIcedRoots?: boolean;
   /**
    * Its ability trades agendas for advancement counters (Moon Pool): it trashes up to `trash` cards from HQ, then reveals
