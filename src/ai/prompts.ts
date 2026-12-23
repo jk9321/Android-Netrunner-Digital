@@ -9,8 +9,10 @@ import { breachedServer } from './accessPrices';
 import { weakestIce } from './iceCosts';
 import { corpPorts } from './corpPorts';
 import { isPsiStep, isTraceStep } from '../core/scripts/effects';
+import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { frameChecks, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
+import { memo } from './valueModel';
 import { playedWorth } from './handValues';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { tally } from './diagnostics';
@@ -400,6 +402,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // (archivesRuleAnswers)
   const kept = side === 'corp' ? archivesRuleAnswers(state) : undefined;
   if (kept) return scoredAnswer(state, side, prompt, memory, at, a => kept.has(JSON.stringify(a))) ?? promptAnswers(state, side)[0];
+  const aimed = aimedAtSeen(state, side, prompt, memory);
+  if (aimed) return scoredAnswer(state, side, prompt, memory, at, aimed) ?? promptAnswers(state, side)[0];
   return scoredAnswer(state, side, prompt, memory, at) ?? promptAnswers(state, side)[0];
 }
 
@@ -420,6 +424,20 @@ export function archivesRuleAnswers(state: GameState): Set<string> | undefined {
   });
   const fewest = Math.min(...archived.map(x => x.n));
   return new Set(archived.filter(x => x.n <= fewest).map(x => x.key));
+}
+
+/**
+ * The ice a break card that works only at the ice chosen as it was installed (RunFacts.cardBreaks.chosenIce: Boomerang)
+ * may be aimed at: ice the Runner has seen (open, or named in its memory; rule 10.2.2a: unseen ice is not aimed at in this
+ * version), as a filter of answers for the generic answer. None seen: the prompt's first answer. Undefined for any other prompt.
+ */
+export function aimedAtSeen(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
+  if (side !== 'runner' || prompt.kind !== 'effect_cards' || !CARDS[prompt.source.cardCode]?.runFacts?.cardBreaks?.chosenIce) return undefined;
+  const seen = (id: string) => {
+    const ice = findInstalledCorpCard(state, id)?.card;
+    return !!ice && (!hiddenFromRunner(ice) || !!memory?.has(id));
+  };
+  return a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds.every(seen);
 }
 
 /**
@@ -471,7 +489,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     const action = options[i];
     const score = scored(i);
     if (Number.isNaN(score)) continue;
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best) || aimedIceTie(state, prompt, action, best, memory)))) {
       bestScore = score;
       best = action;
     }
@@ -621,6 +639,29 @@ function iceServerTie(state: GameState, prompt: Prompt, action: GameAction, best
   const rank = (o: string | undefined) => (o === 'new' ? centrals.length : o ? centrals.indexOf(o) : -1);
   const [mine, theirs] = [rank(optionOf(action)), rank(optionOf(best))];
   return mine >= 0 && theirs >= 0 && mine < theirs;
+}
+
+/**
+ * A tie rule: on an exact tie between the ice a chosen-ice break card aims at (aimedAtSeen's prompts: the board holds every
+ * ice equal, iceValues.ts spentAtFirstUse), the ice whose server's run is best with the choice made (the walk, on that
+ * server alone: the runs on the others don't change with the choice) wins. Every other tie keeps the list's order. Not
+ * inside a turn the planner plays out (pricing().frozen): there a tie means the line's board is the same whichever ice,
+ * so its score doesn't move, and with clicks left the answer's own score already sees the run the choice opens (the
+ * install-and-run line aims at the ice in the way); the walk per ice cost the Runner 7% of its time for no changed pick
+ * on 300 boards. The real answer takes it.
+ */
+function aimedIceTie(state: GameState, prompt: Prompt, action: GameAction, best: GameAction | undefined, memory: RunnerMemory | undefined): boolean {
+  if (!best || pricing().frozen || !aimedAtSeen(state, prompt.side, prompt, memory)) return false;
+  // One walk per answer on this board (memo: the comparisons ask the best answer again)
+  const run = (a: GameAction): number => {
+    const id = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds[0] : undefined;
+    return memo(state, `aimedIceTie:${id}:${memory ? [...memory.keys()].join(',') : ''}`, () => {
+      const server = id ? findInstalledCorpCard(state, id)?.server.id : undefined;
+      const after = server ? answerBoard(state, a) : undefined;
+      return server && after ? runnerPorts.runWorth(after, server, { memory }) : -Infinity;
+    });
+  };
+  return run(action) > run(best);
 }
 
 export const optionOf = (a: GameAction): string | undefined => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' ? a.choice.optionId : undefined;

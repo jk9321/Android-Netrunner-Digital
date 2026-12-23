@@ -114,6 +114,22 @@ export function laterTurns(state: GameState): GameState {
   return memo(state, 'laterTurns', () => ({ ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
 }
 
+/**
+ * The board an ice's standing price reads (iceWorthOf: the ice is met on every later run): the rig without the cards that
+ * break by trashing themselves (RunFacts.cardBreaks pay 'trash': Boomerang), each spent at its first use. That one use is
+ * the card's own board worth (its entry's `runner`) and the walk's on the run it is used on, not a lower price on every run.
+ * One board per board (memo); a rig holding none is the board itself.
+ */
+function spentAtFirstUse(state: GameState): GameState {
+  const spent = (c: CardInstance) => CARDS[c.cardCode]?.runFacts?.cardBreaks?.pay === 'trash';
+  const { programs, hardware, resources } = state.runner.rig;
+  if (![programs, hardware, resources].some(list => list.some(spent))) return state;
+  return memo(state, 'spentAtFirstUse', () => {
+    const rig = state.runner.rig;
+    return { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(c => !spent(c)), hardware: rig.hardware.filter(c => !spent(c)), resources: rig.resources.filter(c => !spent(c)) } } };
+  });
+}
+
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */
 export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode): number {
   return logValue('ice', 'iceWorth', state, guardLoop(state, `ice ${cardDef(ice).title} ${ice.instanceId}`, () => flatIceWorth(ice), () => iceWorthOf(state, ice, viewer)), ice, viewer);
@@ -126,8 +142,9 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   if (viewer === 'runner') state = stocked(state);
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
-  // The ice protects on later turns, so its break price reads the board as they see it
-  state = laterTurns(state);
+  // The ice protects on later turns, so its break price reads the board as they see it, less the break cards spent at
+  // their first use (spentAtFirstUse)
+  state = spentAtFirstUse(laterTurns(state));
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) {
     const now = Math.min(iceStop(state), iceCost(state, ice));

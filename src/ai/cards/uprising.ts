@@ -85,11 +85,18 @@ export const UPRISING: Record<string, CardAI> = {
     // Successful or not (RunOptions.endCredits); the ice passed taken as one
     run: (): RunOptions => ({ endCredits: 7 }),
   },
-  // Boomerang: trashed to break up to 2 subroutines on its chosen ice (not a walk break source: the hand-off's follow-up)
+  // Boomerang: "[trash]: Break up to 2 subroutines", only during encounters with the ice chosen as it was installed
+  // (the walk's break source and the ice's credit need; an ice's standing worth counts it spent at its first use,
+  // iceValues.ts spentAtFirstUse). The ice it chooses is the generic answer's among the ice the Runner has seen, the walk
+  // breaking the board's ties (prompts.ts aimedAtSeen, aimedIceTie); its board worth is a flat 2 while it has an ice to
+  // break at, 0 once that ice is gone (the engine clears the choice)
   '26075': {
     synergy: { gives: { breakers: 0.5 } },
+    runFacts: { cardBreaks: { per: 2, pay: 'trash', chosenIce: true } },
+    // "If [the run] was successful, you may shuffle 1 copy of Boomerang from your heap into your stack": a free card back
+    promptAnswer: ({ side, prompt }) => (side === 'runner' && prompt.kind === 'effect_cards' && prompt.source.step === 'again' ? { kind: 'effect_cards', cardInstanceIds: prompt.candidateIds.slice(0, 1) } : undefined),
     value: { rig: 1 },
-    runner: () => 2,
+    runner: (_state, _code, card) => (card && !card.chosenCardId ? 0 : 2),
   },
   // Mu Safecracker: an HQ access for 1, an R&D access for 2, paid only with stealth credits
   '26076': {
