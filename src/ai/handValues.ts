@@ -319,15 +319,14 @@ export function clearHandCaches(): void {
 
 /**
  * Whether drawWorth on this board takes the decision root's prices (rootDeckAverage): either side's deck, on every board
- * of a Runner decision and in the Corp's playouts, prompt answers included. A deck card is priced on the root's board:
- * what a line or an answer changes moves its price at the next decision, not inside this one. Not outside a decision,
- * nor while a deck card is being priced on the root (priceAtRoot): what that asks for is priced per board, so a value
+ * of a decision of either side, its playouts and prompt answers included. A deck card is priced on the root's board: what
+ * a line or an answer changes moves its price at the next decision, not inside this one. Not outside a decision, nor
+ * while a deck card is being priced on the root (priceAtRoot): what that asks for is priced per board, so a value
  * cached there doesn't depend on which cards the decision had priced so far.
  */
 function atDeckRoot(state: GameState): boolean {
-  const { anchor, frozen, pricingRootDeck, side } = pricing();
-  if (pricingRootDeck || !anchor?.root || anchor.root.id !== state.id || side === null) return false;
-  return anchor.side === 'runner' || frozen;
+  const { anchor, pricingRootDeck, side } = pricing();
+  return !pricingRootDeck && !!anchor?.root && anchor.root.id === state.id && side !== null;
 }
 /**
  * The money a deck card drawn `when` is tested against (heldFromPlayed: payable soon or not): the side's credits on the
@@ -386,7 +385,7 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
  */
 export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, checked: 0, mismatches: 0 };
 /**
- * In a Runner decision and in the Corp's playouts, either side's deck average prices each
+ * In a decision, either side's deck average prices each
  * deck card's played worth once, on the decision's own board (its root, the anchor inDecision made), and averages
  * them over the deck the asking board holds (a card the line drew is out of it), held as soon as that board's
  * credits allow (repricing every deck card on every board cost 59% of the Corp's decision

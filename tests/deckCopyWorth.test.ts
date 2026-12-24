@@ -8,10 +8,10 @@ import { drawAudit } from '../src/ai/handValues';
 import { cardRate } from '../src/ai/valueModel';
 import { newGame } from './helpers';
 
-// The deck's average card (handValues.ts drawWorth's per-board sum, deckSum) prices each card once per board and serves
-// its copies the first copy's worth. With the audit on, every copy is priced again for itself: none may differ, on
-// either side's deck. In a game the per-board sum is what the Corp's prompts and rezzes read (handValues.ts atDeckRoot), so
-// the stretch is long enough to reach them; the root's prices have their own audit (rootDeckAverage.test.ts).
+// The deck's average card outside a decision (handValues.ts drawWorth's per-board sum, deckSum) prices each card once per
+// board and serves its copies the first copy's worth. With the audit on, every copy is priced again for itself: none may
+// differ, on either side's deck, on the boards of whole turns by both AIs. A decision's own prices, taken at its root, have
+// their audit in rootDeckAverage.test.ts.
 afterEach(() => {
   drawAudit.on = false;
 });
@@ -28,7 +28,7 @@ describe("the deck average serves a card's copies its first copy's worth", () =>
         corp: createAgent('corp', 'normal'),
         runner: createAgent('runner', 'normal'),
       });
-      for (let i = 0; i < 50 && game.step(); i++);
+      for (let i = 0; i < 50 && game.step(); i++) for (const side of ['corp', 'runner'] as const) cardRate(game.state, side, 'now');
     }
     expect(drawAudit.copies).toBeGreaterThan(100);
     expect(drawAudit.copyMismatches).toBe(0);
