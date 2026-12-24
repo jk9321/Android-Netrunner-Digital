@@ -402,7 +402,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runner: state => perTurn(state, PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // HB: Precision Design
-  '30035': { usableFrom: ['Archives'], synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
+  '30035': { usableFrom: ['Archives'], returnsOnScore: true, synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
   // Luminal Transubstantiation
   '30036': { synergy: { gives: { advance: 0.5 }, when: ['onScore'] } },
   // Nico Campaign

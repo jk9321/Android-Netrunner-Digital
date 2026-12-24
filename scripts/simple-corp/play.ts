@@ -15,12 +15,14 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { STARTUP_POOL_DECKS } from '../../src/data/testDecks/startupPool';
+import { WIDE_LIST_DECKS } from './wide-lists-decks';
 import { createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
+import { scorecardRecorder } from './scorecard';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
@@ -31,7 +33,7 @@ const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.mat
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
 const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
-const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, ...STARTUP_POOL_DECKS];
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, ...STARTUP_POOL_DECKS, ...WIDE_LIST_DECKS];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
   if (!d) throw new Error('no deck ' + name);
@@ -53,6 +55,8 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
+// scorecard=1: the wide plan's scorecard and rails a game (scorecard.ts)
+const SCORECARD = /(?:^|\s)scorecard=1(?:\s|$)/.test(ARGS);
 
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
@@ -118,6 +122,7 @@ for (const [seed, corpName, runnerName] of jobs) {
   // The Runner's hand-limit discards; last = no other copy left in the grip or installed
   const disc = { all: 0, last: 0 };
   let lastRunnerTurn = -1;
+  const card = SCORECARD ? scorecardRecorder() : undefined;
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
@@ -125,6 +130,7 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (!gr.step()) break;
     const a = gr.state;
     const act = gr.last as GameAction;
+    card?.step(s, act, a);
     const discarding = activePrompt(s);
     if (discarding?.kind === 'discard' && discarding.side === 'runner') {
       const kept = new Set(a.runner.grip.map(c => c.instanceId));
@@ -378,6 +384,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       secs: (Date.now() - t0) / 1000,
       corpSecs: clock.ms / 1000,
       corpCalls: clock.calls,
+      ...(card ? { scorecard: card.result(s) } : {}),
       cards,
       kinds,
       agendaLine,

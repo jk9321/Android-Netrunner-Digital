@@ -21,7 +21,7 @@ import { runDestination } from '../core/engine/priority';
 import { trashCost } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
-import { stateEntries, stealWins } from './valueModel';
+import { progress, stateEntries, stealWins } from './valueModel';
 import { inDecision } from './handValues';
 import { agendaRemote, scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
@@ -47,8 +47,9 @@ import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
-import { agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, rezEffectOf, turnStartPlacesOf } from './cards';
+import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, placesCountersOf, returnsOnScoreOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
+import { pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
@@ -131,6 +132,14 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
+  /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
+  planSteps: [] as string[],
+  /**
+   * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
+   * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
+   * ahead depends on the draw rate of root cards, which no single board gives.
+   */
+  planOpenIce: 2,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
   /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
@@ -303,11 +312,160 @@ function startingCorpCards(s: GameState): CardInstance[] {
   return [...corp.hq, ...corp.rd, ...corp.archives.faceUp, ...corp.archives.faceDown, ...installed, ...corp.scoreArea, ...(corp.lockdown ? [corp.lockdown] : []), ...away];
 }
 
+/** A card whose payoff places advancement counters by the full remotes (Flood the Market: countsIcedRoots with placesCounters). */
+const scoresOffFullRemotes = (code: string): boolean => countsIcedRootsOf(code) && !!placesCountersOf(code);
+/** The iced-root payoff that pays out (Fully Operational), not the one that places counters (Flood the Market). */
+const icedRootsPayoff = (code: string): boolean => countsIcedRootsOf(code) && !placesCountersOf(code);
+
+/**
+ * The wide plan's two deck facts (Jeff's deck trait rule), read from the starting decklist like every trait:
+ * the deck scores off full remotes (SIMPLE.wideCopies copies of a scoresOffFullRemotes card, an identity that takes a card
+ * back from Archives on each score counting as 3 while the deck holds one), and three scores win it (three of its
+ * lowest-point agenda reach the Corp's winning score: every agenda a three-pointer at 7).
+ */
+export function widePlanDeck(s: GameState): boolean {
+  const cards = startingCorpCards(s);
+  const copies = cards.filter(c => scoresOffFullRemotes(c.cardCode)).length;
+  if (!copies || copies + (returnsOnScoreOf(s.corp.identity.cardCode) ? 3 : 0) < SIMPLE.wideCopies) return false;
+  const points = cards.filter(isAgenda).map(c => cardDef(c).agenda_points ?? 0);
+  return points.length > 0 && 3 * Math.min(...points) >= pointsToWin(s, 'corp');
+}
+
+/** Remotes with ice in front and nothing in the root: where the plan's next root card goes. */
+const openIced = (s: GameState): ServerState[] => remotes(s).filter(v => v.ice.length > 0 && v.root.length === 0).sort((a, b) => a.ice.length - b.ice.length);
+/** A legal play of an operation in HQ whose card passes `pred`. */
+const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | undefined =>
+  find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
+/** The steps this deck's main phase follows. */
+const stepsOf = (s: GameState): string[] => (widePlanDeck(s) ? SIMPLE.planSteps : SIMPLE.steps);
+
+/** The deck's scoring card (a scoresOffFullRemotes card in its starting decklist), the cheapest if several. */
+const scoringCard = (s: GameState): CardInstance | undefined =>
+  startingCorpCards(s).filter(c => scoresOffFullRemotes(c.cardCode)).sort((a, b) => (cardDef(a).cost ?? 0) - (cardDef(b).cost ?? 0))[0];
+/** Its printed play cost. */
+const scoringCardCost = (s: GameState): number => cardDef(scoringCard(s)!).cost ?? 0;
+/**
+ * The scoring card pays for its play on this board: the counters it places (its placesCounters fact), each worth an advance's
+ * basic price ("[click], 1[credit]: Advance 1 installed card", rule 5.2.6f; 1.18.1), are more than its printed cost and the click it is played with. The board
+ * where Flood the Market pays is the one where an agenda may score off it rather than be advanced.
+ */
+function floodPays(s: GameState): boolean {
+  const card = scoringCard(s);
+  if (!card) return false;
+  const counters = placesCountersOf(card.cardCode)?.(s) ?? 0;
+  return 2 * counters > (cardDef(card).cost ?? 0) + 1;
+}
+/**
+ * Step 5: the board meets what the scoring card needs for the agenda nearest its score: its counters, with that agenda going
+ * into an open iced remote (one more full remote), reach the agenda's advancement requirement. The count comes from the cards.
+ */
+function boardMet(s: GameState): boolean {
+  const card = scoringCard(s);
+  if (!card) return false;
+  const agendas = startingCorpCards(s).filter(c => isAgenda(c) && !s.corp.scoreArea.includes(c) && !s.runner.scoreArea.includes(c));
+  if (!agendas.length) return true;
+  const need = Math.min(...agendas.map(c => advancementRequirement(s, c)));
+  // The card's own count of full remotes (its placesCounters), one more with that agenda behind open ice
+  return (placesCountersOf(card.cardCode)?.(s) ?? 0) + (openIced(s).length ? 1 : 0) >= need;
+}
+/**
+ * Step 3b's reserve: the rez cost of the cheapest unrezzed ice in front of an agenda (a remote holding one, or HQ while it
+ * holds one); 0 when no such ice waits.
+ */
+function agendaIceRez(s: GameState): number {
+  const guarded = Object.values(s.corp.servers).filter(v => v.root.some(isAgenda) || (v.id === 'hq' && s.corp.hq.some(isAgenda)));
+  const costs = guarded.flatMap(v => v.ice.filter(c => !c.isRezzed).map(c => safeRezCost(s, c)));
+  return costs.length ? Math.min(...costs) : 0;
+}
+/**
+ * The open iced remotes an agenda may go behind (rulings 1 and 2b: the Corp keeps the money to rez the ice in front of an
+ * agenda): those whose unrezzed ice the credits pay to rez (a root install costs nothing), lightest first.
+ */
+const agendaHomes = (m: Main): ServerState[] =>
+  openIced(m.s).filter(v => m.credits >= v.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(m.s, c), 0));
+/** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
+const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS;
+/**
+ * The wide plan's take-back (Precision Design's on a score, Corporate Hospitality's, Drafter's): the answer to a Corp card
+ * choice among Archives cards only that keeps them (a take-back to HQ, no shuffle intent; the Corp sees its own Archives)
+ * that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds none.
+ * Undefined leaves the usual answer.
+ */
+function planTakeBack(state: GameState): GameAction | undefined {
+  if (!widePlanDeck(state)) return undefined;
+  const prompt = activePrompt(state);
+  // A question that sends the chosen cards elsewhere (Spin Doctor shuffles them into R&D) is no take-back
+  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards' || prompt.source.shuffle) return undefined;
+  const archives = [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
+  const shown = prompt.candidateIds.map(id => archives.find(c => c.instanceId === id));
+  if (!shown.length || shown.some(c => !c)) return undefined;
+  const want = [scoresOffFullRemotes, icedRootsPayoff].find(fact => !state.corp.hq.some(c => fact(c.cardCode)) && shown.some(c => fact(c!.cardCode)));
+  const pick = want && shown.find(c => want(c!.cardCode));
+  if (!pick) return undefined;
+  return getLegalActions(state, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && !a.choice.trashFirst?.length && a.choice.cardInstanceIds.length === 1 && a.choice.cardInstanceIds[0] === pick.instanceId);
+}
+/** Step 2: the next ice opens a new remote while fewer than SIMPLE.planOpenIce stand open. */
+const openingIce = (m: Main): GameAction | undefined =>
+  m.iceInHq.length && openIced(m.s).length < SIMPLE.planOpenIce ? bestIceFor(m.ctx, 'new', m.iceInHq, true)?.action : undefined;
+/**
+ * Step 6: the agenda nearest its score into an open iced remote as the last root before a paid score: the scoring card in HQ
+ * would place its requirement on it next turn (its placesCounters on the board after the install), and the credits now plus
+ * next turn's known income pay the card. A score that fits this turn was the candidates' reflex already.
+ */
+function tableForScore(m: Main): GameAction | undefined {
+  const card = m.hq.find(c => scoresOffFullRemotes(c.cardCode));
+  const home = agendaHomes(m)[0];
+  if (!card || !home || !m.agendasInHq.length) return undefined;
+  if (m.credits + knownIncome(m.s) < (cardDef(card).cost ?? 0)) return undefined;
+  for (const ag of [...m.agendasInHq].sort((a, b) => advancementRequirement(m.s, a) - advancementRequirement(m.s, b))) {
+    const a = installTo(m.ctx, ag, home);
+    const after = a && settledOnce(m.ctx.view, a);
+    if (after && (placesCountersOf(card.cardCode)?.(after) ?? 0) >= advancementRequirement(after, ag)) return a;
+  }
+  return undefined;
+}
+/** The advance step's pick: the next advance on the agenda the scoring remote holds, when the money and the guard allow it. */
+function advanceStep(m: Main): GameAction | undefined {
+  if (!m.held) return undefined;
+  const ag = m.held.root.find(isAgenda)!;
+  const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
+  const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
+  if (!adv || left <= 0 || m.credits - 1 < remoteMoney(m.s, m.held)) return undefined;
+  if (left > m.s.corp.clicks && SIMPLE.advanceGuard !== 'off' && (SIMPLE.advanceGuard === 'bare' ? !m.held.ice.length : !locked(m.s, m.held, m.credits - 1))) return undefined;
+  if (left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
+  return undefined;
+}
+/**
+ * On a plan deck a by-hand advance waits for the set-up steps (advanceLate, above the plain draw and credit clicks), except
+ * an advance that keeps its place: the agenda scores this turn with it, or scoring it
+ * next turn (the rest of its counters in one turn's clicks) wins the game or leaves the Corp one agenda from the win.
+ */
+function advanceKeepsPlace(m: Main): boolean {
+  const ag = m.held?.root.find(isAgenda);
+  if (!ag) return true;
+  const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
+  if (left <= m.s.corp.clicks) return true;
+  if (left - 1 > m.s.corp.maxClicks) return false;
+  // On the 7-point scale (progress), so an identity that moves the win target counts
+  const after = progress(m.s, 'corp') + (cardDef(ag).agenda_points ?? 0);
+  const most = Math.max(0, ...startingCorpCards(m.s).filter(isAgenda).map(c => cardDef(c).agenda_points ?? 0));
+  return after >= WINNING_SCORE || after + most >= WINNING_SCORE;
+}
+/** The look-ahead's agenda offer on a plan deck: the agenda nearest its score as a root behind open ice (step 6: offered, not ruled). */
+function planAgendaRoot(m: Main): GameAction | undefined {
+  const home = agendaHomes(m)[0];
+  if (!home || !m.agendasInHq.length) return undefined;
+  const ag = [...m.agendasInHq].sort((a, b) => advancementRequirement(m.s, a) - advancementRequirement(m.s, b))[0];
+  return installTo(m.ctx, ag, home);
+}
+
 /** Where an asset goes (assetIced): the lightest iced remote with an empty root, else a new remote. */
 function assetInstall(ctx: Ctx, card: CardInstance): GameAction | undefined {
-  if (SIMPLE.assetIced) {
+  const plan = widePlanDeck(ctx.view);
+  if (SIMPLE.assetIced || plan) {
     const s = ctx.view;
-    const keep = s.corp.hq.some(isAgenda) ? scoringRemoteNow(s) : null;
+    // The plan keeps no scoring remote: an asset takes any open ice (an agenda that scores or is tabled this turn took it first: table)
+    const keep = !plan && s.corp.hq.some(isAgenda) ? scoringRemoteNow(s) : null;
     const homes = remotes(s)
       .filter(v => !bareBonusOf(card.cardCode) && v.ice.length > 0 && v.root.length === 0 && v !== keep)
       .sort((a, b) => a.ice.length - b.ice.length);
@@ -504,6 +662,8 @@ export class SimpleCorpAI implements Agent {
       // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
       const line = agendaCountersAnswer(v);
       if (line && isLegalAction(state, line)) return line;
+      const back = planTakeBack(state);
+      if (back) return back;
       const answer = keepStrengthAnswer(v, answerPrompt(v, 'corp'));
       return prompt.kind === 'discard' ? keepKill(v, answer, this.search ? { left: NEXT_TURN_WIN.positions } : this.budget) : answer;
     }
@@ -818,15 +978,11 @@ function windowStep(m: Main): GameAction | undefined {
 const STEPS: Record<string, Step> = {
   // An installed agenda: v1 advances when next turn can't finish it, the money is spare, or it scores this turn
   advance: m => {
-    if (!m.held) return undefined;
-    const ag = m.held.root.find(isAgenda)!;
-    const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
-    const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
-    if (!adv || left <= 0 || m.credits - 1 < remoteMoney(m.s, m.held)) return undefined;
-    if (left > m.s.corp.clicks && SIMPLE.advanceGuard !== 'off' && (SIMPLE.advanceGuard === 'bare' ? !m.held.ice.length : !locked(m.s, m.held, m.credits - 1))) return undefined;
-    if (left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
-    return undefined;
+    const a = advanceStep(m);
+    return a && widePlanDeck(m.s) && !advanceKeepsPlace(m) ? undefined : a;
   },
+  // Wide plan: the by-hand advance the advance step left for after the set-up steps (advanceKeepsPlace)
+  advanceLate: m => (widePlanDeck(m.s) ? advanceStep(m) : undefined),
   // Tagged Runner: trash its dearest resource while the money stays above 3
   trash: m => {
     if (m.s.runner.tags <= 0 || m.credits - 2 < 3) return undefined;
@@ -901,13 +1057,66 @@ const STEPS: Record<string, Step> = {
     const room = have < SIMPLE.remoteIce || (fitsIt && have < SIMPLE.remoteIceMax && !(where !== 'new' && locked(m.s, where)));
     return room && (fitsIt || have === 0) && canRez(m, where, pick.card) ? pick.action : undefined;
   },
-  // Wide (deckCountsIcedRoots): one ice in front of each bare remote holding a non-agenda card
+  // Wide (deckCountsIcedRoots, and the wide plan's step 2): one ice in front of each bare remote holding a non-agenda card
   wide: m => {
-    if (!m.iceInHq.length || !deckCountsIcedRoots(m.s)) return undefined;
+    if (!m.iceInHq.length || !(deckCountsIcedRoots(m.s) || widePlanDeck(m.s))) return undefined;
     const bare = remotes(m.s).find(v => !v.ice.length && v.root.length > 0 && v.root.every(c => !isAgenda(c) && !bareBonusOf(c.cardCode)));
     if (!bare) return undefined;
     // A server's first ice installs for 0 (rule 1.16.6b): no money test
     return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
+  },
+  // Wide plan step 1: HQ and R&D ice by threat (Jeff's rule: react to agendas held and what the Runner hits): HQ's first ice once
+  // HQ was hit, its second while agendas wait there and HQ is hit; R&D's first once R&D was hit. HQ's ice, first and second,
+  // comes only from the ice the Corp can rez now (canRez), so it doesn't stand unrezzed with an agenda in HQ
+  threat: m => {
+    if (!m.iceInHq.length) return undefined;
+    const { hits } = m.ctx;
+    const hqIce = m.hqServer.ice.length;
+    if (hits.hq > 0 && hqIce === 0) {
+      // None of it rezzable now: no HQ ice this step (R&D's rule below still reads)
+      const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq.filter(c => canRez(m, m.hqServer, c)), true)?.action;
+      if (pick) return pick;
+    }
+    if (hits.hq > 0 && hqIce === 1 && m.agendasInHq.length) {
+      const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq);
+      if (pick && canRez(m, m.hqServer, pick.card)) return pick.action;
+    }
+    if (hits.rd > 0 && !m.rd.ice.length) return bestIceFor(m.ctx, m.rd, m.iceInHq, true)?.action;
+    return undefined;
+  },
+  // Wide plan step 6: an agenda by rule only as the last root before a score paid for next turn
+  table: m => tableForScore(m),
+  // Wide plan step 2: a root card into an empty iced remote (assetInstall's homes), never a new remote here
+  pair: m => {
+    for (const c of m.hq.filter(isAsset)) {
+      const a = assetInstall(m.ctx, c);
+      if (a?.type === 'INSTALL_CARD' && !a.asNewRemote) return a;
+    }
+    return undefined;
+  },
+  // Wide plan step 4: the pay-out card (Fully Operational) whenever it pays (moneyNet, the money step's own test)
+  flop: m => {
+    const a = playFromHq(m, icedRootsPayoff);
+    return a && payoutPays(m, a) ? a : undefined;
+  },
+  // Wide plan step 2 and 5: the next ice opens a new remote while fewer than planOpenIce stand open and the board is short of
+  // what the scoring card needs (growIce takes it on the clicks left once it is met)
+  firstIce: m => (!boardMet(m.s) ? openingIce(m) : undefined),
+  growIce: m => openingIce(m),
+  // Wide plan step 3b: a card that draws or installs for its click (Top-Down Solutions), before a credit click, while the money
+  // after it still rezzes the cheapest unrezzed ice in front of an agenda, or the pay-out card in HQ pays now
+  drawInstall: m => {
+    const a = playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install);
+    if (!a) return undefined;
+    const after = netCredits(m.ctx.view, a)?.after;
+    if (!after) return undefined;
+    const payout = playFromHq(m, icedRootsPayoff);
+    return after.corp.credits >= agendaIceRez(m.s) || (!!payout && payoutPays(m, payout)) ? a : undefined;
+  },
+  // Wide plan step 3d: the board where the scoring card pays, its play paid, no agenda in HQ: a draw before a credit click
+  drawWide: m => {
+    if (m.agendasInHq.length || !floodPays(m.s) || m.credits < scoringCardCost(m.s) || m.s.corp.rd.length <= SIMPLE.jamRdCards) return undefined;
+    return find(m.ctx, a => a.type === 'DRAW_CARD');
   },
   // A root card whose rez is due now on the Corp's own turn (rezTiming.ts rezAllowed: a click-only asset right before its
   // use, click money with a click left, an upgrade worth it), keeping the floor; a rez costs no click
@@ -972,9 +1181,17 @@ export const V1_STEPS = ['advance', 'trash', 'cover', 'solvent', 'window', 'buil
  */
 export const SHIP_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'hqFirst', 'cover', 'solvent', 'window', 'build', 'wide', 'hq2', 'centrals', 'engine', 'rich', 'draw', 'money'];
 SIMPLE.steps = [...SHIP_STEPS];
+/**
+ * The wide plan's order (widePlanDeck; brief steps 1-7): centrals by threat, an agenda only as the last root before a paid
+ * score, root cards and ice in pairs, the pay-out card when it pays, free installs and paid-for draw-installs before any credit
+ * click, money from cards before a plain click (moneyAction), never a second ice on a remote. Scoring this turn is the
+ * candidates' reflex (scoreNowPlan), ahead of every step.
+ */
+export const PLAN_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'threat', 'table', 'pair', 'wide', 'flop', 'firstIce', 'drawInstall', 'engine', 'advanceLate', 'drawWide', 'solvent', 'growIce', 'draw', 'money'];
+SIMPLE.planSteps = [...PLAN_STEPS];
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */
-const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'hq2', 'centrals', 'archives', 'rich']);
+const ICE_STEPS = new Set(['tempo', 'cover', 'hqFirst', 'rdFirst', 'react', 'build', 'buildFit', 'wide', 'threat', 'firstIce', 'growIce', 'hq2', 'centrals', 'archives', 'rich']);
 
 /**
  * Where these rules would install the ice `card` now: the first ice step in SIMPLE.steps order that installs it, on a
@@ -1001,7 +1218,7 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
     hits,
   };
   const m = mainOf(ctx, view, [card]);
-  for (const name of SIMPLE.steps) {
+  for (const name of stepsOf(view)) {
     if (!ICE_STEPS.has(name)) continue;
     const a = STEPS[name]?.(m);
     if (a?.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId) return [a.asNewRemote ? 'new' : (a.targetServerId ?? 'new')];
@@ -1083,7 +1300,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   };
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
-  for (const name of SIMPLE.steps) {
+  for (const name of stepsOf(s)) {
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
     add(a);
@@ -1179,7 +1396,7 @@ function extraCandidates(m: Main): GameAction[] {
       .sort((p, q) => p.cost - q.cost)[0];
     if (rez) out.push(rez.a);
   }
-  const install = agendaInstall(m);
+  const install = widePlanDeck(s) ? planAgendaRoot(m) : agendaInstall(m);
   if (install) out.push(install);
   if (SIMPLE.advanceExtra) {
     const adv = ctx.legal
@@ -1198,6 +1415,17 @@ function cost(s: GameState, id: string): number {
   return c ? (cardDef(c).cost ?? 0) : 0;
 }
 
+/** A money play pays when it nets this much over the click a credit would take (moneyAction's bar since v1). */
+const MONEY_PAYS = 2;
+/** What a money play nets: credits now and next turn-start, a click past the first spent on it worth one credit; null when it can't be played out. */
+function moneyNet(ctx: Ctx, a: GameAction): number | null {
+  const s = ctx.view;
+  const r = netCredits(s, a);
+  if (!r) return null;
+  const clicks = s.corp.clicks - r.after.corp.clicks;
+  return r.net + incomeChange(s, r.after) - Math.max(0, clicks - 1);
+}
+
 /**
  * The best money click: an econ operation or ability that nets the most, an advance that pays, an econ
  * asset to install, else a credit.
@@ -1209,12 +1437,8 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
     const advance = a.type === 'ADVANCE_CARD';
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
-    const r = netCredits(s, a);
-    if (!r) continue;
-    // A click spent on it is worth one credit
-    const clicks = s.corp.clicks - r.after.corp.clicks;
-    const net = r.net + incomeChange(s, r.after) - Math.max(0, clicks - 1);
-    if (net >= 2 && (!best || net > best.net)) best = { a, net };
+    const net = moneyNet(ctx, a);
+    if (net != null && net >= MONEY_PAYS && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
   // An econ asset into its own remote
