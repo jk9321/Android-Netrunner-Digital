@@ -430,9 +430,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { keep: 4, upgrade: [2.5, 2] },
     // Each run here costs the Runner 2 clicks or 5 credits: on the runs its server draws (slot.share), else a remote's
     // and R&D's
-    corp: (state, _code, { cost, slot }) => {
+    corp: (state, _code, { cost, slot, risk }) => {
       const tax = Math.min(2 * P(K.click), 5);
-      const at = (share: number) => perTurn(state, PACE.runs * share * tax, 'corp') - cost;
+      const at = (share: number) => perTurn(state, PACE.runs * share * tax, risk) - cost;
       const remote = at(slot?.share ?? PACE.remoteShare);
       const central = at(slot?.share ?? PACE.rdShare);
       return { keep: remote, upgrade: [remote, central] };
@@ -483,10 +483,10 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // trash as a loss); its worth as an option on later runs is not priced
     // Installed (slot): each run its server draws that it stops is an access there kept (slot.access), less the use, when
     // the access is worth the use; not installed, the old guesses (half an agenda in a remote, two accesses on a central)
-    corp: (state, _code, { agenda, card, slot }) => {
+    corp: (state, _code, { agenda, card, slot, risk }) => {
       const use = 2 + 2 * card;
       if (slot) {
-        const stops = perTurn(state, PACE.runs * slot.share * Math.max(0, slot.access - use), 'corp');
+        const stops = perTurn(state, PACE.runs * slot.share * Math.max(0, slot.access - use), risk);
         return { keep: stops, upgrade: [stops, stops] };
       }
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };

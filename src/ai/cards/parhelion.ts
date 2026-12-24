@@ -379,9 +379,9 @@ export const PARHELION: Record<string, CardAI> = {
     holdFacts: { approachArchivesSub: true },
     // A subroutine from a facedown ice in Archives on approaches here, while Archives holds facedown cards (their count
     // is public; which are ice is not read, RULE-HIDDEN-INFO)
-    corp: (state, _code, { cost }) => {
+    corp: (state, _code, { cost, risk }) => {
       const stock = state.corp.archives.faceDown.length > 0 ? 1 : 0.3;
-      const value = Math.max(0.3, perTurn(state, PACE.runs * 0.5 * 1.5 * stock, 'corp', 0, 4) - cost);
+      const value = Math.max(0.3, perTurn(state, PACE.runs * 0.5 * 1.5 * stock, risk, 0, 4) - cost);
       return { keep: value, upgrade: [value, value] };
     },
   },

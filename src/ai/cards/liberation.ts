@@ -329,8 +329,8 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 1 }, wants: { ice: 1 }, when: ['threat'] },
     value: { keep: 2, upgrade: [2, 2] },
     // 2 credits off each ice rezzed here (and root cards at threat 4)
-    corp: (state, _code, { cost }) => {
-      const value = Math.max(0.3, perTurn(state, PACE.rezzes * 0.4 * 2, 'corp', 0, 4) + (threat(state) >= 4 ? 1 : 0) - cost);
+    corp: (state, _code, { cost, risk }) => {
+      const value = Math.max(0.3, perTurn(state, PACE.rezzes * 0.4 * 2, risk, 0, 4) + (threat(state) >= 4 ? 1 : 0) - cost);
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -373,9 +373,9 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { denial: 1 }, when: ['successfulRun'] },
     value: { keep: 2, upgrade: [2.5, 2] },
     // A psi game on each successful run here: half the time the Runner only gets this card
-    corp: (state, _code, { cost, agenda }) => {
+    corp: (state, _code, { cost, agenda, risk }) => {
       const remote = Math.max(0.3, 0.5 * 0.5 * agenda - cost);
-      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any', 'corp'), 'corp') - cost);
+      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any', 'corp'), risk) - cost);
       return { keep: Math.max(remote, central), upgrade: [remote, central] };
     },
   },
@@ -845,8 +845,8 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { wants: { ice: 1 } },
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // +3 strength on an ice rezzed during a run here, for a derez elsewhere
-    corp: state => {
-      const value = perTurn(state, PACE.rezzes * 0.3 * 1.5, 'corp');
+    corp: (state, _code, { risk }) => {
+      const value = perTurn(state, PACE.rezzes * 0.3 * 1.5, risk);
       return { keep: value, upgrade: [value, value] };
     },
   },
