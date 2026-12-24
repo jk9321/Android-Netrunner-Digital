@@ -225,7 +225,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Known debt (Jeff 2026-11-16 14:28Z):** the hand's two prices, the flat count (`handValue`) and …
 - DEBT (V-C item 2, counted 2026-11-19, nothing built; ruling …) [names `heldWorth`, `keepValue`]
 - DEBT (V-C item 3, counted 2026-11-20, nothing built; ruling …) [at `K.moneyReach` (`src/ai/valueModel.ts:546`), `K.soonNow` (`src/ai/handValues.ts:515`); names `moneyReach`, `heldWorth`, `handValue`]
-- DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:129`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:48`)]
+- DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:170`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:51`)]
 
 ### V4. A card drawn from a deck
 - **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:347`), `drawMoney` (`src/ai/handValues.ts:339`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:397`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:1201`), `placedIceWorth` (`src/ai/iceValues.ts:230`); names `playedWorth`]
@@ -245,7 +245,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - `flatIceWorth` (`src/ai/iceValues.ts:472`), the loop fallback (`RATES.ice` + 0.6 x the rez cost): a …
   - `K.ice` (`src/ai/cards/elevation.ts:63`) in Project Ingatan's formula: an ice in Archives worth the flat 1. Asks not counted (cards/; 1 site). Comparable: 1 against `iceWorth(state, ice unrezzed, 'corp')` for the same card.
 - **Not copies:** (R-D 3b B3: the Runner's `chainReactionBonus`, with its rezzed ice at cost + 2 and unrezzed 1.5, is deleted; tracker R-203. Chain Reaction's worth is cardPlans.ts's hand payoff.)
-- **Readers:** `iceWorth` (`src/ai/evaluate.ts:588`) (`corpBoardValue`), `iceWorth` … [at `iceWorth` (`src/ai/handValues.ts:75`), `iceWorth` (`src/ai/promptOutcome.ts:435`), `rigMove` (`src/ai/promptChain.ts:502`); names `placedIceWorth`]
+- **Readers:** `iceWorth` (`src/ai/evaluate.ts:588`) (`corpBoardValue`), `iceWorth` … [at `iceWorth` (`src/ai/handValues.ts:75`), `iceWorth` (`src/ai/promptOutcome.ts:435`), `rigMove` (`src/ai/promptChain.ts:544`); names `placedIceWorth`]
 - **Next-turn board (R-D 2b item 7, tracker R-216):** `iceWorthOf` prices standing ice on … [at `laterTurns` (`src/ai/iceValues.ts:110`); names `icePrice`]
 - **Footing (R-216, R-D 2b item 7;**) [names `runSuccess`, `stealOdds`, `icePrice`]
 - **Depends on V22:** `iceCost` (`src/ai/runs.ts`, read by `iceWorthOf`) reads the rig that V22 prices, so a breaker's loss moves both (found row 86).
@@ -469,7 +469,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 32783 |
+| lines of src/ai | 32828 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

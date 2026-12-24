@@ -13,6 +13,7 @@ import { readStorageJson, removeStorage, writeStorageJson } from './storage';
  */
 
 const STORAGE_KEY = 'netrunner.savedGame.v1';
+const FINISHED_KEY = 'netrunner.finishedGame.v1';
 
 /**
  * Bump this whenever GameState (or SavedTable) changes shape in a way an
@@ -93,4 +94,35 @@ export function saveGame(game: Omit<SavedGame, 'version'>): boolean {
 
 export function clearSavedGame(): void {
   removeStorage(STORAGE_KEY);
+}
+
+/** How many finished games wait to be submitted; a long game is about 150 KB of the browser's 5 MB. */
+const FINISHED_KEPT = 3;
+
+/**
+ * The last finished games (beta builds), newest first, kept so a reload or a new game can't lose
+ * them before they are submitted as playtest games. Submitting or dismissing one removes it; past
+ * FINISHED_KEPT the oldest goes. When the browser won't store them all, the oldest go first;
+ * false when it won't store even this one.
+ */
+export function saveFinishedGame(game: Omit<SavedGame, 'version'>): boolean {
+  const others = loadFinishedGames().filter(g => g.config.seed !== game.config.seed);
+  const kept = [{ version: SAVE_VERSION, ...game }, ...others].slice(0, FINISHED_KEPT);
+  while (kept.length > 0) {
+    if (writeStorageJson(FINISHED_KEY, kept)) return true;
+    kept.pop();
+  }
+  return false;
+}
+
+export function loadFinishedGames(): SavedGame[] {
+  const parsed = readStorageJson<unknown>(FINISHED_KEY);
+  // A single game: stored by the first build that kept one
+  return (Array.isArray(parsed) ? parsed : [parsed]).filter(isSavedGame).filter(g => g.state.winner);
+}
+
+export function clearFinishedGame(seed: number): void {
+  const rest = loadFinishedGames().filter(g => g.config.seed !== seed);
+  if (rest.length > 0) writeStorageJson(FINISHED_KEY, rest);
+  else removeStorage(FINISHED_KEY);
 }

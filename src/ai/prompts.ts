@@ -19,7 +19,7 @@ import { tally } from './diagnostics';
 import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 import { answerNames, deckLevel, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
-import { ChainAt, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
+import { ChainAt, refuseOverrun, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
 import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, psiBid, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnStartDraw, untaianPick } from './promptCards';
 export { chainStats, installChainAudit, installPlayStats, runTermStats, runnerOtherKinds };
 
@@ -485,7 +485,10 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     if (installPlayStats.on) installPlayStats.staged += plays!.unique.length - stages.length;
     if (frameChecks.on && stages.some(i => !plays!.unique.includes(i))) throw new Error('R-272b: a staged answer is not one of the distinct plays');
   }
-  for (const i of stages ?? (plays ? plays.unique : options.keys())) {
+  const order = stages ?? plays?.unique ?? [...options.keys()];
+  // Stages have scored their first answers by now, and how many follow depends on the scores: they keep the budget's own stop
+  if (!stages) refuseOverrun(state, prompt, order.map(i => options[i]), side, memory, at);
+  for (const i of order) {
     const action = options[i];
     const score = scored(i);
     if (Number.isNaN(score)) continue;
