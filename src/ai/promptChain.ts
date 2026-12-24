@@ -60,10 +60,12 @@ export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
   const work: ChainWork = { left: CHAIN_BUDGET.size, used: 0, oneStep: false };
   try {
     const out = fn({ work, depth: 0 });
+    if (R473.predicted && R473.predicted === activePrompt(state)) { R473.wrong++; R473.predicted = null; }
     if (chainStats.on && work.used > 0 && chainStats.used.length < 1e6) chainStats.used.push(work.used);
     return out;
   } catch (e) {
     if (!(e instanceof ChainBudgetOut)) throw e;
+    if (R473.predicted === activePrompt(state)) R473.predicted = null; else if (!R473.on) R473.fits++;
     if (chainStats.on) bump(chainStats.capped, sourceOf(state));
     return fn({ work: { left: Infinity, used: 0, oneStep: true }, depth: 0 });
   }
@@ -79,7 +81,9 @@ export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
  * ahead of it, is asked of that code once for each card's step (`counting`); a step that scores any other number counts 0.
  * Inside a chain (depth > 0) the budget is shared with the answers around it, and nothing is refused here.
  */
+export const R473 = { on: true, audit: false, predicted: null as Prompt | null, yes: 0, wrong: 0, fits: 0, ref: 0, refCorp: 0 };
 export function refuseOverrun(state: GameState, prompt: Prompt, actions: GameAction[], side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): void {
+  if (!R473.on && !R473.audit) return;
   if (side !== 'runner' || at.depth > 0 || at.work.oneStep || at.work.counting || !('source' in prompt)) return;
   const asked: { action: GameAction; after: GameState; step: string; options: number }[] = [];
   for (const action of actions) {
@@ -97,7 +101,11 @@ export function refuseOverrun(state: GameState, prompt: Prompt, actions: GameAct
     followChain(prompt, state, action, after, side, memory, { work, depth: 0 }, how);
     scoresAll.set(step, work.used === options);
   }
-  if (sum(asked.filter(a => scoresAll.get(a.step))) > at.work.left) throw new ChainBudgetOut();
+  if (sum(asked.filter(a => scoresAll.get(a.step))) > at.work.left) {
+    if (!R473.on) { if (R473.audit) { R473.yes++; R473.predicted = prompt; } return; }
+    R473.ref++; if (pricing().rootSide === 'corp') R473.refCorp++;
+    throw new ChainBudgetOut();
+  }
 }
 const sum = (asked: { options: number }[]) => asked.reduce((n, a) => n + a.options, 0);
 
