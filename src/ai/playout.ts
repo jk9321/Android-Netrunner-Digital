@@ -4,6 +4,16 @@ import { builtBoard } from './boards';
 import { runDestination } from '../core/engine/priority';
 
 /**
+ * `state` with both players' stops where the computer's always are ('ai'), whatever a person chose: the board every AI
+ * decision and look-ahead is made on (client.ts asks the AI on it; GameRunner plays on it). On a person's 'full' or
+ * 'auto' stops the imagined plays would wait at windows for a pass no imagined player gives. Stops decide only which
+ * windows and prompts open later, so the answer stays legal on the real state. The same object when both are 'ai'.
+ */
+export function computerStops(state: GameState): GameState {
+  return state.stops?.corp === 'ai' && state.stops?.runner === 'ai' ? state : { ...state, stops: { corp: 'ai', runner: 'ai' } };
+}
+
+/**
  * Steps a game forward with an agent on each side. The computer players
  * stop at the paid ability windows they have always been asked about (stop
  * level 'ai'): the Corp's rez decisions during a run (approached ice, and
@@ -23,8 +33,7 @@ export class GameRunner {
     private agents: Record<SideCode, Agent>,
     readonly share = false
   ) {
-    // Both computer players stop where the computer always has, whatever a person chose in the game this came from
-    this.state = state.stops?.corp === 'ai' && state.stops?.runner === 'ai' ? state : { ...state, stops: { corp: 'ai', runner: 'ai' } };
+    this.state = computerStops(state);
   }
 
   /** The Corp passes the rez window it holds now (search AI: "don't rez"). */

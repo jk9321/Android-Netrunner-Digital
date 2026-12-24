@@ -49,7 +49,7 @@ on:
         required: false
         default: 1724c6b08430499775cd3378c46f8540f4df466c
       decks:
-        description: Deck id prefixes to play, comma-separated (vp- or lib- for the test-only NetrunnerDB Vantage Point or Liberation decks; runner=vp-sourdough or corp=x for one side only; empty for every deck)
+        description: Deck id prefixes to play, comma-separated (with head-to-head, std- for the Standard pool, su- for the Startup pool; vp- or lib- for the test-only NetrunnerDB Vantage Point or Liberation decks; runner=vp-sourdough or corp=x for one side only; empty for every deck)
         required: false
         default: ''
       add_run:

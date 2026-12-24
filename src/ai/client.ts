@@ -3,6 +3,7 @@ import type { Agent, Difficulty } from './index';
 import type { AIRequest, AIResponse } from './worker';
 import type { AskTiming } from './askTiming';
 import { logReloadEvent } from '../ui/reloadReason';
+import { computerStops } from './playout';
 
 type Question = { type: 'action'; state: GameState } | { type: 'rez'; state: GameState; cards: CardInstance[] } | { type: 'offturn'; state: GameState };
 
@@ -69,7 +70,9 @@ export class AIClient {
     return { action: result, timing };
   }
 
-  private ask(msg: Question): Promise<GameAction | null> {
+  private ask(question: Question): Promise<GameAction | null> {
+    // Every question is decided on the computer's stops, whatever the person chose (playout.ts computerStops)
+    const msg = { ...question, state: computerStops(question.state) } as Question;
     const request = new Promise<AIResponse>(resolve => {
       if (!this.worker) {
         this.answerLocally(msg).then(r => resolve({ id: 0, ...r }), err => resolve({ id: 0, action: null, error: String(err) }));
