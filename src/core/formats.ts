@@ -65,11 +65,9 @@ export const FORMATS: Format[] = [
     // As of Vantage Point (2 March 2026), which rotated the Liberation cycle out
     sets: ['sg', 'elev', 'vp'],
     banList: {
-      // NSG calls this Startup Balance Update 26.04; NetrunnerDB lists it as 26.05
-      name: 'Startup Balance Update 26.05',
-      effective: '2026-04-17',
+      name: 'Startup Balance Update 26.09',
+      effective: '2026-09-21',
       banned: [
-        'NBN: Reality Plus',
         'Let Them Dream',
         'Offworld Office',
         'Seamless Launch',

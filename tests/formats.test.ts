@@ -8,7 +8,7 @@ const titlesBanned = (id: 'startup' | 'standard') =>
 
 describe('formats', () => {
   it('bans the System Gateway, Elevation, Liberation, Vantage Point, Parhelion, Midnight Sun, Downfall and Uprising cards on the current lists', () => {
-    expect(titlesBanned('startup')).toEqual(['Cleaver', 'Let Them Dream', 'Mercia B4LL4RD', 'NBN: Reality Plus', 'Offworld Office', 'Seamless Launch']);
+    expect(titlesBanned('startup')).toEqual(['Cleaver', 'Let Them Dream', 'Mercia B4LL4RD', 'Offworld Office', 'Seamless Launch']);
     expect(titlesBanned('standard')).toEqual([
       'Ashen Epilogue', 'Bellona', 'Bukhgalter', 'Cayambe Grid', 'Cleaver', 'Cyberdex Sandbox', 'Cybersand Harvester', 'Dr. Vientiane Keeling', 'Drago Ivanov', 'Endurance', 'Engram Flush', 'Extract',
       'False Lead', 'Gold Farmer', 'Hoshiko Shiro: Untold Protagonist', 'K2CP Turbine', 'Luminal Transubstantiation', 'Matryoshka', 'Moshing', 'Méliès U: Only the Brightest', 'Nanisivik Grid',
@@ -34,8 +34,11 @@ describe('formats', () => {
   });
 
   it('checks a banned identity', () => {
+    const melies = ALL_CARDS.find(c => c.title === 'Méliès U: Only the Brightest')!;
+    expect(validateDeck({ identity: melies.code, cards: [], format: 'standard' }).join('|')).toMatch(/Méliès U: Only the Brightest is banned in Standard/);
+    // Legal in Startup, and Reality Plus is again since Startup Balance Update 26.09
     const nbn = ALL_CARDS.find(c => c.title === 'NBN: Reality Plus')!;
-    expect(validateDeck({ identity: nbn.code, cards: [], format: 'startup' }).join('|')).toMatch(/NBN: Reality Plus is banned in Startup/);
+    for (const id of [melies, nbn]) expect(validateDeck({ identity: id.code, cards: [], format: 'startup' }).join('|')).not.toMatch(/banned/);
   });
 
   it('rejects cards from sets outside the card pool', () => {
