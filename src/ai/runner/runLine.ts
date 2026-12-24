@@ -23,7 +23,7 @@ import { pendingAbilitySources } from '../../core/engine/triggers';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
 import { runFire } from '../accessPrices';
-import { frameChecks } from '../pricing';
+import { frameChecks, pricing } from '../pricing';
 import { Traversal, WALK_BUDGET, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
@@ -318,6 +318,23 @@ function derezToCome(state: GameState): boolean {
   return !!beginCard(state) && pendingAbilitySources(state).some(id => ids.has(id));
 }
 
+/**
+ * The servers whose walk passed its budget in a Runner decision, by the decision's anchor, with the grain that answered:
+ * the decision's later questions of the same server, ice and installed programs start at that grain, so the walk that is
+ * sure to be thrown away again is mostly not made (another question of the server can be small enough for the full walk:
+ * it gets the coarser one's lower bound, WalkGrain). A changed rig or ice is asked in full. The Corp's decisions keep
+ * nothing here: every question of theirs starts with the full walk.
+ */
+const overBudget = new WeakMap<object, Map<string, WalkGrain>>();
+/** The grains kept for this decision (overBudget), or null outside a Runner decision; made when first asked for. */
+function grainsKept(): Map<string, WalkGrain> | null {
+  const { anchor, rootSide } = pricing();
+  if (!anchor || rootSide !== 'runner') return null;
+  let kept = overBudget.get(anchor);
+  if (!kept) overBudget.set(anchor, (kept = new Map()));
+  return kept;
+}
+
 function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
   const q = gatherRun(state, server, options);
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
@@ -341,8 +358,12 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const takePrice = !own ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
   // The grain the question is walked at, kept for its later passes (the line pass, the frame checks'
   // search) as `tail` is: a walk over WALK_BUDGET is answered again with no rerun after a stop, and one over it again by
-  // the jack-out line; each a lower bound on the worth, counted (runFire), never a refusal
-  let grain: WalkGrain | undefined;
+  // the jack-out line; each a lower bound on the worth, counted (runFire), never a refusal. A server that already passed
+  // it in this decision starts at the grain that answered then (overBudget)
+  const grains = own ? null : grainsKept();
+  const big = grains ? `${server}|${q.target.ice.map(i => i.id)}|${state.runner.rig.programs.map(c => c.instanceId)}` : '';
+  let grain = grains?.get(big);
+  if (grain) runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
   const keyed = <V>(A: Algebra<V>): V => {
     if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget);
     try {
@@ -360,6 +381,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
       } catch (e) {
         if (!(e instanceof WalkBudget) || grain === 'jack') throw e;
         grain = grain ? 'jack' : 'noRerun';
+        grains?.set(big, grain);
         runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
       }
     }

@@ -16,6 +16,7 @@ import { gatherRun } from '../src/ai/runner/walkView';
 import { accessFires } from '../src/ai/accessPrices';
 import { Traversal, walkWork, type WalkGrain } from '../src/ai/walk/traversal';
 import { inDecision } from './helpers/pricing';
+import { asSide } from '../src/ai/synergy';
 
 const ANSEL = '30038';
 const NUMBERS = {
@@ -91,6 +92,24 @@ describe('R-264 item B: one Runner walk question is bounded (a memo-entry budget
     expect(walkWork.w - w0).toBeLessThan(300_000);
     // the coarse line never runs again
     expect(lined.end?.reran).toBeUndefined();
+  }, 120_000);
+
+  it('in one Runner decision a server past the budget is asked at the coarser grain from then on; a changed rig, or a Corp decision, is asked in full again', () => {
+    const s = step390(2);
+    const [program, ...others] = s.runner.rig.programs;
+    expect(program).toBeDefined();
+    const changed: GameState = { ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: [{ ...program, instanceId: `${program.instanceId}-new` }, ...others] } } };
+    const work = (state: GameState) => {
+      const from = walkWork.w;
+      const { worth } = runLine(state, 'hq', {}, { line: false });
+      return { worth, ends: walkWork.w - from };
+    };
+    const [first, second, other] = inDecision(s, 'runner', () => [work(s), work(s), work(changed)]);
+    expect(second.worth).toBe(first.worth);
+    expect(second.ends).toBeLessThan(first.ends);
+    expect(other.ends).toBe(first.ends);
+    const [corpFirst, corpSecond] = inDecision(s, 'corp', () => asSide('runner', () => [work(s), work(s)]));
+    expect(corpSecond.ends).toBe(corpFirst.ends);
   }, 120_000);
 
   it('the grains are lower bounds in order: jack-out line <= no rerun <= the full walk (the R-265 board, small)', () => {
