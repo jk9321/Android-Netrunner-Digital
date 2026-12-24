@@ -167,9 +167,8 @@ export const SIMPLE = {
   planAssetNew: false,
   /**
    * Wide plan round 2: a take-back from Archives to HQ (Precision Design's on a score, Corporate Hospitality's) on a plan deck
-   * takes the scoring card when HQ holds none, else the pay-out card when HQ holds none, else the usual pick; the usual pick
-   * also stands when an installed agenda wins the game scored next turn (round2-ruling.md, arm e). Removed when round 2 is
-   * read, as planAdvanceLast.
+   * takes the scoring card when HQ holds none, else the pay-out card when HQ holds none, else the usual pick (round2-ruling.md,
+   * arm e). Removed when round 2 is read, as planAdvanceLast.
    */
   planTakeBack: false,
   /**
@@ -370,7 +369,6 @@ export function widePlanDeck(s: GameState): boolean {
   return points.length > 0 && 3 * Math.min(...points) >= pointsToWin(s, 'corp');
 }
 
-/** Remotes with a card in the root and ice in front: what Flood the Market and Fully Operational count (vantagePoint.ts Flood the Market's placesCounters reads the same). */
 /** Remotes with ice in front and nothing in the root: where the plan's next root card goes. */
 const openIced = (s: GameState): ServerState[] => remotes(s).filter(v => v.ice.length > 0 && v.root.length === 0).sort((a, b) => a.ice.length - b.ice.length);
 /** A legal play of an operation in HQ whose card passes `pred`. */
@@ -426,14 +424,15 @@ const agendaHomes = (m: Main): ServerState[] =>
 /** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
 const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS && !payoutHeld(m.s, a);
 /**
- * planTakeBack: the answer to a Corp card choice among Archives cards only (a take-back to HQ; the Corp sees its own
- * Archives) that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds
+ * planTakeBack: the answer to a Corp card choice among Archives cards only that keeps them (a take-back to HQ, no shuffle
+ * intent; the Corp sees its own Archives) that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds
  * none. Undefined leaves the usual answer.
  */
 function planTakeBack(state: GameState): GameAction | undefined {
-  if (!SIMPLE.planTakeBack || !widePlanDeck(state) || winsScoredNextTurn(state)) return undefined;
+  if (!SIMPLE.planTakeBack || !widePlanDeck(state)) return undefined;
   const prompt = activePrompt(state);
-  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards') return undefined;
+  // A question that sends the chosen cards elsewhere (Spin Doctor shuffles them into R&D) is no take-back
+  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards' || prompt.source.shuffle) return undefined;
   const archives = [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
   const shown = prompt.candidateIds.map(id => archives.find(c => c.instanceId === id));
   if (!shown.length || shown.some(c => !c)) return undefined;
@@ -441,14 +440,6 @@ function planTakeBack(state: GameState): GameAction | undefined {
   const pick = want && shown.find(c => want(c!.cardCode));
   if (!pick) return undefined;
   return getLegalActions(state, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && !a.choice.trashFirst?.length && a.choice.cardInstanceIds.length === 1 && a.choice.cardInstanceIds[0] === pick.instanceId);
-}
-/** An installed agenda the Corp can finish next turn (its counters left within one turn's clicks and its credits) wins the game scored. */
-function winsScoredNextTurn(s: GameState): boolean {
-  const win = pointsToWin(s, 'corp');
-  return Object.values(s.corp.servers).flatMap(v => v.root).filter(isAgenda).some(c => {
-    const left = Math.max(0, advancementRequirement(s, c) - c.advancementCounters);
-    return s.corp.score + (cardDef(c).agenda_points ?? 0) >= win && left <= s.corp.maxClicks && left <= s.corp.credits + knownIncome(s);
-  });
 }
 /** planFlopTwo: a legal play of the pay-out card that payoutHeld keeps back. */
 function heldPayout(m: Main): GameAction | undefined {
@@ -1504,7 +1495,7 @@ function moneyNet(ctx: Ctx, a: GameAction): number | null {
  * The best money click: an econ operation or ability that nets the most, an advance that pays, an econ
  * asset to install, else a credit.
  */
-function moneyAction(ctx: Ctx): GameAction | undefined {
+function moneyAction(ctx: Ctx, holdPayout = false): GameAction | undefined {
   const s = ctx.view;
   let best: { a: GameAction; net: number } | undefined;
   for (const a of ctx.legal) {
@@ -1512,7 +1503,7 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const net = moneyNet(ctx, a);
-    if (net != null && net >= MONEY_PAYS && !payoutHeld(s, a) && (!best || net > best.net)) best = { a, net };
+    if (net != null && net >= MONEY_PAYS && !(holdPayout && payoutHeld(s, a)) && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
   // An econ asset into its own remote
@@ -1536,7 +1527,9 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const s = ctx.view;
   const hq = s.corp.hq;
   // Econ that nets credits (operations, click abilities)
-  const money = moneyAction(ctx);
+  // planFlopTwo: the engine step comes before the set-up steps' later moves, so the pay-out card stays held here (the money
+  // step, at the end, plays it instead of a credit click)
+  const money = moneyAction(ctx, true);
   if (money && money.type !== 'GAIN_CREDIT') return money;
   // Upgrades into the scoring remote (or a central when there is none)
   const remote = scoringRemoteNow(s);

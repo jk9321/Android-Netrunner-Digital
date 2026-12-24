@@ -3,7 +3,7 @@ import { CardInstance, GameState, cardDef, createInitialGameState, executeAction
 import { PLAN_STEPS, SIMPLE, SimpleCorpAI, widePlanDeck } from '../src/ai/simpleCorp';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
-import { installCorpForTest, installIceForTest } from './helpers';
+import { cont, installCorpForTest, installIceForTest, play, run, scoreForTest, useAbility } from './helpers';
 
 // The wide plan (wide-plan brief, Jeff's go 12-24): a deck plays PLAN_STEPS when its starting decklist holds both plan facts,
 // a scoring card that places counters for each full remote (Flood the Market; Precision Design's take-back counts as 3
@@ -85,5 +85,61 @@ describe('the wide plan steps', () => {
     const rez = cardDef(hsr(['Drafter'], 0).corp.hq[0]).cost ?? 0;
     expect(rules(board(play + rez))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
     expect(rules(board(play + rez - 1))).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+});
+
+// Round 2's arm (e) (round2-ruling.md): a take-back from Archives brings the scoring card back when HQ holds none; a question
+// that shuffles the chosen cards into R&D (Spin Doctor) is no take-back and is answered as without the switch.
+describe('planTakeBack', () => {
+  afterEach(() => {
+    SIMPLE.planTakeBack = false;
+  });
+  const rules = (s: GameState) => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
+  /** High Speed Rail with no Flood the Market in HQ, and one in Archives beside two cards the usual pick prefers. */
+  function board(): { s: GameState; flood: CardInstance } {
+    const s = game('High Speed Rail');
+    const isFlood = (c: CardInstance) => cardDef(c).title === 'Flood the Market';
+    s.corp.rd.push(...s.corp.hq.filter(isFlood));
+    s.corp.hq = s.corp.hq.filter(c => !isFlood(c));
+    const flood = s.corp.rd.find(isFlood)!;
+    // the cards the usual pick took back in the traced games (Humanoid Resources, Predictive Planogram)
+    const others = ['Humanoid Resources', 'Predictive Planogram'].map(t => s.corp.rd.find(c => cardDef(c).title === t)!);
+    s.corp.rd = s.corp.rd.filter(c => c !== flood && !others.includes(c));
+    s.corp.archives.faceUp.push(...others, flood);
+    s.corp.credits = 20;
+    return { s, flood };
+  }
+  const code = (s: GameState, title: string) => [...s.corp.rd, ...s.corp.hq].find(c => cardDef(c).title === title)!.cardCode;
+  const takes = (a: unknown, id: string) => expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [id] } });
+  it("Precision Design's take-back on a score takes Flood the Market", () => {
+    SIMPLE.planTakeBack = true;
+    const { s, flood } = board();
+    const agenda = s.corp.rd.find(c => cardDef(c).type_code === 'agenda')!;
+    takes(rules(scoreForTest(s, agenda.cardCode)), flood.instanceId);
+  });
+  it("Corporate Hospitality's take-back takes Flood the Market", () => {
+    SIMPLE.planTakeBack = true;
+    const { s, flood } = board();
+    const hosp = s.corp.rd.find(c => cardDef(c).title === 'Corporate Hospitality')!;
+    s.corp.rd = s.corp.rd.filter(c => c !== hosp);
+    s.corp.hq.push(hosp);
+    takes(rules(play(s, 'corp', hosp.instanceId)), flood.instanceId);
+  });
+  it("Drafter's take-back takes Flood the Market", () => {
+    SIMPLE.planTakeBack = true;
+    const { s, flood } = board();
+    installIceForTest(s, code(s, 'Drafter'), 'hq');
+    const after = cont(cont(run(s, 'hq')));
+    expect(after.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', source: { step: 'hq' } });
+    takes(rules(after), flood.instanceId);
+  });
+  it("Spin Doctor's shuffle is answered as without the switch", () => {
+    const { s } = board();
+    const id = installCorpForTest(s, code(s, 'Spin Doctor'), 'remote-1', true);
+    const asked = useAbility(s, 'corp', id);
+    expect(asked.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', source: { shuffle: { to: 'rd' } } });
+    const plain = rules(asked);
+    SIMPLE.planTakeBack = true;
+    expect(rules(asked)).toEqual(plain);
   });
 });
