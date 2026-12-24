@@ -46,6 +46,7 @@ import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
+import { printedGain } from './printedGains';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, placesCountersOf, returnsOnScoreOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
@@ -146,6 +147,23 @@ export const SIMPLE = {
    * Removed once batch A has read it (kept only if its arm clearly beats the plain plan).
    */
   planStands: false,
+  /**
+   * Wide plan round 2 (rethink thread, one cause an arm): on a plan deck the advance step runs after the set-up steps (a
+   * by-hand advance only when no set-up step offers a move; the score-this-turn reflex is not a step and stays first).
+   * Removed when round 2 is read: made the plan's order if its arm wins, else dropped.
+   */
+  planAdvanceLast: false,
+  /**
+   * Wide plan round 2: the pay-out card (Fully Operational) only once the remotes it repeats for pay the money step's bar on
+   * their own: printed gain x full remotes - its printed cost - its click >= MONEY_PAYS (2 x 2 - 1 - 1 = 2: two full remotes,
+   * the brief's step 4). Removed when round 2 is read, as planAdvanceLast.
+   */
+  planFlopTwo: false,
+  /**
+   * Wide plan round 2: an asset opens a new remote when no open iced remote stands and no ice is in HQ (the wide step ices
+   * it later). Removed when round 2 is read, as planAdvanceLast.
+   */
+  planAssetNew: false,
   /**
    * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
    * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
@@ -351,7 +369,13 @@ const openIced = (s: GameState): ServerState[] => remotes(s).filter(v => v.ice.l
 const playFromHq = (m: Main, pred: (code: string) => boolean): GameAction | undefined =>
   find(m.ctx, a => a.type === 'PLAY_OPERATION_OR_EVENT' && m.hq.some(c => c.instanceId === a.cardInstanceId && pred(c.cardCode)));
 /** The steps this deck's main phase follows. */
-const stepsOf = (s: GameState): string[] => (widePlanDeck(s) ? SIMPLE.planSteps : SIMPLE.steps);
+const stepsOf = (s: GameState): string[] => {
+  if (!widePlanDeck(s)) return SIMPLE.steps;
+  if (!SIMPLE.planAdvanceLast) return SIMPLE.planSteps;
+  const rest = SIMPLE.planSteps.filter(n => n !== 'advance');
+  const at = rest.indexOf('draw');
+  return at < 0 ? [...rest, 'advance'] : [...rest.slice(0, at), 'advance', ...rest.slice(at)];
+};
 
 /** The deck's scoring card (a scoresOffFullRemotes card in its starting decklist), the cheapest if several. */
 const scoringCard = (s: GameState): CardInstance | undefined =>
@@ -398,7 +422,16 @@ function agendaIceRez(s: GameState): number {
 const agendaHomes = (m: Main): ServerState[] =>
   openIced(m.s).filter(v => m.credits >= v.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(m.s, c), 0));
 /** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
-const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS;
+const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS && !payoutHeld(m.s, a);
+/** planFlopTwo: the pay-out card's play `a` waits while its repeats alone (one per full remote) miss the money step's bar. */
+function payoutHeld(s: GameState, a: GameAction): boolean {
+  if (!SIMPLE.planFlopTwo || a.type !== 'PLAY_OPERATION_OR_EVENT' || !widePlanDeck(s)) return false;
+  const card = s.corp.hq.find(c => c.instanceId === a.cardInstanceId);
+  const scoring = scoringCard(s);
+  if (!card || !icedRootsPayoff(card.cardCode) || !scoring) return false;
+  const full = placesCountersOf(scoring.cardCode)?.(s) ?? 0;
+  return (printedGain(card.cardCode) ?? 0) * full - (cardDef(card).cost ?? 0) - 1 < MONEY_PAYS;
+}
 /** Step 2: the next ice opens a new remote while fewer than SIMPLE.planOpenIce stand open. */
 const openingIce = (m: Main): GameAction | undefined =>
   m.iceInHq.length && openIced(m.s).length < SIMPLE.planOpenIce ? bestIceFor(m.ctx, 'new', m.iceInHq, true)?.action : undefined;
@@ -1060,7 +1093,7 @@ const STEPS: Record<string, Step> = {
   pair: m => {
     for (const c of m.hq.filter(isAsset)) {
       const a = assetInstall(m.ctx, c);
-      if (a?.type === 'INSTALL_CARD' && !a.asNewRemote) return a;
+      if (a?.type === 'INSTALL_CARD' && (!a.asNewRemote || (SIMPLE.planAssetNew && !openIced(m.s).length && !m.iceInHq.length))) return a;
     }
     return undefined;
   },
@@ -1415,7 +1448,7 @@ function moneyAction(ctx: Ctx): GameAction | undefined {
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const net = moneyNet(ctx, a);
-    if (net != null && net >= MONEY_PAYS && (!best || net > best.net)) best = { a, net };
+    if (net != null && net >= MONEY_PAYS && !payoutHeld(s, a) && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
   // An econ asset into its own remote
