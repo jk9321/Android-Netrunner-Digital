@@ -5,6 +5,7 @@ import { purgeVirusCounters, removeFromGame } from '../src/core/engine/cardEffec
 import { dealNetDamage, giveTags, trashInstalledRunnerCard } from '../src/core/engine/damage';
 import { answer, cont, runIntoFirstIce, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, run, runnerInstall, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
 import { RunFlag, runFlag } from '../src/core/engine/flags';
+import { answerPrompt } from '../src/ai/prompts';
 import { getCardScript } from '../src/core/scripts';
 import { runnerTrashInstalledCorpCard } from '../src/core/engine/actions/run';
 
@@ -611,6 +612,28 @@ describe('The Automata Initiative: Shaper and neutral', () => {
     s = choose(s, 'tag');
     expect(s.runner.grip.length).toBe(grip + 2);
     expect(s.runner.tags).toBe(0);
+  });
+
+  it('Bahia Bands: once "install 1 card" is chosen, the Runner must install one if able (rules 1.2.4, 1.16.4b)', () => {
+    let s = newGame();
+    [s] = playRunner(s, L.bahia);
+    const sure = giveCard(s, 'runner', SG.sureGamble);
+    const cleaver = giveCard(s, 'runner', SG.cleaver);
+    s = choose(s, 'archives');
+    s = cont(s);
+    s = choose(s, 'install');
+    const p = prompt(s);
+    expect(p?.kind === 'effect_cards' && p.min).toBe(1);
+    expect(p?.kind === 'effect_cards' && p.candidateIds).toContain(cleaver);
+    expect(p?.kind === 'effect_cards' && p.candidateIds).not.toContain(sure);
+    expect(isLegalAction(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p!.id, choice: { kind: 'effect_cards', cardInstanceIds: [] } })).toBe(false);
+    // The Runner AI answers with a card, since it cannot decline
+    const ai = answerPrompt(s, 'runner');
+    expect(ai.type === 'RESOLVE_PROMPT' && ai.choice.kind === 'effect_cards' && ai.choice.cardInstanceIds).toHaveLength(1);
+    s = keepGoing(executeAction(s, ai));
+    const picked = ai.type === 'RESOLVE_PROMPT' && ai.choice.kind === 'effect_cards' ? ai.choice.cardInstanceIds[0] : '';
+    expect(s.runner.grip.map(c => c.instanceId)).not.toContain(picked);
+    expect(Object.values(s.runner.rig).flat().map(c => c.instanceId)).toContain(picked);
   });
 });
 

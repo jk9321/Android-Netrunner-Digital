@@ -20,13 +20,21 @@ export function playOperationOrEvent(state: GameState, action: PlayOperationOrEv
   const side = action.player;
   requireActionPhase(state, side);
   const card = playableCard(state, side, action.cardInstanceId);
-  const extra = Math.max(0, (getCardScript(card.cardCode)?.extraClicks ?? 0) - playClickDiscount(state, side, card));
+  const extra = playExtraClicks(state, side, card);
   requireClicks(state, side, 1 + extra);
   const zone = side === 'corp' ? state.corp.hq : runnerHandZone(state, card.instanceId)!;
   const blocker = playBlocker(state, side, card, true);
   if (blocker) illegal(blocker);
   state[side].clicks -= 1 + extra;
-  playCardFrom(state, side, card, zone, { fromHand: true, clicksSpent: 1 + extra });
+  playCardFrom(state, side, card, zone, { fromHand: true, clicksSpent: 1 + extra, byPlayAction: true });
+}
+
+/**
+ * A double's "as an additional cost to play this, spend [click]", less any discount (Synchrocyclotron). It is paid
+ * however the card is played, by the basic action or by another card's effect (rules 1.16.10, 1.16.10b).
+ */
+export function playExtraClicks(state: GameState, side: SideCode, card: CardInstance): number {
+  return Math.max(0, (getCardScript(card.cardCode)?.extraClicks ?? 0) - playClickDiscount(state, side, card));
 }
 
 /** Clicks off a double's play action (Synchrocyclotron). */
@@ -52,7 +60,7 @@ function playableCard(state: GameState, side: SideCode, instanceId: string): Car
 export const isLockdown = (card: CardInstance) => hasKeyword(card, 'lockdown');
 
 /** Why this operation or event can't be played now (type, script, restrictions, cost), or null. */
-export function playBlocker(state: GameState, side: SideCode, card: CardInstance, fromHand: boolean): string | null {
+export function playBlocker(state: GameState, side: SideCode, card: CardInstance, fromHand: boolean, byPlayAction = false): string | null {
   const def = cardDef(card);
   const playable = side === 'corp' ? 'operation' : 'event';
   if (def.type_code !== playable) return `Only ${playable}s can be played`;
@@ -64,6 +72,10 @@ export function playBlocker(state: GameState, side: SideCode, card: CardInstance
   if (restriction) return restriction;
   const cost = playCost(state, card);
   if (availableCredits(state, side, { kind: 'play', card }) < cost) return `Need ${cost} credits to play ${def.title}`;
+  // Played by another card's effect, a double still needs its extra click (rules 1.16.10b); the play action
+  // checks and spends it with its own click
+  const extra = byPlayAction ? 0 : playExtraClicks(state, side, card);
+  if (state[side].clicks < extra) return `Need ${'[click]'.repeat(extra)} to play ${def.title}`;
   return null;
 }
 
@@ -72,6 +84,8 @@ interface PlayOptions {
   fromHand: boolean;
   /** Clicks the play action spent, for the log. */
   clicksSpent?: number;
+  /** Played by the basic action, which has already spent its clicks; any other play spends a double's extra click here. */
+  byPlayAction?: boolean;
   /** "After it resolves, remove it from the game" (Petty Cash, Plutus). */
   removeAfter?: boolean;
 }
@@ -81,11 +95,14 @@ interface PlayOptions {
  * the discard pile and resolves it. Clicks are the caller's business.
  */
 export function playCardFrom(state: GameState, side: SideCode, card: CardInstance, zone: CardInstance[], options: PlayOptions): void {
-  const blocker = playBlocker(state, side, card, options.fromHand);
+  const blocker = playBlocker(state, side, card, options.fromHand, options.byPlayAction);
   if (blocker) illegal(blocker);
   const def = cardDef(card);
   const script = getCardScript(card.cardCode)!;
   const cost = playCost(state, card);
+  // Additional costs are paid with the regular cost (rules 1.16.10b)
+  const extra = options.byPlayAction ? 0 : playExtraClicks(state, side, card);
+  state[side].clicks -= extra;
   spendCredits(state, side, cost, { kind: 'play', card });
   removeCard(zone, card);
   card.isRezzed = true;
@@ -96,7 +113,8 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   else if (side === 'corp') state.corp.archives.faceUp.push(card);
   else state.runner.heap.push(card);
 
-  const clicks = options.clicksSpent ? `${'[click]'.repeat(options.clicksSpent)} and ` : '';
+  const clicksSpent = options.clicksSpent ?? extra;
+  const clicks = clicksSpent ? `${'[click]'.repeat(clicksSpent)} and ` : '';
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} spent ${clicks}${cost} [credit] to play ${def.title}.`, card.cardCode);
   emitSignal(state, { type: 'play', side, cardId: card.instanceId, cardCode: card.cardCode, fromHand: options.fromHand });
   if (side === 'corp') {

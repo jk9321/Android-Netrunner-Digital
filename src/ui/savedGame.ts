@@ -13,6 +13,7 @@ import { readStorageJson, removeStorage, writeStorageJson } from './storage';
  */
 
 const STORAGE_KEY = 'netrunner.savedGame.v1';
+const FINISHED_KEY = 'netrunner.finishedGame.v1';
 
 /**
  * Bump this whenever GameState (or SavedTable) changes shape in a way an
@@ -93,4 +94,23 @@ export function saveGame(game: Omit<SavedGame, 'version'>): boolean {
 
 export function clearSavedGame(): void {
   removeStorage(STORAGE_KEY);
+}
+
+/**
+ * The last finished game (beta builds), kept so a reload or a new game can't lose it before it is
+ * submitted as a playtest game. Submitting it, dismissing it or finishing another game removes it.
+ * False when the browser would not store it.
+ */
+export function saveFinishedGame(game: Omit<SavedGame, 'version'>): boolean {
+  return writeStorageJson(FINISHED_KEY, { version: SAVE_VERSION, ...game });
+}
+
+export function loadFinishedGame(): SavedGame | null {
+  const parsed = readStorageJson<unknown>(FINISHED_KEY);
+  return isSavedGame(parsed) && parsed.state.winner ? parsed : null;
+}
+
+/** Drops the kept finished game; with a seed, only if it is that game. */
+export function clearFinishedGame(seed?: number): void {
+  if (seed === undefined || loadFinishedGame()?.config.seed === seed) removeStorage(FINISHED_KEY);
 }

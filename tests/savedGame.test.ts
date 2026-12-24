@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createInitialGameState, newViewIds } from '../src/core';
+import { type GameAction, createInitialGameState, newViewIds } from '../src/core';
 import { playAIGame } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from '../scripts/nsg-sample-decks';
 import { startingGame } from '../src/ui/gameStart';
-import { GameConfig, SAVE_VERSION, clearSavedGame, loadSavedGame, saveGame } from '../src/ui/savedGame';
+import { GameConfig, SAVE_VERSION, clearFinishedGame, clearSavedGame, loadFinishedGame, loadSavedGame, saveFinishedGame, saveGame } from '../src/ui/savedGame';
 
 function fakeStorage() {
   const store: Record<string, string> = {};
@@ -74,6 +74,28 @@ describe('saved game', () => {
     expect(loadSavedGame()).not.toBeNull();
     clearSavedGame();
     expect(loadSavedGame()).toBeNull();
+  });
+
+  it('keeps the last finished game, moves included, apart from the game in progress', () => {
+    fakeStorage();
+    const start = createInitialGameState(deckGameSetup(config.seed, corpDeck, runnerDeck));
+    const moves: GameAction[] = [{ type: 'CONCEDE', player: 'runner' }];
+    const finished = { config, state: { ...start, winner: 'corp' as const }, table: { ...table, moves } };
+    saveFinishedGame(finished);
+    // A new game starting, saving and being dropped leaves it alone
+    saveGame({ config: { ...config, seed: 7 }, state: start, table });
+    expect(loadSavedGame()?.config.seed).toBe(7);
+    clearSavedGame();
+    expect(loadFinishedGame()?.config).toEqual(config);
+    expect(loadFinishedGame()?.table.moves).toEqual(moves);
+    // Submitting some other game doesn't drop it; submitting or dismissing this one does
+    clearFinishedGame(7);
+    expect(loadFinishedGame()).not.toBeNull();
+    // Finishing another game replaces it
+    saveFinishedGame({ ...finished, config: { ...config, seed: 8 } });
+    expect(loadFinishedGame()?.config.seed).toBe(8);
+    clearFinishedGame(8);
+    expect(loadFinishedGame()).toBeNull();
   });
 
   it('drops saves written with another save version', () => {
