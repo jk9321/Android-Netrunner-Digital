@@ -9,13 +9,9 @@ import { asSide, withPricing } from '../src/ai/pricing';
 import { inDecision, deckAvgStats } from '../src/ai/handValues';
 import { newGame } from './helpers';
 
-// Planner speed tier 2 (bars/planner-fast-deckavg.md): in a Corp decision's planner playouts the deck's average card
-// prices each deck card's played worth once, on the decision's board, and applies the asking board's credits
-// (heldWorth's SOON). v1 froze the whole held worth at the root and the Corp stayed broke more (+6.9 ± 2.7, run
-// 43326772375). A decision's own boards (a prompt's answers simulated, the rule ranking) price per board: the board with
-// Clearinghouse trashed priced at the board that kept it left the meat damage unfired (tests/clearinghouseRez.test.ts).
-// Slow boards part 3: the Runner's stack takes the root prices in the playouts too (its reply Runners repriced it on
-// every board, 65% of an Umbrella decision).
+// In a decision the deck's average card prices each deck card's played worth once, on the decision's board, and applies
+// the asking board's credits (heldWorth's SOON): freezing the whole held worth at the root kept the Corp broke more
+// (+6.9 ± 2.7, run 43326772375). Both sides' decisions, their playouts and their prompt answers.
 const playout = <T,>(work: () => T): T => withPricing({ frozen: true }, work);
 const withCredits = (s: GameState, credits: number): GameState => ({ ...s, corp: { ...s.corp, credits } });
 
@@ -50,15 +46,25 @@ describe('deck average at the decision root', () => {
     expect(drawn).not.toBe(full);
   });
 
-  it('outside a playout the price is the per-board one, for either deck', () => {
+  it.each(['corp', 'runner'] as const)("a %s decision's own boards take the root prices, for either deck", side => {
     const root = withCredits(newGame(5), 6);
-    const before = deckAvgStats.served;
-    asSide('corp', () =>
-      inDecision(root, 'corp', () => {
+    const before = { served: deckAvgStats.served, priced: deckAvgStats.priced };
+    asSide(side, () =>
+      inDecision(root, side, () => {
         cardRate(root, 'corp', 'now');
         cardRate(root, 'runner', 'now');
+        cardRate(withCredits(root, 5), 'corp', 'now');
       }),
     );
+    expect(deckAvgStats.served - before.served).toBe(3);
+    expect(deckAvgStats.priced - before.priced).toBe(root.corp.rd.length + root.runner.stack.length);
+  });
+
+  it('outside a decision the price is the per-board one', () => {
+    const root = withCredits(newGame(5), 6);
+    const before = deckAvgStats.served;
+    cardRate(root, 'corp', 'now');
+    cardRate(root, 'runner', 'now');
     expect(deckAvgStats.served).toBe(before);
   });
 
