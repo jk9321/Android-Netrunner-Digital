@@ -68,6 +68,8 @@ interface OnlineLobbyPanelProps {
   hostProblemsCount: number;
   joinProblemsCount: number;
   onStartLocal: () => void;
+  /** False when phones have their own Start button by the deck list. */
+  startOnPhone?: boolean;
   onCreateGame: () => void;
   onJoinGame: () => void;
 }
@@ -94,6 +96,7 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
   hostProblemsCount,
   joinProblemsCount,
   onStartLocal,
+  startOnPhone = true,
   onCreateGame,
   onJoinGame,
 }) => (
@@ -297,7 +300,7 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
           onClick={onStartLocal}
           disabled={selectedProblemsCount > 0}
           data-testid="start-game"
-          className={goClass}
+          className={startOnPhone ? goClass : `${goClass} max-md:hidden`}
         >
           <Play className="w-4 h-4" /> Start game
         </button>
