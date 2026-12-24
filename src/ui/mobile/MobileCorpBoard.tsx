@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, Lock, Play, Shield } from 'lucide-react';
 import {
   CardInstance,
@@ -22,10 +22,19 @@ import {
 } from '../promptHighlight';
 import type { ZoneId } from '../components/ZoneViewer';
 import { MobileSideStatus } from './MobileHud';
+import { MobileTileFx } from './MobileFxLayer';
 import { useLiveGameState } from '../liveValues';
 import { advancementRequirement } from '../../core';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
-import { markedServerOf } from '../tableFx';
+import { shouldReduceMotion } from '../animations';
+import {
+  markedServerOf,
+  useLastActed,
+  useLockdownPulse,
+  useMarkCleared,
+  useRemoteCollapses,
+  useRemoteOpened,
+} from '../tableFx';
 
 const CENTRAL_ORDER = ['hq', 'rd', 'archives'];
 
@@ -104,6 +113,16 @@ const MobileIceStrip: React.FC<{
 }> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, chosenCount, onTap }) => {
   const boardTarget = useBoardCardTarget(ice.instanceId);
   const highlight = usePromptHighlight(ice.instanceId);
+  const lastActed = useLastActed(ice.instanceId);
+  const prevRezzedRef = useRef(ice.isRezzed);
+  const [rezFlashSeq, setRezFlashSeq] = useState(0);
+  useEffect(() => {
+    if (!prevRezzedRef.current && ice.isRezzed) {
+      setRezFlashSeq(n => n + 1);
+    }
+    prevRezzedRef.current = ice.isRezzed;
+  }, [ice.isRezzed]);
+  const reduced = shouldReduceMotion();
   const corpVisible = canSeeCorpSecrets(viewer);
   const knownToViewer = ice.isRezzed || Boolean(ice.faceUp) || corpVisible || Boolean(ice.runnerKnows);
   const def = knownToViewer ? cardDef(ice) : null;
@@ -126,6 +145,12 @@ const MobileIceStrip: React.FC<{
             : ice.isRezzed
               ? 'border-cyan-600/80 bg-[#0b1b2b]'
               : 'border-slate-700/80 border-dashed bg-[#0a1019]';
+  const actedClass =
+    !reduced && lastActed
+      ? lastActed.side === 'corp'
+        ? 'fx-last-acted-corp'
+        : 'fx-last-acted-runner'
+      : '';
 
   return (
     <button
@@ -141,8 +166,11 @@ const MobileIceStrip: React.FC<{
         }
         onTap();
       }}
-      className={`w-full shrink-0 min-h-[26px] px-1 py-0.5 rounded-[2px] border text-left flex items-center justify-between gap-0.5 text-[9.5px] leading-tight transition-colors ${ringClass}`}
+      className={`relative w-full shrink-0 min-h-[26px] px-1 py-0.5 rounded-[2px] border text-left flex items-center justify-between gap-0.5 text-[9.5px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
+      }`}
     >
+      <MobileTileFx cardId={ice.instanceId} rezFlashSeq={rezFlashSeq} />
       <div className="min-w-0 flex items-center gap-1 flex-1">
         {isActiveEncounter && <span className="text-pink-400 font-bold shrink-0">▶</span>}
         {subtypes.length > 0 && (
@@ -218,6 +246,16 @@ const MobileRootTile: React.FC<{
 }> = ({ card, viewer, isActionable, onTap }) => {
   const boardTarget = useBoardCardTarget(card.instanceId);
   const highlight = usePromptHighlight(card.instanceId);
+  const lastActed = useLastActed(card.instanceId);
+  const prevRezzedRef = useRef(card.isRezzed);
+  const [rezFlashSeq, setRezFlashSeq] = useState(0);
+  useEffect(() => {
+    if (!prevRezzedRef.current && card.isRezzed) {
+      setRezFlashSeq(n => n + 1);
+    }
+    prevRezzedRef.current = card.isRezzed;
+  }, [card.isRezzed]);
+  const reduced = shouldReduceMotion();
   const corpVisible = canSeeCorpSecrets(viewer);
   const knownToViewer = card.isRezzed || Boolean(card.faceUp) || corpVisible || Boolean(card.runnerKnows);
   const def = knownToViewer ? cardDef(card) : null;
@@ -240,6 +278,12 @@ const MobileRootTile: React.FC<{
           : card.isRezzed
             ? 'border-cyan-700/80 bg-[#0c1a28]'
             : 'border-slate-700/80 border-dashed bg-[#0a1019]';
+  const actedClass =
+    !reduced && lastActed
+      ? lastActed.side === 'corp'
+        ? 'fx-last-acted-corp'
+        : 'fx-last-acted-runner'
+      : '';
 
   return (
     <button
@@ -255,8 +299,11 @@ const MobileRootTile: React.FC<{
         }
         onTap();
       }}
-      className={`w-full shrink-0 min-h-[36px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass}`}
+      className={`relative w-full shrink-0 min-h-[36px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
+      }`}
     >
+      <MobileTileFx cardId={card.instanceId} rezFlashSeq={rezFlashSeq} />
       <div className="flex items-start justify-between gap-1">
         <span
           className={`font-bold line-clamp-2 ${
@@ -406,13 +453,35 @@ const MobileServerColumn: React.FC<{
   }, [server.ice, server.root]);
 
   const isMarked = markedServerOf(state) === server.id;
+  const markCleared = useMarkCleared();
+  const remoteOpenSeq = useRemoteOpened(server.isRemote ? server.id : null);
+  const reduced = shouldReduceMotion();
+  const isMarkClearing = !reduced && !isMarked && markCleared?.serverId === server.id;
+  const isOpeningRemote = !reduced && remoteOpenSeq > 0;
+
+  // Solid Runner-pink vertical progress rail climbing from outer ice toward root along the server's left edge
+  const runProgressPct = (() => {
+    if (!isRunTarget || !state.activeRun) return 0;
+    const phase = state.activeRun.phase;
+    if (phase === 'approach_server' || phase === 'access') return 100;
+    const totalIce = server.ice.length;
+    if (totalIce === 0) return phase === 'initiation' ? 45 : 100;
+    const pos = state.activeRun.icePosition;
+    if (pos === null) return phase === 'initiation' ? 22 : 100;
+    // pos = totalIce - 1 is outermost; pos = 0 is innermost
+    const depth = totalIce - pos;
+    return Math.round((depth / (totalIce + 1)) * 100);
+  })();
 
   return (
     <div
       data-testid={`server-${server.id}`}
+      data-server-id={server.id}
       data-scroll-item-id={server.id}
       data-marked-server={isMarked ? 'true' : undefined}
       className={`relative h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
+        isOpeningRemote ? 'fx-remote-open' : ''
+      } ${
         serverTarget || serverHovered
           ? 'border-amber-400 ring-1 ring-amber-400/70'
           : isRunTarget
@@ -422,10 +491,43 @@ const MobileServerColumn: React.FC<{
               : 'border-cyan-950/90'
       }`}
     >
+      {isRunTarget && (
+        <div
+          data-testid="mobile-run-progress-rail"
+          aria-hidden="true"
+          style={{ transformOrigin: mirrored ? 'top center' : 'bottom center' }}
+          className={`pointer-events-none absolute left-0 top-1 bottom-1 w-[3px] bg-slate-800/80 rounded-full overflow-hidden z-20 ${
+            reduced ? '' : 'fx-mobile-run-rail'
+          }`}
+        >
+          <div
+            style={{
+              transform: `scaleY(${runProgressPct / 100})`,
+              transformOrigin: mirrored ? 'top center' : 'bottom center',
+            }}
+            className="absolute inset-0 bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.95)] transition-transform duration-300 ease-out"
+          />
+        </div>
+      )}
       {isMarked && !isRunTarget && !serverTarget && !serverHovered && (
         <svg
           data-testid="mark-brackets"
           className="fx-mark-brackets pointer-events-none absolute inset-0 w-full h-full z-20"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M 1 10 L 1 1 L 12 1" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 1 L 99 1 L 99 10" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 1 90 L 1 99 L 12 99" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          <path d="M 88 99 L 99 99 L 99 90" fill="none" stroke="#fb923c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      {isMarkClearing && markCleared && (
+        <svg
+          key={`mark-clear-${markCleared.id}`}
+          data-testid="mark-brackets-out"
+          className="fx-mark-brackets-out pointer-events-none absolute inset-0 w-full h-full z-20"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"
@@ -483,6 +585,9 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
   onOpenZone,
 }) => {
   const { corp, runner } = gameState;
+  const remoteCollapses = useRemoteCollapses();
+  const lockdownPulse = useLockdownPulse();
+  const reduced = shouldReduceMotion();
   const servers = useMemo(
     () =>
       Object.values(corp.servers).sort(
@@ -528,12 +633,22 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
     />
   );
 
+  const lockdownAnim =
+    !reduced && lockdownPulse
+      ? lockdownPulse.kind === 'lock'
+        ? 'fx-lockdown-lock'
+        : lockdownPulse.kind === 'trigger'
+          ? 'fx-lockdown-trigger'
+          : 'fx-lockdown-open'
+      : '';
+
   const lockdownBanner = corp.lockdown ? (
     <button
+      key={lockdownPulse ? `m-lockdown-${lockdownPulse.id}` : 'm-lockdown'}
       type="button"
       data-testid="corp-lockdown"
       onClick={() => onTapCard(corp.lockdown!)}
-      className="shrink-0 mx-1 mt-1 px-2 py-1 rounded-[3px] border border-amber-400/80 bg-amber-950/75 text-amber-200 flex items-center justify-between gap-2 text-[11px] font-mono shadow active:brightness-110"
+      className={`shrink-0 mx-1 mt-1 px-2 py-1 rounded-[3px] border border-amber-400/80 bg-amber-950/75 text-amber-200 flex items-center justify-between gap-2 text-[11px] font-mono shadow active:brightness-110 ${lockdownAnim}`}
       title={`${cardDef(corp.lockdown).title} — active lockdown until the Corp's next turn begins`}
     >
       <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -584,6 +699,15 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
             onTapServer={onTapServer}
           />
         ))}
+        {!reduced &&
+          remoteCollapses.map(col => (
+            <div
+              key={`m-collapse-${col.id}`}
+              aria-hidden="true"
+              style={{ '--collapse-w': '84px' } as React.CSSProperties}
+              className="fx-remote-collapse-slot pointer-events-none shrink-0 h-full rounded-[3px] border border-cyan-500/40 bg-cyan-950/20 overflow-hidden"
+            />
+          ))}
       </ScrollEdgeContainer>
       {mirrored && lockdownBanner}
       {mirrored && statusBar}

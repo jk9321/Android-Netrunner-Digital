@@ -5,7 +5,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { cont, installCorpForTest, installIceForTest, play, run, scoreForTest, useAbility } from './helpers';
 
-// The wide plan (wide-plan brief, Jeff's go 12-24): a deck plays PLAN_STEPS when its starting decklist holds both plan facts,
+// The wide plan (netrunner-ai/approach-rethink-1223/wide-plan brief): a deck plays PLAN_STEPS when its starting decklist holds both plan facts,
 // a scoring card that places counters for each full remote (Flood the Market; Precision Design's take-back counts as 3
 // copies) and agendas that win in three scores.
 const pool = STANDARD_POOL_DECKS.filter(d => !STANDARD_HELD_BACK.includes(d.id));
@@ -29,14 +29,6 @@ describe('the wide plan trait reads both facts in the starting decklist (widePla
     expect(widePlanDeck(game('butts in seats'))).toBe(true);
     expect(widePlanDeck(game('Still no targets'))).toBe(false);
     expect(widePlanDeck(game('Flower in a Hurricane'))).toBe(false);
-  });
-  it('the switch off turns it off for every deck', () => {
-    SIMPLE.widePlan = false;
-    try {
-      expect(widePlanDeck(game('High Speed Rail'))).toBe(false);
-    } finally {
-      SIMPLE.widePlan = true;
-    }
   });
 });
 
@@ -88,12 +80,9 @@ describe('the wide plan steps', () => {
   });
 });
 
-// Round 2's arm (e) (round2-ruling.md): a take-back from Archives brings the scoring card back when HQ holds none; a question
-// that shuffles the chosen cards into R&D (Spin Doctor) is no take-back and is answered as without the switch.
+// The take-back from Archives brings the scoring card back when HQ holds none; a question that shuffles the chosen cards
+// into R&D (Spin Doctor) is no take-back and gets the usual answer.
 describe('planTakeBack', () => {
-  afterEach(() => {
-    SIMPLE.planTakeBack = false;
-  });
   const rules = (s: GameState) => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
   /** High Speed Rail with no Flood the Market in HQ, and one in Archives beside two cards the usual pick prefers. */
   function board(): { s: GameState; flood: CardInstance } {
@@ -112,13 +101,11 @@ describe('planTakeBack', () => {
   const code = (s: GameState, title: string) => [...s.corp.rd, ...s.corp.hq].find(c => cardDef(c).title === title)!.cardCode;
   const takes = (a: unknown, id: string) => expect(a).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_cards', cardInstanceIds: [id] } });
   it("Precision Design's take-back on a score takes Flood the Market", () => {
-    SIMPLE.planTakeBack = true;
     const { s, flood } = board();
     const agenda = s.corp.rd.find(c => cardDef(c).type_code === 'agenda')!;
     takes(rules(scoreForTest(s, agenda.cardCode)), flood.instanceId);
   });
   it("Corporate Hospitality's take-back takes Flood the Market", () => {
-    SIMPLE.planTakeBack = true;
     const { s, flood } = board();
     const hosp = s.corp.rd.find(c => cardDef(c).title === 'Corporate Hospitality')!;
     s.corp.rd = s.corp.rd.filter(c => c !== hosp);
@@ -126,29 +113,23 @@ describe('planTakeBack', () => {
     takes(rules(play(s, 'corp', hosp.instanceId)), flood.instanceId);
   });
   it("Drafter's take-back takes Flood the Market", () => {
-    SIMPLE.planTakeBack = true;
     const { s, flood } = board();
     installIceForTest(s, code(s, 'Drafter'), 'hq');
     const after = cont(cont(run(s, 'hq')));
     expect(after.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', source: { step: 'hq' } });
     takes(rules(after), flood.instanceId);
   });
-  it("Spin Doctor's shuffle is answered as without the switch", () => {
-    const { s } = board();
+  it("Spin Doctor's shuffle gets the usual answer, not the take-back's", () => {
+    const { s, flood } = board();
     const id = installCorpForTest(s, code(s, 'Spin Doctor'), 'remote-1', true);
     const asked = useAbility(s, 'corp', id);
     expect(asked.pendingPrompts[0]).toMatchObject({ kind: 'effect_cards', source: { shuffle: { to: 'rd' } } });
-    const plain = rules(asked);
-    SIMPLE.planTakeBack = true;
-    expect(rules(asked)).toEqual(plain);
+    expect(rules(asked)).not.toMatchObject({ choice: { cardInstanceIds: [flood.instanceId] } });
   });
 });
 
-// round2-ruling.md rule 7 (planHqRez): HQ's first ice after an HQ hit goes down only when the Corp can rez it now.
-describe('planHqRez', () => {
-  afterEach(() => {
-    SIMPLE.planHqRez = false;
-  });
+// HQ's first ice after an HQ hit goes down only when the Corp can rez it now.
+describe('HQ first ice only when rezzable', () => {
   /** High Speed Rail after a successful HQ run, with `credits` and only costly ice in HQ. */
   function hit(credits: number): GameState {
     const s = game('High Speed Rail');
@@ -164,15 +145,10 @@ describe('planHqRez', () => {
   }
   const toHq = (a: unknown) => (a as { type: string; targetServerId?: string }).type === 'INSTALL_CARD' && (a as { targetServerId?: string }).targetServerId === 'hq';
   const pick = (s: GameState) => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
-  it('off: the ice goes on HQ though the Corp cannot rez it', () => {
-    expect(toHq(pick(hit(0)))).toBe(true);
-  });
-  it('on: no HQ ice while it cannot be rezzed', () => {
-    SIMPLE.planHqRez = true;
+  it('no HQ ice while it cannot be rezzed', () => {
     expect(toHq(pick(hit(0)))).toBe(false);
   });
-  it('on: the ice goes on HQ once the Corp can rez it', () => {
-    SIMPLE.planHqRez = true;
+  it('the ice goes on HQ once the Corp can rez it', () => {
     expect(toHq(pick(hit(12)))).toBe(true);
   });
 });

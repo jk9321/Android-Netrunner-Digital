@@ -8,8 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DeckPicker } from '../src/ui/components/DeckPicker';
+import type { SideFilter } from '../src/ui/deckPickerUtils';
+import { DeckListColumn } from '../src/ui/components/DeckListColumn';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
-import { matchesDeckQuery, summarize } from '../src/ui/deckPickerUtils';
+import { FACTIONS, filterDecks, inFormat, matchesDeckQuery, needsFilters, summarize } from '../src/ui/deckPickerUtils';
 import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
@@ -247,6 +249,98 @@ describe('Deck picker search', () => {
   });
 });
 
+describe('Deck picker format filter', () => {
+  const beta = betaDefaultDecks().map(summarize);
+  const find = (id: string) => beta.find(s => s.deck.id === id)!;
+
+  it('files a deck under the format it was built for, so Startup decks do not fill the Standard list', () => {
+    const both = beta.find(s => s.deck.id.startsWith('su-') && s.displayFormats.includes('standard'))!;
+    expect(inFormat(both, 'startup')).toBe(true);
+    expect(inFormat(both, 'standard')).toBe(false);
+    // No format of its own: its badges decide
+    expect(inFormat(find('nrdb-lizard-enforcement'), 'standard')).toBe(true);
+    expect(inFormat(find('syndicate-starter'), 'casual')).toBe(true);
+    // Every deck is under at least one format
+    expect(beta.filter(s => !(['startup', 'standard', 'casual'] as const).some(f => inFormat(s, f)))).toEqual([]);
+  });
+
+  it('shows only for a long list: beta yes, the two starters no', () => {
+    expect(needsFilters(beta)).toBe(true);
+    expect(needsFilters([find('syndicate-starter'), find('catalyst-starter')])).toBe(false);
+  });
+
+  const column = (summaries: typeof beta, props: Partial<React.ComponentProps<typeof DeckListColumn>> = {}) =>
+    renderToStaticMarkup(
+      <DeckListColumn
+        side="corp"
+        selected="syndicate-starter"
+        summaries={summaries}
+        favorites={[]}
+        hidden={[]}
+        showHidden={false}
+        onToggleShowHidden={() => {}}
+        listedDecks={() => summaries}
+        onSelect={() => {}}
+        onToggleFavorite={() => {}}
+        onViewDeck={() => {}}
+        onEditDeck={() => {}}
+        onNewDeck={() => {}}
+        onCopyDeck={() => {}}
+        onDeleteDeck={() => {}}
+        onHideDeck={() => {}}
+        onRestoreDeck={() => {}}
+        onRememberScroll={() => {}}
+        onScrollList={() => {}}
+        {...props}
+      />,
+    );
+  const all: SideFilter = { show: 'all', faction: null };
+
+  it('lists only the format\'s decks, and names the selected deck above the list', () => {
+    const startup = beta.find(s => s.deck.side === 'corp' && inFormat(s, 'startup'))!;
+    const html = column([startup, find('nrdb-lizard-enforcement'), find('syndicate-starter')], { format: 'startup', filter: all });
+    expect(html).toContain(`data-testid="deck-${startup.deck.id}"`);
+    expect(html).not.toContain('data-testid="deck-nrdb-lizard-enforcement"');
+    expect(html).toMatch(/data-testid="selected-corp"[^>]*>The Syndicate \(starter\)</);
+  });
+
+  it('Random picks only from what is listed', () => {
+    const off = /data-testid="random-corp-deck"[^>]*disabled=""|disabled=""[^>]*data-testid="random-corp-deck"/;
+    const decks = [find('syndicate-starter'), find('nrdb-lizard-enforcement')];
+    expect(column(decks, { filter: all })).not.toMatch(off);
+    // The one other deck is a Standard Jinteki deck
+    expect(column(decks, { filter: all, format: 'startup' })).toMatch(off);
+    expect(column(decks, { filter: { show: 'all', faction: 'nbn' } })).toMatch(off);
+    expect(column(decks, { filter: { show: 'mine', faction: null } })).toMatch(off);
+  });
+
+  it('only the selected deck shows its details and buttons', () => {
+    const html = column([find('syndicate-starter'), find('nrdb-lizard-enforcement')]);
+    expect(html).toContain('data-testid="copy-syndicate-starter"');
+    expect(html).not.toContain('data-testid="copy-nrdb-lizard-enforcement"');
+    expect(html).toContain('data-testid="favorite-nrdb-lizard-enforcement"');
+  });
+
+  it('filters by faction, starred, own and recent decks, recent ones last played first', () => {
+    const corp = beta.filter(s => s.deck.side === 'corp');
+    const ids = (filter: SideFilter, lists = { starred: [] as string[], recent: [] as string[] }) => filterDecks(corp, filter, lists).map(s => s.deck.id);
+    expect(ids(all)).toHaveLength(corp.length);
+    const jinteki = filterDecks(corp, { show: 'all', faction: 'jinteki' }, { starred: [], recent: [] });
+    expect(jinteki.length).toBeGreaterThan(0);
+    expect(jinteki.every(s => s.faction === 'jinteki')).toBe(true);
+    const [a, b] = [corp[1].deck.id, corp[5].deck.id];
+    expect(ids({ show: 'recent', faction: null }, { starred: [], recent: [b, 'a-runner-deck', a] })).toEqual([b, a]);
+    expect(ids({ show: 'starred', faction: null }, { starred: [a], recent: [] })).toEqual([a]);
+    const mine = summarize({ ...corp[0].deck, id: 'custom-x', source: 'custom' });
+    expect(filterDecks([...corp, mine], { show: 'mine', faction: null }, { starred: [], recent: [] })).toEqual([mine]);
+  });
+
+  it('every faction button matches some beta deck', () => {
+    for (const side of ['corp', 'runner'] as const)
+      for (const f of FACTIONS[side]) expect(beta.some(s => s.deck.side === side && s.faction === f.id), f.id).toBe(true);
+  });
+});
+
 describe('Deck picker format badges', () => {
   it('assigns every beta default deck a live Startup, Standard, or Casual label (none blank)', () => {
     const byId = new Map(betaDefaultDecks().map(d => [d.id, summarize(d)]));
@@ -258,7 +352,7 @@ describe('Deck picker format badges', () => {
     expect(byId.get('nrdb-florian-sable')!.displayFormats).toEqual(['casual']);
     expect(byId.get('nrdb-florian-sable')!.casualReason).toMatch(/Sintashta: Symphonic Prodigy is banned in Standard/);
     // Startup-legal deck with a Standard-banned identity -> Startup only
-    expect(byId.get('vp-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
+    expect(byId.get('su-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
     // Standard-only deck -> Standard
     expect(byId.get('nrdb-lizard-enforcement')!.displayFormats).toEqual(['standard']);
     // Legal in both Startup and Standard -> both badges (no beta default is any more: a test deck)

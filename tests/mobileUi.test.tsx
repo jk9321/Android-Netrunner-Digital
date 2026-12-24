@@ -1195,5 +1195,41 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
     expect(sheetHtml).toContain('data-testid="mobile-card-keywords"');
     expect(sheetHtml).toContain('sm:max-w-2xl');
   });
-});
 
+  it('mounts MobileFxLayer with flight anchors and renders solid-pink vertical run progress rail on active run', () => {
+    const base = newGame(9191);
+    const iceId = installForTest(base, 'ice', 'rd', 'ice');
+    startRunnerTurn(base);
+    const running = executeAction(base, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'rd' });
+    const runnerCtl = ctlFromState(running, 'runner');
+    const html = renderToStaticMarkup(
+      <GameStateContext.Provider value={runnerCtl.gameState}>
+        <SeatContext.Provider value={runnerCtl.seat}>
+          <MobileGameShell
+            ctl={runnerCtl}
+            config={{
+              seed: 9191,
+              corpDeck: corpStarter,
+              runnerDeck: runnerStarter,
+              ai: null,
+              difficulty: 'normal',
+            }}
+            onNewGame={() => {}}
+            onConcede={() => {}}
+            onLeave={() => {}}
+            onViewMode={() => {}}
+            shiftSide={null}
+          />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(html).toContain('data-testid="mobile-fx-layer"');
+    expect(html).toContain('data-server-id="rd"');
+    expect(html).toContain('data-hand-card-id=');
+    expect(html).toContain('data-testid="runner-clicks-pill"');
+    expect(html).toContain('data-testid="runner-mu"');
+    expect(html).toContain('data-testid="mobile-run-progress-rail"');
+    expect(html).toContain('bg-pink-400');
+    expect(html).toContain(`data-testid="mobile-ice-${runnerCtl.gameState.corp.servers.rd.ice[0]?.instanceId ?? iceId}"`);
+  });
+});

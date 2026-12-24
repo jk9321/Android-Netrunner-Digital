@@ -5,11 +5,12 @@ import { installedRunnerCards } from '../../core/engine/damage';
 import { WINNING_SCORE } from '../../core/engine/helpers';
 import { NOTHING, type RunOptions } from '../runs';
 import { counterSteps, firstCounterPriced } from '../counterValues';
+import type { BreachPurse } from '../accessPrices';
 import { runClick, runFactsOf } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { loweringFlag } from '../iceTrash';
-import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
+import { type EndBoard, cardGain, endPurse, lineHarm, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -21,6 +22,7 @@ import type { WalkStopper } from '../walk/traversal';
  *   bestServer   the best of some servers (the caller reads the best alone)
  *   rankRunRows  the ranking's run actions, each asked, with each row's click part and count; runRow and bestLine one
  *                run's and the best server's
+ *   stealEnd     whether a run can reach the server's cards able to steal, the board that line ends on, its purse and its harm (stealLine.ts)
  *   runOutcome   the planner's playout (reader 4): the run's worth with what the board carries taken off it
  */
 
@@ -28,6 +30,37 @@ import type { WalkStopper } from '../walk/traversal';
 export function runWorth(state: GameState, server: string, options: RunOptions = {}): number {
   const a = runLine(state, server, options, { line: false });
   return a.refused ? -Infinity : a.worth;
+}
+
+/**
+ * What stealEnd's line is chosen by, in place of the owners' worth: a breach that may steal first, then the most left to
+ * play on with. Not a price: it only orders the lines of one run, and nothing outside it reads the number.
+ */
+const stealFirst = (e: EndBoard): number => (e.kind === 'breach' && !e.noSteal ? 1000 : 0) + e.pool + e.clicks + e.grip - e.tags;
+
+/** A run's way to a steal: whether the line reaches the server's cards, the board it ends on, and, where it reaches them, the purse it leaves for the access and what the way in cost in cards and tags (lineHarm). */
+export interface StealEnd {
+  reaches: boolean;
+  end: EndBoard | null;
+  purse(): BreachPurse;
+  harm(): number;
+}
+/**
+ * Whether a run on `server` can reach its cards able to steal, and the board that line ends on. The accessed cards are not
+ * priced, which is most of a run's cost to ask, and a run with very many ways is asked at a coarser grain early (budget;
+ * a lower bound, so it can miss a steal and never invents one). Null `end`: refused.
+ */
+export function stealEnd(state: GameState, server: string): StealEnd {
+  const { reaches, end, rig, startCards } = runLine(state, server, {}, { worth: stealFirst, budget: 3000 });
+  return {
+    reaches,
+    end,
+    purse: () => endPurse(state, startCards!, end!, new Set(end!.gone.map(i => rig[i]))),
+    harm: () => {
+      const { damage, tags } = lineHarm(state, state.runner.tags, end!, end!.dest ?? server);
+      return damage + tags;
+    },
+  };
 }
 
 /** The best server of `servers` for a caller that reads the best alone, and its worth; null with none. */

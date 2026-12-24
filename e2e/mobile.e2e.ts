@@ -11,7 +11,7 @@ test('mobile portrait shell: zero overflow on 1-remote board, peeking hand, tap-
   await page.goto('/');
   await page.getByTestId('mode-computer').click();
   await page.getByTestId('opponent-ai-corp').click();
-  await page.getByTestId('start-game').click();
+  await page.locator('[data-testid^="start-game"]:visible').click();
 
   // Isolated mobile shell mounts on phone viewports
   await expect(page.getByTestId('mobile-game-shell')).toBeVisible({ timeout: 30_000 });
@@ -151,7 +151,7 @@ test('mobile Corp mirrored board: tall ice stack scrolls cleanly and new off-scr
   await page.goto('/');
   await page.getByTestId('mode-computer').click();
   await page.getByTestId('opponent-ai-runner').click();
-  await page.getByTestId('start-game').click();
+  await page.locator('[data-testid^="start-game"]:visible').click();
 
   await expect(page.getByTestId('mobile-prompt-sheet')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Keep hand' }).click();
@@ -255,7 +255,7 @@ test('mobile run sheet keeps checkable subroutines pinned and fits matching brea
   await page.goto('/');
   await page.getByTestId('mode-computer').click();
   await page.getByTestId('opponent-ai-corp').click();
-  await page.getByTestId('start-game').click();
+  await page.locator('[data-testid^="start-game"]:visible').click();
 
   await expect(page.getByTestId('mobile-prompt-sheet')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Keep hand' }).click();
@@ -345,7 +345,7 @@ test('mobile landscape phone renders side-by-side boards without page overflow',
   await page.goto('/');
   await page.getByTestId('mode-computer').click();
   await page.getByTestId('opponent-ai-corp').click();
-  await page.getByTestId('start-game').click();
+  await page.locator('[data-testid^="start-game"]:visible').click();
 
   await expect(page.getByTestId('mobile-game-shell')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('mobile-game-shell')).toHaveAttribute('data-layout', 'landscape');

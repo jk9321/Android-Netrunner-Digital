@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CARDS } from '../src/data/cards';
-import { BETA_OTHER_DECK_IDS, DeckList, STARTER_DECKS, betaDefaultDecks, deckCodes, identitySide, isTestPoolDeck } from '../src/data/decks';
+import { BETA_OTHER_DECK_IDS, DeckList, STARTER_DECKS, betaDefaultDecks, deckCodes, identitySide, testPoolOf } from '../src/data/decks';
 import { NSG_SAMPLE_DECKS } from '../src/data/testDecks/nsgSamples';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
@@ -10,13 +10,15 @@ import { validateDeck } from '../src/core';
 describe('beta default decks', () => {
   const decks = betaDefaultDecks();
 
-  it('lists the whole Standard pool and exactly one deck for every identity the pool lacks', () => {
-    expect(decks.filter(isTestPoolDeck).map(d => d.id).sort()).toEqual(STANDARD_POOL_DECKS.map(d => d.id).sort());
-    const others = decks.filter(d => !isTestPoolDeck(d));
+  it('lists the whole Standard pool and one deck for every identity it lacks, unless the Startup pool has that very deck', () => {
+    expect(decks.filter(d => testPoolOf(d) === 'standard').map(d => d.id).sort()).toEqual(STANDARD_POOL_DECKS.map(d => d.id).sort());
+    const others = decks.filter(d => !testPoolOf(d));
     expect(others.map(d => d.id).sort()).toEqual([...BETA_OTHER_DECK_IDS].sort());
     const covered = new Set(STANDARD_POOL_DECKS.map(d => d.identity));
     const uncovered = ALL_CARDS.filter(c => c.type_code === 'identity' && !covered.has(c.title)).map(c => c.title).sort();
-    expect(others.map(d => d.identity).sort()).toEqual(uncovered);
+    expect([...others.map(d => d.identity), 'Méliès U: Only the Brightest'].sort()).toEqual(uncovered);
+    const list = (d: DeckList) => JSON.stringify([d.identity, Object.entries(d.cards).sort()]);
+    for (const d of decks.filter(d => testPoolOf(d) === 'startup')) expect(decks.filter(x => list(x) === list(d)).map(x => x.id)).toEqual([d.id]);
   });
 
   it('goes Corp then Runner, the starter first, then faction by faction with an identity\'s decks together', () => {
@@ -33,7 +35,7 @@ describe('beta default decks', () => {
   });
 
   it('marks the held-back decks by name only', () => {
-    expect(decks.filter(d => d.name.startsWith('[Held back] ')).map(d => d.id).sort()).toEqual([...STANDARD_HELD_BACK].sort());
+    expect(decks.filter(d => testPoolOf(d) === 'standard' && d.name.startsWith('[Held back] ')).map(d => d.id).sort()).toEqual([...STANDARD_HELD_BACK].sort());
     for (const d of STANDARD_POOL_DECKS) expect(decks.find(x => x.id === d.id)!.cards).toEqual(d.cards);
   });
 
