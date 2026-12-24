@@ -8,6 +8,7 @@ import { NSG_SAMPLE_DECKS } from './testDecks/nsgSamples';
 import { NRDB_TEST_DECKS } from './testDecks/nrdb';
 import { IDENTITY_TEST_DECKS } from './testDecks/identityDecks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from './testDecks/standardPool';
+import { STARTUP_HELD_BACK, STARTUP_POOL_DECKS } from './testDecks/startupPool';
 
 /**
  * Premade decks that ship with the game: only the two official System Gateway
@@ -64,8 +65,9 @@ export const STARTER_DECKS: DeckList[] = [
 ];
 
 /**
- * Beta's deck picker lists the whole Standard pool, the decks the AI test games play, then one deck
- * for each identity the pool doesn't cover, so every identity can be tested. Those are human-built
+ * Beta's deck picker lists the whole Standard and Startup pools, the decks the AI test games play, then one
+ * deck for each identity the Standard pool doesn't cover (none for Méliès U: its deck is the Startup pool's
+ * su-reflections-on-the-past), so every identity can be tested. Those are human-built
  * NetrunnerDB lists (tournament results, then the most-liked lists fully playable with our sets);
  * The Syndicate and The Catalyst only have their official starters. betaDefaultDecks sorts them.
  * Other test decks stay importable with Bulk import.
@@ -76,7 +78,6 @@ export const BETA_OTHER_DECK_IDS: string[] = [
   'nrdb-nightmare-of-the-moon', // Poétrï Luxury Brands
   'nrdb-brasilia-df', // Thunderbolt Armaments
   'nrdb-honest-pt', // PT Untaian
-  'vp-reflections-on-the-past', // Méliès U (banned in Standard: its Startup list stays)
   'nrdb-lizard-enforcement', // A Teia
   'nrdb-dark-fate-but-its', // Synapse Global
   'nrdb-pride-final', // Editorial Division
@@ -115,10 +116,12 @@ function codeOf(title: string): string {
 /** Picker order of the factions: neutral last. */
 const FACTION_ORDER = ['haas-bioroid', 'jinteki', 'nbn', 'weyland-consortium', 'anarch', 'criminal', 'shaper'];
 
-/** True for a deck of the Standard pool, the decks the AI test games play (its ids alone start with `std-`). */
-export function isTestPoolDeck(deck: DeckList): boolean {
-  return deck.id.startsWith('std-');
+/** The format of the test pool a deck belongs to, the decks the AI test games play (Standard ids alone start with `std-`, Startup ids with `su-`), or null. */
+export function testPoolOf(deck: DeckList): 'standard' | 'startup' | null {
+  return deck.id.startsWith('std-') ? 'standard' : deck.id.startsWith('su-') ? 'startup' : null;
 }
+
+const markHeldBack = (pool: DeckList[], heldBack: string[]): DeckList[] => pool.map(d => (heldBack.includes(d.id) ? { ...d, name: `[Held back] ${d.name}` } : d));
 
 /**
  * Beta's picker decks: Corp then Runner, each side's starter first, then by faction and identity title
@@ -127,7 +130,8 @@ export function isTestPoolDeck(deck: DeckList): boolean {
 export function betaDefaultDecks(): DeckList[] {
   const others = [...STARTER_DECKS, ...NSG_SAMPLE_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS];
   const decks = [
-    ...STANDARD_POOL_DECKS.map(d => (STANDARD_HELD_BACK.includes(d.id) ? { ...d, name: `[Held back] ${d.name}` } : d)),
+    ...markHeldBack(STANDARD_POOL_DECKS, STANDARD_HELD_BACK),
+    ...markHeldBack(STARTUP_POOL_DECKS, STARTUP_HELD_BACK),
     ...BETA_OTHER_DECK_IDS.map(id => {
       const deck = others.find(d => d.id === id);
       if (!deck) throw new Error(`Unknown beta deck ${id}`);

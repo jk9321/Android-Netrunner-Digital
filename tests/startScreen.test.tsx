@@ -258,7 +258,7 @@ describe('Deck picker format badges', () => {
     expect(byId.get('nrdb-florian-sable')!.displayFormats).toEqual(['casual']);
     expect(byId.get('nrdb-florian-sable')!.casualReason).toMatch(/Sintashta: Symphonic Prodigy is banned in Standard/);
     // Startup-legal deck with a Standard-banned identity -> Startup only
-    expect(byId.get('vp-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
+    expect(byId.get('su-reflections-on-the-past')!.displayFormats).toEqual(['startup']);
     // Standard-only deck -> Standard
     expect(byId.get('nrdb-lizard-enforcement')!.displayFormats).toEqual(['standard']);
     // Legal in both Startup and Standard -> both badges (no beta default is any more: a test deck)
