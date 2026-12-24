@@ -320,9 +320,9 @@ function derezToCome(state: GameState): boolean {
 
 /**
  * The servers whose walk passed its budget in a Runner decision, by the decision's anchor, with the grain that answered:
- * the decision's later questions of the same server, ice and installed programs start at that grain, so the walk that is
- * sure to be thrown away again is mostly not made (another question of the server can be small enough for the full walk:
- * it gets the coarser one's lower bound, WalkGrain). A changed rig or ice is asked in full. The Corp's decisions keep
+ * the decision's later questions of the same server, ice and installed programs start at that grain, so a full walk that
+ * would most likely be thrown away again is not made. A question small enough for the full walk (fewer clicks or credits
+ * left, say) then gets the coarser one's lower bound (WalkGrain) in its place. A changed rig or ice is asked in full. The Corp's decisions keep
  * nothing here: every question of theirs starts with the full walk.
  */
 const overBudget = new WeakMap<object, Map<string, WalkGrain>>();
