@@ -113,11 +113,11 @@ export function payoutWorth(profile: CardProfile, turns: number, hosted = profil
 /** The card's profile. */
 export const profileOf = (code: string): CardProfile | undefined => CARD_PROFILES[code];
 
-/** Worth of a profiled card still to be rezzed (Corp): its payouts less its rez cost. */
-export function unrezzedWorth(state: GameState, code: string, iced = false): number | undefined {
+/** Worth of a profiled card still to be rezzed (Corp): its payouts less its rez cost; `left` as payoutWait's. */
+export function unrezzedWorth(state: GameState, code: string, iced = false, left = false): number | undefined {
   const profile = profileOf(code);
   if (!profile) return undefined;
-  return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced);
+  return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced, left), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced, left);
 }
 
 /* The install score a profiled Corp econ asset gets, the entry econScale. */

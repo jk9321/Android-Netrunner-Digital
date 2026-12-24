@@ -42,17 +42,19 @@ const drawBonus = (code: string): number => logValue('cardDrawn', 'drawBonus', u
  * its damage (CorpEffectContext.clockReads).
  */
 export const corpKeepValue = (code: string, state?: GameState, rezzed = false, at?: RootPlace, clockReads = false): number =>
-  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced) ?? effectAt(effect(state, code, rezzed, at?.iced, at?.slot, clockReads), at?.slot?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.slot?.server);
+  logValue('cardBeforeInstall', 'corpKeepValue', state, (state ? unrezzedWorth(state, code, at?.iced, at?.left) ?? effectAt(effect(state, code, rezzed, at?.iced, at?.slot, clockReads, at?.left), at?.slot?.central) : undefined) ?? (CARD_VALUES[code]?.keep ?? P(K.defaultKeep)) + drawBonus(code), code, rezzed, at?.iced, at?.slot?.server, at?.left);
 /**
  * Where a root card sits, as its worth reads it: ice in front of its server, and its server's slot (effectValues.ts
  * rootSlot: central or remote, the runs made there and an access there; undefined for an upgrade that moves itself).
+ * `left`: the Runner is choosing to trash it now or leave it, so no risk of a later trash is taken off (payoutWait's `left`).
  */
 export interface RootPlace {
   iced: boolean;
   slot: RootSlot | undefined;
+  left: boolean;
 }
 /** A card's worth from what it does (effectValues.ts). */
-const effect = (state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false) => (effectsOn() ? corpEffect(state, code, rezzed, iced, slot, clockReads) : undefined);
+const effect = (state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false, left = false) => (effectsOn() ? corpEffect(state, code, rezzed, iced, slot, clockReads, left) : undefined);
 /** An econ asset (a card profile or an `econ` entry): a type test, not a price. */
 export const isEconAsset = (code: string): boolean => !!profileOf(code) || CARD_VALUES[code]?.econ !== undefined;
 /** An upgrade's worth in a scoring remote and on HQ or R&D; at `slot` (an installed one, effectValues.ts rootSlot) both read that server. */

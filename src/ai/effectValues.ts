@@ -580,19 +580,20 @@ export interface CorpEffect {
 
 /**
  * Corp assets and upgrades, in credits: each card's formula is its `corp` entry in src/ai/cards/. `iced`: an asset in a
- * server with ice in front of it (assetRisk's iced rate); false for a card not installed or in a bare server.
+ * server with ice in front of it (assetRisk's iced rate); false for a card not installed or in a bare server. `left`: the
+ * Runner's trash-or-leave price of an installed asset, with no risk of a later trash: that trash is the choice being priced.
  */
-export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false): CorpEffect | undefined {
+export function corpEffect(state: GameState, code: string, rezzed = false, iced = false, slot?: RootSlot, clockReads = false, left = false): CorpEffect | undefined {
   // A rezzed card's rez cost is paid already (else rezzedWorth takes it off twice)
   const cost = rezzed ? 0 : getCardDefinition(code).cost ?? 0;
-  const risk = getCardDefinition(code).type_code === 'asset' ? assetRisk(state, iced) : P(K.payoutCorpBare);
+  const risk = getCardDefinition(code).type_code !== 'asset' ? P(K.payoutCorpBare) : left ? 0 : assetRisk(state, iced);
   const agenda = pointGain(progress(state, 'corp'), agendaOdds(state, 'corp').points);
   const card = cardRate(state, 'corp', 'now');
   // A tag on the Runner: 4 of the formulas read it, so it is worked out on the first read, at the
   // formula's entry (the readers destructure it there: same order, same pricing context) and kept for a second read
   let tag: number | undefined;
   const fx = corpFormula(state, code, { cost, rezzed, agenda, card, risk, slot, clockReads, get tag() { return (tag ??= tagsWorth(state, 'corp', 1)); } });
-  logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced);
+  logValue('cardBeforeInstall', 'corpEffect', state, fx?.keep ?? NaN, code, rezzed, iced, left);
   return fx;
 }
 
