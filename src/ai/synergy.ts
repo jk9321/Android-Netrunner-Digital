@@ -33,6 +33,8 @@ export const tuning = {
     runnerReply: true,
     /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). An off switch for ablations; delete it when they are done. */
     turnPlanner: { runner: true },
+    /** The Runner looks once a turn for a set-up and a run that steal from a remote its own plan does not run, and plays it (runner/stealLine.ts). */
+    stealLine: false,
     /**
      * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
      * the server's stake. Corp only.

@@ -655,6 +655,9 @@ export interface CardAI {
   /** Credits the card's text gains outright ("Gain N credits" at the start of a sentence: Hedge Fund 9, Sure Gamble 9): a
    * money card's gross gain (valueModel.ts moneyGain, handValues.ts playedWorth). */
   printedGain?: number;
+  /** An event that only gains credits or draws cards, as it is played ("Gain N credits", "Draw N cards" first, no other cost): a set-up
+   * play of a steal line (runner/stealLine.ts). */
+  gainOnly?: true;
   /** Counters the card puts on itself when installed ("When you install this resource, load 12 credits onto it": Red Team;
    * Devadatta's 2 power counters): handValues.ts loadedWorth. */
   installLoads?: { n: number; counter: 'credit' | 'virus' | 'power' };

@@ -298,9 +298,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     promptAnswer: ({ state, side, prompt, memory }) => (side === 'runner' && prompt.kind === 'effect_cards' ? { kind: 'effect_cards', cardInstanceIds: taoSwap(state, memory) } : undefined),
   },
   // Creative Commission
-  '30020': { printedGain: 5, mulliganKeep: true, synergy: { gives: { econ: 1 } } },
+  '30020': { gainOnly: true, printedGain: 5, mulliganKeep: true, synergy: { gives: { econ: 1 } } },
   // VRcation
-  '30021': { takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
+  '30021': { gainOnly: true, takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
   // DZMZ Optimizer
   '30022': {
     synergy: { gives: { install: 1 }, wants: { breakers: 0.5 } },
@@ -372,7 +372,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     },
   },
   // Sure Gamble
-  '30030': { printedGain: 9, mulliganKeep: true, synergy: { gives: { econ: 1.5 } } },
+  '30030': { gainOnly: true, printedGain: 9, mulliganKeep: true, synergy: { gives: { econ: 1.5 } } },
   // T400 Memory Diamond
   '30031': {
     synergy: { wants: { draw: 1 } },

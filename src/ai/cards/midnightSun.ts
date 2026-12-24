@@ -72,7 +72,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Running Hot: 3 clicks for 1 credit, a click and a core damage (paid as it is played: the simulated play)
   '33003': { synergy: { gives: { runs: 1 } } },
   // Steelskin Scarring: draw 3; 2 more when trashed from the grip or stack
-  '33004': { takesFromRd: true, synergy: { gives: { draw: 2 }, wants: { discard: 0.5 } } },
+  '33004': { gainOnly: true, takesFromRd: true, synergy: { gives: { draw: 2 }, wants: { discard: 0.5 } } },
   // Ghosttongue: each event costs 1 less (its core damage is paid as it installs)
   '33005': {
     synergy: { gives: { econ: 1 }, wants: { damage: 0.5 } },
