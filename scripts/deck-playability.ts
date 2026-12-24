@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { ParsedDeck, normalizeTitle, parseNetrunnerDbUrl, resolveImport } from '../src/data/deckImport';
 import { CARD_SETS } from '../src/core/cards';
-import { getFormat } from '../src/core/formats';
+import { validateDeck } from '../src/core';
+import { getFormat, isFormatId } from '../src/core/formats';
+import { deckCodes } from '../src/data/decks';
 import {
   DeckGap,
   IMPLEMENTED_PACKS,
@@ -27,6 +29,9 @@ import {
  *   --within sg,ms,ph          only decklists whose every card is printed in these packs
  *                              (era Startup pool), on top of our own sets; "standard" = the
  *                              current Standard card pool (formats.ts)
+ *   --format startup           only decklists fully playable and legal in that format today (formats.ts), grouped by
+ *                              identity, most votes first: the candidates for a format's test pool
+ *   --entries su-              also print each listed deck as a test-pool entry (DeckList) with that id prefix
  *   --side corp|runner
  *   --candidates ms,ph         sets to rank (default: the Standard-legal sets we lack; rotated
  *                              sets such as System Update 2021 are never candidates)
@@ -70,6 +75,7 @@ interface NrdbDecklist {
   date_creation: string;
   user_name: string;
   mwl_code: string | null;
+  votes_count: number;
   cards: Record<string, number>;
 }
 
@@ -101,6 +107,12 @@ const standardSets = getFormat('standard').sets!;
 const within = list('within')?.flatMap(p => (p === 'standard' ? standardSets : [p]));
 const pool = within && new Set([...within, ...IMPLEMENTED_PACKS]);
 const side = opt('side');
+const formatArg = opt('format');
+if (formatArg !== undefined && !isFormatId(formatArg)) {
+  console.error(`--format: no format named ${formatArg}`);
+  process.exit(1);
+}
+const format = formatArg;
 const isIdentity = (code: string) => byCode.get(code)?.type_code === 'identity';
 const kept = decklists.filter(dl => {
   if (flag('startup') && !dl.mwl_code?.startsWith('startup')) return false;
@@ -116,7 +128,7 @@ const kept = decklists.filter(dl => {
 });
 
 // Check each decklist against our pool
-const results = kept.map(dl => {
+const checked = kept.map(dl => {
   const parsed: ParsedDeck = { name: dl.name, entries: [] };
   for (const [code, count] of Object.entries(dl.cards)) {
     const card = byCode.get(code);
@@ -133,25 +145,50 @@ const results = kept.map(dl => {
     name: dl.name,
     date: dl.date_creation.slice(0, 10),
     author: dl.user_name,
+    votes: dl.votes_count,
     mwl: dl.mwl_code,
     identity: parsed.identity,
     playable: r.playable,
     legal: r.playable && r.problems.length === 0,
     problems: r.problems,
     missing: r.missing,
+    deck: r.deck,
+    inFormat: !!format && r.playable && !!r.deck && validateDeck({ ...deckCodes(r.deck), format }).length === 0,
   };
 });
+const results = format ? checked.filter(r => r.inFormat) : checked;
 
 const shown = flag('playable') ? results.filter(r => r.playable) : results;
 shown.sort((a, b) => Number(b.playable) - Number(a.playable) || a.missing.length - b.missing.length || a.date.localeCompare(b.date));
+if (format) shown.sort((a, b) => a.deck!.side.localeCompare(b.deck!.side) || a.identity!.localeCompare(b.identity!) || b.votes - a.votes);
 console.log(`\nOur sets: ${CARD_SETS.map(s => s.name).join(', ')}`);
 console.log(`Checked ${results.length} of ${decklists.length} decklists; ${results.filter(r => r.playable).length} fully playable, ${results.filter(r => r.legal).length} also legal.\n`);
 for (const r of shown) {
   const head = r.playable ? (r.legal ? 'PLAYABLE' : 'PLAYABLE (not legal)') : `MISSING ${r.missing.reduce((n, m) => n + m.count, 0)}`;
-  console.log(`${head.padEnd(20)} ${r.date} ${r.name} by ${r.author} (${r.identity ?? 'no identity'})\n${' '.repeat(21)}${r.url}`);
+  console.log(`${head.padEnd(20)} ${r.date} ${r.name} by ${r.author} (${r.identity ?? 'no identity'}), ${r.votes} votes\n${' '.repeat(21)}${r.url}`);
   if (r.playable && !r.legal) console.log(`${' '.repeat(21)}${r.problems.join('; ')}`);
   for (const g of groupMissingBySet(r.missing)) {
     console.log(`${' '.repeat(21)}${g.set}: ${g.cards.map(m => `${m.count}x ${m.title}`).join(', ')}`);
+  }
+}
+
+const prefix = opt('entries');
+if (prefix) {
+  const slug = (name: string) =>
+    name.replace(/\[[^\]]*\]|\([^)]*\)/g, '').normalize('NFKD').replace(/[\p{M}'’]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  console.log('\nTest-pool entries:');
+  for (const r of shown.filter(r => r.playable && r.deck)) {
+    const { side, identity, cards } = r.deck!;
+    const text = (v: unknown) => JSON.stringify(v);
+    console.log(`  {
+    id: ${text(prefix + slug(r.name))},
+    name: ${text(r.name.trim())},
+    side: ${text(side)},
+    identity: ${text(identity)},
+    source: 'netrunnerdb',${format ? `\n    format: '${format}',` : ''}
+    credit: ${text(`By ${r.author} on NetrunnerDB: ${r.name.trim()} (netrunnerdb.com/en/decklist/${r.id})`)},
+    cards: ${text(cards)},
+  },`);
   }
 }
 

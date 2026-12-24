@@ -16,6 +16,7 @@ import { createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from './nsg-sample-decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
+import { STARTUP_POOL_DECKS } from '../src/data/testDecks/startupPool';
 import { createAgent } from '../src/ai';
 import type { GameRecord } from './lossLog';
 import { applyPlanOff } from '../src/ai/synergy';
@@ -25,15 +26,18 @@ const diag = installDiagnostics();
 // Decision seconds per side and the tested Corp's look-ahead work per game (agent-time.ts), on each record as `time`
 const clock = agentClock(diag);
 
-// DECKS naming a std- prefix plays the Standard pool (src/data/testDecks/standardPool.ts) narrowed as corp-losses.ts
+// DECKS naming a std- prefix plays the Standard pool (src/data/testDecks/standardPool.ts), su- the Startup pool
+// (startupPool.ts), Startup v Startup only: never both at once. Narrowed as corp-losses.ts
 // narrows its pool (prefixes, corp=x / runner=x for one side); otherwise the starter + sample pool (ALL_DECKS: the two starters and NSG's sample decks; main offers only the starters), as always
 const entries = (process.env.DECKS ?? '').split(',').filter(Boolean);
 const sidePrefixes = (side: 'corp' | 'runner') => {
   const own = entries.filter(e => e.startsWith(side + '=')).map(e => e.slice(side.length + 1));
   return own.length ? own : entries.filter(e => !e.includes('='));
 };
-const standard = entries.some(e => e.replace(/^(corp|runner)=/, '').startsWith('std-'));
-const DECKS = standard ? STANDARD_POOL_DECKS.filter(d => sidePrefixes(d.side).length === 0 || sidePrefixes(d.side).some(p => d.id.startsWith(p))) : ALL_DECKS;
+const names = (prefix: string) => entries.some(e => e.replace(/^(corp|runner)=/, '').startsWith(prefix));
+if (names('std-') && names('su-')) throw new Error('DECKS names both the Standard (std-) and the Startup (su-) pool: play them in separate runs');
+const formatPool = names('std-') ? STANDARD_POOL_DECKS : names('su-') ? STARTUP_POOL_DECKS : null;
+const DECKS = formatPool ? formatPool.filter(d => sidePrefixes(d.side).length === 0 || sidePrefixes(d.side).some(p => d.id.startsWith(p))) : ALL_DECKS;
 const [gamesArg, levelArg] = process.argv.slice(2).filter(a => a !== '--');
 const games = Number(gamesArg ?? 1);
 const level = (levelArg ?? 'normal') as 'normal' | 'hard';
