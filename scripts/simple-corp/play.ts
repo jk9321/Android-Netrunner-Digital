@@ -15,6 +15,7 @@ import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { STARTUP_POOL_DECKS } from '../../src/data/testDecks/startupPool';
+import { WIDE_LIST_DECKS } from './wide-lists-decks';
 import { createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
@@ -32,7 +33,7 @@ const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.mat
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
 const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
-const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, ...STARTUP_POOL_DECKS];
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, ...STARTUP_POOL_DECKS, ...WIDE_LIST_DECKS];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
   if (!d) throw new Error('no deck ' + name);
