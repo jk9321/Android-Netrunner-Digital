@@ -13,9 +13,12 @@ permissions:
   contents: write
   issues: write
 
+# One save at a time, since each pushes to beta. queue: max keeps every waiting run;
+# without it GitHub cancels the waiting run when another issue is opened.
 concurrency:
   group: playtest-game
   cancel-in-progress: false
+  queue: max
 
 jobs:
   save:
@@ -60,7 +63,14 @@ jobs:
           git add "${{ steps.decode.outputs.path }}"
           # Already saved by hand: nothing to commit, still comment and close
           git diff --cached --quiet || git commit -m "Add playtest game from issue #$NUMBER"
-          for i in 1 2 3; do git pull --rebase origin beta && git push origin HEAD:beta && break; sleep 5; done
+          for i in 1 2 3; do
+            git pull --rebase origin beta && git push origin HEAD:beta && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          # Fail here so the issue stays open instead of being closed as saved
+          echo "::error::Could not push the game to beta"
+          exit 1
       - name: Comment and close
         run: |
           gh issue comment "$NUMBER" --body "Saved to \`${{ steps.decode.outputs.path }}\` on beta (score it with \`npx vite-node scripts/human-agreement.ts\`)."
