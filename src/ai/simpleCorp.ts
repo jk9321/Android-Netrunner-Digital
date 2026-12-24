@@ -132,6 +132,11 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
+  /**
+   * Wide plan: at the R&D count the draw step already stops at (jamRdCards), the plan's other steps that draw (drawInstall,
+   * rootRez, engine) leave out a play whose settled board holds fewer cards in R&D. Off; kept only if its arm clears its bar.
+   */
+  planThinRd: false,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
@@ -329,6 +334,13 @@ export function widePlanDeck(s: GameState): boolean {
   if (!copies || copies + (returnsOnScoreOf(s.corp.identity.cardCode) ? 3 : 0) < SIMPLE.wideCopies) return false;
   const points = cards.filter(isAgenda).map(c => cardDef(c).agenda_points ?? 0);
   return points.length > 0 && 3 * Math.min(...points) >= pointsToWin(s, 'corp');
+}
+
+/** SIMPLE.planThinRd: a wide plan deck with R&D at the draw step's stop, where `a` draws (its settled board has fewer R&D cards). */
+function drawsAtThinRd(m: Main, a: GameAction | undefined): boolean {
+  if (!a || !SIMPLE.planThinRd || m.s.corp.rd.length > SIMPLE.jamRdCards || !widePlanDeck(m.s)) return false;
+  const after = settledOnce(m.ctx.view, a);
+  return !!after && after.corp.rd.length < m.ctx.view.corp.rd.length;
 }
 
 /** Remotes with ice in front and nothing in the root: where the plan's next root card goes. */
@@ -1107,7 +1119,7 @@ const STEPS: Record<string, Step> = {
   // after it still rezzes the cheapest unrezzed ice in front of an agenda, or the pay-out card in HQ pays now
   drawInstall: m => {
     const a = playFromHq(m, code => !!SYNERGY[code]?.gives?.draw && !!SYNERGY[code]?.gives?.install);
-    if (!a) return undefined;
+    if (!a || drawsAtThinRd(m, a)) return undefined;
     const after = netCredits(m.ctx.view, a)?.after;
     if (!after) return undefined;
     const payout = playFromHq(m, icedRootsPayoff);
@@ -1124,7 +1136,7 @@ const STEPS: Record<string, Step> = {
     for (const a of m.ctx.legal) {
       if (a.type !== 'REZ_CARD') continue;
       const card = findInstalled(m.s, a.cardInstanceId);
-      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor)) continue;
+      if (!card || isIce(card) || waitsForRun(card) || !rezAllowed(m.s, card, m.floor) || drawsAtThinRd(m, a)) continue;
       const cost = safeRezCost(m.s, card);
       // Below the floor only a rez that costs nothing (Mitra Aman) or whose use right after it pays back more than the rez
       // (a click-only money asset)
@@ -1153,7 +1165,10 @@ const STEPS: Record<string, Step> = {
     }
     return undefined;
   },
-  engine: m => engineAction(m.ctx, m.floor),
+  engine: m => {
+    const a = engineAction(m.ctx, m.floor);
+    return drawsAtThinRd(m, a) ? undefined : a;
+  },
   // v1: a rich Corp ices deeper
   rich: m => {
     if (m.credits < m.floor + SIMPLE.richAbove || !m.iceInHq.length || !m.remote) return undefined;

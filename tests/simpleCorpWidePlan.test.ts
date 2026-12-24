@@ -78,6 +78,25 @@ describe('the wide plan steps', () => {
     expect(rules(board(play + rez))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
     expect(rules(board(play + rez - 1))).toMatchObject({ type: 'GAIN_CREDIT' });
   });
+  it('planThinRd: at the draw step\'s R&D count, Top-Down Solutions (it draws) waits for a credit click', () => {
+    SIMPLE.planSteps = ['drawInstall', 'money'];
+    const board = (rd: number) => {
+      const s = hsr(['Top-Down Solutions', 'Drafter', 'Wage Workers'], 20);
+      const agenda = s.corp.rd.find(c => cardDef(c).type_code === 'agenda')!;
+      installCorpForTest(s, agenda.cardCode, 'remote-1', false);
+      installIceForTest(s, s.corp.hq[1].cardCode, 'remote-1', false);
+      s.corp.rd = s.corp.rd.slice(0, rd);
+      return s;
+    };
+    try {
+      expect(rules(board(SIMPLE.jamRdCards))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
+      SIMPLE.planThinRd = true;
+      expect(rules(board(SIMPLE.jamRdCards))).toMatchObject({ type: 'GAIN_CREDIT' });
+      expect(rules(board(SIMPLE.jamRdCards + 1))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
+    } finally {
+      SIMPLE.planThinRd = false;
+    }
+  });
 });
 
 // The take-back from Archives brings the scoring card back when HQ holds none; a question that shuffles the chosen cards
