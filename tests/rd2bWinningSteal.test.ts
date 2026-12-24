@@ -80,7 +80,9 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // The iced-remote factor (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR): remote-2's unseen card behind 2 ice reads the
     // measured share (remote-2 6.67671183238656 -> 10.0827), and the zones conserve the pool (HQ 10.102815090026509 ->
     // 9.4334, R&D 3.1310555106790012 -> 3.0895)
-    const beta: Record<string, number> = { hq: 9.43336221320947, rd: 3.0894631943388435, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
+    // The measured bare-asset risk in the Runner's frames (cardProfiles.ts bareAssetRisk, not this game's record, which counts
+    // facedown assets): HQ 9.43336221320947 -> 10.0091, the rest unchanged
+    const beta: Record<string, number> = { hq: 10.009060287182876, rd: 3.0894631943388435, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
