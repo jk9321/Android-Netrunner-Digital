@@ -14,6 +14,8 @@ export interface DsCard {
   rezzed?: boolean;
   card_id?: string;
   title?: string;
+  /** Which back of a double-sided identity is up, from 1; none on its front. */
+  face?: number;
   counters?: Record<string, number>;
   /** The oid of the card it is hosted on. */
   host?: string;
@@ -58,8 +60,8 @@ export interface DsPrompt {
   id: string;
   kind: string;
   options: DsOption[];
-  /** `server`: the server of a choice of access. */
-  context?: { at?: string; remaining?: number; server?: string };
+  /** `server`: the server of a choice of access. `amount`: what is to be paid. `picked`: how many cards are chosen already. */
+  context?: { at?: string; remaining?: number; server?: string; amount?: number; picked?: number };
   /** The id of the option taken when you let it be. */
   default?: string | null;
   /** The card that asks, where one does. */
@@ -70,7 +72,8 @@ export interface DsPrompt {
 
 export interface DsView {
   you: SideCode;
-  turn: { number: number; active: SideCode; runs?: number };
+  /** `mark`: the central server that is the Runner's mark this turn, once identified. */
+  turn: { number: number; active: SideCode; runs?: number; mark?: string };
   winner: SideCode | null;
   corp: { credits: number; clicks: number; bad_publicity: number; agenda_points: number; hand_size?: number; hq_count: number; rd_count: number; identity: DsCard[]; score_area: DsCard[] };
   runner: {
@@ -101,10 +104,12 @@ export interface DsView {
   time_travel?: unknown;
 }
 
-/** A line of the stream, by the fields the contract gives meaning to (never its English text). */
+/** A line of the stream. Read by the fields the contract gives meaning to; its text only for who trashed a card (WORDS.log). */
 export interface DsLogLine {
   seq: number;
   type: string;
+  text?: string;
+  /** On a turn's first line. */
   side?: SideCode;
   run_start?: boolean;
   /** On a run's first line and its success line. */
@@ -139,12 +144,12 @@ export interface DsDecks {
 
 /**
  * Words the contract doesn't list. Those marked "seen" were on real pages (the site's public practice scenarios and
- * puzzles, 2026-12-24), "code" are names the site's own page checks for, and "guess" ones have been met nowhere. A word
+ * puzzles, and games in its own rules engine, scripts/datastream/local.ts, 2026-12-24), "code" are names the site's own page checks for, and "guess" ones have been met nowhere. A word
  * that is not in these lists stops the bridge; it is never read as the nearest one.
  */
 export const WORDS = {
   /** run.phase (seen, but `initiation`: code). */
-  phases: { initiation: 'initiation', 'approach ice': 'approach_ice', 'encounter ice': 'encounter_ice', movement: 'movement', success: 'access', 'success (breach)': 'access' },
+  phases: { initiation: 'initiation', 'approach ice': 'approach_ice', 'encounter ice': 'encounter_ice', movement: 'movement', success: 'access', 'success (breach)': 'access', breach: 'access', 'run ends': 'access' },
   /** prompt.context.at of a run's paid ability windows (seen, but the first and fourth: code). */
   runWindows: {
     step_initiation_paw: 'run_initiation',
@@ -158,7 +163,7 @@ export const WORDS = {
     step_corp_turn_draw_phase_paw: 'corp_draw',
     step_corp_turn_action_phase_paw: 'corp_action',
     step_corp_turn_discard_phase_paw: 'corp_discard',
-    step_runner_turn_begin_paw: 'runner_turn_start',
+    step_runner_turn_action_phase_paw: 'runner_turn_start',
     step_runner_turn_loop_paw: 'runner_action',
     step_runner_turn_discard_phase_paw: 'runner_discard',
   },
@@ -166,6 +171,18 @@ export const WORDS = {
   kinds: { action: 'action', window: 'paid_ability_window', mulligan: 'mulligan', discard: 'discard', access: 'mid_access', jackOut: 'jack_out', accessOrder: 'access_choice' },
   /** prompt.kind that asks where a move already chosen goes (seen: choose_server; code: the others). */
   placing: ['choose_server', 'choose_ice', 'choose_host'],
+  /** The one of them that a card may ask before the card it installs (seen). */
+  server: 'choose_server',
+  /** prompt.kind that offers each card that may act now, and to pass (seen). */
+  reactions: ['reaction_window', 'interrupt_window'],
+  /** prompt.kind that asks which credits pay a cost already chosen (seen). */
+  paying: 'pay_source',
+  /** prompt.kind that asks whether to pay for a steal: asked by the run's card, or none (seen). */
+  stealing: 'steal_cost',
+  /** prompt.kind that divides a discount between installing and rezzing (seen). */
+  splitting: 'choose_split',
+  /** prompt.kind whose answers are amounts (seen: trace_spend; code: the others). */
+  amounts: ['trace_spend', 'choose_number', 'choose_x'],
   /** prompt.kind that asks what an install trashes to make room (seen). */
   makingRoom: ['install_trash', 'install_trash_optional'],
   /** Card.counters (seen, but `power` and `agenda`: code). `advancement` is a field of its own in our engine. */
@@ -182,14 +199,24 @@ export const WORDS = {
     rez: 'rez',
     boost: 'pump',
     breaks: 'break',
+    selfBreak: 'selfbreak',
     paid: 'paid',
     jackOut: 'jack_out',
     mulligan: 'mulligan',
     steal: 'steal',
     accessRest: 'access_rest',
+    trigger: 'trigger',
+    pool: 'pool',
+    amount: 'n',
+    cost: 'cost',
   },
   /** The verbs of the answers that do nothing (seen). */
-  declining: ['pass', 'no', 'done', 'keep', 'continue'],
+  declining: ['pass', 'no', 'done', 'keep', 'continue', 'decline', 'none', 'stop'],
+  /** How a trash line ends (seen): no field says who trashed the card, or from where. */
+  log: {
+    byRunner: /\bis trashed by (?!(net|meat|core) damage)/,
+    fromHand: /\bby (net|meat|core) damage\b|\bfrom the top\b/,
+  },
   /** What an option's label says, where it has no verb. */
   labels: {
     credit: /\bcredit\b/i,
@@ -205,14 +232,36 @@ export const WORDS = {
     breaks: /\bbreak\b/i,
     jackOut: /\bjack(ing)? out\b/i,
     mulligan: /\bmulligan\b/i,
+    /** Our own engine's labels for an answer that does nothing. */
+    ourDecline: /^(no|none|stop|neither|don.t|do not|leave|stay|save|skip|pass|keep)\b|^prevent none$/i,
+    /** Our own engine's question about a deck's top card. */
+    onTop: /the top card of (?:R&D|your stack) is (.+?)\. /,
+    /** The answer that takes every effect of a list. */
+    all: /^resolve all\b/i,
+    /** A triggered ability that may be declined. */
+    optional: /\boptional\)$/,
+    /** A rez paid with credits alone. */
+    plainRez: /\(\d+c\)$/,
+    /** Between what a break costs and the subroutines it breaks. */
+    toBreak: / to break /,
+    /** A credit cost. */
+    costs: /\d+(?=c\b)/g,
+    /** How much of a payment the credit pool gives. */
+    fromPool: /(\d+) from your credit pool/,
     decline: /\b(no|not|don.t|decline|leave|skip|none|done|pass|keep|continue|nothing)\b/i,
   },
 } as const;
 
-type Said = Exclude<keyof typeof WORDS.labels, 'faceup' | 'decline'>;
+type Said = Exclude<keyof typeof WORDS.labels, 'faceup' | 'decline' | 'fromPool' | 'all' | 'optional' | 'costs' | 'ourDecline' | 'onTop' | 'plainRez' | 'toBreak'>;
 
 /** Whether an option does this: by its verb, else by its label. */
 export const does = (o: DsOption, what: Said): boolean => (o.verb ? o.verb === WORDS.verbs[what] : WORDS.labels[what].test(o.label));
+
+/** Whether this is a window that names each card that may act on what just happened, or is about to. */
+export const isReaction = (prompt: DsPrompt): boolean => (WORDS.reactions as readonly string[]).includes(prompt.kind);
+
+/** Whether the answers are amounts. */
+export const asksAmount = (prompt: DsPrompt): boolean => (WORDS.amounts as readonly string[]).includes(prompt.kind) || prompt.options.every(o => o.verb === WORDS.verbs.amount || o.verb === WORDS.verbs.cost);
 
 /** Whether an option is the answer that does nothing. */
 export const declines = (o: DsOption): boolean => (o.verb ? (WORDS.declining as readonly string[]).includes(o.verb) : WORDS.labels.decline.test(o.label));

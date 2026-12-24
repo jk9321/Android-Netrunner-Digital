@@ -4,15 +4,17 @@
  * board for something the other player just did. It counts as the same question only when every option pairs with one of
  * ours (moves.ts paired).
  */
-import { activePrompt, cardDef, encounteredIce, executeAction, findCardAnywhere, getCardScript, getLegalActions, iceScript, iceSubroutines, locateCorpCard, type CardInstance, type GameState, type Prompt, type SideCode } from '../core';
+import { activePrompt, cardDef, encounteredIce, executeAction, findCardAnywhere, getCardDefinition, getCardScript, getLegalActions, iceScript, iceSubroutines, locateCorpCard, type CardInstance, type GameState, type Prompt, type SideCode } from '../core';
 import { dealDamage, giveTags } from '../core/engine/damage';
+import { finishAccess, STEAL_COST_STEP } from '../core/engine/actions/run';
 import { TurnFlag } from '../core/engine/cardEffects';
-import { fireTrigger } from '../core/engine/triggers';
+import { ABILITY_ORDER_STEP, fireTrigger } from '../core/engine/triggers';
+import { isPsiStep } from '../core/scripts/effects';
 import type { TriggerEvent } from '../core/scripts/types';
 import { CannotTranslate, type Board } from './board';
 import { ourCard } from './cards';
-import { paired } from './moves';
-import type { DsLogLine, DsPage, DsPrompt } from './page';
+import { paired, triggerOf } from './moves';
+import { declines, isReaction, WORDS, type DsLogLine, type DsPage, type DsPrompt } from './page';
 
 /** What a question brings with it onto the board. */
 type Asked = Pick<GameState, 'pendingPrompts' | 'whenSettled' | 'turnStep' | 'setAside' | 'setAsideFrom'>;
@@ -22,14 +24,42 @@ export function withQuestion(board: Board, shadow: GameState | null, page: DsPag
   // The page may name the card that asks
   const title = prompt.asked_by?.title;
   const asker = title ? ourCard({ title })?.code : undefined;
-  const fromIt = (p: Prompt) => !asker || !(p.kind === 'effect_choice' || p.kind === 'effect_cards') || p.source.cardCode === asker;
-  const fits = (s: GameState) => fromIt(s.pendingPrompts[0]) && !!paired(s, s.pendingPrompts[0], prompt, board.ids);
-  const own = shadow ? askedOf(shadow, side).map(s => put(board.state, s, prompt, board.ids)) : [];
+  // A window names each card that may act instead
+  const reacts = isReaction(prompt);
+  const stealing = prompt.kind === WORDS.stealing;
+  const accessing = page.view.run?.accessing;
+  const met = accessing && (accessing.card_id || accessing.title) ? ourCard(accessing)?.code : undefined;
+  // The agenda is named by the page's access, else in the option's words
+  const agenda = (p: Prompt) => 'source' in p && (met ? p.source.cardCode === met : prompt.options.some(o => o.label.includes(getCardDefinition(p.source.cardCode).title)));
+  const asks = (p: Prompt) => reacts || !asker || !(p.kind === 'effect_choice' || p.kind === 'effect_cards') || p.source.cardCode === asker;
+  const fromIt = (p: Prompt) => (stealing ? 'source' in p && p.source.step === STEAL_COST_STEP && agenda(p) : asks(p));
+  // Where a card is installed, asked before which one (our engine asks them the other way round, Bridge.ask)
+  const before = (p: Prompt) => prompt.kind === WORDS.server && !!asker && p.kind === 'effect_cards' && !!p.source.step;
+  const fits = (s: GameState) => fromIt(s.pendingPrompts[0]) && (before(s.pendingPrompts[0]) || !!paired(s, s.pendingPrompts[0], prompt, board.ids));
+  // Of the answers the other player could have given, first the ones that leave the credits the page shows
+  const { corp, runner } = page.view;
+  const spent = (s: GameState) => Number(s.corp.credits !== corp.credits) + Number(s.runner.credits !== runner.credits);
+  // A card already used in this window is no longer in it: its question was answered with a yes
+  // (which of several goes first is asked by our engine alone, once the page has settled it; and the
+  // bids of a Psi Game are over, and a cost paid, when the page asks what they led to)
+  const further = (s: GameState, depth = THEIR_QUESTIONS): GameState[] => {
+    const p = s.pendingPrompts[0];
+    if (depth === 0 || !(p.kind === 'effect_choice' || p.kind === 'effect_cards')) return [s];
+    const past = p.source.step === ABILITY_ORDER_STEP || p.source.step === COST_STEP || isPsiStep(p.source.step);
+    if (past ? !!paired(s, p, prompt, board.ids) : !reacts || !!triggerOf(prompt.options, getCardDefinition(p.source.cardCode).title)) return [s];
+    return getLegalActions(s, side)
+      .slice(0, THEIR_ANSWERS)
+      .flatMap(a => askedOf(executeAction(s, a), side))
+      .flatMap(next => further(next, depth - 1));
+  };
+  const own = shadow ? askedOf(shadow, side).flatMap(s => further(s)).sort((a, b) => spent(a) - spent(b)).map(s => put(board.state, s, prompt, board.ids)) : [];
   const followed = own.find(fits);
   if (followed) return followed;
-  const raised = raisedBy(withNamedOnTop(board.state, prompt, page.log.filter(l => l.seq > since), side), side, page, board.ids)
-    .map(s => put(s.board, s.asked, prompt, board.ids))
-    .filter(fits);
+  const shown = withNamedOnTop(board.state, prompt, page.log.filter(l => l.seq > since), side);
+  const raise = (from: GameState) => raisedBy(from, side, page, board.ids).flatMap(s => further(s.asked).map(asked => put(s.board, asked, prompt, board.ids))).filter(fits);
+  let raised = raise(shown);
+  // The page's window also lists cards with nothing to use them on: our engine says so when a player's stops are on FULL
+  if (!raised.length && reacts) raised = raise({ ...shown, stops: { ...shown.stops, [side]: 'full' } });
   const sources = new Set(raised.map(s => sourceOf(s.pendingPrompts[0])));
   if (sources.size === 1) return raised[0];
   // Two abilities of one card that ask the same (the traces of one piece of ice): the same card and the same answers
@@ -39,6 +69,7 @@ export function withQuestion(board: Board, shadow: GameState | null, page: DsPag
     return raised[0];
   }
   if (sources.size > 1) throw new CannotTranslate('a question more than one of our cards could be asking');
+  if (reacts && !own.length) throw new CannotTranslate(`nothing to use here by our rules: ${prompt.options.filter(o => !declines(o)).map(o => o.label.split(': ')[0]).join(', ')}`);
   throw new CannotTranslate(own.length ? `our engine asks something else here (${sourceOf(own[0].pendingPrompts[0])})` : 'a question our engine does not ask here');
 }
 
@@ -46,9 +77,12 @@ const sourceOf = (p: Prompt): string => (p.kind === 'effect_choice' || p.kind ==
 
 const cardOf = (p: Prompt): string => (p.kind === 'effect_choice' || p.kind === 'effect_cards' ? p.source.instanceId : p.kind);
 
+/** The step of the questions about how an ability's additional cost is paid. */
+const COST_STEP = 'cost';
+
 /** How many questions of the other player's are answered for them on the way to ours, and how many answers of each are tried. */
 const THEIR_QUESTIONS = 2;
-const THEIR_ANSWERS = 12;
+const THEIR_ANSWERS = 24;
 
 /**
  * The boards on which `state` asks `side` its next question: itself, or, where the other player is asked first (a
@@ -90,6 +124,7 @@ function withNamedOnTop(state: GameState, prompt: DsPrompt, lines: DsLogLine[], 
 function put(state: GameState, from: GameState, prompt: DsPrompt, ids: Record<string, string>): GameState {
   const known = new Set(Object.values(ids));
   const asked = from.pendingPrompts[0];
+  const offers = new Set(prompt.options.flatMap(o => (o.card_oid && ids[o.card_oid]) || []));
   let text = JSON.stringify({ pendingPrompts: from.pendingPrompts, whenSettled: from.whenSettled, turnStep: from.turnStep, setAside: from.setAside, setAsideFrom: from.setAsideFrom });
   const out: GameState = structuredClone({ ...state, priority: null });
   const zones = [out.corp.hq, out.corp.rd, out.runner.grip, out.runner.stack];
@@ -118,7 +153,7 @@ function put(state: GameState, from: GameState, prompt: DsPrompt, ids: Record<st
     }
     const moved = JSON.parse(text) as Asked;
     const first = moved.pendingPrompts[0] as Extract<Prompt, { kind: 'effect_cards' }>;
-    first.candidateIds = [...first.candidateIds.filter(id => known.has(id) || named.has(id)), ...[...named].filter(id => !first.candidateIds.includes(id))];
+    first.candidateIds = [...first.candidateIds.filter(id => (offers.size ? offers.has(id) : known.has(id)) || named.has(id)), ...[...named].filter(id => !first.candidateIds.includes(id))];
     text = JSON.stringify(moved);
   }
   const brought = JSON.parse(text) as Asked;
@@ -154,7 +189,7 @@ function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<st
     const resolving = copy.activeRun?.encounter?.resolvingIndex ?? null;
     const run = state.activeRun;
     const board = run?.encounter && resolving !== null ? { ...state, activeRun: { ...run, encounter: { ...run.encounter, resolvingIndex: resolving } } } : state;
-    for (const asked of askedOf(copy, side)) out.push({ board, asked });
+    for (const asked of askedOf(copy, side)) out.push({ board: { ...board, stops: { corp: 'ai', runner: 'ai' } }, asked });
   };
   const happened = (event: TriggerEvent, extra: string[] = []) => attempt(s => fireTrigger(s, onCopy(s, event), extra.flatMap(id => findCardAnywhere(s, id) ?? [])));
   const active = state.activePlayer;
@@ -196,6 +231,7 @@ function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<st
       const zone = where.inArchives ? 'archives' : state.corp.hq.includes(where.card) ? 'hq' : state.corp.rd.includes(where.card) ? 'rd' : 'installed';
       attempt(s => getCardScript(where.card.cardCode)?.onAccessed?.({ state: s, card: findCardAnywhere(s, accessing)!, side: 'corp' }, zone));
       happened({ type: 'card_accessed', card: where.card, where: zone });
+      if (page.view.prompt?.kind === WORDS.stealing) attempt(s => finishAccess(s, locateCorpCard(s, accessing)!.card, locateCorpCard(s, accessing)!.zone));
     }
     // An ambush of ours: the page may not say which card the Runner met
     if (side === 'corp' && !where) {
@@ -213,36 +249,53 @@ function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<st
   }
   const over = run ? undefined : state.runsThisTurn.at(-1);
   if (over) {
-    const accessedCount = state.turnFlags[TurnFlag.cardsAccessed] ?? 0;
+    const began = page.log.map(l => !!l.run_start).lastIndexOf(true);
+    const accessedCount = Math.max(state.turnFlags[TurnFlag.cardsAccessed] ?? 0, page.log.slice(began + 1).filter(l => l.accessed).length);
     happened({ type: 'run_ends', server: over.server, successful: over.successful, accessedCount, stoleAgenda: false, breachedServer: accessedCount > 0 });
+  }
+  // A breaker of the Runner's that asks once it has broken
+  for (const breaker of run?.encounter ? state.runner.rig.programs : []) {
+    attempt(s => getCardScript(breaker.cardCode)?.breaker?.onBreakUsed?.(s, findCardAnywhere(s, breaker.instanceId)!));
   }
   // The card the active player just played
   const pile = active === 'corp' ? state.corp.archives.faceUp : state.runner.heap;
   for (const card of [...(state.corp.lockdown ? [state.corp.lockdown] : []), ...pile.slice(-1)]) {
     attempt(s => getCardScript(card.cardCode)?.onPlay?.({ state: s, card: findCardAnywhere(s, card.instanceId)!, side: active }));
     happened({ type: active === 'corp' ? 'operation_played' : 'event_played', card });
+    if (active === 'corp') for (const type of ['operation_finished', 'expendable_action_finished'] as const) happened({ type, card });
   }
   for (const end of ['turn_begins', 'action_phase_ends', 'discard_phase_ends'] as const) happened({ type: end, side: active });
   const stolen = state.runner.scoreArea.at(-1);
   if (stolen && cardDef(stolen).side_code === 'corp') happened({ type: 'agenda_stolen', card: stolen, ...(run && { serverId: run.server }) }, [stolen.instanceId]);
   const scored = state.corp.scoreArea.at(-1);
-  if (scored) happened({ type: 'agenda_scored', card: scored, serverId: 'hq', advancementCounters: scored.advancementCounters }, [scored.instanceId]);
+  for (const serverId of scored ? Object.keys(state.corp.servers) : []) happened({ type: 'agenda_scored', card: scored!, serverId, advancementCounters: scored!.advancementCounters }, [scored!.instanceId]);
   const trashed = state.corp.archives.faceUp.at(-1);
   if (trashed) {
     happened({ type: 'corp_card_trashed', card: trashed, serverId: run?.server ?? 'hq', wasRezzed: true, byRunner: true }, [trashed.instanceId]);
     happened({ type: 'runner_trashed_corp_card', card: trashed, wasInstalled: true, wasRezzed: true, serverId: run?.server ?? 'hq' }, [trashed.instanceId]);
   }
   // A card of the Runner's that just went to the heap, from the grip or the table
-  const lost = state.runner.heap.at(-1);
-  if (lost) {
+  const heap = state.runner.heap.slice(-LAST_LOST);
+  for (const lost of heap) {
     attempt(s => getCardScript(lost.cardCode)?.onTrashedFromHand?.({ state: s, card: findCardAnywhere(s, lost.instanceId)!, side: 'runner' }));
     for (const byCorp of [true, false]) happened({ type: 'runner_card_trashed', card: lost, byCorp });
   }
+  const discarded = state.runner.heap.filter(c => (page.view.prompt?.options ?? []).some(o => o.card_oid && ids[o.card_oid] === c.instanceId));
+  if (discarded.length) attempt(s => fireTrigger(s, { type: 'discarded_to_hand_size', side: 'runner', cards: discarded.map(c => findCardAnywhere(s, c.instanceId)!) }));
   for (const byCorp of [true, false]) for (const damage of ['net', 'meat', 'core'] as const) attempt(s => void dealDamage(s, damage, 1, byCorp));
-  attempt(s => giveTags(s, 1));
+  // The page shows the tags already taken: all of them now, or the last one
+  for (const n of new Set([state.runner.tags, 1])) {
+    attempt(s => {
+      s.runner.tags = Math.max(0, s.runner.tags - n);
+      giveTags(s, n);
+    });
+  }
   for (const card of active === 'runner' ? Object.values(state.runner.rig).flat() : Object.values(state.corp.servers).flatMap(v => v.root)) happened({ type: 'installed', card });
   return out;
 }
+
+/** How many of the last cards of the heap may have gone there at once. */
+const LAST_LOST = 5;
 
 /** The event with its cards as the ones of this copy. */
 function onCopy(s: GameState, event: TriggerEvent): TriggerEvent {

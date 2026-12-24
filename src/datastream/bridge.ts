@@ -10,9 +10,9 @@ import { abilityUsedKey } from '../core/engine/actions/ability';
 import { CannotTranslate, nothingCarried, toBoard, type Board, type Carried } from './board';
 import { ourCard } from './cards';
 import { fallbackOption } from './fallback';
-import { optionFor, placeFor, roomFor } from './moves';
+import { bundledFor, goesOn, optionFor, paired, payFor, placeFor, roomFor, splitFor, triggerOf } from './moves';
 import { namedInDeck, withQuestion } from './questions';
-import { WORDS, type DsDecks, type DsLogLine, type DsOption, type DsPage, type DsPrompt } from './page';
+import { asksAmount, declines, isReaction, WORDS, type DsDecks, type DsLogLine, type DsOption, type DsPage, type DsPrompt } from './page';
 
 export interface Answer {
   option: DsOption;
@@ -31,6 +31,8 @@ export interface BridgeMemory {
   asked: { board: GameState; action: GameAction } | null;
   /** The cards still to name for a question that takes several, one answer each. */
   picks: string[];
+  /** Our answer to a card's question said yes to using it: the card's own next questions are answered by the same move. */
+  used?: string;
 }
 
 /** The questions board.ts asks from the page alone. */
@@ -42,8 +44,16 @@ const DRAWS = 30;
 /** How often the AI is asked again after choosing a once-per-turn ability the page doesn't offer. */
 const ASK_AGAIN = 6;
 
+/** The AI's move and the board it was made on. `picks`: cards it has named already, which the page asks for next. */
+interface Asked {
+  state: GameState;
+  action: GameAction | null;
+  option: DsOption;
+  picks?: string[];
+}
+
 export class Bridge {
-  private memory: BridgeMemory = { carried: nothingCarried(), asked: null, picks: [] };
+  memory: BridgeMemory = { carried: nothingCarried(), asked: null, picks: [] };
   private readonly agent: Agent;
   /** The board the last move was chosen on. */
   lastBoard: GameState | null = null;
@@ -71,26 +81,83 @@ export class Bridge {
 
   private play(page: DsPage, prompt: DsPrompt): Answer {
     const { asked } = this.memory;
-    if (asked && PLACING.has(prompt.kind) && (asked.action.type === 'INSTALL_CARD' || asked.action.type === 'INITIATE_RUN')) return { option: placeFor(asked.action, prompt, this.memory.carried.ids), action: asked.action, notes: [] };
+    // Which credits pay: as our engine pays, with the move already chosen
+    if (prompt.kind === WORDS.paying) return { option: payFor(prompt), ...(asked && { action: asked.action }), notes: [] };
+    if (prompt.kind === WORDS.splitting) return { option: splitFor(prompt), ...(asked && { action: asked.action }), notes: [] };
+    const place = asked && PLACING.has(prompt.kind) && (asked.action.type === 'INSTALL_CARD' || asked.action.type === 'INITIATE_RUN') ? placeFor(asked.action, prompt, this.memory.carried.ids) : undefined;
+    if (asked && place) return { option: place, action: asked.action, notes: [] };
     if (asked && MAKING_ROOM.has(prompt.kind)) return { option: roomFor(asked.action, prompt, this.memory.carried.ids), action: asked.action, notes: [] };
-    // Everything on offer happens anyway: taken as the page lists it, without the AI
-    const rest = prompt.options.find(o => o.verb === WORDS.verbs.accessRest) ?? (prompt.order_only || inArchives(page, prompt) ? prompt.options[0] : undefined);
+    // Everything on offer happens anyway: taken as the page lists it, without the AI (what may be declined waits for the
+    // window that lets it be)
+    const rest = prompt.options.find(o => o.verb === WORDS.verbs.accessRest) ?? (prompt.order_only || inArchives(page, prompt) ? prompt.options.find(o => !WORDS.labels.optional.test(o.label)) : undefined);
     if (rest) return { option: rest, notes: ['the order was left as the page has it'] };
-    const next = asked && this.nextPick(prompt);
+    const next = asked && (this.nextPick(prompt) ?? (prompt.context?.picked ? prompt.options.find(declines) : null));
     if (next) return { option: next, action: asked.action, notes: [] };
-    const board = this.board(page, prompt);
+    // A card we said yes to using: what it asks next is already in our answer
+    const { used } = this.memory;
+    if (used !== undefined && !OWN_QUESTIONS.has(prompt.kind) && prompt.kind !== WORDS.stealing) {
+      const on = asked && prompt.asked_by?.title === used ? goesOn(asked.board, asked.action, prompt, this.memory.carried.ids) : undefined;
+      if (asked && on) {
+        this.memory.picks = picksLeft(asked.action, on);
+        // Answered in full once it names the cards, or the amount
+        if (on.card_oid || on.card_id || on.cards || asksAmount(prompt)) delete this.memory.used;
+        return { option: on, action: asked.action, notes: [] };
+      }
+    }
+    const since = this.memory.carried.seq;
+    let board: Board;
+    try {
+      board = this.board(page, prompt);
+    } catch (e) {
+      // A run event with one server to run on: our engine is there already
+      const server = prompt.kind === WORDS.server ? this.memory.carried.shadow?.activeRun?.server : undefined;
+      const there = server && !page.view.run ? placeFor({ type: 'INITIATE_RUN', player: 'runner', targetServerId: server }, prompt, this.memory.carried.ids) : undefined;
+      if (!(e instanceof CannotTranslate) || !there) throw e;
+      return { option: there, notes: [] };
+    }
     const only = prompt.options.length === 1 ? prompt.options[0] : null;
     // One answer: the AI has nothing to choose, but our engine follows the move. Before the Movement Phase's jack out the
     // AI is asked all the same, since that question comes next
-    if (only && board.state.activeRun?.phase !== 'movement') return this.keep(board, only.category === 'pass' ? passing(board.state, this.side) : null, only);
-    const { state, action, option } = this.ask(board, prompt);
-    return this.keep({ ...board, state }, action, option);
+    if (only && (board.state.activeRun?.phase !== 'movement' || !!prompt.asked_by)) return this.keep(board, only.category === 'pass' ? passing(board.state, this.side) : this.forced(board, prompt), only, prompt);
+    let { state, action, option, picks } = this.ask(board, prompt);
+    // A window with several cards that may act: one we don't use leaves the others to ask about
+    let open = prompt;
+    while (isReaction(prompt) && action && declines(option)) {
+      const asked = activePrompt(state);
+      const used = asked && 'source' in asked ? triggerOf(open.options, getCardDefinition(asked.source.cardCode).title) : undefined;
+      open = { ...open, options: open.options.filter(o => o !== used) };
+      if (!used || !open.options.some(o => !declines(o))) break;
+      try {
+        ({ state, action, option, picks } = this.ask({ ...board, state: withQuestion(board, executeAction(state, action), page, open, this.side, since) }, open));
+      } catch (e) {
+        if (!(e instanceof CannotTranslate)) throw e;
+        break;
+      }
+    }
+    const answer = this.keep({ ...board, state }, action, option, prompt);
+    if (picks) this.memory.picks = picks;
+    return answer;
+  }
+
+  /** Our engine's move for the page's only answer, where it asks the same. */
+  private forced(board: Board, prompt: DsPrompt): GameAction | null {
+    if (!activePrompt(board.state)) return null;
+    try {
+      return this.ask(board, prompt).action;
+    } catch (e) {
+      if (!(e instanceof CannotTranslate)) throw e;
+      return null;
+    }
   }
 
   /** The next card of an answer that names several, while the page still offers it. */
   private nextPick(prompt: DsPrompt): DsOption | null {
     const [id, ...rest] = this.memory.picks;
-    const option = id && prompt.options.find(o => o.card_oid && this.memory.carried.ids[o.card_oid] === id);
+    const { ids } = this.memory.carried;
+    const board = this.memory.asked?.board;
+    // A card without a place on the page (set aside, in a deck) is known by its name
+    const code = id && board ? findCardAnywhere(board, id)?.cardCode : undefined;
+    const option = id && (prompt.options.find(o => o.card_oid && ids[o.card_oid] === id) ?? prompt.options.find(o => !(o.card_oid && ids[o.card_oid]) && !!code && !!o.card_id && ourCard({ card_id: o.card_id, title: o.card_title })?.code === code));
     this.memory.picks = option ? rest : [];
     return option || null;
   }
@@ -102,24 +169,65 @@ export class Bridge {
     const board = toBoard(page, this.decks, carried);
     // What our engine holds is remembered even when the question turns out to be one we can't put to the AI
     this.memory.carried = { shadow: carried.shadow, ids: board.ids, since: board.since, seq: board.seq, bare: board.bare };
-    if (!OWN_QUESTIONS.has(prompt.kind) && prompt.options.length > 1) board.state = withQuestion(board, carried.shadow, page, prompt, this.side, since);
+    if (OWN_QUESTIONS.has(prompt.kind) && (prompt.kind !== WORDS.kinds.accessOrder || activePrompt(board.state))) return board;
+    try {
+      board.state = withQuestion(board, carried.shadow, page, prompt, this.side, since);
+    } catch (e) {
+      // With one answer there is nothing to choose, only a question our engine may not follow
+      if (!(e instanceof CannotTranslate) || prompt.options.length > 1) throw e;
+    }
     return board;
   }
 
   /** The AI's move on this board, as an offered option. */
-  private ask(board: Board, prompt: DsPrompt): { state: GameState; action: GameAction; option: DsOption } {
+  private ask(board: Board, prompt: DsPrompt): Asked {
     let { state } = board;
+    // A window before the turn's actions are on offer: our move waits for them
+    const early = !prompt.options.some(o => o.action) && prompt.options.find(o => o.id === 'pass');
     for (let i = 0; ; i++) {
       const action = this.pick(state);
+      if (early && prompt.kind === WORDS.kinds.window && isTurnAction(action)) return { state, action: null, option: early };
       try {
-        return { state, action, option: optionFor(state, action, prompt, board.ids) };
+        const option = optionFor(state, action, prompt, board.ids);
+        // A steal paid with a card: our engine asks which one after the yes
+        const paid = prompt.kind === WORDS.stealing && option.card_oid ? this.placedFirst(state, action, prompt, board.ids) : undefined;
+        return paid ?? { state, action, option };
       } catch (e) {
+        const both = action.type === 'USE_ABILITY' || action.type === 'BOOST_BREAKER' || action.type === 'REZ_CARD' ? this.bundled(state, action, prompt, board.ids) : undefined;
+        if (both) return both;
+        const placed = action.type === 'RESOLVE_PROMPT' && prompt.kind === WORDS.server ? this.placedFirst(state, action, prompt, board.ids) : undefined;
+        if (placed) return placed;
+        // Our engine lets us name none where the page takes no such answer
+        const [first, ...others] = state.pendingPrompts;
+        if (first?.kind === 'effect_cards' && first.min === 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_cards' && !action.choice.cardInstanceIds.length && !prompt.options.some(declines)) {
+          state = { ...state, pendingPrompts: [{ ...first, min: 1 }, ...others] };
+          continue;
+        }
         // An ability our engine allows and the page doesn't offer was used earlier this turn
         if (action.type !== 'USE_ABILITY' || i === ASK_AGAIN) throw e;
         state = { ...state, turnFlags: { ...state.turnFlags, [abilityUsedKey(action.cardInstanceId, action.abilityIndex)]: 1 } };
         if (isLegalAction(state, action)) throw e;
       }
     }
+  }
+
+  /** The answer to what our engine asks next, for a page that asks this first or at the same time. */
+  private placedFirst(state: GameState, card: GameAction, prompt: DsPrompt, ids: Record<string, string>): Asked | undefined {
+    if (!isLegalAction(state, card)) return undefined;
+    const placing = executeAction(state, card);
+    if (activePrompt(placing)?.side !== this.side) return undefined;
+    const action = this.pick(placing);
+    return { state: placing, action, option: optionFor(placing, action, prompt, ids), picks: allPicks(card) };
+  }
+
+  /** An ability the page offers once for each way to pay its cost, which our engine asks after the ability is chosen. */
+  private bundled(state: GameState, use: GameAction, prompt: DsPrompt, ids: Record<string, string>): Asked | undefined {
+    if (!isLegalAction(state, use)) return undefined;
+    const paying = executeAction(state, use);
+    if (activePrompt(paying)?.side !== this.side) return undefined;
+    const action = this.pick(paying);
+    const option = bundledFor(paying, use, action, prompt, ids);
+    return option && { state: paying, action, option };
   }
 
   /** The AI's own move, asked as our game asks it. */
@@ -136,12 +244,14 @@ export class Bridge {
   }
 
   /** Remembers the move, and answers with its option. */
-  private keep(board: Board, action: GameAction | null, option: DsOption): Answer {
+  private keep(board: Board, action: GameAction | null, option: DsOption, prompt: DsPrompt): Answer {
+    const used = usedBy(board.state, action, option, prompt, board.ids);
     this.lastBoard = board.state;
     this.memory = {
       carried: { shadow: board.state, ids: board.ids, since: board.since, seq: board.seq, bare: board.bare },
       asked: action && { board: board.state, action },
-      picks: picksLeft(action, option),
+      picks: option.card_oid || option.cards || option.card_id ? picksLeft(action, option) : allPicks(action),
+      ...(used !== undefined && { used }),
     };
     return { option, ...(action && { action }), notes: board.notes };
   }
@@ -194,6 +304,22 @@ function picksLeft(action: GameAction | null, option: DsOption): string[] {
   return (option.cards?.length ?? 1) === action.choice.cardInstanceIds.length ? [] : action.choice.cardInstanceIds.slice(1);
 }
 
+const allPicks = (action: GameAction | null): string[] => (action?.type === 'RESOLVE_PROMPT' && (action.choice.kind === 'effect_cards' || action.choice.kind === 'discard') ? action.choice.cardInstanceIds : []);
+
+/**
+ * The title of the card whose question this answers, where the option says less than our answer does: the card is used,
+ * without the cards or the amount we named.
+ */
+function usedBy(state: GameState, action: GameAction | null, option: DsOption, prompt: DsPrompt, ids: Record<string, string>): string | undefined {
+  const asked = activePrompt(state);
+  if (action?.type !== 'RESOLVE_PROMPT' || declines(option) || (asked?.kind !== 'effect_choice' && asked?.kind !== 'effect_cards')) return undefined;
+  const short = asked.kind === 'effect_cards' ? !option.card_oid && !option.card_id && !option.cards : [...(paired(state, asked, prompt, ids)?.values() ?? [])].filter(o => o === option).length > 1;
+  return isReaction(prompt) || short ? getCardDefinition(asked.source.cardCode).title : undefined;
+}
+
+const TURN_ACTIONS = new Set<GameAction['type']>(['GAIN_CREDIT', 'DRAW_CARD', 'REMOVE_TAG', 'TRASH_RESOURCE', 'PURGE_VIRUS', 'ADVANCE_CARD', 'INITIATE_RUN', 'PLAY_OPERATION_OR_EVENT', 'INSTALL_CARD']);
+const isTurnAction = (a: GameAction): boolean => TURN_ACTIONS.has(a.type);
+
 /** The titles of the cards met, in order. */
 const accessedIn = (lines: DsLogLine[]): string[] => lines.flatMap(l => (l.accessed ? [l.accessed] : []));
 
@@ -207,6 +333,7 @@ const hiddenPiles = (state: GameState, side: SideCode): CardInstance[][] =>
  */
 function withCardsSeen(before: GameState, page: DsPage, lines: DsLogLine[], ids: Record<string, string>, side: SideCode): GameState {
   const state = structuredClone(before);
+  if (page.view.turn.mark) state.turnFlags[`mark:${page.view.turn.mark}`] = 1;
   const { view } = page;
   const all = [...view.servers.flatMap(s => [...s.ice, ...s.root]), ...(view.run?.accessing ? [view.run.accessing] : [])];
   const piles = hiddenPiles(state, side);
@@ -273,15 +400,23 @@ function countCopies(state: GameState, side: SideCode): Map<string, number> {
   return out;
 }
 
+/** The run phases of the page once the run is successful. */
+const reached = new Set(Object.entries(WORDS.phases).flatMap(([theirs, ours]) => (ours === 'access' ? [theirs] : [])));
+
 /** Plays on past the opponent's windows, which the page has already closed: a card they rezzed there is rezzed here. */
 function passFor(state: GameState, page: DsPage, ids: Record<string, string>, side: SideCode): GameState {
   const rezzed = new Set(page.view.servers.flatMap(s => [...s.ice, ...s.root]).filter(c => c.rezzed).map(c => ids[c.oid]));
   for (let i = 0; i < 40; i++) {
     const acting = actingSide(state);
+    // Our own step to the server, which the page took without asking
+    if (acting === side && side === 'runner' && !activePrompt(state) && state.activeRun?.phase === 'approach_server' && !!page.view.run && reached.has(page.view.run.phase)) {
+      state = executeAction(state, { type: 'CONTINUE_RUN', player: 'runner' });
+      continue;
+    }
     // Past a window of theirs only: their own moves are for the next page to show
     if (!acting || acting === side || activePrompt(state) || !state.priority) return state;
     const rez = getLegalActions(state, acting).find(a => a.type === 'REZ_CARD' && rezzed.has(a.cardInstanceId));
-    state = executeAction(state, rez ?? { type: 'PASS', player: acting });
+    state = executeAction(state, rez ?? { type: state.priority.step === 'corp_draw' ? 'START_TURN' : 'PASS', player: acting } as GameAction);
   }
   return state;
 }

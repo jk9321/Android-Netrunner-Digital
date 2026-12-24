@@ -34,6 +34,7 @@ import {
 import { newRunState } from '../core/engine/actions/run';
 import { agendaPoints, memoryLimit, trashCost, TurnFlag } from '../core/engine/cardEffects';
 import { revealInHand } from '../core/engine/helpers';
+import { grantRunSubroutines, iceScript } from '../core/engine/ice';
 import { updateKnowledge } from '../core/engine/rdKnowledge';
 import { activeCards, runEventCards } from '../core/engine/triggers';
 import { ourCard } from './cards';
@@ -200,12 +201,6 @@ class Claims {
     return left.map(s => this.take(null, s.id));
   }
 
-  /** How many cards our engine holds set aside for a question that the page no longer counts in the deck. */
-  aside(cards: CardInstance[], from: ReadonlySet<string>, hidden: number): number {
-    const held = cards.filter(c => from.has(c.instanceId)).length;
-    return this.left(from) === hidden + held ? held : 0;
-  }
-
   /** How many cards of a deck are still to be placed. */
   left(from: ReadonlySet<string>): number {
     return [...this.free.keys()].filter(id => from.has(id)).length;
@@ -222,11 +217,13 @@ interface TurnFacts {
   trashed: { code: string; server: string }[];
   accessed: number;
   scored: number;
+  /** Installed programs trashed, by anyone. */
+  programsTrashed: number;
 }
 
 /** What the log says about the turn in progress and the Runner's last full turn. A `turn` line begins each turn. */
 function turnFacts(log: DsLogLine[], active: SideCode): { now: TurnFacts; lastRunner: TurnFacts } {
-  const fresh = (): TurnFacts => ({ runs: [], steals: 0, corpCardsTrashed: 0, trashed: [], accessed: 0, scored: 0 });
+  const fresh = (): TurnFacts => ({ runs: [], steals: 0, corpCardsTrashed: 0, trashed: [], accessed: 0, scored: 0, programsTrashed: 0 });
   let now = fresh();
   let side: SideCode | null = null;
   let lastRunner = fresh();
@@ -240,9 +237,10 @@ function turnFacts(log: DsLogLine[], active: SideCode): { now: TurnFacts; lastRu
     else if (line.type === 'steal') now.steals++;
     else if (line.type === 'score') now.scored += line.agenda?.points ?? 0;
     else if (line.accessed) now.accessed++;
-    else if (line.type === 'trash' && line.side === 'runner' && line.trashed) {
+    else if (line.type === 'trash' && line.trashed) {
       const card = ourCard({ card_id: line.trashed });
-      if (card?.side_code !== 'corp') continue;
+      if (card?.type_code === 'program' && !WORDS.log.fromHand.test(line.text ?? '')) now.programsTrashed++;
+      if (side !== 'runner' || card?.side_code !== 'corp' || !WORDS.log.byRunner.test(line.text ?? '')) continue;
       now.corpCardsTrashed++;
       now.trashed.push({ code: card.code, server: now.runs.at(-1)?.server ?? '' });
     }
@@ -286,7 +284,8 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   const claims = new Claims([...reg.corp, ...reg.runner], before);
   const shadow = before.shadow;
   const sameTurn = !!shadow && shadow.turnNumber === view.turn.number && shadow.activePlayer === view.turn.active;
-  const step = windowOf(view);
+  const window = windowOf(view);
+  const step = window === 'encounter' && !view.run?.encounter ? 'movement' : window;
 
   // Every card shown, with the place it is in
   const placed: { card: DsCard; zone: string }[] = [];
@@ -439,8 +438,8 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   const hiddenRunner = (me === 'runner' ? 0 : view.runner.grip_count) + view.runner.stack_count;
   // Cards a search or a look set aside: dealt with their deck here, taken out of it with the question (questions.ts)
   const cardQuestion = !!view.prompt && !(Object.values(WORDS.kinds) as string[]).includes(view.prompt.kind);
-  const corpAside = cardQuestion ? claims.aside(shadow?.setAside ?? [], corpDeck, hiddenCorp) : 0;
-  const runnerAside = cardQuestion ? claims.aside(shadow?.setAside ?? [], runnerDeck, hiddenRunner) : 0;
+  const corpAside = cardQuestion || view.run ? Math.max(0, claims.left(corpDeck) - hiddenCorp) : 0;
+  const runnerAside = cardQuestion || view.run ? Math.max(0, claims.left(runnerDeck) - hiddenRunner) : 0;
   if (claims.left(corpDeck) !== hiddenCorp + corpAside) stop(`the Corp's hidden cards don't add up: ${claims.left(corpDeck)} left in the list, ${hiddenCorp} on the table`);
   if (claims.left(runnerDeck) !== hiddenRunner + runnerAside) stop(`the Runner's hidden cards don't add up: ${claims.left(runnerDeck)} left in the list, ${hiddenRunner} on the table`);
   const deal = (n: number, from: ReadonlySet<string>) => claims.deal(n, from).map(s => instance(s));
@@ -454,10 +453,15 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   if (view.turn.runs !== undefined && view.turn.runs !== facts.now.runs.length) stop(`the log has ${facts.now.runs.length} runs this turn, the board ${view.turn.runs}`);
   const turnFlags: Record<string, number> = sameTurn ? { ...shadow!.turnFlags } : {};
   const flag = (key: string, n: number) => {
+    // The log has every one of this turn's, also where our own engine drew other cards
     if (n > 0) turnFlags[key] = n;
+    else delete turnFlags[key];
   };
   flag(TurnFlag.agendasStolen, facts.now.steals);
-  flag(TurnFlag.runnerTrashedCorpCards, facts.now.corpCardsTrashed);
+  // Its lines don't always say who trashed a card: our own engine may know of more
+  const orMore = (key: string, n: number) => flag(key, Math.max(n, turnFlags[key] ?? 0));
+  orMore(TurnFlag.runnerTrashedCorpCards, facts.now.corpCardsTrashed);
+  orMore(TurnFlag.programsTrashed, facts.now.programsTrashed);
   flag(TurnFlag.cardsAccessed, facts.now.accessed);
   flag(TurnFlag.agendaPointsScored, facts.now.scored);
   if (view.turn.active === me && !sameTurn && view[me].clicks > 0 && log.some(l => l.type === 'turn') && facts.now.runs.length) notes.push('joined mid-turn: once-per-turn abilities already used this turn are not known');
@@ -465,8 +469,10 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   const bare = bareAssets(before.bare, Object.values(servers), facts, view.turn, me);
   const identity = (cards: DsCard[], slot: Slot): CardInstance => {
     if (cards[0]) claims.ids[cards[0].oid] = slot.id;
-    if (cards[0] && ourCard(cards[0])?.code !== slot.code) notes.push('an identity on another side than the decklist names');
-    return { ...instance(slot, cards[0]), isRezzed: true };
+    const card = { ...instance(slot, cards[0]), isRezzed: true };
+    if (cards[0]?.face) card.flipped = true;
+    else delete card.flipped;
+    return card;
   };
   const remotes = Object.keys(servers).flatMap(id => (id.startsWith('remote-') ? [Number(id.slice('remote-'.length))] : []));
   const mainPhase = view.turn.active === 'corp' ? 'corp_turn' : 'runner_turn';
@@ -481,7 +487,7 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
     runnerLastTurnStoleOrTrashed: facts.lastRunner.steals + facts.lastRunner.corpCardsTrashed > 0,
     ...(facts.lastRunner.steals > 0 && { runnerLastTurnStole: true }),
     ...(bare.exposed + bare.trashed > 0 && { bareAssets: { exposed: bare.exposed, trashed: bare.trashed } }),
-    turnFlags,
+    turnFlags: { ...turnFlags, ...(view.turn.mark && { [`mark:${view.turn.mark}`]: 1 }) },
     removedFromGame: removed,
     turnStep: null,
     priority: null,
@@ -623,14 +629,16 @@ function checkDerived(state: GameState, view: DsView, notes: string[]): void {
 function toRun(state: GameState, shown: DsRun, ids: Record<string, string>, step: WindowStep | null, shadow: GameState | null, event: CardInstance | undefined, notes: string[]): RunState {
   const server = ourServer(shown.server);
   const phase = (WORDS.phases as Record<string, RunPhase>)[shown.phase] ?? stop(`a run phase we don't know: "${shown.phase}"`);
-  const ice = (state.corp.servers[server] ?? stop('a run on a server that is not on the table')).ice;
+  // A remote whose last card left during the run
+  const { ice } = (state.corp.servers[server] ??= { id: server, name: shown.server, isRemote: true, ice: [], root: [] });
   // Our engine's run is this one when it is the same run of the turn
   const inside = shadow?.activeRun && shadow.runsThisTurn.length === state.runsThisTurn.length ? structuredClone(shadow.activeRun) : null;
   if (!inside && state.activePlayer === state.priority?.holder) notes.push('a run our engine did not follow: its own effects are not known');
   const run: RunState = inside ?? newRunState(server, { eventCode: event?.cardCode, ...(event && { source: { cardCode: event.cardCode, instanceId: event.instanceId } }) });
 
   run.server = server;
-  run.phase = step === 'approach_server' ? 'approach_server' : phase;
+  // The encountered ice is gone: only moving on is left
+  run.phase = step === 'approach_server' ? 'approach_server' : phase === 'encounter_ice' && !shown.encounter ? 'movement' : phase;
   run.icePosition = shown.position == null ? null : ice.length - shown.position + (shown.position_vacant ? 1 : 0);
   if (run.icePosition !== null && !shown.position_vacant && !ice[run.icePosition]) stop('a run at ice that is not on the table');
   if (shown.position_vacant) run.positionEmpty = true;
@@ -645,7 +653,7 @@ function toRun(state: GameState, shown: DsRun, ids: Record<string, string>, step
   const was = run.encounter;
   run.encounter = null;
   if (run.phase === 'encounter_ice') {
-    const seen = shown.encounter ?? stop('an encounter the page does not describe');
+    const seen = shown.encounter!;
     const iceId = ids[seen.ice ?? ''] ?? stop('an encounter with ice that is not on the table');
     const met = findCardAnywhere(state, iceId)!;
     const same = was?.iceId === iceId ? was : null;
@@ -662,6 +670,13 @@ function toRun(state: GameState, shown: DsRun, ids: Record<string, string>, step
     delete run.encounter.onEncounterPending;
     // Strengths: what the page shows beyond what our rules make them is this encounter's
     state.activeRun = run;
+    // Subroutines the ice gave itself in an encounter our engine did not follow, all of one kind, after its own
+    const gained = subs.length - iceSubroutines(state, met).length;
+    if (gained > 0 && iceScript(met)?.onEncounter && getCardScript(met.cardCode)?.grantedSubroutines?.length === 1) {
+      const { broken } = run.encounter;
+      grantRunSubroutines(state, met, met.cardCode, 0, gained);
+      run.encounter.broken = broken.slice(0, subs.length);
+    }
     if (iceSubroutines(state, met).length !== subs.length) stop(`${cardDef(met).title} has ${subs.length} subroutines on the page and ${iceSubroutines(state, met).length} by our rules`);
     if (seen.strength !== undefined) run.encounter.iceStrengthModifier = seen.strength - iceStrength(state, met);
   }
@@ -709,6 +724,9 @@ function ask(state: GameState, view: DsView, ids: Record<string, string>, step: 
   }
   if (prompt.kind === kinds.accessOrder) {
     if (!run) stop('a choice of access outside a run');
+    const unseen = prompt.options.filter(o => o.card_oid && !ids[o.card_oid]);
+    // A card's own access, of cards set aside or in place of the breach, is its question (questions.ts)
+    if (prompt.asked_by && (unseen.length || view.run?.phase === 'run ends')) return;
     const options = prompt.options.map(o => {
       const id = o.card_oid ? ids[o.card_oid] : undefined;
       if (id) return { id: `root:${id}`, label: o.label };

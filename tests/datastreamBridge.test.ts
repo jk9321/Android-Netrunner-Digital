@@ -4,14 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { activePrompt, actingSide, createInitialGameState, executeAction, getLegalActions, type GameAction, type GameState, type SideCode } from '../src/core';
+import { TurnFlag } from '../src/core/engine/cardEffects';
 import { computerStops } from '../src/ai/playout';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { CannotTranslate, nothingCarried, toBoard } from '../src/datastream/board';
 import { Bridge } from '../src/datastream/bridge';
 import { fallbackOption } from '../src/datastream/fallback';
-import { optionFor } from '../src/datastream/moves';
-import { type DsPage } from '../src/datastream/page';
+import { goesOn, optionFor, payFor } from '../src/datastream/moves';
+import { type DsOption, type DsPage, type DsPrompt } from '../src/datastream/page';
 import { differences } from './datastream/compare';
 import { dsDeck, Mirror } from './datastream/mirror';
 import { redealt } from './datastream/redealt';
@@ -147,4 +148,79 @@ it('the mirror offers only moves our game takes', () => {
       if (onTurn(page)) expect((o.verb === 'pass' && behind.length === 0) || behind.some(a => legal.includes(JSON.stringify(a)))).toBe(true);
     }
   }
+});
+
+/** Questions with the words, kinds and verbs of the real site, against our engine's question for the same card. */
+describe("a card's question", () => {
+  const game = computerStops(createInitialGameState(deckGameSetup(3, decks.corp, decks.runner)));
+  const TWINNING = '33010';
+  const VALENTINA = '34095';
+  const POWERS = '34130';
+  const KESSLEROID = '35075';
+  const REVOLVER = '33018';
+  const says = (verb: string, id: string, label: string, more: Partial<DsOption> = {}): DsOption => ({ id, label, verb, category: 'choice', ...more });
+  const asks = (kind: string, options: DsOption[], title?: string): DsPrompt => ({ id: 'x', kind, options, ...(title && { asked_by: { controller: 'runner', title } }) });
+  const choosing = (cardCode: string, options: { id: string; label: string }[], message = ''): GameState => ({
+    ...game,
+    pendingPrompts: [{ id: 'p', kind: 'effect_choice', side: 'runner', message, options, source: { cardCode, instanceId: 'inst-1', step: 'any' } }],
+  });
+  const answer = (optionId: string): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'runner', promptId: 'p', choice: { kind: 'effect_choice', optionId } });
+  const twinning = choosing(TWINNING, [{ id: '2', label: 'Remove 2: access 2 more' }, { id: '1', label: 'Remove 1: access 1 more' }, { id: '0', label: "Don't" }]);
+
+  it('answers a window by whether we use the card, and only the window of that card', () => {
+    const window = asks('reaction_window', [says('trigger', 'trigger:0', 'The Twinning: remove power counters to access more cards (optional)'), says('pass', 'pass', 'Pass', { category: 'pass' })]);
+    expect(optionFor(twinning, answer('2'), window, {}).id).toBe('trigger:0');
+    expect(optionFor(twinning, answer('0'), window, {}).id).toBe('pass');
+    const other = asks('reaction_window', [says('trigger', 'trigger:0', 'Tāo Salonga: swap 2 installed pieces of ice (optional)'), says('pass', 'pass', 'Pass', { category: 'pass' })]);
+    expect(() => optionFor(twinning, answer('2'), other, {})).toThrow(CannotTranslate);
+  });
+
+  it('gives the amount it chose when the page asks for it next', () => {
+    const amounts = asks('choice', [says('n', 'n:1', 'Remove 1 power counter: access 1 more card'), says('n', 'n:2', 'Remove 2 power counters: access 2 more cards')], 'The Twinning');
+    expect(goesOn(twinning, answer('2'), amounts, {})?.id).toBe('n:2');
+    expect(goesOn(twinning, answer('0'), amounts, {})).toBeUndefined();
+  });
+
+  it('finds its choice among effects that would do nothing, and no other question answered by it', () => {
+    const state = choosing(VALENTINA, [{ id: 'credits', label: 'Gain 2 [credit]' }, { id: 'no', label: 'Neither' }]);
+    const both = asks('choice', [says('choice', 'choice:0', 'Remove 1 tag'), says('choice', 'choice:1', 'Gain 2 credits')], 'Valentina Ferreira Carvalho');
+    expect(goesOn(state, answer('credits'), both, {})?.id).toBe('choice:1');
+    const another = asks('choice', [says('choice', 'choice:0', 'Trash 1 card from your grip'), says('choice', 'choice:1', 'Suffer 1 net damage')], 'Valentina Ferreira Carvalho');
+    expect(goesOn(state, answer('credits'), another, {})).toBeUndefined();
+  });
+
+  it('says yes for whichever card it picks, and no for none', () => {
+    const [first] = game.corp.hq;
+    const state: GameState = { ...game, pendingPrompts: [{ id: 'p', kind: 'effect_cards', side: 'corp', message: '', candidateIds: [first.instanceId], min: 0, max: 1, source: { cardCode: POWERS, instanceId: 'inst-1', step: 'pick' } }] };
+    const window = asks('reaction_window', [says('trigger', 'trigger:0', 'The Powers That Be: install 1 card from HQ or Archives, ignoring all costs (optional)'), says('pass', 'pass', 'Pass', { category: 'pass' })]);
+    const picks = (cardInstanceIds: string[]): GameAction => ({ type: 'RESOLVE_PROMPT', player: 'corp', promptId: 'p', choice: { kind: 'effect_cards', cardInstanceIds } });
+    expect(optionFor(state, picks([first.instanceId]), window, {}).id).toBe('trigger:0');
+    expect(optionFor(state, picks([]), window, {}).id).toBe('pass');
+  });
+
+  it('breaks with the paid ability, not by trashing the breaker, and with the cheaper of two', () => {
+    const card = (instanceId: string, cardCode: string) => ({ ...game.corp.hq[0], instanceId, cardCode });
+    const [ice, breaker] = [{ ...card('ice', KESSLEROID), isRezzed: true }, card('breaker', REVOLVER)];
+    const state: GameState = structuredClone(game);
+    state.corp.servers.hq.ice = [ice];
+    state.runner.rig.programs = [breaker];
+    state.activeRun = { ...({} as NonNullable<GameState['activeRun']>), server: 'hq', phase: 'encounter_ice', icePosition: 0, encounter: { iceId: 'ice', boosts: {}, resolvingIndex: null, broken: [false, false], iceStrengthModifier: 0, brokenBy: {} } };
+    const breaks = (id: string, label: string): DsOption => ({ id, label, verb: 'break', category: 'ability', card_oid: 'o1' });
+    const encounter = asks('paid_ability_window', [breaks('trash', 'Revolver: trash it to break End the run'), breaks('two', 'Revolver: 2c to break End the run'), breaks('one', 'Revolver: 1c to break End the run')]);
+    expect(optionFor(state, { type: 'BREAK_SUBROUTINE', player: 'runner', breakerInstanceId: 'breaker', subroutineIndices: [0] }, encounter, { o1: 'breaker' }).id).toBe('one');
+  });
+
+  it('pays with credits on cards before the credit pool', () => {
+    const prompt = { ...asks('pay_source', [says('pool', 'a', '3 from your credit pool'), says('pay', 'b', '2 from Cezve, 1 from your credit pool')]), context: { amount: 3 } };
+    expect(payFor(prompt).id).toBe('b');
+  });
+});
+
+it("takes this turn's steals from the page's log, not from a run our engine played out with other cards", () => {
+  const [{ page }] = [...pages('runner', 21, 60)].filter(p => onTurn(p.page));
+  const carried = nothingCarried();
+  const { state, ids } = toBoard(page, shown('runner'), carried);
+  const shadow = { ...state, turnFlags: { ...state.turnFlags, [TurnFlag.agendasStolen]: 1 } };
+  const again = toBoard(page, shown('runner'), { ...carried, ids, shadow }).state;
+  expect(again.turnFlags[TurnFlag.agendasStolen] ?? 0).toBe(0);
 });

@@ -74,7 +74,7 @@ export class Mirror {
     const points = more(TurnFlag.agendaPointsScored);
     if (points > 0) this.line({ type: 'score', side: 'corp', agenda: { points, title: '' } });
     const archived = was ? [...state.corp.archives.faceUp, ...state.corp.archives.faceDown].filter(c => ![...was.corp.archives.faceUp, ...was.corp.archives.faceDown].some(x => x.instanceId === c.instanceId)) : [];
-    for (let i = 0; i < more(TurnFlag.runnerTrashedCorpCards); i++) this.line({ type: 'trash', side: 'runner', trashed: slug((archived[i] ?? archived[0] ?? state.corp.identity).cardCode) });
+    for (let i = 0; i < more(TurnFlag.runnerTrashedCorpCards); i++) this.line({ type: 'trash', text: 'It is trashed by the Runner.', trashed: slug((archived[i] ?? archived[0] ?? state.corp.identity).cardCode) });
   }
 
   /** Every card in sight with its place: a card in a new place gets a new oid. */
