@@ -189,6 +189,17 @@ export function openedStep(state: GameState, clicks: number, landed?: string): n
   const odds = (b: GameState) => flatlineOdds(b, lifeGrip(b, b.runner.grip.length, false), false);
   return flatlineWorth(state) * Math.max(0, odds(drawBackBoard(state, clicks, landed)) - odds(drawBackBoard(state, clicks)));
 }
+/**
+ * What a line costs the Runner in cards and tags, the one owner of the sum: the cards damage and a plan's discards took,
+ * the "successful run" cards a landing opens (openedStep), the core damage's step, and the tags over the line's start
+ * (`tags`). `landed`: the server its successful run names. Read by endParts and the steal search (runner/read.ts stealEnd).
+ */
+export function lineHarm(state: GameState, tags: number, e: EndBoard, landed?: string, lost = 0): { damage: number; tags: number } {
+  return {
+    damage: damageMark(state, e.damage + e.discard, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? coreStep(drawBackBoard(state, e.clicks, landed), e.core, e.grip) : 0),
+    tags: e.tags > tags ? (e.tags - tags) * tagCost(state) : 0,
+  };
+}
 /** The question's card-credit payers (cardCredits.ts runPayers), once per board. */
 const payersOf = (state: GameState): CardPayer[] => memo(state, 'walkRunPayers', () => runPayers(state));
 
@@ -207,6 +218,15 @@ function leftPurse(state: GameState, first: { hosted: number; stealth: number },
   const rates = left.rates.slice(0, kept);
   while (rates.length < kept) rates.push(takeRate(state, { card: null, kept: true }));
   return { fund: e.fund + (cards - kept), keptRates: rates, success };
+}
+
+/**
+ * The purse an end board leaves for the access (endParts, runner/read.ts stealEnd): its pool (`pool`, with the credits its
+ * success gained), the run-only credits, its clicks, and the card credits' parts (leftPurse).
+ */
+export function endPurse(state: GameState, first: { hosted: number; stealth: number }, e: EndBoard, gone: ReadonlySet<string>, pool = e.pool): BreachPurse {
+  const { success, ...left } = leftPurse(state, first, e, gone);
+  return { pool, runOnly: e.fund + e.hosted + e.stealth + success, clicks: e.clicks, ...left };
 }
 
 /**
@@ -408,8 +428,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // (free, as the purse prices the fund), the rest each at its card's counterWorth (cardCredits.ts)
     // The credits that pay once the run is successful (Fencer Fueno; rules 1.10.4c, 6.9.5a-b) join the purse here,
     // at the breach, and nowhere in the walk: no ice is met after the success
-    const { success, ...left } = leftPurse(state, first, e, gone);
-    const purse = { pool, runOnly: e.fund + e.hosted + e.stealth + success, clicks: e.clicks, ...left };
+    const purse = endPurse(state, first, e, gone, pool);
     // An end that cannot steal or trash still breaches (the run is successful,
     // 6.9.5a-b): what the access does to the Runner (a known trap, a rezzed card's hit, BANGUN), never a gain (min 0), the
     // breach-access cards' counters not spent on it, and no win. Not memoised (breachMemoKey has no noSteal field)
@@ -443,9 +462,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   // The spend at the end's grip and clicks left (drawBackBoard, as damageMark reads them): the clock's credit step
   const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks, landed), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
   const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
-  const cards = e.damage + e.discard;
-  const damage = damageMark(state, cards, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? coreStep(drawBackBoard(state, e.clicks, landed), e.core, e.grip) : 0);
-  const tags = e.tags > first.tags ? (e.tags - first.tags) * tagCost(state) : 0;
+  const { damage, tags } = lineHarm(state, first.tags, e, landed, lost);
   let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs);
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];

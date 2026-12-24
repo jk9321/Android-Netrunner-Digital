@@ -56,6 +56,7 @@ function freeExtraAccess({ state, side, prompt, memory }: PromptAsk, step: strin
 export const LIBERATION: Record<string, CardAI> = {
   // Strike Fund
   '34001': {
+    gainOnly: true,
     printedGain: 4,
     mulliganKeep: true,
     synergy: { gives: { econ: 1.5, discard: 0.5 } },

@@ -33,6 +33,8 @@ export interface Diagnostics {
   onCandidates?: (side: SideCode, values: number[], actions: GameAction[]) => void;
   /** A look-ahead decision's work (turnPlanner.ts decisionWork's unit), whether the work cap stopped it, its side, and its own ms. */
   onWork?: (work: number, capped: boolean, side: SideCode, ms: number) => void;
+  /** A search for a steal line (runner/stealLine.ts): the plays found and their server (null: none), its work (decisionWork's unit), whether its cap stopped it. */
+  onSteal?: (line: { plays: GameAction[]; target: string } | null, work: number, capped: boolean, ms: number) => void;
   /** Spec search (measurement only): every Corp decision's continuations (scripts/search-audit.ts, lossLog.ts). */
   onSearch?: (row: SearchRow) => void;
   /** plan.hiddenDraws (measurement): a Corp decision, how many of its candidate lines drew from R&D, and the pick. */

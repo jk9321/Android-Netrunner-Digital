@@ -18,6 +18,7 @@ import { clickOrder, withClicks } from './bestClick';
 import { honestPromptAnswer } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
+import { heldStealAnswer, stealLines } from './runner/stealLine';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
 import { K } from './params';
@@ -136,7 +137,7 @@ export class HeuristicRunnerAI implements Agent {
       memory: this.memory,
       remember: s => this.remember(s),
       walkLine: this.walkLine,
-      prompt: s => this.promptAnswer(s),
+      prompt: s => heldStealAnswer(s, this.planMemory) ?? this.promptAnswer(s),
       counted: readWriteFullShuffle,
       rank: (s, legal) => this.rankMainActions(s, legal),
       lookahead: this.planner ? (s, ranked) => (plannerOn('runner') ? this.plan(s, ranked) : null) : undefined,
@@ -176,7 +177,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory, steal: stealLines(this.planMemory, this.memory) },
     );
   }
 

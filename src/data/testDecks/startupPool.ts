@@ -1,7 +1,7 @@
 import type { DeckList } from '../decks';
 
 /**
- * The Startup test pool (test-only, in neither deck picker): Startup lists from NetrunnerDB, to play Startup v Startup
+ * The Startup test pool (beta's deck picker lists it, main's doesn't): Startup lists from NetrunnerDB, to play Startup v Startup
  * only. Apart from the Standard pool, so that pool's deals and seeds stay as they are. One list for each Startup-legal
  * identity, and a second for the seven whose lists won most events. Picked from every list published 2026-03-02 (Vantage
  * Point's release) to 2026-12-24 that is legal under Startup Balance Update 26.09: a placing at a Startup event first,

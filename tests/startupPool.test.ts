@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ALL_CARDS, getFormat, isBanned, isInCardPool, validateDeck } from '../src/core';
 import { STARTER_ONLY_IDENTITIES } from '../src/core/formats';
-import { betaDefaultDecks, deckCodes, identitySide } from '../src/data/decks';
+import { betaDefaultDecks, deckCodes, identitySide, testPoolOf } from '../src/data/decks';
 import { IDENTITY_TEST_DECKS } from '../src/data/testDecks/identityDecks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { NSG_SAMPLE_DECKS } from '../src/data/testDecks/nsgSamples';
@@ -38,8 +38,11 @@ describe('Startup test pool', () => {
     }
   });
 
-  it('stays out of the deck picker', () => {
-    expect(betaDefaultDecks().filter(d => d.id.startsWith('su-'))).toEqual([]);
+  it('is listed whole in beta\'s deck picker, the held-back decks marked by name only', () => {
+    const listed = betaDefaultDecks().filter(d => testPoolOf(d) === 'startup');
+    expect(listed.map(d => d.id).sort()).toEqual(STARTUP_POOL_DECKS.map(d => d.id).sort());
+    expect(listed.filter(d => d.name.startsWith('[Held back] ')).map(d => d.id).sort()).toEqual([...STARTUP_HELD_BACK].sort());
+    for (const d of STARTUP_POOL_DECKS) expect(listed.find(x => x.id === d.id)!.cards).toEqual(d.cards);
   });
 
   it('holds back only decks whose identity has another list', () => {

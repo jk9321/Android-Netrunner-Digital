@@ -10,6 +10,7 @@ import { type Plan, frameChecks, plan, pricing, withPricing } from './pricing';
 import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
+import type { HeldSteal, StealLines } from './runner/stealLine';
 import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
@@ -117,11 +118,15 @@ export interface PlannerAI {
   memory?: PlanMemory;
   /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen). */
   known?: RunnerMemory;
+  /** The Runner's prepared steals (runner/stealLine.ts): a line under way gives its next play, and a new one is asked for once a turn. */
+  steal?: StealLines;
 }
 
 /** The rest of the last plan: followed while the game goes as the plan expected. */
 export interface PlanMemory {
   line: Line;
+  /** The Runner's steal line of this turn (runner/stealLine.ts). */
+  steal?: HeldSteal;
 }
 
 export const plannerOn = (side: SideCode): boolean => side === 'runner' && plan().turnPlanner.runner;
@@ -217,8 +222,8 @@ export function dominated(state: GameState, action: GameAction, ranked: ScoredAc
 }
 
 /** Where a playout ended (the reply is sampled from it) and what it added on the way; installedAgenda: its continuation installed an agenda. */
-/** What a playout hands on: its end board, bonus, and (the line frame) the seen arrivals the line holds at its end. */
-type Ends = { state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
+/** What a playout hands on: the server its run asked for, its end board, bonus, and (the line frame) the seen arrivals the line holds at its end. */
+type Ends = { ran?: string; state?: GameState; bonus?: number; installedAgenda?: boolean; seen?: string[] };
 /** The line's leaf in the line frame: `seen` joined to the known hand, cut to the cards still in the hand it prices. */
 const lineLeaf = (side: SideCode, seen: readonly string[] | undefined) => (s: GameState) => withKnownCards(side, inHand(s, side, seen ?? []), () => leafValue(s, side));
 const inHand = (s: GameState, side: SideCode, ids: readonly string[]) => {
@@ -292,6 +297,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
     if (ran && ai.runOutcome && after.activeRun) again = true;
     if (ran || !ai.runOutcome || !after.activeRun) return null;
     ran = true;
+    if (ends) ends.ran = after.activeRun.server;
     // The line's worth charges the run's own click, as a plain run's (below); the card's cost (its clicks, Eru's tag) is on
     // the board the play left (no card option charges a click), so the one
     // click is given back, the play's other clicks are the board's
@@ -305,6 +311,7 @@ function playLine(start: GameState, side: SideCode, first: GameAction, ai: Plann
       // Not played out: the run's click spent, its expected worth (net of its credits) added
       if (ran || !ai.runOutcome) return null;
       ran = true;
+      if (ends) ends.ran = action.targetServerId;
       const out = ai.runOutcome(state, action.targetServerId);
       if (out === null) return null;
       bonus += out.worth + runClick(state); // the run's own click is the plan's; the line's later clicks are in both
@@ -663,6 +670,13 @@ function keepNamed(state: GameState, dealt: GameState, named: Set<string>): Game
 }
 
 export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[], ai: PlannerAI): GameAction | null {
+  // A steal line under way is played through (the deciding Runner's only, never one a Corp decision imagines)
+  const steal = side === 'runner' && pricing().rootSide === 'runner' ? ai.steal : undefined;
+  const held = steal?.next(state);
+  if (held) {
+    (ai.memory ?? sharedPlan[side]).line = [];
+    return held;
+  }
   // Still on the last plan: its next step, if the rule-based AI still rates it
   const key = positionKey(state, side);
   const memory = ai.memory ?? sharedPlan[side];
@@ -685,7 +699,10 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
   const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
-  if (candidates.length <= 1 || clicksOf(state, side) <= 0) return null;
+  if (candidates.length <= 1 || clicksOf(state, side) <= 0) {
+    const only = candidates[0]?.action;
+    return steal?.find(state, ...(only?.type === 'INITIATE_RUN' ? [only.targetServerId] : [])) ?? null;
+  }
   tally('planner', 'decisions');
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision
   const decisionSeed = decisionSeedFor(state, side);
@@ -732,16 +749,18 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       else scored[r.at].value = (got.n ? got.sum / got.n : r.leaf(r.state)) + r.bonus;
       scored[r.at].reply = got;
     }
-    let best: { action: GameAction; value: number; line: Line } | null = null;
+    let best: { action: GameAction; value: number; line: Line; ends: Ends } | null = null;
     const values = scored.map(x => x.value);
     for (let at = 0; at < scored.length; at++) {
       const x = scored[at];
-      if (!outOfPick.has(at) && (!best || x.value > best.value)) best = { action: x.action, value: x.value, line: x.line };
+      if (!outOfPick.has(at) && (!best || x.value > best.value)) best = { action: x.action, value: x.value, line: x.line, ends: x.ends };
     }
     note(d => {
       d.onCandidates?.(side, values, candidates.map(c => c.action));
       if (d.onDraws) d.onDraws(state, scored.filter(x => drewFromDeck(side, root, x.ends.state)).length, scored.length, best?.action ?? null);
     });
+    // A steal from a remote the pick's own line leaves alone, unless that line wins the game
+    const prepared = steal && best?.ends.state?.winner !== 'runner' ? steal.find(state, best?.ends.ran) : null;
     // The decision's work, read before the audit (measurement, uncapped: its replies get no stop) so its work is left out
     const work = meter ? meter() : 0;
     if (capped) tally('planner', side === 'corp' ? 'capped' : 'runnerCapped');
@@ -751,6 +770,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     note(d => {
       if (side === 'corp' && d.onSearch) auditSearch(d.onSearch, state, side, candidates, scored, best, ai, performance.now() - started, searchClock.replyMs - replyBefore);
     });
+    if (prepared) return prepared;
     if (!best || best.value === -Infinity) return null;
     // A capped decision's pick is played, but its line is not kept, so a pick on fewer samples never drives the turn
     if (!capped) memory.line = best.line;
