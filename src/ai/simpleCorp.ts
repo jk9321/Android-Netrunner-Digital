@@ -132,35 +132,16 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
-  /**
-   * The wide plan (netrunner-ai/approach-rethink-1223/wide-plan brief; Jeff's go): a deck with both plan facts
-   * (widePlanDeck) plays PLAN_STEPS and puts its assets behind any open ice. Off: every deck plays SIMPLE.steps as on beta.
-   * Removed at the merge (the plan on by its facts), or with the plan if batch A drops it.
-   */
-  widePlan: true,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
-   * Wide plan, batch A's third arm: a set-up install (pair, wide, firstIce) that is the rules' first pick is played without
-   * the look-ahead ranking it, unless the board after it leaves the Runner a steal that wins the game (risksTheGame).
-   * Removed once batch A has read it (kept only if its arm clearly beats the plain plan).
+   * Wide plan: a set-up install (pair, wide, firstIce) that is the rules' first pick is played without the look-ahead ranking
+   * it, unless the board after it leaves the Runner a steal that wins the game (risksTheGame). Off; on only if its arm
+   * clearly beats the plan without it (Jeff's call), else removed.
    */
   planStands: false,
   /**
-   * Wide plan round 2 (round2-ruling.md 2): on a plan deck a by-hand advance waits for the set-up steps (advanceLate, above
-   * the plain draw and credit clicks), unless it lets the agenda score this turn, or its score next turn wins or reaches
-   * match point (advanceKeepsPlace).
-   * Removed when round 2 is read: made the plan's order if its arm wins, else dropped.
-   */
-  planAdvanceLast: false,
-  /**
-   * Wide plan round 2: a take-back from Archives to HQ (Precision Design's on a score, Corporate Hospitality's) on a plan deck
-   * takes the scoring card when HQ holds none, else the pay-out card when HQ holds none, else the usual pick (round2-ruling.md,
-   * arm e). Removed when round 2 is read, as planAdvanceLast.
-   */
-  planTakeBack: false,
-  /**
-   * Wide plan, round2-ruling.md rule 7: HQ's first ice (the threat step) only from the ice the Corp can rez now (canRez, the
+   * Wide plan: HQ's first ice (the threat step) only from the ice the Corp can rez now (canRez, the
    * test HQ's second ice already uses), so it doesn't stand unrezzed with an agenda in HQ. Removed when its arm is read.
    */
   planHqRez: false,
@@ -354,7 +335,6 @@ const icedRootsPayoff = (code: string): boolean => countsIcedRootsOf(code) && !p
  * lowest-point agenda reach the Corp's winning score: every agenda a three-pointer at 7).
  */
 export function widePlanDeck(s: GameState): boolean {
-  if (!SIMPLE.widePlan) return false;
   const cards = startingCorpCards(s);
   const copies = cards.filter(c => scoresOffFullRemotes(c.cardCode)).length;
   if (!copies || copies + (returnsOnScoreOf(s.corp.identity.cardCode) ? 3 : 0) < SIMPLE.wideCopies) return false;
@@ -417,12 +397,13 @@ const agendaHomes = (m: Main): ServerState[] =>
 /** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
 const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS;
 /**
- * planTakeBack: the answer to a Corp card choice among Archives cards only that keeps them (a take-back to HQ, no shuffle
- * intent; the Corp sees its own Archives) that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds
- * none. Undefined leaves the usual answer.
+ * The wide plan's take-back (Precision Design's on a score, Corporate Hospitality's, Drafter's): the answer to a Corp card
+ * choice among Archives cards only that keeps them (a take-back to HQ, no shuffle intent; the Corp sees its own Archives)
+ * that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds none.
+ * Undefined leaves the usual answer.
  */
 function planTakeBack(state: GameState): GameAction | undefined {
-  if (!SIMPLE.planTakeBack || !widePlanDeck(state)) return undefined;
+  if (!widePlanDeck(state)) return undefined;
   const prompt = activePrompt(state);
   // A question that sends the chosen cards elsewhere (Spin Doctor shuffles them into R&D) is no take-back
   if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards' || prompt.source.shuffle) return undefined;
@@ -466,7 +447,8 @@ function advanceStep(m: Main): GameAction | undefined {
   return undefined;
 }
 /**
- * planAdvanceLast: an advance that keeps its place above the set-up steps: the agenda scores this turn with it, or scoring it
+ * On a plan deck a by-hand advance waits for the set-up steps (advanceLate, above the plain draw and credit clicks), except
+ * an advance that keeps its place: the agenda scores this turn with it, or scoring it
  * next turn (the rest of its counters in one turn's clicks) wins the game or leaves the Corp one agenda from the win.
  */
 function advanceKeepsPlace(m: Main): boolean {
@@ -714,7 +696,7 @@ export class SimpleCorpAI implements Agent {
     // protectAgenda: the rules' agenda install or advance into a remote that holds over the Runner's next turn (hold walk)
     // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
-    // planStands (batch A's third arm): the wide plan's set-up install stands, unless its board leaves the steal that wins
+    // planStands: the wide plan's set-up install stands, unless its board leaves the steal that wins
     if (SIMPLE.planStands && c.setUp) {
       const after = settledOnce(view, c.actions[0]);
       if (after && !risksTheGame(after)) return c.actions[0];
@@ -1013,10 +995,10 @@ const STEPS: Record<string, Step> = {
   // An installed agenda: v1 advances when next turn can't finish it, the money is spare, or it scores this turn
   advance: m => {
     const a = advanceStep(m);
-    return a && SIMPLE.planAdvanceLast && widePlanDeck(m.s) && !advanceKeepsPlace(m) ? undefined : a;
+    return a && widePlanDeck(m.s) && !advanceKeepsPlace(m) ? undefined : a;
   },
-  // planAdvanceLast: the by-hand advance the advance step left for after the set-up steps
-  advanceLate: m => (SIMPLE.planAdvanceLast && widePlanDeck(m.s) ? advanceStep(m) : undefined),
+  // Wide plan: the by-hand advance the advance step left for after the set-up steps (advanceKeepsPlace)
+  advanceLate: m => (widePlanDeck(m.s) ? advanceStep(m) : undefined),
   // Tagged Runner: trash its dearest resource while the money stays above 3
   trash: m => {
     if (m.s.runner.tags <= 0 || m.credits - 2 < 3) return undefined;
