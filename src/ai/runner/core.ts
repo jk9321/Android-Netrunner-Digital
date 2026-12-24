@@ -51,6 +51,8 @@ export interface RunnerContext {
   offTurnRank(state: GameState): ScoredAction[];
   /** A card's tag clear to play where the pick is the basic REMOVE_TAG (runnerAI.ts clearInstead), or undefined: keep the basic. */
   clearInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
+  /** A hand card that pays more at once, to play where the pick is the basic GAIN_CREDIT (runnerAI.ts moneyInstead), or undefined: keep the basic. */
+  moneyInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
   /** The action played (the loop guard's count). */
   note(action: GameAction): void;
 }
@@ -85,9 +87,9 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   }
   const ranked = ctx.rank(state, legal);
   const chosen = ctx.lookahead?.(state, ranked) ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
-  // The basic tag clear picked: a cheaper card clear goes in its place. The turn planner's kept line then no
-  // longer meets its next position (turnPlanner.ts positionKey: clicks, credits, grip, rig) and is planned again
-  const pick = (chosen.type === 'REMOVE_TAG' && ctx.clearInstead?.(state, legal)) || chosen;
+  // The basic tag clear picked: a cheaper card clear goes in its place; the basic credit picked: a money card in the
+  // hand does. The turn planner's kept line then no longer meets its next position (turnPlanner.ts positionKey: clicks, credits, grip, rig) and is planned again
+  const pick = (chosen.type === 'REMOVE_TAG' && ctx.clearInstead?.(state, legal)) || (chosen.type === 'GAIN_CREDIT' && ctx.moneyInstead?.(state, legal)) || chosen;
   ctx.note(pick);
   // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
   if (pick.type === 'INITIATE_RUN') holdRunLine(state, pick.targetServerId, ctx.memory, ctx.walkLine);
