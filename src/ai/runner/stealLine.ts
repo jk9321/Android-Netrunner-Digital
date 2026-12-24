@@ -11,12 +11,10 @@ import { guessRunnerView, replyAgents } from '../runnerReply';
 import type { RunnerMemory } from '../runs';
 import { unseenTraps } from '../serverOdds';
 import { noteSwallowed } from '../stepCounts';
-import { tagCost } from '../subroutineCosts';
 import { decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
 import { progress } from '../valueModel';
 import { simulate } from '../promptOutcome';
-import { stealEnd } from './read';
-import { damageMark } from './walkWorth';
+import { harmCost, stealEnd } from './read';
 
 /**
  * Prepare, then steal (plan.stealLine): at the start of the Runner's turn, a line that steals from a remote today's own
@@ -304,9 +302,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
       } else if (kills(c.cardCode, c)) dead = true;
       else trap += inPoints(trapCost(b, c.cardCode, c.advancementCounters, c.isRezzed ? 'rezzed' : 'remote', grip));
     }
-    const tags = end.tags - b.runner.tags;
-    const cost = points ? damageMark(b, end.damage, end.clicks, 0, id) + (tags > 0 ? tagCost(b, tags) : 0) : 0;
-    return { points: inPoints(cost) < points ? points : 0, trap, dead };
+    return { points: points && inPoints(harmCost(b, id, end)) < points ? points : 0, trap, dead };
   };
   /** The mean points over `n` fresh boards; null once a death or too few points refuse the line (at most 3 a board still to come). */
   const judge = (line: Steal, n: number, on: (b: GameState, j: number) => { points: number; dead: boolean }): number | null => {
