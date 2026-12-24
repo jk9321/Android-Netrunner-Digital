@@ -96,6 +96,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runner/prompt:shownByState': 'NONE: faces shown on a board (facts)',
   'runner/runLine:NUMBERS': STATIC,
   'runner/runLine:LINED': STATIC,
+  'runner/runLine:overBudget': 'NONE: the grain a Runner decision\'s oversized walks start at, by the decision\'s anchor (a WeakMap, dies with its decision)',
   'runner/terms:terms': 'NONE: the ranking terms that stay (L-48 debts, frozen as RUNNER_TERMS); facedownTrojanHost is an entry',
   'runner/stealLine:STEAL': STATIC,
   'runner/stealLine:GAIN': STATIC,
