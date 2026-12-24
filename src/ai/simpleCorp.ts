@@ -165,6 +165,12 @@ export const SIMPLE = {
    */
   planAssetNew: false,
   /**
+   * Wide plan round 2: a take-back from Archives to HQ (Precision Design's on a score, Corporate Hospitality's) on a plan deck
+   * takes the scoring card when HQ holds none, else the pay-out card when HQ holds none, else the usual pick. Removed when
+   * round 2 is read, as planAdvanceLast.
+   */
+  planTakeBack: false,
+  /**
    * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
    * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
    * ahead depends on the draw rate of root cards, which no single board gives.
@@ -423,6 +429,23 @@ const agendaHomes = (m: Main): ServerState[] =>
   openIced(m.s).filter(v => m.credits >= v.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(m.s, c), 0));
 /** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
 const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS && !payoutHeld(m.s, a);
+/**
+ * planTakeBack: the answer to a Corp card choice among Archives cards only (a take-back to HQ; the Corp sees its own
+ * Archives) that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds
+ * none. Undefined leaves the usual answer.
+ */
+function planTakeBack(state: GameState): GameAction | undefined {
+  if (!SIMPLE.planTakeBack || !widePlanDeck(state)) return undefined;
+  const prompt = activePrompt(state);
+  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards') return undefined;
+  const archives = [...state.corp.archives.faceUp, ...state.corp.archives.faceDown];
+  const shown = prompt.candidateIds.map(id => archives.find(c => c.instanceId === id));
+  if (!shown.length || shown.some(c => !c)) return undefined;
+  const want = [scoresOffFullRemotes, icedRootsPayoff].find(fact => !state.corp.hq.some(c => fact(c.cardCode)) && shown.some(c => fact(c!.cardCode)));
+  const pick = want && shown.find(c => want(c!.cardCode));
+  if (!pick) return undefined;
+  return getLegalActions(state, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && !a.choice.trashFirst?.length && a.choice.cardInstanceIds.length === 1 && a.choice.cardInstanceIds[0] === pick.instanceId);
+}
 /** planFlopTwo: the pay-out card's play `a` waits while its repeats alone (one per full remote) miss the money step's bar. */
 function payoutHeld(s: GameState, a: GameAction): boolean {
   if (!SIMPLE.planFlopTwo || a.type !== 'PLAY_OPERATION_OR_EVENT' || !widePlanDeck(s)) return false;
@@ -663,6 +686,8 @@ export class SimpleCorpAI implements Agent {
       // Moon Pool's own prompts on a line that doesn't score this turn (agendaCountersLine)
       const line = agendaCountersAnswer(v);
       if (line && isLegalAction(state, line)) return line;
+      const back = planTakeBack(state);
+      if (back) return back;
       const answer = keepStrengthAnswer(v, answerPrompt(v, 'corp'));
       return prompt.kind === 'discard' ? keepKill(v, answer, this.search ? { left: NEXT_TURN_WIN.positions } : this.budget) : answer;
     }
