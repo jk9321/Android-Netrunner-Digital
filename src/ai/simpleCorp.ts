@@ -147,13 +147,6 @@ export const SIMPLE = {
    */
   planStands: false,
   /**
-   * Wide plan, the pilots' tabling (step 6's other form): once the deck's scoring card pays for its play (floodPays), an
-   * agenda may go down as a root into an open iced remote that no paying asset in HQ takes. Off = step 6 as written (an
-   * agenda by rule only as the last root before a paid score). Removed before the merge unless its batch arm beats the
-   * default, in which case the default goes instead.
-   */
-  planTableEarly: false,
-  /**
    * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
    * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
    * ahead depends on the draw rate of root cards, which no single board gives.
@@ -352,7 +345,6 @@ export function widePlanDeck(s: GameState): boolean {
 }
 
 /** Remotes with a card in the root and ice in front: what Flood the Market and Fully Operational count (vantagePoint.ts Flood the Market's placesCounters reads the same). */
-const fullRemotes = (s: GameState): number => remotes(s).filter(v => v.root.length > 0 && v.ice.length > 0).length;
 /** Remotes with ice in front and nothing in the root: where the plan's next root card goes. */
 const openIced = (s: GameState): ServerState[] => remotes(s).filter(v => v.ice.length > 0 && v.root.length === 0).sort((a, b) => a.ice.length - b.ice.length);
 /** A legal play of an operation in HQ whose card passes `pred`. */
@@ -387,7 +379,8 @@ function boardMet(s: GameState): boolean {
   const agendas = startingCorpCards(s).filter(c => isAgenda(c) && !s.corp.scoreArea.includes(c) && !s.runner.scoreArea.includes(c));
   if (!agendas.length) return true;
   const need = Math.min(...agendas.map(c => advancementRequirement(s, c)));
-  return fullRemotes(s) + (openIced(s).length ? 1 : 0) >= need;
+  // The card's own count of full remotes (its placesCounters), one more with that agenda behind open ice
+  return (placesCountersOf(card.cardCode)?.(s) ?? 0) + (openIced(s).length ? 1 : 0) >= need;
 }
 /**
  * Step 3b's reserve: the rez cost of the cheapest unrezzed ice in front of an agenda (a remote holding one, or HQ while it
@@ -425,15 +418,6 @@ function tableForScore(m: Main): GameAction | undefined {
     if (after && (placesCountersOf(card.cardCode)?.(after) ?? 0) >= advancementRequirement(after, ag)) return a;
   }
   return undefined;
-}
-/** Step 6, the pilots' form (planTableEarly): once the scoring card pays, an agenda into an open iced remote no paying asset in HQ takes. */
-function tableEarly(m: Main): GameAction | undefined {
-  if (!m.agendasInHq.length || !floodPays(m.s)) return undefined;
-  const paying = m.hq.filter(c => isAsset(c) && CARD_PROFILES[c.cardCode] && !bareBonusOf(c.cardCode)).length;
-  const home = openIced(m.s)[paying];
-  if (!home || !agendaHomes(m).includes(home)) return undefined;
-  const ag = [...m.agendasInHq].sort((a, b) => advancementRequirement(m.s, a) - advancementRequirement(m.s, b))[0];
-  return installTo(m.ctx, ag, home);
 }
 /** The look-ahead's agenda offer on a plan deck: the agenda nearest its score as a root behind open ice (step 6: offered, not ruled). */
 function planAgendaRoot(m: Main): GameAction | undefined {
@@ -1072,8 +1056,6 @@ const STEPS: Record<string, Step> = {
   },
   // Wide plan step 6: an agenda by rule only as the last root before a score paid for next turn
   table: m => tableForScore(m),
-  // Wide plan step 6, the pilots' form (planTableEarly): once the scoring card pays, an agenda into open ice no paying asset takes
-  tableEarly: m => (SIMPLE.planTableEarly ? tableEarly(m) : undefined),
   // Wide plan step 2: a root card into an empty iced remote (assetInstall's homes), never a new remote here
   pair: m => {
     for (const c of m.hq.filter(isAsset)) {
@@ -1175,7 +1157,7 @@ SIMPLE.steps = [...SHIP_STEPS];
  * click, money from cards before a plain click (moneyAction), never a second ice on a remote. Scoring this turn is the
  * candidates' reflex (scoreNowPlan), ahead of every step.
  */
-export const PLAN_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'threat', 'table', 'tableEarly', 'pair', 'wide', 'flop', 'firstIce', 'drawInstall', 'engine', 'drawWide', 'solvent', 'growIce', 'draw', 'money'];
+export const PLAN_STEPS = ['purge', 'rootRez', 'advance', 'trash', 'threat', 'table', 'pair', 'wide', 'flop', 'firstIce', 'drawInstall', 'engine', 'drawWide', 'solvent', 'growIce', 'draw', 'money'];
 SIMPLE.planSteps = [...PLAN_STEPS];
 
 /** The steps that install ice from HQ (rulesIceServers runs only these). */
