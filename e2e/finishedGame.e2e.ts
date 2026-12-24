@@ -34,8 +34,15 @@ test('a new version reloading the page keeps a running game, and a finished one 
     await page.getByTestId('reload-notice').getByRole('button').click();
   };
 
+  const finish = async () => {
+    await page.getByTestId('mobile-menu-button').click();
+    await page.getByRole('button', { name: 'Forfeit' }).click();
+    await page.getByRole('button', { name: /^(forfeit|concede|yes)/i }).last().click();
+    await expect(page.getByTestId('game-over')).toBeVisible();
+  };
+
   await page.goto('/');
-  // The kept game and its offer are in beta builds only, like the bulk importer
+  // The kept games and their offer are in beta builds only, like the bulk importer
   test.skip((await page.getByTestId('bulk-import').count()) === 0, 'beta builds only');
   await page.goto('/?seed=5&ai=runner');
   await page.getByRole('button', { name: 'Keep hand' }).click();
@@ -51,16 +58,15 @@ test('a new version reloading the page keeps a running game, and a finished one 
   expect(await savedProgress(page)).toEqual(before);
 
   // Finished: Play again reloads into the new game, and the finished one is still offered on the deck picker
-  await page.getByTestId('mobile-menu-button').click();
-  await page.getByRole('button', { name: 'Forfeit' }).click();
-  await page.getByRole('button', { name: /^(forfeit|concede|yes)/i }).last().click();
-  await expect(page.getByTestId('game-over')).toBeVisible();
+  await finish();
   await reloadedBy(() => page.getByTestId('rematch').click());
-  await page.evaluate(() => window.localStorage.removeItem('netrunner.savedGame.v1'));
-  await page.goto('/');
-  await expect(page.getByTestId('finished-game-offer')).toBeVisible();
+  // The rematch is finished too: both wait on the deck picker, the newest first
+  await page.getByRole('button', { name: 'Keep hand' }).click();
+  await finish();
+  await page.getByTestId('deck-select').click();
+  await expect(page.getByTestId('finished-game')).toHaveCount(2);
 
-  await page.getByTestId('finished-game-submit').click();
+  await page.getByTestId('finished-game-submit').last().click();
   await page.getByTestId('bug-report-playtest').click();
   await expect(page.getByTestId('bug-report-sent')).toBeVisible();
   expect(reports).toHaveLength(1);
@@ -69,6 +75,8 @@ test('a new version reloading the page keeps a running game, and a finished one 
   expect(reports[0].game?.snapshot).toBeTruthy();
   await page.reload();
   await expect(page.getByTestId('app-title')).toBeVisible();
+  await expect(page.getByTestId('finished-game')).toHaveCount(1);
+  await page.getByTestId('finished-game-dismiss').click();
   await expect(page.getByTestId('finished-game-offer')).toHaveCount(0);
   await context.close();
 });
