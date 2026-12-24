@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
-import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
+import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
 /**
@@ -43,8 +43,14 @@ describe('F279 (#107): ice is offered at every server, the scoring remote first 
   // Archives and HQ, not remote-1. With the run gate on the Runner's own breach worth (effectValues.ts runnerBreachWorth)
   // the Corp draws too: remote-1 reads 0.038 stolen either way, and the install and the draw are a near tie (one reply
   // sample of four flips it, -9.09)
-  it('T2 #12: the Normal Corp draws (R-396; it put Send a Message behind the unrezzed Attini before)', () => {
-    const pick = new SimpleCorpAI().chooseAction(structuredClone(replayTo(12)));
-    expect(pick).toMatchObject({ type: 'DRAW_CARD' });
+  // With K.corpHand, K.corpBoard and K.corpRig on the look-ahead's end board the draw and Vampyronassa on remote-1 (HQ and R&D
+  // hold 1 ice each) are a near tie that the reply sample decides, 3 draws of 6 each way: played to the end on 32 redealt hands
+  // the ice won 18 and the draw 13
+  it('T2 #12: the Normal Corp draws or puts Vampyronassa on remote-1, and keeps Send a Message in HQ (R-396)', () => {
+    const board = replayTo(12);
+    const pick = new SimpleCorpAI().chooseAction(structuredClone(board));
+    if (pick.type === 'DRAW_CARD') return;
+    const vampyronassa = board.corp.hq.find(c => cardDef(c).title === 'Vampyronassa')!;
+    expect(pick).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: vampyronassa.instanceId, targetServerId: 'remote-1' });
   }, 240_000);
 });
