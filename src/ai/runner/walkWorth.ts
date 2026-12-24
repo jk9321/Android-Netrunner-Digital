@@ -195,8 +195,12 @@ export function openedStep(state: GameState, clicks: number, landed?: string): n
  * (`tags`). `landed`: the server its successful run names. Read by endParts and the steal search (runner/read.ts stealEnd).
  */
 export function lineHarm(state: GameState, tags: number, e: EndBoard, landed?: string, lost = 0): { damage: number; tags: number } {
+  const taken = e.damage + e.discard;
   return {
-    damage: damageMark(state, e.damage + e.discard, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? coreStep(drawBackBoard(state, e.clicks, landed), e.core, e.grip) : 0),
+    // Kept on the board by every other input (most end boards of a question share them)
+    damage: memo(state, `walkDamage:${taken}|${e.core}|${e.clicks}|${e.grip}|${lost}|${landed ?? ''}`, () =>
+      damageMark(state, taken, e.clicks, lost, landed) + openedStep(state, e.clicks, landed) + (e.core > 0 ? coreStep(drawBackBoard(state, e.clicks, landed), e.core, e.grip) : 0)
+    ),
     tags: e.tags > tags ? (e.tags - tags) * tagCost(state) : 0,
   };
 }
@@ -460,10 +464,14 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const landed = e.kind === 'breach' ? e.dest ?? q.server : undefined;
   const spent = pool0 - e.pool + outside.credits;
   // The spend at the end's grip and clicks left (drawBackBoard, as damageMark reads them): the clock's credit step
-  const money = spent >= 0 ? spendCost(drawBackBoard(state, e.clicks, landed), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent);
-  const clicks = runClick(state) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
+  // The parts below that many end boards share are kept on the board by every other input they read (memo)
+  const money = memo(state, `walkMoney:${spent}|${e.clicks}|${e.grip}|${landed ?? ''}`, () =>
+    spent >= 0 ? spendCost(drawBackBoard(state, e.clicks, landed), spent, e.grip) : -creditCost({ ...state, runner: { ...state.runner, credits: state.runner.credits - spent } }, -spent)
+  );
+  const clicks = memo(state, 'walkClick', () => runClick(state)) * ((q.entry.kind === 'start' ? 1 : 0) + q.clicks - e.clicks);
   const { damage, tags } = lineHarm(state, first.tags, e, landed, lost);
-  let counters = cardSpendWorth(afterEncounter(state), payersOf(state), first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs);
+  const [hosted, stealth, programs] = [first.hosted - e.hosted, first.stealth - e.stealth, first.programs - e.programs];
+  let counters = memo(state, `walkCardSpend:${hosted}|${stealth}|${programs}`, () => cardSpendWorth(afterEncounter(state), payersOf(state), hosted, stealth, programs));
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];
@@ -476,12 +484,12 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). Its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
-    else lostCards += lostCardPrice(state, rig[i], e.virus[i], e.power[i]);
+    else lostCards += memo(state, `walkLostCard:${rig[i].instanceId}|${e.virus[i]}|${e.power[i]}`, () => lostCardPrice(state, rig[i], e.virus[i], e.power[i]));
   }
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;
-  const corpMoney = moved !== 0 ? -creditsLessCost(state, 'corp', 'runner', moved) : 0;
+  const corpMoney = moved !== 0 ? memo(state, `walkCorpMoney:${moved}`, () => -creditsLessCost(state, 'corp', 'runner', moved)) : 0;
   const outsideCost = outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
   let corpLoss = 0;
   for (const u of e.stop ?? []) {

@@ -15,6 +15,7 @@ import { endWorth, flatlineLoss, outsidePrice, type EndBoard } from '../src/ai/r
 import { gatherRun } from '../src/ai/runner/walkView';
 import { accessFires } from '../src/ai/accessPrices';
 import { Traversal, walkWork, type WalkGrain } from '../src/ai/walk/traversal';
+import { memoAudit } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
 import { asSide } from '../src/ai/synergy';
 
@@ -130,4 +131,26 @@ describe('R-264 item B: one Runner walk question is bounded (a memo-entry budget
     // this board's best line reruns after LEO's stop (R-D 2e C1), so dropping the rerun costs something here
     expect(noRerun).toBeLessThan(full);
   }, 300_000);
+});
+
+describe('the end-board parts many ends share are kept on the board (walkWorth.ts endParts)', () => {
+  it('every kept part, worked out again where it is served, is the same number', () => {
+    memoAudit.reset();
+    memoAudit.on = true;
+    try {
+      // HQ with an unrezzed ice the Runner knows, before a rezzed one: a line has the Corp pay for its rez (walkCorpMoney)
+      const s = anselBoard(2), t = structuredClone(step390(1));
+      t.corp.servers.hq.ice = [1,4].map(i => ({ ...t.corp.servers.hq.ice[i], runnerKnows: true }));
+      t.corp.credits = 20;
+      inDecision(s, 'runner', () => runLine(s, 'remote-4', {}, { line: false }));
+      inDecision(t, 'runner', () => runLine(t, 'hq', {}, { line: false }));
+      for (const part of ['walkMoney', 'walkClick', 'walkDamage', 'walkCardSpend', 'walkLostCard', 'walkCorpMoney']) {
+        expect(memoAudit.byName.get(part)?.checked ?? 0, part).toBeGreaterThan(0);
+        expect(memoAudit.byName.get(part)?.mismatches, part).toBe(0);
+      }
+    } finally {
+      memoAudit.on = false;
+      memoAudit.reset();
+    }
+  }, 120_000);
 });

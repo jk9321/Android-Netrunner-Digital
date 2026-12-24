@@ -338,7 +338,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Owner:** `runnerCardValue` (`src/ai/cardValues.ts:75`): a profiled card's payouts (L-02 item 35) … [names `drawBonus`]
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:263`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:106`) (in the grip).
-- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:259`), `lostCards` (`src/ai/runner/walkWorth.ts:473`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
+- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:259`), `lostCards` (`src/ai/runner/walkWorth.ts:481`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
 - **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1960`), `grainKeep` (`src/ai/walk/traversal.ts:1986`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 
@@ -416,7 +416,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V15 | a Runner card lost to a Corp trash (subroutine rows, the tag clock's punisher, Chain Reaction's own card, the walk's breaker) | `trashedCardCost` (`src/ai/subroutineCosts.ts:748`), per card the more of `rigCardTrashCost` … | live | loop guard (R-D ruling 2026-12-19 on the R-390 count …) [names `tagLoss`] | Runner rework (S7(b)) |
 | V22 | an icebreaker's rule-based worth in the hand | `playedWorth`'s guard path (`src/ai/handValues.ts:77`) | gone | priced by the owner, `coverageWorth` with the breaker less without it (2026-12-22, R-422) | done |
 | V1 | the flat credit | `creditValue` | gone | deleted in V-B B6 (Jeff's yes, dead list) | done (B6) |
-| V1 | run credits at face value | `payoff` (`src/ai/runner/walkWorth.ts:503`; runScore's copy deleted by untangle U1c) | closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) | recorded for the Runner cleanup; not ruled a copy (ruling 12) | Runner cleanup |
+| V1 | run credits at face value | `payoff` (`src/ai/runner/walkWorth.ts:511`; runScore's copy deleted by untangle U1c) | closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) | recorded for the Runner cleanup; not ruled a copy (ruling 12) | Runner cleanup |
 | V3 | grip: digging for an answer | `digValue` (`src/ai/evaluate.ts:68`) | not comparable | V17's owner (a draw's extra); the Runner's read an L-48 debt since R-C2 Part 3 F6 | none |
 | V4 | a deck card from the top | `topDownWorth` | gone | deleted in V-B B6 (Jeff's yes, dead list) | done (B6) |
 | V4 | Vic's clear inside the tag owner | `tagClear` (`src/ai/cards/vantagePoint.ts:107`) | inside owner | part of V7's owner (ruling 12: B5) | B5 |
@@ -469,7 +469,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 32619 |
+| lines of src/ai | 32627 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

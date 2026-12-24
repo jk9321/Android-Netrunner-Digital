@@ -170,7 +170,7 @@ const bahiaFlow = prompts({
     } else if (a.optionId === 'install') {
       const options = installableRunnerCards(state, state.runner.grip, 1);
       if (options.length > 0) {
-        bahiaFlow.runnerInstall(ctx, 'install', { message: 'Bahia Bands: install 1 card from your grip, paying 1 [credit] less.', candidateIds: ids(options), min: 0, max: 1 }, { done: next.join(',') });
+        bahiaFlow.runnerInstall(ctx, 'install', { message: 'Bahia Bands: install 1 card from your grip, paying 1 [credit] less.', candidateIds: ids(options), min: 1, max: 1 }, { done: next.join(',') });
         return;
       }
     }

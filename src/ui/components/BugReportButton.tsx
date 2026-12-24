@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bug, Check, Gamepad2, Send, X } from 'lucide-react';
 import { GameForReport, MAX_DESCRIPTION, MIN_DESCRIPTION, ReportScreen, buildReport, sendOnlineReport, sendReport } from '../bugReport';
+import { clearFinishedGame } from '../savedGame';
 import { useFocusTrap } from '../useFocusTrap';
 
 interface BugReportButtonProps {
@@ -47,7 +48,7 @@ export function BugReportButton({ screen, game, crash, online, textFrom = 'alway
   );
 }
 
-function BugReportForm({
+export function BugReportForm({
   screen,
   game,
   crash,
@@ -82,8 +83,10 @@ function BugReportForm({
       setStatus(ok ? { kind: 'sent' } : { kind: 'error', message: 'The report could not be sent. Please try again later.' });
       return;
     }
-    const payload = await buildReport({ description: text, screen, website, playtest, game: game?.() ?? null, crash });
+    const sentGame = game?.() ?? null;
+    const payload = await buildReport({ description: text, screen, website, playtest, game: sentGame, crash });
     const error = await sendReport(payload);
+    if (!error && playtest && sentGame) clearFinishedGame(sentGame.config.seed);
     setStatus(error ? { kind: 'error', message: error } : { kind: 'sent' });
   };
 
