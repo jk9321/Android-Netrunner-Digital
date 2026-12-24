@@ -325,9 +325,11 @@ function derezToCome(state: GameState): boolean {
  * it gets the coarser one's lower bound, WalkGrain). A changed rig or ice is asked in full. The Corp's decisions keep
  * nothing here: every question of theirs starts with the full walk.
  */
+export const R473 = { on: true, audit: false, predicted: null as unknown, yes: 0, wrong: 0, fits: 0, ref: 0, refCorp: 0 };
 const overBudget = new WeakMap<object, Map<string, WalkGrain>>();
 /** The grains kept for this decision (overBudget), or null outside a Runner decision; made when first asked for. */
 function grainsKept(): Map<string, WalkGrain> | null {
+  if (!R473.on) return null;
   const { anchor, rootSide } = pricing();
   if (!anchor || rootSide !== 'runner') return null;
   let kept = overBudget.get(anchor);
@@ -363,6 +365,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const grains = own ? null : grainsKept();
   const big = grains ? `${server}|${q.target.ice.map(i => i.id)}|${state.runner.rig.programs.map(c => c.instanceId)}` : '';
   let grain = grains?.get(big);
+  if (grain) R473.ref++;
   if (grain) runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
   const keyed = <V>(A: Algebra<V>): V => {
     if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget);
