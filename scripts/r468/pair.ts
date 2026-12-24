@@ -2,7 +2,8 @@
  * The trash price's pair, whole games on the Standard pool: the same script on beta and on the branch. One JSON line a game:
  * result, how it ended, a digest of its moves (equal in both arms: no pick changed), what the Runner did at each affordable
  * trash by where the card was, its credits after a trash, the tags it took, Manegarm Skunkworks' tolls it paid, the Corp's
- * actions by kind, and its thinking time. Measurement only.
+ * actions by kind, points stolen by server, root cards the Runner trashed (how many facedown), each side's turns, the Corp's
+ * credits as its turns 1 to 10 begin, and its thinking time. Measurement only.
  *   SHARD=0/256 ARGS="arm=base|leak|both seeds=15000000 per=10" bun scripts/r468/pair.ts
  */
 import { createHash } from 'node:crypto';
@@ -43,6 +44,16 @@ const where = (s: GameState, id: string): string => {
   const c = findCardAnywhere(s, id);
   return c ? cardDef(c).type_code : 'none';
 };
+/** The zone of a Corp card: hq, rd, archives or remote (a root), undefined anywhere else. */
+const zoneOf = (s: GameState, id: string): string | undefined => {
+  const holds = (cards: readonly { instanceId: string }[]) => cards.some(c => c.instanceId === id);
+  if (holds(s.corp.hq)) return 'hq';
+  if (holds(s.corp.rd)) return 'rd';
+  if (holds([...s.corp.archives.faceUp, ...s.corp.archives.faceDown])) return 'archives';
+  const server = Object.values(s.corp.servers).find(v => holds(v.root));
+  return server && (server.isRemote ? 'remote' : `${server.id} root`);
+};
+const rootCards = (s: GameState) => Object.values(s.corp.servers).flatMap(v => v.root);
 for (const [seed, corp, runner] of deals.slice(0, n).filter((_, i) => i % shards === shard)) {
   const start = { ...createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), stops: { corp: 'ai', runner: 'ai' } as const };
   const ai = createAgent('runner', 'normal');
@@ -60,6 +71,16 @@ for (const [seed, corp, runner] of deals.slice(0, n).filter((_, i) => i % shards
   const trash: Record<string, [number, number, number]> = {};
   /** The Corp's actions by type (score and rez among them), and the agendas it scored by their count. */
   const corpDid: Record<string, number> = {};
+  /** Points stolen by the zone the agenda was in. */
+  const stolen: Record<string, number> = {};
+  const rootTrashed = { all: 0, facedown: 0 };
+  const turnsOf = { corp: 0, runner: 0 };
+  const corpCredits: number[] = [];
+  const turnBegins = (s: GameState) => {
+    turnsOf[s.activePlayer]++;
+    if (s.activePlayer === 'corp' && corpCredits.length < 10) corpCredits.push(s.corp.credits);
+  };
+  turnBegins(game.state);
   let tags = 0, tollsMet = 0, tollsPaid = 0, steps = 0;
   while (!game.state.winner && steps++ < 20000) {
     const before = game.state;
@@ -67,6 +88,20 @@ for (const [seed, corp, runner] of deals.slice(0, n).filter((_, i) => i % shards
     if (!game.step()) break;
     const did = game.last;
     digest.update(JSON.stringify(did));
+    const now = game.state;
+    if (now.activePlayer !== before.activePlayer) turnBegins(now);
+    for (const c of now.runner.scoreArea) {
+      if (before.runner.scoreArea.some(x => x.instanceId === c.instanceId)) continue;
+      const zone = zoneOf(before, c.instanceId);
+      if (zone) stolen[zone] = (stolen[zone] ?? 0) + (cardDef(c).agenda_points ?? 0);
+    }
+    if (did?.player === 'runner') {
+      for (const c of rootCards(before)) {
+        if (zoneOf(now, c.instanceId) !== 'archives') continue;
+        rootTrashed.all++;
+        if (!c.isRezzed) rootTrashed.facedown++;
+      }
+    }
     tags += Math.max(0, game.state.runner.tags - before.runner.tags);
     if (did?.player === 'corp') corpDid[did.type] = (corpDid[did.type] ?? 0) + 1;
     if (prompt?.side === 'runner' && 'source' in prompt && prompt.source && findCardAnywhere(before, prompt.source.instanceId)?.cardCode === MANEGARM && did?.type === 'RESOLVE_PROMPT' && did.choice.kind === 'effect_choice') {
@@ -81,5 +116,5 @@ for (const [seed, corp, runner] of deals.slice(0, n).filter((_, i) => i % shards
     row[2] += game.state.runner.credits;
   }
   const s = game.state;
-  console.log(JSON.stringify({ seed, corp, runner, arm, winner: s.winner ?? null, why: s.winReason ?? null, corpPts: s.corp.score, runnerPts: s.runner.score, turns: s.turnNumber, steps, moves: digest.digest('hex').slice(0, 12), trash, tags, tollsMet, tollsPaid, corpDid, corpAgendas: s.corp.scoreArea.length, runnerMs: Math.round(ms) }));
+  console.log(JSON.stringify({ seed, corp, runner, arm, winner: s.winner ?? null, why: s.winReason ?? null, corpPts: s.corp.score, runnerPts: s.runner.score, turns: s.turnNumber, steps, moves: digest.digest('hex').slice(0, 12), trash, tags, tollsMet, tollsPaid, corpDid, corpAgendas: s.corp.scoreArea.length, stolen, rootTrashed, turnsOf, corpCredits, runnerMs: Math.round(ms) }));
 }
