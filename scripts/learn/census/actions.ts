@@ -65,7 +65,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'handValues:drawAudit': STATS,
   'handValues:clickAudit': STATS,
   'handValues:deckAvgStats': STATS,
-  'handValues:deckRoot': 'NONE: the strength test\'s arm switch, set once at load by scripts/simple-corp/play.ts; goes before the merge',
   'handValues:boardSums': 'KEY: under the decision\'s deck prices map (anchor.deckValues entry keyed by the frame keys\' deck head, which carries the table id)',
   'handValues:clickCache': FRAME,
   'hiddenPool:ARCHIVES_CHOSEN_SHARE': 'NONE: measured Archives agenda shares (odds re-count), never written',

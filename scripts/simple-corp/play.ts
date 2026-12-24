@@ -19,7 +19,6 @@ import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
-import { deckRoot } from '../../src/ai/handValues';
 import { applyPlanOff } from '../../src/ai/synergy';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
@@ -52,11 +51,6 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   if (!(k in SIMPLE)) throw new Error(`no SIMPLE setting named ${k}`);
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
-// deckroot=both|corp|runner|none: which side's own decisions price a deck card once, at the root (handValues.ts deckRoot)
-const rootArg = ARGS.match(/deckroot=(\S+)/)?.[1] ?? 'both';
-if (!['both', 'corp', 'runner', 'none'].includes(rootArg)) throw new Error('deckroot is both, corp, runner or none');
-deckRoot.corp = rootArg === 'both' || rootArg === 'corp';
-deckRoot.runner = rootArg === 'both' || rootArg === 'runner';
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
 
 for (const [seed, corpName, runnerName] of jobs) {
