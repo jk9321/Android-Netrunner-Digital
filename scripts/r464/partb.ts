@@ -1,9 +1,11 @@
 /**
  * R-464 part B: today's Runner (steal=0) against the same Runner that plays steal lines (steal=1), on scripts/r464/deals.json.
  *   ARGS="steal=1" SHARD=0/256 OUT_DIR=out bun scripts/r464/partb.ts
+ * boards=1 plays only the seeds of boards.json (part B's games with a line or a search over 2 s) and writes the board of each
+ * line, each search over 1.2 s and every 40th search to boards-<shard>.jsonl.
  * steal=find looks for the line and does not play it (the check that looking changes nothing).
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { activePrompt, createInitialGameState, type GameState } from '../../src/core';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
@@ -15,11 +17,13 @@ const ARGS = process.env.ARGS ?? '';
 const mode = ARGS.match(/steal=(\w+)/)?.[1] ?? '0';
 const log = /moves=1/.test(ARGS);
 const deals = JSON.parse(readFileSync(ARGS.match(/deals=(\S+)/)?.[1] ?? 'scripts/r464/deals.json', 'utf8')) as [number, string, string][];
+const save = /boards=1/.test(ARGS);
+const only = save ? new Set<number>(JSON.parse(readFileSync('scripts/r464/boards.json', 'utf8'))) : null;
 const out = process.env.OUT_DIR ?? 'out';
 mkdirSync(out, { recursive: true });
 
 const rows: string[] = [];
-for (const [seed, corp, runner] of deals.filter((_, i) => i % shards === shard)) {
+for (const [seed, corp, runner] of deals.filter(d => !only || only.has(d[0])).filter((_, i) => i % shards === shard)) {
   const start = { ...createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), stops: { corp: 'ai', runner: 'ai' } } as GameState;
   const w = watchedRunner();
   const g = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: mode === '0' ? createAgent('runner', 'normal') : w.agent });
@@ -38,6 +42,8 @@ for (const [seed, corp, runner] of deals.filter((_, i) => i % shards === shard))
       if (r.row) {
         turn = r.row.turn; searches++; searchMs += r.row.ms; maxMs = Math.max(maxMs, r.row.ms); over += +r.row.over; slow += +(r.row.ms > 2000);
         if (r.row.to) found.push(r.row);
+        const why = [r.row.to && 'line', r.row.ms > 1200 && 'slow', searches % 40 === 0 && 'sample'].filter(Boolean);
+        if (save && why.length) appendFileSync(`${out}/boards-${shard}.jsonl`, JSON.stringify({ seed, corp, runner, why, row: r.row, state: s }) + '\n');
       }
     }
     // Points by the next Runner turn, for each line
