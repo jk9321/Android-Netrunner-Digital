@@ -14,6 +14,7 @@ import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, setMusicEnabled } from '../music';
 import { showConfirm } from './Dialog';
 import { BugReportButton } from './BugReportButton';
+import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
 import { DeckListColumn } from './DeckListColumn';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
@@ -406,6 +407,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           <span className="text-slate-500">//</span> an unofficial netrunner client
         </p>
       </div>
+      {__BETA_TOOLS__ && <FinishedGameOffer />}
       {importing && (
         <Suspense fallback={null}>
           <ImportDeckModal
