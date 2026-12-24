@@ -8,6 +8,8 @@
 //   - A push whose tree was never checked runs the checks on the working tree, but only when the
 //     working tree IS the pushed commit (clean, HEAD = pushed ref). Otherwise it blocks and says why.
 //   - Pushes to other branches (feature, ai-*, ai-batch-results) are never gated.
+//   - A `cd <dir>` segment moves the git commands after it into <dir>; a push to main/beta whose commit the gate
+//     can't find from its folder is blocked, not let through.
 //   - Merges: `git merge main` on beta makes a commit without `git commit`; the push of beta checks it.
 // GitHub MCP writes straight to main/beta (push_files, create_or_update_file, delete_file) skip
 //   every check, so they are blocked: use git.
@@ -50,6 +52,17 @@ function block(msg) {
 /** Split a shell line into simple commands on ; && || | and newlines (good enough for git invocations). */
 function segments(cmd) {
   return cmd.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
+}
+
+/** The folder a `cd <dir>` segment moves to (from `dir`), or null when the segment is not a cd. */
+function cdTarget(seg, dir) {
+  const m = seg.match(/^cd(?:\s+(.+))?$/);
+  if (!m) return null;
+  const arg = (m[1] ?? '~').trim().replace(/^["']|["']$/g, '');
+  const home = process.env.HOME ?? dir;
+  // `cd -` or a folder in a variable: unknown here, so a main/beta push after it can't be found and is blocked
+  if (arg === '-' || arg.includes('$')) return path.join(path.sep, 'gate-unknown-folder');
+  return path.resolve(dir, arg === '~' ? home : arg.startsWith('~/') ? path.join(home, arg.slice(2)) : arg);
 }
 
 /** Parse `git [-C dir] [-c k=v] <sub> args...` from one segment. */
@@ -162,8 +175,14 @@ function checkBash(payload) {
   let movedBeforePush = null; // a checkout/merge/... earlier in the same command changes what gets pushed
   let moved = null;
   const pushes = [];
+  let dir = cwd; // a `cd <dir>` segment moves the git commands after it
   for (const seg of segments(cmd)) {
-    const g = parseGit(seg, cwd);
+    const to = cdTarget(seg, dir);
+    if (to) {
+      dir = to;
+      continue;
+    }
+    const g = parseGit(seg, dir);
     if (!g) continue;
     if (g.sub === 'commit') {
       const branch = git(g.dir, ['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -193,7 +212,12 @@ function checkBash(payload) {
 
   for (const p of pushes) {
     const tree = git(p.dir, ['rev-parse', `${p.src}^{tree}`]);
-    if (!tree) continue; // unknown ref: let git report it
+    if (!tree) {
+      block(
+        `pushing ${p.src} to ${p.branch}, but the gate can't find that commit from ${p.dir}, so it can't check it. ` +
+          'Push from the clone (`git -C <clone> push ...`, or run the command in the clone).',
+      );
+    }
     if (passedTrees(p.dir).has(tree)) continue;
     // Same content is already on the remote branch (CI ran on it): nothing new to check.
     if (git(p.dir, ['rev-parse', `refs/remotes/origin/${p.branch}^{tree}`]) === tree) continue;
