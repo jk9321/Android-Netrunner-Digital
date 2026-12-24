@@ -120,6 +120,15 @@ describe.each(sides)('the Datastream bridge as the %s', side => {
   });
 });
 
+it('reads an access that names no card as the breached server\'s unseen card', () => {
+  const [{ page }] = [...pages('runner', 21, 60)].filter(p => onTurn(p.page));
+  const breach = structuredClone(page);
+  breach.view.run = { server: 'hq', position: null, ice_count: 0, phase: 'success (breach)' };
+  breach.view.prompt = { id: 'x', kind: 'access_choice', context: { server: 'hq' }, options: [{ id: 'random_hq', verb: 'random_hq', label: 'Access a random card from HQ (1 left)', category: 'choice' }] };
+  const [asked] = toBoard(breach, shown('runner'), nothingCarried()).state.pendingPrompts;
+  expect(asked).toMatchObject({ kind: 'access_order', options: [{ id: 'hq' }] });
+});
+
 describe('the safe answer', () => {
   const ask = (labels: string[], more = {}) => fallbackOption({ id: 'x', kind: 'card_strange', options: labels.map((label, i) => ({ id: `o${i}`, label, category: 'choice' as const })), ...more });
   it('takes the way out, then the site default, and always an offered option', () => {

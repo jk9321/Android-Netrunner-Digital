@@ -712,7 +712,8 @@ function ask(state: GameState, view: DsView, ids: Record<string, string>, step: 
     const options = prompt.options.map(o => {
       const id = o.card_oid ? ids[o.card_oid] : undefined;
       if (id) return { id: `root:${id}`, label: o.label };
-      const zone = o.target?.kind;
+      // An option that names no card is the breached server's own unseen card
+      const zone = o.card_oid ? undefined : prompt.context?.server;
       return zone === 'hq' || zone === 'rd' || zone === 'archives' ? { id: zone, label: o.label } : stop('an access we cannot place');
     });
     run!.breached = true;

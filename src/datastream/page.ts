@@ -58,7 +58,8 @@ export interface DsPrompt {
   id: string;
   kind: string;
   options: DsOption[];
-  context?: { at?: string; remaining?: number };
+  /** `server`: the server of a choice of access. */
+  context?: { at?: string; remaining?: number; server?: string };
   /** The id of the option taken when you let it be. */
   default?: string | null;
   /** The card that asks, where one does. */

@@ -264,14 +264,16 @@ export class Mirror {
             ...(asked.alternatives ?? []).map((x): [DsOption, Choice] => [choice(x.label, x.id, 'paid'), { kind: 'access_trash', trash: false, alternativeId: x.id }]),
             [{ ...choice('No action', undefined, 'pass'), category: 'pass' }, { kind: 'access_trash', trash: false }],
           ]);
-        case 'access_order':
-          return made(
+        case 'access_order': {
+          const order = made(
             kinds.accessOrder,
             asked.options.map((x): [DsOption, Choice] => [
-              x.id.startsWith('root:') ? { ...choice('Access this card'), card_oid: this.oid(x.id.slice('root:'.length)) } : { ...choice(x.label), target: { kind: x.id as 'hq' } },
+              x.id.startsWith('root:') ? { ...choice('Access this card'), card_oid: this.oid(x.id.slice('root:'.length)) } : choice(x.label),
               { kind: 'access_order', optionId: x.id },
             ])
           );
+          return { ...order, context: { server: asked.options.find(x => !x.id.startsWith('root:'))?.id } };
+        }
         case 'effect_choice':
           return made('optional', asked.options.filter(x => optionPayable(state, asked.side, x)).map((x): [DsOption, Choice] => [choice(x.label), { kind: 'effect_choice', optionId: x.id }]));
         case 'effect_cards':
