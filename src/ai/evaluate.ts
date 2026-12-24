@@ -848,10 +848,17 @@ function damageClockUse(state: GameState, corpTurnDamage: CardAI['corpTurnDamage
   return keys.length > 0 && keys.every(k => k === 'damage' || k === 'coreDamage');
 }
 
+/**
+ * How much a piece of the board counts where a Corp look-ahead ends: corpHand (HQ), corpBoard (corpBoardValue), corpRig
+ * (runnerRigValue). Everywhere else, and for the Runner, 1: a prompt, a rez, a trash or a card's own price reads the
+ * owner's full worth.
+ */
+const endBoardShare = (viewer: SideCode, entry: Parameters<typeof P>[0]): number => (viewer === 'corp' && handByCard('corp') ? P(entry) : 1);
+
 /** A side's clicks left and its hand, each on its own. */
 export function handAndClicks(state: GameState, side: SideCode, viewer: SideCode): number {
   const player = side === 'corp' ? state.corp : state.runner;
-  const own = side === viewer && handByCard(side) ? ownHandValue(state, side) : handCount(state, side, viewer);
+  const own = side === viewer && handByCard(side) ? ownHandValue(state, side) * (side === 'corp' ? endBoardShare(viewer, K.corpHand) : 1) : handCount(state, side, viewer);
   logValue('hand', 'handAndClicks', state, own, side, viewer);
   return clickPrice(state, side, viewer) * player.clicks + own;
 }
@@ -891,7 +898,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
       sideCreditValue(state, 'corp', viewer) +
       handAndClicks(state, 'corp', viewer) +
       pointValue(progress(state, 'corp'), corpPointScale(viewer)) +
-      corpBoardValue(state, viewer) +
+      endBoardShare(viewer, K.corpBoard) * corpBoardValue(state, viewer) +
       // No tag line: the Runner's side holds the clock, once
       // Dividends and Next Big Thing counters, AU Co. power counters
       corp.scoreArea.reduce((n, a) => n + countersWorth(state, a, 'agenda'), 0) +
@@ -907,7 +914,7 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
     coreSlotWorth(state) * runner.coreDamage -
     // The damage clock: a small grip against the Corp's damage is a step toward a flatline
     logValue('damage', 'board clock', state, damageClock(state, viewer) + lifeCards(runner.grip.length)) +
-    runnerRigValue(state, viewer)
+    endBoardShare(viewer, K.corpRig) * runnerRigValue(state, viewer)
   );
 }
 
