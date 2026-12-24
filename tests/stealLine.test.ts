@@ -54,6 +54,30 @@ describe('steal lines: prepare, then run', () => {
     expect(main[line!.plays.length]).toMatchObject({ type: 'INITIATE_RUN', targetServerId: line!.target });
   });
 
+  it.each(NAMES)('%s: asked twice at every step, the same answer, and the line still goes on to its run', name => {
+    const start = board(name);
+    const agent = createAgent('runner', 'normal');
+    let prompts = 0;
+    const twice = { chooseAction: (s: GameState) => {
+      const first = agent.chooseAction(s);
+      // As the app asks again: a copy of the position (the look-ahead reads values kept by position)
+      expect(agent.chooseAction(structuredClone(s))).toEqual(first);
+      if (activePrompt(s) && !s.activeRun) prompts++;
+      return first;
+    } } as ReturnType<typeof createAgent>;
+    const line = ask(start).line!;
+    const game = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: twice });
+    const main: GameAction[] = [];
+    while (main.length <= line.plays.length) {
+      const free = !activePrompt(game.state) && !game.state.activeRun;
+      expect(game.step()).toBeTruthy();
+      if (free && game.last?.player === 'runner') main.push(game.last);
+    }
+    expect(main.slice(0, -1)).toEqual(line.plays);
+    expect(main.at(-1)).toMatchObject({ type: 'INITIATE_RUN', targetServerId: line.target });
+    if (name === '460160-t5') expect(prompts).toBeGreaterThan(0);
+  });
+
   it.each(NAMES)('%s: the same line with every card the Runner cannot see dealt again', name => {
     const start = board(name);
     const was = ask(start).line;
@@ -118,6 +142,22 @@ describe('steal lines: prepare, then run', () => {
     expect(beside(ANGELIQUE, 'root', 2, 8, rezzed)).toBeNull();
     // The Corp cannot pay for it
     expect(beside(ANGELIQUE, 'root', 2, 0, rezzed)).toMatchObject({ target: 'remote-1' });
+  });
+
+  it('leaves an agenda whose own damage would kill, unless stealing it wins (Fujii, 2 net, 10.4.4; 10.3.1a, c)', () => {
+    const FUJII = ALL_CARDS.find(c => c.title === 'Fujii Asset Retrieval')!;
+    const fujii = (grip: number, score: number): Line | undefined => {
+      const s = board(BOTULUS);
+      const [root] = s.corp.servers['remote-1'].root;
+      root.cardCode = FUJII.code;
+      root.runnerKnows = true;
+      s.runner.score = score;
+      s.runner.grip = s.runner.grip.slice(-grip);
+      return ask(s).line;
+    };
+    expect(fujii(2, 0)).toBeNull();
+    expect(fujii(5, 0)).toMatchObject({ target: 'remote-1' });
+    expect(fujii(2, 7 - FUJII.agenda_points!)).toMatchObject({ target: 'remote-1' });
   });
 
   it('does not run into ice whose damage would kill on the way (Karuna, 2 and 2 net, 10.4.4)', () => {

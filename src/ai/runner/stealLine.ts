@@ -1,6 +1,6 @@
 import { activePrompt, cardDef, findCardAnywhere, getLegalActions, isLegalAction, type CardInstance, type GameAction, type GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { canPaySteal, serverDeny, stealWorth, trapCost } from '../accessPrices';
+import { canPaySteal, serverDeny, stealHit, stealWorth, trapCost } from '../accessPrices';
 import { builtBoard } from '../boards';
 import { CARDS, stolenPointsOf } from '../cards';
 import { note } from '../diagnostics';
@@ -12,9 +12,9 @@ import type { RunnerMemory } from '../runs';
 import { unseenTraps } from '../serverOdds';
 import { noteSwallowed } from '../stepCounts';
 import { decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
-import { progress } from '../valueModel';
+import { progress, stealWins } from '../valueModel';
 import { simulate } from '../promptOutcome';
-import { harmCost, stealEnd } from './read';
+import { stealEnd } from './read';
 
 /**
  * Prepare, then steal (plan.stealLine): at the start of the Runner's turn, a line that steals from a remote today's own
@@ -39,7 +39,7 @@ export const STEAL = {
   bar: 1,
   /**
    * The work cap on one search (turnPlanner.ts decisionWork's unit): once over, today's pick is played. Sized on the
-   * slowest 186 of 28,731 searches (none over 2 s) and on 572 lines (3 in 100 lost to it).
+   * slowest 186 of 28,731 searches (one over 2 s) and on 572 lines (3 to 4 in 100 lost to it).
    */
   workCap: 2500,
 };
@@ -54,12 +54,26 @@ interface Steal {
   steps: StealStep[];
   target: string;
 }
-/** The search of one turn: the turn it was made on, and the line's part still to play (none: no line, or it is over). */
+/** What the Runner's own side shows of a play made: its clicks, its credits, its cards in hand and play with their counters, its runs. */
+interface Mark {
+  clicks: number;
+  runs: number;
+  own: string;
+}
+/**
+ * The search of one turn: the turn it was made on, and the line still held (none: no line, or it is over). Asking changes
+ * nothing: the line moves on when the position shows the play last offered was made, so a position asked twice gets the
+ * same answer.
+ */
 export interface HeldSteal {
   turn: string;
   line?: Steal;
-  /** The answers kept for the step under way. */
+  /** The step offered next (steps.length: the run), and the Runner's side as it was offered (none yet: not offered). */
+  at: number;
+  mark?: Mark;
+  /** The kept answers of the step under way still to give, and the prompt last answered with its answer. */
   answers: GameAction[];
+  answered?: { prompt: string; answer: GameAction | null };
   /** What the Runner sees of the Corp's side when the line was judged (seenTable). */
   table: string;
 }
@@ -281,28 +295,38 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const traps = [...new Set(as(0, () => unseenTraps(state).traps))];
   /** The root cards the Runner can't see: any may be a trap the list still holds. */
   const unseen = new Set(Object.values(state.corp.servers).flatMap(v => (v.isRemote ? v.root : [])).filter(hiddenFromRunner).map(c => c.instanceId));
-  /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run costs, a trap's cost in points, and whether a trap there, or one still unseen, would kill. */
+  /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run and the steal cost, a trap's cost in points, and whether the steal, a trap there, or one still unseen would kill. */
   const walked = (b: GameState, id: string): { points: number; trap: number; dead: boolean } => {
     spend();
-    const { reaches, end } = stealEnd(shown(b, id), id);
-    if (!reaches || !end) return { points: 0, trap: 0, dead: false };
-    const grip = b.runner.grip.length - end.damage - end.discard;
+    const got = stealEnd(shown(b, id), id);
+    const { end } = got;
+    if (!got.reaches || !end) return { points: 0, trap: 0, dead: false };
+    const grip = Math.max(0, b.runner.grip.length - end.damage - end.discard);
+    const purse = got.purse();
     const root = b.corp.servers[id].root;
     // The board the steal's additional cost is paid on (1.16.10b)
-    const there: GameState = { ...b, runner: { ...b.runner, clicks: end.clicks, credits: end.pool, grip: b.runner.grip.slice(0, Math.max(0, grip)) } };
+    const there: GameState = { ...b, runner: { ...b.runner, clicks: end.clicks, credits: end.pool, tags: end.tags, grip: b.runner.grip.slice(0, grip) } };
     const inPoints = (cost: number) => (cost ? cost / stealWorth(b, 1, serverDeny(b, id)) : 0);
     let points = 0;
     let trap = 0;
+    let hurt = 0;
+    let wins = false;
     // A facedown one too as if rezzed: the Corp may rez it before the access (Angelique, Mavirus)
     const kills = (code: string, at: CardInstance) => accessDamage(b, code, at.advancementCounters, 'rezzed') > grip;
     let dead = root.some(c => unseen.has(c.instanceId) && traps.some(code => kills(code, c)));
     for (const c of root) {
       if (isAgenda(c)) {
-        if (!end.noSteal && canPaySteal(there, id, c)) points += stolenPointsOf(c.cardCode, id);
+        if (end.noSteal || !canPaySteal(there, id, c, purse)) continue;
+        points += stolenPointsOf(c.cardCode, id);
+        // A steal that wins takes none of its own damage (10.3.1a, c); any other kills with more than the grip (10.4.4)
+        if ((wins ||= stealWins(b, points))) continue;
+        const hit = stealHit(there, id, c, grip, purse);
+        hurt += hit.price;
+        if (hit.damage > grip) dead = true;
       } else if (kills(c.cardCode, c)) dead = true;
       else trap += inPoints(trapCost(b, c.cardCode, c.advancementCounters, c.isRezzed ? 'rezzed' : 'remote', grip));
     }
-    return { points: points && inPoints(harmCost(b, id, end)) < points ? points : 0, trap, dead };
+    return { points: points && inPoints(got.harm() + hurt) < points ? points : 0, trap, dead };
   };
   /** The mean points over `n` fresh boards; null once a death or too few points refuse the line (at most 3 a board still to come). */
   const judge = (line: Steal, n: number, on: (b: GameState, j: number) => { points: number; dead: boolean }): number | null => {
@@ -377,38 +401,61 @@ export interface StealLines {
   find(state: GameState, ran?: string): GameAction | null;
 }
 
+const markOf = (s: GameState): Mark => {
+  const { grip, rig, stack, heap } = s.runner;
+  const cards = [...rig.programs, ...rig.hardware, ...rig.resources].map(c => [c.instanceId, c.tokens, c.hostedCards?.length, c.chosenCardId]);
+  return { clicks: s.runner.clicks, runs: s.runsThisTurn.length, own: JSON.stringify([s.runner.clicks, s.runner.credits, grip.map(c => c.instanceId), cards, stack.length, heap.length, s.turnFlags]) };
+};
+/** Whether the play offered at `was` has been made since: its card has left the hand, its click is spent, its run was made, or (an ability) the Runner's side changed. */
+function made(s: GameState, play: GameAction | undefined, was: Mark): boolean {
+  const now = markOf(s);
+  if (!play) return now.runs > was.runs;
+  if (play.type === 'INSTALL_CARD' || play.type === 'PLAY_OPERATION_OR_EVENT') return !s.runner.grip.some(c => c.instanceId === play.cardInstanceId);
+  return play.type === 'GAIN_CREDIT' ? now.clicks < was.clicks : now.own !== was.own;
+}
+
 export function stealLines(memory: PlanMemory, known: RunnerMemory): StealLines {
   const step = (state: GameState): GameAction | null => {
     const held = memory.steal;
     const line = held?.line;
     if (!held || !line) return null;
-    const next = line.steps[0];
-    if (next) {
-      held.line = { ...line, steps: line.steps.slice(1) };
-      held.answers = [...next.answers];
-      if (isLegalAction(state, next.action)) return next.action;
-    } else {
-      delete held.line;
-      // The Corp's side changed on the way: the run is judged again as things stand
-      const run = runOn(state, line.target);
-      if (run && (seenTable(state) === held.table || search(state, new Set(), known, line))) return run;
+    if (held.mark && made(state, line.steps[held.at]?.action, held.mark)) {
+      held.at++;
+      delete held.mark;
     }
-    delete held.line;
-    return null;
+    const next = line.steps[held.at];
+    // The Corp's side changed on the way: the run is judged again as things stand
+    const play = next
+      ? isLegalAction(state, next.action) && next.action
+      : held.at === line.steps.length && (seenTable(state) === held.table || search(state, new Set(), known, line)) && runOn(state, line.target);
+    if (!play) {
+      delete held.line;
+      return null;
+    }
+    if (!held.mark) {
+      held.mark = markOf(state);
+      held.answers = next ? [...next.answers] : [];
+      delete held.answered;
+    }
+    return play;
   };
   return {
     next: state => (memory.steal?.turn === turnOf(state) && atMain(state) ? step(state) : null),
     find: (state, ran) => {
       if (memory.steal?.turn === turnOf(state) || !atMain(state)) return null;
       const line = search(state, new Set(ran ? [ran] : []), known);
-      memory.steal = { turn: turnOf(state), answers: [], table: seenTable(state), ...(line ? { line } : {}) };
+      memory.steal = { turn: turnOf(state), at: 0, answers: [], table: seenTable(state), ...(line ? { line } : {}) };
       return step(state);
     },
   };
 }
 
-/** The answer kept for the Runner's prompt while a line's set-up play is under way, or null (runnerAI.ts asks it before its own). */
+/** The answer kept for the Runner's prompt while a line's set-up play is under way, or null (runnerAI.ts asks it before its own); a prompt asked twice gets the same. */
 export function heldStealAnswer(state: GameState, memory: PlanMemory): GameAction | null {
   const held = memory.steal;
-  return held && held.turn === turnOf(state) && !state.activeRun ? keptAnswer(state, held.answers) : null;
+  const prompt = activePrompt(state);
+  if (!held?.line || !prompt || held.turn !== turnOf(state) || state.activeRun) return null;
+  if (held.answered?.prompt !== prompt.id) held.answered = { prompt: prompt.id, answer: keptAnswer(state, held.answers) };
+  const { answer } = held.answered;
+  return answer && isLegalAction(state, answer) ? answer : null;
 }
