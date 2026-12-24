@@ -8,9 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DeckPicker } from '../src/ui/components/DeckPicker';
+import type { SideFilter } from '../src/ui/deckPickerUtils';
 import { DeckListColumn } from '../src/ui/components/DeckListColumn';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
-import { inFormat, matchesDeckQuery, needsFormatFilter, summarize } from '../src/ui/deckPickerUtils';
+import { FACTIONS, filterDecks, inFormat, matchesDeckQuery, needsFilters, summarize } from '../src/ui/deckPickerUtils';
 import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
@@ -264,16 +265,15 @@ describe('Deck picker format filter', () => {
   });
 
   it('shows only for a long list: beta yes, the two starters no', () => {
-    expect(needsFormatFilter(beta)).toBe(true);
-    expect(needsFormatFilter([find('syndicate-starter'), find('catalyst-starter')])).toBe(false);
+    expect(needsFilters(beta)).toBe(true);
+    expect(needsFilters([find('syndicate-starter'), find('catalyst-starter')])).toBe(false);
   });
 
-  const column = (summaries: typeof beta, selected: string) =>
+  const column = (summaries: typeof beta, props: Partial<React.ComponentProps<typeof DeckListColumn>> = {}) =>
     renderToStaticMarkup(
       <DeckListColumn
         side="corp"
-        format="startup"
-        selected={selected}
+        selected="syndicate-starter"
         summaries={summaries}
         favorites={[]}
         hidden={[]}
@@ -291,21 +291,53 @@ describe('Deck picker format filter', () => {
         onRestoreDeck={() => {}}
         onRememberScroll={() => {}}
         onScrollList={() => {}}
+        {...props}
       />,
     );
+  const all: SideFilter = { show: 'all', faction: null };
 
-  it('lists the format\'s decks and keeps a selected deck from another format on top', () => {
+  it('lists only the format\'s decks, and names the selected deck above the list', () => {
     const startup = beta.find(s => s.deck.side === 'corp' && inFormat(s, 'startup'))!;
-    const html = column([startup, find('nrdb-lizard-enforcement'), find('syndicate-starter')], 'syndicate-starter');
+    const html = column([startup, find('nrdb-lizard-enforcement'), find('syndicate-starter')], { format: 'startup', filter: all });
+    expect(html).toContain(`data-testid="deck-${startup.deck.id}"`);
     expect(html).not.toContain('data-testid="deck-nrdb-lizard-enforcement"');
-    expect(html).toContain('Selected, not a Startup deck');
-    expect(html.indexOf('data-testid="deck-syndicate-starter"')).toBeLessThan(html.indexOf(`data-testid="deck-${startup.deck.id}"`));
+    expect(html).toMatch(/data-testid="selected-corp"[^>]*>The Syndicate \(starter\)</);
   });
 
-  it('Random picks only from the format', () => {
-    // The one other deck is a Standard deck, so there is nothing to pick
-    const html = column([find('syndicate-starter'), find('nrdb-lizard-enforcement')], 'syndicate-starter');
-    expect(html).toMatch(/data-testid="random-corp-deck"[^>]*disabled=""|disabled=""[^>]*data-testid="random-corp-deck"/);
+  it('Random picks only from what is listed', () => {
+    const off = /data-testid="random-corp-deck"[^>]*disabled=""|disabled=""[^>]*data-testid="random-corp-deck"/;
+    const decks = [find('syndicate-starter'), find('nrdb-lizard-enforcement')];
+    expect(column(decks, { filter: all })).not.toMatch(off);
+    // The one other deck is a Standard Jinteki deck
+    expect(column(decks, { filter: all, format: 'startup' })).toMatch(off);
+    expect(column(decks, { filter: { show: 'all', faction: 'nbn' } })).toMatch(off);
+    expect(column(decks, { filter: { show: 'mine', faction: null } })).toMatch(off);
+  });
+
+  it('only the selected deck shows its details and buttons', () => {
+    const html = column([find('syndicate-starter'), find('nrdb-lizard-enforcement')]);
+    expect(html).toContain('data-testid="copy-syndicate-starter"');
+    expect(html).not.toContain('data-testid="copy-nrdb-lizard-enforcement"');
+    expect(html).toContain('data-testid="favorite-nrdb-lizard-enforcement"');
+  });
+
+  it('filters by faction, starred, own and recent decks, recent ones last played first', () => {
+    const corp = beta.filter(s => s.deck.side === 'corp');
+    const ids = (filter: SideFilter, lists = { starred: [] as string[], recent: [] as string[] }) => filterDecks(corp, filter, lists).map(s => s.deck.id);
+    expect(ids(all)).toHaveLength(corp.length);
+    const jinteki = filterDecks(corp, { show: 'all', faction: 'jinteki' }, { starred: [], recent: [] });
+    expect(jinteki.length).toBeGreaterThan(0);
+    expect(jinteki.every(s => s.faction === 'jinteki')).toBe(true);
+    const [a, b] = [corp[1].deck.id, corp[5].deck.id];
+    expect(ids({ show: 'recent', faction: null }, { starred: [], recent: [b, 'a-runner-deck', a] })).toEqual([b, a]);
+    expect(ids({ show: 'starred', faction: null }, { starred: [a], recent: [] })).toEqual([a]);
+    const mine = summarize({ ...corp[0].deck, id: 'custom-x', source: 'custom' });
+    expect(filterDecks([...corp, mine], { show: 'mine', faction: null }, { starred: [], recent: [] })).toEqual([mine]);
+  });
+
+  it('every faction button matches some beta deck', () => {
+    for (const side of ['corp', 'runner'] as const)
+      for (const f of FACTIONS[side]) expect(beta.some(s => s.deck.side === side && s.faction === f.id), f.id).toBe(true);
   });
 });
 

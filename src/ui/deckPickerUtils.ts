@@ -4,7 +4,7 @@ import { newCustomDeckId } from '../data/customDecks';
 import { DeckList, deckCodes } from '../data/decks';
 import type { Difficulty } from '../ai';
 import { ONLINE_FORMATS } from '../net/protocol';
-import { readStorage, writeStorage } from './storage';
+import { readStorage, readStorageJson, writeStorage, writeStorageJson } from './storage';
 
 /** How the person wants to play: the first choice on the start screen. */
 export type PlayMode = 'computer' | 'hotseat' | 'online';
@@ -97,6 +97,7 @@ export const goClass =
 export interface DeckSummary {
   deck: DeckList;
   identityCode: string;
+  faction: string;
   size: number;
   agendaPoints: number;
   influence: number;
@@ -134,6 +135,7 @@ export function summarize(deck: DeckList): DeckSummary {
   return {
     deck,
     identityCode: codes.identity,
+    faction: identity.faction_code,
     size: defs.length,
     agendaPoints: defs.reduce((n, d) => n + (d.agenda_points ?? 0), 0),
     influence: defs.reduce((n, d) => n + influenceCost(identity, d), 0),
@@ -144,11 +146,11 @@ export function summarize(deck: DeckList): DeckSummary {
   };
 }
 
-/** The format filter stays off the start screen until one side lists more decks than this (main has one each). */
-const FORMAT_FILTER_MIN = 6;
+/** The filters stay off the start screen until one side lists more decks than this (main has one each). */
+const FILTERS_MIN = 6;
 
-export const needsFormatFilter = (summaries: DeckSummary[]): boolean =>
-  (['corp', 'runner'] as const).some(side => summaries.filter(s => s.deck.side === side).length > FORMAT_FILTER_MIN);
+export const needsFilters = (summaries: DeckSummary[]): boolean =>
+  (['corp', 'runner'] as const).some(side => summaries.filter(s => s.deck.side === side).length > FILTERS_MIN);
 
 /**
  * Whether the deck belongs under a format in the picker's filter: the format it was built for while it is
@@ -158,6 +160,77 @@ export const needsFormatFilter = (summaries: DeckSummary[]): boolean =>
 export function inFormat(s: DeckSummary, format: FormatId): boolean {
   const builtFor = s.deck.format;
   return builtFor && s.displayFormats.includes(builtFor) ? builtFor === format : s.displayFormats.includes(format);
+}
+
+/** Which of a side's decks to list: all, the last played, the starred, or the player's own. */
+export type DeckShow = 'all' | 'recent' | 'starred' | 'mine';
+export const DECK_SHOWS: { id: DeckShow; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'recent', label: 'Recent' },
+  { id: 'starred', label: 'Starred' },
+  { id: 'mine', label: 'My decks' },
+];
+
+export const FACTIONS: Record<SideCode, { id: string; label: string; dot: string }[]> = {
+  corp: [
+    { id: 'haas-bioroid', label: 'HB', dot: 'bg-violet-400' },
+    { id: 'jinteki', label: 'Jinteki', dot: 'bg-red-400' },
+    { id: 'nbn', label: 'NBN', dot: 'bg-yellow-400' },
+    { id: 'weyland-consortium', label: 'Weyland', dot: 'bg-green-400' },
+  ],
+  runner: [
+    { id: 'anarch', label: 'Anarch', dot: 'bg-orange-400' },
+    { id: 'criminal', label: 'Criminal', dot: 'bg-blue-400' },
+    { id: 'shaper', label: 'Shaper', dot: 'bg-lime-400' },
+  ],
+};
+
+/** One side's list filters; the format is shared by both sides. */
+export interface SideFilter {
+  show: DeckShow;
+  faction: string | null;
+}
+export interface DeckFilters {
+  format: FormatId | null;
+  corp: SideFilter;
+  runner: SideFilter;
+}
+
+const FILTERS_KEY = 'netrunner.deckFilters.v1';
+
+/** The filters last used; anything unknown in storage falls back to showing all. */
+export function loadDeckFilters(): DeckFilters {
+  const saved = readStorageJson<Partial<Record<keyof DeckFilters, unknown>>>(FILTERS_KEY);
+  const sideFilter = (side: SideCode): SideFilter => {
+    const v = saved?.[side] as Partial<SideFilter> | null | undefined;
+    return {
+      show: DECK_SHOWS.find(s => s.id === v?.show)?.id ?? 'all',
+      faction: FACTIONS[side].find(f => f.id === v?.faction)?.id ?? null,
+    };
+  };
+  const format = saved?.format;
+  return {
+    format: format === 'startup' || format === 'standard' || format === 'casual' ? format : null,
+    corp: sideFilter('corp'),
+    runner: sideFilter('runner'),
+  };
+}
+
+export const saveDeckFilters = (filters: DeckFilters) => writeStorageJson(FILTERS_KEY, filters);
+
+/** The decks a side's filter leaves, in list order (Recent: last played first). */
+export function filterDecks(
+  decks: DeckSummary[],
+  filter: SideFilter,
+  lists: { starred: string[]; recent: string[] },
+): DeckSummary[] {
+  const left = decks.filter(
+    s =>
+      (!filter.faction || s.faction === filter.faction) &&
+      (filter.show === 'all' ||
+        (filter.show === 'mine' ? s.deck.source === 'custom' : lists[filter.show].includes(s.deck.id))),
+  );
+  return filter.show === 'recent' ? left.sort((a, b) => lists.recent.indexOf(a.deck.id) - lists.recent.indexOf(b.deck.id)) : left;
 }
 
 /** A deck column's title, and online the game's format with each deck's problems in it. */

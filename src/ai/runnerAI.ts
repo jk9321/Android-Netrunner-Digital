@@ -10,7 +10,7 @@ import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { abilityBreachWorth } from './breachWorth';
 import { inDecision } from './handValues';
-import { agentDecision, P, plan } from './pricing';
+import { agentDecision, P, plan, pricing } from './pricing';
 import { CARDS, abilityBreachOf } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
@@ -143,6 +143,7 @@ export class HeuristicRunnerAI implements Agent {
       lookahead: this.planner ? (s, ranked) => (plannerOn('runner') ? this.plan(s, ranked) : null) : undefined,
       offTurnRank: s => this.offTurnRank(s),
       clearInstead: (s, legal) => this.clearInstead(s, legal),
+      moneyInstead: (s, legal) => this.moneyInstead(s, legal),
       note: a => this.notePlayed(a),
     };
   }
@@ -321,6 +322,33 @@ export class HeuristicRunnerAI implements Agent {
       }
       const worth = evaluate(resolved, 'runner');
       if (worth > best.worth) best = { action, worth };
+    }
+    return best?.action;
+  }
+
+  /**
+   * The event played in the basic credit's place (rules 5.2.7b, the basic action "[click]: Gain 1[credit]"), asked only
+   * where the pick is GAIN_CREDIT: the same click for more credits. Read off the board right after the play, before any
+   * prompt it raises: one click spent, 2 or more credits gained, no new tag, no installed card lost, no run begun. The
+   * most credits; equal gains, the first legal one. A credit click of the steal line under way stays (runner/stealLine.ts:
+   * the line was judged with this hand). The deciding Runner's only, never one a Corp decision imagines. Part of the debt
+   * plan.runnerDebts.dominated and goes with it: it covers for a money card in the hand being priced almost as if it
+   * were already played.
+   */
+  private moneyInstead(state: GameState, legal: GameAction[]): GameAction | undefined {
+    if (!plan().runnerDebts.dominated || pricing().rootSide !== 'runner') return undefined;
+    if (stealLines(this.planMemory, this.memory).next(state)?.type === 'GAIN_CREDIT') return undefined;
+    const view = this.ownView(state);
+    const { runner } = view;
+    const installed = (r: typeof runner) => r.rig.programs.length + r.rig.hardware.length + r.rig.resources.length;
+    let best: { action: GameAction; gain: number } | undefined;
+    for (const action of legal) {
+      if (action.type !== 'PLAY_OPERATION_OR_EVENT') continue;
+      const after = simulate(view, action);
+      if (!after || after.activeRun) continue;
+      const gain = after.runner.credits - runner.credits;
+      if (gain < 2 || runner.clicks - after.runner.clicks !== 1 || after.runner.tags > runner.tags || installed(after.runner) < installed(runner)) continue;
+      if (!best || gain > best.gain) best = { action, gain };
     }
     return best?.action;
   }
