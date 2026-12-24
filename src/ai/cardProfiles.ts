@@ -66,10 +66,11 @@ export function inIcedServer(state: GameState, card: CardInstance): boolean {
 
 /**
  * Per Runner turn risk of a money asset with no ice being trashed: the self-play average, moved toward what this
- * Runner has done this game (state.bareAssets).
+ * Runner has done this game (state.bareAssets) in the Corp's frames. The Runner's frames (pricing.ts runnerFrame) read the
+ * average alone: the record counts facedown assets, which the Runner cannot see (RULE-HIDDEN-INFO).
  */
 export function bareAssetRisk(state: GameState): number {
-  const seen = state.bareAssets;
+  const seen = runnerFrame() ? undefined : state.bareAssets;
   if (!seen) return PAYOUT_RISK.moneyBare;
   const prior = P(K.barePriorTurns);
   return (prior * PAYOUT_RISK.moneyBare + seen.trashed) / (prior + seen.exposed);
