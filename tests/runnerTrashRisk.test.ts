@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CardInstance, GameState, cardDef } from '../src/core';
+import { CardInstance, GameState, cardDef, getCardDefinition } from '../src/core';
 import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports as it loads
 import { bareAssetRisk, payoutWorth, profileOf, turnsLeft } from '../src/ai/cardProfiles';
+import { CARDS } from '../src/ai/cards';
 import { corpEffect } from '../src/ai/effectValues';
 import { corpCardValue } from '../src/ai/evaluate';
+import { makeTable } from '../src/ai/params';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
+import { withParams } from '../src/ai/pricing';
 import { cardRate } from '../src/ai/valueModel';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -29,6 +32,9 @@ describe('the bare-asset record is the Corp\'s to read', () => {
 });
 
 /** Trash it now or leave it: the chance the Runner trashes it on a later turn is that same choice, so `left` takes none off. */
+const UPGRADES = Object.keys(CARDS).filter(code => CARDS[code].corp && getCardDefinition(code).type_code === 'upgrade');
+const READS_SHARED = ['AMAZE Amusements', 'Anoetic Void', 'Increased Drop Rates', 'Malapert Data Vault'];
+
 describe('the Runner\'s trash-or-leave price takes off no later trash', () => {
   const NICO = '30037'; // a profile: its payouts
   const REFUGE = '33033'; // a formula that reads the risk
@@ -78,5 +84,22 @@ describe('the Runner\'s trash-or-leave price takes off no later trash', () => {
     const { s, card } = board(REFUGE);
     expect(inDecision(s, 'runner', () => corpCardValue(card, s, 'runner'))).toBeCloseTo(inDecision(s, 'runner', () => corpEffect(s, REFUGE)!.keep), 9);
     expect(inDecision(s, 'corp', () => corpCardValue(card, s))).toBeCloseTo(inDecision(s, 'corp', () => corpEffect(s, REFUGE)!.keep), 9);
+  });
+
+  it('no upgrade formula looks the later-trash risk up again: its left price does not move with that setting', () => {
+    const s = newGame();
+    s.runner.score = 2;
+    const at = (risk: number, left: boolean) =>
+      withParams(makeTable({ payoutCorpBare: risk }), () =>
+        inDecision(s, 'runner', () => new Map(UPGRADES.map(code => [code, corpEffect(s, code, false, false, undefined, false, left)!.keep]))));
+    const moved = (left: boolean) => {
+      const low = at(0.06, left);
+      const high = at(0.4, left);
+      return UPGRADES.filter(code => Math.abs(low.get(code)! - high.get(code)!) > 1e-9);
+    };
+    expect(moved(false).length).toBeGreaterThan(5);
+    // These read a tag's or a card's shared price, which other cards' payouts move, and no risk of their own (by title: a
+    // fifth one joining is read again)
+    expect(moved(true).map(code => getCardDefinition(code).title).sort()).toEqual(READS_SHARED);
   });
 });
