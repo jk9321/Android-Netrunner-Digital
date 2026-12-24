@@ -232,6 +232,12 @@ function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<st
     happened({ type: 'corp_card_trashed', card: trashed, serverId: run?.server ?? 'hq', wasRezzed: true, byRunner: true }, [trashed.instanceId]);
     happened({ type: 'runner_trashed_corp_card', card: trashed, wasInstalled: true, wasRezzed: true, serverId: run?.server ?? 'hq' }, [trashed.instanceId]);
   }
+  // A card of the Runner's that just went to the heap, from the grip or the table
+  const lost = state.runner.heap.at(-1);
+  if (lost) {
+    attempt(s => getCardScript(lost.cardCode)?.onTrashedFromHand?.({ state: s, card: findCardAnywhere(s, lost.instanceId)!, side: 'runner' }));
+    for (const byCorp of [true, false]) happened({ type: 'runner_card_trashed', card: lost, byCorp });
+  }
   for (const byCorp of [true, false]) for (const damage of ['net', 'meat', 'core'] as const) attempt(s => void dealDamage(s, damage, 1, byCorp));
   attempt(s => giveTags(s, 1));
   for (const card of active === 'runner' ? Object.values(state.runner.rig).flat() : Object.values(state.corp.servers).flatMap(v => v.root)) happened({ type: 'installed', card });
