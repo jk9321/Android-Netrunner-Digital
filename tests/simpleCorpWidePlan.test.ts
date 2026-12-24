@@ -128,11 +128,8 @@ describe('planTakeBack', () => {
   });
 });
 
-// planHqRez: HQ's first ice after an HQ hit goes down only when the Corp can rez it now.
-describe('planHqRez', () => {
-  afterEach(() => {
-    SIMPLE.planHqRez = false;
-  });
+// HQ's first ice after an HQ hit goes down only when the Corp can rez it now.
+describe('HQ first ice only when rezzable', () => {
   /** High Speed Rail after a successful HQ run, with `credits` and only costly ice in HQ. */
   function hit(credits: number): GameState {
     const s = game('High Speed Rail');
@@ -148,15 +145,10 @@ describe('planHqRez', () => {
   }
   const toHq = (a: unknown) => (a as { type: string; targetServerId?: string }).type === 'INSTALL_CARD' && (a as { targetServerId?: string }).targetServerId === 'hq';
   const pick = (s: GameState) => new SimpleCorpAI({ search: false }).chooseAction(structuredClone(s));
-  it('off: the ice goes on HQ though the Corp cannot rez it', () => {
-    expect(toHq(pick(hit(0)))).toBe(true);
-  });
-  it('on: no HQ ice while it cannot be rezzed', () => {
-    SIMPLE.planHqRez = true;
+  it('no HQ ice while it cannot be rezzed', () => {
     expect(toHq(pick(hit(0)))).toBe(false);
   });
-  it('on: the ice goes on HQ once the Corp can rez it', () => {
-    SIMPLE.planHqRez = true;
+  it('the ice goes on HQ once the Corp can rez it', () => {
     expect(toHq(pick(hit(12)))).toBe(true);
   });
 });

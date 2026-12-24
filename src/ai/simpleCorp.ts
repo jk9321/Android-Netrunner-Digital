@@ -135,17 +135,6 @@ export const SIMPLE = {
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
-   * Wide plan: a set-up install (pair, wide, firstIce) that is the rules' first pick is played without the look-ahead ranking
-   * it, unless the board after it leaves the Runner a steal that wins the game (risksTheGame). Off; on only if its arm
-   * clearly beats the plan without it (Jeff's call), else removed.
-   */
-  planStands: false,
-  /**
-   * Wide plan: HQ's first ice (the threat step) only from the ice the Corp can rez now (canRez, the
-   * test HQ's second ice already uses), so it doesn't stand unrezzed with an agenda in HQ. Removed when its arm is read.
-   */
-  planHqRez: false,
-  /**
    * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
    * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
    * ahead depends on the draw rate of root cards, which no single board gives.
@@ -696,11 +685,6 @@ export class SimpleCorpAI implements Agent {
     // protectAgenda: the rules' agenda install or advance into a remote that holds over the Runner's next turn (hold walk)
     // stands; the look-ahead's leaf prices an unadvanced installed agenda below the same card in hand
     if (SIMPLE.protectAgenda && agendaIntoHeldRemote(view, c.actions[0])) return c.actions[0];
-    // planStands: the wide plan's set-up install stands, unless its board leaves the steal that wins
-    if (SIMPLE.planStands && c.setUp) {
-      const after = settledOnce(view, c.actions[0]);
-      if (after && !risksTheGame(after)) return c.actions[0];
-    }
     const ranked: ScoredAction[] = c.actions.map((action, i) => ({ action, score: c.actions.length - i }));
     const rollout = new SimpleCorpAI({ playout: true, budget });
     // B3: on an agenda decision (an agenda in HQ or installed), each reply sample's end is priced after the Corp's next
@@ -1082,13 +1066,13 @@ const STEPS: Record<string, Step> = {
     return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
   },
   // Wide plan step 1: HQ and R&D ice by threat (Jeff's rule: react to agendas held and what the Runner hits): HQ's first ice once
-  // HQ was hit, its second while agendas wait there and HQ is hit; R&D's first once R&D was hit
+  // HQ was hit, its second while agendas wait there and HQ is hit; R&D's first once R&D was hit. HQ's ice, first and second,
+  // comes only from the ice the Corp can rez now (canRez), so it doesn't stand unrezzed with an agenda in HQ
   threat: m => {
     if (!m.iceInHq.length) return undefined;
     const { hits } = m.ctx;
     const hqIce = m.hqServer.ice.length;
     if (hits.hq > 0 && hqIce === 0) {
-      if (!SIMPLE.planHqRez) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
       // None of it rezzable now: no HQ ice this step (R&D's rule below still reads)
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq.filter(c => canRez(m, m.hqServer, c)), true)?.action;
       if (pick) return pick;
@@ -1251,12 +1235,7 @@ interface Candidates {
   actions: GameAction[];
   reflex: boolean;
   wins?: true;
-  /** The first is a wide plan set-up install (SET_UP_STEPS): it stands unranked under SIMPLE.planStands. */
-  setUp?: true;
 }
-
-/** The wide plan's set-up installs (steps 2 and 5): a root card behind open ice, ice in front of a bare root, ice opening a remote. */
-const SET_UP_STEPS = new Set(['pair', 'wide', 'firstIce', 'growIce']);
 
 /**
  * Adds the plays that set up a kill for next turn (nextTurnWin.ts killSetups) for the look-ahead to judge: the first install,
@@ -1321,12 +1300,10 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   };
   if (line) add(line);
   if (terminal.length && s.corp.clicks === 1) add(engineAction({ ...ctx, legal: terminal }, m.floor));
-  let firstStep: string | undefined;
   for (const name of stepsOf(s)) {
     if (out.length >= k) break;
     const a = STEPS[name]?.(m);
     add(a);
-    if (out.length === 1 && firstStep === undefined && a && sameAction(a, out[0])) firstStep = name;
     // A card the engine also lets the Corp install faceup (BANGUN's agendas): that form beside it, for the look-ahead to price
     if (k > 1 && a?.type === 'INSTALL_CARD' && !a.faceUp)
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
@@ -1337,7 +1314,7 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   if (beside && isLegalAction(ctx.state, beside)) addExtra(beside);
   // Actions the steps left out, behind their picks for the look-ahead to price
   if (k > 1) extraCandidates(m).forEach(addExtra);
-  return { actions: out, reflex: false, ...(firstStep && SET_UP_STEPS.has(firstStep) && widePlanDeck(s) ? { setUp: true as const } : {}) };
+  return { actions: out, reflex: false };
 }
 
 /** A legal use of an installed card whose ability trades agendas for advancement counters (CardAI agendaCounters). */
