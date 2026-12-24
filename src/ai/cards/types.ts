@@ -572,7 +572,7 @@ export interface CardAI {
   /**
    * An identity that takes a card back from Archives each time the Corp scores ("Whenever you score an agenda, you may add 1
    * card from Archives to HQ": Precision Design). Deck traits count it as 3 copies of the card it brings back, while the deck
-   * holds one (Jeff's trait rule, 12-21; simpleCorp widePlanDeck).
+   * holds one (the deck trait rule; simpleCorp widePlanDeck).
    */
   returnsOnScore?: boolean;
   /**

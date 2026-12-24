@@ -21,7 +21,7 @@ import { runDestination } from '../core/engine/priority';
 import { trashCost } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
-import { stateEntries, stealWins } from './valueModel';
+import { progress, stateEntries, stealWins } from './valueModel';
 import { inDecision } from './handValues';
 import { agendaRemote, scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
@@ -46,11 +46,10 @@ import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
 import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
-import { printedGain } from './printedGains';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
 import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, placesCountersOf, returnsOnScoreOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
-import { pointsToWin } from '../core/engine/helpers';
+import { pointsToWin, WINNING_SCORE } from '../core/engine/helpers';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
@@ -134,7 +133,7 @@ export const SIMPLE = {
    */
   wideCopies: 3,
   /**
-   * The wide plan (netrunner-ai/approach-rethink-1223/wide-plan brief; Jeff's go 12-24): a deck with both plan facts
+   * The wide plan (netrunner-ai/approach-rethink-1223/wide-plan brief; Jeff's go): a deck with both plan facts
    * (widePlanDeck) plays PLAN_STEPS and puts its assets behind any open ice. Off: every deck plays SIMPLE.steps as on beta.
    * Removed at the merge (the plan on by its facts), or with the plan if batch A drops it.
    */
@@ -154,17 +153,6 @@ export const SIMPLE = {
    * Removed when round 2 is read: made the plan's order if its arm wins, else dropped.
    */
   planAdvanceLast: false,
-  /**
-   * Wide plan round 2: the pay-out card (Fully Operational) only once the remotes it repeats for pay the money step's bar on
-   * their own: printed gain x full remotes - its printed cost - its click >= MONEY_PAYS (2 x 2 - 1 - 1 = 2: two full remotes,
-   * the brief's step 4). Removed when round 2 is read, as planAdvanceLast.
-   */
-  planFlopTwo: false,
-  /**
-   * Wide plan round 2: an asset opens a new remote when no open iced remote stands and no ice is in HQ (the wide step ices
-   * it later). Removed when round 2 is read, as planAdvanceLast.
-   */
-  planAssetNew: false,
   /**
    * Wide plan round 2: a take-back from Archives to HQ (Precision Design's on a score, Corporate Hospitality's) on a plan deck
    * takes the scoring card when HQ holds none, else the pay-out card when HQ holds none, else the usual pick (round2-ruling.md,
@@ -355,7 +343,7 @@ const scoresOffFullRemotes = (code: string): boolean => countsIcedRootsOf(code) 
 const icedRootsPayoff = (code: string): boolean => countsIcedRootsOf(code) && !placesCountersOf(code);
 
 /**
- * The wide plan's two deck facts (Jeff 12-21 trait rule, 12-23 second fact), read from the starting decklist like every trait:
+ * The wide plan's two deck facts (Jeff's deck trait rule), read from the starting decklist like every trait:
  * the deck scores off full remotes (SIMPLE.wideCopies copies of a scoresOffFullRemotes card, an identity that takes a card
  * back from Archives on each score counting as 3 while the deck holds one), and three scores win it (three of its
  * lowest-point agenda reach the Corp's winning score: every agenda a three-pointer at 7).
@@ -422,7 +410,7 @@ function agendaIceRez(s: GameState): number {
 const agendaHomes = (m: Main): ServerState[] =>
   openIced(m.s).filter(v => m.credits >= v.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(m.s, c), 0));
 /** The pay-out card's play `a` pays now (moneyNet at the money step's own bar). */
-const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS && !payoutHeld(m.s, a);
+const payoutPays = (m: Main, a: GameAction): boolean => (moneyNet(m.ctx, a) ?? -Infinity) >= MONEY_PAYS;
 /**
  * planTakeBack: the answer to a Corp card choice among Archives cards only that keeps them (a take-back to HQ, no shuffle
  * intent; the Corp sees its own Archives) that brings back the plan's missing card: a scoring card when HQ holds none, else a pay-out card when HQ holds
@@ -440,20 +428,6 @@ function planTakeBack(state: GameState): GameAction | undefined {
   const pick = want && shown.find(c => want(c!.cardCode));
   if (!pick) return undefined;
   return getLegalActions(state, 'corp').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && !a.choice.trashFirst?.length && a.choice.cardInstanceIds.length === 1 && a.choice.cardInstanceIds[0] === pick.instanceId);
-}
-/** planFlopTwo: a legal play of the pay-out card that payoutHeld keeps back. */
-function heldPayout(m: Main): GameAction | undefined {
-  const a = playFromHq(m, icedRootsPayoff);
-  return a && payoutHeld(m.s, a) ? a : undefined;
-}
-/** planFlopTwo: the pay-out card's play `a` waits while its repeats alone (one per full remote) miss the money step's bar. */
-function payoutHeld(s: GameState, a: GameAction): boolean {
-  if (!SIMPLE.planFlopTwo || a.type !== 'PLAY_OPERATION_OR_EVENT' || !widePlanDeck(s)) return false;
-  const card = s.corp.hq.find(c => c.instanceId === a.cardInstanceId);
-  const scoring = scoringCard(s);
-  if (!card || !icedRootsPayoff(card.cardCode) || !scoring) return false;
-  const full = placesCountersOf(scoring.cardCode)?.(s) ?? 0;
-  return (printedGain(card.cardCode) ?? 0) * full - (cardDef(card).cost ?? 0) - 1 < MONEY_PAYS;
 }
 /** Step 2: the next ice opens a new remote while fewer than SIMPLE.planOpenIce stand open. */
 const openingIce = (m: Main): GameAction | undefined =>
@@ -496,10 +470,10 @@ function advanceKeepsPlace(m: Main): boolean {
   const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
   if (left <= m.s.corp.clicks) return true;
   if (left - 1 > m.s.corp.maxClicks) return false;
-  const win = pointsToWin(m.s, 'corp');
-  const after = m.s.corp.score + (cardDef(ag).agenda_points ?? 0);
+  // On the 7-point scale (progress), so an identity that moves the win target counts
+  const after = progress(m.s, 'corp') + (cardDef(ag).agenda_points ?? 0);
   const most = Math.max(0, ...startingCorpCards(m.s).filter(isAgenda).map(c => cardDef(c).agenda_points ?? 0));
-  return after >= win || after + most >= win;
+  return after >= WINNING_SCORE || after + most >= WINNING_SCORE;
 }
 /** The look-ahead's agenda offer on a plan deck: the agenda nearest its score as a root behind open ice (step 6: offered, not ruled). */
 function planAgendaRoot(m: Main): GameAction | undefined {
@@ -1140,7 +1114,7 @@ const STEPS: Record<string, Step> = {
   pair: m => {
     for (const c of m.hq.filter(isAsset)) {
       const a = assetInstall(m.ctx, c);
-      if (a?.type === 'INSTALL_CARD' && (!a.asNewRemote || (SIMPLE.planAssetNew && !openIced(m.s).length && !m.iceInHq.length))) return a;
+      if (a?.type === 'INSTALL_CARD' && !a.asNewRemote) return a;
     }
     return undefined;
   },
@@ -1365,14 +1339,6 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
     if (k > 1 && a?.type === 'INSTALL_CARD' && !a.faceUp)
       add(find(ctx, b => b.type === 'INSTALL_CARD' && b.faceUp === true && b.cardInstanceId === a.cardInstanceId && b.targetServerId === a.targetServerId && b.asNewRemote === a.asNewRemote && !b.trashFirst?.length));
   }
-  // planFlopTwo (round2-ruling.md 3): the pay-out card held below its two full remotes is still played when the click would
-  // otherwise go to a plain credit or draw
-  const payout = SIMPLE.planFlopTwo && widePlanDeck(s) ? heldPayout(m) : undefined;
-  if (payout && (!out.length || out[0].type === 'GAIN_CREDIT' || out[0].type === 'DRAW_CARD')) {
-    out.unshift(payout);
-    if (out.length > k) out.length = k;
-    firstStep = 'flop';
-  }
   if (!out.length) add(find(ctx, a => a.type === 'GAIN_CREDIT') ?? find(ctx, a => a.type === 'DRAW_CARD') ?? endTurn);
   // A score beside an upgrade that helps it (The Holo Man), for the look-ahead to price
   const beside = k > 1 ? scoreBesidePlan(s)?.first : undefined;
@@ -1495,7 +1461,7 @@ function moneyNet(ctx: Ctx, a: GameAction): number | null {
  * The best money click: an econ operation or ability that nets the most, an advance that pays, an econ
  * asset to install, else a credit.
  */
-function moneyAction(ctx: Ctx, holdPayout = false): GameAction | undefined {
+function moneyAction(ctx: Ctx): GameAction | undefined {
   const s = ctx.view;
   let best: { a: GameAction; net: number } | undefined;
   for (const a of ctx.legal) {
@@ -1503,7 +1469,7 @@ function moneyAction(ctx: Ctx, holdPayout = false): GameAction | undefined {
     if (a.type !== 'PLAY_OPERATION_OR_EVENT' && a.type !== 'USE_ABILITY' && !advance) continue;
     if (a.type === 'USE_ABILITY' && !ctx.freeOk) continue;
     const net = moneyNet(ctx, a);
-    if (net != null && net >= MONEY_PAYS && !(holdPayout && payoutHeld(s, a)) && (!best || net > best.net)) best = { a, net };
+    if (net != null && net >= MONEY_PAYS && (!best || net > best.net)) best = { a, net };
   }
   if (best) return best.a;
   // An econ asset into its own remote
@@ -1527,9 +1493,7 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   const s = ctx.view;
   const hq = s.corp.hq;
   // Econ that nets credits (operations, click abilities)
-  // planFlopTwo: the engine step comes before the set-up steps' later moves, so the pay-out card stays held here (the money
-  // step, at the end, plays it instead of a credit click)
-  const money = moneyAction(ctx, true);
+  const money = moneyAction(ctx);
   if (money && money.type !== 'GAIN_CREDIT') return money;
   // Upgrades into the scoring remote (or a central when there is none)
   const remote = scoringRemoteNow(s);
