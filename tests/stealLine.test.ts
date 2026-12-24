@@ -100,6 +100,31 @@ describe('steal lines: prepare, then run', () => {
     }
     expect(tried).toBeGreaterThan(0);
   });
+
+  // Botulus on the server's Ablative Barrier, then the run: the install leaves the grip one card smaller
+  const BOTULUS = '461460-t3';
+  /** The line on that board with `grip` cards in the grip, the Corp on `credits`, and one more card in the server. */
+  const beside = (code: string, where: 'root' | 'ice', grip: number, credits: number, isRezzed = true): Line | undefined => {
+    const s = board(BOTULUS);
+    const server = s.corp.servers['remote-1'];
+    server[where].push({ ...structuredClone(server[where][0]), instanceId: `inst-990-${code}`, cardCode: code, advancementCounters: 0, isRezzed, runnerKnows: true });
+    s.corp.credits = credits;
+    s.runner.grip = s.runner.grip.slice(-grip);
+    return ask(s).line;
+  };
+
+  it.each([true, false])('leaves a trap the Runner has seen alone while its damage would kill, rezzed %s (Angelique, 2 meat for 2 credits, 10.4.4)', rezzed => {
+    const ANGELIQUE = '34063';
+    expect(beside(ANGELIQUE, 'root', 2, 8, rezzed)).toBeNull();
+    // The Corp cannot pay for it
+    expect(beside(ANGELIQUE, 'root', 2, 0, rezzed)).toMatchObject({ target: 'remote-1' });
+  });
+
+  it('does not run into ice whose damage would kill on the way (Karuna, 2 and 2 net, 10.4.4)', () => {
+    const KARUNA = '30047';
+    expect(beside(KARUNA, 'ice', 3, 8)).toBeNull();
+    expect(beside(KARUNA, 'ice', 5, 8)).toMatchObject({ target: 'remote-1' });
+  });
 });
 
 describe('the gainOnly fact', () => {

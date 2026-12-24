@@ -39,10 +39,11 @@ const stealFirst = (e: EndBoard): number => (e.kind === 'breach' && !e.noSteal ?
 
 /**
  * Whether a run on `server` can reach its cards able to steal, and the board that line ends on. The accessed cards are not
- * priced, which is most of a run's cost to ask (null `end`: refused).
+ * priced, which is most of a run's cost to ask, and a run with very many ways is asked at a coarser grain early (budget;
+ * a lower bound, so it can miss a steal and never invents one). Null `end`: refused.
  */
 export function stealEnd(state: GameState, server: string): Pick<Asked, 'reaches' | 'end'> {
-  const { reaches, end } = runLine(state, server, {}, { worth: stealFirst });
+  const { reaches, end } = runLine(state, server, {}, { worth: stealFirst, budget: 3000 });
   return { reaches, end };
 }
 

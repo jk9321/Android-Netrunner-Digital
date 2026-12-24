@@ -11,10 +11,12 @@ import { guessRunnerView, replyAgents } from '../runnerReply';
 import type { RunnerMemory } from '../runs';
 import { unseenTraps } from '../serverOdds';
 import { noteSwallowed } from '../stepCounts';
+import { tagCost } from '../subroutineCosts';
 import { decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
 import { progress } from '../valueModel';
 import { simulate } from '../promptOutcome';
 import { stealEnd } from './read';
+import { damageMark } from './walkWorth';
 
 /**
  * Prepare, then steal (plan.stealLine): at the start of the Runner's turn, a line that steals from a remote today's own
@@ -281,7 +283,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const traps = [...new Set(as(0, () => unseenTraps(state).traps))];
   /** The root cards the Runner can't see: any may be a trap the list still holds. */
   const unseen = new Set(Object.values(state.corp.servers).flatMap(v => (v.isRemote ? v.root : [])).filter(hiddenFromRunner).map(c => c.instanceId));
-  /** The walk's word on one board: the points it can pay to steal, a trap's cost in points, and whether a trap there, or one still unseen, would kill. */
+  /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run costs, a trap's cost in points, and whether a trap there, or one still unseen, would kill. */
   const walked = (b: GameState, id: string): { points: number; trap: number; dead: boolean } => {
     spend();
     const { reaches, end } = stealEnd(shown(b, id), id);
@@ -290,18 +292,21 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     const root = b.corp.servers[id].root;
     // The board the steal's additional cost is paid on (1.16.10b)
     const there: GameState = { ...b, runner: { ...b.runner, clicks: end.clicks, credits: end.pool, grip: b.runner.grip.slice(0, Math.max(0, grip)) } };
+    const inPoints = (cost: number) => (cost ? cost / stealWorth(b, 1, serverDeny(b, id)) : 0);
     let points = 0;
     let trap = 0;
-    let dead = root.some(c => unseen.has(c.instanceId) && traps.some(code => accessDamage(b, code, c.advancementCounters) > grip));
+    // A facedown one too as if rezzed: the Corp may rez it before the access (Angelique, Mavirus)
+    const kills = (code: string, at: CardInstance) => accessDamage(b, code, at.advancementCounters, 'rezzed') > grip;
+    let dead = root.some(c => unseen.has(c.instanceId) && traps.some(code => kills(code, c)));
     for (const c of root) {
       if (isAgenda(c)) {
         if (!end.noSteal && canPaySteal(there, id, c)) points += stolenPointsOf(c.cardCode, id);
-      } else if (!c.isRezzed) {
-        if (accessDamage(b, c.cardCode, c.advancementCounters) > grip) dead = true;
-        else trap += trapCost(b, c.cardCode, c.advancementCounters, 'remote', grip) / stealWorth(b, 1, serverDeny(b, id));
-      }
+      } else if (kills(c.cardCode, c)) dead = true;
+      else trap += inPoints(trapCost(b, c.cardCode, c.advancementCounters, c.isRezzed ? 'rezzed' : 'remote', grip));
     }
-    return { points, trap, dead };
+    const tags = end.tags - b.runner.tags;
+    const cost = points ? damageMark(b, end.damage, end.clicks, 0, id) + (tags > 0 ? tagCost(b, tags) : 0) : 0;
+    return { points: inPoints(cost) < points ? points : 0, trap, dead };
   };
   /** The mean points over `n` fresh boards; null once a death or too few points refuse the line (at most 3 a board still to come). */
   const judge = (line: Steal, n: number, on: (b: GameState, j: number) => { points: number; dead: boolean }): number | null => {
