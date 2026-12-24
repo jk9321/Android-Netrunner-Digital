@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileDown, Volume2, VolumeX } from 'lucide-react';
-import { FormatId, SideCode } from '../../core';
+import { FormatId, SideCode, getFormat } from '../../core';
 import { DECKS, DeckList } from '../../data/decks';
 import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
 import { favoritesFirst, loadFavoriteDecks, loadHiddenDecks, saveFavoriteDecks, saveHiddenDecks, toggleId } from '../../data/deckPrefs';
@@ -20,14 +20,18 @@ import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import {
   AI_DIFFICULTY,
   ColumnOpts,
+  FORMAT_HINTS,
   MODE_KEY,
   OPPONENT_KEY,
   OnlineRole,
   Opponent,
   PlayMode,
+  choiceClass,
   deckFullyVisible,
   deckListElement,
   emptyDeck,
+  inFormat,
+  needsFormatFilter,
   other,
   remember,
   savedHostFormat,
@@ -119,6 +123,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   const [lobby, setLobby] = useState<LobbyInfo | null>(initialLobby ?? null);
   const [onlineError, setOnlineError] = useState<LobbyFailure | null>(null);
   const [busy, setBusy] = useState<'create' | 'find' | 'join' | null>(null);
+  const [formatFilter, setFormatFilter] = useState<FormatId | null>(null);
   const [showHidden, setShowHidden] = useState({ corp: false, runner: false });
   // Where the page and each deck list were scrolled, so coming back from the deckbuilder or a decklist lands in the same place
   const scrollMemory = useRef({ page: 0, corp: 0, runner: 0 });
@@ -309,6 +314,10 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   })();
   const hostProblems = mode === 'online' && role === 'host' ? (onlineProblemMap.get(selectedFor(hostSide)) ?? ['missing']) : [];
   const joinProblems = mode === 'online' && role === 'join' && lobby ? (onlineProblemMap.get(selectedFor(other(lobby.hostSide))) ?? ['missing']) : [];
+  // Online the game's own format decides, so the filter is for local games
+  const showFormatFilter = mode !== 'online' && needsFormatFilter(summaries);
+  const listedFormat = showFormatFilter ? formatFilter : null;
+  const visibleSummaries = summaries.filter(s => !hidden.includes(s.deck.id));
   const mySide: SideCode = opponent === 'ai-corp' ? 'runner' : 'corp';
   const deckColumns: { side: SideCode; opts?: ColumnOpts }[] =
     mode === 'computer'
@@ -460,6 +469,25 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           else setOnlineError(res);
         }}
       />
+      {showFormatFilter && (
+        <div className="w-full max-w-5xl mb-4 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Deck format" data-testid="format-filter">
+          {([null, 'startup', 'standard', 'casual'] as const).map(f => (
+            <button
+              key={f ?? 'all'}
+              type="button"
+              role="radio"
+              aria-checked={formatFilter === f}
+              onClick={() => setFormatFilter(f)}
+              title={f ? `Decks built for ${FORMAT_HINTS[f]}` : 'Decks of every format'}
+              data-testid={`format-filter-${f ?? 'all'}`}
+              className={choiceClass(formatFilter === f, 'bg-indigo-600 border-indigo-400 text-white')}
+            >
+              {f ? getFormat(f).name : 'All'}{' '}
+              <span className="font-normal opacity-80">{f ? visibleSummaries.filter(s => inFormat(s, f)).length : visibleSummaries.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {/* 3. Only the decks that choice needs */}
       {deckColumns.length > 0 ? (
         <div className="w-full max-w-5xl flex flex-col md:flex-row gap-6" data-testid="deck-columns">
@@ -471,6 +499,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               onSelect={selectFor(c.side)}
               opts={c.opts}
               summaries={summaries}
+              format={listedFormat}
               favorites={favorites}
               hidden={hidden}
               showHidden={showHidden[c.side]}

@@ -35,6 +35,7 @@ import { MobileServerSheet } from './MobileServerSheet';
 import { MobileRunSheet } from './MobileRunSheet';
 import { MobilePromptSheet } from './MobilePromptSheet';
 import { MobileAccessedBanner } from './MobileAccessedBanner';
+import { MobileFxLayer } from './MobileFxLayer';
 
 interface MobileGameShellProps {
   ctl: GameController;
@@ -103,6 +104,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const [peekSlotEl, setPeekSlotEl] = useState<HTMLDivElement | null>(null);
   const [stopsToast, setStopsToast] = useState<string | null>(null);
   const stopsToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => {
     if (stopsToastTimer.current) clearTimeout(stopsToastTimer.current);
@@ -316,10 +318,12 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
 
   return (
     <div
+      ref={shellRef}
       data-testid="mobile-game-shell"
       data-layout={landscape ? 'landscape' : 'portrait'}
-      className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#06090e] text-slate-100 font-mono selection:bg-cyber-neonYellow selection:text-black"
+      className="relative h-[100dvh] w-full overflow-hidden flex flex-col bg-[#06090e] text-slate-100 font-mono selection:bg-cyber-neonYellow selection:text-black"
     >
+      {!handoffActive && <MobileFxLayer containerRef={shellRef} state={gameState} />}
       <MobileTopBar
         state={gameState}
         online={online}
