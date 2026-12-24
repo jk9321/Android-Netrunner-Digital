@@ -1,9 +1,9 @@
 /**
- * Prepare, then steal (src/ai/runner/stealLine.ts, plan.stealLine): the line found is played through with its own answers,
+ * Prepare, then steal (src/ai/runner/stealLine.ts): the line found is played through with its own answers,
  * and nothing the Runner can't see moves it. The fixture's boards are the start of a Runner turn in self-play games of
  * the Standard pool where today's plan runs no remote and a prepared run steals.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { GameAction, GameState } from '../src/core';
 import { activePrompt, cardDef } from '../src/core';
 import { ALL_CARDS } from '../src/core/cards';
@@ -15,7 +15,6 @@ import { GameRunner } from '../src/ai/playout';
 import { withPricing } from '../src/ai/pricing';
 import { guessRunnerView } from '../src/ai/runnerReply';
 import { STEAL } from '../src/ai/runner/stealLine';
-import { tuning } from '../src/ai/synergy';
 import { HIDDEN_DRAW_SAMPLE } from '../src/ai/turnPlanner';
 import boards from './fixtures/steal-lines.json';
 
@@ -34,9 +33,6 @@ function ask(state: GameState): { line: Line | undefined; pick: GameAction | nul
   });
   return { line, pick };
 }
-
-beforeEach(() => { tuning.plan.stealLine = true; });
-afterEach(() => { tuning.plan.stealLine = false; });
 
 describe('steal lines: prepare, then run', () => {
   it.each(NAMES)('%s: the plays found are played in order, then the run', name => {
@@ -90,21 +86,17 @@ describe('steal lines: prepare, then run', () => {
     }
   });
 
-  it('is not searched, and changes no pick, with the switch off', () => {
-    tuning.plan.stealLine = false;
-    for (const name of NAMES) expect(ask(board(name)).line).toBeUndefined();
-  });
-
   it('stops at its work cap with today\'s pick', () => {
-    const cap = STEAL.workCap;
-    tuning.plan.stealLine = false;
-    const today = ask(board(NAMES[0])).pick;
-    tuning.plan.stealLine = true;
-    STEAL.workCap = 1;
+    const { workCap: cap, deals } = STEAL;
     try {
+      // With no board dealt to look on, the search finds nothing
+      STEAL.deals = 0;
+      const today = ask(board(NAMES[0])).pick;
+      STEAL.deals = deals;
+      STEAL.workCap = 1;
       expect(ask(board(NAMES[0]))).toEqual({ line: null, pick: today });
     } finally {
-      STEAL.workCap = cap;
+      Object.assign(STEAL, { workCap: cap, deals });
     }
   });
 

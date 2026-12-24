@@ -301,6 +301,10 @@ describe("the golden boards (leg 1c)", () => {
   // rankMainActions' scores on 9 boards (18 entries with the twins); Chain Reaction's board reads as its twin. One top pick:
   // Window of Opportunity steps behind Mayfly's install, its scores in the same order, as the click order (bestClick.ts) reads
   // it worth 0.005 more a click later (0.75 less while a hand card was cover against Clearinghouse)
+  // A deck card is priced once a decision, on its root board (handValues.ts atDeckRoot): the board after an action no longer
+  // reprices the cards still in the deck, so rankMainActions' scores move on 11 boards (at most 0.17 either way: GAIN_CREDIT up
+  // 0.05 to 0.08, DRAW_CARD up 0.13 where it moves, Mayfly's install up 0.16, Botulus's and Tranquilizer's down 0.05). Two
+  // orders: Window of Opportunity leads its board again, Botulus's install falls a place on its 0-target board
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

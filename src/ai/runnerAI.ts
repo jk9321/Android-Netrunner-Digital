@@ -177,7 +177,7 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory, ...(plan().stealLine ? { steal: stealLines(this.planMemory, this.memory) } : {}) },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory, steal: stealLines(this.planMemory, this.memory) },
     );
   }
 

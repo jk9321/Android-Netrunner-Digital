@@ -17,7 +17,7 @@ import { simulate } from '../promptOutcome';
 import { stealEnd } from './read';
 
 /**
- * Prepare, then steal (plan.stealLine): at the start of the Runner's turn, a line that steals from a remote today's own
+ * Prepare, then steal: at the start of the Runner's turn, a line that steals from a remote today's own
  * plan does not run: nothing, credits, or one or two set-up plays, then the run. turnPlanner.ts planTurn asks `find` once
  * a turn, after its own pick, and `next` before every later decision, so the line found is played through.
  *

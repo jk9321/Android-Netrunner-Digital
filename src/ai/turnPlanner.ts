@@ -118,7 +118,7 @@ export interface PlannerAI {
   memory?: PlanMemory;
   /** The cards the deciding Runner has accessed (runnerDecisionView keeps them as seen). */
   known?: RunnerMemory;
-  /** The Runner's prepared steals (plan.stealLine): a line under way gives its next play, and a new one is asked for once a turn. */
+  /** The Runner's prepared steals (runner/stealLine.ts): a line under way gives its next play, and a new one is asked for once a turn. */
   steal?: StealLines;
 }
 
