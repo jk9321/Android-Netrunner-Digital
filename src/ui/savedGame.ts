@@ -96,21 +96,33 @@ export function clearSavedGame(): void {
   removeStorage(STORAGE_KEY);
 }
 
+/** How many finished games wait to be submitted; a long game is about 150 KB of the browser's 5 MB. */
+const FINISHED_KEPT = 3;
+
 /**
- * The last finished game (beta builds), kept so a reload or a new game can't lose it before it is
- * submitted as a playtest game. Submitting it, dismissing it or finishing another game removes it.
- * False when the browser would not store it.
+ * The last finished games (beta builds), newest first, kept so a reload or a new game can't lose
+ * them before they are submitted as playtest games. Submitting or dismissing one removes it; past
+ * FINISHED_KEPT the oldest goes. When the browser won't store them all, the oldest go first;
+ * false when it won't store even this one.
  */
 export function saveFinishedGame(game: Omit<SavedGame, 'version'>): boolean {
-  return writeStorageJson(FINISHED_KEY, { version: SAVE_VERSION, ...game });
+  const others = loadFinishedGames().filter(g => g.config.seed !== game.config.seed);
+  const kept = [{ version: SAVE_VERSION, ...game }, ...others].slice(0, FINISHED_KEPT);
+  while (kept.length > 0) {
+    if (writeStorageJson(FINISHED_KEY, kept)) return true;
+    kept.pop();
+  }
+  return false;
 }
 
-export function loadFinishedGame(): SavedGame | null {
+export function loadFinishedGames(): SavedGame[] {
   const parsed = readStorageJson<unknown>(FINISHED_KEY);
-  return isSavedGame(parsed) && parsed.state.winner ? parsed : null;
+  // A single game: stored by the first build that kept one
+  return (Array.isArray(parsed) ? parsed : [parsed]).filter(isSavedGame).filter(g => g.state.winner);
 }
 
-/** Drops the kept finished game; with a seed, only if it is that game. */
-export function clearFinishedGame(seed?: number): void {
-  if (seed === undefined || loadFinishedGame()?.config.seed === seed) removeStorage(FINISHED_KEY);
+export function clearFinishedGame(seed: number): void {
+  const rest = loadFinishedGames().filter(g => g.config.seed !== seed);
+  if (rest.length > 0) writeStorageJson(FINISHED_KEY, rest);
+  else removeStorage(FINISHED_KEY);
 }
