@@ -119,9 +119,9 @@ describe('the end-board parts many ends share are kept on the board (walkWorth.t
     memoAudit.reset();
     memoAudit.on = true;
     try {
-      // HQ with one ice, unrezzed and known to the Runner: a line has the Corp pay for its rez (walkCorpMoney)
+      // HQ with an unrezzed ice the Runner knows, before a rezzed one: a line has the Corp pay for its rez (walkCorpMoney)
       const s = anselBoard(2), t = structuredClone(step390(1));
-      t.corp.servers.hq.ice = [{ ...t.corp.servers.hq.ice[0], runnerKnows: true }];
+      t.corp.servers.hq.ice = [1,4].map(i => ({ ...t.corp.servers.hq.ice[i], runnerKnows: true }));
       t.corp.credits = 20;
       inDecision(s, 'runner', () => runLine(s, 'remote-4', {}, { line: false }));
       inDecision(t, 'runner', () => runLine(t, 'hq', {}, { line: false }));
