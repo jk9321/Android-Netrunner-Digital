@@ -160,6 +160,11 @@ export const SIMPLE = {
    */
   planTakeBack: false,
   /**
+   * Wide plan, round2-ruling.md rule 7: HQ's first ice (the threat step) only from the ice the Corp can rez now (canRez, the
+   * test HQ's second ice already uses), so it doesn't stand unrezzed with an agenda in HQ. Removed when its arm is read.
+   */
+  planHqRez: false,
+  /**
    * Wide plan: iced remotes left standing with an empty root before the next ice opens a new remote (brief step 2, the
    * checkpoint Corp's cap kept by the brief: ice doesn't run ahead of the cards). A learnable setting: how far ice may run
    * ahead depends on the draw rate of root cards, which no single board gives.
@@ -1100,7 +1105,12 @@ const STEPS: Record<string, Step> = {
     if (!m.iceInHq.length) return undefined;
     const { hits } = m.ctx;
     const hqIce = m.hqServer.ice.length;
-    if (hits.hq > 0 && hqIce === 0) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
+    if (hits.hq > 0 && hqIce === 0) {
+      if (!SIMPLE.planHqRez) return bestIceFor(m.ctx, m.hqServer, m.iceInHq, true)?.action;
+      // None of it rezzable now: no HQ ice this step (R&D's rule below still reads)
+      const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq.filter(c => canRez(m, m.hqServer, c)), true)?.action;
+      if (pick) return pick;
+    }
     if (hits.hq > 0 && hqIce === 1 && m.agendasInHq.length) {
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq);
       if (pick && canRez(m, m.hqServer, pick.card)) return pick.action;
