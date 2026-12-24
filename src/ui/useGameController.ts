@@ -5,7 +5,7 @@ import { AI_SPEED_MS, savedAiSpeed } from './aiSpeed';
 import { AIClient } from '../ai/client';
 import { recordAiTiming } from '../beta/aiTiming';
 import { deckGameSetup } from '../data/decks';
-import { AccessedCard, GameConfig, SavedGame, clearSavedGame, saveGame } from './savedGame';
+import { AccessedCard, GameConfig, SavedGame, clearSavedGame, saveFinishedGame, saveGame } from './savedGame';
 import { noteMoves, noteState, noteView } from './bugReport';
 import {
   type OpponentPlayedToast,
@@ -172,15 +172,24 @@ export function useGameController(config: GameConfig, saved: SavedGame | null) {
   }, [config.seed, viewMode]);
 
   // Save after every move so a reload (the browser discarding a background
-  // tab, or the dev server reconnecting) resumes this game; a finished game is dropped
+  // tab, or the dev server reconnecting) resumes this game. A finished game is not resumed; beta builds keep it
+  // apart until it is submitted (once, so a later render can't bring back a submitted one)
+  const keptFinished = useRef(false);
   useEffect(() => {
-    if (table.state.winner) clearSavedGame();
-    else
-      saveGame({
-        config,
-        state: table.state,
-        table: { runSerial: 0, passedRezWindows: [], hotseatSide, accessed, moves: table.moves, startStops, ids: table.ids },
-      });
+    const game = {
+      config,
+      state: table.state,
+      table: { runSerial: 0, passedRezWindows: [], hotseatSide, accessed, moves: table.moves, startStops, ids: table.ids },
+    };
+    if (!table.state.winner) {
+      saveGame(game);
+      return;
+    }
+    clearSavedGame();
+    if (__BETA_TOOLS__ && !keptFinished.current) {
+      keptFinished.current = true;
+      saveFinishedGame(game);
+    }
   }, [config, version, hotseatSide, accessed, startStops, table]);
 
   // Every committed move: sounds, accesses, the brief showings of steals, scores and trashes, table FX and selection.
