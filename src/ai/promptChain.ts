@@ -32,7 +32,7 @@ export interface ChainWork {
   left: number;
   used: number;
   readonly oneStep: boolean;
-  /** Set on chainOverruns' own work: scoreAnswer only counts an answer, and a chain ends at its first question. */
+  /** Set on refuseOverrun's own work: scoreAnswer only counts an answer, and a chain ends at its first question. */
   readonly counting?: boolean;
 }
 /** Where an answer is scored: the prompt's work, and how deep in its chain (0: the prompt itself). */
@@ -72,11 +72,13 @@ export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
 /**
  * Throws, so that withChainWork scores the prompt at one step, when chaining the Runner prompt's `actions` (the answers
  * the caller is about to score) must pass the budget: the same end as scoring them until it is spent, without that work.
- * The count is a lower bound, so an attempt that fits is not refused. It takes the chains followChain follows, on the
+ * The count is meant as a lower bound on the scored answers. It takes the chains followChain follows, on the
  * boards the scoring reads (simulate serves them again), and of each only the first question (later ones only add), and
  * only a choice whose options are all payable as listed (no `needs`): each option is then one scored answer, whatever the
  * scores (a pick of cards can score fewer). That the answering code does score every option, with no card's own answer
  * ahead of it, is asked of that code once for each card's step (`counting`); a step that scores any other number counts 0.
+ * So that no attempt that fits is refused is measured, not certain (none of 820 refusals in 285 games): another question
+ * of the same step could score fewer. A wrong refusal costs that one prompt its chains: it is scored at one step.
  * Inside a chain (depth > 0) the budget is shared with the answers around it, and nothing is refused here.
  */
 export function refuseOverrun(state: GameState, prompt: Prompt, actions: GameAction[], side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): void {
