@@ -4,7 +4,7 @@
  * trash by where the card was, its credits after a trash, the tags it took, Manegarm Skunkworks' tolls it paid, the Corp's
  * actions by kind, points stolen by server, root cards the Runner trashed (how many facedown), each side's turns, the Corp's
  * credits as its turns 1 to 10 begin, and its thinking time. Measurement only.
- *   SHARD=0/256 ARGS="arm=base|leak|both seeds=15000000 per=10" bun scripts/r468/pair.ts
+ *   SHARD=0/256 ARGS="arm=base|leak|assets|both seeds=15000000 per=10" bun scripts/r468/pair.ts
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const arm = arg('arm', 'base');
 const seeds = Number(arg('seeds', '15000000')), per = Number(arg('per', '10')), n = Number(arg('n', '100000'));
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const has = (file: string, text: string) => readFileSync(file, 'utf8').includes(text);
-const built = has('src/ai/cardValues.ts', 'at?.left') ? 'both' : has('src/ai/cardProfiles.ts', 'runnerFrame() ? undefined') ? 'leak' : 'base';
+const built = has('src/ai/effectValues.ts', "type_code !== 'asset' ? P(K.payoutCorpBare) : left") ? 'assets' : has('src/ai/cardValues.ts', 'at?.left') ? 'both' : has('src/ai/cardProfiles.ts', 'runnerFrame() ? undefined') ? 'leak' : 'base';
 if (built !== arm) throw new Error(`arm=${arm} on the wrong commit`);
 /** The first `per` deals of every pairing of the Standard deal list, on new seeds. */
 const seen = new Map<string, number>();
