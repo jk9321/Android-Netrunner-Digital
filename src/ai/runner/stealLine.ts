@@ -179,6 +179,18 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const started = performance.now();
   const seed = decisionSeedFor(state, 'runner');
   const work = decisionWork();
+  const big = ((globalThis as { __BIG?: unknown[] }).__BIG ??= []);
+  const step = <R>(name: () => string, fn: () => R): R => {
+    const w = work(), m = performance.now(), n = name();
+    const r = fn();
+    const d = work() - w, ms = performance.now() - m;
+    if (d > 500 || ms > 500) big.push({ n, from: Math.round(w), adds: Math.round(d), ms: Math.round(ms) });
+    return r;
+  };
+  const at = (g: GameState): string => {
+    const p = activePrompt(g) as { side: string; kind: string; source?: { cardCode?: string; step?: string } } | null | undefined;
+    return `${g.activeRun?.phase ?? '-'} ${p ? `${p.side} ${p.kind} ${p.source?.cardCode ?? ''} ${p.source?.step ?? ''}` : 'no prompt'}`;
+  };
   const spend = () => {
     if (work() >= STEAL.workCap) throw new OverWork();
   };
@@ -186,7 +198,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const dealt = new Map<number, GameState>();
   const board = (j: number): GameState => {
     let b = dealt.get(j);
-    if (!b) dealt.set(j, (b = as(j, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, known))));
+    if (!b) dealt.set(j, (b = step(() => 'deal', () => as(j, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, known)))));
     return b;
   };
 
@@ -201,7 +213,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
         const mine = activePrompt(game.state)!.side === 'runner';
         const answer = mine ? keptAnswer(game.state, kept) : null;
         if (answer) game.apply(answer);
-        else if (!game.step()) return null;
+        else if (!step(() => 'set-up: ' + at(game.state), () => game.step())) return null;
         if (mine) given.push(game.last!);
         spend();
       }
@@ -226,7 +238,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     for (let i = 0; i < 120 && game.state.activeRun && !game.state.winner; i++) {
       const plain = plainAnswer(game.state);
       if (plain) game.apply(plain);
-      else if (!game.step()) break;
+      else if (!step(() => 'playout: ' + at(game.state), () => game.step())) break;
       spend();
     }
     return game.state;
@@ -235,7 +247,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   /** Whether the walk steals from the server on this board, and the credits it spends. */
   const steals = (b: GameState, id: string): { yes: boolean; spent: number } => {
     spend();
-    const { reaches, end } = stealEnd(shown(b, id), id);
+    const { reaches, end } = step(() => 'walk: can it steal', () => stealEnd(shown(b, id), id));
     return { yes: reaches && !end?.noSteal && b.corp.servers[id].root.some(isAgenda), spent: end ? b.runner.credits - end.pool : NaN };
   };
   /** The clicks for credits the run needs first; -1 when no number of them is enough. */
@@ -299,7 +311,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run and the steal cost, a trap's cost in points, and whether the steal, a trap there, or a trap or agenda still unseen would kill. */
   const walked = (b: GameState, id: string): { points: number; trap: number; dead: boolean } => {
     spend();
-    const got = stealEnd(shown(b, id), id);
+    const got = step(() => 'walk: judged', () => stealEnd(shown(b, id), id));
     const { end } = got;
     if (!got.reaches || !end) return { points: 0, trap: 0, dead: false };
     const grip = Math.max(0, b.runner.grip.length - end.damage - end.discard);
