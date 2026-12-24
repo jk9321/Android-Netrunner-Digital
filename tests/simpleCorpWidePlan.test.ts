@@ -3,7 +3,8 @@ import { CardInstance, GameState, cardDef, createInitialGameState, executeAction
 import { PLAN_STEPS, SIMPLE, SimpleCorpAI, widePlanDeck } from '../src/ai/simpleCorp';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
-import { cont, installCorpForTest, installIceForTest, play, run, scoreForTest, useAbility } from './helpers';
+import { cont, installCorpForTest, installIceForTest, installProgramForTest, play, run, scoreForTest, useAbility } from './helpers';
+import { ALL_CARDS } from '../src/core/cards';
 
 // The wide plan (netrunner-ai/approach-rethink-1223/wide-plan brief): a deck plays PLAN_STEPS when its starting decklist holds both plan facts,
 // a scoring card that places counters for each full remote (Flood the Market; Precision Design's take-back counts as 3
@@ -77,6 +78,34 @@ describe('the wide plan steps', () => {
     const rez = cardDef(hsr(['Drafter'], 0).corp.hq[0]).cost ?? 0;
     expect(rules(board(play + rez))).toMatchObject({ type: 'PLAY_OPERATION_OR_EVENT' });
     expect(rules(board(play + rez - 1))).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+  describe('step 1: HQ\'s first ice before any hit while an agenda waits there, from ice that stops the rig now', () => {
+    const toHq = (a: unknown) => (a as { type: string; targetServerId?: string }).type === 'INSTALL_CARD' && (a as { targetServerId?: string }).targetServerId === 'hq';
+    const code = (title: string) => ALL_CARDS.find(c => c.title === title)!.code;
+    /** HSR with `titles` in HQ (an agenda added when `agenda`), no HQ hit last turn, threat then a credit click. */
+    function bare(titles: string[], credits: number, agenda = true): GameState {
+      SIMPLE.planSteps = ['threat', 'money'];
+      const s = hsr(titles, credits);
+      if (agenda) {
+        const i = s.corp.rd.findIndex(c => cardDef(c).type_code === 'agenda');
+        s.corp.hq.push(...s.corp.rd.splice(i, 1));
+      }
+      s.runnerLastTurnRuns = [];
+      return s;
+    }
+    it('ices HQ with an agenda there and ice the rig cannot get through', () => {
+      expect(toHq(rules(bare(['Scatter Field'], 10)))).toBe(true);
+    });
+    it('with no agenda in HQ, or when the ice cannot be rezzed: no HQ ice', () => {
+      expect(toHq(rules(bare(['Scatter Field'], 10, false)))).toBe(false);
+      expect(toHq(rules(bare(['Scatter Field'], 0)))).toBe(false);
+    });
+    it('only ice the rig breaks (a tax): no HQ ice', () => {
+      const s = bare(['Scatter Field'], 10);
+      installProgramForTest(s, code('Buzzsaw'));
+      s.runner.credits = 15;
+      expect(toHq(rules(s))).toBe(false);
+    });
   });
 });
 
