@@ -1,0 +1,114 @@
+/**
+ * Prepare, then steal (src/ai/runner/stealLine.ts, plan.stealLine): the line found is played through with its own answers,
+ * and nothing the Runner can't see moves it. The fixture's boards are the start of a Runner turn in self-play games of
+ * the Standard pool where today's plan runs no remote and a prepared run steals.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { GameAction, GameState } from '../src/core';
+import { activePrompt, cardDef } from '../src/core';
+import { ALL_CARDS } from '../src/core/cards';
+import { hiddenFromRunner } from '../src/core/engine/helpers';
+import { createAgent } from '../src/ai';
+import { CARDS } from '../src/ai/cards';
+import { withDiagnostics } from '../src/ai/diagnostics';
+import { GameRunner } from '../src/ai/playout';
+import { withPricing } from '../src/ai/pricing';
+import { guessRunnerView } from '../src/ai/runnerReply';
+import { STEAL } from '../src/ai/runner/stealLine';
+import { tuning } from '../src/ai/synergy';
+import { HIDDEN_DRAW_SAMPLE } from '../src/ai/turnPlanner';
+import boards from './fixtures/steal-lines.json';
+
+const board = (name: keyof typeof boards): GameState => structuredClone(boards[name].state) as unknown as GameState;
+const NAMES = Object.keys(boards) as (keyof typeof boards)[];
+const URTICA = ALL_CARDS.find(c => c.title === 'Urtica Cipher')!.code;
+
+type Line = { plays: GameAction[]; target: string } | null;
+/** The search's line on this board (undefined: not asked), and the agent's pick. */
+function ask(state: GameState): { line: Line | undefined; pick: GameAction | null } {
+  let line: Line | undefined;
+  let pick: GameAction | null = null;
+  withDiagnostics(d => {
+    d.onSteal = l => (line = l);
+    pick = createAgent('runner', 'normal').chooseAction(state);
+  });
+  return { line, pick };
+}
+
+beforeEach(() => { tuning.plan.stealLine = true; });
+afterEach(() => { tuning.plan.stealLine = false; });
+
+describe('steal lines: prepare, then run', () => {
+  it.each(NAMES)('%s: the plays found are played in order, then the run', name => {
+    const start = board(name);
+    const { line } = ask(start);
+    expect(line).toBeTruthy();
+    const game = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const main: GameAction[] = [];
+    while (game.state.turnNumber === start.turnNumber && !game.state.winner && main.length <= line!.plays.length) {
+      const free = !activePrompt(game.state) && !game.state.activeRun;
+      if (!game.step()) break;
+      if (free && game.last?.player === 'runner') main.push(game.last);
+    }
+    expect(main.slice(0, line!.plays.length)).toEqual(line!.plays);
+    expect(main[line!.plays.length]).toMatchObject({ type: 'INITIATE_RUN', targetServerId: line!.target });
+  });
+
+  it.each(NAMES)('%s: the same line with every card the Runner cannot see dealt again', name => {
+    const start = board(name);
+    const was = ask(start).line;
+    const codes = (s: GameState) => [...s.corp.hq, ...s.corp.rd, ...Object.values(s.corp.servers).flatMap(v => [...v.ice, ...v.root])].map(c => c.cardCode);
+    for (const n of [1, 2, 3]) {
+      const dealt = structuredClone(withPricing({ decisionSeed: 77_000 + n }, () => guessRunnerView(start, HIDDEN_DRAW_SAMPLE)));
+      const again: GameState = { ...dealt, rng: start.rng, stops: start.stops };
+      expect(codes(again)).not.toEqual(codes(start));
+      expect(ask(again).line).toEqual(was);
+    }
+  });
+
+  it('is not searched, and changes no pick, with the switch off', () => {
+    tuning.plan.stealLine = false;
+    for (const name of NAMES) expect(ask(board(name)).line).toBeUndefined();
+  });
+
+  it('stops at its work cap with today\'s pick', () => {
+    const cap = STEAL.workCap;
+    tuning.plan.stealLine = false;
+    const today = ask(board(NAMES[0])).pick;
+    tuning.plan.stealLine = true;
+    STEAL.workCap = 1;
+    try {
+      expect(ask(board(NAMES[0]))).toEqual({ line: null, pick: today });
+    } finally {
+      STEAL.workCap = cap;
+    }
+  });
+
+  it('leaves a facedown card alone while an unseen trap there would kill (10.4.4)', () => {
+    let tried = 0;
+    for (const name of NAMES) {
+      const target = ask(board(name)).line!.target;
+      const s = board(name);
+      const [root] = s.corp.servers[target].root;
+      if (s.corp.servers[target].root.length !== 1 || !hiddenFromRunner(root)) continue;
+      const spare = s.corp.rd.filter(c => !['agenda', 'ice'].includes(cardDef(c).type_code)).slice(0, 2);
+      spare.forEach(c => (c.cardCode = URTICA));
+      root.advancementCounters = 2;
+      s.runner.grip = s.runner.grip.slice(0, 2);
+      tried++;
+      expect(ask(s).line?.target).not.toBe(target);
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+});
+
+describe('the gainOnly fact', () => {
+  it('marks exactly the Standard Runner events that only gain credits or draw', () => {
+    const only = /^(gain \d+ ?(\[credits?\]|credits?)|draw \d+ cards?)\.?/i;
+    const odd = Object.keys(CARDS).filter(code => {
+      const c = ALL_CARDS.find(x => x.code === code);
+      return c?.type_code === 'event' && !!CARDS[code].gainOnly !== only.test(c.stripped_text ?? '');
+    });
+    expect(odd.map(code => `${code} ${ALL_CARDS.find(x => x.code === code)!.title}: ${ALL_CARDS.find(x => x.code === code)!.stripped_text}`)).toEqual([]);
+  });
+});

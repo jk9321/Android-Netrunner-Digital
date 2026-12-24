@@ -1,6 +1,6 @@
 /**
  * R-464 steps C and D: whole games with the built steal lines (plan.stealLine).
- *   ARGS="steal=0|look|1 deals=<path> [moves=1]" SHARD=0/256 OUT_DIR=out bun scripts/r464/partc.ts
+ *   ARGS="steal=0|look|1 deals=<path> [take=<first n deals>] [moves=1]" SHARD=0/256 OUT_DIR=out bun scripts/r464/partc.ts
  * steal=look searches and drops the line, so its games equal steal=0's move for move (`hash`).
  */
 import { createHash } from 'node:crypto';
@@ -25,7 +25,8 @@ const deck = (name: string) => STANDARD_POOL_DECKS.find(x => x.name === name)! a
 tuning.plan.stealLine = mode !== '0';
 type Line = { turn: number; to: string; text: string[]; before: number; ran?: boolean; got?: number; died?: boolean; next?: number };
 const rows: string[] = [];
-for (const [seed, corp, runner] of deals.filter((_, i) => i % shards === shard)) {
+const take = Number(ARGS.match(/take=(\d+)/)?.[1] ?? deals.length);
+for (const [seed, corp, runner] of deals.slice(0, take).filter((_, i) => i % shards === shard)) {
   const start = { ...createInitialGameState(deckGameSetup(seed, deck(corp), deck(runner))), stops: { corp: 'ai', runner: 'ai' } } as GameState;
   const agent = createAgent('runner', 'normal');
   if (mode === 'look') {
