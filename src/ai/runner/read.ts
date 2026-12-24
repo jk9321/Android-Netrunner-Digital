@@ -7,9 +7,9 @@ import { NOTHING, type RunOptions } from '../runs';
 import { counterSteps, firstCounterPriced } from '../counterValues';
 import { runClick, runFactsOf } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
-import { runLine } from './runLine';
+import { type Asked, runLine } from './runLine';
 import { loweringFlag } from '../iceTrash';
-import { cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
+import { type EndBoard, cardGain, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
 /**
@@ -21,6 +21,7 @@ import type { WalkStopper } from '../walk/traversal';
  *   bestServer   the best of some servers (the caller reads the best alone)
  *   rankRunRows  the ranking's run actions, each asked, with each row's click part and count; runRow and bestLine one
  *                run's and the best server's
+ *   stealEnd     whether a run can reach the server's cards able to steal, and the board that line ends on (stealLine.ts)
  *   runOutcome   the planner's playout (reader 4): the run's worth with what the board carries taken off it
  */
 
@@ -28,6 +29,21 @@ import type { WalkStopper } from '../walk/traversal';
 export function runWorth(state: GameState, server: string, options: RunOptions = {}): number {
   const a = runLine(state, server, options, { line: false });
   return a.refused ? -Infinity : a.worth;
+}
+
+/**
+ * What stealEnd's line is chosen by, in place of the owners' worth: a breach that may steal first, then the most left to
+ * play on with. Not a price: it only orders the lines of one run, and nothing outside it reads the number.
+ */
+const stealFirst = (e: EndBoard): number => (e.kind === 'breach' && !e.noSteal ? 1000 : 0) + e.pool + e.clicks + e.grip - e.tags;
+
+/**
+ * Whether a run on `server` can reach its cards able to steal, and the board that line ends on. The accessed cards are not
+ * priced, which is most of a run's cost to ask (null `end`: refused).
+ */
+export function stealEnd(state: GameState, server: string): Pick<Asked, 'reaches' | 'end'> {
+  const { reaches, end } = runLine(state, server, {}, { worth: stealFirst });
+  return { reaches, end };
 }
 
 /** The best server of `servers` for a caller that reads the best alone, and its worth; null with none. */

@@ -1,19 +1,20 @@
 import { activePrompt, cardDef, findCardAnywhere, getLegalActions, isLegalAction, type CardInstance, type GameAction, type GameState } from '../../core';
-import { stealCost } from '../../core/engine/actions/run';
-import { trapCost, stealWorth } from '../accessPrices';
+import { hiddenFromRunner } from '../../core/engine/helpers';
+import { canPaySteal, serverDeny, stealWorth, trapCost } from '../accessPrices';
 import { builtBoard } from '../boards';
-import { CARDS } from '../cards';
+import { CARDS, stolenPointsOf } from '../cards';
 import { note } from '../diagnostics';
 import { accessDamage } from '../effectValues';
-import { K } from '../params';
 import { GameRunner } from '../playout';
-import { P, withPricing } from '../pricing';
+import { withPricing } from '../pricing';
 import { guessRunnerView, replyAgents } from '../runnerReply';
 import type { RunnerMemory } from '../runs';
 import { unseenTraps } from '../serverOdds';
 import { noteSwallowed } from '../stepCounts';
 import { decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
-import { runLine } from './runLine';
+import { progress } from '../valueModel';
+import { simulate } from '../promptOutcome';
+import { stealEnd } from './read';
 
 /**
  * Prepare, then steal (plan.stealLine): at the start of the Runner's turn, a line that steals from a remote today's own
@@ -36,8 +37,11 @@ export const STEAL = {
   played: 3,
   /** Points a board a line has to steal. */
   bar: 1,
-  /** The work cap on one search (turnPlanner.ts decisionWork's unit): once over, today's pick is played. */
-  workCap: 6000,
+  /**
+   * The work cap on one search (turnPlanner.ts decisionWork's unit): once over, today's pick is played. Sized on the
+   * slowest 186 of 28,731 searches (none over 2 s) and on 572 lines (3 in 100 lost to it).
+   */
+  workCap: 2500,
 };
 
 /** A set-up play and the Runner's answers to the prompts it asked, kept so the line played is the line judged. */
@@ -64,8 +68,11 @@ export interface HeldSteal {
 class OverWork extends Error {}
 
 const GAIN: GameAction = { type: 'GAIN_CREDIT', player: 'runner' };
-const run = (id: string): GameAction => ({ type: 'INITIATE_RUN', player: 'runner', targetServerId: id });
+/** The run on `id` where it is legal now. */
+const runOn = (s: GameState, id: string): GameAction | undefined => getLegalActions(s, 'runner').find(a => a.type === 'INITIATE_RUN' && a.targetServerId === id);
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
+/** The first of the fresh deals a line is judged on (the ones it is looked for on come before). */
+const FRESH = 20;
 const mix = (seed: number, j: number) => (Math.imul(seed ^ (j * 0x9e3779b9), 0x85ebca6b) ^ (j * 0xc2b2ae35)) >>> 0;
 const turnOf = (state: GameState) => `${state.id}|${state.turnNumber}`;
 /** The Runner's action phase with nothing under way. */
@@ -75,7 +82,7 @@ const withClicksAndCredits = (s: GameState, clicks: number, credits: number): Ga
 /** What a person sees of the Corp's side of the table: its cards as they lie, their counters, the scores. */
 const seenTable = (s: GameState): string =>
   JSON.stringify([
-    s.corp.score,
+    s.corp.scoreArea.length,
     s.corp.archives.faceUp.length,
     s.corp.archives.faceDown.length,
     ...Object.values(s.corp.servers).map(v => [v.id, ...[...v.ice, ...v.root].map(c => [c.instanceId, !!c.isRezzed, c.isRezzed || c.faceUp ? c.cardCode : 0, c.advancementCounters, c.tokens])]),
@@ -118,6 +125,37 @@ function keptAnswer(state: GameState, kept: GameAction[]): GameAction | null {
   if (isLegalAction(state, answer)) return answer;
   kept.length = 0;
   return null;
+}
+
+/**
+ * The Corp's quick answer in a run played out here to a card that fetches or installs its own cards (Drafter, Ablative
+ * Barrier, Tucana): it does so, with the most cards, first in the legal order, away from the server under attack. That hardly touches the
+ * run under way, and pricing those picks was most of the slowest searches' work. Null for every other prompt, a choice
+ * with an answer that ends the run among them: the Corp's own answer.
+ */
+function plainAnswer(state: GameState): GameAction | null {
+  const prompt = activePrompt(state);
+  if (prompt?.side !== 'corp' || !state.activeRun) return null;
+  if (picksOwn(state)) {
+    const taken = (a: GameAction) => (a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' ? a.choice.cardInstanceIds.length : -1);
+    return getLegalActions(state, 'corp').reduce<GameAction | null>((best, a) => (taken(a) > (best ? taken(best) : -1) ? a : best), null);
+  }
+  if (prompt.kind !== 'effect_choice') return null;
+  const answers = getLegalActions(state, 'corp').filter(a => a.type === 'RESOLVE_PROMPT');
+  if (prompt.options.some(o => state.corp.servers[o.id])) {
+    const at = state.activeRun.server;
+    return answers.find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_choice' && a.choice.optionId !== at) ?? null;
+  }
+  const boards = answers.map(a => simulate(state, a));
+  return boards.every(b => b?.activeRun) ? (answers.find((_, i) => picksOwn(boards[i]!)) ?? null) : null;
+}
+/** Whether the Corp is asked to pick among its own cards in HQ, R&D or Archives. */
+function picksOwn(state: GameState): boolean {
+  const prompt = activePrompt(state);
+  if (prompt?.side !== 'corp' || prompt.kind !== 'effect_cards' || !prompt.candidateIds.length) return false;
+  const { hq, rd, archives } = state.corp;
+  const away = new Set([...hq, ...rd, ...archives.faceUp, ...archives.faceDown].map(c => c.instanceId));
+  return prompt.candidateIds.every(id => away.has(id));
 }
 
 /** The search on `state` (the real board), for lines on the remotes not in `skip`; `only`: judges that one line. */
@@ -166,13 +204,15 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     for (const step of line.steps) b = b && (play(b, step)?.board ?? null);
     return b?.corp.servers[line.target] ? b : null;
   };
-  const canRun = (b: GameState, id: string) => getLegalActions(b, 'runner').some(a => a.type === 'INITIATE_RUN' && a.targetServerId === id);
   /** The run played out from here by the reply's players. */
   const ranFrom = (b: GameState, id: string): GameState => {
-    if (!canRun(b, id)) return b;
-    const game = new GameRunner(builtBoard(b, run(id)), { corp: players.corp(), runner: players.runner() }, true);
+    const run = runOn(b, id);
+    if (!run) return b;
+    const game = new GameRunner(builtBoard(b, run), { corp: players.corp(), runner: players.runner() }, true);
     for (let i = 0; i < 120 && game.state.activeRun && !game.state.winner; i++) {
-      if (!game.step()) break;
+      const plain = plainAnswer(game.state);
+      if (plain) game.apply(plain);
+      else if (!game.step()) break;
       spend();
     }
     return game.state;
@@ -181,7 +221,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   /** Whether the walk steals from the server on this board, and the credits it spends. */
   const steals = (b: GameState, id: string): { yes: boolean; spent: number } => {
     spend();
-    const { reaches, end } = runLine(shown(b, id), id);
+    const { reaches, end } = stealEnd(shown(b, id), id);
     return { yes: reaches && !end?.noSteal && b.corp.servers[id].root.some(isAgenda), spent: end ? b.runner.credits - end.pool : NaN };
   };
   /** The clicks for credits the run needs first; -1 when no number of them is enough. */
@@ -240,29 +280,25 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
 
   const traps = [...new Set(as(0, () => unseenTraps(state).traps))];
   /** The root cards the Runner can't see: any may be a trap the list still holds. */
-  const unseen = new Set(Object.values(state.corp.servers).flatMap(v => (v.isRemote ? v.root : [])).filter(c => !c.isRezzed && !c.runnerKnows && !c.faceUp).map(c => c.instanceId));
+  const unseen = new Set(Object.values(state.corp.servers).flatMap(v => (v.isRemote ? v.root : [])).filter(hiddenFromRunner).map(c => c.instanceId));
   /** The walk's word on one board: the points it can pay to steal, a trap's cost in points, and whether a trap there, or one still unseen, would kill. */
   const walked = (b: GameState, id: string): { points: number; trap: number; dead: boolean } => {
     spend();
-    const { reaches, end } = runLine(shown(b, id), id);
+    const { reaches, end } = stealEnd(shown(b, id), id);
     if (!reaches || !end) return { points: 0, trap: 0, dead: false };
     const grip = b.runner.grip.length - end.damage - end.discard;
     const root = b.corp.servers[id].root;
-    let { clicks, pool } = end;
+    // The board the steal's additional cost is paid on (1.16.10b)
+    const there: GameState = { ...b, runner: { ...b.runner, clicks: end.clicks, credits: end.pool, grip: b.runner.grip.slice(0, Math.max(0, grip)) } };
     let points = 0;
     let trap = 0;
     let dead = root.some(c => unseen.has(c.instanceId) && traps.some(code => accessDamage(b, code, c.advancementCounters) > grip));
     for (const c of root) {
       if (isAgenda(c)) {
-        if (end.noSteal) continue;
-        const cost = stealCost(b, c);
-        if (cost.clicks > clicks || cost.credits > pool || cost.gripToBottom > grip || (cost.programs ?? 0) > b.runner.rig.programs.length) continue;
-        clicks -= cost.clicks;
-        pool -= cost.credits;
-        points += cardDef(c).agenda_points ?? 0;
+        if (!end.noSteal && canPaySteal(there, id, c)) points += stolenPointsOf(c.cardCode, id);
       } else if (!c.isRezzed) {
         if (accessDamage(b, c.cardCode, c.advancementCounters) > grip) dead = true;
-        else trap += trapCost(b, c.cardCode, c.advancementCounters, 'remote', grip) / stealWorth(b, 1, P(K.denyRemote));
+        else trap += trapCost(b, c.cardCode, c.advancementCounters, 'remote', grip) / stealWorth(b, 1, serverDeny(b, id));
       }
     }
     return { points, trap, dead };
@@ -271,7 +307,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const judge = (line: Steal, n: number, on: (b: GameState, j: number) => { points: number; dead: boolean }): number | null => {
     let sum = 0;
     for (let i = 0; i < n; i++) {
-      const j = STEAL.deals + i;
+      const j = FRESH + i;
       const b = as(j, () => after(board(j), line));
       if (b) {
         const got = as(j, () => on(b, j));
@@ -292,7 +328,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     if (said === null || said < STEAL.bar) return 'walk';
     const got = judge(line, STEAL.played, (b, j) => {
       const end = ranFrom(b, line.target);
-      return { points: end.runner.score - state.runner.score - (trap.get(j) ?? 0), dead: end.winner === 'corp' };
+      return { points: progress(end, 'runner') - progress(state, 'runner') - (trap.get(j) ?? 0), dead: end.winner === 'corp' };
     });
     return got === null || got < STEAL.bar ? 'played' : 'steals';
   };
@@ -337,7 +373,7 @@ export interface StealLines {
   /** The next play of the line under way, or null: none, or it no longer holds. */
   next(state: GameState): GameAction | null;
   /** A new line's first play, asked once a turn; `ran`: the server today's own plan runs. */
-  find(state: GameState, ran: string | undefined): GameAction | null;
+  find(state: GameState, ran?: string): GameAction | null;
 }
 
 export function stealLines(memory: PlanMemory, known: RunnerMemory): StealLines {
@@ -353,7 +389,8 @@ export function stealLines(memory: PlanMemory, known: RunnerMemory): StealLines 
     } else {
       delete held.line;
       // The Corp's side changed on the way: the run is judged again as things stand
-      if (isLegalAction(state, run(line.target)) && (seenTable(state) === held.table || search(state, new Set(), known, line))) return run(line.target);
+      const run = runOn(state, line.target);
+      if (run && (seenTable(state) === held.table || search(state, new Set(), known, line))) return run;
     }
     delete held.line;
     return null;

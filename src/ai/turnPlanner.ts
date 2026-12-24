@@ -701,7 +701,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const candidates = open.slice(0, plannerCandidates(side, PLANNER.candidates));
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) {
     const only = candidates[0]?.action;
-    return steal?.find(state, only?.type === 'INITIATE_RUN' ? only.targetServerId : undefined) ?? null;
+    return steal?.find(state, ...(only?.type === 'INITIATE_RUN' ? [only.targetServerId] : [])) ?? null;
   }
   tally('planner', 'decisions');
   // The hands stay as seen when the decision started (frozen); one seed for every playout of this decision

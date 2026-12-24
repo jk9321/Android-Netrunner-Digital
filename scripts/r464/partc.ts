@@ -34,23 +34,22 @@ for (const [seed, corp, runner] of deals.filter((_, i) => i % shards === shard))
   }
   const g = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: agent });
   const lines: Line[] = [], moves: string[] = [], turnMs: number[] = [];
-  let ms = 0, corpMs = 0, runnerTurns = 0, searches = 0, searchMs = 0, maxMs = 0, maxWork = 0, capped = 0, slow = 0, stepMs = 0;
+  let ms = 0, corpMs = 0, runnerTurns = 0, searches = 0, searchMs = 0, maxMs = 0, maxWork = 0, capped = 0, slow = 0;
   let found: { plays: GameAction[]; target: string } | null = null;
   installDiagnostics().onSteal = (line, work, over, took) => {
-    searches++; searchMs += took; maxMs = Math.max(maxMs, took); maxWork = Math.max(maxWork, work); capped += +over; slow += +(took > 2000); stepMs += took;
+    searches++; searchMs += took; maxMs = Math.max(maxMs, took); maxWork = Math.max(maxWork, work); capped += +over; slow += +(took > 2000);
     found = line;
   };
   let turn = 0;
   for (let n = 0; n < 20000 && !g.state.winner; n++) {
     const s = g.state;
     if (s.activePlayer === 'runner' && s.turnNumber !== turn) { turn = s.turnNumber; runnerTurns++; turnMs.push(0); }
-    found = null;
-    stepMs = 0;
     const t = performance.now();
     if (!g.step()) break;
     const took = performance.now() - t;
     if (g.last?.player === 'runner') { ms += took; if (turnMs.length) turnMs[turnMs.length - 1] += took; } else corpMs += took;
     const f = found as { plays: GameAction[]; target: string } | null;
+    found = null;
     let l = lines.at(-1);
     if (f && l?.turn !== s.turnNumber) lines.push({ turn: s.turnNumber, to: f.target, text: f.plays.map(a => a.type), before: s.runner.score });
     l = lines.at(-1);
