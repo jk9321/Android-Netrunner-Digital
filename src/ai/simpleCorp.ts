@@ -137,6 +137,12 @@ export const SIMPLE = {
    * rootRez, engine) leave out a play whose settled board holds fewer cards in R&D. Off; kept only if its arm clears its bar.
    */
   planThinRd: false,
+  /**
+   * Wide plan: the threat step also ices a bare HQ before any HQ hit while an agenda waits there, with ice the Corp can
+   * rez now that stops the Runner's rig as it stands (iceFitsRig on HQ, or iceNeedNow reads BLOCK). Off; kept only if
+   * its arm clears its bar (round2-ruling.md).
+   */
+  planHqEarly: false,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
@@ -1087,6 +1093,11 @@ const STEPS: Record<string, Step> = {
     if (hits.hq > 0 && hqIce === 0) {
       // None of it rezzable now: no HQ ice this step (R&D's rule below still reads)
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq.filter(c => canRez(m, m.hqServer, c)), true)?.action;
+      if (pick) return pick;
+    }
+    if (SIMPLE.planHqEarly && hits.hq === 0 && hqIce === 0 && m.agendasInHq.length) {
+      const stops = m.iceInHq.filter(c => canRez(m, m.hqServer, c) && (iceFitsRig(m.s, c, m.hqServer.id) || iceNeedNow(m.s, c) === BLOCK));
+      const pick = bestIceFor(m.ctx, m.hqServer, stops, true)?.action;
       if (pick) return pick;
     }
     if (hits.hq > 0 && hqIce === 1 && m.agendasInHq.length) {
