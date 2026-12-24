@@ -8,8 +8,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DeckPicker } from '../src/ui/components/DeckPicker';
+import { DeckListColumn } from '../src/ui/components/DeckListColumn';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
-import { matchesDeckQuery, summarize } from '../src/ui/deckPickerUtils';
+import { inFormat, matchesDeckQuery, needsFormatFilter, summarize } from '../src/ui/deckPickerUtils';
 import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
@@ -244,6 +245,67 @@ describe('Deck picker search', () => {
     expect(matchesDeckQuery(sampleDeck, 'standard', ['startup', 'standard'])).toBe(true);
     expect(matchesDeckQuery(sampleDeck, 'casual', ['startup'])).toBe(false);
     expect(matchesDeckQuery(sampleDeck, 'casual', ['casual'])).toBe(true);
+  });
+});
+
+describe('Deck picker format filter', () => {
+  const beta = betaDefaultDecks().map(summarize);
+  const find = (id: string) => beta.find(s => s.deck.id === id)!;
+
+  it('files a deck under the format it was built for, so Startup decks do not fill the Standard list', () => {
+    const both = beta.find(s => s.deck.id.startsWith('su-') && s.displayFormats.includes('standard'))!;
+    expect(inFormat(both, 'startup')).toBe(true);
+    expect(inFormat(both, 'standard')).toBe(false);
+    // No format of its own: its badges decide
+    expect(inFormat(find('nrdb-lizard-enforcement'), 'standard')).toBe(true);
+    expect(inFormat(find('syndicate-starter'), 'casual')).toBe(true);
+    // Every deck is under at least one format
+    expect(beta.filter(s => !(['startup', 'standard', 'casual'] as const).some(f => inFormat(s, f)))).toEqual([]);
+  });
+
+  it('shows only for a long list: beta yes, the two starters no', () => {
+    expect(needsFormatFilter(beta)).toBe(true);
+    expect(needsFormatFilter([find('syndicate-starter'), find('catalyst-starter')])).toBe(false);
+  });
+
+  const column = (summaries: typeof beta, selected: string) =>
+    renderToStaticMarkup(
+      <DeckListColumn
+        side="corp"
+        format="startup"
+        selected={selected}
+        summaries={summaries}
+        favorites={[]}
+        hidden={[]}
+        showHidden={false}
+        onToggleShowHidden={() => {}}
+        listedDecks={() => summaries}
+        onSelect={() => {}}
+        onToggleFavorite={() => {}}
+        onViewDeck={() => {}}
+        onEditDeck={() => {}}
+        onNewDeck={() => {}}
+        onCopyDeck={() => {}}
+        onDeleteDeck={() => {}}
+        onHideDeck={() => {}}
+        onRestoreDeck={() => {}}
+        onRememberScroll={() => {}}
+        onScrollList={() => {}}
+      />,
+    );
+
+  it('lists the format\'s decks and keeps a selected deck from another format on top', () => {
+    const startup = beta.find(s => s.deck.side === 'corp' && inFormat(s, 'startup'))!;
+    const html = column([startup, find('nrdb-lizard-enforcement'), find('syndicate-starter')], 'syndicate-starter');
+    expect(html).not.toContain('data-testid="deck-nrdb-lizard-enforcement"');
+    expect(html).toContain('Selected, not a Startup deck');
+    expect(html.indexOf('data-testid="deck-syndicate-starter"')).toBeLessThan(html.indexOf(`data-testid="deck-${startup.deck.id}"`));
+  });
+
+  it('Random picks only from the format', () => {
+    // The one other deck is a Standard deck, so there is nothing to pick
+    const html = column([find('syndicate-starter'), find('nrdb-lizard-enforcement')], 'syndicate-starter');
+    expect(html).toMatch(/data-testid="random-corp-deck"[^>]*disabled=""|disabled=""[^>]*data-testid="random-corp-deck"/);
   });
 });
 

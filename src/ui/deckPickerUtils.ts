@@ -144,6 +144,22 @@ export function summarize(deck: DeckList): DeckSummary {
   };
 }
 
+/** The format filter stays off the start screen until one side lists more decks than this (main has one each). */
+const FORMAT_FILTER_MIN = 6;
+
+export const needsFormatFilter = (summaries: DeckSummary[]): boolean =>
+  (['corp', 'runner'] as const).some(side => summaries.filter(s => s.deck.side === side).length > FORMAT_FILTER_MIN);
+
+/**
+ * Whether the deck belongs under a format in the picker's filter: the format it was built for while it is
+ * still legal there, else every format its badges show. Most Startup decks are legal in Standard too, and
+ * listing those under Standard would leave that filter with nearly every deck.
+ */
+export function inFormat(s: DeckSummary, format: FormatId): boolean {
+  const builtFor = s.deck.format;
+  return builtFor && s.displayFormats.includes(builtFor) ? builtFor === format : s.displayFormats.includes(format);
+}
+
 /** A deck column's title, and online the game's format with each deck's problems in it. */
 export type ColumnOpts = { title?: string; online?: { format: FormatId; problems: Map<string, string[]> } };
 

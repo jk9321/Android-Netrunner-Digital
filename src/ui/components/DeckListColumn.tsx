@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, Dices, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Star, Trash2, X } from 'lucide-react';
-import { SideCode, getFormat } from '../../core';
+import { FormatId, SideCode, getFormat } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import { DeckList, pickRandomDeck, randomDeckPool, testPoolOf } from '../../data/decks';
-import { ColumnOpts, DeckSummary, matchesDeckQuery, scrollDeckIntoView } from '../deckPickerUtils';
+import { ColumnOpts, DeckSummary, inFormat, matchesDeckQuery, scrollDeckIntoView } from '../deckPickerUtils';
 
 interface DeckListColumnProps {
   side: SideCode;
@@ -11,6 +11,8 @@ interface DeckListColumnProps {
   onSelect: (id: string) => void;
   opts?: ColumnOpts;
   summaries: DeckSummary[];
+  /** Only decks of this format are listed (and picked by Random), plus the selected deck; null lists all. */
+  format?: FormatId | null;
   favorites: string[];
   hidden: string[];
   showHidden: boolean;
@@ -35,6 +37,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
   onSelect,
   opts = {},
   summaries,
+  format = null,
   favorites,
   hidden,
   showHidden,
@@ -54,12 +57,18 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
   const [query, setQuery] = useState('');
   const accent = side === 'corp' ? 'cyan' : 'pink';
   const onlineProblems = (id: string) => opts.online?.problems.get(id) ?? [];
-  // Random deck never picks a hidden deck, nor a deck illegal in the chosen online format
+  // Random deck never picks a hidden deck, one outside the format filter, nor a deck illegal in the chosen online format
   const allDecks = summaries
+    .filter(s => !format || inFormat(s, format))
     .map(s => s.deck)
     .filter(d => !hidden.includes(d.id) && (!opts.online || onlineProblems(d.id).length === 0));
   const hiddenCount = summaries.filter(s => s.deck.side === side && hidden.includes(s.deck.id)).length;
-  const listed = listedDecks(side, selected, showHidden);
+  const outsideFormat = (s: DeckSummary) => format !== null && !inFormat(s, format);
+  const sideDecks = listedDecks(side, selected, showHidden);
+  // The selected deck is what Start plays, so it stays in view (on top) when the filter leaves it out
+  const listed = format
+    ? [...sideDecks.filter(s => s.deck.id === selected && outsideFormat(s)), ...sideDecks.filter(s => !outsideFormat(s))]
+    : sideDecks;
   const trimmedQuery = query.trim();
   const filtered = trimmedQuery ? listed.filter(s => matchesDeckQuery(s.deck, trimmedQuery, s.displayFormats)) : listed;
   const canRandomize = randomDeckPool(allDecks, side).some(d => d.id !== selected);
@@ -223,6 +232,11 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                           data-testid={`test-deck-${s.deck.id}`}
                         >
                           {testPoolOf(s.deck) === 'startup' ? 'Startup test deck' : 'Test deck'}
+                        </span>
+                      )}
+                      {isSelected && format && outsideFormat(s) && (
+                        <span className="text-[12px] text-amber-400" data-testid={`outside-format-${side}`}>
+                          Selected, not a {getFormat(format).name} deck
                         </span>
                       )}
                       {isHidden && (

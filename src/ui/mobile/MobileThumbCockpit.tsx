@@ -22,6 +22,8 @@ import { legalFor, useSeat } from '../seat';
 import { showConfirm } from '../components/Dialog';
 import { corpInstallBlockedReason, runnerInstallBlockedReason } from '../installReason';
 import type { RunnerInstallFlow } from '../components/ActionBars';
+import { shouldReduceMotion } from '../animations';
+import { useHandHit } from '../tableFx';
 
 interface MobileThumbCockpitProps {
   state: GameState;
@@ -90,6 +92,8 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
 }) => {
   const seat = useSeat();
   const isCorp = side === 'corp';
+  const handHit = useHandHit(side ?? 'runner');
+  const reduced = shouldReduceMotion();
   const showCorpWindow = corpCanAct ?? (side === 'corp' && canAct);
   const showRunnerWindow = runnerCanAct ?? (side === 'runner' && canAct);
   const isActiveTurn = side !== null && state.activePlayer === side && canAct;
@@ -554,8 +558,17 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
       {side && (
         <div
           data-testid={`hand-dock-${side}`}
-          className="border-t border-slate-800/90 bg-[#05080d]"
+          className={`relative border-t border-slate-800/90 bg-[#05080d] ${
+            handHit > 0 && !reduced ? 'fx-hand-recoil' : ''
+          }`}
         >
+          {handHit > 0 && !reduced && (
+            <span
+              key={`m-dock-hand-hit-${handHit}`}
+              aria-hidden="true"
+              className="fx-hand-hit-flash pointer-events-none absolute inset-0 z-20"
+            />
+          )}
           <div className="px-2 pt-1 pb-0.5 flex items-center justify-between text-[11px]">
             <button
               type="button"
@@ -618,6 +631,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                     key={card.instanceId}
                     type="button"
                     data-hand-card
+                    data-hand-card-id={card.instanceId}
                     onClick={() => handleCardTap(card)}
                     className={`snap-start shrink-0 ${
                       handExpanded
