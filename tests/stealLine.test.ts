@@ -144,7 +144,7 @@ describe('steal lines: prepare, then run', () => {
     expect(beside(ANGELIQUE, 'root', 2, 0, rezzed)).toMatchObject({ target: 'remote-1' });
   });
 
-  it('leaves an agenda whose own damage would kill, unless stealing it wins (Fujii, 2 net, 10.4.4; 10.3.1a, c)', () => {
+  it('leaves an agenda whose own damage would kill (Fujii, 2 net, 10.4.4)', () => {
     const FUJII = ALL_CARDS.find(c => c.title === 'Fujii Asset Retrieval')!;
     const fujii = (grip: number, score: number): Line | undefined => {
       const s = board(BOTULUS);
@@ -157,7 +157,20 @@ describe('steal lines: prepare, then run', () => {
     };
     expect(fujii(2, 0)).toBeNull();
     expect(fujii(5, 0)).toMatchObject({ target: 'remote-1' });
-    expect(fujii(2, 7 - FUJII.agenda_points!)).toMatchObject({ target: 'remote-1' });
+  });
+
+  it('leaves a facedown card alone while an unseen agenda there would kill, unless stealing it wins (Fujii, 10.4.4; 10.3.1a, c)', () => {
+    const unseenFujii = (grip: number, score: number): Line | undefined => {
+      const s = board(BOTULUS);
+      s.corp.rd.filter(c => cardDef(c).type_code !== 'agenda')[0].cardCode = ALL_CARDS.find(c => c.title === 'Fujii Asset Retrieval')!.code;
+      s.runner.score = score;
+      s.runner.grip = s.runner.grip.slice(-grip);
+      return ask(s).line;
+    };
+    expect(unseenFujii(2, 0)).toBeNull();
+    expect(unseenFujii(4, 0)).toMatchObject({ target: 'remote-1' });
+    // At 4 points its 3 win the game
+    expect(unseenFujii(2, 4)).toMatchObject({ target: 'remote-1' });
   });
 
   it('does not run into ice whose damage would kill on the way (Karuna, 2 and 2 net, 10.4.4)', () => {

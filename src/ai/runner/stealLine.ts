@@ -1,10 +1,10 @@
 import { activePrompt, cardDef, findCardAnywhere, getLegalActions, isLegalAction, type CardInstance, type GameAction, type GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
-import { canPaySteal, serverDeny, stealHit, stealWorth, trapCost } from '../accessPrices';
+import { canPaySteal, serverDeny, stealHit, stealWorth, trapCost, unseenAgendas } from '../accessPrices';
 import { builtBoard } from '../boards';
 import { CARDS, stolenPointsOf } from '../cards';
 import { note } from '../diagnostics';
-import { accessDamage } from '../effectValues';
+import { accessDamage, stealDamage } from '../effectValues';
 import { GameRunner } from '../playout';
 import { withPricing } from '../pricing';
 import { guessRunnerView, replyAgents } from '../runnerReply';
@@ -293,9 +293,10 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   }
 
   const traps = [...new Set(as(0, () => unseenTraps(state).traps))];
-  /** The root cards the Runner can't see: any may be a trap the list still holds. */
+  const agendas = [...new Set(as(0, () => unseenAgendas(state).codes))];
+  /** The root cards the Runner can't see: any may be a trap or an agenda the list still holds. */
   const unseen = new Set(Object.values(state.corp.servers).flatMap(v => (v.isRemote ? v.root : [])).filter(hiddenFromRunner).map(c => c.instanceId));
-  /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run and the steal cost, a trap's cost in points, and whether the steal, a trap there, or one still unseen would kill. */
+  /** The walk's word on one board: the points it can pay to steal where they are worth the cards and tags the run and the steal cost, a trap's cost in points, and whether the steal, a trap there, or a trap or agenda still unseen would kill. */
   const walked = (b: GameState, id: string): { points: number; trap: number; dead: boolean } => {
     spend();
     const got = stealEnd(shown(b, id), id);
@@ -313,7 +314,9 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     let wins = false;
     // A facedown one too as if rezzed: the Corp may rez it before the access (Angelique, Mavirus)
     const kills = (code: string, at: CardInstance) => accessDamage(b, code, at.advancementCounters, 'rezzed') > grip;
-    let dead = root.some(c => unseen.has(c.instanceId) && traps.some(code => kills(code, c)));
+    // An agenda's own damage kills as a trap's does, unless its steal wins first (10.3.1a, c)
+    const kill = (code: string) => !end.noSteal && stealDamage(code, b) > grip && !stealWins(b, stolenPointsOf(code, id));
+    let dead = root.some(c => unseen.has(c.instanceId) && (traps.some(code => kills(code, c)) || agendas.some(kill)));
     for (const c of root) {
       if (isAgenda(c)) {
         if (end.noSteal || !canPaySteal(there, id, c, purse)) continue;
