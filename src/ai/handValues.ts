@@ -318,16 +318,15 @@ export function clearHandCaches(): void {
 }
 
 /**
- * Whether drawWorth on this board takes the decision root's prices (rootDeckAverage): either side's deck, in the
- * playouts of a Corp decision's planner (frozen), its Runner replies included. A stack card is priced on the root's rig:
- * a line's own installs move its price at the next decision, not inside this one. Not a decision's own boards (a prompt's
- * answers are simulated and compared outside a playout: tests/clearinghouseRez.test.ts). Nor while a deck card is
- * being priced on the root (priceAtRoot): what that asks for is priced per board, so a
- * value cached there doesn't depend on which cards the decision had priced so far.
+ * Whether drawWorth on this board takes the decision root's prices (rootDeckAverage): either side's deck, on every board
+ * of a decision of either side, its playouts and prompt answers included. A deck card is priced on the root's board: what
+ * a line or an answer changes moves its price at the next decision, not inside this one. Not outside a decision, nor
+ * while a deck card is being priced on the root (priceAtRoot): what that asks for is priced per board, so a value
+ * cached there doesn't depend on which cards the decision had priced so far.
  */
 function atDeckRoot(state: GameState): boolean {
-  const anchor = pricing().anchor;
-  return !pricing().pricingRootDeck && pricing().frozen && !!anchor?.root && anchor.side === 'corp' && anchor.root.id === state.id && pricing().side !== null;
+  const { anchor, pricingRootDeck, side } = pricing();
+  return !pricingRootDeck && !!anchor?.root && anchor.root.id === state.id && side !== null;
 }
 /**
  * The money a deck card drawn `when` is tested against (heldFromPlayed: payable soon or not): the side's credits on the
@@ -386,13 +385,14 @@ function drawWorth(state: GameState, side: SideCode, when: DrawWhen): number {
  */
 export const deckAvgStats = { served: 0, priced: 0, sumHits: 0, audit: false, checked: 0, mismatches: 0 };
 /**
- * In the Corp's decisions, either side's deck average prices each
+ * In a decision, either side's deck average prices each
  * deck card's played worth once, on the decision's own board (its root, the anchor inDecision made), and averages
  * them over the deck the asking board holds (a card the line drew is out of it), held as soon as that board's
  * credits allow (repricing every deck card on every board cost 59% of the Corp's decision
  * time). Undefined (the per-board price) where atDeckRoot says no.
  * Cache: anchor.deckValues, per decision (a new anchor each time inDecision opens another board), keyed by the
- * pricing context and side, then the card. Audited by tests/rootDeckAverage.test.ts (every hit priced again).
+ * pricing context and side, then the card itself (copyKey: copies share a price, and an instance the Runner's view deals
+ * as another card gets that card's). Audited by tests/rootDeckAverage.test.ts (every hit priced again).
  */
 function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[], money: number): number | undefined {
   if (!atDeckRoot(state)) return undefined;
@@ -421,19 +421,20 @@ function rootDeckAverage(state: GameState, side: SideCode, deck: CardInstance[],
   // card's played worth is kept from the root.
   let sum = 0;
   for (const c of deck) {
-    let played = values.get(c.instanceId);
+    const copy = copyKey(c);
+    let played = values.get(copy);
     if (played !== undefined && deckAvgStats.audit) {
       deckAvgStats.checked++;
       if (priceAtRoot(root, c, deckPlayedWorth) !== played) deckAvgStats.mismatches++;
     }
     if (played === undefined) {
       played = priceAtRoot(root, c, deckPlayedWorth);
-      values.set(c.instanceId, played);
+      values.set(copy, played);
       // An ice's install credits, from the same root placement (installCredits)
-      values.set(`${c.instanceId}:install`, priceAtRoot(root, c, installCredits));
+      values.set(`${copy}:install`, priceAtRoot(root, c, installCredits));
       deckAvgStats.priced++;
     }
-    sum += heldFromPlayed(c, played, money, values.get(`${c.instanceId}:install`) ?? 0);
+    sum += heldFromPlayed(c, played, money, values.get(`${copy}:install`) ?? 0);
   }
   const average = sum / deck.length;
   if (kept !== undefined) {
