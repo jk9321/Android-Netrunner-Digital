@@ -6,8 +6,19 @@ import { shouldReduceMotion } from '../animations';
 import { knownSeenLabel } from '../knownSeen';
 import { AgendaDiamondIcon, BadPublicityIcon, ClickIcon, CoreDamageIcon, CreditIcon, MuIcon, TagIcon } from '../components/CreditIcon';
 import { StatTumbler } from '../components/StatTumbler';
+import { StatCalloutTag } from '../components/TableFxOverlay';
 import { PersonStops, STOP_LABELS, nextStops } from '../stops';
-import { useIdentityFlip } from '../tableFx';
+import {
+  useBadPubPulse,
+  useClickPulse,
+  useCoreHit,
+  useCreditPulse,
+  useHandHit,
+  useIdentityFlip,
+  useIdentityPulse,
+  useMuPulse,
+  useTagFx,
+} from '../tableFx';
 import type { OnlineInfo } from '../useOnlineController';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
 import { runCreditPools } from '../liveValues';
@@ -42,6 +53,8 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
       ? `${corp.clicks}/${corp.maxClicks}`
       : `${runner.clicks}/${runner.maxClicks}`;
   const onlineConnected = online?.status === 'open';
+  const clickPulse = useClickPulse(activePlayer);
+  const reduced = shouldReduceMotion();
 
   return (
     <header
@@ -67,10 +80,11 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             data-testid="header-corp-score"
             onClick={() => onOpenZone('corp-score')}
             aria-label="Browse Corp score area"
-            className="flex items-center gap-1 px-2 h-7 rounded-[2px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-200 text-xs font-bold"
+            className="relative flex items-center gap-1 px-2 h-7 rounded-[2px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-200 text-xs font-bold"
           >
             <AgendaDiamondIcon className="w-3 h-3 text-cyan-400" />
             <StatTumbler value={corp.score} />
+            <StatCalloutTag slot="corp-score" boardSide="corp" position="below" />
           </button>
           <span className="text-[10px] text-slate-600 font-bold uppercase px-0.5">vs</span>
           <button
@@ -78,10 +92,11 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             data-testid="header-runner-score"
             onClick={() => onOpenZone('runner-score')}
             aria-label="Browse Runner score area"
-            className="flex items-center gap-1 px-2 h-7 rounded-[2px] bg-pink-950/80 border border-pink-800/80 text-pink-200 text-xs font-bold"
+            className="relative flex items-center gap-1 px-2 h-7 rounded-[2px] bg-pink-950/80 border border-pink-800/80 text-pink-200 text-xs font-bold"
           >
             <AgendaDiamondIcon className="w-3 h-3 text-pink-400" />
             <StatTumbler value={runner.score} />
+            <StatCalloutTag slot="runner-score" boardSide="runner" position="below" />
           </button>
         </div>
 
@@ -122,18 +137,52 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           )}
           {!winner && (
             <span
-              className={`px-1.5 h-7 inline-flex items-center gap-1 rounded-[2px] border text-[11px] font-bold whitespace-nowrap ${
+              data-testid={`${activePlayer}-clicks-pill`}
+              className={`relative px-1.5 h-7 inline-flex items-center gap-1 rounded-[2px] border text-[11px] font-bold whitespace-nowrap ${
                 activePlayer === 'corp'
                   ? 'border-cyan-700/80 bg-cyan-950/50 text-cyan-300'
                   : 'border-pink-700/80 bg-pink-950/50 text-pink-300'
-              }`}
+              } ${clickPulse?.kind === 'loss' && !reduced ? 'fx-hit-shake' : ''}`}
             >
+              {clickPulse && !reduced && clickPulse.kind === 'gain' && (
+                <>
+                  <span
+                    key={`m-click-gain-fill-${clickPulse.id}`}
+                    aria-hidden="true"
+                    className="fx-click-gain-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+                  />
+                  <span
+                    key={`m-click-gain-ring-${clickPulse.id}`}
+                    aria-hidden="true"
+                    className="fx-click-halo pointer-events-none absolute inset-0 rounded-[inherit]"
+                  />
+                </>
+              )}
+              {clickPulse && !reduced && clickPulse.kind === 'loss' && (
+                <>
+                  <span
+                    key={`m-click-loss-fill-${clickPulse.id}`}
+                    aria-hidden="true"
+                    className="fx-click-loss-fill pointer-events-none absolute inset-0 rounded-[inherit]"
+                  />
+                  <span
+                    key={`m-click-loss-ring-${clickPulse.id}`}
+                    aria-hidden="true"
+                    className="fx-click-loss-ring pointer-events-none absolute inset-0 rounded-[inherit]"
+                  />
+                </>
+              )}
               <span>T{turnNumber}</span>
               <span className="opacity-60">·</span>
               <span className="inline-flex items-center gap-0.5">
                 {activeClicks}
                 <ClickIcon className="w-3 h-3 text-red-400" />
               </span>
+              <StatCalloutTag
+                slot={activePlayer === 'corp' ? 'corp-clicks' : 'runner-clicks'}
+                boardSide={activePlayer}
+                position="below"
+              />
             </span>
           )}
           <button
@@ -190,6 +239,15 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
   const isTurn = !state.winner && state.activePlayer === side;
   const idTitle = shownCardDef(player.identity, state).title;
   const flip = useIdentityFlip(side);
+  const idPulse = useIdentityPulse(side);
+  const creditPulse = useCreditPulse(side);
+  const muPulse = useMuPulse();
+  const tagFx = useTagFx();
+  const coreHit = useCoreHit();
+  const badPubPulse = useBadPubPulse();
+  const handHit = useHandHit(side);
+  const reduced = shouldReduceMotion();
+  const calloutPos: 'above' | 'below' = edge === 'top' ? 'below' : 'above';
   const flipTone = flip?.flipped
     ? 'fx-id-flip-inboard-violet'
     : isCorp
@@ -203,6 +261,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
   const statClass = isCorp
     ? 'bg-cyan-950/80 border-cyan-800/80 text-cyan-200'
     : 'bg-pink-950/80 border-pink-800/80 text-pink-200';
+  const showTagsPill = !isCorp && (runner.tags > 0 || tagFx?.kind === 'clear');
 
   return (
     <div
@@ -211,18 +270,28 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
     >
       <button
         type="button"
+        data-testid={`${side}-identity`}
         onClick={() => onInspect(player.identity)}
         className={`relative flex items-center gap-1 min-w-0 text-left rounded-[2px] px-1 -mx-1 ${
           idActionable ? 'ring-1 ring-amber-400/90 bg-amber-950/40' : ''
         }`}
         title={`Inspect ${idTitle}`}
       >
-        {flip && !shouldReduceMotion() && (
+        {flip && !reduced && (
           <span
             key={`mobile-id-flip-${side}-${flip.id}`}
             data-testid={`mobile-identity-flip-${side}`}
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 rounded-[2px] z-10 ${flipTone}`}
+          />
+        )}
+        {idPulse > 0 && !reduced && (
+          <span
+            key={`mobile-id-pulse-${side}-${idPulse}`}
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 rounded-[2px] z-10 ${
+              isCorp ? 'fx-id-pulse-corp' : 'fx-id-pulse-runner'
+            }`}
           />
         )}
         <span
@@ -244,7 +313,9 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
         {/* Credits */}
         <span
           data-testid={`${side}-credits`}
-          className={`px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border font-bold ${statClass}`}
+          className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border font-bold ${statClass} ${
+            creditPulse > 0 && !reduced ? 'fx-pill-credit-up' : ''
+          }`}
         >
           <CreditIcon className="w-3 h-3 text-amber-400" />
           <StatTumbler value={player.credits} />
@@ -254,37 +325,79 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           {isCorp && pools.corpRez && pools.corpRez.bonus > 0 && (
             <span className="text-emerald-300 text-[10px]">+{pools.corpRez.bonus}</span>
           )}
+          <StatCalloutTag slot={isCorp ? 'corp-credits' : 'runner-credits'} boardSide={side} position={calloutPos} />
         </span>
 
         {/* MU (Runner) */}
         {!isCorp && (
-          <span className="px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-slate-700 bg-slate-900 text-cyan-300 font-bold">
+          <span
+            data-testid="runner-mu"
+            className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-slate-700 bg-slate-900 text-cyan-300 font-bold ${
+              muPulse > 0 && !reduced ? 'fx-mu-pulse' : ''
+            }`}
+          >
             <MuIcon className="w-3 h-3 text-cyan-400" />
             {runner.memoryUnitsUsed}/{runner.memoryUnitsTotal}
+            <StatCalloutTag slot="runner-mu" boardSide="runner" position={calloutPos} />
           </span>
         )}
 
-        {/* Tags (Runner, when > 0) */}
-        {!isCorp && runner.tags > 0 && (
-          <span className="px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-600 bg-red-950/80 text-red-200 font-bold">
+        {/* Tags (Runner, when > 0 or briefly during clear flash) */}
+        {showTagsPill && (
+          <span
+            data-testid="runner-tags"
+            className="relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-600 bg-red-950/80 text-red-200 font-bold"
+          >
+            {tagFx && !reduced && tagFx.kind === 'clear' && (
+              <span
+                key={`m-tag-clear-${tagFx.id}`}
+                aria-hidden="true"
+                className="fx-tag-clear pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+            )}
+            {tagFx && !reduced && tagFx.kind === 'lock' && (
+              <span
+                key={`m-tag-lock-${tagFx.id}`}
+                aria-hidden="true"
+                className="fx-mobile-flash pointer-events-none absolute inset-0 rounded-[inherit] bg-red-400/45"
+              />
+            )}
             <TagIcon className="w-3 h-3 text-red-400" />
             {runner.tags}
+            <StatCalloutTag slot="runner-tags" boardSide="runner" position={calloutPos} />
           </span>
         )}
 
         {/* Core Damage (Runner, when > 0) */}
         {!isCorp && runner.coreDamage > 0 && (
-          <span className="px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-700 bg-red-950/70 text-red-300 font-bold">
+          <span
+            data-testid="runner-core-damage"
+            className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-700 bg-red-950/70 text-red-300 font-bold ${
+              coreHit > 0 && !reduced ? 'fx-core-stamp' : ''
+            }`}
+          >
             <CoreDamageIcon className="w-3 h-3 text-red-400" />
             {runner.coreDamage}
+            <StatCalloutTag slot="runner-core" boardSide="runner" position={calloutPos} />
           </span>
         )}
 
         {/* Bad Publicity (Corp, when > 0) */}
         {isCorp && corp.badPublicity > 0 && (
-          <span className="px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-amber-700 bg-amber-950/70 text-amber-300 font-bold">
+          <span
+            data-testid="corp-bad-publicity"
+            className="relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-amber-700 bg-amber-950/70 text-amber-300 font-bold"
+          >
+            {badPubPulse > 0 && !reduced && (
+              <span
+                key={`m-badpub-ring-${badPubPulse}`}
+                aria-hidden="true"
+                className="fx-badpub-ring pointer-events-none rounded-[inherit]"
+              />
+            )}
             <BadPublicityIcon className="w-3 h-3 text-amber-400" />
             {corp.badPublicity}
+            <StatCalloutTag slot="corp-badpub" boardSide="corp" position={calloutPos} />
           </span>
         )}
 
@@ -294,16 +407,24 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
             type="button"
             data-testid={`hand-${side}`}
             onClick={knownCount > 0 ? () => onOpenZone(isCorp ? 'known-hq' : 'known-grip') : undefined}
-            className={`px-1.5 h-6 inline-flex items-center gap-1 rounded-[2px] border font-bold ${
+            className={`relative px-1.5 h-6 inline-flex items-center gap-1 rounded-[2px] border font-bold ${
               !isCorp && handCount <= 1
                 ? 'border-red-600 bg-red-950/70 text-red-200'
                 : statClass
-            }`}
+            } ${handHit > 0 && !reduced ? 'fx-hand-recoil' : ''}`}
             title={`${isCorp ? 'Corp HQ' : 'Runner Grip'}: ${handCount}/${handLimit}`}
           >
+            {handHit > 0 && !reduced && (
+              <span
+                key={`m-opp-hand-hit-${handHit}`}
+                aria-hidden="true"
+                className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit]"
+              />
+            )}
             <span>{isCorp ? 'HQ' : 'Grip'}</span>
             <span>{handCount}/{handLimit}</span>
             {knownCount > 0 && <span className="text-amber-300">({knownSeenLabel(known)})</span>}
+            <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
           </button>
         )}
 

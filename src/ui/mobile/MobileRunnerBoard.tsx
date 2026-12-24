@@ -14,7 +14,10 @@ import { IceTypeIcons, breakerTypes } from '../components/IceTypeIcons';
 import { useBoardCardTarget, usePromptHighlight } from '../promptHighlight';
 import type { ZoneId } from '../components/ZoneViewer';
 import { MobileSideStatus } from './MobileHud';
+import { MobileTileFx } from './MobileFxLayer';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
+import { shouldReduceMotion } from '../animations';
+import { useBreakerBoosted, useLastActed, useVirusPurge } from '../tableFx';
 
 interface MobileRunnerBoardProps {
   gameState: GameState;
@@ -65,6 +68,9 @@ const MobileRigTile: React.FC<{
 }> = ({ card, state, viewer, kind, isActionable, onTap }) => {
   const boardTarget = useBoardCardTarget(card.instanceId);
   const highlight = usePromptHighlight(card.instanceId);
+  const lastActed = useLastActed(card.instanceId);
+  const boostSeq = useBreakerBoosted(card.instanceId);
+  const reduced = shouldReduceMotion();
   const def = cardDef(card);
   const breaks = kind === 'program' ? breakerTypes(card) : [];
   const liveStr = kind === 'program' && def.strength !== undefined ? breakerStrength(state, card) : null;
@@ -90,6 +96,12 @@ const MobileRigTile: React.FC<{
         : isActionable
           ? 'border-amber-400/90 bg-[#1c1412] shadow-[0_0_8px_rgba(251,191,36,0.28)]'
           : kindTone;
+  const actedClass =
+    !reduced && lastActed
+      ? lastActed.side === 'corp'
+        ? 'fx-last-acted-corp'
+        : 'fx-last-acted-runner'
+      : '';
 
   return (
     <button
@@ -105,8 +117,11 @@ const MobileRigTile: React.FC<{
         }
         onTap();
       }}
-      className={`min-w-[84px] max-w-[126px] flex-1 basis-[86px] min-h-[42px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass}`}
+      className={`relative min-w-[84px] max-w-[126px] flex-1 basis-[86px] min-h-[42px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        boostSeq > 0 && !reduced ? 'fx-boost-pulse' : ''
+      }`}
     >
+      <MobileTileFx cardId={card.instanceId} />
       <div className="flex items-start justify-between gap-1">
         <span className="font-bold text-slate-100 line-clamp-2">{def.title}</span>
         {isActionable && <Play className="w-2.5 h-2.5 text-amber-400 fill-amber-400/30 shrink-0 mt-0.5" />}
@@ -193,6 +208,9 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
   ];
   const isEmpty = programs.length === 0 && hwAndRes.length === 0;
 
+  const virusPurge = useVirusPurge();
+  const reduced = shouldReduceMotion();
+
   const statusBar = (
     <MobileSideStatus
       side="runner"
@@ -206,7 +224,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
   );
 
   const programsBand = programs.length > 0 && (
-    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-programs">
+    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-programs" data-rig-bucket="programs">
       {programs.map(card => (
         <MobileRigTile
           key={card.instanceId}
@@ -222,7 +240,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
   );
 
   const hwResBand = hwAndRes.length > 0 && (
-    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-support">
+    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-support" data-rig-bucket="hardware">
       {hwAndRes.map(({ card, kind }) => (
         <MobileRigTile
           key={card.instanceId}
@@ -249,8 +267,18 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
     <section
       id="runner-board"
       data-testid="mobile-runner-board"
-      className="flex-[46] min-h-0 min-w-0 flex flex-col bg-[#0d070c] border border-pink-950/90 rounded-[3px] overflow-hidden"
+      className="relative flex-[46] min-h-0 min-w-0 flex flex-col bg-[#0d070c] border border-pink-950/90 rounded-[3px] overflow-hidden"
     >
+      {virusPurge && !reduced && (
+        <div
+          key={`m-purge-${virusPurge.id}`}
+          data-testid="mobile-virus-purge-sweep"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+        >
+          <div className="fx-purge-sweep absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-cyan-400/35 to-transparent border-r-2 border-cyan-300" />
+        </div>
+      )}
       {mirrored && statusBar}
       <ScrollEdgeContainer
         axis="y"
