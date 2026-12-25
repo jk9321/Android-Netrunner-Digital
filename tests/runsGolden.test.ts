@@ -22,7 +22,8 @@
  * (scripts/odds-recount.ts): 50 of 58 rows move; re-recorded the same way. The played cards weighing in the HQ count
  * (hiddenPool.ts PLAYED_CARDS_WEIGHT): 48 of 58 rows move (the access each ice guards is worth what the zones now read);
  * re-recorded the same way. The damage clock on the Corp's hand chance (damageClock.ts handThreatOdds): 48 of 58
- * rows move; re-recorded the same way.
+ * rows move; re-recorded the same way. R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count
+ * and the played-cards weight deleted): 35 of 58 rows move; re-recorded the same way (the fault rows kept as they were).
  * R-385 (evaluate.ts breakerTypesNow): Lobisomem, installed on the table's boards with a power counter, covers barriers, so
  * the worths its rig and grip read move and 12 rows move (all AP or Destroyer ice: the damage and trash prices that read
  * them); re-recorded on the branch (the fault rows kept as they were).

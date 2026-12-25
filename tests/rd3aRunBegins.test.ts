@@ -238,19 +238,16 @@ describe('R-171: an answer that begins a run is priced with that run', () => {
     expect(answerOf(s)).toBe('yes');
   });
 
-  // Zone odds (hiddenPool.ts zoneAgendas): HQ's one unseen card reads 0.44 of an agenda by the count (pooled 0.28), so the
-  // bypassed run is worth its click: yes, as at round 0 (no under the shipped round 1 and 2 tables at the pooled odds)
-  it("Alarm Clock's ask: HQ behind one rezzed Palisade (bypassed), no breaker: yes", () => {
+  // HQ's one unseen card reads the pool's odds (hiddenPool.ts zoneAgendaOdds, 0.28 here): under the shipped tables the
+  // bypassed run is not worth its click and the walk does not offer it, so the answer is no (yes at round 0, and under the
+  // zone count's 0.44, which this board gave no reason for: nothing of HQ was seen)
+  it("Alarm Clock's ask: HQ behind one rezzed Palisade (bypassed), no breaker: no", () => {
     const s = alarmAsk(b => {
       installIceForTest(b, PALISADE, 'hq', true);
       b.corp.hq = [createCardInstance(b, AGENDA)];
     });
-    const yes = resolve(s, c => c.includes('"yes"'));
-    const no = resolve(s, c => c.includes('"no"'));
-    const [y, n, rest] = asRunner(s, () => [scoreOutcome(s, yes, 'runner'), scoreOutcome(s, no, 'runner'), runRest(yes, undefined)]);
-    expect(rest).toBeGreaterThan(0);
-    expect(Math.abs(y - n - rest)).toBeLessThan(1e-9);
-    expect(answerOf(s)).toBe('yes');
+    expect(asRunner(s, () => runRest(resolve(s, c => c.includes('"yes"')), undefined))).toBe(0);
+    expect(answerOf(s)).toBe('no');
   });
 
   it("Alarm Clock's ask: HQ behind two rezzed Palisades, no breaker (the bypass passes one): no", () => {

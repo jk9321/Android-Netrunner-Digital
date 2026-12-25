@@ -51,6 +51,9 @@
  *   The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT) rewrote it again: 724 of 1,986 boards
  *   moved (28 reports, 392 up and 332 down, median 0.9%, at most 25% on report-36): the rig's HQ and R&D access
  *   cards read the zones' new counts.
+ *   R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count deleted) rewrote it again: 913 of
+ *   2,792 boards moved (32 of 74 reports, 510 up and 403 down, median 1.7%, at most 64% on report-36); the rewrite also
+ *   added the three reports filed since (report-136 to report-138, 123 boards).
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */

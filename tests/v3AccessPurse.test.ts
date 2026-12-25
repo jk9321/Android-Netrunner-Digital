@@ -82,9 +82,10 @@ describe('V3 S2: the tag after a trash and BANGUN\'s tag priced with the clicks 
     // P2's figures: 3.25 at the access, 12.20 with the run's click taken twice. Learned round 2 (pin-gate triage V): the
     // tag clock moved with the Runner's round 2 table; taken twice it is 6.76, still well over the access's 3.25. R-388:
     // Orbital Superiority in this deck left the tag clock (the damage clock's), 5.86 taken twice;
-    // 6.15 with the deck's breakers priced by what they add to the rig
+    // 6.15 with the deck's breakers priced by what they add to the rig; 6.10 with HQ and R&D at the pool's odds (R-476,
+    // hiddenPool.ts zoneAgendaOdds)
     expect(access).toBeCloseTo(3.25, 2);
-    expect(twice).toBeCloseTo(6.15, 2);
+    expect(twice).toBeCloseTo(6.10, 2);
     expect(twice).toBeGreaterThan(access);
   });
   it('Plaza through the walk (two clicks before the run, one left after it): the line ends with the one click the tag is priced at', () => {

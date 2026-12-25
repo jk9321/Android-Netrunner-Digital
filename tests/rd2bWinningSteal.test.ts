@@ -81,8 +81,10 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // measured share (remote-2 6.67671183238656 -> 10.0827), and the zones conserve the pool (HQ 10.102815090026509 ->
     // 9.4334, R&D 3.1310555106790012 -> 3.0895)
     // The measured bare-asset risk in the Runner's frames (cardProfiles.ts bareAssetRisk, not this game's record, which counts
-    // facedown assets): HQ 9.43336221320947 -> 10.0091, the rest unchanged
-    const beta: Record<string, number> = { hq: 10.009060287182876, rd: 3.0894631943388435, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
+    // facedown assets): HQ 9.43336221320947 -> 10.0091, the rest unchanged. R-476 (the pool's odds for HQ and R&D,
+    // hiddenPool.ts zoneAgendaOdds): HQ 10.009060287182876 -> 3.9794, R&D back to the pooled 3.4037 (was
+    // 3.0894631943388435). The truth here is all 4 HQ cards agendas (R&D 3 of 24): the old count read this board better
+    const beta: Record<string, number> = { hq: 3.9794268697437163, rd: 3.403728795770311, archives: 1.40002, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 
@@ -180,12 +182,14 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     // spends are charged at 1 - 0.735. Agenda-chance owner b1 (R-318): an advanced root counts its belief (the agendas over
     // the advanceable cards), not 1, so the count leaves HQ more agendas: 0.666 -> 0.735, the breach 22.22 -> 24.49. The
     // played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ's odds 0.735 -> 0.703, the breach
-    // 24.49 -> 23.42
-    expect(r.parts?.breach).toBeCloseTo(23.423899, 6);
+    // 24.49 -> 23.42. R-476 (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds): HQ's odds 0.703 -> 0.25, the breach
+    // 23.42 -> 8.33 (the shipped point steps' win at 0.25), the line still worth running. HQ's one card is in truth an
+    // agenda (Offworld Office, the win): the old count read this board better
+    expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(5, 6);
-    expect(q.win).toBeCloseTo(0.702682, 6);
+    expect(q.win).toBeCloseTo(0.25, 6);
     expect(q.sure).toBe(false);
     expect(r.worth).toBeCloseTo(q.breach - (1 - q.win) * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);
     expect(r.worth).toBeGreaterThan(0);

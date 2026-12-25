@@ -260,6 +260,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)
   // R-400 (the trap share is the access traps; Clearinghouse and the other hostile assets are assets to trash): re-recorded,
   // 10 of 127 move, all remotes with a facedown root card, all up (by up to 0.26)
+  // R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count deleted): re-recorded, 38 of 127
+  // move, on 22 of 24 boards (the HQ and R&D values and the reads over them)
   // A rezzed card that pays out over turns priced by payoutWorth (the wait only for the Runner), not by the credits on it:
   // re-recorded with WRITE_SERVER_VALUES=1, 1 of 127 moves (ice-redirect remote-4, a rezzed Regolith
   // with 12 credits, 3.46 -> 2.46)

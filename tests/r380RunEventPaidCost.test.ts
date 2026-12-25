@@ -28,7 +28,8 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
   });
 
   // Playtest #111, turn 8: Finality into R&D (one unrezzed Whitespace), Runner 10 credits, 4 cards. The row was 22.65
-  // with the core damage charged twice (paid board + success term); once, it is 25.95 and still the pick
+  // with the core damage charged twice (paid board + success term); once, it is 25.95 and still the pick. R-476 (R&D read
+  // at the pool's odds, hiddenPool.ts zoneAgendaOdds): 26.42, still the pick
   it('#111 T8: Finality stays the pick at its single-charge price', () => {
     const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-111.json', import.meta.url), 'utf8'));
     let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
@@ -44,7 +45,7 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
     const play = moves[at];
     const rows = new HeuristicRunnerAI().rankMainActions(structuredClone(s));
     expect(rows[0].action).toEqual(play);
-    expect(rows[0].score).toBeCloseTo(25.95, 1);
+    expect(rows[0].score).toBeCloseTo(26.42, 1);
     expect(new HeuristicRunnerAI().chooseAction(structuredClone(s))).toEqual(play);
   });
 

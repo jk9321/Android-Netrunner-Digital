@@ -360,9 +360,12 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     // after both subroutines are paid the Corp's worst case for the Runner is Event Horizon kept: the line breaches
     const stopped = inDecision(s, 'runner', () => runLine(s, 'hq', o));
     // Zone odds (hiddenPool.ts zoneAgendas): HQ's 5 cards read 0.64 a card (pooled 0.24), so the walk now prices Event
-    // Horizon fired (its stop is worth its cost to the Corp); the Runner runs HQ again and the line still breaches
-    expect(stopped.end?.stop).toEqual(['0.0']);
-    expect(stopped.end).toMatchObject({ kind: 'breach', reran: true });
+    // Horizon fired (its stop is worth its cost to the Corp); the Runner runs HQ again and the line still breaches. R-476
+    // (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds; in truth HQ's 5 cards hold no agenda): Event Horizon is kept
+    // again and the line breaches on the first run
+    expect(stopped.end?.stop).toBeUndefined();
+    expect(stopped.end).toMatchObject({ kind: 'breach' });
+    expect(stopped.end?.reran).toBeUndefined();
     expect(stopped.reaches).toBe(true);
     const a = inDecision(s, 'runner', () => runLine(s, 'hq', { ...o, noStoppers: true }));
     expect(a.reaches).toBe(true);

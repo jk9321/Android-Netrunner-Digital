@@ -368,7 +368,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2775
+     "score": 2.3559
     },
     {
      "a": "DRAW_CARD",
@@ -401,7 +401,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -432,7 +432,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -457,7 +457,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 16.7858
+     "score": 16.836
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -465,7 +465,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0061
+     "score": 2.155
     },
     {
      "a": "DRAW_CARD",
@@ -492,7 +492,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 16.7858
+     "score": 16.836
     },
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
@@ -500,7 +500,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0061
+     "score": 2.155
     },
     {
      "a": "DRAW_CARD",
@@ -529,7 +529,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -556,7 +556,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2775
+     "score": 2.3559
     },
     {
      "a": "DRAW_CARD",
@@ -585,7 +585,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -616,7 +616,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -645,7 +645,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0061
+     "score": 2.155
     },
     {
      "a": "DRAW_CARD",
@@ -680,7 +680,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0061
+     "score": 2.155
     },
     {
      "a": "DRAW_CARD",
@@ -713,7 +713,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1533
+     "score": 2.2318
     },
     {
      "a": "DRAW_CARD",
@@ -833,7 +833,7 @@
    "rankMainActions": [
     {
      "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
-     "score": 14.4317
+     "score": 14.1178
     },
     {
      "a": "INSTALL_CARD:Mayfly",
@@ -841,7 +841,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1393
+     "score": 2.2178
     },
     {
      "a": "DRAW_CARD",
@@ -870,7 +870,7 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.1393
+     "score": 2.2178
     },
     {
      "a": "DRAW_CARD",
@@ -896,11 +896,11 @@
    "rankMainActions": [
     {
      "a": "PLAY_OPERATION_OR_EVENT:Jailbreak",
-     "score": 6.563
+     "score": 6.72
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2264
+     "score": 2.3049
     },
     {
      "a": "DRAW_CARD",
@@ -924,7 +924,7 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2264
+     "score": 2.3049
     },
     {
      "a": "DRAW_CARD",
@@ -950,11 +950,11 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.3994
+     "score": 2.3141
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0428
+     "score": 2.3141
     },
     {
      "a": "DRAW_CARD",
@@ -986,11 +986,11 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.1634
+     "score": 2.3123
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0995
+     "score": 2.3123
     },
     {
      "a": "DRAW_CARD",
@@ -1024,11 +1024,11 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.1634
+     "score": 2.3123
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0995
+     "score": 2.3123
     },
     {
      "a": "DRAW_CARD",
@@ -1060,11 +1060,11 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:hq",
-     "score": 3.3994
+     "score": 2.3141
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.0428
+     "score": 2.3141
     },
     {
      "a": "DRAW_CARD",
