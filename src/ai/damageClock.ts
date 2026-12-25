@@ -685,28 +685,28 @@ export function threatReach(state: GameState): number {
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
 
 /**
- * Scratch: the table's coreSlotUse names the arm: x flat (a slot above the starting hand at most at the shipped number), -x
- * over the turns left, -x - 10 over the turns left at the decision's root, -x - 20 the turns for every slot.
+ * Scratch: the table's coreSlotUse names the arm: x >= 0 flat (a slot above the starting hand at most at the shipped number),
+ * -x the build at coreSlotUse x.
  */
-const slotForm = (): { use: number; form: 'flat' | 'turns' | 'root' | 'all' } => {
-  const p = P(K.coreSlotUse);
-  return p >= 0 ? { use: p, form: 'flat' } : p > -10 ? { use: -p, form: 'turns' } : p > -20 ? { use: -p - 10, form: 'root' } : { use: -p - 20, form: 'all' };
-};
 const SHIPPED = 0.46862730534365576;
 
 /** Worth of one of the Runner's hand slots for one turn. */
-export const handSlotTurn = (state: GameState): number => (slotForm().form === 'flat' ? Math.min(SHIPPED, slotForm().use) : slotForm().use) * cardRate(state, 'runner', 'now');
+export const handSlotTurn = (state: GameState): number => {
+  const p = P(K.coreSlotUse);
+  return (p < 0 ? -p : Math.min(SHIPPED, p)) * cardRate(state, 'runner', 'now');
+};
 
 /**
  * Worth of a hand slot lost to core damage for the rest of the game (rule 5.5.3b): its worth a turn over the turns left. The
  * damage clock reads the lower limit for the Corp's next turn only. Not at an effect's risk (perTurn): no card holds the
- * loss, so nothing can end it. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
+ * loss, so nothing can end it. The turns are the decision's: read on each board, a score inside the line would reprice
+ * the core damage already taken. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
  * registry V19.
  */
 export function coreSlotWorth(state: GameState): number {
-  const { form, use } = slotForm();
-  if (form === 'flat') return use * cardRate(state, 'runner', 'now');
-  return handSlotTurn(state) * turnsLeft((form === 'root' && pricing().anchor?.root) || state);
+  const p = P(K.coreSlotUse);
+  if (p >= 0) return p * cardRate(state, 'runner', 'now');
+  return handSlotTurn(state) * turnsLeft(pricing().anchor?.root ?? state);
 }
 
 /** The maximum hand size the Runner starts at (rule 5.5.3a). */
@@ -717,7 +717,6 @@ const START_HAND = 5;
  * worth its turns (coreSlotWorth), as the Corp's damage kills through it; a slot above it holds one card more, once.
  */
 export function handSlots(state: GameState, low: number, high: number): number {
-  if (slotForm().form === 'all') return (high - low) * coreSlotWorth(state);
   const above = Math.max(0, high - Math.max(low, START_HAND));
   return (high - low - above) * coreSlotWorth(state) + above * handSlotTurn(state);
 }
