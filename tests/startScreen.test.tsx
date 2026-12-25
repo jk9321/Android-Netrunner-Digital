@@ -295,6 +295,8 @@ describe('Deck picker format filter', () => {
         onSelect={() => {}}
         onToggleFavorite={() => {}}
         onViewDeck={() => {}}
+        onCopyDeck={() => {}}
+        onEditDeck={() => {}}
         onNewDeck={() => {}}
         onScrollList={() => {}}
         {...props}
@@ -320,9 +322,11 @@ describe('Deck picker format filter', () => {
     expect(pool([starter], [])).toEqual([]);
   });
 
-  it('what can be done with a deck sits by the chosen deck, not on each row', () => {
+  it('hide, delete and Random sit by the chosen deck; each row has view and copy, and edit on your own decks', () => {
     const row = column();
-    expect(has(row, 'copy-syndicate-starter')).toBe(false);
+    for (const id of ['row-view', 'row-copy']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(true);
+    for (const id of ['row-edit', 'hide', 'delete']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(false);
+    expect(has(column({ decks: [summarize(tweaked)] }), `row-edit-${tweaked.id}`)).toBe(true);
     expect(has(row, 'favorite-nrdb-lizard-enforcement')).toBe(true);
     const html = render('computer');
     for (const id of ['random-corp-deck', 'view-selected-corp', `copy-${corpStarter.id}`, `hide-${corpStarter.id}`]) expect(has(html, id), id).toBe(true);

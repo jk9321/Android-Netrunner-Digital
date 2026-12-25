@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, Search, Star, X } from 'lucide-react';
+import { AlertTriangle, Copy, Eye, EyeOff, Pencil, Search, Star, X } from 'lucide-react';
 import { FormatId, SideCode, getFormat } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import { DeckList } from '../../data/decks';
@@ -28,6 +28,8 @@ interface DeckListColumnProps {
   onToggleShowHidden: () => void;
   onToggleFavorite: (id: string) => void;
   onViewDeck: (deck: DeckList) => void;
+  onCopyDeck: (deck: DeckList) => void;
+  onEditDeck: (deck: DeckList) => void;
   onNewDeck: (side: SideCode) => void;
   onScrollList: (side: SideCode, scrollTop: number) => void;
 }
@@ -55,6 +57,8 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
   onToggleShowHidden,
   onToggleFavorite,
   onViewDeck,
+  onCopyDeck,
+  onEditDeck,
   onNewDeck,
   onScrollList,
 }) => {
@@ -215,7 +219,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                 aria-disabled={blocked || undefined}
                 title={blocked ? `Not legal in ${getFormat(opts.online!.format).name} online:\n${notOnline.join('\n')}` : undefined}
                 data-testid={`deck-${s.deck.id}`}
-                className={`flex items-center border-b border-slate-800 ${
+                className={`group relative flex items-center border-b border-slate-800 ${
                   !isSelected ? 'hover:bg-slate-900/70' : side === 'corp' ? 'bg-cyan-950/70' : 'bg-pink-950/70'
                 }${isHidden || blocked ? ' opacity-60' : ''}`}
               >
@@ -250,8 +254,22 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                     {isHidden && <span className="block text-[12px] text-slate-400">Hidden</span>}
                   </span>
                 </button>
-                {/* A deck that can't be picked never reaches the slot above, so its decklist opens from the row */}
-                {blocked && iconButton('View decklist', <Eye className="w-4 h-4" />, () => onViewDeck(s.deck), `view-${s.deck.id}`)}
+                {/* With a mouse: view, copy and edit any deck without choosing it first. They lie over the end of the name
+                    while the row is hovered or has keyboard focus. */}
+                <div
+                  className="hidden [@media(hover:hover)]:flex absolute right-11 inset-y-0 items-center pl-1 bg-slate-900 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:pointer-events-auto"
+                  data-testid={`row-actions-${s.deck.id}`}
+                >
+                  {iconButton('View decklist', <Eye className="w-4 h-4" />, () => onViewDeck(s.deck), `row-view-${s.deck.id}`)}
+                  {iconButton('Copy into a new deck', <Copy className="w-4 h-4" />, () => onCopyDeck(s.deck), `row-copy-${s.deck.id}`)}
+                  {s.deck.source === 'custom' && iconButton('Edit deck', <Pencil className="w-4 h-4" />, () => onEditDeck(s.deck), `row-edit-${s.deck.id}`)}
+                </div>
+                {/* On touch, a deck is chosen first and its actions sit under it above the list; one that can't be picked shows its decklist from here */}
+                {blocked && (
+                  <span className="[@media(hover:hover)]:hidden">
+                    {iconButton('View decklist', <Eye className="w-4 h-4" />, () => onViewDeck(s.deck), `view-${s.deck.id}`)}
+                  </span>
+                )}
                 {iconButton(
                   isFavorite ? 'Remove from favourites' : 'Favourite (shows at the top)',
                   <Star className="w-4 h-4" fill={isFavorite ? 'currentColor' : 'none'} />,
