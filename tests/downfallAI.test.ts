@@ -350,7 +350,9 @@ describe('Downfall pinned boards: the Corp takes the use', () => {
     nihilist.isRezzed = true;
     nihilist.tokens = { ...nihilist.tokens, virus: 2 };
     s.runner.rig.resources.push(nihilist);
-    s.corp.archives.faceDown.push(...s.corp.rd.splice(1));
+    // The rest of R&D leaves the game, not facedown into Archives: a pile of 40 cards with agendas in it is one the Runner
+    // checks and wins from (R-472), which is not this board's question
+    s.corp.rd.splice(1);
     s.activePlayer = 'corp';
     s.phase = 'corp_turn';
     s.corp.clicks = 0;
