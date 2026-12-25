@@ -385,8 +385,9 @@ const endsRun = (s: GameState, ice: CardInstance): boolean => plannedSubroutines
  * Archives guarded, an engine card put behind ice (a new iced remote first when none is open, up to ENGINE_HOMES), and
  * with no engine card or ice to put one behind a draw (digging) in place of a credit with 5 or more or of a bare install.
  * Wins, scores, advances, operations, agenda installs and every prompt or run stay today's. Undefined: today's pick.
+ * Exported for tests/simpleCorpEngine.test.ts.
  */
-function enginePlay(s: GameState, own: GameAction): GameAction | undefined {
+export function enginePlay(s: GameState, own: GameAction): GameAction | undefined {
   const legal = getLegalActions(s, 'corp');
   const keep = killMoney(s);
   const have = s.corp.credits;

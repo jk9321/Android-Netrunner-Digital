@@ -52,6 +52,7 @@ goes in the shared files.
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
+| A deck plan over the Corp's final pick: the engine deck (3+ damage engine cards) puts them behind ice, rezzes them at their window, digs | `simpleCorp.ts` (`engineDamageDeck`, `enginePlay`) |
 | The Corp's shared owners: hold walk, pools, rez money, legal list, stopper readings and the let-in | `corp/` (`hold.ts`, `pools.ts`, `rezMoney.ts`, `legal.ts`, `rez.ts`) |
 | Ice against the Runner's rig: remote locked, ice fits, the runner-turn hold count, the central ice order | `iceFit.ts` (`remoteLocked`, `iceFitsRig`, `runnerTurnHold`, `thinnestCentrals`) |
 | The Corp owners shared code reads (rez money keep, hold run stand, let-in, ice servers, central order, rez payment): one registration, `corpPorts.ts` the seam | `corpPortOwners.ts` |
