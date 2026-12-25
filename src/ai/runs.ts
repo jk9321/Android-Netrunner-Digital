@@ -22,6 +22,15 @@ export type RunnerMemory = Map<string, string>;
 /** A run's worth at most this over the click's price is no gain (rounding in the walk's sums): reader 1's rule (runner/read.ts), and the run an answer begins (promptOutcome.ts scoreOutcome). */
 export const NOTHING = 1e-9;
 
+/**
+ * A trashed installed card the damage clock reads, and what its trash was priced at: the playout takes the card off the
+ * after board and gives the price back, so its leaf reads the clock without it (runner/read.ts runOutcome).
+ */
+export interface OffClock {
+  id: string;
+  worth: number;
+}
+
 export interface RunOptions {
   /**
    * The question gathers no Corp run stoppers (runner/walkView.ts gatherRun): the Runner's line with the stoppers left
@@ -34,6 +43,8 @@ export interface RunOptions {
   rezTax?: number;
   /** Worth (in credits) the run's card adds if the run is successful, beyond the breach. */
   successBonus?: number;
+  /** The on-score damage card (damageClock.ts isOpenScoreHit) the successBonus trashes (Pinhole Threading), and the price of it in the bonus. */
+  successOffClock?: OffClock;
   /** Cards the run's card draws if the run is successful (Jailbreak): a success rider, priced by walkWorth.ts successRiders at cardRate. */
   successDraws?: number;
   /**

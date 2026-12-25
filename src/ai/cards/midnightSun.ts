@@ -3,10 +3,10 @@ import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
-import { coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth } from '../damageClock';
+import { coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth, isOpenScoreHit } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
-import { rootCardAccess } from '../accessPrices';
+import { rootCardAccess, trashNet } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
 import { turnStartDamage } from './answers';
@@ -47,13 +47,13 @@ const TRUST_OPERATION_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, doe
  * go to the first card. One owner for the run's price (successBonus) and the access pick (promptAnswer), so the card
  * the run is bought for is the card accessed.
  */
-function bestRootElsewhere(state: GameState, serverId?: string): { value: number; card?: CardInstance } {
-  let best: { value: number; card?: CardInstance } = { value: -Infinity };
+function bestRootElsewhere(state: GameState, serverId?: string): { value: number; card?: CardInstance; server?: string } {
+  let best: { value: number; card?: CardInstance; server?: string } = { value: -Infinity };
   for (const [id, server] of Object.entries(state.corp.servers)) {
     if (id === serverId) continue;
     for (const card of server.root) {
       const value = rootCardAccess(state, id, card, serverId ?? id);
-      if (value > best.value) best = { value, card };
+      if (value > best.value) best = { value, card, server: id };
     }
   }
   return best.card ? best : { value: 0 };
@@ -125,7 +125,12 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // agenda there can't be stolen or trashed): the Runner picks the best such card (accessPrices.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
-    run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId).value : 1 }),
+    run: (state?: GameState, serverId?: string): RunOptions => {
+      if (!state) return { noBreach: true, successBonus: 1 };
+      const { value, card, server } = bestRootElsewhere(state, serverId);
+      const trashed = card && value > 0 && isOpenScoreHit(state, card) ? trashNet(state, card, serverId ?? server!, undefined, state.runner.grip.length).lost : undefined;
+      return { noBreach: true, successBonus: value, ...(trashed !== undefined ? { successOffClock: { id: card!.instanceId, worth: trashed } } : {}) };
+    },
     // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
     // Runner by then, accessPrices.ts accessCredits)
     promptAnswer: ({ state, side, prompt }) => {

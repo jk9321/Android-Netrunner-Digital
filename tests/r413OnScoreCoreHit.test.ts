@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { damageClock } from '../src/ai/evaluate';
-import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip } from '../src/ai/damageClock';
+import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip, scoreOdds } from '../src/ai/damageClock';
 import { corpKeepValue } from '../src/ai/cardValues';
 import { flatlineWorth } from '../src/ai/valueModel';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -55,7 +55,7 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
     });
   }, 60_000);
 
-  it('a core hit that leaves the hand size at 0 or more is not the game: not a certain hit (the hand\'s odds, as before)', () => {
+  it('a core hit that leaves the hand size at 0 or more is not the game: not a certain hit (it lands at the chance the Corp scores)', () => {
     read(() => {
       const b = runnerBoard(233, s => {
         s.runner.coreDamage = 3;
@@ -63,8 +63,13 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(b.runner.handSizeLimit).toBe(2);
       expect(coreLosesGame(b, 1)).toBe(false);
       expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
-      // The hand's odds of a damage card are 0 on this board
-      expect(flatlineOdds(b, 0, true)).toBe(0);
+      // The hand's odds of a damage card are 0 on this board, so an empty grip dies exactly when the Corp scores from Djupstad's server
+      const grid = Object.values(b.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102' && c.isRezzed))!;
+      const odds = scoreOdds(b, 0, grid.id);
+      expect(odds).toBeGreaterThan(0);
+      expect(odds).toBeLessThan(1);
+      expect(flatlineOdds(b, 0, true)).toBeCloseTo(odds, 9);
+      expect(flatlineOdds(b, 1, true)).toBe(0);
     });
   }, 60_000);
 
