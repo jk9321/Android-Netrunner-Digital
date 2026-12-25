@@ -180,6 +180,8 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const handSizeLimit = cockpitSide === 'corp' ? corp.handSizeLimit : runner.handSizeLimit;
   const selectedCard = [...corp.hq, ...runner.grip].find(c => c.instanceId === selectedCardId);
   const corpOnBottom = corpBoardOnBottom({ viewer, humanSide, viewMode, hotseatSide: ctl.hotseatSide, flipHotseat: flipHotseatBoards });
+  const mobileThemeSide: SideCode = humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer);
+  const isCorpTheme = mobileThemeSide === 'corp';
 
   // Legal board actions drive both the fallback abilities chip and the direct card glow borders
   const corpLegal = useMemo(() => (corpCanAct ? legalFor(seat, 'corp') : []), [corpCanAct, seat]);
@@ -428,6 +430,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           cards={ctl.accessed}
           onInspect={setInspectedCard}
           onClose={ctl.clearAccessed}
+          themeSide={mobileThemeSide}
         />
       )}
 
@@ -475,23 +478,25 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       {/* Bottom Sheet: Searchable Game Log */}
       <MobileBottomSheet
         open={!handoffActive && openSheet === 'log'}
-        title="SYS.TRACE // GAME LOG"
+        corpTheme={isCorpTheme}
+        title={isCorpTheme ? 'Activity Log' : 'SYS.TRACE // GAME LOG'}
         subtitle={`${gameState.log.length} events`}
-        accentClass="border-slate-600"
+        accentClass={isCorpTheme ? 'border-sky-300/40' : 'border-slate-600'}
         onClose={() => {
           setSeenLogCount(gameState.log.length);
           setOpenSheet(null);
         }}
         testId="mobile-log-sheet"
       >
-        <LogFeed logs={gameState.log} viewer={viewer} className="h-[58dvh]" />
+        <LogFeed logs={gameState.log} viewer={viewer} themeSide={mobileThemeSide} className="h-[58dvh]" />
       </MobileBottomSheet>
 
       {/* Bottom Sheet: Usable Abilities, Credit Holds & Runner MU/Host Pickers */}
       <MobileBottomSheet
         open={!handoffActive && openSheet === 'abilities'}
-        title="CARD ABILITIES & OPTIONS"
-        accentClass="border-amber-500/80"
+        corpTheme={isCorpTheme}
+        title={isCorpTheme ? 'Card Abilities & Options' : 'CARD ABILITIES & OPTIONS'}
+        accentClass={isCorpTheme ? 'border-sky-300/40' : 'border-amber-500/80'}
         onClose={() => {
           runnerFlow.setMakingRoom(null);
           runnerFlow.setPendingTrash(null);
@@ -574,9 +579,10 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       {/* Bottom Sheet: Corp Install Server Picker */}
       <MobileBottomSheet
         open={!handoffActive && openSheet === 'corp-install' && !!selectedCard && activePlayer === 'corp' && corpCanAct}
+        corpTheme
         title={selectedCard ? `Install ${cardDef(selectedCard).title}` : 'Install'}
         subtitle="Pick a server below, or tap Peek to check the board"
-        accentClass="border-cyan-500/80"
+        accentClass="border-sky-300/45"
         peeking={corpInstallPeeking}
         onTogglePeek={() => setCorpInstallPeeking(p => !p)}
         peekLabel="Servers"
@@ -620,6 +626,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
             runnerFlow.setMakingRoom(hostedCardId);
             setOpenSheet('abilities');
           }}
+          corpTheme={isCorpTheme}
         />
       )}
 
@@ -635,6 +642,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           onSelectCard={openCardSheet}
           onOpenZone={openZone}
           onClose={() => setActiveServerId(null)}
+          corpTheme={isCorpTheme}
         />
       )}
 
@@ -642,7 +650,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       {menuOpen && !handoffActive && (
         <GameMenuDrawer
           side="left"
-          themeSide={humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer)}
+          themeSide={mobileThemeSide}
           state={gameState}
           config={config}
           online={online}
@@ -706,7 +714,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
       />
 
       {/* Peekable Decision / Prompt Sheet (or slim waiting pill when opponent decides) */}
-      <MobilePromptSheet ctl={ctl} ended={ended || handoffActive} onInspectCard={setInspectedCard} />
+      <MobilePromptSheet ctl={ctl} ended={ended || handoffActive} onInspectCard={setInspectedCard} themeSide={mobileThemeSide} />
       </MobilePeekSlotContext.Provider>
 
       {/* Shared Overlays (ZoneViewer, Handoff, GameOver, CardZoomModal; Run/Prompt/Accessed handled natively above) */}
@@ -728,7 +736,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         hidePromptPanel
         hideAccessedPanel
         corpOnBottom={corpOnBottom && !landscape}
-        themeSide={humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer)}
+        themeSide={mobileThemeSide}
       />
     </div>
   );

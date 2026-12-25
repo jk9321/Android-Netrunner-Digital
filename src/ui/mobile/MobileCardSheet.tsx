@@ -38,6 +38,8 @@ interface MobileCardSheetProps {
   onOpenFullZoom: (card: CardInstance) => void;
   /** Opens the Runner MU-replacement picker for a hosted program that needs room (rules 8.5.6c). */
   onMakeRoomForHosted?: (hostedCardId: string) => void;
+  /** Chrome theme: Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  corpTheme?: boolean;
 }
 
 /**
@@ -56,7 +58,9 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
   onSelectCardId,
   onOpenFullZoom,
   onMakeRoomForHosted,
+  corpTheme,
 }) => {
+  const isCorpTheme = corpTheme ?? viewer === 'corp';
   const seat = useSeat();
   const card = cardId ? findCardAnywhere(state, cardId) ?? null : null;
   if (!card) return null;
@@ -346,9 +350,10 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
   return (
     <MobileBottomSheet
       open
+      corpTheme={isCorpTheme}
       title={sheetTitle}
       subtitle={sheetSubtitle || undefined}
-      accentClass={isCorpCard ? 'border-cyan-500/80' : 'border-pink-500/80'}
+      accentClass={isCorpTheme ? (isCorpCard ? 'border-sky-300/45' : 'border-rose-400/45') : isCorpCard ? 'border-cyan-500/80' : 'border-pink-500/80'}
       onClose={onClose}
       footer={footer}
       headerActions={
@@ -360,7 +365,11 @@ export const MobileCardSheet: React.FC<MobileCardSheetProps> = ({
               onOpenFullZoom(card);
             }}
             aria-label="Open full card art"
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-[2px] bg-slate-900 active:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold min-h-[36px]"
+            className={
+              isCorpTheme
+                ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] bg-white/[0.05] active:bg-white/[0.12] border border-sky-300/20 text-slate-200 text-xs font-medium min-h-[36px]'
+                : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-[2px] bg-slate-900 active:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold min-h-[36px]'
+            }
           >
             <Maximize2 className="w-3.5 h-3.5" /> Art
           </button>

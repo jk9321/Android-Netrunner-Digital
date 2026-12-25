@@ -32,7 +32,7 @@ import { SubroutineToastStack, TabletopFxStage } from './ui/components/TableFxOv
 import { PromptPanel, isPromptDockable } from './ui/components/PromptPanel';
 import { RunOverlay } from './ui/components/RunOverlay';
 import { AccessedPanel } from './ui/components/AccessedPanel';
-import { showAlert, showConfirm } from './ui/components/Dialog';
+import { setDialogThemeSide, showAlert, showConfirm } from './ui/components/Dialog';
 import { MotionConfig } from 'framer-motion';
 import { useAnimationsEnabled } from './ui/animations';
 import { useFlipHotseatBoards } from './ui/boardFlip';
@@ -480,6 +480,9 @@ function GameScreen({
   // and follows the active player in Pass & Play (hotseat).
   const chromeSide: SideCode =
     humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer);
+  useEffect(() => {
+    setDialogThemeSide(chromeSide);
+  }, [chromeSide]);
   const corpDockActions = !sidebarDocked && corpHandDocked && activePlayer === 'corp' && corpCanAct;
   const runnerDockActions = !sidebarDocked && runnerHandDocked && activePlayer === 'runner' && runnerCanAct;
   const accessedDocked = isDesktop && ctl.accessed.length > 0 && !ctl.handoffTo;
@@ -802,6 +805,7 @@ function GameScreen({
                         onInspect={setInspectedCard}
                         onClose={ctl.clearAccessed}
                         docked
+                        themeSide={chromeSide}
                       />
                     )}
                     <div

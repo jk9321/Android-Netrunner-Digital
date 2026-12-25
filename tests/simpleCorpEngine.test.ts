@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
+import { SimpleCorpAI, enginePlay, engineDamageDeck, engineOverrides } from '../src/ai/simpleCorp';
+import { installCorpForTest, installIceForTest, newGame } from './helpers';
+
+// The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with 3+ copies of an engine card that damages on the
+// Corp's own turn puts its engine cards behind ice.
+const BLADDERWORT = '33041'; // turn-start asset, damage on the Corp's turn
+const PHAT = '35051'; // discard-phase asset, damage on the Corp's turn
+const COHORT = '34108'; // turn-start asset, no damage
+const REAPER = '33107'; // asset with a paid damage ability, no turn trigger
+const ICE = '34044'; // Tatu-Bola, rez 2
+const HEDGE = '30075';
+const AGENDA = '33040'; // Regenesis
+
+function deck(hq: string[], rd: string[]): GameState {
+  let s = newGame();
+  s.corp.hq = hq.map(code => createCardInstance(s, code));
+  s.corp.rd = rd.map(code => createCardInstance(s, code));
+  for (const id of Object.keys(s.corp.servers)) if (s.corp.servers[id].isRemote) delete s.corp.servers[id];
+  if (s.turnStep?.kind === 'corp_turn_start') s = executeAction(s, getLegalActions(s, 'corp').find(a => a.type === 'START_TURN')!);
+  s.corp.clicks = 3;
+  s.corp.credits = 6;
+  return s;
+}
+/** An engine deck (three Bladderwort in R&D besides `rd`) in its action phase. */
+const engineDeck = (hq: string[], rd: string[] = []) => deck(hq, [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+const credit: GameAction = { type: 'GAIN_CREDIT', player: 'corp' };
+
+describe('the engine deck trait counts damage engine cards in the starting decklist (engineDamageDeck)', () => {
+  it('3 copies combined across the cards switch it on, 2 do not', () => {
+    expect(engineDamageDeck(deck([PHAT], [BLADDERWORT, BLADDERWORT, HEDGE]))).toBe(true);
+    expect(engineDamageDeck(deck([PHAT], [BLADDERWORT, HEDGE, HEDGE]))).toBe(false);
+  });
+  it('a turn-start asset with no damage (Cohort) or a paid damage asset with no turn trigger (Reaper Function) does not count', () => {
+    expect(engineDamageDeck(deck([], [COHORT, COHORT, COHORT, HEDGE]))).toBe(false);
+    expect(engineDamageDeck(deck([], [REAPER, REAPER, REAPER, HEDGE]))).toBe(false);
+  });
+});
+
+describe("the engine play's rules over today's pick (enginePlay)", () => {
+  it('rez window: a discard-phase engine card is rezzed when the turn\'s clicks are spent, not before', () => {
+    const s = engineDeck([HEDGE]);
+    installIceForTest(s, ICE, 'remote-1', true);
+    const id = installCorpForTest(s, PHAT, 'remote-1', false);
+    const end = { type: 'END_TURN', player: 'corp' } as GameAction;
+    s.corp.clicks = 0;
+    expect(enginePlay(s, end)).toMatchObject({ type: 'REZ_CARD', cardInstanceId: id });
+    s.corp.clicks = 2;
+    expect(enginePlay(s, end)).toBeUndefined();
+  });
+  it('Archives guard: an agenda facedown in an Archives with no ice gets ice in place of a credit', () => {
+    const s = engineDeck([ICE, HEDGE]);
+    s.corp.archives.faceDown = [createCardInstance(s, AGENDA)];
+    expect(enginePlay(s, credit)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[0].instanceId, targetServerId: 'archives' });
+  });
+  it('engine home: an engine card goes behind ice in the open iced remote in place of a credit', () => {
+    const s = engineDeck([PHAT, HEDGE]);
+    installIceForTest(s, ICE, 'remote-1', false);
+    expect(enginePlay(s, credit)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[0].instanceId, targetServerId: 'remote-1' });
+  });
+  it('new iced remote: with no open iced remote, ice on a new remote comes first', () => {
+    const s = engineDeck([PHAT, ICE]);
+    expect(enginePlay(s, credit)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[1].instanceId, asNewRemote: true });
+  });
+  it('dig: with no engine card in HQ, a draw in place of a credit only with 5 credits or more', () => {
+    const s = engineDeck([HEDGE]);
+    expect(enginePlay(s, credit)).toMatchObject({ type: 'DRAW_CARD' });
+    s.corp.credits = 4;
+    expect(enginePlay(s, credit)).toBeUndefined();
+  });
+  it("today's operation, advance, agenda install or score stands", () => {
+    const s = engineDeck([PHAT, ICE]);
+    for (const type of ['PLAY_OPERATION_OR_EVENT', 'ADVANCE_CARD', 'SCORE_AGENDA']) expect(enginePlay(s, { type, player: 'corp', cardInstanceId: 'x' } as GameAction)).toBeUndefined();
+  });
+});
+
+describe('where the engine play may stand (engineOverrides) and the agent', () => {
+  const pick = (s: GameState, playout = false) => new SimpleCorpAI({ search: false, playout }).chooseAction(structuredClone(s));
+  /** The board where today's Corp takes a credit and the engine play puts Phật behind the open iced remote. */
+  const board = (rd: string[]) => {
+    const s = deck([PHAT, HEDGE], [...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+    s.corp.credits = 2;
+    installIceForTest(s, ICE, 'remote-1', false);
+    return s;
+  };
+  const engine = () => board([BLADDERWORT, BLADDERWORT, BLADDERWORT]);
+  it("an engine deck's agent puts the engine card behind the open iced remote", () => {
+    const s = engine();
+    expect(engineOverrides(s, s, false)).toBe(true);
+    expect(pick(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[0].instanceId, targetServerId: 'remote-1' });
+  });
+  it("a deck without the trait keeps today's pick on the same board", () => {
+    const s = board([BLADDERWORT, HEDGE, HEDGE]);
+    expect(engineOverrides(s, s, false)).toBe(false);
+    expect(pick(s)).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+  it("a look-ahead's playout plays today's Corp", () => {
+    const s = engine();
+    expect(engineOverrides(s, s, true)).toBe(false);
+    expect(pick(s, true)).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+  it('never in a prompt or a run', () => {
+    const s = engine();
+    expect(engineOverrides(s, { ...s, pendingPrompts: [{ kind: 'choice', side: 'corp' }] } as unknown as GameState, false)).toBe(false);
+    expect(engineOverrides(s, { ...s, activeRun: { server: 'remote-1' } } as unknown as GameState, false)).toBe(false);
+  });
+});
