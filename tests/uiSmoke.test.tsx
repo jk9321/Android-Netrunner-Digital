@@ -660,7 +660,24 @@ describe('UI component smoke renders', () => {
     );
     expect(dockedAccessed).toContain('data-testid="accessed-panel"');
     expect(dockedAccessed).toContain('lg:order-2');
+    expect(dockedAccessed).toContain('Accessed this run (1)');
+    expect(dockedAccessed).toContain('font-mono');
     expect(dockedAccessed).not.toContain('fixed right-3 bottom-3');
+
+    const corpAccessed = renderToStaticMarkup(
+      <AccessedPanel
+        cards={[{ code: '30001' }, {}]}
+        onInspect={() => {}}
+        onClose={() => {}}
+        docked
+        themeSide="corp"
+      />,
+    );
+    expect(corpAccessed).toContain('corp-glass-panel');
+    expect(corpAccessed).toContain('border-rose-400/50');
+    expect(corpAccessed).toContain('font-corp');
+    expect(corpAccessed).toContain('Breach Audit · 2 files accessed');
+    expect(corpAccessed).not.toContain('Accessed this run');
   });
 
   it('mirrors ServerColumn and RigView for Corp-on-bottom view and persists the hotseat flip toggle', () => {

@@ -1232,4 +1232,68 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
     expect(html).toContain('bg-pink-400');
     expect(html).toContain(`data-testid="mobile-ice-${runnerCtl.gameState.corp.servers.rd.ice[0]?.instanceId ?? iceId}"`);
   });
+
+  it('applies Corp Obsidian Glass POV chrome to MobileAccessedBanner, MobileBottomSheet, MobilePromptSheet, and MobileRunSheet', () => {
+    const state = newGame(9494);
+    const sampleCard = state.corp.rd[0];
+    const corpBannerHtml = renderToStaticMarkup(
+      <MobileAccessedBanner
+        cards={[{ code: sampleCard.cardCode }, {}]}
+        onInspect={() => {}}
+        onClose={() => {}}
+        themeSide="corp"
+      />,
+    );
+    expect(corpBannerHtml).toContain('data-testid="mobile-accessed-banner"');
+    expect(corpBannerHtml).toContain('Breach Audit · 2 files accessed');
+    expect(corpBannerHtml).toContain('font-corp');
+    expect(corpBannerHtml).toContain('border-rose-400/50');
+    expect(corpBannerHtml).toContain('R&amp;D Card (hidden)');
+    expect(corpBannerHtml).not.toContain('Accessed this run');
+
+    const corpSheetHtml = renderToStaticMarkup(
+      <MobileBottomSheet open corpTheme title="Activity Log" onClose={() => {}} testId="corp-log-sheet">
+        <p>Log content</p>
+      </MobileBottomSheet>,
+    );
+    expect(corpSheetHtml).toContain('corp-glass-panel');
+    expect(corpSheetHtml).toContain('font-corp');
+    expect(corpSheetHtml).toContain('rounded-t-[14px]');
+
+    const corpPeekHtml = renderToStaticMarkup(
+      <MobileBottomSheet open peeking corpTheme title="Activity Log" onTogglePeek={() => {}} testId="corp-log-sheet">
+        <p>Log content</p>
+      </MobileBottomSheet>,
+    );
+    expect(corpPeekHtml).toContain('corp-glass-panel');
+    expect(corpPeekHtml).toContain('font-corp');
+
+    const setupState = newGameAtSetup(9595);
+    const corpPromptCtl = ctlFromState(setupState, 'corp');
+    const corpPromptHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={corpPromptCtl.gameState}>
+        <SeatContext.Provider value={corpPromptCtl.seat}>
+          <MobilePromptSheet ctl={corpPromptCtl} ended={false} onInspectCard={() => {}} themeSide="corp" />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(corpPromptHtml).toContain('corp-glass-panel');
+    expect(corpPromptHtml).toContain('font-corp');
+    expect(corpPromptHtml).toContain('Corp Decision');
+
+    // Waiting pill in Corp POV also uses Obsidian Glass
+    const waitingState = newGame(9696);
+    startRunnerTurn(waitingState);
+    const running = executeAction(waitingState, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+    const corpRunCtl = ctlFromState(running, 'corp');
+    const corpRunHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={corpRunCtl.gameState}>
+        <SeatContext.Provider value={corpRunCtl.seat}>
+          <MobileRunSheet ctl={corpRunCtl} onInspectCard={() => {}} />
+        </SeatContext.Provider>
+      </GameStateContext.Provider>,
+    );
+    expect(corpRunHtml).toContain('corp-glass-panel');
+    expect(corpRunHtml).toContain('font-corp');
+  });
 });

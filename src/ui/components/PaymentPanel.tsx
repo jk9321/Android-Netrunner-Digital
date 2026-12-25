@@ -135,10 +135,25 @@ const PaymentPanel: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-panel-title"
-        className={`w-full max-w-sm bg-[#090d15] border rounded-[2px] shadow-2xl font-mono ${corp ? 'border-cyan-500/70' : 'border-pink-500/70'}`}
+        className={`w-full max-w-sm border shadow-2xl ${
+          corp
+            ? 'corp-glass-panel border-sky-300/40 rounded-[12px] font-corp tabular-nums overflow-hidden'
+            : 'bg-[#090d15] border-pink-500/70 rounded-[2px] font-mono'
+        }`}
       >
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-800 bg-[#0d1420]">
-          <h2 id="payment-panel-title" className={`font-cyber font-bold text-xs tracking-wider uppercase ${corp ? 'text-cyan-300' : 'text-pink-300'}`}>
+        <div
+          className={`flex items-center justify-between gap-2 px-3 py-2 border-b ${
+            corp ? 'border-sky-300/15 bg-white/[0.03]' : 'border-slate-800 bg-[#0d1420]'
+          }`}
+        >
+          <h2
+            id="payment-panel-title"
+            className={
+              corp
+                ? 'font-corp font-semibold text-sm text-sky-200'
+                : 'font-cyber font-bold text-xs tracking-wider uppercase text-pink-300'
+            }
+          >
             Pay <Credits amount={amount} />
           </h2>
           <span className="text-[11px] text-slate-400">Choose where the credits come from</span>
@@ -148,9 +163,15 @@ const PaymentPanel: React.FC<{
             const less = moveCredit(sources, split, i, -1);
             const more = moveCredit(sources, split, i, 1);
             return (
-              <li key={s.key} className="flex items-center gap-2 bg-[#05080e] border border-slate-800 rounded-[2px] px-2 py-1.5" data-testid={`payment-source-${s.key}`}>
+              <li
+                key={s.key}
+                className={`flex items-center gap-2 border px-2 py-1.5 ${
+                  corp ? 'bg-white/[0.03] border-sky-300/15 rounded-[8px]' : 'bg-[#05080e] border-slate-800 rounded-[2px]'
+                }`}
+                data-testid={`payment-source-${s.key}`}
+              >
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm text-slate-100 font-bold truncate">{label(seat, s)}</div>
+                  <div className={`text-sm text-slate-100 truncate ${corp ? 'font-semibold' : 'font-bold'}`}>{label(seat, s)}</div>
                   <div className="text-[11px] text-slate-400">
                     has <Credits amount={s.max} />
                   </div>
@@ -160,7 +181,11 @@ const PaymentPanel: React.FC<{
                   aria-label={`One less from ${label(seat, s)}`}
                   disabled={!less}
                   onClick={() => less && setSplit(less)}
-                  className="w-9 h-9 flex items-center justify-center rounded-[2px] border border-slate-600 text-slate-200 hover:border-slate-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                  className={`w-9 h-9 flex items-center justify-center border text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed ${
+                    corp
+                      ? 'rounded-[7px] border-sky-300/25 bg-white/[0.04] hover:bg-white/[0.09]'
+                      : 'rounded-[2px] border-slate-600 hover:border-slate-400'
+                  }`}
                   data-testid={`payment-less-${s.key}`}
                 >
                   <Minus className="w-4 h-4" />
@@ -173,7 +198,11 @@ const PaymentPanel: React.FC<{
                   aria-label={`One more from ${label(seat, s)}`}
                   disabled={!more}
                   onClick={() => more && setSplit(more)}
-                  className="w-9 h-9 flex items-center justify-center rounded-[2px] border border-slate-600 text-slate-200 hover:border-slate-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                  className={`w-9 h-9 flex items-center justify-center border text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed ${
+                    corp
+                      ? 'rounded-[7px] border-sky-300/25 bg-white/[0.04] hover:bg-white/[0.09]'
+                      : 'rounded-[2px] border-slate-600 hover:border-slate-400'
+                  }`}
                   data-testid={`payment-more-${s.key}`}
                 >
                   <Plus className="w-4 h-4" />
@@ -190,7 +219,7 @@ const PaymentPanel: React.FC<{
             </button>
           )}
         </div>
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-slate-800">
+        <div className={`flex items-center justify-between gap-2 px-3 py-2 border-t ${corp ? 'border-sky-300/15 bg-black/20' : 'border-slate-800'}`}>
           <button
             type="button"
             className="text-[11px] text-slate-400 underline hover:text-slate-200"
@@ -207,7 +236,11 @@ const PaymentPanel: React.FC<{
             <button
               type="button"
               onClick={onCancel}
-              className="px-3 py-1.5 text-xs font-bold rounded-[2px] border border-slate-600 text-slate-300 hover:border-slate-400 inline-flex items-center gap-1"
+              className={`px-3 py-1.5 text-xs border text-slate-300 inline-flex items-center gap-1 ${
+                corp
+                  ? 'font-medium rounded-[7px] border-sky-300/25 bg-white/[0.05] hover:bg-white/[0.1] hover:text-white'
+                  : 'font-bold rounded-[2px] border-slate-600 hover:border-slate-400'
+              }`}
               data-testid="payment-cancel"
             >
               <X className="w-3.5 h-3.5" /> Cancel
@@ -216,7 +249,11 @@ const PaymentPanel: React.FC<{
               ref={payRef}
               type="button"
               onClick={() => onPay(planOf(sources, split))}
-              className="px-3 py-1.5 text-xs font-bold rounded-[2px] border border-amber-400 text-amber-200 bg-amber-950/50 hover:bg-amber-900/50 inline-flex items-center gap-1"
+              className={`px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${
+                corp
+                  ? 'font-semibold rounded-[7px] border-sky-300/50 bg-sky-600/90 hover:bg-sky-500 text-white'
+                  : 'font-bold rounded-[2px] border-amber-400 text-amber-200 bg-amber-950/50 hover:bg-amber-900/50'
+              }`}
               data-testid="payment-confirm"
             >
               <Check className="w-3.5 h-3.5" /> Pay
