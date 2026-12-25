@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
-import { coreSlotWorth, coreStep, damageWorth } from '../src/ai/damageClock';
+import { coreSlotWorth, coreStep, damageWorth, handSlotTurn } from '../src/ai/damageClock';
+import { turnsLeft } from '../src/ai/cardProfiles';
 import { playedWorth } from '../src/ai/handValues';
 import { sideStrength } from '../src/ai/evaluate';
 import { cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
@@ -47,7 +48,11 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
 
   it('core damage: a hand slot for the rest of the game, and the grip and the clock at the lower hand size (rules 5.5.3b, 1.7.2b)', () => {
     const s = newGame();
-    expect(coreSlotWorth(s)).toBeCloseTo(0.5 * cardRate(s, 'runner', 'now'));
+    // A price for good: a slot's worth a turn over the turns left, so a slot lost early costs more than one lost late
+    expect(coreSlotWorth(s)).toBeCloseTo(handSlotTurn(s) * turnsLeft(s));
+    const late = structuredClone(s);
+    late.corp.score = 6;
+    expect(coreSlotWorth(late)).toBeLessThan(coreSlotWorth(s) / 2);
     expect(coreStep(s, 0)).toBe(0);
     // The step is the board's: the Runner's side less the same board with the core damage taken (evaluate.ts sideStrength)
     const hit = (g: GameState, k: number): GameState => ({ ...g, runner: { ...g.runner, coreDamage: g.runner.coreDamage + k, handSizeLimit: g.runner.handSizeLimit - k } });

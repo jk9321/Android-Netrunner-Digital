@@ -4,7 +4,7 @@ import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
-import { coreSlotWorth, coreStep, damageAfterClock, damageWorth, survivesClock } from '../damageClock';
+import { handSlotGain, coreStep, damageAfterClock, damageWorth, handSlotTurn, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { turnStartDamage } from './answers';
 import { CardAI, TagUse } from './types';
@@ -209,7 +209,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 1 },
     // Its counters are the hand size (+1 each), priced on the board; the meat damage is paid as it installs
     runner: () => 0,
-    counters: { power: state => coreSlotWorth(state) }, // A hand slot
+    counters: { power: state => handSlotGain(state, 1) }, // A hand slot
   },
   // Basilar Synthgland 2KVJ
   '33086': {
@@ -351,7 +351,7 @@ export const PARHELION: Record<string, CardAI> = {
       const slot = counterWorthOf(state, code, 'power');
       return { keep: Math.max(0.3, slot + perTurn(state, 2 * slot, risk) - cost) };
     },
-    counters: { power: state => coreSlotWorth(state) }, // -1 maximum hand size
+    counters: { power: state => handSlotTurn(state) }, // -1 maximum hand size, a slot a turn while the asset stays
   },
   // Reaper Function
   '33107': {
