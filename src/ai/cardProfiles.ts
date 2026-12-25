@@ -66,10 +66,11 @@ export function inIcedServer(state: GameState, card: CardInstance): boolean {
 
 /**
  * Per Runner turn risk of a money asset with no ice being trashed: the self-play average, moved toward what this
- * Runner has done this game (state.bareAssets).
+ * Runner has done this game (state.bareAssets) in the Corp's frames. The Runner's frames (pricing.ts runnerFrame) read the
+ * average alone: the record counts facedown assets, which the Runner cannot see (RULE-HIDDEN-INFO).
  */
 export function bareAssetRisk(state: GameState): number {
-  const seen = state.bareAssets;
+  const seen = runnerFrame() ? undefined : state.bareAssets;
   if (!seen) return PAYOUT_RISK.moneyBare;
   const prior = P(K.barePriorTurns);
   return (prior * PAYOUT_RISK.moneyBare + seen.trashed) / (prior + seen.exposed);
@@ -112,11 +113,11 @@ export function payoutWorth(profile: CardProfile, turns: number, hosted = profil
 /** The card's profile. */
 export const profileOf = (code: string): CardProfile | undefined => CARD_PROFILES[code];
 
-/** Worth of a profiled card still to be rezzed (Corp): its payouts less its rez cost. */
-export function unrezzedWorth(state: GameState, code: string, iced = false): number | undefined {
+/** Worth of a profiled card still to be rezzed (Corp): its payouts less its rez cost; `left` as payoutWait's. */
+export function unrezzedWorth(state: GameState, code: string, iced = false, left = false): number | undefined {
   const profile = profileOf(code);
   if (!profile) return undefined;
-  return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced);
+  return logValue('cardBeforeInstall', 'unrezzedWorth', state, payoutWorth(profile, turnsLeft(state), profile.load, payoutWait(state, profile, 'corp', iced, left), cardRate(state, 'corp', 'later')) - (getCardDefinition(code).cost ?? 0), code, iced, left);
 }
 
 /* The install score a profiled Corp econ asset gets, the entry econScale. */

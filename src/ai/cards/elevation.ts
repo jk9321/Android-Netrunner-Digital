@@ -296,7 +296,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Illumination
   '35025': { takesFromRd: true, synergy: { gives: { runs: 1, rd: 1, install: 1 } } },
   // Ritual
-  '35026': { takesFromRd: true, synergy: { gives: { draw: 1 } } },
+  '35026': { gainOnly: true, takesFromRd: true, synergy: { gives: { draw: 1 } } },
   // GAMEDRAGON™ Pro
   '35027': {
     synergy: { wants: { breakers: 1 } },
@@ -450,8 +450,8 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { ice: 1, install: 0.5, bioroid: 1 } },
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less
-    corp: (state, _code, { cost }) => {
-      const value = perTurn(state, PACE.iceInHand * (P(K.click) + 1), 'corp', 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
+    corp: (state, _code, { cost, risk }) => {
+      const value = perTurn(state, PACE.iceInHand * (P(K.click) + 1), risk, 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -724,8 +724,8 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 1 } },
     value: { keep: 3, upgrade: [2, 0.5] },
     // 2 credits back each turn it gets to pay for a rez here; assets here cost 2 more to trash
-    corp: (state, code, { cost }) => {
-      const refills = perTurn(state, 0.4 * 2 * counterWorthOf(state, code, 'credit'), 'corp') + 0.5;
+    corp: (state, code, { cost, risk }) => {
+      const refills = perTurn(state, 0.4 * 2 * counterWorthOf(state, code, 'credit'), risk) + 0.5;
       return { keep: refills - cost, upgrade: [refills - cost, 0.8 * refills - cost] };
     },
     counters: { credit: () => 0.8 }, // Recurring, only for rezzes in its server

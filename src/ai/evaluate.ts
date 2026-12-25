@@ -339,7 +339,7 @@ function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer:
  * too). Ice in front is read in the Runner's frames only (pricing.ts runnerFrame: its leaf, Chain Reaction and `left`,
  * the Runner's trash-or-leave), so the frozen Runner's run, trash and asset price agree; the Corp's frames read it as
  * bare. The slot is the Corp's view only: the Runner's reads of an upgrade stay place-blind. It reads no facedown card's
- * identity.
+ * identity. `left` goes with the place, so an unrezzed profiled card and a formula card are priced as a rezzed profiled one.
  */
 function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left: boolean): RootPlace | undefined {
   const corpView = viewer === 'corp' && !left;
@@ -347,7 +347,7 @@ function rootPlace(state: GameState, card: CardInstance, viewer: SideCode, left:
   if (!corpView && !runner) return undefined;
   const at = findInstalledCorpCard(state, card.instanceId);
   if (!at || at.location !== 'root') return undefined;
-  return { iced: runner && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined };
+  return { iced: runner && at.server.ice.length > 0, slot: corpView ? rootSlot(state, card) : undefined, left };
 }
 
 /**

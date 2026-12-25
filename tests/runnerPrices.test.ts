@@ -427,8 +427,14 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     expect(engineTags(true, 2)).toBe(1);
   });
 
-  it("under the tag: the worth as left less the trash is below the tag's price, so the server holds nothing (#58 T3)", () => {
-    const b = plaza58(3);
+  // Both sides on match point: few turns are left for the Plaza to pay, so the tag costs more than the trash gives. At the
+  // recorded 2-0 the trash is worth more than the tag, which the next test pins
+  const matchPoint = () => plaza58(3, s => {
+    s.corp.score = 6;
+    s.runner.score = 6;
+  });
+  it("under the tag: the worth as left less the trash is below the tag's price, so the server holds nothing (#58 T3 at 6-6)", () => {
+    const b = matchPoint();
     plazaBoard(b, 2);
     expect(b.worth).toBeGreaterThan(0);
     expect(b.worth).toBeLessThan(b.tagPaid);
@@ -444,12 +450,12 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     expect(b.value).toBeLessThan(b.worth);
   });
 
-  // Learned round 1 part 7 (pin-gate triage V #62): on turn 6 the board's precondition (the Plaza's worth beats the tag
-  // before the trash) no longer holds under the Runner's shipped round 1 table (3.04 against 3.25); the same Plaza one turn
-  // later (turn 7: 3.42 against 3.25) keeps it, so the board is re-picked there
+  // Turn 7 at 4 points each: there the Plaza's worth lies between the two readings of the tag, which is the precondition
   it('at the trash cost plus 1 the tag is priced after the trash is paid (S1): the board left cannot clear it this turn', () => {
     const b = plaza58(7, s => {
       s.runner.credits = 3;
+      s.corp.score = 4;
+      s.runner.score = 4;
       // B4d (d): Touchstone's hosted credit pays during runs, the access's trash too (cardEffects.ts runPayers), so it
       // would pay half the trash and leave the pool 2; emptied, the trash is the pool's alone, as this board means
       for (const c of s.runner.rig.hardware) if (c.cardCode === TOUCHSTONE) c.tokens.credit = 0;
@@ -495,11 +501,19 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     expect(seen).toBeCloseTo(b.worth, 6);
   });
 
-  it("#58 T3: the price's Plaza term is 0 and the access, forced on a clone, is declined: the two agree", { timeout: 60_000 }, () => {
-    const b = plaza58(3);
+  it("#58 T3 at 6-6: the price's Plaza term is 0 and the access, forced on a clone, is declined: the two agree", { timeout: 60_000 }, () => {
+    const b = matchPoint();
     plazaBoard(b, 2);
     expect(b.value).toBe(0);
     expect(forcedAccess(b.state, b.server.id)).toBe(false);
+  });
+
+  it('#58 T3 as recorded: the trash is worth more than its tag, and the access, forced on a clone, trashes: the two agree', { timeout: 60_000 }, () => {
+    const b = plaza58(3);
+    plazaBoard(b, 2);
+    expect(b.worth).toBeGreaterThan(b.tagPaid);
+    expect(b.value).toBeCloseTo(b.worth - b.tagPaid, 6);
+    expect(forcedAccess(b.state, b.server.id)).toBe(true);
   });
 
   it('#58 T6 setup: the Plaza rezzed alone at threat 2, a tag costs the Runner something, and the forced access reaches the trash', { timeout: 60_000 }, () => {

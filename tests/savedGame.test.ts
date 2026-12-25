@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createInitialGameState, newViewIds } from '../src/core';
+import { type GameAction, createInitialGameState, newViewIds } from '../src/core';
 import { playAIGame } from '../src/ai';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from '../scripts/nsg-sample-decks';
 import { startingGame } from '../src/ui/gameStart';
-import { GameConfig, SAVE_VERSION, clearSavedGame, loadSavedGame, saveGame } from '../src/ui/savedGame';
+import { GameConfig, SAVE_VERSION, clearFinishedGame, clearSavedGame, loadFinishedGames, loadSavedGame, saveFinishedGame, saveGame } from '../src/ui/savedGame';
 
 function fakeStorage() {
   const store: Record<string, string> = {};
@@ -74,6 +74,51 @@ describe('saved game', () => {
     expect(loadSavedGame()).not.toBeNull();
     clearSavedGame();
     expect(loadSavedGame()).toBeNull();
+  });
+
+  describe('finished games waiting to be submitted', () => {
+    const start = createInitialGameState(deckGameSetup(config.seed, corpDeck, runnerDeck));
+    const moves: GameAction[] = [{ type: 'CONCEDE', player: 'runner' }];
+    const finished = (seed: number) => ({ config: { ...config, seed }, state: { ...start, winner: 'corp' as const }, table: { ...table, moves } });
+    const seeds = () => loadFinishedGames().map(g => g.config.seed);
+
+    it('keeps the last three, moves included, apart from the game in progress', () => {
+      fakeStorage();
+      for (const seed of [1, 2, 3, 4]) saveFinishedGame(finished(seed));
+      expect(seeds()).toEqual([4, 3, 2]);
+      expect(loadFinishedGames()[0].table.moves).toEqual(moves);
+      // A new game starting, saving and being dropped leaves them alone
+      saveGame({ config: { ...config, seed: 7 }, state: start, table });
+      expect(loadSavedGame()?.config.seed).toBe(7);
+      clearSavedGame();
+      // Submitting or dismissing one removes only that one
+      clearFinishedGame(3);
+      expect(seeds()).toEqual([4, 2]);
+      clearFinishedGame(4);
+      clearFinishedGame(2);
+      expect(seeds()).toEqual([]);
+    });
+
+    it('reads the single game the first build kept', () => {
+      const store = fakeStorage();
+      store['netrunner.finishedGame.v1'] = JSON.stringify({ version: SAVE_VERSION, ...finished(1) });
+      expect(seeds()).toEqual([1]);
+      saveFinishedGame(finished(2));
+      expect(seeds()).toEqual([2, 1]);
+    });
+
+    it('drops the oldest when the browser is short of room', () => {
+      fakeStorage();
+      saveFinishedGame(finished(1));
+      const room = window.localStorage.getItem('netrunner.finishedGame.v1')!.length * 2.5;
+      const { setItem } = window.localStorage;
+      window.localStorage.setItem = (k, v) => {
+        if (v.length > room) throw new Error('QuotaExceededError');
+        setItem(k, v);
+      };
+      for (const seed of [2, 3]) expect(saveFinishedGame(finished(seed))).toBe(true);
+      expect(seeds()).toEqual([3, 2]);
+    });
   });
 
   it('drops saves written with another save version', () => {

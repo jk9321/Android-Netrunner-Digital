@@ -570,6 +570,12 @@ export interface CardAI {
   /** Its payoff counts the remotes with a card in the root and ice (Flood the Market, Fully Operational): 3+ copies in the starting decklist turn on the wide step (simpleCorp deckCountsIcedRoots). */
   countsIcedRoots?: boolean;
   /**
+   * An identity that takes a card back from Archives each time the Corp scores ("Whenever you score an agenda, you may add 1
+   * card from Archives to HQ": Precision Design). Deck traits count it as 3 copies of the card it brings back, while the deck
+   * holds one (the deck trait rule; simpleCorp widePlanDeck).
+   */
+  returnsOnScore?: boolean;
+  /**
    * Its ability trades agendas for advancement counters (Moon Pool): it trashes up to `trash` cards from HQ, then reveals
    * facedown Archives cards, one counter on an installed card for each agenda revealed, up to the entry's placesCounters
    * (the one statement of the counter count). Its line needs an
@@ -655,6 +661,9 @@ export interface CardAI {
   /** Credits the card's text gains outright ("Gain N credits" at the start of a sentence: Hedge Fund 9, Sure Gamble 9): a
    * money card's gross gain (valueModel.ts moneyGain, handValues.ts playedWorth). */
   printedGain?: number;
+  /** An event that only gains credits or draws cards, as it is played ("Gain N credits", "Draw N cards" first, no other cost): a set-up
+   * play of a steal line (runner/stealLine.ts). */
+  gainOnly?: true;
   /** Counters the card puts on itself when installed ("When you install this resource, load 12 credits onto it": Red Team;
    * Devadatta's 2 power counters): handValues.ts loadedWorth. */
   installLoads?: { n: number; counter: 'credit' | 'virus' | 'power' };

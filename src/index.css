@@ -1531,6 +1531,127 @@
   transform-origin: center;
   animation: fx-runner-stdout-tick 190ms ease-out forwards;
 }
+
+/* Mobile UI minimalist micro-FX & compact chip slide flights (GPU-composited: opacity + transform only) */
+@keyframes fx-mobile-glide {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.74);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(calc(var(--fx) * 0.76 + var(--tx) * 0.24), calc(var(--fy) * 0.76 + var(--ty) * 0.24 - 8px)) scale(1.04);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(var(--tx), var(--ty)) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.7);
+  }
+}
+@keyframes fx-mobile-glide-staged {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(var(--mx), var(--my)) scale(1.06);
+  }
+  66% {
+    opacity: 1;
+    transform: translate(var(--mx), var(--my)) scale(1.03);
+  }
+  90% {
+    opacity: 0.95;
+    transform: translate(var(--tx), var(--ty)) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.58);
+  }
+}
+@keyframes fx-mobile-streak {
+  0% { opacity: 0; transform: scaleX(0); }
+  25% { opacity: 0.75; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes fx-mobile-tile-snap {
+  0% { opacity: 0.6; transform: scale(1.05); }
+  60% { opacity: 1; transform: scale(0.99); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes fx-mobile-flash {
+  0% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+@keyframes fx-mobile-flux {
+  0% { opacity: 0; transform: scale(1.36); }
+  28% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(0.88); }
+}
+@keyframes fx-mobile-counter-pop {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.85); }
+  20% { opacity: 1; transform: translate(-50%, -8px) scale(1.04); }
+  78% { opacity: 1; transform: translate(-50%, -13px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+}
+@keyframes fx-mobile-dmg-vignette {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes fx-mobile-dmg-badge {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px) scale(0.96); }
+}
+@keyframes fx-mobile-run-rail {
+  0% { opacity: 0.9; transform: scaleY(0); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+.fx-mobile-glide {
+  opacity: 0;
+  animation: fx-mobile-glide 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-glide-staged {
+  opacity: 0;
+  animation: fx-mobile-glide-staged 1080ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-streak {
+  opacity: 0;
+  transform-origin: left center;
+  animation: fx-mobile-streak 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-tile-snap {
+  animation: fx-mobile-tile-snap 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-mobile-flash {
+  opacity: 0;
+  animation: fx-mobile-flash 520ms ease-out forwards;
+}
+.fx-mobile-flux {
+  opacity: 0;
+  animation: fx-mobile-flux 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-counter-pop {
+  opacity: 0;
+  animation: fx-mobile-counter-pop 1150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-dmg-vignette {
+  opacity: 0;
+  animation: fx-mobile-dmg-vignette 780ms ease-out forwards;
+}
+.fx-mobile-dmg-badge {
+  opacity: 0;
+  animation: fx-mobile-dmg-badge 1350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-run-rail {
+  animation: fx-mobile-run-rail 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 .fx-click-halo {
   --ring-sx: 1.15;
   --ring-sy: 1.68;
@@ -1915,6 +2036,16 @@
   .fx-runner-phase-caret,
   .fx-runner-stdout,
   .fx-runner-stdout-tick,
+  .fx-mobile-glide,
+  .fx-mobile-glide-staged,
+  .fx-mobile-streak,
+  .fx-mobile-tile-snap,
+  .fx-mobile-flash,
+  .fx-mobile-flux,
+  .fx-mobile-counter-pop,
+  .fx-mobile-dmg-vignette,
+  .fx-mobile-dmg-badge,
+  .fx-mobile-run-rail,
   .fx-purge-sweep,
   .fx-mulligan-out,
   .fx-mulligan-in,
@@ -2073,6 +2204,16 @@
 :root[data-animations='off'] .fx-runner-phase-caret,
 :root[data-animations='off'] .fx-runner-stdout,
 :root[data-animations='off'] .fx-runner-stdout-tick,
+:root[data-animations='off'] .fx-mobile-glide,
+:root[data-animations='off'] .fx-mobile-glide-staged,
+:root[data-animations='off'] .fx-mobile-streak,
+:root[data-animations='off'] .fx-mobile-tile-snap,
+:root[data-animations='off'] .fx-mobile-flash,
+:root[data-animations='off'] .fx-mobile-flux,
+:root[data-animations='off'] .fx-mobile-counter-pop,
+:root[data-animations='off'] .fx-mobile-dmg-vignette,
+:root[data-animations='off'] .fx-mobile-dmg-badge,
+:root[data-animations='off'] .fx-mobile-run-rail,
 :root[data-animations='off'] .fx-purge-sweep,
 :root[data-animations='off'] .fx-mulligan-out,
 :root[data-animations='off'] .fx-mulligan-in,

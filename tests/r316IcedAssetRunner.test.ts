@@ -59,13 +59,15 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
       for (const left of [false, true]) expect({ left, reads: icedReads(code, () => inRunner(s, () => corpCardValue(card, structuredClone(s), 'runner', left))) }).toEqual({ left, reads: corp });
     });
 
-    it(`${title}: the Runner prices it higher behind ice, in its view and as left, and a bare one as before`, () => {
+    it(`${title}: the Runner prices it higher behind ice in its view; as left the place takes no risk off, and a bare one reads the bare input`, () => {
       const bare = assetBoard(code, false);
       const iced = assetBoard(code, true);
       for (const left of [false, true]) {
         const b = inRunner(bare.s, () => corpCardValue(bare.card, bare.s, 'runner', left));
         const i = inRunner(iced.s, () => corpCardValue(iced.card, iced.s, 'runner', left));
-        expect(i - b).toBeGreaterThan(0.5);
+        // As left no later trash is taken off, so ice in front adds no safety (only other board inputs, by a few hundredths)
+        if (left) expect(Math.abs(i - b)).toBeLessThan(0.1);
+        else expect(i - b).toBeGreaterThan(0.5);
         // a bare asset still reads the bare input
         expect(icedReads(code, () => corpCardValue(bare.card, structuredClone(bare.s), 'runner', left)).every(x => x === false)).toBe(true);
       }
@@ -111,12 +113,12 @@ describe('R-316: the Runner reads an iced asset as the Corp does', () => {
     for (const left of [false, true]) expect(diff('runner', left)).toBeCloseTo(0, 9);
   });
 
-  it("left alone (trash-or-leave): an iced asset is discounted once, at the Corp's iced risk; a profiled one left alone not at all", () => {
-    // An unrezzed Refuge Campaign behind ice: its formula reads the trash risk once; left, the Runner reads the Corp
-    // viewer's price exactly (same decision), not a bare-risk price and not the iced one discounted again
+  it('left alone (trash-or-leave): neither a formula asset nor a profiled one is discounted by a later trash', () => {
+    // An unrezzed Refuge Campaign behind ice: the Corp's view takes the iced risk off; left, that trash is the choice
+    // being priced, so the Runner's price is above it
     const { s, card } = assetBoard(REFUGE, true);
     const corpView = inRunner(s, () => corpCardValue(card, s, 'corp'));
-    expect(inRunner(s, () => corpCardValue(card, s, 'runner', true))).toBeCloseTo(corpView, 9);
+    expect(inRunner(s, () => corpCardValue(card, s, 'runner', true))).toBeGreaterThan(corpView);
     // A rezzed Nico Campaign (a payout profile): left drops the risk (payoutWait), iced or bare, so the place moves it
     // only through other board inputs, and left stays above the Runner's risk-discounted view
     const iced = assetBoard(NICO, true);

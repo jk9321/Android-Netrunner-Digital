@@ -13,12 +13,12 @@
  *    deals stay at or under today's count (a short stretch, so the fast checks stay fast). They may only go down: lower the pins when a fix lands.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { GameAction, cardDef, createInitialGameState } from '../src/core';
+import { GameAction, GameState, cardDef, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { valueLoops } from '../src/ai/valueModel';
+import { cardRate, valueLoops } from '../src/ai/valueModel';
 import { clearHandCaches, clickAudit, clickWorth, drawAudit } from '../src/ai/handValues';
 import { threatsAudit } from '../src/ai/damageClock';
 
@@ -29,14 +29,17 @@ afterEach(() => {
 });
 
 /** The first `actions` actions of a batch deal (seed 1001 + 10 * pairing), Normal v Normal. */
-function play(seed: number, actions: number): string[] {
+function play(seed: number, actions: number, onBoard?: (s: GameState) => void): string[] {
   const corpDecks = ALL_DECKS.filter(d => d.side === 'corp');
   const runnerDecks = ALL_DECKS.filter(d => d.side === 'runner');
   const p = Math.floor((seed - 1001) / 10);
   valueLoops.clear();
   const game = new GameRunner(createInitialGameState(deckGameSetup(seed, corpDecks[Math.floor(p / runnerDecks.length)], runnerDecks[p % runnerDecks.length])), { corp: createAgent('corp'), runner: createAgent('runner', 'normal') });
   const out: string[] = [];
-  for (let i = 0; i < actions && game.step(); i++) out.push(JSON.stringify(game.last as GameAction | null));
+  for (let i = 0; i < actions && game.step(); i++) {
+    out.push(JSON.stringify(game.last as GameAction | null));
+    onBoard?.(game.state);
+  }
   return out;
 }
 
@@ -99,7 +102,11 @@ describe("clickWorth's key holds the board", () => {
 /** Wrong hits per map on the first `actions` actions of a deal (on-hit audits on). */
 function audit(seed: number, actions: number) {
   for (const a of Object.values(audits)) Object.assign(a, { on: true, checked: 0, mismatches: 0, errors: [] });
-  play(seed, actions);
+  play(seed, actions, s => {
+    // A decision reads the deck's average at its root (handValues.ts atDeckRoot), so drawWorth's map serves only what is
+    // asked outside one: here each board of the game, twice, for both sides and both kinds of draw (their money differs)
+    for (let i = 0; i < 2; i++) for (const side of ['corp', 'runner'] as const) for (const when of ['now', 'later'] as const) cardRate(s, side, when);
+  });
   for (const a of Object.values(audits)) a.on = false;
   // A click worth summed in another order (the Runner's planner view deals its stack in another order, ai-runner-draws)
   // differs in the last bits only: not a wrong hit

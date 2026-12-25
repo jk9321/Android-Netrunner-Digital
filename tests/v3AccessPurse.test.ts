@@ -89,10 +89,13 @@ describe('V3 S2: the tag after a trash and BANGUN\'s tag priced with the clicks 
   });
   it('Plaza through the walk (two clicks before the run, one left after it): the line ends with the one click the tag is priced at', () => {
     const s = plaza(2);
+    // Both sides on match point: few turns are left for the Plaza to pay, so its worth stays below the tag's price
+    s.corp.score = 6;
+    s.runner.score = 6;
     const a = inDecision(s, 'runner', () => runLine(s, 'remote1'));
     expect(a.end?.kind).toBe('breach');
     expect(a.end?.clicks).toBe(1);
-    // Never trashed: its worth less the slide is below the tag's 3.25 floor
+    // Never trashed: its worth less the slide is below the tag's price
     expect(a.parts?.breach).toBeCloseTo(0, 9);
   });
   it('BANGUN, a faceup agenda, one click left: the access\'s damage and tag are priced at the clicks the access has', () => {

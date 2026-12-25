@@ -291,9 +291,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { denial: 0.5 }, when: ['onScore'] },
     value: { keep: 2, upgrade: [2, 1] }, // Power counters that protect a card for a run
     // A counter when rezzed and on each score here; each keeps the Runner off one card for a run
-    corp: (state, code, { cost }) => {
+    corp: (state, code, { cost, risk }) => {
       const counter = counterWorthOf(state, code, 'power');
-      const remote = counter + perTurn(state, 0.5 * PACE.agendaEvents * counter, 'corp') - cost;
+      const remote = counter + perTurn(state, 0.5 * PACE.agendaEvents * counter, risk) - cost;
       return { keep: remote, upgrade: [remote, counter - cost] };
     },
     counters: { power: () => 1.5 }, // Keeps the Runner off copies of one card for a run
@@ -352,8 +352,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { when: ['onScore'] },
     value: { keep: 2, upgrade: [0, 2] }, // Central only, ends runs elsewhere after agendas
     // Central only; a counter on the first agenda each turn, each ending a run elsewhere
-    corp: (state, code, { cost }) => {
-      const value = perTurn(state, PACE.agendaEvents * counterWorthOf(state, code, 'power'), 'corp');
+    corp: (state, code, { cost, risk }) => {
+      const value = perTurn(state, PACE.agendaEvents * counterWorthOf(state, code, 'power'), risk);
       return { keep: value - cost, upgrade: [-cost, value - cost] };
     },
     counters: { power: () => 2 }, // Ends a run on another server
@@ -447,8 +447,8 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [0, 2] }, // HQ or R&D only, 1 access and no successful runs there
     // On HQ or R&D, one access a run and no successful-run payoffs
     // Installed: the runs its server draws and an access there (slot); else the mean of HQ's and R&D's
-    corp: (state, _code, { cost, slot }) => {
-      const central = perTurn(state, PACE.runs * (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * ((slot?.access ?? accessWorth(state, 'any', 'corp')) + 0.5), 'corp') - cost;
+    corp: (state, _code, { cost, slot, risk }) => {
+      const central = perTurn(state, PACE.runs * (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * ((slot?.access ?? accessWorth(state, 'any', 'corp')) + 0.5), risk) - cost;
       return { keep: Math.max(0.3, central), upgrade: [0, Math.max(0.3, central)] };
     },
   },
@@ -460,9 +460,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { damage: 1.5 } },
     value: { keep: 1.5, upgrade: [1.5, 1] }, // 4 meat damage when the Runner spends hosted credits
     // 4 meat damage when the Runner spends credits from outside its pool here
-    corp: (state, _code, { cost, slot }) => {
+    corp: (state, _code, { cost, slot, risk }) => {
       const hosted = state.runner.rig.hardware.concat(state.runner.rig.programs, state.runner.rig.resources).some(c => (c.tokens.credit ?? 0) > 0 || !!getCardScript(c.cardCode)?.paysDuringRuns);
-      const at = (share: number) => damageEachTurn(state, 4, PACE.runs * share * (hosted ? 0.3 : 0.05), 'corp');
+      const at = (share: number) => damageEachTurn(state, 4, PACE.runs * share * (hosted ? 0.3 : 0.05), risk);
       // Installed: the runs its server draws (slot.share); else a remote's, and 0.6 of it on a central
       const value = at(slot?.share ?? PACE.remoteShare);
       return { keep: value - cost, upgrade: [value - cost, (slot ? value : 0.6 * value) - cost] };

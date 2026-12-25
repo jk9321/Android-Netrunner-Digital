@@ -6,7 +6,7 @@
  *   DEALS=scripts/gameplan/g3-deals.json FROM=0 N=40 SHARD=0/4 bun scripts/simple-corp/play.ts
  */
 import { readFileSync } from 'node:fs';
-import { GameAction, activePrompt, cardDef, createInitialGameState } from '../../src/core';
+import { GameAction, activePrompt, cardDef, createInitialGameState, findCardAnywhere } from '../../src/core';
 import { agendaCountersOf } from '../../src/ai/cards';
 import { deckGameSetup } from '../../src/data/decks';
 import { GameRunner } from '../../src/ai/playout';
@@ -14,12 +14,15 @@ import { ALL_DECKS as SHIPPED_DECKS } from '../nsg-sample-decks';
 import { NRDB_TEST_DECKS } from '../nrdb-test-decks';
 import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { STARTUP_POOL_DECKS } from '../../src/data/testDecks/startupPool';
+import { WIDE_LIST_DECKS } from './wide-lists-decks';
 import { createAgent } from '../../src/ai';
 import { SIMPLE, SimpleCorpAI, locked } from '../../src/ai/simpleCorp';
 import { scoringRemoteNow } from '../../src/ai/board';
 import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
+import { scorecardRecorder } from './scorecard';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
@@ -30,7 +33,7 @@ const deals = JSON.parse(readFileSync(process.env.DEALS ?? process.env.ARGS?.mat
 const from = Number(process.env.FROM ?? 0);
 const n = Number(process.env.N ?? deals.length);
 const jobs = deals.slice(from, from + n).filter((_, i) => i % shards === shard);
-const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS];
+const DECKS = [...SHIPPED_DECKS, ...NRDB_TEST_DECKS, ...IDENTITY_TEST_DECKS, ...STANDARD_POOL_DECKS, ...STARTUP_POOL_DECKS, ...WIDE_LIST_DECKS];
 const deckNamed = (name: string) => {
   const d = DECKS.find(x => x.name === name);
   if (!d) throw new Error('no deck ' + name);
@@ -52,6 +55,8 @@ for (const kv of (optArg ?? '').split(';').filter(Boolean)) {
   (SIMPLE as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : Number.isNaN(Number(v)) ? v : Number(v);
 }
 const ARM = process.env.ARM ?? ARGS.match(/arm=(\S+)/)?.[1] ?? 'simple';
+// scorecard=1: the wide plan's scorecard and rails a game (scorecard.ts)
+const SCORECARD = /(?:^|\s)scorecard=1(?:\s|$)/.test(ARGS);
 
 for (const [seed, corpName, runnerName] of jobs) {
   const t0 = Date.now();
@@ -111,6 +116,13 @@ for (const [seed, corpName, runnerName] of jobs) {
   // agendaCounters cards (Moon Pool): uses, HQ agendas trashed, counters placed on agendas
   const agendaLine = { uses: 0, hqAgendas: 0, counters: 0, onAgenda: 0 };
   const use = (t: string) => (cards[t] ??= [0, 0, 0, 0, 0, 0]);
+  // The Runner's own clicks on basic draws and credits, and per watched card title: [played or installed, ability uses, turns in the grip]
+  const runnerBasics = { draws: 0, credits: 0 };
+  const watched: Record<string, number[]> = { 'Dr. Nuka Vrolyck': [0, 0, 0], 'The Class Act': [0, 0, 0] };
+  // The Runner's hand-limit discards; last = no other copy left in the grip or installed
+  const disc = { all: 0, last: 0 };
+  let lastRunnerTurn = -1;
+  const card = SCORECARD ? scorecardRecorder() : undefined;
   let steps = 0;
   for (; steps < 20000; steps++) {
     const s = gr.state;
@@ -118,6 +130,29 @@ for (const [seed, corpName, runnerName] of jobs) {
     if (!gr.step()) break;
     const a = gr.state;
     const act = gr.last as GameAction;
+    card?.step(s, act, a);
+    const discarding = activePrompt(s);
+    if (discarding?.kind === 'discard' && discarding.side === 'runner') {
+      const kept = new Set(a.runner.grip.map(c => c.instanceId));
+      const rig = a.runner.rig;
+      const have = new Set([...a.runner.grip, ...rig.programs, ...rig.hardware, ...rig.resources].map(c => cardDef(c).title));
+      const gone = s.runner.grip.filter(c => !kept.has(c.instanceId)).map(c => cardDef(c).title);
+      disc.all += gone.length;
+      disc.last += new Set(gone.filter(t => !have.has(t))).size;
+    }
+    if (act.player === 'runner' && s.activePlayer === 'runner') {
+      if (s.turnNumber !== lastRunnerTurn) {
+        lastRunnerTurn = s.turnNumber;
+        for (const t of new Set(s.runner.grip.map(c => cardDef(c).title))) if (watched[t]) watched[t][2]++;
+      }
+      if (act.type === 'DRAW_CARD') runnerBasics.draws++;
+      if (act.type === 'GAIN_CREDIT') runnerBasics.credits++;
+      if (act.type === 'INSTALL_CARD' || act.type === 'PLAY_OPERATION_OR_EVENT' || act.type === 'USE_ABILITY') {
+        const c = findCardAnywhere(s, act.cardInstanceId);
+        const w = c && watched[cardDef(c).title];
+        if (w) w[act.type === 'USE_ABILITY' ? 1 : 0]++;
+      }
+    }
     // Corp turn start (its first main-phase action, after the mandatory draw): HQ agendas, windows
     if (s.activePlayer === 'corp' && act.player === 'corp' && !s.turnStep && !s.activeRun && s.corp.clicks === s.corp.maxClicks && s.turnNumber !== lastTurn && !s.pendingPrompts.length) {
       lastTurn = s.turnNumber;
@@ -343,9 +378,13 @@ for (const [seed, corpName, runnerName] of jobs) {
       stolen,
       iceSpend,
       steps,
+      runnerBasics,
+      watched,
+      disc,
       secs: (Date.now() - t0) / 1000,
       corpSecs: clock.ms / 1000,
       corpCalls: clock.calls,
+      ...(card ? { scorecard: card.result(s) } : {}),
       cards,
       kinds,
       agendaLine,

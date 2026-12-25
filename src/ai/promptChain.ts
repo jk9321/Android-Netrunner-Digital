@@ -32,6 +32,8 @@ export interface ChainWork {
   left: number;
   used: number;
   readonly oneStep: boolean;
+  /** Set on refuseOverrun's own work: scoreAnswer only counts an answer, and a chain ends at its first question. */
+  readonly counting?: boolean;
 }
 /** Where an answer is scored: the prompt's work, and how deep in its chain (0: the prompt itself). */
 export interface ChainAt {
@@ -41,8 +43,9 @@ export interface ChainAt {
 
 /**
  * The budget of chained work per answered prompt: a bound on work, not a value (as the settle's SETTLE_DEPTH).
- * Its size, 150, was counted (the scored answers per answered prompt): every real prompt fits (max 135), and 10 nested chains in rankings and playouts go past it
- * (Poétrï 8, Off the Books 2), each then scored at one step. An object so a measurement script can lift it; play never
+ * Its size, 150, was counted (the scored answers per answered prompt): most prompts fit; those past it (an install pick
+ * whose trojans each ask which ice, Poétrï's and Off the Books's nested chains) are scored at one step, the Runner's from the start where the
+ * count is sure (refuseOverrun). An object so a measurement script can lift it; play never
  * writes it.
  */
 export const CHAIN_BUDGET = { size: 150 };
@@ -67,6 +70,40 @@ export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
 }
 
 /**
+ * Throws, so that withChainWork scores the prompt at one step, when chaining the Runner prompt's `actions` (the answers
+ * the caller is about to score) must pass the budget: the same end as scoring them until it is spent, without that work.
+ * The count is meant as a lower bound on the scored answers. It takes the chains followChain follows, on the
+ * boards the scoring reads (simulate serves them again), and of each only the first question (later ones only add), and
+ * only a choice whose options are all payable as listed (no `needs`): each option is then one scored answer, whatever the
+ * scores (a pick of cards can score fewer). That the answering code does score every option, with no card's own answer
+ * ahead of it, is asked of that code once for each card's step (`counting`); a step that scores any other number counts 0.
+ * So that no attempt that fits is refused is measured, not certain (none of 820 refusals in 285 games): another question
+ * of the same step could score fewer. A wrong refusal costs that one prompt its chains: it is scored at one step.
+ * Inside a chain (depth > 0) the budget is shared with the answers around it, and nothing is refused here.
+ */
+export function refuseOverrun(state: GameState, prompt: Prompt, actions: GameAction[], side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): void {
+  if (side !== 'runner' || at.depth > 0 || at.work.oneStep || at.work.counting || !('source' in prompt)) return;
+  const asked: { action: GameAction; after: GameState; step: string; options: number }[] = [];
+  for (const action of actions) {
+    const after = simulate(state, action);
+    const next = after && activePrompt(after);
+    if (next?.kind !== 'effect_choice' || next.side !== side || next.source.instanceId !== prompt.source.instanceId || next.options.some(o => o.needs)) continue;
+    asked.push({ action, after: after!, step: next.source.step, options: next.options.length });
+  }
+  if (sum(asked) <= at.work.left) return;
+  const how = pricing().known[side] ? arrivalHow(state, side, true) : null;
+  const scoresAll = new Map<string, boolean>();
+  for (const { action, after, step, options } of asked) {
+    if (scoresAll.has(step)) continue;
+    const work: ChainWork = { left: Infinity, used: 0, oneStep: false, counting: true };
+    followChain(prompt, state, action, after, side, memory, { work, depth: 0 }, how);
+    scoresAll.set(step, work.used === options);
+  }
+  if (sum(asked.filter(a => scoresAll.get(a.step))) > at.work.left) throw new ChainBudgetOut();
+}
+const sum = (asked: { options: number }[]) => asked.reduce((n, a) => n + a.options, 0);
+
+/**
  * One answer's score, the one-answer scorer every site that scores an answer calls (the fallback below,
  * greedyCards, the run term's runPrice, the Runner's 'again' path). It follows the answer's chain (followChain), and
  * makes ONE answer frame: the caller's known set and every seen arrival of the chain still in the hand
@@ -84,6 +121,10 @@ export function scoreAnswer(
   at: ChainAt,
   finish?: (score: number, board: GameState) => number
 ): number {
+  if (at.work.counting) {
+    at.work.used++;
+    return 0;
+  }
   if (at.depth > 0) {
     at.work.used++;
     if (--at.work.left < 0) throw new ChainBudgetOut();
@@ -158,11 +199,12 @@ function followChain(
       // followed, so "use" is judged after that answer, on the same footing as "no" (the turn passed). A general yes/no is
       // not followed
       if (!uses && (typeof id !== 'string' || !answerNames(undefined, last).has(id))) return out(state, 'end');
-      if (chainStats.on) bump(chainStats.widened, `${prompt.source.cardCode}:${next.source.step ?? ''}:${at.depth + depth + 1}`);
-      if (chainStats.on && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
+      if (chainStats.on && !at.work.counting) bump(chainStats.widened, `${prompt.source.cardCode}:${next.source.step ?? ''}:${at.depth + depth + 1}`);
+      if (chainStats.on && !at.work.counting && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }
     const inner: ChainAt = { work: at.work, depth: at.depth + depth + 1 };
     const answer = withKnownCards(side, seen, () => answerPrompt(state, side, memory, inner));
+    if (at.work.counting) return out(state, 'end');
     const resolved = simulate(state, answer);
     if (!resolved) return out(state, 'end');
     for (const id of answerNames(next, answer)) named.add(id);

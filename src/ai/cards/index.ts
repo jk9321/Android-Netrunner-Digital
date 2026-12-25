@@ -71,6 +71,7 @@ export const runnerTurnStartCountersOf = (code: string, kind: CounterType): numb
 export const clicksGivenOf = (code: string): number => CARDS[code]?.clicksGiven ?? 0;
 /** A card whose payoff counts iced remotes with a root card (CardAI countsIcedRoots). */
 export const countsIcedRootsOf = (code: string): boolean => !!CARDS[code]?.countsIcedRoots;
+export const returnsOnScoreOf = (code: string): boolean => !!CARDS[code]?.returnsOnScore;
 /** A card whose ability trades agendas for advancement counters (CardAI agendaCounters), or undefined. */
 export const agendaCountersOf = (code: string): CardAI['agendaCounters'] => CARDS[code]?.agendaCounters;
 /** A card that pays more on a server with no ice (CardAI bareBonus). */
