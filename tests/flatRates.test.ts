@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
-import { coreSlotWorth, coreStep, damageWorth, handSlotTurn } from '../src/ai/damageClock';
+import { coreSlotWorth, coreStep, damageWorth, handSlotGain, handSlots, handSlotTurn } from '../src/ai/damageClock';
 import { turnsLeft } from '../src/ai/cardProfiles';
 import { playedWorth } from '../src/ai/handValues';
 import { sideStrength } from '../src/ai/evaluate';
 import { cardRate, flatlineWorth, pointGain, pointValue } from '../src/ai/valueModel';
 import { newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
 
@@ -65,6 +66,28 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     // Below 0 the Runner is flatlined at its discard step
     const low = { ...s, runner: { ...s.runner, coreDamage: 4, handSizeLimit: 1 } };
     expect(coreStep(low, 2, 0)).toBe(flatlineWorth(low));
+  });
+
+  it('a hand slot above the starting hand holds one card more, not one a turn (rules 5.5.3a, 5.5.3b)', () => {
+    const s = newGame();
+    const [slot, turn] = [coreSlotWorth(s), handSlotTurn(s)];
+    expect(handSlots(s, 5, 8)).toBeCloseTo(3 * turn);
+    expect(handSlots(s, 4, 8)).toBeCloseTo(slot + 3 * turn);
+    expect(handSlots(s, 2, 5)).toBeCloseTo(3 * slot);
+    // Three slots more (Marrow) win back the ones core damage took first
+    const hurt: GameState = { ...s, runner: { ...s.runner, coreDamage: 2, handSizeLimit: 3 } };
+    expect(handSlotGain(hurt, 3)).toBeCloseTo(2 * coreSlotWorth(hurt) + handSlotTurn(hurt));
+  });
+
+  it('core damage and a card that adds hand size add up to the hand size’s own worth: coreStep is the board’s step with Marrow out', () => {
+    const s = newGame();
+    s.runner.grip = s.runner.grip.slice(0, 2);
+    s.runner.rig.hardware.push(createCardInstance(s, '33006'));
+    s.runner.handSizeLimit = 8;
+    const hit: GameState = { ...s, runner: { ...s.runner, coreDamage: 1, handSizeLimit: 7 } };
+    const board = inDecision(s, 'runner', () => sideStrength(s, 'runner', 'runner') - sideStrength(hit, 'runner', 'runner'));
+    expect(board).toBeCloseTo(inDecision(s, 'runner', () => coreStep(s, 1)));
+    expect(board).toBeLessThan(inDecision(s, 'runner', () => coreSlotWorth(s)));
   });
 
   it('a breaker in hand is worth what it adds to the rig: nothing more for a type already covered', () => {
