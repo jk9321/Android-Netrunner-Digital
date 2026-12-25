@@ -37,7 +37,7 @@ jobs:
       # archive/<name> and deleted (Jeff 2026-12-20: measurement branches never merge).
       # KEEP_UNMERGED lists parked work that must stay however old it gets.
       STALE_DAYS: '7'
-      KEEP_UNMERGED: 'ai-runner-cardpass ai-runner-cardpass-r348 ai-teacher-net-gate ai-teacher-net-gate-r0 ai-dp16-behaviour ai-corp-stake-b ai-corp-gate-grade'
+      KEEP_UNMERGED: 'ai-runner-cardpass ai-runner-cardpass-r348 ai-teacher-net-gate ai-teacher-net-gate-r0 ai-dp16-behaviour ai-corp-stake-b ai-corp-gate-grade datastream-bridge'
       # ONE-TIME delete list (empty; sixth list ran 2026-12-20, run 50670122838): abandoned branches with unmerged
       # commits that the merged-only rule keeps forever. Format: name@sha. Runs ONLY on a
       # manual run (Actions > Cleanup merged branches > Run workflow; untick dry run for real).
