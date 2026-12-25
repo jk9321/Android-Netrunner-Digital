@@ -690,11 +690,12 @@ export const handSlotTurn = (state: GameState): number => P(K.coreSlotUse) * car
 /**
  * Worth of a hand slot lost to core damage for the rest of the game (rule 5.5.3b): its worth a turn over the turns left. The
  * damage clock reads the lower limit for the Corp's next turn only. Not at an effect's risk (perTurn): no card holds the
- * loss, so nothing can end it. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
+ * loss, so nothing can end it. The turns are the decision's: read on each board, a score inside the line would reprice
+ * the core damage already taken. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
  * registry V19.
  */
 export function coreSlotWorth(state: GameState): number {
-  return handSlotTurn(state) * turnsLeft(state);
+  return handSlotTurn(state) * turnsLeft(pricing().anchor?.root ?? state);
 }
 
 /** The maximum hand size the Runner starts at (rule 5.5.3a). */

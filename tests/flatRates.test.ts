@@ -54,6 +54,8 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     const late = structuredClone(s);
     late.corp.score = 6;
     expect(coreSlotWorth(late)).toBeLessThan(coreSlotWorth(s) / 2);
+    // Inside one decision a score doesn't reprice the core damage already taken
+    expect(inDecision(s, 'runner', () => coreSlotWorth(late) / handSlotTurn(late))).toBeCloseTo(turnsLeft(s));
     expect(coreStep(s, 0)).toBe(0);
     // The step is the board's: the Runner's side less the same board with the core damage taken (evaluate.ts sideStrength)
     const hit = (g: GameState, k: number): GameState => ({ ...g, runner: { ...g.runner, coreDamage: g.runner.coreDamage + k, handSizeLimit: g.runner.handSizeLimit - k } });
