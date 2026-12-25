@@ -1,10 +1,12 @@
 /** Plays each board of boards.jsonl to the end of the game twice on the same redeals of the hidden cards: `run`, the recorded
  *  run and then today's AI; `bar`, that server barred for the rest of the turn (engine/actions/run.ts BAR: the basic action,
  *  cards that start runs and every board the look-ahead builds).
+ *  real=1: the Corp's real cards, only the luck changed (else the hidden cards redealt by the Runner's belief).
  *  ARGS="worlds=16" SHARD=0/256 OUT_DIR=out bun scripts/r474/play.ts ; World 0 is the real board, for the checks only. */
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { activePrompt, cardDef, executeAction, type GameState } from '../../src/core';
 import { BAR } from '../../src/core/engine/actions/run';
+import { createRng, shuffleInPlace } from '../../src/core/rng';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { withPricing } from '../../src/ai/pricing';
@@ -15,6 +17,15 @@ import { start } from './scan';
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const ARGS = process.env.ARGS ?? '';
 const W = Number(ARGS.match(/worlds=(\d+)/)?.[1] ?? 16), ZERO = /zero=1/.test(ARGS), LIMIT = Number(ARGS.match(/limit=(\d+)/)?.[1] ?? 1e9);
+/** The real board with only the luck changed: new dice, and R&D and the stack in a new order where neither player knows a card's place. */
+const REAL = /real=1/.test(ARGS);
+function shuffled(from: any, seed: number): any {
+  const s = structuredClone(from);
+  s.rng = createRng(seed);
+  if (!s.corp.rdKnownToRunner?.length && !s.corp.rdKnownToCorp?.length) shuffleInPlace(s.rng, s.corp.rd);
+  if (!s.runner.stack.some((c: any) => c.runnerKnows || c.faceUp)) shuffleInPlace(s.rng, s.runner.stack);
+  return s;
+}
 const out = process.env.OUT_DIR ?? 'out';
 mkdirSync(out, { recursive: true });
 const HELD = /^(A Perfect Flag|nobody has to drown|Twink by the Pool|KhusYUM|Up in Arms|goodstuff MuslihaT|BLUE TSUNAMI)/;
@@ -73,6 +84,7 @@ tasks.filter((_, x) => x % shards === shard).slice(0, LIMIT).forEach(({ b, i, w 
   else Object.assign(row, { game: i - boards.slice(0, i + 1).filter(x => x.seed === b.seed).length + 1, grip: b.grip, damage: b.damage, prize: b.prize });
   try {
     if (w === 0) row.free = show(s, agents().runner.chooseAction(structuredClone(s))) === show(s, run);
+    else if (REAL) s = shuffled(s, 474_000_000 + w * 131 + b.seed);
     else s = { ...structuredClone(withPricing({ decisionSeed: 474_000_000 + w * 131 + b.seed } as never, () => guessRunnerView(s, HIDDEN_DRAW_SAMPLE))), stops: s.stops };
     const [A, B] = [arm(s, run, false, w === 0 ? g.moves.slice(b.at + 1) : undefined), arm(s, run, true)];
     if (held) for (const a of [A, B] as any[]) { delete a.acts; }

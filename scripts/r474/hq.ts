@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import '../../src/ai';
+import { cardDef, executeAction } from '../../src/core';
+import { withPricing } from '../../src/ai/pricing';
+import { guessRunnerView } from '../../src/ai/runnerReply';
+import { HIDDEN_DRAW_SAMPLE } from '../../src/ai/turnPlanner';
+import { start } from './scan';
+const boards = readFileSync('scripts/r474/boards.jsonl', 'utf8').trim().split('\n').map(l => JSON.parse(l));
+const games = JSON.parse(readFileSync('scripts/r474/games.json', 'utf8'));
+const [k, n] = process.argv[2].split('/').map(Number);
+const ag = (cs: any[]) => cs.filter(c => cardDef(c).type_code === 'agenda').length;
+boards.forEach((b, i) => {
+  if (i % n !== k) return;
+  let s: any = start(games[b.seed]);
+  for (const m of games[b.seed].moves.slice(0, b.at)) s = executeAction(s, m);
+  const g = Array.from({ length: 16 }, (_, w) => withPricing({ decisionSeed: 474_000_000 + (w + 1) * 131 + b.seed } as never, () => guessRunnerView(s, HIDDEN_DRAW_SAMPLE))) as any[];
+  const roots = (x: any) => ag(Object.values(x.corp.servers).flatMap((v: any) => v.root));
+  const mean = (f: (x: any) => number) => g.reduce((a, x) => a + f(x), 0) / 16;
+  console.log(JSON.stringify({ i, seed: b.seed, server: b.server, hq: s.corp.hq.length, t: ag(s.corp.hq), g: mean(x => ag(x.corp.hq)), rt: roots(s), rg: mean(roots), top: ag(s.corp.rd.slice(0, 1)), topg: mean(x => ag(x.corp.rd.slice(0, 1))), all: ag(s.corp.hq) + ag(s.corp.rd) + roots(s), allg: mean(x => ag(x.corp.hq) + ag(x.corp.rd) + roots(x)) }));
+});
