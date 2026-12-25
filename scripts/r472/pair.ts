@@ -171,5 +171,7 @@ function play(seed: number, corp: Deck, runner: Deck, arm: Arm) {
   const s = game.state;
   console.log(JSON.stringify({ seed, corp: corp.name, runner: runner.name, arm: arm.name, winner: s.winner ?? null, why: s.winReason ?? null, cp: s.corp.score, rp: s.runner.score, turns: s.turnNumber, moves: digest.digest('hex').slice(0, 12), chances, swaps, looks, runs, archives, stolen, fates, board, sec: Math.round((performance.now() - t0) / 1000) }));
 }
-const jobs = deals.slice(0, n).flatMap(d => ARMS.map(arm => [d, arm] as const));
+/** corps=<name starts, comma-separated>: only the deals of those Corps, on the seeds they have in the whole set. */
+const wanted = arg('corps', '').split(',').filter(Boolean);
+const jobs = deals.filter(([, c]) => !wanted.length || wanted.some(w => c.name.startsWith(w))).slice(0, n).flatMap(d => ARMS.map(arm => [d, arm] as const));
 for (const [[seed, corp, runner], arm] of jobs.filter((_, i) => i % shards === shard)) play(seed, corp, runner, arm);
