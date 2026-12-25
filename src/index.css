@@ -2434,8 +2434,32 @@
   animation: mode-slide-in 160ms ease-out both;
 }
 
+/* The opening screen's choices slide up and away, then the deck picker comes up from below. No forwards fill on the
+   way in: a transform left on the picker would trap its fixed and sticky children. */
+@keyframes opening-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-160px);
+  }
+}
+@keyframes picker-enter {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}
+
+.animate-opening-leave {
+  animation: opening-leave 200ms ease-in forwards;
+}
+.animate-picker-enter {
+  animation: picker-enter 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-mode-slide {
+  .animate-mode-slide,
+  .animate-opening-leave,
+  .animate-picker-enter {
     animation: none;
   }
 }

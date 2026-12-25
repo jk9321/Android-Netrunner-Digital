@@ -11,8 +11,8 @@ import { DeckPicker } from '../src/ui/components/DeckPicker';
 import type { SideFilter } from '../src/ui/deckPickerUtils';
 import { DeckListColumn } from '../src/ui/components/DeckListColumn';
 import type { OnlineRole, PlayMode } from '../src/ui/components/DeckPicker';
-import { FACTIONS, filterDecks, inFormat, matchesDeckQuery, needsFilters, summarize } from '../src/ui/deckPickerUtils';
-import { STARTER_DECKS, DeckList, betaDefaultDecks } from '../src/data/decks';
+import { FACTIONS, filterDecks, inFormat, matchesDeckQuery, needsFilters, randomChoices, summarize } from '../src/ui/deckPickerUtils';
+import { STARTER_DECKS, DeckList, betaDefaultDecks, randomDeckPool } from '../src/data/decks';
 import { NRDB_TEST_DECKS } from '../src/data/testDecks/nrdb';
 import { LOBBY_ERROR_TEXT, codeFromPath, createGame, inviteLink, joinGame, lookupGame, onlineDeckProblems, roomPresence, submission } from '../src/net/lobby';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
@@ -67,8 +67,8 @@ function render(mode: PlayMode, opts: { role?: OnlineRole; lobby?: LobbyInfo; ho
   );
 }
 
-/** The deck column headings, in order. */
-const columns = (html: string) => [...html.matchAll(/<h2 class="font-cyber[^"]*">([^<]*)<\/h2>/g)].map(m => m[1].replace(/&#x27;/g, "'"));
+/** The chosen decks' headings, in order. */
+const columns = (html: string) => [...html.matchAll(/<h2 class="font-mono[^"]*">([^<]*)<\/h2>/g)].map(m => m[1]);
 const has = (html: string, testId: string) => html.includes(`data-testid="${testId}"`);
 
 /** The deck entry's opening tag. */
@@ -84,16 +84,16 @@ describe('Start screen: each way of playing shows what it needs', () => {
     const html = render('computer');
     expect(has(html, 'opponent-ai-corp') && has(html, 'opponent-ai-runner')).toBe(true);
     expect(has(html, 'difficulty-normal') || has(html, 'difficulty-hard')).toBe(false);
-    expect(columns(html)).toEqual(["COMPUTER'S CORP DECK", 'YOUR RUNNER DECK']);
+    expect(columns(html)).toEqual(['Computer plays Corp', 'You play Runner']);
     expect(has(html, 'start-game')).toBe(true);
     stubStorage({ 'netrunner.opponent': 'ai-runner' });
-    expect(columns(render('computer'))).toEqual(['YOUR CORP DECK', "COMPUTER'S RUNNER DECK"]); // Corp left either way
+    expect(columns(render('computer'))).toEqual(['You play Corp', 'Computer plays Runner']); // Corp left either way
   });
 
   it('Pass and play: no settings, both decks as before', () => {
     const html = render('hotseat');
     expect(has(html, 'difficulty-normal') || has(html, 'opponent-ai-corp')).toBe(false);
-    expect(columns(html)).toEqual(['CORP DECK', 'RUNNER DECK']);
+    expect(columns(html)).toEqual(['Corp', 'Runner']);
     expect(has(html, 'start-game')).toBe(true);
   });
 
@@ -102,7 +102,7 @@ describe('Start screen: each way of playing shows what it needs', () => {
     for (const id of ['online-host', 'online-join', 'host-side-corp', 'host-side-runner', 'host-format-startup', 'host-format-standard', 'host-format-casual', 'create-game']) {
       expect(has(html, id), id).toBe(true);
     }
-    expect(columns(html)).toEqual(['YOUR RUNNER DECK']);
+    expect(columns(html)).toEqual(['You play Runner']);
     expect(has(html, 'start-game')).toBe(false);
   });
 
@@ -118,7 +118,7 @@ describe('Start screen: each way of playing shows what it needs', () => {
     expect(html).toContain('data-testid="lobby-identity">The Syndicate: Profit over Principle<');
     expect(html).toContain('data-testid="lobby-format">Casual<');
     expect(html).toContain('data-testid="lobby-your-side">Runner<');
-    expect(columns(html)).toEqual(['YOUR RUNNER DECK']);
+    expect(columns(html)).toEqual(['You play Runner']);
     expect(has(html, 'join-game')).toBe(true);
   });
 
@@ -126,6 +126,15 @@ describe('Start screen: each way of playing shows what it needs', () => {
     const html = render('online', { joinCode: 'K7QM2X' });
     expect(html).toMatch(/data-testid="join-code"|id="join-code"/);
     expect(html).toContain('value="K7QM-2X"');
+  });
+});
+
+describe('Start screen: the opening screen', () => {
+  it('shows only the ways to play, and no decks until one is picked', () => {
+    const html = renderToStaticMarkup(<DeckPicker opening initialCorpDeckId={corpStarter.id} initialRunnerDeckId={runnerStarter.id} onStart={() => {}} />);
+    for (const id of ['opening-choices', 'mode-computer', 'mode-hotseat', 'mode-online', 'report-bug', 'picker-import-deck', 'picker-mute-toggle']) expect(has(html, id), id).toBe(true);
+    for (const id of ['deck-slots', 'deck-columns', 'start-game', 'start-game-phone']) expect(has(html, id), id).toBe(false);
+    expect(has(render('computer'), 'opening-choices')).toBe(false);
   });
 });
 
@@ -269,56 +278,58 @@ describe('Deck picker format filter', () => {
     expect(needsFilters([find('syndicate-starter'), find('catalyst-starter')])).toBe(false);
   });
 
-  const column = (summaries: typeof beta, props: Partial<React.ComponentProps<typeof DeckListColumn>> = {}) =>
+  const all: SideFilter = { show: 'all', faction: null };
+  const column = (props: Partial<React.ComponentProps<typeof DeckListColumn>> = {}) =>
     renderToStaticMarkup(
       <DeckListColumn
         side="corp"
         selected="syndicate-starter"
-        summaries={summaries}
+        decks={[find('syndicate-starter'), find('nrdb-lizard-enforcement')]}
+        query=""
+        onQuery={() => {}}
         favorites={[]}
         hidden={[]}
+        hiddenCount={0}
         showHidden={false}
         onToggleShowHidden={() => {}}
-        listedDecks={() => summaries}
         onSelect={() => {}}
         onToggleFavorite={() => {}}
         onViewDeck={() => {}}
+        onCopyDeck={() => {}}
         onEditDeck={() => {}}
         onNewDeck={() => {}}
-        onCopyDeck={() => {}}
-        onDeleteDeck={() => {}}
-        onHideDeck={() => {}}
-        onRestoreDeck={() => {}}
-        onRememberScroll={() => {}}
         onScrollList={() => {}}
         {...props}
       />,
     );
-  const all: SideFilter = { show: 'all', faction: null };
 
-  it('lists only the format\'s decks, and names the selected deck above the list', () => {
-    const startup = beta.find(s => s.deck.side === 'corp' && inFormat(s, 'startup'))!;
-    const html = column([startup, find('nrdb-lizard-enforcement'), find('syndicate-starter')], { format: 'startup', filter: all });
-    expect(html).toContain(`data-testid="deck-${startup.deck.id}"`);
-    expect(html).not.toContain('data-testid="deck-nrdb-lizard-enforcement"');
-    expect(html).toMatch(/data-testid="selected-corp"[^>]*>The Syndicate \(starter\)</);
+  it('names each filter that is on above the list; without filters the column has no filter controls', () => {
+    const html = column({ filter: { show: 'starred', faction: 'nbn' }, onFilter: () => {}, format: 'startup', onFormat: () => {} });
+    for (const id of ['active-filter-corp-format', 'active-filter-corp-faction', 'active-filter-corp-show']) expect(has(html, id), id).toBe(true);
+    expect(html).toMatch(/data-testid="listed-count-corp">2 decks</);
+    expect(has(column({ filter: all }), 'active-filter-corp-show')).toBe(false);
+    // Online the game's own format decides
+    expect(has(column({ filter: all, format: 'startup' }), 'active-filter-corp-format')).toBe(false);
+    expect(has(column(), 'filters-corp')).toBe(false);
   });
 
-  it('Random picks only from what is listed', () => {
-    const off = /data-testid="random-corp-deck"[^>]*disabled=""|disabled=""[^>]*data-testid="random-corp-deck"/;
-    const decks = [find('syndicate-starter'), find('nrdb-lizard-enforcement')];
-    expect(column(decks, { filter: all })).not.toMatch(off);
-    // The one other deck is a Standard Jinteki deck
-    expect(column(decks, { filter: all, format: 'startup' })).toMatch(off);
-    expect(column(decks, { filter: { show: 'all', faction: 'nbn' } })).toMatch(off);
-    expect(column(decks, { filter: { show: 'mine', faction: null } })).toMatch(off);
+  it('Random picks only from what is listed: never a hidden deck, one illegal online, or a starter', () => {
+    const [starter, lizard] = [find('syndicate-starter'), find('nrdb-lizard-enforcement')];
+    const pool = (...args: Parameters<typeof randomChoices>) => randomDeckPool(randomChoices(...args), 'corp').map(d => d.id);
+    expect(pool([starter, lizard], [])).toEqual([lizard.deck.id]);
+    expect(pool([starter, lizard], [lizard.deck.id])).toEqual([]);
+    expect(pool([starter, lizard], [], new Map([[lizard.deck.id, ['Not legal']]]))).toEqual([]);
+    expect(pool([starter], [])).toEqual([]);
   });
 
-  it('only the selected deck shows its details and buttons', () => {
-    const html = column([find('syndicate-starter'), find('nrdb-lizard-enforcement')]);
-    expect(html).toContain('data-testid="copy-syndicate-starter"');
-    expect(html).not.toContain('data-testid="copy-nrdb-lizard-enforcement"');
-    expect(html).toContain('data-testid="favorite-nrdb-lizard-enforcement"');
+  it('hide, delete and Random sit by the chosen deck; each row has view and copy, and edit on your own decks', () => {
+    const row = column();
+    for (const id of ['row-view', 'row-copy']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(true);
+    for (const id of ['row-edit', 'hide', 'delete']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(false);
+    expect(has(column({ decks: [summarize(tweaked)] }), `row-edit-${tweaked.id}`)).toBe(true);
+    expect(has(row, 'favorite-nrdb-lizard-enforcement')).toBe(true);
+    const html = render('computer');
+    for (const id of ['random-corp-deck', 'view-selected-corp', `copy-${corpStarter.id}`, `hide-${corpStarter.id}`]) expect(has(html, id), id).toBe(true);
   });
 
   it('filters by faction, starred, own and recent decks, recent ones last played first', () => {

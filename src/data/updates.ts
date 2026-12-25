@@ -21,6 +21,21 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-25-start-screen-ai',
+    date: 'December 25, 2026',
+    title: 'A new start screen and sharper AIs',
+    items: [
+      { text: 'UI/UX: New start screen. Pick how you want to play, then your decks, with a Corp/Runner switch. Point at a deck in the list to view, copy or edit it without selecting it' },
+      { text: 'UI/UX: Deck list filters. Once a side has more than six decks, you can filter by format or faction, or show only recent, starred or your own decks' },
+      { text: 'UI/UX: New animations on phones for cards, credits, damage and runs' },
+      { text: 'AI: The Corp AI now builds wide with decks that reward many remote servers, such as Flood the Market decks, and gets ice on HQ sooner in those decks when it holds an agenda' },
+      { text: 'AI: The Runner AI sets up first when that lets it steal from a remote the same turn, trashes your assets more readily, and plays money cards like Sure Gamble instead of clicking for 1 credit' },
+      { text: 'AI: Both AIs take about a quarter less time to think over a game, and no longer play worse when you stop at every window' },
+      { text: 'Bug fixes: Double events and operations played by another card (such as Humanoid Resources or Pivot) now cost their extra click, Bahia Bands\' install is no longer optional once you choose it, and breaking ice with a very long list of subroutines no longer freezes the game' },
+      { text: 'Decks: The Startup ban list is updated to 26.09, so NBN: Reality Plus is legal again' },
+    ],
+  },
+  {
     id: '2026-12-23-stronger-corp-ai',
     date: 'December 23, 2026',
     title: 'A tougher Corp AI and new run panels',

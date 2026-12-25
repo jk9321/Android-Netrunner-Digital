@@ -5,10 +5,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { STARTER_DECKS } from '../src/data/decks';
+import { STARTER_DECKS, randomDeckPool } from '../src/data/decks';
 import { readStorage, readStorageJson, removeStorage, writeStorage, writeStorageJson } from '../src/ui/storage';
 import { GameHeader } from '../src/ui/components/GameHeader';
 import { DeckPicker } from '../src/ui/components/DeckPicker';
+import { DeckSlot } from '../src/ui/components/DeckSlot';
 import { DeckBuilder, DeckViewer } from '../src/ui/components/DeckBuilder';
 import { RunOverlay } from '../src/ui/components/RunOverlay';
 import { PromptPanel, isPromptDockable } from '../src/ui/components/PromptPanel';
@@ -40,7 +41,7 @@ import { ConnectingScreen, WaitingRoom } from '../src/ui/components/OnlineScreen
 import { ReloadNotice } from '../src/ui/components/ReloadNotice';
 import { GameOverModal } from '../src/ui/components/GameOverModal';
 import { GameOverlays } from '../src/ui/components/GameOverlays';
-import { summarize } from '../src/ui/deckPickerUtils';
+import { randomChoices, summarize } from '../src/ui/deckPickerUtils';
 import { deckComposition, exportDeckText, sortPoolCards } from '../src/ui/deckBuilderUtils';
 import { LocalTable } from '../src/ui/table';
 import { ALL_CARDS } from '../src/data/cards';
@@ -847,41 +848,23 @@ describe('UI component smoke renders', () => {
     expect(html).toMatch(/disabled=""[^>]*data-testid="handoff-ready"|data-testid="handoff-ready"[^>]*disabled=""/);
   });
 
-  it('DeckListColumn disables Random online when the only non-starter alternative is format-illegal', () => {
+  it('Random is disabled online when the only non-starter alternative is format-illegal', () => {
     const customDeck = { ...corpStarter, id: 'custom-corp-illegal', name: 'Illegal Corp Deck', source: 'custom' as const };
     const summaries = [summarize(corpStarter), summarize(customDeck)];
-    const baseProps = {
-      side: 'corp' as const,
-      selected: corpStarter.id,
-      summaries,
-      favorites: [] as string[],
-      hidden: [] as string[],
-      showHidden: false,
-      onToggleShowHidden: () => {},
-      listedDecks: () => summaries,
-      onSelect: () => {},
-      onToggleFavorite: () => {},
-      onViewDeck: () => {},
-      onEditDeck: () => {},
-      onNewDeck: () => {},
-      onCopyDeck: () => {},
-      onDeleteDeck: () => {},
-      onHideDeck: () => {},
-      onRestoreDeck: () => {},
-      onRememberScroll: () => {},
-      onScrollList: () => {},
+    const slot = (problems?: Map<string, string[]>) => {
+      const choices = randomChoices(summaries, [], problems);
+      const noop = () => {};
+      return renderToStaticMarkup(
+        <DeckSlot
+          side="corp" title="You play Corp" summary={summaries[0]} active onShow={noop}
+          canRandomize={randomDeckPool(choices, 'corp').some(d => d.id !== corpStarter.id)} onRandom={noop}
+          isHidden={false} canHide onView={noop} onEdit={noop} onCopy={noop} onDelete={noop} onHide={noop} onRestore={noop}
+        />,
+      );
     };
-
-    const localHtml = renderToStaticMarkup(<DeckListColumn {...baseProps} opts={{}} />);
-    expect(localHtml).not.toMatch(/disabled=""[^>]*data-testid="random-corp-deck"|data-testid="random-corp-deck"[^>]*disabled=""/);
-
-    const onlineBlockedHtml = renderToStaticMarkup(
-      <DeckListColumn
-        {...baseProps}
-        opts={{ online: { format: 'startup', problems: new Map([[customDeck.id, ['Contains cards outside Startup']]]) } }}
-      />,
-    );
-    expect(onlineBlockedHtml).toMatch(/disabled=""[^>]*data-testid="random-corp-deck"|data-testid="random-corp-deck"[^>]*disabled=""/);
+    const disabled = /disabled=""[^>]*data-testid="random-corp-deck"|data-testid="random-corp-deck"[^>]*disabled=""/;
+    expect(slot()).not.toMatch(disabled);
+    expect(slot(new Map([[customDeck.id, ['Contains cards outside Startup']]]))).toMatch(disabled);
   });
 
   it('RunOverlay formats phase labels, flags Let N Subroutines Fire with warning styling, pins subroutines, and collapses wrong-type breakers', () => {
@@ -1197,22 +1180,20 @@ describe('UI component smoke renders', () => {
       <DeckListColumn
         side="corp"
         selected={corpStarter.id}
-        summaries={summaries}
+        decks={summaries}
+        query=""
+        onQuery={() => {}}
+        hiddenCount={0}
         favorites={[]}
         hidden={[]}
         showHidden={false}
         onToggleShowHidden={() => {}}
-        listedDecks={() => summaries}
         onSelect={() => {}}
         onToggleFavorite={() => {}}
-        onViewDeck={() => {}}
-        onEditDeck={() => {}}
-        onNewDeck={() => {}}
         onCopyDeck={() => {}}
-        onDeleteDeck={() => {}}
-        onHideDeck={() => {}}
-        onRestoreDeck={() => {}}
-        onRememberScroll={() => {}}
+        onEditDeck={() => {}}
+        onViewDeck={() => {}}
+        onNewDeck={() => {}}
         onScrollList={() => {}}
         opts={{ online: { format: 'startup', problems: new Map([[customDeck.id, ['Contains cards outside Startup']]]) } }}
       />,

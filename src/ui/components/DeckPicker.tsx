@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileDown, Play, Volume2, VolumeX } from 'lucide-react';
-import { FormatId, SideCode, getFormat } from '../../core';
-import { DECKS, DeckList } from '../../data/decks';
+import { FileDown, Volume2, VolumeX } from 'lucide-react';
+import { FormatId, SideCode } from '../../core';
+import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
 import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
 import { favoritesFirst, loadFavoriteDecks, loadHiddenDecks, loadRecentDecks, rememberPlayedDecks, saveFavoriteDecks, saveHiddenDecks, toggleId } from '../../data/deckPrefs';
 import type { Difficulty } from '../../ai';
@@ -12,30 +12,34 @@ import { parseRoomCode } from '../../net/protocol';
 import type { LobbyInfo } from '../../net/protocol';
 import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, setMusicEnabled } from '../music';
+import { shouldReduceMotion } from '../animations';
 import { showConfirm } from './Dialog';
 import { BugReportButton } from './BugReportButton';
 import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
 import { DeckListColumn } from './DeckListColumn';
+import { DeckSlot } from './DeckSlot';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
+import { OpeningChoices } from './OpeningChoices';
 import {
   AI_DIFFICULTY,
   ColumnOpts,
-  FORMAT_HINTS,
   MODE_KEY,
   OPPONENT_KEY,
   OnlineRole,
   Opponent,
   PlayMode,
-  choiceClass,
   deckFullyVisible,
   deckListElement,
   emptyDeck,
+  filterDecks,
   goClass,
   inFormat,
   loadDeckFilters,
+  matchesDeckQuery,
   needsFilters,
   other,
+  randomChoices,
   remember,
   saveDeckFilters,
   savedHostFormat,
@@ -58,6 +62,8 @@ const BulkImportModal = __BETA_TOOLS__ ? lazy(() => import('../../beta/BulkImpor
 interface DeckPickerProps {
   initialCorpDeckId: string;
   initialRunnerDeckId: string;
+  /** The site's first screen: only the ways to play, and the decks once one is picked. */
+  opening?: boolean;
   onStart: (corpDeck: DeckList, runnerDeck: DeckList, ai: SideCode | null, difficulty: Difficulty) => void;
   /** Hosted or joined an online game: the session to play it with. */
   onOnline?: (session: OnlineSession) => void;
@@ -76,10 +82,13 @@ interface DeckPickerProps {
   initialHost?: { side: SideCode; format: FormatId };
 }
 
+const headerButton = '!min-h-[40px] !px-1.5 sm:!px-2.5 !border !border-slate-700 !bg-none !bg-[#080d14] !text-xs sm:!text-sm !font-normal !text-slate-200 hover:!border-slate-500 whitespace-nowrap';
+
 /** Start screen: choose a Corp deck and a Runner deck, or build your own. */
 export const DeckPicker: React.FC<DeckPickerProps> = ({
   initialCorpDeckId,
   initialRunnerDeckId,
+  opening = false,
   onStart,
   onOnline,
   joinCode = null,
@@ -97,6 +106,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   const [importing, setImporting] = useState(false);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [audioMuted, setAudioMuted] = useState(() => !soundEnabled() && !musicEnabled());
+  const [openingStep, setOpeningStep] = useState<'choose' | 'leaving' | 'left' | null>(opening ? 'choose' : null);
   const togglePreGameMute = () => {
     const nextMuted = !audioMuted;
     setAudioMuted(nextMuted);
@@ -133,12 +143,14 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     saveDeckFilters(next);
   };
   const [recent] = useState(loadRecentDecks);
+  const [queries, setQueries] = useState({ corp: '', runner: '' });
   // Phones show one side's list at a time, starting with the player's own
   const [phoneSide, setPhoneSide] = useState<SideCode | null>(null);
   const [showHidden, setShowHidden] = useState({ corp: false, runner: false });
   // Where the page and each deck list were scrolled, so coming back from the deckbuilder or a decklist lands in the same place
   const scrollMemory = useRef({ page: 0, corp: 0, runner: 0 });
-  const showingList = !editing && !viewing;
+  const showOpening = openingStep === 'choose' || openingStep === 'leaving';
+  const showingList = !editing && !viewing && !showOpening;
   useEffect(() => {
     if (!showingList) return;
     const onScroll = () => (scrollMemory.current.page = window.scrollY);
@@ -176,6 +188,16 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     remember(MODE_KEY, id);
     setOnlineError(null);
     if (id !== 'online') leaveLink();
+  };
+  // The opening screen's cards slide away first, then the decks come up
+  const openWith = (id: PlayMode) => {
+    chooseMode(id);
+    if (shouldReduceMotion()) {
+      setOpeningStep(null);
+      return;
+    }
+    setOpeningStep('leaving');
+    window.setTimeout(() => setOpeningStep('left'), 200);
   };
   const chooseRole = (id: OnlineRole) => {
     setRole(id);
@@ -241,6 +263,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     storeDecks(exists ? customDecks.map(d => (d.id === deck.id ? deck : d)) : [...customDecks, deck]);
     selectFor(deck.side)(deck.id);
     setEditing(null);
+    // A deck built or imported from the opening screen: on to the decks, with it chosen
+    if (showOpening) setOpeningStep(null);
   };
   const deleteDeck = async (deck: DeckList) => {
     if (!(await showConfirm(`Delete "${deck.name}"? This cannot be undone.`, { title: 'Delete deck', confirmLabel: 'Delete', danger: true }))) return;
@@ -329,22 +353,35 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   // Online the game's own format decides, so the format filter is for local games
   const showFormatFilter = mode !== 'online' && longLists;
   const listedFormat = showFormatFilter ? filters.format : null;
-  const visibleSummaries = summaries.filter(s => !hidden.includes(s.deck.id));
   const mySide: SideCode = opponent === 'ai-corp' ? 'runner' : 'corp';
-  const deckColumns: { side: SideCode; opts?: ColumnOpts }[] =
+  const deckColumns: { side: SideCode; title: string; opts?: ColumnOpts }[] =
     mode === 'computer'
       ? // Corp on the left, Runner on the right, whichever side is yours
-        (['corp', 'runner'] as const).map(side => ({
-          side,
-          opts: { title: `${side === mySide ? 'YOUR' : "COMPUTER'S"} ${sideName(side).toUpperCase()} DECK` },
-        }))
+        (['corp', 'runner'] as const).map(side => ({ side, title: `${side === mySide ? 'You play' : 'Computer plays'} ${sideName(side)}` }))
       : mode === 'hotseat'
-        ? [{ side: 'corp' }, { side: 'runner' }]
+        ? (['corp', 'runner'] as const).map(side => ({ side, title: sideName(side) }))
         : onlineFormat && onlineSide
-          ? [{ side: onlineSide, opts: { title: `YOUR ${sideName(onlineSide).toUpperCase()} DECK`, online: { format: onlineFormat, problems: onlineProblemMap } } }]
+          ? [{ side: onlineSide, title: `You play ${sideName(onlineSide)}`, opts: { online: { format: onlineFormat, problems: onlineProblemMap } } }]
           : [];
-  const tabbed = longLists && deckColumns.length > 1;
-  const shownSide = phoneSide ?? mySide;
+  const shownSide = deckColumns.length === 1 ? deckColumns[0].side : (phoneSide ?? mySide);
+  /** The side's decks after the search and the filters. */
+  const listed = (side: SideCode) => {
+    const found = listedDecks(side, selectedFor(side), showHidden[side]).filter(
+      s => (!listedFormat || inFormat(s, listedFormat)) && matchesDeckQuery(s.deck, queries[side], s.displayFormats),
+    );
+    return longLists ? filterDecks(found, filters[side], { starred: favorites, recent }) : found;
+  };
+  const pickRandom = (side: SideCode, choices: DeckList[]) => {
+    const deck = pickRandomDeck(choices, side, selectedFor(side));
+    if (!deck) return;
+    selectFor(side)(deck.id);
+    // Wait for the re-render, then bring the picked deck into view
+    requestAnimationFrame(() => scrollDeckIntoView(side, deck.id));
+  };
+  const leaveList = (go: () => void) => {
+    rememberScroll();
+    go();
+  };
   const startLocal = () => {
     rememberPlayedDecks([corpId, runnerId]);
     onStart(deckById(corpId)!, deckById(runnerId)!, mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null, AI_DIFFICULTY);
@@ -352,16 +389,16 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
 
   return (
     <div className="min-h-[100dvh] relative text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      {/* What's new sits on the right; it renders nothing on beta builds (main only, Jeff 2026-11-17), so beta's picker looks the same */}
-      <div className="w-full flex justify-between items-center gap-2 mb-3 sm:mb-0 sm:w-auto sm:absolute sm:top-4 sm:inset-x-4 sm:pointer-events-none">
-        <div className="flex flex-wrap items-center gap-2 sm:pointer-events-auto">
-          <BugReportButton screen="deck picker" />
+      {/* What's new renders nothing on beta builds (main only, Jeff 2026-11-17) */}
+      <header className="w-full max-w-7xl mb-3 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-start gap-x-2 gap-y-3">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <BugReportButton screen="deck picker" className={headerButton} />
           <button
             type="button"
             onClick={() => setImporting(true)}
             data-testid="picker-import-deck"
             title="Import a deck from a NetrunnerDB export, file or link"
-            className="px-2.5 py-1 rounded-[2px] border border-indigo-500/70 border-b-2 border-b-indigo-400 bg-indigo-950/50 text-indigo-200 hover:border-indigo-400 text-xs font-bold inline-flex items-center gap-1.5 active:translate-y-[1px] active:border-b-[1px]"
+            className={`${headerButton} inline-flex items-center gap-1.5 rounded-[3px]`}
           >
             <FileDown className="w-3.5 h-3.5" /> Import deck
           </button>
@@ -371,13 +408,21 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               onClick={() => setBulkImporting(true)}
               data-testid="bulk-import"
               title="Beta only: fetch many NetrunnerDB decks at once"
-              className="px-2.5 py-1 rounded-[2px] border border-fuchsia-600/80 border-b-2 border-b-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-300 hover:border-fuchsia-400 text-xs font-bold active:translate-y-[1px] active:border-b-[1px]"
+              className={`${headerButton} rounded-[3px]`}
             >
-              Bulk import (beta)
+              Bulk<span className="max-sm:hidden lg:max-xl:hidden"> import</span>
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2 sm:pointer-events-auto">
+        <div className="max-lg:row-start-2 max-lg:col-span-2 text-center">
+          <h1 className="font-cyber font-black tracking-wider text-3xl sm:text-5xl select-none" data-testid="app-title">
+            <span className="text-cyan-400">STACK</span>
+            <span className="text-amber-400 mx-1.5 font-mono font-normal">//</span>
+            <span className="text-pink-500">HEAP</span>
+          </h1>
+          <p className="text-[13px] text-slate-400 mt-1">an unofficial netrunner client</p>
+        </div>
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={togglePreGameMute}
@@ -385,28 +430,15 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             aria-label={audioMuted ? 'Unmute sound and music' : 'Mute sound and music'}
             title={audioMuted ? 'Audio muted — click to unmute sound and music' : 'Mute sound and music before starting'}
             data-testid="picker-mute-toggle"
-            className={`p-1.5 rounded-[2px] border border-b-2 active:translate-y-[1px] active:border-b-[1px] transition-colors ${
-              audioMuted
-                ? 'bg-amber-950/60 border-amber-500/80 border-b-amber-600 text-amber-300'
-                : 'bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 border-slate-700/80 border-b-slate-600 text-slate-400 hover:text-white'
+            className={`w-10 h-10 flex items-center justify-center rounded-[3px] border ${
+              audioMuted ? 'border-amber-500/80 text-amber-300' : 'border-slate-700 bg-[#080d14] text-slate-300 hover:text-white hover:border-slate-500'
             }`}
           >
             {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
           <WhatsNewButton />
         </div>
-      </div>
-
-      <div className="flex flex-col items-center mb-5">
-        <h1 className="font-cyber font-black tracking-wider text-3xl sm:text-5xl select-none" data-testid="app-title">
-          <span className="text-cyan-400">STACK</span>
-          <span className="text-amber-400 mx-1.5 font-mono font-normal">//</span>
-          <span className="text-pink-500">HEAP</span>
-        </h1>
-        <p className="text-xs font-mono text-slate-400 tracking-wide mt-1">
-          <span className="text-slate-500">//</span> an unofficial netrunner client
-        </p>
-      </div>
+      </header>
       {__BETA_TOOLS__ && <FinishedGameOffer />}
       {importing && (
         <Suspense fallback={null}>
@@ -439,141 +471,135 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       {storageFailed && (
         <p className="text-xs text-amber-400 mb-4">This browser would not save your decks, so they will be lost when the page closes.</p>
       )}
-      <OnlineLobbyPanel
-        mode={mode}
-        onChooseMode={chooseMode}
-        opponent={opponent}
-        onChooseOpponent={chooseOpponent}
-        role={role}
-        onChooseRole={chooseRole}
-        hostSide={hostSide}
-        onHostSide={setHostSide}
-        hostFormat={hostFormat}
-        onHostFormat={setHostFormat}
-        codeText={codeText}
-        onCodeTextChange={text => {
-          setCodeText(text);
-          setLobby(null);
-        }}
-        lobby={lobby}
-        onlineError={onlineError}
-        busy={busy}
-        onFindGame={() => void findGame()}
-        selectedProblemsCount={selectedProblems.length}
-        hostProblemsCount={hostProblems.length}
-        joinProblemsCount={joinProblems.length}
-        onStartLocal={startLocal}
-        startOnPhone={!tabbed}
-        onCreateGame={async () => {
-          const deck = deckById(selectedFor(hostSide));
-          if (!deck || !onOnline) return;
-          setBusy('create');
-          setOnlineError(null);
-          const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
-          setBusy(null);
-          if (res.ok) rememberPlayedDecks([deck.id]);
-          if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
-          else setOnlineError(res);
-        }}
-        onJoinGame={async () => {
-          if (!lobby) return;
-          const deck = deckById(selectedFor(other(lobby.hostSide)));
-          if (!deck || !onOnline) return;
-          setBusy('join');
-          setOnlineError(null);
-          const res = await joinGame(lobby.code, { deck, playerId: playerId() }, lobbyFetch);
-          setBusy(null);
-          if (res.ok) rememberPlayedDecks([deck.id]);
-          if (res.ok) onOnline(res.session);
-          else setOnlineError(res);
-        }}
-      />
-      {showFormatFilter && (
-        <div className="w-full max-w-5xl mb-4 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Deck format" data-testid="format-filter">
-          {([null, 'startup', 'standard', 'casual'] as const).map(f => (
-            <button
-              key={f ?? 'all'}
-              type="button"
-              role="radio"
-              aria-checked={filters.format === f}
-              onClick={() => changeFilters({ ...filters, format: f })}
-              title={f ? `Decks built for ${FORMAT_HINTS[f]}` : 'Decks of every format'}
-              data-testid={`format-filter-${f ?? 'all'}`}
-              className={choiceClass(filters.format === f, 'bg-indigo-600 border-indigo-400 text-white')}
-            >
-              {f ? getFormat(f).name : 'All'}{' '}
-              <span className="font-normal opacity-80">{f ? visibleSummaries.filter(s => inFormat(s, f)).length : visibleSummaries.length}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {tabbed && (
-        <div className="md:hidden w-full mb-4 grid grid-cols-2 gap-2" role="group" aria-label="Which side's decks" data-testid="side-tabs">
-          {deckColumns.map(c => (
-            <button
-              key={c.side}
-              type="button"
-              aria-pressed={shownSide === c.side}
-              onClick={() => setPhoneSide(c.side)}
-              data-testid={`side-tab-${c.side}`}
-              className={`min-w-0 px-2.5 py-1.5 rounded-[2px] border border-b-2 text-left ${
-                shownSide !== c.side ? 'border-slate-700 bg-slate-900' : c.side === 'corp' ? 'border-cyan-400 bg-cyan-950' : 'border-pink-400 bg-pink-950'
-              }`}
-            >
-              <span className={`block text-[11px] font-bold ${c.side === 'corp' ? 'text-cyan-300' : 'text-pink-300'}`}>
-                {c.opts?.title ?? `${sideName(c.side).toUpperCase()} DECK`}
-              </span>
-              <span className="block text-xs text-slate-100 truncate">{deckById(selectedFor(c.side))?.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {/* 3. Only the decks that choice needs */}
-      {deckColumns.length > 0 ? (
-        <div className="w-full max-w-5xl flex flex-col md:flex-row gap-6" data-testid="deck-columns">
-          {deckColumns.map(c => (
-            <DeckListColumn
-              key={c.side}
-              side={c.side}
-              className={!tabbed ? '' : shownSide === c.side ? '' : 'hidden md:block'}
-              headingOnPhone={!tabbed}
-              selected={selectedFor(c.side)}
-              onSelect={selectFor(c.side)}
-              opts={c.opts}
-              summaries={summaries}
-              format={listedFormat}
-              filter={longLists ? filters[c.side] : undefined}
-              onFilter={f => changeFilters({ ...filters, [c.side]: f })}
-              onClearFilters={() => changeFilters({ ...filters, format: showFormatFilter ? null : filters.format, [c.side]: { show: 'all', faction: null } })}
-              recent={recent}
-              favorites={favorites}
-              hidden={hidden}
-              showHidden={showHidden[c.side]}
-              onToggleShowHidden={() => setShowHidden(v => ({ ...v, [c.side]: !v[c.side] }))}
-              listedDecks={listedDecks}
-              onToggleFavorite={id => storeFavorites(toggleId(favorites, id))}
-              onViewDeck={setViewing}
-              onEditDeck={setEditing}
-              onNewDeck={side => setEditing(emptyDeck(side))}
-              onCopyDeck={copyDeck}
-              onDeleteDeck={deleteDeck}
-              onHideDeck={hideDeck}
-              onRestoreDeck={id => storeHidden(hidden.filter(h => h !== id))}
-              onRememberScroll={rememberScroll}
-              onScrollList={(side, scrollTop) => (scrollMemory.current[side] = scrollTop)}
-            />
-          ))}
-        </div>
+      {showOpening ? (
+        <OpeningChoices onPick={openWith} leaving={openingStep === 'leaving'} />
       ) : (
-        <div className="w-full max-w-lg rounded-[2px] border border-dashed border-slate-800 bg-[#080d14] p-6 text-center space-y-1.5" data-testid="deck-columns">
-          <p className="text-xs font-bold text-slate-200">Enter a game code above and click Find game</p>
-          <p className="text-xs text-slate-400">Once found, you&apos;ll see the host&apos;s identity and format, and your legal decks for the other side will appear here.</p>
-        </div>
+        <div className={`w-full flex flex-col items-center ${openingStep === 'left' ? 'animate-picker-enter' : ''}`}>
+          <OnlineLobbyPanel
+            mode={mode}
+            onChooseMode={chooseMode}
+            opponent={opponent}
+            onChooseOpponent={chooseOpponent}
+            role={role}
+            onChooseRole={chooseRole}
+            hostSide={hostSide}
+            onHostSide={setHostSide}
+            hostFormat={hostFormat}
+            onHostFormat={setHostFormat}
+            codeText={codeText}
+            onCodeTextChange={text => {
+              setCodeText(text);
+              setLobby(null);
+            }}
+            lobby={lobby}
+            onlineError={onlineError}
+            busy={busy}
+            onFindGame={() => void findGame()}
+            selectedProblemsCount={selectedProblems.length}
+            hostProblemsCount={hostProblems.length}
+            joinProblemsCount={joinProblems.length}
+            onStartLocal={startLocal}
+            onCreateGame={async () => {
+              const deck = deckById(selectedFor(hostSide));
+              if (!deck || !onOnline) return;
+              setBusy('create');
+              setOnlineError(null);
+              const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
+              setBusy(null);
+              if (res.ok) rememberPlayedDecks([deck.id]);
+              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
+              else setOnlineError(res);
+            }}
+            onJoinGame={async () => {
+              if (!lobby) return;
+              const deck = deckById(selectedFor(other(lobby.hostSide)));
+              if (!deck || !onOnline) return;
+              setBusy('join');
+              setOnlineError(null);
+              const res = await joinGame(lobby.code, { deck, playerId: playerId() }, lobbyFetch);
+              setBusy(null);
+              if (res.ok) rememberPlayedDecks([deck.id]);
+              if (res.ok) onOnline(res.session);
+              else setOnlineError(res);
+            }}
+          >
+            {deckColumns.length > 0 && (
+              <div className={`w-full grid gap-2.5 md:gap-6 ${deckColumns.length > 1 ? 'grid-cols-2' : 'max-w-2xl'}`} data-testid="deck-slots">
+                {deckColumns.map(({ side, title, opts }) => {
+                  const summary = summaries.find(s => s.deck.id === selectedFor(side));
+                  if (!summary) return null;
+                  const choices = randomChoices(listed(side), hidden, opts?.online?.problems);
+                  return (
+                    <DeckSlot
+                      key={side}
+                      side={side}
+                      title={title}
+                      summary={summary}
+                      active={shownSide === side}
+                      onShow={() => {
+                        setPhoneSide(side);
+                        scrollDeckIntoView(side, summary.deck.id);
+                      }}
+                      online={opts?.online && { format: opts.online.format, problems: opts.online.problems.get(summary.deck.id) ?? [] }}
+                      canRandomize={randomDeckPool(choices, side).some(d => d.id !== summary.deck.id)}
+                      onRandom={() => pickRandom(side, choices)}
+                      isHidden={hidden.includes(summary.deck.id)}
+                      canHide={listedDecks(side, '', false).length > 1}
+                      onView={deck => leaveList(() => setViewing(deck))}
+                      onEdit={deck => leaveList(() => setEditing(deck))}
+                      onCopy={deck => leaveList(() => copyDeck(deck))}
+                      onDelete={deleteDeck}
+                      onHide={hideDeck}
+                      onRestore={id => storeHidden(hidden.filter(h => h !== id))}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </OnlineLobbyPanel>
+          {deckColumns.length > 0 ? (
+            <div className={`w-full flex gap-6 ${deckColumns.length > 1 ? 'max-w-6xl' : 'max-w-2xl'}`} data-testid="deck-columns">
+              {deckColumns.map(({ side, opts }) => (
+                <DeckListColumn
+                  key={side}
+                  side={side}
+                  className={shownSide === side ? '' : 'max-md:hidden'}
+                  selected={selectedFor(side)}
+                  onSelect={selectFor(side)}
+                  opts={opts}
+                  decks={listed(side)}
+                  query={queries[side]}
+                  onQuery={q => setQueries(v => ({ ...v, [side]: q }))}
+                  filter={longLists ? filters[side] : undefined}
+                  onFilter={f => changeFilters({ ...filters, [side]: f })}
+                  format={filters.format}
+                  onFormat={showFormatFilter ? f => changeFilters({ ...filters, format: f }) : undefined}
+                  favorites={favorites}
+                  hidden={hidden}
+                  hiddenCount={summaries.filter(s => s.deck.side === side && hidden.includes(s.deck.id)).length}
+                  showHidden={showHidden[side]}
+                  onToggleShowHidden={() => setShowHidden(v => ({ ...v, [side]: !v[side] }))}
+                  onToggleFavorite={id => storeFavorites(toggleId(favorites, id))}
+                  onViewDeck={deck => leaveList(() => setViewing(deck))}
+                  onCopyDeck={deck => leaveList(() => copyDeck(deck))}
+              onEditDeck={deck => leaveList(() => setEditing(deck))}
+              onNewDeck={side => leaveList(() => setEditing(emptyDeck(side)))}
+                  onScrollList={(side, scrollTop) => (scrollMemory.current[side] = scrollTop)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="w-full max-w-lg rounded-[3px] border border-dashed border-slate-700 bg-[#080d14] p-6 text-center space-y-1.5" data-testid="deck-columns">
+              <p className="text-xs font-bold text-slate-200">Enter a game code above and click Find game</p>
+              <p className="text-xs text-slate-400">Once found, you&apos;ll see the host&apos;s identity and format, and your legal decks for the other side will appear here.</p>
+          </div>
       )}
       {deckColumns.length > 0 && (
         <p className="mt-8 max-w-3xl text-center text-xs text-slate-400">
-          New to the game? Start with the Starter decks. Use <strong className="text-slate-200">New</strong> to build or import from NetrunnerDB, or copy any deck to tweak it.
+          New to the game? Start with the Starter decks. Use <strong className="text-slate-200">New</strong> to build a deck, or <strong className="text-slate-200">More</strong> to copy one and tweak it.
         </p>
+      )}
+      </div>
       )}
       <p className="mt-3 max-w-3xl text-center text-[11px] text-slate-500">
         Game symbols by Null Signal Games,{' '}
@@ -592,10 +618,10 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
         . Netrunner card text and art © Null Signal Games and/or Fantasy Flight Games. An unofficial, free fan
         project, not produced or endorsed by Null Signal Games or Fantasy Flight Games.
       </p>
-      {tabbed && (
-        <div className="md:hidden sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-4">
+      {!showOpening && mode !== 'online' && (
+        <div className="md:hidden w-full sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-4">
           <button type="button" onClick={startLocal} disabled={selectedProblems.length > 0} data-testid="start-game-phone" className={goClass}>
-            <Play className="w-4 h-4" /> Start game
+            Start game
           </button>
         </div>
       )}
