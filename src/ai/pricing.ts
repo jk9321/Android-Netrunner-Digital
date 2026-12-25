@@ -1,7 +1,7 @@
 import type { GameState, SideCode } from '../core';
 import type { Diagnostics } from './diagnostics';
 import { planWith, sideOff, tuning } from './synergy';
-import { compositeTable, hashValues, PLAY_TABLES, ROUND_0_TABLE, type Table } from './params';
+import { compositeTable, hashValues, OWN_TABLES, PLAY_TABLES, ROUND_0_TABLE, type Table } from './params';
 
 /**
  * The pricing context: what a
@@ -21,8 +21,9 @@ import { compositeTable, hashValues, PLAY_TABLES, ROUND_0_TABLE, type Table } fr
  * Every frame carries the TABLE of learnable settings it reads (P), chosen
  * by who prices: a side pricing its own outcomes in its own decision (frame side = rootSide) reads `active[side]`; a
  * side modelled inside the other side's decision reads `published[side]`; outside a decision the top frame's table
- * (round-0 in play; a throw in training). Part 7: play reads each side's shipped table (params.ts PLAY_TABLES), active =
- * published, through the same composites as training; with both sides at round 0 no frame is ever made for a table.
+ * (round-0 in play; a throw in training). Play reads each side's shipped table as published (params.ts PLAY_TABLES) and
+ * its own one as active (OWN_TABLES), through the same composites as training; with both sides at round 0 no frame is
+ * ever made for a table.
  */
 export type Plan = typeof tuning.plan;
 
@@ -148,7 +149,7 @@ function checked(f: Pricing): Pricing {
 
 /**
  * The tables the process plays with, by role. In play (the site, the worker, tests, ordinary
- * batches) each side's active and published table is its shipped one (params.ts PLAY_TABLES) and `none` is
+ * batches) each side's published table is its shipped one and its active one its own (params.ts PLAY_TABLES, OWN_TABLES) and `none` is
  * round-0. Set only by setTables (training) and withParams (tests: one table for every role).
  *   active    a side pricing its own outcomes in its own decision
  *   published a side modelled inside the other side's decision (the reply, the rez model, prompt answers)
@@ -169,17 +170,21 @@ const oneTable = (table: Table): Tables => ({
   read: { corp: { corp: table, runner: table }, runner: { corp: table, runner: table } },
 });
 /**
- * Play's tables: each side's shipped table in both its roles, `none` round-0 (a side-null read).
- * Active = published, so a frame's composite does not depend on the root: one per frame side, made once here.
- * With both sides at round 0 the composites are round-0 itself.
+ * Play's tables: each side's shipped table as published, `own` as active (the same where not given), `none` round-0 (a
+ * side-null read). One composite per (frame, root), made once here; a frame side whose two composites hold the same
+ * values reads one table for both roots, so its cached values serve both. With both sides at round 0 the composites are
+ * round-0 itself.
  */
-function playTables(sides: Readonly<Record<SideCode, Table>>): Tables {
-  const roles = { active: { ...sides }, published: { ...sides } };
-  const corp = compositeTable('corp', 'corp', roles);
-  const runner = compositeTable('runner', 'runner', roles);
-  return { ...roles, none: ROUND_0_TABLE, read: { corp: { corp, runner: corp }, runner: { corp: runner, runner } } };
+function playTables(sides: Readonly<Record<SideCode, Table>>, own = sides): Tables {
+  const roles = { active: { ...own }, published: { ...sides } };
+  const read = (frame: SideCode) => {
+    const corp = compositeTable(frame, 'corp', roles);
+    const runner = compositeTable(frame, 'runner', roles);
+    return { corp, runner: runner.values.every((v, i) => v === corp.values[i]) ? corp : runner };
+  };
+  return { ...roles, none: ROUND_0_TABLE, read: { corp: read('corp'), runner: read('runner') } };
 }
-const PLAY = playTables(PLAY_TABLES);
+const PLAY = playTables(PLAY_TABLES, OWN_TABLES);
 /** Read outside every decision in training: a throw (a side-null read has no table to read). */
 export const NO_TABLE: Table = Object.freeze({
   id: 'none',

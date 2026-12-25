@@ -14,11 +14,11 @@ import type { GameState } from '../src/core';
 import { certainHit, damageThreat, flatlineOdds, handThreatCounts, handThreatOdds, lifeGrip, payOff } from '../src/ai/damageClock';
 import { foundAtMost, noneFound } from '../src/ai/hiddenPool';
 import { inDecision } from '../src/ai/handValues';
-import { P } from '../src/ai/pricing';
-import { K } from '../src/ai/params';
+import { asSide, modelling, P } from '../src/ai/pricing';
+import { K, OWN_TABLES, PLAY_TABLES, tableValues } from '../src/ai/params';
 
 const board = (): GameState => JSON.parse(readFileSync(new URL('./fixtures/r397/seed3001-t14-runner.json', import.meta.url), 'utf8'));
-const lands = (grip: number, hit: number, burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
+const lands = (grip: number, hit: number, burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.clockSpread))) : 0);
 const MR = '35078', CLEARINGHOUSE = '30061', ANGELIQUE = '34063';
 
 describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
@@ -47,13 +47,13 @@ describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
         expect(held.two).toBeGreaterThan(0);
         const hit = certainHit(s, s.runner.credits).hit;
         expect(hit).toBe(0); // the known copy needs its threat level and run: not certain on this board
-        const single = P(K.flatlineLands) * held.one * lands(grip, hit, 4); // beta's read: the biggest hit only
+        const single = P(K.clockLands) * held.one * lands(grip, hit, 4); // beta's read: the biggest hit only
         const now = flatlineOdds(s, grip, true);
-        expect(now).toBeCloseTo(P(K.flatlineLands) * (held.one * lands(grip, hit, 4) + held.two * (lands(grip, hit, 8) - lands(grip, hit, 4))), 12);
+        expect(now).toBeCloseTo(P(K.clockLands) * (held.one * lands(grip, hit, 4) + held.two * (lands(grip, hit, 8) - lands(grip, hit, 4))), 12);
         expect(now).toBeGreaterThan(single);
         // 8 credits stop one: the pair lands as one Measured Response, one alone not at all
         const paid = flatlineOdds(s, grip, true, { credits: 8 });
-        expect(paid).toBeCloseTo(P(K.flatlineLands) * held.two * lands(grip, hit, 4), 12);
+        expect(paid).toBeCloseTo(P(K.clockLands) * held.two * lands(grip, hit, 4), 12);
         expect(paid).toBeLessThan(single);
       });
     });
@@ -75,8 +75,24 @@ describe('R-397: two drawn hits and the pay-off in the damage clock', () => {
       const grip = lifeGrip(s);
       const held = handThreatCounts(s, true);
       // The Measured Response alone: paid (0); with the 1-damage card: 1 lands
-      expect(flatlineOdds(s, grip, true, { credits: 8 })).toBeCloseTo(P(K.flatlineLands) * held.two * lands(grip, 0, 1), 12);
+      expect(flatlineOdds(s, grip, true, { credits: 8 })).toBeCloseTo(P(K.clockLands) * held.two * lands(grip, 0, 1), 12);
       expect(flatlineOdds(s, grip, true, { credits: 8 })).toBeLessThan(flatlineOdds(s, grip, true, { credits: 0 }));
+    });
+  });
+
+  it("the Runner's own decision reads its own Corp's-turn numbers; the Corp's model of it and the other frame keep the shared ones", () => {
+    const s = board();
+    const own = tableValues(OWN_TABLES.runner), model = tableValues(PLAY_TABLES.runner);
+    expect(own.clockLands).not.toBe(model.clockLands);
+    const read = () => [P(K.clockLands), P(K.clockSpread), P(K.flatlineLands), P(K.flatlineSpread)];
+    const old = [model.clockLands, model.clockSpread, model.flatlineLands, model.flatlineSpread];
+    expect(asSide('runner', read)).toEqual([own.clockLands, own.clockSpread, ...old.slice(2)]);
+    expect(asSide('corp', () => modelling('runner', read))).toEqual(old);
+    // The money that pays the hits off still takes the risk away
+    const grip = lifeGrip(s);
+    asSide('runner', () => {
+      expect(flatlineOdds(s, grip, true)).toBeGreaterThan(0);
+      expect(flatlineOdds(s, grip, true, { credits: 16 })).toBeLessThan(flatlineOdds(s, grip, true) / 10);
     });
   });
 });

@@ -323,6 +323,12 @@ export const ENTRIES = [
   { id: "flatlineSpread", rows: [269], sides: ["corp", "runner"], bounds: [0.4, 3.6], scale: "log", group: "damage",
     owner: "flatlineOdds",
     reason: "the logistic width" },
+  { id: "clockLands", rows: [], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "damage",
+    owner: "flatlineOdds, the Corp's-turn frame",
+    reason: "the chance a held threat that beats the grip kills on the Corp's next turn; the Runner's own value counted on recorded turn ends and finished runs" },
+  { id: "clockSpread", rows: [], sides: ["corp", "runner"], bounds: [0.4, 3.6], scale: "log", group: "damage",
+    owner: "flatlineOdds, the Corp's-turn frame",
+    reason: "the logistic width there, counted with clockLands" },
   { id: "coreSlotUse", rows: [270], sides: ["corp", "runner"], bounds: [0.0, 1.0], scale: "linear", group: "damage",
     owner: "flatlineOdds / CORE_SLOT_USE",
     reason: "shares named as guesses" },
@@ -440,6 +446,14 @@ type Side = 'corp' | 'runner';
 export const PLAY_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
   corp: Object.keys(ROUND_1.corp).length ? makeTable(ROUND_1.corp) : ROUND_0_TABLE,
   runner: Object.keys(ROUND_1.runner).length ? makeTable(ROUND_1.runner) : ROUND_0_TABLE,
+});
+/**
+ * The tables a side reads in its own decisions in play: its shipped table, the Runner's with `runnerOwn` laid over it
+ * (what the Runner reads of its own risk; the Corp's model of the Runner keeps PLAY_TABLES.runner).
+ */
+export const OWN_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
+  corp: PLAY_TABLES.corp,
+  runner: Object.keys(ROUND_1.runnerOwn).length ? makeTable({ ...ROUND_1.runner, ...ROUND_1.runnerOwn }) : PLAY_TABLES.runner,
 });
 /**
  * The table a frame of side `frame` reads inside a decision of `root`: entry by entry,

@@ -401,7 +401,9 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * can pay off (unlessPays) lands only when its credits can't
  * (payOff).
  */
-/* Share of damage threats the Corp gets to land: the entry flatlineLands. */
+/* Share of damage threats the Corp gets to land, and the width of the fall-off over the grip: the entries clockLands and
+ * clockSpread in the Corp's-turn frame, flatlineLands and flatlineSpread off it (that frame counts ice and traps, which are
+ * often held and seldom kill, so one pair of numbers can't serve both). */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
@@ -418,12 +420,13 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   // Runner pays off what it can from the credits the certain hits left (payOff, the same rule as theirs)
   const one = payOff(top.slice(0, 1), certain.left).hit;
   const two = payOff(paidFirst(top), certain.left).hit;
-  const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
-  // The Corp has to hold the threats (handThreatOdds: one; handThreatCounts: two) and land them (the entry flatlineLands: the clicks, the
+  const spread = P(corpTurn ? K.clockSpread : K.flatlineSpread);
+  const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / spread)) : 0);
+  // The Corp has to hold the threats (handThreatOdds: one; handThreatCounts: two) and land them (the entry clockLands or flatlineLands: the clicks, the
   // credits, its choice). Two in one hand only in the Corp's-turn frame: off it the threats are every card's printed
   // damage (threatDamage), traps and ice among them, which the Corp's next-turn hand does not play
   const both = corpTurn ? handThreatCounts(state, corpTurn, at.tags, at.ownHand).two : 0;
-  return P(K.flatlineLands) * (handThreatOdds(state, corpTurn, at.tags, at.ownHand) * lands(one) + both * Math.max(0, lands(two) - lands(one)));
+  return P(corpTurn ? K.clockLands : K.flatlineLands) * (handThreatOdds(state, corpTurn, at.tags, at.ownHand) * lands(one) + both * Math.max(0, lands(two) - lands(one)));
 }
 
 /**

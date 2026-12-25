@@ -18,7 +18,7 @@ import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS } from '../scripts/nsg-sample-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { compositeTable, ENTRIES, K, makeTable, PLAY_TABLES, ROUND_0_TABLE, tableValues, vectorOf, type ParamId, type Table } from '../src/ai/params';
+import { compositeTable, ENTRIES, K, makeTable, OWN_TABLES, PLAY_TABLES, ROUND_0_TABLE, tableValues, vectorOf, type ParamId, type Table } from '../src/ai/params';
 import ROUND_0 from '../src/ai/params/round-0.json';
 import ROUND_1 from '../src/ai/params/round-1.json';
 import { agentDecision, asSide, modelling, P, pricing, rootFrames, roundZeroRead, setTables, tablesInForce, withParams, withPricing } from '../src/ai/pricing';
@@ -61,7 +61,7 @@ describe('the registry and round-0', () => {
     }
     // Entries with no row: literals part 0's script skipped, added by hand (part0/ruling-reconciled.md "rows the script missed")
     const byHand = ENTRIES.filter(e => e.rows.length === 0).map(e => e.id);
-    expect(byHand).toEqual(['trashedCardReplace', 'stopCardKept', 'runSpend']); // stopCardKept: learned round 1 part 2; runSpend: R-281 (no ruled literal)
+    expect(byHand).toEqual(['trashedCardReplace', 'clockLands', 'clockSpread', 'stopCardKept', 'runSpend']); // stopCardKept: learned round 1 part 2; runSpend: R-281 (no ruled literal); clockLands and clockSpread: the damage clock's Corp's-turn frame
     expect(covered.size).toBe(ENTRIES.length - byHand.length);
   });
 
@@ -117,21 +117,21 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
   const train = () => setTables({ active: { corp: activeCorp, runner: activeRunner }, published: { corp: publishedCorp, runner: publishedRunner } });
   const id = () => pricing().table.id;
 
-  it('in play each side reads its shipped table, active = published, through the composites; side-null reads round-0 (part 7)', () => {
+  it('in play each side reads its shipped table, its own one in its own decisions, through the composites; side-null reads round-0 (part 7)', () => {
     const t = tablesInForce();
-    expect(t.active).toEqual(PLAY_TABLES);
+    expect(t.active).toEqual(OWN_TABLES);
     expect(t.published).toEqual(PLAY_TABLES);
     expect(t.none).toBe(ROUND_0_TABLE);
     expect(pricing().table).toBe(ROUND_0_TABLE);
-    const roles = { active: PLAY_TABLES, published: PLAY_TABLES };
+    const roles = { active: OWN_TABLES, published: PLAY_TABLES };
     const corp = asSide('corp', () => pricing().table);
     const runner = asSide('runner', () => pricing().table);
     expect(corp.values).toEqual(compositeTable('corp', 'corp', roles).values);
     expect(runner.values).toEqual(compositeTable('runner', 'runner', roles).values);
-    // a frame's table does not depend on the root (active = published): one per frame side
+    // a Corp frame's table does not depend on the root; the Runner the Corp models reads the published table
     asSide('corp', () => {
-      asSide('runner', () => expect(pricing().table).toBe(runner));
-      modelling('runner', () => expect(pricing().table).toBe(runner));
+      asSide('runner', () => expect(pricing().table.values).toEqual(compositeTable('runner', 'corp', roles).values));
+      modelling('runner', () => expect(pricing().table.values).toEqual(compositeTable('runner', 'corp', roles).values));
       modelling('corp', () => expect(pricing().table).toBe(corp));
     });
     asSide('runner', () => {
@@ -142,7 +142,7 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
     for (const [frame, table] of [['corp', corp], ['runner', runner]] as const) {
       ENTRIES.forEach((e, i) => {
         const sides = e.sides as readonly string[];
-        const owner = sides.length === 0 ? ROUND_0_TABLE : PLAY_TABLES[(sides.length === 1 ? sides[0] : frame) as 'corp' | 'runner'];
+        const owner = sides.length === 0 ? ROUND_0_TABLE : OWN_TABLES[(sides.length === 1 ? sides[0] : frame) as 'corp' | 'runner'];
         expect(table.values[i], `${frame} frame, ${e.id}`).toBe(owner.values[i]);
       });
     }
@@ -157,6 +157,11 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
       if (Object.keys(half).length === 0) expect(PLAY_TABLES[side]).toBe(ROUND_0_TABLE);
       else expect(tableValues(PLAY_TABLES[side])).toEqual({ ...tableValues(ROUND_0_TABLE), ...half });
     }
+    // the Runner's own values: two-sided entries only, so the Corp it imagines keeps the Corp's
+    const own = ROUND_1.runnerOwn as Record<string, number>;
+    expect(ENTRIES.filter(e => e.id in own).map(e => [...e.sides])).toEqual([['corp', 'runner'], ['corp', 'runner']]);
+    expect(tableValues(OWN_TABLES.runner)).toEqual({ ...tableValues(PLAY_TABLES.runner), ...own });
+    expect(OWN_TABLES.corp).toBe(PLAY_TABLES.corp);
     // round-0 in both roles: the composites are round-0 itself, so play makes no frame for a table
     const r0 = { active: { corp: ROUND_0_TABLE, runner: ROUND_0_TABLE }, published: { corp: ROUND_0_TABLE, runner: ROUND_0_TABLE } };
     for (const frame of ['corp', 'runner'] as const) expect(compositeTable(frame, 'corp', r0)).toBe(ROUND_0_TABLE);
@@ -254,7 +259,7 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
       expect(asSide('corp', () => P(K.unknownIceCreditsRich))).toBe(v(runner, 'unknownIceCreditsRich'));
       expect(asSide('runner', () => P(K.brokeSlope))).toBe(v(corp, 'brokeSlope'));
     });
-    expect(tablesInForce().active).toEqual(PLAY_TABLES);
+    expect(tablesInForce().active).toEqual(OWN_TABLES);
   });
 
   it('liveness: an entry moved in a table made after import moves a direct reader (S5 local check)', () => {
