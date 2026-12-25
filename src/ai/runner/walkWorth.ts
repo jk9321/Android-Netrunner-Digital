@@ -32,7 +32,7 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { runnerEffect } from '../effectValues';
+import { ICE_PASS, runnerEffect } from '../effectValues';
 import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterSteps, counterWorth, countersWorth, firstCounterPriced } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo, stealWinWorth } from '../valueModel';
@@ -47,8 +47,9 @@ import { runPrices, type RunOptions } from '../runs';
 import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
+import { unseenArm } from '../walk/traversal';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
-import { P } from '../pricing';
+import { P, pricing } from '../pricing';
 import { K } from '../params';
 
 /** An end board (4.2's table), the fields the worth reads. */
@@ -488,7 +489,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   }
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
-  const moved = first.corp - e.corp;
+  // A told ice is priced as a rezzed one: the Corp's rez of it is no gain here (the after board holds what it paid)
+  const moved = first.corp - e.corp - q.target.ice.reduce((n, i) => n + (unseenArm.told.has(i.id) && !i.rezzed && e.up.includes(i.id) ? i.rezCost : 0), 0);
   const corpMoney = moved !== 0 ? memo(state, `walkCorpMoney:${moved}`, () => -creditsLessCost(state, 'corp', 'runner', moved)) : 0;
   const outsideCost = outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
   let corpLoss = 0;
@@ -510,7 +512,16 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
     if (from) payoff -= g * counterWorth(state, from, 'credit');
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes };
+  const got = e.kind === 'breach' ? unseenPass(state, q, asked) : 1;
+  return { breach: got * breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff: got * payoff, win: got * win, sure, trashes };
+}
+
+/** The chance the run passes the unknown unrezzed ice ahead, at runSuccess's measured rates (effectValues.ts ICE_PASS); a bypassed one is free. */
+function unseenPass(state: GameState, q: RunnerQuestion, options: RunOptions): number {
+  if (!unseenArm.fair || pricing().rootSide !== 'runner' || q.unrezzed.length === 0) return 1;
+  const ice = state.corp.servers[q.server]?.ice ?? [];
+  const free = q.entry.kind === 'start' && options.bypassFirst && q.unrezzed[0] === ice[ice.length - 1] ? 1 : 0;
+  return (corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed) ** (q.unrezzed.length - free);
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */
