@@ -684,15 +684,58 @@ export function threatReach(state: GameState): number {
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
 
-/** Worth of a hand slot already lost to core damage (the damage clock already reads the lower limit). Owner of registry V19. */
+/**
+ * Scratch: the table's coreSlotUse names the arm: x flat (a slot above the starting hand at most at the shipped number), -x
+ * over the turns left, -x - 10 over the turns left at the decision's root, -x - 20 the turns for every slot.
+ */
+const slotForm = (): { use: number; form: 'flat' | 'turns' | 'root' | 'all' } => {
+  const p = P(K.coreSlotUse);
+  return p >= 0 ? { use: p, form: 'flat' } : p > -10 ? { use: -p, form: 'turns' } : p > -20 ? { use: -p - 10, form: 'root' } : { use: -p - 20, form: 'all' };
+};
+const SHIPPED = 0.46862730534365576;
+
+/** Worth of one of the Runner's hand slots for one turn. */
+export const handSlotTurn = (state: GameState): number => (slotForm().form === 'flat' ? Math.min(SHIPPED, slotForm().use) : slotForm().use) * cardRate(state, 'runner', 'now');
+
+/**
+ * Worth of a hand slot lost to core damage for the rest of the game (rule 5.5.3b): its worth a turn over the turns left. The
+ * damage clock reads the lower limit for the Corp's next turn only. Not at an effect's risk (perTurn): no card holds the
+ * loss, so nothing can end it. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
+ * registry V19.
+ */
 export function coreSlotWorth(state: GameState): number {
-  return P(K.coreSlotUse) * cardRate(state, 'runner', 'now');
+  const { form, use } = slotForm();
+  if (form === 'flat') return use * cardRate(state, 'runner', 'now');
+  return handSlotTurn(state) * turnsLeft((form === 'root' && pricing().anchor?.root) || state);
+}
+
+/** The maximum hand size the Runner starts at (rule 5.5.3a). */
+const START_HAND = 5;
+
+/**
+ * Worth of the Runner's hand slots above a maximum hand size of `low` up to one of `high`: a slot of the starting hand is
+ * worth its turns (coreSlotWorth), as the Corp's damage kills through it; a slot above it holds one card more, once.
+ */
+export function handSlots(state: GameState, low: number, high: number): number {
+  if (slotForm().form === 'all') return (high - low) * coreSlotWorth(state);
+  const above = Math.max(0, high - Math.max(low, START_HAND));
+  return (high - low - above) * coreSlotWorth(state) + above * handSlotTurn(state);
+}
+
+/**
+ * Worth of a card's `n` hand slots more, over the hand size the core damage taken leaves: the first ones win back the slots
+ * the board charges for core damage (evaluate: coreSlotWorth each), so the two add up to the hand size's own worth. A second
+ * such card counts the same slots (named approximation).
+ */
+export function handSlotGain(state: GameState, n: number): number {
+  const size = START_HAND - state.runner.coreDamage;
+  return handSlots(state, size, size + n);
 }
 
 /**
  * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
- * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
- * reads coreDamage), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
+ * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (handSlots, as evaluate
+ * reads coreDamage and the cards that add hand size), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
  * board's count of a hand: a card over the limit is a filter or nothing), and the damage clock (evaluate's damageClock)
  * with the grip that stands against the Corp's damage (lifeGrip) capped at the lower hand size. Named approximation:
  * the grip by count in every frame and the clicks' price left out (the board's card-by-card hand and click price price
@@ -707,5 +750,5 @@ export function coreStep(state: GameState, k: number, grip = state.runner.grip.l
   const hand = handValue(grip, limit, actingSide() ?? 'runner') - handValue(grip, limit - k, actingSide() ?? 'runner');
   const life = lifeGrip(state, grip);
   const clock = flatlineWorth(state) * (flatlineOdds(state, Math.min(limit - k, life), true) - flatlineOdds(state, life, true));
-  return logValue('damage', 'coreStep', state, k * coreSlotWorth(state) + hand + clock, k, grip);
+  return logValue('damage', 'coreStep', state, handSlots(state, limit - k, limit) + hand + clock, k, grip);
 }

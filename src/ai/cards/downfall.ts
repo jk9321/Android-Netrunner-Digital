@@ -3,7 +3,7 @@ import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate } from '../valueModel';
 import { accessWorth, PACE, perTurn, rootRunShare, turnsToUpkeep } from '../effectValues';
-import { coreSlotWorth, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
+import { handSlotGain, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { type RunOptions } from '../runs';
@@ -167,7 +167,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { econ: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => coreSlotWorth(state) + perTurn(state, 0.1 * 2, 'runner'),
+    runner: state => handSlotGain(state, 1) + perTurn(state, 0.1 * 2, 'runner'),
   },
   // Gauss (icebreaker): +3 strength the turn it is installed (the engine's turnStrengthKey)
   '26024': { synergy: { gives: { breakers: 1 } } },
