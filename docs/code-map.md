@@ -62,6 +62,7 @@ goes in the shared files.
 | A card's own prompt answer (mulligan, trace, psi bids and Méliès, sabotage and Untaian picks, the turn-start draw, the Archives shuffle, the extracted per-card picks) | `promptCards.ts` `mulligan`, `traceAnswer`, `psiBid`, `sabotagePick`, `turnStartDraw` |
 | An action played out with its prompts answered | `promptOutcome.ts` `settled` |
 | How far a Corp step decks it (0 no, 1 R&D left empty, 2 loses this turn); R&D after a mandatory draw still due | `promptOutcome.ts` `deckLevel`, `valueModel.ts` `selfDecks`, `rdAfterDraw` |
+| The Corp's turns left before decking, turns to score the win from the agendas it holds, now or never (SIMPLE.lastTurns) | `lastTurns.ts` `corpTurnsLeft`, `corpTurnsToScore`, `lastTurnsNow` |
 | The Runner's reading of runs and its in-run steps | `runner/` (`read.ts`, `inRun.ts`, `runLine.ts`, `walkWorth.ts`) |
 | What a run is worth to the Runner as a whole (`runPrices`, `runRestWorth`), the run options and Runner memory types | `runs.ts` |
 | What an ice's subroutines, tolls and encounters cost the Runner (damage, tags, trashed cards, the end of the run; a tank or pay) | `subroutineCosts.ts` (`subroutineCost`, `payOrTank`, `tankDamage`, `tagCost`) |

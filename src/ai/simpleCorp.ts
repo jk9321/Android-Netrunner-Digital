@@ -22,6 +22,7 @@ import { trashCost } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { progress, stateEntries, stealWins } from './valueModel';
+import { lastTurnsNow } from './lastTurns';
 import { inDecision } from './handValues';
 import { agendaRemote, scoringRemoteNow } from './board';
 import { answerPrompt, answerWithout } from './prompts';
@@ -132,6 +133,11 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
+  /**
+   * Last turns (lastTurns.ts lastTurnsNow): once waiting a turn leaves R&D too few turns to score the win from the agendas
+   * held, the Corp plays them out (lastTurnPlay), after a win or a score this turn. Off; kept only if its test clears its bar.
+   */
+  lastTurns: false,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
@@ -450,6 +456,25 @@ function advanceKeepsPlace(m: Main): boolean {
   const after = progress(m.s, 'corp') + (cardDef(ag).agenda_points ?? 0);
   const most = Math.max(0, ...startingCorpCards(m.s).filter(isAgenda).map(c => cardDef(c).agenda_points ?? 0));
   return after >= WINNING_SCORE || after + most >= WINNING_SCORE;
+}
+/**
+ * Last turns' play (SIMPLE.lastTurns): advance the installed agenda nearest its score, the money step's pick when the
+ * advance can't be paid; with none installed, the agenda in HQ nearest its score into the plan's agenda home (agendaHomes:
+ * iced, empty root), else a new remote. A draw is never its pick, so the optional draws stop.
+ */
+function lastTurnPlay(m: Main): GameAction | undefined {
+  const installed = remotes(m.s)
+    .flatMap(v => v.root.filter(isAgenda))
+    .sort((a, b) => advancementRequirement(m.s, a) - a.advancementCounters - (advancementRequirement(m.s, b) - b.advancementCounters));
+  for (const ag of installed) {
+    const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
+    if (adv) return adv;
+    if (m.credits < 1) return moneyAction(m.ctx);
+  }
+  const ag = [...m.agendasInHq].sort((a, b) => advancementRequirement(m.s, a) - advancementRequirement(m.s, b))[0];
+  if (!ag) return undefined;
+  const home = agendaHomes(m)[0];
+  return (home && installTo(m.ctx, ag, home)) || installTo(m.ctx, ag, 'new');
 }
 /** The look-ahead's agenda offer on a plan deck: the agenda nearest its score as a root behind open ice (step 6: offered, not ruled). */
 function planAgendaRoot(m: Main): GameAction | undefined {
@@ -1296,6 +1321,11 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   const held = [...terminal.filter(() => s.corp.clicks > 1), ...lineUses, ...agendaUses];
   const stepCtx = held.length ? { ...ctx, legal: ctx.legal.filter(a => !held.includes(a)) } : ctx;
   const m = mainOf(stepCtx, s, hq.filter(isIce));
+  // Last turns: the play-out comes before every step, so the rules and the look-ahead's playouts both play it
+  if (SIMPLE.lastTurns && lastTurnsNow(s)) {
+    const last = lastTurnPlay(m);
+    if (last) return one(last);
+  }
   const out: GameAction[] = [];
   const add = (a: GameAction | undefined) => {
     if (a && out.length < k && !out.some(b => sameAction(a, b))) out.push(a);
