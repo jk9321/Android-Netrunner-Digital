@@ -359,9 +359,9 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
     expect(b['0'].runner.clicks).toBe(1);
     expect(b['1'].runner.clicks).toBe(0);
     // Re-counted run pace: at the start the line pays Hantu for both subs again (plan 2, round 1's answer);
-    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past. With the played cards
-    // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; 1.42 agendas in HQ's 3 unseen, 1.74 at weight 0) the
-    // breach is worth less and the line at the start clicks sub 0 and pays Hantu for sub 1 (round 2's answer, plan 1)
+    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past. Since R-333's HQ count
+    // (1.42 agendas in HQ's 3 unseen), and still at the pool's odds (hiddenPool.ts zoneAgendaOdds), the breach is worth
+    // less and the line at the start clicks sub 0 and pays Hantu for sub 1 (round 2's answer, plan 1)
     expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });
