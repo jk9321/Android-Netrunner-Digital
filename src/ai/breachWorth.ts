@@ -5,7 +5,7 @@ import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engi
 import { firstsThisTurn } from '../core/engine/triggers';
 import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { accessDamage, agendaOdds, placedBeforeAccess, stealDamage } from './effectValues';
-import { damageWorth } from './damageClock';
+import { damageWorth, isOpenScoreHit } from './damageClock';
 import { stealWins } from './valueModel';
 import { P, plan } from './pricing';
 import { arrangeInsteadOf, stolenPointsOf } from './cards';
@@ -15,7 +15,7 @@ import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
 import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
 import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
-import type { RunnerMemory } from './runs';
+import type { OffClock, RunnerMemory } from './runs';
 
 /**
  * What one breach of a server is worth to the Runner: the server's worth summed over its accesses (serverWorth,
@@ -160,14 +160,17 @@ function purseTrashes(state: GameState, cards: CardInstance[], purse: BreachPurs
   // A first-each-turn toll (Hostile Architecture) is charged on the first trash taken, not on every one after
   let tolled = tolled0;
   while (left.length) {
-    let best: { card: CardInstance; net: number; after: BreachPurse; used: string[] } | undefined;
+    let best: { card: CardInstance; net: number; after: BreachPurse; used: string[]; lost: number } | undefined;
     for (const card of left) {
       const t = accessTrash(board, card, at, grip, tolled);
       if (t && t.net > 0 && (!best || t.net > best.net)) best = { card, ...t };
     }
     if (!best) break;
     value += best.net;
-    if (out) out.trashes++;
+    if (out) {
+      out.trashes++;
+      if (isOpenScoreHit(state, best.card)) out.offClock = [...(out.offClock ?? []), { id: best.card.instanceId, worth: best.lost }];
+    }
     if (best.used.length) tolled = new Set([...(tolled ?? []), ...best.used]);
     at = best.after;
     board = spentBoard(state, at);
@@ -185,6 +188,8 @@ const winFrac = (state: GameState, points: number): number => {
 interface BreachWin {
   win: number;
   trashes: number;
+  /** Of those, the ones the damage clock reads (isOpenScoreHit), each with the Corp's loss its trash was priced at. */
+  offClock?: OffClock[];
 }
 function serverWorth(state: GameState, serverId: string, extraAccesses: number, memory: RunnerMemory | undefined, repeat: number, rest?: BreachRest, grip = state.runner.grip.length, out?: BreachWin): number {
   const server = state.corp.servers[serverId];

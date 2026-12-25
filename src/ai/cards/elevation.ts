@@ -8,7 +8,7 @@ import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
 import { accessWorth, anySuccess, counterWorthOf, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
-import { ranSuccessfully, threatReach, damageWorth } from '../damageClock';
+import { damageWorth, ranSuccessfully, scoreHitAfterClock, threatReach } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
@@ -48,8 +48,8 @@ function hantuVirus(state: GameState, card: CardInstance): number {
   return sentries.some(i => (cardDef(i).strength ?? 0) > strength) ? 2 * 0.5 : 0.5; // A boost of 2, at about half a credit per point (rig average)
 }
 
-/** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns. */
-const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * damageWorth(state, 1);
+/** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns; the next Corp turn's flatline step is the damage clock's. */
+const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * scoreHitAfterClock(state, 1);
 
 /** AU Co.: 2 counters look at 3 cards, keep 2: two cards drawn and a filter. */
 const auCoPower = (state: GameState): number => (2 * cardRate(state, 'corp', 'later') + handFilter()) / 2;

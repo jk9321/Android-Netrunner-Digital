@@ -1,5 +1,5 @@
 import { PACE, accessWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
-import { damageWorth } from '../src/ai/damageClock';
+import { damageWorth, scoreHitAfterClock } from '../src/ai/damageClock';
 import { DrawWhen, cardRate } from '../src/ai/valueModel';
 
 const corpCard = (when: DrawWhen) => cardRate(newGame(), 'corp', when);
@@ -96,7 +96,10 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   });
 
   it('Phật Gioan Baotixita: a net damage, most turns an agenda is scored or stolen', () => {
-    expect(on('35051', 'power')).toBeCloseTo(Math.min(1, 2 * PACE.agendaEvents) * damageWorth(newGame(), 1));
+    // The next score's flatline step is the damage clock's; at the chance the Corp can't score then, the whole hit
+    const s = newGame();
+    expect(on('35051', 'power')).toBeCloseTo(Math.min(1, 2 * PACE.agendaEvents) * scoreHitAfterClock(s, 1));
+    expect(scoreHitAfterClock(s, 1)).toBeLessThanOrEqual(damageWorth(s, 1));
   });
 
   it('AU Co.: two counters draw 2 of 3 cards', () => {

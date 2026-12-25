@@ -8,7 +8,7 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { onePool, poolAgendas, rootAgendaBelief, zoneAgendaOdds } from './hiddenPool';
 import { averagedCardValue, corpCardValue } from './evaluate';
 import { AccessZone, accessDamage, accessHit, agendaOdds, stealDamage } from './effectValues';
-import { agendaScorable, coreStep, damageWorth, flatlineOdds, lifeGrip } from './damageClock';
+import { agendaScorable, coreStep, damageWorth, flatlineOdds, isOpenScoreHit, lifeGrip } from './damageClock';
 import { heldWorth } from './handValues';
 import { cardRate, clickRate, flatlineWorth, memo, pointValue, pointsWin, progress, stealWinWorth, stealWins } from './valueModel';
 import { P } from './pricing';
@@ -648,16 +648,16 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
  * trash is paid, a toll's damage at `grip`); never below 0, and 0 where the engine offers no trash (offerMidAccess: the
  * cost, the credits that can pay it, cannotStealOrTrash, the grip cost): a trash is the Runner's choice (rules 1.19.2, 7.1.5).
  */
-export function trashNet(state: GameState, card: CardInstance, serverId: string, at: BreachPurse | undefined, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
+export function trashNet(state: GameState, card: CardInstance, serverId: string, at: BreachPurse | undefined, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[]; lost?: number } {
   if (!at) return trashNetNoPurse(state, card, serverId, grip, tolled);
   const t = accessTrash(state, card, at, grip, tolled);
-  return t ? { net: t.net, used: t.used } : { net: 0, used: [] };
+  return t ? { net: t.net, used: t.used, lost: t.lost } : { net: 0, used: [] };
 }
 /**
  * trashNet without a purse (runRestWorth and accessCredits: no purse). `used`: the first-each-turn tolls and rewards the
  * trash uses, which a root's later trashes must not use again (serverWorth threads them).
  */
-function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[] } {
+function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string, grip: number, tolled?: ReadonlySet<string>): { net: number; used: string[]; lost?: number } {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return { net: 0, used: [] };
   // The credits left at the access, after the run's ice (accessCredits), not the purse before the run
@@ -669,11 +669,12 @@ function trashNetNoPurse(state: GameState, card: CardInstance, serverId: string,
   const paid = pool - Math.max(0, cost - Math.max(0, purse - pool));
   // The reward on the pool the trash leaves, as accessTrash prices it on the purse's pool
   const gain = trashGain(state, paid, grip, state.runner.clicks, tolled);
-  const net = averagedCardValue(card, state, 'runner', true) - creditCost(state, cost) + gain.worth;
+  const lost = averagedCardValue(card, state, 'runner', true) + (isOpenScoreHit(state, card) ? trashClockStep(state, card, grip) : 0);
+  const net = lost - creditCost(state, cost) + gain.worth;
   const left = paid + gain.credits;
   const tag = () => memo(state, `tagAfterTrash:${left}`, () => tagCost({ ...state, runner: { ...state.runner, credits: left } }));
   const hit = trashHit(state, card, grip, tag, tolled);
-  return { net: Math.max(0, net - hit.price), used: [...hit.used, ...gain.used] };
+  return { net: Math.max(0, net - hit.price), used: [...hit.used, ...gain.used], lost };
 }
 /**
  * The Corp's loss when the Runner trashes this accessed card, read
@@ -692,18 +693,23 @@ function trashedWorth(state: GameState, card: CardInstance): number {
   return zone === state.corp.hq ? held : Math.max(0, held - cardRate(state, 'corp', 'later'));
 }
 /**
- * The damage clock's step (registry V18: flatlineOdds x flatlineWorth) of trashing `card` from HQ: the clock as it stands
- * less the clock with the card gone from HQ and from the Runner's knowledge of it (the engine's forgetInHand), read as
- * creditClock reads it (corpTurn off, lifeGrip without draws at `grip`). Only an operation whose entry states its own-turn
- * damage moves it (Measured Response, Complete Image), as certainHit counts it from HQ: a hand card's worth (heldWorth)
- * does not price the hit. An installed card's worth is its entry's (corpCardValue; Reaper Function, Clearinghouse price
- * their damage with damageWorth), so it takes no step here; an R&D card is no certain hit. The walk's end board keeps
- * the accessed card (runner/read.ts runOutcome), so the playout's leaf does not read the drop a second time.
+ * The damage clock's step (registry V18: flatlineOdds x flatlineWorth) of trashing `card`: the clock as it stands less the
+ * clock with the card gone from its zone and from the Runner's knowledge of it (the engine's forgetInHand), read as
+ * creditClock reads it (corpTurn off, lifeGrip without draws at `grip`). Two kinds of card move it: an operation in HQ
+ * whose entry states its own-turn damage (Measured Response, Complete Image), as certainHit counts it from HQ, since a
+ * hand card's worth (heldWorth) does not price the hit; and an open installed card that hits as the Corp scores
+ * (isOpenScoreHit: Phật Gioan Baotixita, Djupstad Grid), whose counter price leaves the next turn's step to the clock. Any
+ * other installed card's worth is its entry's (corpCardValue; Reaper Function, Clearinghouse price their damage with
+ * damageWorth), so it takes no step here; an R&D card is no certain hit. The walk's end board keeps an accessed HQ card
+ * (runner/read.ts runOutcome), so the playout's leaf does not read the drop a second time; an on-score card leaves that
+ * board and its price is given back there (EndParts.offClock).
  */
 export function trashClockStep(state: GameState, card: CardInstance, grip = state.runner.grip.length): number {
-  if (cardDef(card).type_code !== 'operation' || CARDS[card.cardCode]?.corpTurnDamage === undefined) return 0;
-  if (!state.corp.hq.some(c => c.instanceId === card.instanceId)) return 0;
-  const gone: GameState = { ...state, corp: { ...state.corp, hq: state.corp.hq.filter(c => c.instanceId !== card.instanceId) } };
+  const others = (list: CardInstance[]) => list.filter(c => c.instanceId !== card.instanceId);
+  const held = cardDef(card).type_code === 'operation' && CARDS[card.cardCode]?.corpTurnDamage !== undefined && others(state.corp.hq).length < state.corp.hq.length;
+  if (!held && !isOpenScoreHit(state, card)) return 0;
+  const servers = held ? state.corp.servers : Object.fromEntries(Object.entries(state.corp.servers).map(([id, sv]) => [id, { ...sv, root: others(sv.root) }]));
+  const gone: GameState = { ...state, corp: { ...state.corp, servers, hq: others(state.corp.hq) } };
   forgetInHand(gone, 'corp', [card]);
   const odds = (b: GameState) => flatlineOdds(b, lifeGrip(b, grip, false), false);
   return flatlineWorth(state) * Math.max(0, odds(state) - odds(gone));
@@ -714,7 +720,7 @@ export function trashClockStep(state: GameState, card: CardInstance, grip = stat
  * The tag after the trash is priced at the access's clicks (accessTag). The one owner of a trash at an access, read by the
  * walk (purseTrashes) and by the access decision (accessAnswer); the card's worth by its zone (trashedWorth).
  */
-export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse, grip = state.runner.grip.length, tolled?: ReadonlySet<string>): { net: number; after: BreachPurse; used: string[] } | undefined {
+export function accessTrash(state: GameState, card: CardInstance, at: BreachPurse, grip = state.runner.grip.length, tolled?: ReadonlySet<string>): { net: number; after: BreachPurse; used: string[]; lost: number } | undefined {
   const cost = trashCost(state, card);
   if (cost == null || cannotStealOrTrash(state, card)) return undefined;
   const { left: purse, only } = purseCredits(state, at, card);
@@ -724,9 +730,10 @@ export function accessTrash(state: GameState, card: CardInstance, at: BreachPurs
   // A reward's credits join the purse the trash leaves, for the breach's later costs
   const gain = trashGain(state, paid.pool, grip, at.clicks, tolled);
   const after = gain.credits ? { ...paid, pool: paid.pool + gain.credits } : paid;
-  const net = trashedWorth(state, card) + trashClockStep(state, card, grip) - creditCost(state, slide) - cards + gain.worth;
+  const lost = trashedWorth(state, card) + trashClockStep(state, card, grip);
+  const net = lost - creditCost(state, slide) - cards + gain.worth;
   const hit = trashHit(state, card, grip, () => accessTag(state, at, after.pool), tolled);
-  return { net: Math.max(0, net - hit.price), after, used: gain.used.length ? [...hit.used, ...gain.used] : hit.used };
+  return { net: Math.max(0, net - hit.price), after, used: gain.used.length ? [...hit.used, ...gain.used] : hit.used, lost };
 }
 /** The walk's end board after the access spent part of its purse: the pool's credits are the board's. */
 export const spentBoard = (state: GameState, purse: BreachPurse): GameState => (purse.pool === state.runner.credits ? state : { ...state, runner: { ...state.runner, credits: purse.pool } });

@@ -222,6 +222,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // 2,447 boards move (report-99 only, all up, at most 0.13%)
   // A hand slot lost to core damage priced over the turns left, and Marrow's slots as the ones they win back (damageClock.ts
   // handSlots): 92 of 2,915 boards move: report-112 and -138, whose Runner plays Marrow (at most 119%), and report-99 (at most 0.3%)
+  // A rezzed on-score damage card read at the chance the Corp scores (damageClock.ts scoreOdds): 2 of 2,915 boards move:
+  // report-120 board 34 49.7 -> 29.2 (Eru 22.7 -> 2.3: its runs with 1 card in hand under a rezzed Djupstad Grid) and
+  // report-136 board 30, up 1.0%
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
