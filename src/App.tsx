@@ -95,6 +95,8 @@ export default function App() {
   const [start] = useState(startingGame);
   const [screen, setScreen] = useState<Screen>(() => startingScreen(start));
   const [lastDecks, setLastDecks] = useState(loadLastDecks);
+  // The site opens on just the ways to play; coming back from a game goes straight to the decks
+  const [firstLoad, setFirstLoad] = useState(screen.kind === 'start' && !screen.joinCode);
   const animationsOn = useAnimationsEnabled();
   // An online game on screen lives at /, never at its invite link (which would offer to join it again)
   useEffect(() => {
@@ -103,6 +105,7 @@ export default function App() {
 
   const toStart = () => {
     homeAddress();
+    setFirstLoad(false);
     setScreen({ kind: 'start', joinCode: null });
   };
 
@@ -113,6 +116,7 @@ export default function App() {
           initialCorpDeckId={lastDecks.corp}
           initialRunnerDeckId={lastDecks.runner}
           joinCode={screen.joinCode}
+          opening={firstLoad}
           onLeaveLink={homeAddress}
           onStart={(corpDeck, runnerDeck, ai, difficulty) => {
             const next = { corp: corpDeck.id, runner: runnerDeck.id };

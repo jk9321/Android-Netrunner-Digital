@@ -18,10 +18,11 @@ export const OPPONENT_KEY = 'netrunner.opponent';
 /** Normal is the only AI level (Hard was deleted 2026-12-15); an old stored 'hard' choice is ignored. */
 export const AI_DIFFICULTY: Difficulty = 'normal';
 
-export const MODES: { id: PlayMode; label: string; hint: string }[] = [
-  { id: 'computer', label: 'Play the computer', hint: 'You play one side, the computer the other' },
-  { id: 'hotseat', label: 'Pass and play', hint: 'Two people on this device, or one person playing both sides' },
-  { id: 'online', label: 'Play online', hint: 'Play someone on another device: host a game and send the link, or join with a code' },
+/** `short`: the tab's label on phones; `blurb`: the line under it on the opening screen. */
+export const MODES: { id: PlayMode; label: string; short: string; blurb: string; hint: string }[] = [
+  { id: 'computer', label: 'Play the computer', short: 'Computer', blurb: 'You against the AI.', hint: 'You play one side, the computer the other' },
+  { id: 'hotseat', label: 'Pass and play', short: 'Pass and play', blurb: 'Two players, one screen.', hint: 'Two people on this device, or one person playing both sides' },
+  { id: 'online', label: 'Play online', short: 'Online', blurb: 'Host or join with a code.', hint: 'Play someone on another device: host a game and send the link, or join with a code' },
 ];
 
 export const FORMAT_HINTS: Record<FormatId, string> = {
@@ -29,24 +30,6 @@ export const FORMAT_HINTS: Record<FormatId, string> = {
   standard: 'Standard: the current card pool, with its ban list',
   casual: 'Casual: any card, no ban list (deck-building rules still apply)',
 };
-
-// Corp before Runner, matching the deck columns below; each side's button wears its side colour
-export const OPPONENTS: { id: Exclude<Opponent, 'people'>; label: string; hint: string; on: string; off: string }[] = [
-  {
-    id: 'ai-runner',
-    label: 'I play Corp',
-    hint: 'The computer plays the Runner',
-    on: 'bg-cyan-700 border-cyan-400 text-white',
-    off: 'bg-slate-900 border-cyan-800 text-cyan-300 hover:border-cyan-500',
-  },
-  {
-    id: 'ai-corp',
-    label: 'I play Runner',
-    hint: 'The computer plays the Corp',
-    on: 'bg-pink-600 border-pink-400 text-white',
-    off: 'bg-slate-900 border-pink-800 text-pink-300 hover:border-pink-500',
-  },
-];
 
 export function savedOpponent(): Opponent {
   const v = readStorage(OPPONENT_KEY);
@@ -75,24 +58,13 @@ export function remember(key: string, value: string) {
 export const other = (side: SideCode): SideCode => (side === 'corp' ? 'runner' : 'corp');
 export const sideName = (side: SideCode) => (side === 'corp' ? 'Corp' : 'Runner');
 
-export const choiceClass = (
-  on: boolean,
-  onClass: string,
-  offClass = 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500',
-) =>
-  `px-4 py-2 rounded-[2px] border border-b-2 text-xs font-bold transition-all active:translate-y-[1px] active:border-b-[1px] ${on ? onClass : offClass}`;
-
-export const SIDE_ON: Record<SideCode, string> = {
-  corp: 'bg-cyan-700 border-cyan-400 text-white',
-  runner: 'bg-pink-600 border-pink-400 text-white',
-};
-export const SIDE_OFF: Record<SideCode, string> = {
-  corp: 'bg-slate-900 border-cyan-800 text-cyan-300 hover:border-cyan-500',
-  runner: 'bg-slate-900 border-pink-800 text-pink-300 hover:border-pink-500',
-};
+export const choiceClass = (on: boolean) =>
+  `min-h-[40px] px-3.5 rounded-[3px] border text-sm ${
+    on ? 'bg-slate-200 border-slate-200 text-black font-bold' : 'bg-[#080d14] border-slate-700 text-slate-300 hover:border-slate-500'
+  }`;
 
 export const goClass =
-  'disabled:opacity-40 disabled:cursor-not-allowed px-8 py-3 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-cyber text-sm tracking-widest font-bold rounded-[2px] border border-amber-300 border-b-4 border-b-amber-600 shadow-xl flex items-center gap-2 active:translate-y-[2px] active:border-b-2 transition-all';
+  'w-full md:w-[260px] min-h-[54px] px-6 rounded-[3px] bg-amber-400 hover:bg-amber-300 text-black font-cyber normal-case text-lg font-bold flex items-center justify-center gap-2 active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed';
 
 export interface DeckSummary {
   deck: DeckList;
@@ -233,8 +205,13 @@ export function filterDecks(
   return filter.show === 'recent' ? left.sort((a, b) => lists.recent.indexOf(a.deck.id) - lists.recent.indexOf(b.deck.id)) : left;
 }
 
-/** A deck column's title, and online the game's format with each deck's problems in it. */
-export type ColumnOpts = { title?: string; online?: { format: FormatId; problems: Map<string, string[]> } };
+/** Random picks from what is listed, but never a hidden deck, one illegal in the chosen online format, or a starter. */
+export function randomChoices(listed: DeckSummary[], hidden: string[], onlineProblems?: Map<string, string[]>): DeckList[] {
+  return listed.map(s => s.deck).filter(d => !hidden.includes(d.id) && (onlineProblems?.get(d.id) ?? []).length === 0);
+}
+
+/** Online: the game's format with each deck's problems in it. */
+export type ColumnOpts = { online?: { format: FormatId; problems: Map<string, string[]> } };
 
 /** An identity's title from its code, for the joiner's look at the host (the code if it isn't a card here). */
 export function identityTitle(code: string): string {

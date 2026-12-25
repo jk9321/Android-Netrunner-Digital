@@ -1,21 +1,19 @@
 import React from 'react';
-import { Globe, Loader2, Play, Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { FormatId, SideCode, getFormat } from '../../core';
 import { shouldReduceMotion } from '../animations';
 import { getCardImageUrl } from '../../data/cards';
 import { LobbyFailure } from '../../net/lobby';
 import { ONLINE_FORMATS, displayRoomCode, parseRoomCode } from '../../net/protocol';
 import type { LobbyInfo } from '../../net/protocol';
+import { SideToggle } from './SideToggle';
 import {
   FORMAT_HINTS,
   HOST_FORMAT_KEY,
   MODES,
-  OPPONENTS,
   OnlineRole,
   Opponent,
   PlayMode,
-  SIDE_OFF,
-  SIDE_ON,
   choiceClass,
   goClass,
   identityTitle,
@@ -68,13 +66,13 @@ interface OnlineLobbyPanelProps {
   hostProblemsCount: number;
   joinProblemsCount: number;
   onStartLocal: () => void;
-  /** False when phones have their own Start button by the deck list. */
-  startOnPhone?: boolean;
   onCreateGame: () => void;
   onJoinGame: () => void;
+  /** The chosen decks, between the settings and the go button. */
+  children?: React.ReactNode;
 }
 
-/** Play-mode radio selector, contextual settings (AI side / hotseat / online host & join), lobby preview, errors, and primary CTA. */
+/** Play-mode tabs, the online settings (host or join) with lobby preview and errors, the chosen decks, then the side switch and the go button. */
 export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
   mode,
   onChooseMode,
@@ -96,156 +94,116 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
   hostProblemsCount,
   joinProblemsCount,
   onStartLocal,
-  startOnPhone = true,
   onCreateGame,
   onJoinGame,
+  children,
 }) => (
-  <div className="w-full max-w-5xl mb-6 flex flex-col items-center gap-3" data-testid="game-settings">
-    {/* 1. How do you want to play? */}
-    <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="How do you want to play?">
+  <div className="w-full max-w-6xl mb-4 flex flex-col items-center gap-3 md:gap-4" data-testid="game-settings">
+    <div className="w-full flex justify-between md:justify-center md:gap-7 border-b border-slate-800" role="radiogroup" aria-label="How do you want to play?">
       {MODES.map(m => (
         <button
           key={m.id}
+          type="button"
           role="radio"
           aria-checked={mode === m.id}
+          aria-label={m.label}
           onClick={() => onChooseMode(m.id)}
           title={m.hint}
           data-testid={`mode-${m.id}`}
-          className={choiceClass(mode === m.id, 'bg-indigo-600 border-indigo-400 text-white')}
+          className={`min-h-[44px] px-0.5 -mb-px border-b-2 text-sm md:text-[15px] ${
+            mode === m.id ? 'border-slate-100 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
         >
-          {m.id === 'online' && <Globe className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />}
-          {m.label}
+          <span className="md:hidden">{m.short}</span>
+          <span className="max-md:hidden">{m.label}</span>
         </button>
       ))}
     </div>
 
-    {/* 2. Contextual settings for that mode */}
-    <div
-      key={mode === 'online' ? `online-${role}` : mode}
-      className={`flex flex-col items-center gap-2.5 ${shouldReduceMotion() ? '' : 'animate-mode-slide'}`}
-    >
-      {mode === 'computer' && (
-        <div className="flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label="Your side">
-          {OPPONENTS.map(o => (
+    {mode === 'online' && (
+      <div key={role} className={`flex flex-col items-center gap-2.5 ${shouldReduceMotion() ? '' : 'animate-mode-slide'}`}>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Host or join">
             <button
-              key={o.id}
               role="radio"
-              aria-checked={opponent === o.id}
-              onClick={() => onChooseOpponent(o.id)}
-              title={o.hint}
-              data-testid={`opponent-${o.id}`}
-              className={choiceClass(opponent === o.id, o.on, o.off)}
+              aria-checked={role === 'host'}
+              onClick={() => onChooseRole('host')}
+              data-testid="online-host"
+              className={choiceClass(role === 'host')}
             >
-              {o.label}
+              Host a game
             </button>
-          ))}
-        </div>
-      )}
-
-      {mode === 'hotseat' && (
-        <span className="text-xs text-slate-400 text-center">{MODES.find(m => m.id === 'hotseat')!.hint}</span>
-      )}
-
-      {mode === 'online' && (
-        <div className="flex flex-col items-center gap-2.5">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Host or join">
-              <button
-                role="radio"
-                aria-checked={role === 'host'}
-                onClick={() => onChooseRole('host')}
-                data-testid="online-host"
-                className={choiceClass(role === 'host', 'bg-indigo-600 border-indigo-400 text-white')}
-              >
-                Host a game
-              </button>
-              <button
-                role="radio"
-                aria-checked={role === 'join'}
-                onClick={() => onChooseRole('join')}
-                data-testid="online-join"
-                className={choiceClass(role === 'join', 'bg-indigo-600 border-indigo-400 text-white')}
-              >
-                Join with a code
-              </button>
-            </div>
-            {role === 'join' && (
-              <form
-                className="flex items-stretch gap-2"
-                onSubmit={e => {
-                  e.preventDefault();
-                  onFindGame();
-                }}
-              >
-                <input
-                  id="join-code"
-                  aria-label="Game code or invite link"
-                  value={codeText}
-                  onChange={e => onCodeTextChange(extractJoinCode(e.target.value))}
-                  placeholder="K7QM-2X"
-                  autoComplete="off"
-                  spellCheck={false}
-                  data-testid="join-code"
-                  className="w-36 bg-[#05080e] border border-slate-700 rounded-[2px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
-                />
-                <button
-                  type="submit"
-                  disabled={busy === 'find' || codeText.trim().length === 0}
-                  data-testid="find-game"
-                  className="disabled:opacity-40 px-3 py-1.5 rounded-[2px] border border-slate-700/80 border-b-2 border-b-slate-600 bg-gradient-to-b from-slate-900 to-slate-950 hover:bg-slate-800 text-xs font-bold flex items-center gap-1"
-                >
-                  {busy === 'find' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />} Find game
-                </button>
-              </form>
-            )}
+            <button
+              role="radio"
+              aria-checked={role === 'join'}
+              onClick={() => onChooseRole('join')}
+              data-testid="online-join"
+              className={choiceClass(role === 'join')}
+            >
+              Join with a code
+            </button>
           </div>
-
-          {role === 'host' && (
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-                <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Your side">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold mr-1">Side:</span>
-                  {(['corp', 'runner'] as const).map(side => (
-                    <button
-                      key={side}
-                      role="radio"
-                      aria-checked={hostSide === side}
-                      onClick={() => onHostSide(side)}
-                      data-testid={`host-side-${side}`}
-                      className={choiceClass(hostSide === side, SIDE_ON[side], SIDE_OFF[side])}
-                    >
-                      I play {sideName(side)}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Format">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold mr-1">Format:</span>
-                  {ONLINE_FORMATS.map(f => (
-                    <button
-                      key={f}
-                      role="radio"
-                      aria-checked={hostFormat === f}
-                      onClick={() => {
-                        onHostFormat(f);
-                        remember(HOST_FORMAT_KEY, f);
-                      }}
-                      title={FORMAT_HINTS[f]}
-                      data-testid={`host-format-${f}`}
-                      className={choiceClass(hostFormat === f, 'bg-sky-700 border-sky-400 text-white')}
-                    >
-                      {getFormat(f).name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <p className="text-xs text-slate-400 text-center max-w-md" data-testid="host-format-hint">
-                {FORMAT_HINTS[hostFormat]}
-              </p>
-            </div>
+          {role === 'join' && (
+            <form
+              className="flex items-stretch gap-2"
+              onSubmit={e => {
+                e.preventDefault();
+                onFindGame();
+              }}
+            >
+              <input
+                id="join-code"
+                aria-label="Game code or invite link"
+                value={codeText}
+                onChange={e => onCodeTextChange(extractJoinCode(e.target.value))}
+                placeholder="K7QM-2X"
+                autoComplete="off"
+                spellCheck={false}
+                data-testid="join-code"
+                className="w-36 bg-[#05080e] border border-slate-700 rounded-[2px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
+              />
+              <button
+                type="submit"
+                disabled={busy === 'find' || codeText.trim().length === 0}
+                data-testid="find-game"
+                className="disabled:opacity-40 px-3 py-1.5 rounded-[3px] border border-slate-700 bg-[#080d14] hover:border-slate-500 text-sm text-slate-200 flex items-center gap-1"
+              >
+                {busy === 'find' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />} Find game
+              </button>
+            </form>
           )}
         </div>
-      )}
-    </div>
+
+        {role === 'host' && (
+          <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Format">
+                <span className="text-sm text-slate-200 mr-2">Format</span>
+                {ONLINE_FORMATS.map(f => (
+                  <button
+                    key={f}
+                    role="radio"
+                    aria-checked={hostFormat === f}
+                    onClick={() => {
+                      onHostFormat(f);
+                      remember(HOST_FORMAT_KEY, f);
+                    }}
+                    title={FORMAT_HINTS[f]}
+                    data-testid={`host-format-${f}`}
+                    className={choiceClass(hostFormat === f)}
+                  >
+                    {getFormat(f).name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-slate-400 text-center max-w-md" data-testid="host-format-hint">
+              {FORMAT_HINTS[hostFormat]}
+            </p>
+          </div>
+        )}
+      </div>
+    )}
 
     {mode === 'online' && role === 'join' && lobby && (
       <div className="flex items-center gap-3 p-3 rounded-[2px] border border-slate-700 bg-[#080d14]" data-testid="lobby-info">
@@ -290,25 +248,32 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
       </div>
     )}
 
-    {/* The go button for the mode */}
-    <div className="flex flex-col items-center gap-2 mt-1">
-      {mode !== 'online' && selectedProblemsCount > 0 && (
-        <p className="text-xs text-amber-400 text-center max-w-xs">A selected deck is not legal yet. Fix it in the deckbuilder to play it.</p>
+    {children}
+
+    {mode !== 'online' && selectedProblemsCount > 0 && (
+      <p className="text-xs text-amber-400 text-center max-w-xs">A selected deck is not legal yet. Fix it in the deckbuilder to play it.</p>
+    )}
+    <div className="w-full flex flex-col md:flex-row md:flex-wrap items-center justify-center gap-3 md:gap-4">
+      {mode === 'computer' && (
+        <SideToggle
+          side={opponent === 'ai-runner' ? 'corp' : 'runner'}
+          onChange={side => onChooseOpponent(side === 'corp' ? 'ai-runner' : 'ai-corp')}
+          testIds={{ corp: 'opponent-ai-runner', runner: 'opponent-ai-corp' }}
+        />
       )}
+      {mode === 'online' && role === 'host' && (
+        <SideToggle side={hostSide} onChange={onHostSide} testIds={{ corp: 'host-side-corp', runner: 'host-side-runner' }} />
+      )}
+      {/* Phones have their own Start, fixed below the deck list */}
       {mode !== 'online' && (
-        <button
-          onClick={onStartLocal}
-          disabled={selectedProblemsCount > 0}
-          data-testid="start-game"
-          className={startOnPhone ? goClass : `${goClass} max-md:hidden`}
-        >
-          <Play className="w-4 h-4" /> Start game
+        <button onClick={onStartLocal} disabled={selectedProblemsCount > 0} data-testid="start-game" className={`${goClass} max-md:hidden`}>
+          Start game
         </button>
       )}
       {mode === 'online' && role === 'host' && (
         <>
           {hostProblemsCount > 0 && (
-            <p className="text-xs text-amber-400 text-center max-w-xs" data-testid="host-deck-illegal">
+            <p className="text-xs text-amber-400 text-center md:order-first md:basis-full" data-testid="host-deck-illegal">
               Your deck is not legal in {getFormat(hostFormat).name}. Pick a legal one, or another format.
             </p>
           )}
@@ -318,14 +283,14 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
             data-testid="create-game"
             className={goClass}
           >
-            {busy === 'create' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Create game
+            {busy === 'create' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Create game
           </button>
         </>
       )}
       {mode === 'online' && role === 'join' && lobby && (
         <>
           {joinProblemsCount > 0 && (
-            <p className="text-xs text-amber-400 text-center max-w-xs" data-testid="join-deck-illegal">
+            <p className="text-xs text-amber-400 text-center md:order-first md:basis-full" data-testid="join-deck-illegal">
               Your deck is not legal in {getFormat(lobby.format).name}. Pick a legal one.
             </p>
           )}
@@ -335,7 +300,7 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
             data-testid="join-game"
             className={goClass}
           >
-            {busy === 'join' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Join game
+            {busy === 'join' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Join game
           </button>
         </>
       )}
