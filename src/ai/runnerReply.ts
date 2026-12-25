@@ -5,12 +5,16 @@ import type { RunnerMemory } from './runs';
 import type { Agent } from './agent';
 import { GameRunner } from './playout';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth, progress } from './valueModel';
-import { centralOdds, onePool, rootAgendaBelief, runnerHidden, zoneAgendaOdds } from './hiddenPool';
+import { archivesAgendaShare, centralOdds, onePool, rootAgendaBelief, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { PLANNER, currentDecisionSeed, overWorkCap } from './turnPlanner';
-import { frameChecks, plan } from './pricing';
+import { frameChecks, plan, pricing } from './pricing';
+
+/** R-472 (scratch, never merges): env R472DEAL=price deals an unseen facedown Archives card as an agenda at the run price's own share, in the Runner's own decisions only. */
+let r472Archives: number | undefined;
+const r472Deal = (): boolean => (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.R472DEAL === 'price' && pricing().rootSide === 'runner';
 import { promptInPlaceIds, promptShownIds } from './runner/prompt';
 import { corpKnowsRd, replySamples, thinking } from './oracle';
 
@@ -443,16 +447,25 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
   // pool's spread): each unseen HQ card is an agenda at those odds while one is left, so a playout's HQ breach steals what
   // the price expects; R&D and facedown Archives take the codes left in their shuffled order. Without it every loose card
   // takes the next code (a type-blind deal)
+  const inArchives = new Set(r472Archives === undefined ? [] : rest.filter(c => s.corp.archives.faceDown.includes(c)));
+  const dealArchives = () => {
+    for (const card of inArchives) {
+      const agenda = random() < r472Archives!;
+      card.cardCode = dealt(take(code => (typeOf(code) === 'agenda') === agenda) ?? take(() => true));
+    }
+  };
   if (hqOdds !== undefined) {
     const isAgenda = (code: string) => typeOf(code) === 'agenda';
     for (const card of rest.filter(c => s.corp.hq.includes(c))) {
       const agenda = random() < hqOdds;
       card.cardCode = dealt(take(code => isAgenda(code) === agenda) ?? take(() => true));
     }
-    rest.filter(c => !s.corp.hq.includes(c)).forEach((card, i) => (card.cardCode = codes[i]));
+    dealArchives();
+    rest.filter(c => !s.corp.hq.includes(c) && !inArchives.has(c)).forEach((card, i) => (card.cardCode = codes[i]));
     return;
   }
-  rest.forEach((card, i) => (card.cardCode = codes[i]));
+  dealArchives();
+  rest.filter(c => !inArchives.has(c)).forEach((card, i) => (card.cardCode = codes[i]));
 }
 
 /** A copy of `state` whose Corp cards outside the identity are new objects (so a deal can recode them in place). */
@@ -484,7 +497,12 @@ export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemo
   // An unadvanced facedown remote root card dealt at the owner's belief (a bare remote's measured share included)
   const pool = onePool(state, 'runner');
   const roots = new Map(Object.values(state.corp.servers).filter(v => v.isRemote).flatMap(v => v.root).filter(c => c.advancementCounters <= 0 && hiddenFromRunner(c)).map(c => [c.instanceId, rootAgendaBelief(state, pool, c)] as const));
-  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined, roots);
+  r472Archives = r472Deal() ? archivesAgendaShare(state) : undefined;
+  try {
+    dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined, roots);
+  } finally {
+    r472Archives = undefined;
+  }
   // The Corp's memory of R&D is not the Runner's to read (4.2.2)
   return { ...view, rng: createRng(rng.state), runner: { ...state.runner, stack }, corp: { ...view.corp, rdKnownToCorp: undefined } };
 }
