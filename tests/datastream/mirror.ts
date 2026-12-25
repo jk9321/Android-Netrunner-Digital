@@ -8,19 +8,12 @@
 import { cardDef, currentStep, getCardDefinition, getLegalActions, isRunStep, newViewIds, viewFor, encounteredIce, findCardAnywhere, getCardScript, iceStrength, breakerStrength, iceSubroutines, type CardView, type GameAction, type GameState, type SideCode, type ViewIds } from '../../src/core';
 import { optionPayable, TurnFlag } from '../../src/core/engine/cardEffects';
 import { offeredCandidates } from '../../src/core/engine/helpers';
-import type { DeckList } from '../../src/data/decks';
-import { findCardByTitle, normalizeTitle } from '../../src/data/deckImport';
-import { WORDS, type DsCard, type DsDeck, type DsLogLine, type DsOption, type DsPage, type DsPrompt, type DsRun } from '../../src/datastream/page';
+import { cardIdOf } from '../../src/datastream/cards';
+import { WORDS, type DsCard, type DsLogLine, type DsOption, type DsPage, type DsPrompt, type DsRun } from '../../src/datastream/page';
 
-const slug = (code: string) => normalizeTitle(getCardDefinition(code).title);
+const slug = (code: string) => cardIdOf(getCardDefinition(code).title);
 const theirServer = (id: string) => id.replace('remote-', 'remote');
 const turned = <T extends Record<string, string>>(words: T): Record<string, string> => Object.fromEntries(Object.entries(words).map(([theirs, ours]) => [ours, theirs]).reverse());
-
-/** A decklist of ours as the site gives one. */
-export function dsDeck(deck: DeckList): DsDeck {
-  const id = (title: string) => slug(findCardByTitle(title)!.code);
-  return { identity: id(deck.identity), cards: Object.entries(deck.cards).map(([title, count]) => ({ card_id: id(title), count })) };
-}
 
 /** Option.verb of each move, where the site has one for it. */
 const VERBS: Partial<Record<GameAction['type'], string>> = {

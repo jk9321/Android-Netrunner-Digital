@@ -14,7 +14,8 @@ import { fallbackOption } from '../src/datastream/fallback';
 import { goesOn, optionFor, payFor } from '../src/datastream/moves';
 import { type DsOption, type DsPage, type DsPrompt } from '../src/datastream/page';
 import { differences } from './datastream/compare';
-import { dsDeck, Mirror } from './datastream/mirror';
+import { dsDeck } from '../src/datastream/cards';
+import { Mirror } from './datastream/mirror';
 import { redealt } from './datastream/redealt';
 
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;

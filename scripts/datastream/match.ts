@@ -13,7 +13,8 @@ import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { Bridge, titleOf } from '../../src/datastream/bridge';
 import { differences } from '../../tests/datastream/compare';
-import { dsDeck, Mirror } from '../../tests/datastream/mirror';
+import { dsDeck } from '../../src/datastream/cards';
+import { Mirror } from '../../tests/datastream/mirror';
 import { redealt } from '../../tests/datastream/redealt';
 
 const side = (process.env.SIDE ?? 'corp') as SideCode;

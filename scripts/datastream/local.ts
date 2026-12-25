@@ -14,7 +14,7 @@ import { Bridge, titleOf } from '../../src/datastream/bridge';
 import { CannotTranslate } from '../../src/datastream/board';
 import { optionFor } from '../../src/datastream/moves';
 import { type DsPage } from '../../src/datastream/page';
-import { dsDeck } from '../../tests/datastream/mirror';
+import { dsDeck } from '../../src/datastream/cards';
 
 const { CORP, RUNNER, SEED = '1', OUT, SAVE } = process.env;
 const maxMs = Number(process.env.MS ?? 400_000);

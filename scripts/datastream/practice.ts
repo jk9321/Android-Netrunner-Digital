@@ -7,8 +7,9 @@
 import { appendFileSync } from 'node:fs';
 import type { SideCode } from '../../src/core';
 import { Bridge, titleOf } from '../../src/datastream/bridge';
-import type { DsDeck } from '../../src/datastream/page';
-import { deckOf, standIn, type Practice } from './practiceDecks';
+import type { DsDecks } from '../../src/datastream/page';
+import { standIn, type StandIn } from '../../src/datastream/standIn';
+import { deckOf, type Practice } from './practiceDecks';
 
 const API = 'https://api.datastream.cone.be/v1';
 const limit = Number(process.env.MOVES ?? 60);
@@ -29,8 +30,8 @@ let fallbacks = 0;
 for (const { kind, id, side } of all) {
   const moves: string[] = [];
   let bridge: Bridge | null = null;
-  let opponent: DsDeck | null = null;
-  const seen = new Set<number>();
+  let guess: StandIn | null = null;
+  const decks: DsDecks = { own: { identity: '', cards: [] }, opponent: null };
   for (;;) {
     const page = await ask<Practice>(`/${kind}/${id}`, { moves });
     if (process.env.OUT) appendFileSync(process.env.OUT, JSON.stringify({ id, moves, page }) + '\n');
@@ -39,8 +40,10 @@ for (const { kind, id, side } of all) {
       console.log(`${id}: ${moves.length} moves, turn ${view.turn.number}, winner ${view.winner ?? 'none'}, outcome ${JSON.stringify(page.outcome ?? null)}`);
       break;
     }
-    opponent = standIn(view, opponent, seen);
-    bridge ??= new Bridge(side, { own: deckOf(view), opponent });
+    guess = standIn(view, guess);
+    decks.opponent = guess.deck;
+    if (!bridge) decks.own = deckOf(view);
+    bridge ??= new Bridge(side, decks);
     const answer = bridge.answer({ game_id: page.game.id, view, log: page.log });
     if (!answer) break;
     questions++;
