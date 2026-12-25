@@ -48,7 +48,8 @@ import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
-import { P } from '../pricing';
+import { P, pricing } from '../pricing';
+import { scratchArm } from '../scratchArm';
 import { K } from '../params';
 
 /** An end board (4.2's table), the fields the worth reads. */
@@ -510,7 +511,14 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
     if (from) payoff -= g * counterWorth(state, from, 'credit');
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes };
+  const got = e.kind === 'breach' ? unseenKeep(q, asked) : 1;
+  return { breach: got * breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff: got * payoff, win: got * win, sure, trashes };
+}
+
+/** The share of its breach worth a run not yet begun keeps, for the ice it can't see there (scratchArm.odds). */
+function unseenKeep(q: RunnerQuestion, options: RunOptions): number {
+  const read = scratchArm.odds.get(q.server);
+  return read && pricing().rootSide === 'runner' && q.entry.kind === 'start' && !options.bypassFirst && q.unrezzed.length === read.n ? read.keep : 1;
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */

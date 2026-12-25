@@ -10,6 +10,7 @@
  * (WalkBoard, gathered by corp/hold.ts walkIce and walkBoard, or by the Runner's own gathering) and its memo, never a
  * price.
  */
+import { scratchArm } from '../scratchArm';
 import type { CardInstance } from '../../core';
 import type { SubEffect, SubFacts } from '../subroutineCosts';
 import { corpDraws, hqEndsRun } from './hq';
@@ -1483,6 +1484,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     if (paid < 0) return unrezzed(ws);
     const pays = (w: S) => ice.rezPays.reduce((n, [i, c]) => (w.gone.includes(i) ? n : n + c), 0);
     const rez = this.liability({ ...ws, corp: paid, up: [...ws.up, ice.id].sort(), moved: true }, ice, w => this.r.gain(w, pays(w), x => this.rezzed(x, ice, next, at)));
+    if (scratchArm.told.has(ice.id)) return rez;
     const pass = unrezzed(ws);
     if (!this.st) return this.r.corp(rez, pass);
     return this.r.corp(this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'rez' }, rez), this.r.step!({ kind: 'corp', what: 'rez', ice: ice.id, choice: 'pass' }, pass));

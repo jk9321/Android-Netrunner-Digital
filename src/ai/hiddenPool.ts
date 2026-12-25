@@ -1,4 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
+import { scratchArm } from './scratchArm';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, stateEntries } from './valueModel';
@@ -299,6 +300,7 @@ export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInst
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   if (card.advancementCounters > 0) return rootCounts(state, p).advanced[view];
   const odds = rootAgendaOdds(state, p, card);
+  if (scratchArm.bare !== undefined && view === 'check' && live && inBareRemote(state, card)) return Math.min(odds, scratchArm.bare);
   if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
   // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)
   const ice = findInstalledCorpCard(state, card.instanceId)?.server.ice.length ?? 0;
