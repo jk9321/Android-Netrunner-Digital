@@ -1066,8 +1066,9 @@ const STEPS: Record<string, Step> = {
     return bestIceFor(m.ctx, bare, m.iceInHq, true)?.action;
   },
   // Wide plan step 1: HQ and R&D ice by threat (Jeff's rule: react to agendas held and what the Runner hits): HQ's first ice once
-  // HQ was hit, its second while agendas wait there and HQ is hit; R&D's first once R&D was hit. HQ's ice, first and second,
-  // comes only from the ice the Corp can rez now (canRez), so it doesn't stand unrezzed with an agenda in HQ
+  // HQ was hit, its second while agendas wait there and HQ is hit; R&D's first once R&D was hit. Before any HQ hit, HQ's first
+  // ice while an agenda waits there, but only ice that stops the rig as it stands (a taxing ice waits for a hit). HQ's ice comes
+  // only from the ice the Corp can rez now (canRez), so it doesn't stand unrezzed with an agenda in HQ
   threat: m => {
     if (!m.iceInHq.length) return undefined;
     const { hits } = m.ctx;
@@ -1075,6 +1076,11 @@ const STEPS: Record<string, Step> = {
     if (hits.hq > 0 && hqIce === 0) {
       // None of it rezzable now: no HQ ice this step (R&D's rule below still reads)
       const pick = bestIceFor(m.ctx, m.hqServer, m.iceInHq.filter(c => canRez(m, m.hqServer, c)), true)?.action;
+      if (pick) return pick;
+    }
+    if (hits.hq === 0 && hqIce === 0 && m.agendasInHq.length) {
+      const stops = m.iceInHq.filter(c => canRez(m, m.hqServer, c) && (iceFitsRig(m.s, c, m.hqServer.id) || iceNeedNow(m.s, c) === BLOCK));
+      const pick = bestIceFor(m.ctx, m.hqServer, stops, true)?.action;
       if (pick) return pick;
     }
     if (hits.hq > 0 && hqIce === 1 && m.agendasInHq.length) {
