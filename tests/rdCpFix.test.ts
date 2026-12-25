@@ -61,8 +61,9 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     expect(board.state.runner.grip.find(c => c.instanceId === top.cardInstanceId)?.cardCode).toBe(CLEAN_GETAWAY);
     // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0);
     // learned round 2 (triage V): -0.04; zone odds: -0.38; re-counted run pace: -0.84; the played cards weighing in the HQ
-    // count (hiddenPool.ts PLAYED_CARDS_WEIGHT): -0.71; R-476 (the pool's odds for HQ and R&D): -0.08
-    expect(full[0].score).toBeCloseTo(-0.0797, 3);
+    // count (hiddenPool.ts PLAYED_CARDS_WEIGHT): -0.71; R-476 (the pool's odds for HQ and R&D): -0.08; R-472 (every unseen
+    // Archives card at the open Archives share): 0.06
+    expect(full[0].score).toBeCloseTo(0.0645, 3);
   });
 
   // The rezzed Regolith is worth what it still pays the Corp at the wait (corpCardWorth reads payoutWorth): three takes

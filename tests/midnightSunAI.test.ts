@@ -386,7 +386,9 @@ describe('Midnight Sun red-team boards', () => {
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     s.runner.memoryUnitsUsed = 0;
     s.runner.grip = [];
-    s.corp.archives.faceDown.push(...s.corp.rd.splice(rdSize));
+    // The rest of R&D leaves the game, not facedown into Archives: a pile of 40 cards with agendas in it is one the Runner
+    // checks and wins from (R-472), which is not this board's question
+    s.corp.rd.splice(rdSize);
     startRunnerTurn(s);
     s.runner.credits = 5;
     s.runner.clicks = 1;

@@ -3,6 +3,8 @@ import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceab
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
+import { P } from './pricing';
+import { K } from './params';
 
 /**
  * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
@@ -165,18 +167,24 @@ export function zoneAgendaOdds(state: GameState): ZoneOdds {
 }
 
 /**
- * The share of the pool's agenda odds a facedown Archives card keeps (the Corp chose to discard it, so rarely an agenda):
- * open Archives and Archives behind ice. Measured in the odds re-count (scripts/odds-recount.ts on tag archive/ai-odds-recount): open 1.0% agendas of 23,411
- * card-turns, where pool odds x 0.05 forecast 1.0%; iced 5.7% of 1,025, where x 0.10 forecast 2.0% (so 0.28).
+ * The share of the pool's agenda odds a facedown card in Archives behind ice keeps (the Corp chose to discard it, so
+ * rarely an agenda). Measured in the odds re-count (scripts/odds-recount.ts on tag archive/ai-odds-recount): 5.7% agendas of 1,025 card-turns,
+ * where pool odds x 0.10 forecast 2.0% (so 0.28). An open Archives reads the setting K.archivesOpenShare instead (archivesChosenShare).
  */
-export const ARCHIVES_CHOSEN_SHARE = { open: 0.05, iced: 0.28 };
+export const ARCHIVES_CHOSEN_SHARE = { iced: 0.28 };
 
-/** archivesChosenShare for the board's Archives (iced or not). */
-export const archivesChosenShare = (state: GameState): number => (state.corp.servers.archives.ice.length === 0 ? ARCHIVES_CHOSEN_SHARE.open : ARCHIVES_CHOSEN_SHARE.iced);
+/**
+ * archivesChosenShare for the board's Archives. Behind ice, the measured share. Open, the setting K.archivesOpenShare: a
+ * share for a Corp that may choose what it throws there, not our own Corp's habit (it puts almost none there, 1.0% of
+ * 23,411 card-turns, x 0.05 of the odds), because a person can hide agendas in an open Archives the Runner never looks at.
+ */
+export const archivesChosenShare = (state: GameState): number => (state.corp.servers.archives.ice.length === 0 ? P(K.archivesOpenShare) : ARCHIVES_CHOSEN_SHARE.iced);
 
 /**
  * The chance an unseen facedown Archives card is an agenda, Runner view: the pool's central odds times the share the Corp's
- * choice keeps (archivesChosenShare). Read by breachWorth.ts serverWorth's Archives breach.
+ * choice keeps (archivesChosenShare). Read by breachWorth.ts serverWorth's Archives breach, for every facedown card the
+ * Runner can't name (a breach turns them all faceup, rules 7.3.2, so a pile counts the cards since the last look), and by
+ * Spin Doctor's Runner view (cards/systemGateway.ts).
  */
 export const archivesAgendaShare = (state: GameState): number => centralOdds(onePool(state, 'runner')).odds * archivesChosenShare(state);
 

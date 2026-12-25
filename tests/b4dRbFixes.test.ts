@@ -145,9 +145,9 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   });
   // The counter-pin (RT7) read a payable trash at 3 credits (remote-1 priced 1.127, above R&D's 1.078). That Spin Doctor's
   // Archives holds three facedown discards and four faceup non-agendas, and a facedown Archives card is an agenda at the
-  // measured Archives share (hiddenPool.ts archivesAgendaShare, 0.010 in an open Archives): the trash is no longer worth a
+  // open Archives share (hiddenPool.ts archivesAgendaShare, the pool's odds x K.archivesOpenShare): the trash is no longer worth a
   // run at any credits (remote-1 priced -Infinity at 2, 3 and 5), so the turn runs R&D and the Spin Doctor stays
-  it('seed 110 at 3 credits: the trash is not worth a run once Archives is read at its measured share; the Runner runs R&D', () => {
+  it('seed 110 at 3 credits: the trash is not worth a run once Archives is read at its share; the Runner runs R&D', () => {
     const { runs, end } = playTurn(seed110(3));
     expect(runs).toEqual(['rd']);
     expect(priced(seed110(3), 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);

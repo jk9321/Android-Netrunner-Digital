@@ -233,8 +233,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   else if (serverId === 'archives') {
     if (repeat > 0 || noSteal) return 0;
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
-    // Facedown cards are ones the Corp chose to put there (discards,
-    // Hansei Review); a Corp rarely chooses an agenda, with or without ice there
+    // Facedown cards are ones the Corp chose to put there (discards, Hansei Review): each one the Runner can't name
+    // counts at the share for a Corp that chose it (archivesAgendaShare), so a bigger pile since the last look is worth more
     const share = archivesAgendaShare(state);
     // A facedown card the Runner surely knows is what it is (a known agenda a sure steal), the rest unseen
     const known = certainInArchives(state).map(([code, n]) => ({ n, def: getCardDefinition(code), c: { instanceId: '', cardCode: code } as CardInstance }));
@@ -249,8 +249,8 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       .sort((x, y) => x.tax - y.tax || (cardDef(y.c).agenda_points ?? 1) - (cardDef(x.c).agenda_points ?? 1))
       .map(x => x.c);
     const set = stealSet(state, serverId, sureCards, purse, grip, 0, tolled);
-    miss = set.won ? 0 : (1 - Math.min(1, share * fw)) ** Math.min(P(K.archivesUnseenCap), unseen);
-    value = set.value + (set.won ? 0 : Math.min(P(K.archivesUnseenCap), unseen) * share * unseenSteal(state, serverId, 0, purse, grip, { tolled }));
+    miss = set.won ? 0 : (1 - Math.min(1, share * fw)) ** unseen;
+    value = set.value + (set.won ? 0 : unseen * share * unseenSteal(state, serverId, 0, purse, grip, { tolled }));
   }
   if (repeat > 0 && server.isRemote) return 0;
   // Counters the Corp may still place on an advanceable root card before the access (Pravdivost, Vasilisa, Syailendra,

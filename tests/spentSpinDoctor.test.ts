@@ -50,10 +50,10 @@ describe('a spent Spin Doctor (plan.spentSpinDoctor, bug report #5)', () => {
     expect(trashes(accessSpinDoctor(0, true))).toBe(true);
   });
 
-  // Facedown cards in an open Archives are the Corp's chosen discards, an agenda at the measured Archives share
-  // (hiddenPool.ts archivesAgendaShare: the pool's central odds x 0.05, 0.010 here; the odds re-count found 1.0% of
-  // 23,411 such cards agendas), so six of them leave the spent Spin Doctor worth 1.17 to the Runner (10.12 when each
-  // read the pool's root-kind share, 0.43) and it keeps its 2 credits
+  // Facedown cards in an open Archives are the Corp's chosen discards, an agenda at the open Archives share
+  // (hiddenPool.ts archivesAgendaShare: the pool's central odds x K.archivesOpenShare, a share for a Corp that may choose),
+  // so six of them leave the spent Spin Doctor worth far less to the Runner than its 2 credits (10.12 when each read the
+  // pool's root-kind share, 0.43), and it keeps them
   it('is left alone with six facedown cards in an open Archives', () => {
     expect(trashes(accessSpinDoctor(6))).toBe(false);
   });
