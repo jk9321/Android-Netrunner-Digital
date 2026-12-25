@@ -134,11 +134,6 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
-  /**
-   * The engine deck's play (engineDamageDeck, enginePlay) over today's pick. On; off plays today's Corp on those decks
-   * too (the test's base arm on the same build).
-   */
-  enginePlay: true,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
@@ -351,16 +346,21 @@ const endsTurn = (c: CardInstance): boolean => !!getCardScript(c.cardCode)?.trig
 /**
  * The engine deck's trait (Jeff's deck trait rule, read from the starting decklist like every trait): SIMPLE.wideCopies
  * copies of an engine card that damages the Runner on the Corp's own turn (its CardAI corpTurnDamage, the damage clock's
- * fact). On for the AU Co. lists that build around Bladderwort and Phật behind ice; a turn-start asset alone is too wide
- * (most Corps run one) and the damage fact alone takes in a paid ability (Reaper Function). Exported for tests.
+ * fact). On for the AU Co. lists that build around Bladderwort and Phật behind ice (and a Hyoubu list with three
+ * Bladderwort, the same plan); a turn-start asset alone is too wide (most Corps run one) and the damage fact alone takes
+ * in a paid ability (Reaper Function). Exported for tests.
  */
 export const engineDamageDeck = (s: GameState): boolean =>
   startingCorpCards(s).filter(c => engineCard(c) && CARDS[c.cardCode]?.corpTurnDamage !== undefined).length >= SIMPLE.wideCopies;
 /** Remotes holding an engine card in the root. */
 const engineHomes = (s: GameState): ServerState[] => remotes(s).filter(v => v.root.some(engineCard));
-/** The engine plan stops placing engine cards at this many engine remotes, and digs for them until this many are out. */
+// The engine plan's numbers, as the frozen script that was tested set them (next-gameplan-1224/script, au-co-plan/play.ts):
+// it stops placing engine cards at ENGINE_HOMES engine remotes and digs for them until ENGINE_DIG are out; it digs in place
+// of a credit only with DIG_CREDITS or more; and it installs ice whose rez cost is within its credits or DIG_CREDITS,
+// whichever is more (ice it can rez by its next turn's money)
 const ENGINE_HOMES = 3;
 const ENGINE_DIG = 2;
+const DIG_CREDITS = 5;
 
 /**
  * The credits held back for a kill: the play cost of an operation in HQ whose damage on the Corp's turn (damageClock
@@ -380,64 +380,104 @@ function killMoney(s: GameState): number {
 const endsRun = (s: GameState, ice: CardInstance): boolean => plannedSubroutines(s, ice).some(sub => subroutineBlocks(s, sub.label, ice));
 
 /**
- * The engine deck's play (engineDamageDeck), over today's pick `own` on the Corp's view: the engine card rezzed at its
- * window, and in place of a click today's Corp spends on a credit, a draw or a non-agenda install, an agenda facedown in
- * Archives guarded, an engine card put behind ice (a new iced remote first when none is open, up to ENGINE_HOMES), and
- * with no engine card or ice to put one behind a draw (digging) in place of a credit with 5 or more or of a bare install.
- * Wins, scores, advances, operations, agenda installs and every prompt or run stay today's. Undefined: today's pick.
- * Exported for tests/simpleCorpEngine.test.ts.
+ * Whether the engine play may stand over the pick: an engine deck (engineDamageDeck), the Corp's own decision on its turn
+ * (not a look-ahead playout, which plays today's Corp as the tested script's rollouts did), never in a prompt or a run.
+ * Exported for tests.
+ */
+export const engineOverrides = (state: GameState, view: GameState, playout: boolean): boolean =>
+  !playout && view.activePlayer === 'corp' && !view.pendingPrompts.length && !view.activeRun && engineDamageDeck(state);
+
+/** One engine-plan board: the Corp's view, its legal actions, the credits it keeps for a kill, today's pick. */
+type EngineBoard = { s: GameState; legal: GameAction[]; keep: number; own: GameAction };
+
+/**
+ * The engine card's rez at its window: a turn-start card as the Corp's turn begins (its turn-start step), a discard-phase
+ * card once the turn's clicks are spent, with the kill's money kept.
+ */
+function engineRez({ s, legal, keep }: EngineBoard): GameAction | undefined {
+  const card = engineHomes(s)
+    .flatMap(v => v.root)
+    .find(c => engineCard(c) && !c.isRezzed && (endsTurn(c) ? !s.turnStep && s.corp.clicks === 0 : !!s.turnStep) && s.corp.credits - rezCostOf(s, c) >= keep && legal.some(a => a.type === 'REZ_CARD' && a.cardInstanceId === c.instanceId));
+  return card && { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
+}
+
+/** The legal install of `card` from HQ into `server` (a new remote when null), trashing nothing. */
+const installOf = ({ legal }: EngineBoard, card: CardInstance, server: string | null): GameAction | undefined =>
+  legal.find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId && !a.trashFirst?.length && (server ? a.targetServerId === server : a.asNewRemote));
+
+/**
+ * The ice from HQ to install on `server`, in order: one the Runner's rig can't break (iceFitsRig), then one that ends the
+ * run, then one it can rez now, then the strongest; only ice whose rez is within reach (DIG_CREDITS) with the kill's money kept.
+ */
+function engineIce({ s, keep }: EngineBoard, server: string | null): CardInstance | undefined {
+  const have = s.corp.credits;
+  const keys = (c: CardInstance) => [iceFitsRig(s, c, server), endsRun(s, c), rezCostOf(s, c) <= have, cardDef(c).strength ?? 0].map(Number);
+  // By the keys in turn, each higher first (ties keep HQ's order)
+  const order = (a: CardInstance, b: CardInstance) => {
+    const [x, y] = [keys(a), keys(b)];
+    const i = x.findIndex((v, k) => v !== y[k]);
+    return i < 0 ? 0 : y[i] - x[i];
+  };
+  return s.corp.hq.filter(c => isIce(c) && rezCostOf(s, c) <= Math.max(have, DIG_CREDITS) && have >= keep).sort(order)[0];
+}
+
+/** An agenda facedown in an Archives with no ice: ice goes on Archives. */
+function guardArchives(b: EngineBoard): GameAction | undefined {
+  const { s } = b;
+  if (!s.corp.archives.faceDown.some(isAgenda) || s.corp.servers.archives.ice.length) return undefined;
+  const ice = engineIce(b, 'archives');
+  return ice && installOf(b, ice, 'archives');
+}
+
+/**
+ * The engine card's home: into the open iced remote the rig breaks least (a discard-phase card first, it grows each turn,
+ * and never a second copy of a unique card out already); with no open iced remote, ice on a new remote first, unless HQ
+ * has no ice and two agendas (today's pick then stands).
+ */
+function engineHome(b: EngineBoard): GameAction | undefined {
+  const { s } = b;
+  const cards = s.corp.hq.filter(engineCard);
+  const open = remotes(s).filter(v => v.ice.length && !v.root.length);
+  if (open.length) {
+    const up = new Set(engineHomes(s).flatMap(v => v.root).map(c => cardDef(c).title));
+    const card = [...cards].sort((x, y) => Number(up.has(cardDef(x).title)) - Number(up.has(cardDef(y).title)) || Number(endsTurn(y)) - Number(endsTurn(x)))[0];
+    const fits = (v: ServerState) => v.ice.filter(i => iceFitsRig(s, i, null)).length;
+    const home = [...open].sort((x, y) => fits(y) - fits(x) || y.ice.length - x.ice.length)[0];
+    return cardDef(card).uniqueness && up.has(cardDef(card).title) ? undefined : installOf(b, card, home.id);
+  }
+  const ice = s.corp.servers.hq.ice.length || s.corp.hq.filter(isAgenda).length < 2 ? engineIce(b, null) : undefined;
+  return ice && installOf(b, ice, null);
+}
+
+/**
+ * Digging: a draw in place of a credit (with DIG_CREDITS or more) or of an engine card installed bare, while fewer than
+ * ENGINE_DIG engine cards are out and HQ has room.
+ */
+function engineDig({ s, legal, own }: EngineBoard): GameAction | undefined {
+  const bare = own.type === 'INSTALL_CARD' && s.corp.hq.some(c => c.instanceId === own.cardInstanceId && engineCard(c));
+  if (engineHomes(s).length >= ENGINE_DIG || s.corp.hq.length >= s.corp.handSizeLimit || !(bare || (own.type === 'GAIN_CREDIT' && s.corp.credits >= DIG_CREDITS))) return undefined;
+  return legal.find(a => a.type === 'DRAW_CARD');
+}
+
+/**
+ * The engine deck's play (engineDamageDeck) on the Corp's view, over today's final pick `own`: the engine card's rez at
+ * its window first; then, only in place of a click today's Corp spends on a credit, a draw or an install that is no
+ * agenda: Archives guarded, the engine card's home (up to ENGINE_HOMES engine remotes), and with no engine card or no ice
+ * to put one behind, digging. Wins, scores, advances, operations, agenda installs, prompts and runs stay today's.
+ * Undefined: today's pick. Exported for tests/simpleCorpEngine.test.ts.
  */
 export function enginePlay(s: GameState, own: GameAction): GameAction | undefined {
-  const legal = getLegalActions(s, 'corp');
-  const keep = killMoney(s);
-  const have = s.corp.credits;
-  const homes = engineHomes(s);
-  // The engine card is rezzed at its window: a turn-start card as the Corp's turn begins, a discard-phase card at the end
-  // of its turn, with the kill's money kept
-  const now = homes
-    .flatMap(v => v.root)
-    .find(c => engineCard(c) && !c.isRezzed && (endsTurn(c) ? !s.turnStep && s.corp.clicks === 0 : !!s.turnStep) && have - rezCostOf(s, c) >= keep && legal.some(a => a.type === 'REZ_CARD' && a.cardInstanceId === c.instanceId));
-  if (now) return { type: 'REZ_CARD', player: 'corp', cardInstanceId: now.instanceId };
+  const b: EngineBoard = { s, legal: getLegalActions(s, 'corp'), keep: killMoney(s), own };
+  const rez = engineRez(b);
+  if (rez) return rez;
   if (s.turnStep || s.corp.clicks < 1) return undefined;
   const inst = own.type === 'INSTALL_CARD' ? s.corp.hq.find(c => c.instanceId === own.cardInstanceId) : undefined;
   if (!(own.type === 'GAIN_CREDIT' || own.type === 'DRAW_CARD' || (inst && !isAgenda(inst)))) return undefined;
-  const ices = s.corp.hq.filter(isIce);
-  const put = (c: CardInstance, server: string | null) =>
-    legal.find(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === c.instanceId && !a.trashFirst?.length && (server ? a.targetServerId === server : a.asNewRemote));
-  // The ice to install: one the Runner's rig can't break first, then one that ends the run, then one it can rez, then strength
-  const pickIce = (server: string | null) => {
-    const score = (c: CardInstance) => (iceFitsRig(s, c, server) ? 100 : 0) + (endsRun(s, c) ? 50 : 0) + (rezCostOf(s, c) <= have ? 20 : 0) + (cardDef(c).strength ?? 0);
-    return ices.filter(c => rezCostOf(s, c) <= Math.max(have, 5) && have >= keep).sort((a, b) => score(b) - score(a))[0];
-  };
-  // An agenda facedown in an Archives with no ice is guarded
-  if (s.corp.archives.faceDown.some(isAgenda) && !s.corp.servers.archives.ice.length) {
-    const c = pickIce('archives');
-    const a = c && put(c, 'archives');
-    if (a) return a;
-  }
-  const cards = s.corp.hq.filter(engineCard);
-  // No engine card, or no ice to put one behind: a draw in place of a credit (with 5 or more) or of the card installed bare
-  const dig = (): GameAction | undefined => {
-    const bare = !!inst && engineCard(inst);
-    if (homes.length >= ENGINE_DIG || s.corp.hq.length >= s.corp.handSizeLimit || !(bare || (own.type === 'GAIN_CREDIT' && have >= 5))) return undefined;
-    return legal.find(a => a.type === 'DRAW_CARD');
-  };
-  if (homes.length >= ENGINE_HOMES) return undefined;
-  if (!cards.length) return dig();
-  const open = remotes(s).filter(v => v.ice.length && !v.root.length);
-  if (open.length) {
-    // A discard-phase card first (it grows each turn), and not a second copy of a unique one out already
-    const up = new Set(homes.flatMap(v => v.root).map(c => cardDef(c).title));
-    const c = [...cards].sort((a, b) => Number(up.has(cardDef(a).title)) - Number(up.has(cardDef(b).title)) || Number(endsTurn(b)) - Number(endsTurn(a)))[0];
-    const fits = (v: ServerState) => v.ice.filter(i => iceFitsRig(s, i, null)).length;
-    const v = [...open].sort((a, b) => fits(b) - fits(a) || b.ice.length - a.ice.length)[0];
-    return cardDef(c).uniqueness && up.has(cardDef(c).title) ? undefined : put(c, v.id);
-  }
-  // A new iced remote for it: HQ with two agendas and no ice is iced first (today's Corp's pick then stands)
-  const c = s.corp.servers.hq.ice.length || s.corp.hq.filter(isAgenda).length < 2 ? pickIce(null) : undefined;
-  const a = c && put(c, null);
-  if (a) return a;
-  return ices.length ? undefined : dig();
+  const guard = guardArchives(b);
+  if (guard) return guard;
+  if (engineHomes(s).length >= ENGINE_HOMES) return undefined;
+  if (!s.corp.hq.some(engineCard)) return engineDig(b);
+  return engineHome(b) ?? (s.corp.hq.some(isIce) || remotes(s).some(v => v.ice.length && !v.root.length) ? undefined : engineDig(b));
 }
 
 /** Remotes with ice in front and nothing in the root: where the plan's next root card goes. */
@@ -747,11 +787,14 @@ export class SimpleCorpAI implements Agent {
   }
 
   /**
-   * The engine deck's play over the pick (enginePlay), on the agent's own decisions: a look-ahead's playout plays today's
-   * Corp. Only on the Corp's own main phase or turn start, never in a prompt or a run.
+   * The engine deck's play (enginePlay) over the final pick, the look-ahead's included: the plan was tested as a script
+   * that overrode the final pick with no vote for the look-ahead (next-gameplan-1224/script), and its rules are what
+   * that test measured, so they stand over the look-ahead's leaf. Only where engineOverrides allows it. The look-ahead's
+   * remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a remembered step only
+   * at the board key it was planned for, and the replaced move leaves another board, so the line is dropped there.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
-    if (!SIMPLE.enginePlay || this.playout || view.activePlayer !== 'corp' || view.pendingPrompts.length || view.activeRun || !engineDamageDeck(state)) return own;
+    if (!engineOverrides(state, view, this.playout)) return own;
     const mine = inDecision(view, 'corp', () => enginePlay(view, own));
     return mine && isLegalAction(state, mine) ? mine : own;
   }
