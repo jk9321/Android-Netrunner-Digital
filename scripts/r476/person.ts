@@ -11,6 +11,7 @@
  * decks=<name starts, | between>, per= games a pairing, open=1 leaves out the held-back Runners.
  *   SHARD=0/256 ARGS="corps=today,hold.2.1.1.even decks=Ca|Reapality per=4 seeds=21000000" bun scripts/r476/person.ts
  */
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { CardInstance, GameAction, GameState, advancementRequirement, cardDef, createInitialGameState, executeAction, getLegalActions } from '../../src/core';
 import { createAgent } from '../../src/ai';
@@ -150,5 +151,7 @@ function play(seed: number, corp: Deck, runner: Deck, arm: Corp) {
   const s = game.state;
   console.log(JSON.stringify({ seed, corp: corp.name, runner: runner.name, arm: arm.name, winner: s.winner ?? null, why: s.winReason ?? null, cp: s.corp.score, rp: s.runner.score, turns: s.turnNumber, moves: digest.digest('hex').slice(0, 12), changed, runs, stolen, board, sec: Math.round((performance.now() - t0) / 1000) }));
 }
-const jobs = deals.slice(0, n).flatMap(d => CORPS.map(c => [d, c] as const));
+// only=1: just the games listed in missing.json ("<seed> <corp name>"), to fill a run whose pieces hit the CI time stop.
+const only = arg('only', '') === '1' ? new Set<string>(JSON.parse(readFileSync(new URL('./missing.json', import.meta.url), 'utf8'))) : undefined;
+const jobs = deals.slice(0, n).flatMap(d => CORPS.map(c => [d, c] as const)).filter(([[seed], c]) => !only || only.has(`${seed} ${c.name}`));
 for (const [[seed, corp, runner], arm] of jobs.filter((_, i) => i % shards === shard)) play(seed, corp, runner, arm);
