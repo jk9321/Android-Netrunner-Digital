@@ -3,6 +3,7 @@ import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceab
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, sideCards, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
+import { pricing } from './pricing';
 
 /**
  * Owner of the Corp's hidden-card pool, per viewer (registry row "The Corp's hidden-card
@@ -154,6 +155,8 @@ export interface ZoneOdds {
  * readers' own. Kept per board (memo), a function of the board's public facts alone (zoneAgendas).
  */
 export function zoneAgendaOdds(state: GameState): ZoneOdds {
+  const arm = r476Arm();
+  if (arm !== 'base') return memo(state, 'zoneAgendaOdds:' + arm, () => r476Odds(state, arm));
   return memo(state, 'zoneAgendaOdds', () => {
     const z = zoneAgendas(state);
     // a zone the count prices at the pool's odds (the opening board: the cards out of R&D are a fair share) reads the
@@ -480,3 +483,22 @@ const binomial = (k: number, i: number): number => {
   for (let t = 0; t < i; t++) c = (c * (k - t)) / (t + 1);
   return c;
 };
+
+// ------------------------------------------------------------------------------------------------ R-476 step 1 (scratch arms, never merges)
+/** The arm (env R476 = base | plain | true), only inside the Runner's own decisions (rootSide 'runner'). */
+export function r476Arm(): 'base' | 'plain' | 'true' {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.R476 ?? 'base';
+  if (env === 'base' || pricing().rootSide !== 'runner') return 'base';
+  if (env !== 'plain' && env !== 'true') throw new Error('R476=' + env);
+  return env;
+}
+function r476Odds(state: GameState, arm: 'plain' | 'true'): ZoneOdds {
+  const pooled = centralOdds(onePool(state, 'runner')).odds;
+  if (arm === 'plain') return { hq: pooled, rd: pooled };
+  const k = hqKnown(state);
+  const hqAgendas = state.corp.hq.filter(c => isAgenda(c.cardCode)).length - k.agendas;
+  const marks = certainRdMarks(state);
+  const rdUnseen = state.corp.rd.length - marks.length;
+  const rdAgendas = state.corp.rd.filter(c => isAgenda(c.cardCode)).length - marks.filter(e => isAgenda(e.code)).length;
+  return { hq: k.unseen > 0 ? Math.max(0, Math.min(1, hqAgendas / k.unseen)) : pooled, rd: rdUnseen > 0 ? Math.max(0, Math.min(1, rdAgendas / rdUnseen)) : pooled };
+}

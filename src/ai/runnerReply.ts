@@ -5,7 +5,7 @@ import type { RunnerMemory } from './runs';
 import type { Agent } from './agent';
 import { GameRunner } from './playout';
 import { pointValue, pointsTerm, sampleWinner, sampledEndWorth, progress } from './valueModel';
-import { centralOdds, onePool, rootAgendaBelief, runnerHidden, zoneAgendaOdds } from './hiddenPool';
+import { centralOdds, onePool, r476Arm, rootAgendaBelief, runnerHidden, zoneAgendaOdds } from './hiddenPool';
 import { turnSeed } from './threatModel';
 import { inReply, note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
@@ -484,7 +484,7 @@ export function guessRunnerView(state: GameState, k: number, memory?: RunnerMemo
   // An unadvanced facedown remote root card dealt at the owner's belief (a bare remote's measured share included)
   const pool = onePool(state, 'runner');
   const roots = new Map(Object.values(state.corp.servers).filter(v => v.isRemote).flatMap(v => v.root).filter(c => c.advancementCounters <= 0 && hiddenFromRunner(c)).map(c => [c.instanceId, rootAgendaBelief(state, pool, c)] as const));
-  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined, roots);
+  dealRunnerUnknowns(view, () => nextFloat(rng), memory, true, promptPins(state), r476Arm() === 'true' || hq > centralOdds(onePool(state, 'runner')).odds ? hq : undefined, roots);
   // The Corp's memory of R&D is not the Runner's to read (4.2.2)
   return { ...view, rng: createRng(rng.state), runner: { ...state.runner, stack }, corp: { ...view.corp, rdKnownToCorp: undefined } };
 }
