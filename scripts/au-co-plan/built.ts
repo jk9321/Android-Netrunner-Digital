@@ -3,10 +3,14 @@
  * today's Corp on the same build (SIMPLE.enginePlay off), both arms of a deal in one line of JSON, on the frozen script's
  * three lists and Runners (scripts/au-co-plan/play.ts, frozen, in the project files) with the same per-game counts.
  *   SHARD=0/4 ARGS="n=1080 base=300000 arms=built,own" bun scripts/au-co-plan/built.ts
+ * lists= picks other Corp lists by id (comma-separated, dealt in turn); a Startup list (su-*) meets the Startup Runners.
  */
 import { CardInstance, GameState, ServerState, cardDef, createInitialGameState, getCardScript } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { STARTUP_POOL_DECKS } from '../../src/data/testDecks/startupPool';
+import { NSG_SAMPLE_DECKS } from '../../src/data/testDecks/nsgSamples';
+import { IDENTITY_TEST_DECKS } from '../../src/data/testDecks/identityDecks';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { isTrap } from '../../src/ai/serverOdds';
@@ -30,8 +34,14 @@ const [k, n] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const N = +arg('n', '40'), BASE = +arg('base', '90000'), FROM = +arg('from', '0');
 const ARMS = arg('arms', 'built,own').split(',');
 const HELD = /KhusYUM|Up in Arms|goodstuff MuslihaT|BLUE TSUNAMI/i;
-const corps = [STANDARD_POOL_DECKS.find(d => d.id === 'std-ca-phe-trung')!, ...AU_CO_LISTS];
+const ALL = [...STANDARD_POOL_DECKS, ...AU_CO_LISTS, ...STARTUP_POOL_DECKS, ...NSG_SAMPLE_DECKS, ...IDENTITY_TEST_DECKS];
+const corps = arg('lists', 'std-ca-phe-trung,au-95510,au-99000').split(',').map(id => {
+  const d = ALL.find(x => x.id === id && x.side === 'corp');
+  if (!d) throw new Error(`no Corp list ${id}`);
+  return d;
+});
 const runners = STANDARD_POOL_DECKS.filter(d => d.side === 'runner' && !HELD.test(d.name));
+const startupRunners = STARTUP_POOL_DECKS.filter(d => d.side === 'runner');
 
 function play(seed: number, corpDeck: Any, runnerDeck: Any, arm: string) {
   SIMPLE.enginePlay = arm === 'built';
@@ -85,7 +95,8 @@ function play(seed: number, corpDeck: Any, runnerDeck: Any, arm: string) {
 
 for (let i = FROM; i < FROM + N; i++) {
   if (i % n !== k) continue;
-  const c = corps[i % 3], r = runners[Math.floor(i / 3) % runners.length];
+  const c = corps[i % corps.length], pool = c.id.startsWith('su-') ? startupRunners : runners;
+  const r = pool[Math.floor(i / corps.length) % pool.length];
   const out: Any = { seed: BASE + i, deck: c.id, r: r.id };
   for (const a of ARMS) out[a] = play(BASE + i, c, r, a);
   console.log(JSON.stringify(out));
