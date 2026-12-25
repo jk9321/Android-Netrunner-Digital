@@ -23,6 +23,7 @@ import { lockRezCost, serverBreakIn } from '../../src/ai/iceFit';
 import { BLOCK } from '../../src/ai/subroutineCosts';
 import { applyPlanOff } from '../../src/ai/synergy';
 import { scorecardRecorder } from './scorecard';
+import { lastTurnsNow } from '../../src/ai/lastTurns';
 
 // The Corp with pieces off, e.g. PLAN_OFF=corp:runnerReply (no imagined Runner), from env or ARGS planoff=a,b
 // (CI sets PLAN_OFF empty when its plan_off input is unset, so an empty one falls through)
@@ -124,9 +125,15 @@ for (const [seed, corpName, runnerName] of jobs) {
   let lastRunnerTurn = -1;
   const card = SCORECARD ? scorecardRecorder() : undefined;
   let steps = 0;
+  // Last turns (F382): Corp main-phase decisions where lastTurnsNow reads true (in both arms: off counts where it would fire), the first one's turn
+  const lastTurns = { decisions: 0, firstTurn: 0 };
   for (; steps < 20000; steps++) {
     const s = gr.state;
     if (s.winner) break;
+    if (s.activePlayer === 'corp' && s.phase === 'corp_turn' && !s.activeRun && s.corp.clicks > 0 && !activePrompt(s) && lastTurnsNow(s)) {
+      lastTurns.decisions++;
+      lastTurns.firstTurn ||= s.turnNumber;
+    }
     if (!gr.step()) break;
     const a = gr.state;
     const act = gr.last as GameAction;
@@ -361,6 +368,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       runner: runnerName,
       arm: ARM,
       winner: s.winner ?? null,
+      why: s.winReason ?? null,
       turns: s.turnNumber,
       corpPts: pts(s.corp.scoreArea),
       runnerPts: pts(s.runner.scoreArea),
@@ -394,6 +402,7 @@ for (const [seed, corpName, runnerName] of jobs) {
       remoteSteals,
       engineTurns,
       scatter,
+      lastTurns,
     })
   );
 }
