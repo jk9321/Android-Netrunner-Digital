@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
-import { SimpleCorpAI, enginePlay, engineDamageDeck, engineOverrides } from '../src/ai/simpleCorp';
+import { SIMPLE, SimpleCorpAI, engineOverrides } from '../src/ai/simpleCorp';
+import { deckPlan } from '../src/ai/corp/deckPlan';
+import { enginePlay } from '../src/ai/corp/enginePlan';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
 // The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with 3+ copies of an engine card that damages on the
@@ -26,6 +28,8 @@ function deck(hq: string[], rd: string[]): GameState {
 /** An engine deck (three Bladderwort in R&D besides `rd`) in its action phase. */
 const engineDeck = (hq: string[], rd: string[] = []) => deck(hq, [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
 const credit: GameAction = { type: 'GAIN_CREDIT', player: 'corp' };
+/** The engine deck trait, through the one reader of the plan traits. */
+const engineDamageDeck = (s: GameState) => deckPlan(s, SIMPLE.wideCopies) === 'engine';
 
 describe('the engine deck trait counts damage engine cards in the starting decklist (engineDamageDeck)', () => {
   it('3 copies combined across the cards switch it on, 2 do not', () => {
@@ -35,6 +39,17 @@ describe('the engine deck trait counts damage engine cards in the starting deckl
   it('a turn-start asset with no damage (Cohort) or a paid damage asset with no turn trigger (Reaper Function) does not count', () => {
     expect(engineDamageDeck(deck([], [COHORT, COHORT, COHORT, HEDGE]))).toBe(false);
     expect(engineDamageDeck(deck([], [REAPER, REAPER, REAPER, HEDGE]))).toBe(false);
+  });
+});
+
+describe("a deck's one plan (deckPlan)", () => {
+  const FLOOD = '36053'; // Flood the Market: the wide plan's scoring card
+  const THREE_POINTS = '30069'; // Send a Message: three scores win
+  it('a deck with both plan traits plays the first in order, the engine plan', () => {
+    const wide = [FLOOD, FLOOD, FLOOD, THREE_POINTS, THREE_POINTS, THREE_POINTS];
+    expect(deckPlan(deck([], wide), SIMPLE.wideCopies)).toBe('wide');
+    expect(deckPlan(deck([], [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...wide]), SIMPLE.wideCopies)).toBe('engine');
+    expect(deckPlan(deck([], [HEDGE, HEDGE, HEDGE]), SIMPLE.wideCopies)).toBe('none');
   });
 });
 
