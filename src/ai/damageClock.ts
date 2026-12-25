@@ -720,6 +720,9 @@ export function handSlotGain(state: GameState, n: number): number {
   return handSlots(state, size, size + n);
 }
 
+/** What the core damage taken adds to a card's `n` hand slots more: 0 with none taken, for a card that prices those slots itself. */
+export const slotsWonBack = (state: GameState, n: number): number => handSlotGain(state, n) - n * handSlotTurn(state);
+
 /**
  * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
  * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (handSlots, as evaluate
