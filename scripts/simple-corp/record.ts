@@ -1,7 +1,7 @@
 /**
  * Plays fixed deals and writes every game as a replayable record (the bug-report shape: config, startStops, moves),
  * so counts and traces read recorded games instead of playing them again. Decks are named, not copied: look them up
- * in standardPool.ts by `config.corp` / `config.runner`. Measurement only.
+ * in standardPool.ts or core-damage-decks.ts by `config.corp` / `config.runner`. Measurement only.
  *
  *   DEALS=scripts/simple-corp/std-deals.json SHARD=0/256 OUT_DIR=out bun scripts/simple-corp/record.ts
  */
@@ -11,6 +11,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { CORE_DAMAGE_DECKS } from './core-damage-decks';
 
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const ARGS = process.env.ARGS ?? '';
@@ -18,7 +19,7 @@ const deals = JSON.parse(readFileSync(process.env.DEALS ?? ARGS.match(/deals=(\S
 const out = process.env.OUT_DIR ?? 'out';
 mkdirSync(out, { recursive: true });
 const deck = (name: string) => {
-  const d = STANDARD_POOL_DECKS.find(x => x.name === name);
+  const d = [...STANDARD_POOL_DECKS, ...CORE_DAMAGE_DECKS].find(x => x.name === name);
   if (!d) throw new Error('no deck ' + name);
   return d;
 };
