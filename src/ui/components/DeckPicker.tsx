@@ -581,7 +581,9 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
                   onToggleShowHidden={() => setShowHidden(v => ({ ...v, [side]: !v[side] }))}
                   onToggleFavorite={id => storeFavorites(toggleId(favorites, id))}
                   onViewDeck={deck => leaveList(() => setViewing(deck))}
-                  onNewDeck={side => leaveList(() => setEditing(emptyDeck(side)))}
+                  onCopyDeck={deck => leaveList(() => copyDeck(deck))}
+              onEditDeck={deck => leaveList(() => setEditing(deck))}
+              onNewDeck={side => leaveList(() => setEditing(emptyDeck(side)))}
                   onScrollList={(side, scrollTop) => (scrollMemory.current[side] = scrollTop)}
                 />
               ))}
