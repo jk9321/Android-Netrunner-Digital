@@ -292,7 +292,7 @@ export const ENTRIES = [
     reason: "the share of the Corp's point gain a steal denies (Jeff's rule names the shape, not the share)" },
   { id: "archivesOpenShare", rows: [], sides: ["runner"], bounds: [0.05, 0.6], scale: "linear", group: "archives.openShare",
     owner: "Agenda odds, Runner view (hiddenPool.ts archivesChosenShare, open Archives)",
-    reason: "the share of the pool's agenda odds an unseen card in an open Archives keeps for a Corp that may choose what goes there. Our own Corp's rate (0.06) can't give it: a person hides agendas there (Jeff's 33 Corp games: 9 of 121 such cards, 0.40, from 5 games, too few). Placeholder 0.10 from R-472 step 0: where the Runner's looks come at about 5 to 8 unseen cards on recorded boards" },
+    reason: "the share of the pool's agenda odds an unseen card in an open Archives keeps for a Corp that may choose what goes there. Our own Corp's rate (0.06) can't give it: a person hides agendas there (Jeff's 33 Corp games: 9 of 121 such cards, 0.40, from 5 games, too few). Set at 0.10 (R-472): on recorded boards the Runner's looks come at about 5 to 8 unseen cards; in whole games it costs the Runner nothing over the pool (+0.4 ± 1.5 wins, 2,250 deals) and takes 8.2 ± 2.6 wins back from a Corp that hides agendas there (1,080 AU Co. deals); 0.15 also passed, the lower went in" },
   { id: "weakIce", rows: [228], sides: ["corp"], bounds: [1.0, 4.0], scale: "int",
     owner: "Worth of trashing a Corp card (WEAK_ICE)",
     reason: "credits of rezzed ice worth trashing to make room; few reads (157, 0 games fired): expect no screen effect" },
