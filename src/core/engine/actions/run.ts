@@ -98,7 +98,9 @@ function startFlags(options: RunOptions): Record<string, number> | undefined {
  * Why the Runner can't run this server now (Front Company), or null if it can. `clicksFirst`: clicks the Runner spends
  * before the additional costs to run it (1 for the basic run action), which must still leave those costs payable (rules 6.9.1a).
  */
+export const BAR: { turn: number; server: string } = { turn: -1, server: '' };
 export function runBlocked(state: GameState, serverId: string, clicksFirst = 0, ignoreAdditionalCosts = false): string | null {
+  if (serverId === BAR.server && state.turnNumber === BAR.turn && state.activePlayer === 'runner') return 'Barred for this turn (measurement)';
   for (const card of activeCards(state)) {
     const blocked = getCardScript(card.cardCode)?.modifiers?.runBlocker?.(state, card, serverId);
     if (blocked) return blocked;
