@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
+import { beginCorpTurn } from '../src/core/engine/actions/turn';
 import { SIMPLE, SimpleCorpAI, engineOverrides } from '../src/ai/simpleCorp';
 import { deckPlan } from '../src/ai/corp/deckPlan';
 import { enginePlay } from '../src/ai/corp/enginePlan';
@@ -114,6 +115,19 @@ describe('where the engine play may stand (engineOverrides) and the agent', () =
     const s = engine();
     expect(engineOverrides(s, s, true)).toBe(false);
     expect(pick(s, true)).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+  it('a pick that starts a win this turn stands: the kill\'s rez at the turn start, not the engine card\'s', () => {
+    // Rule 5.6.1: non-ice cards are rezzed in the window before the turn begins. With 3 credits and one card in the grip,
+    // Reaper Function's rez is the kill (2 net damage as the turn begins); Bladderwort's rez first would leave 2 credits
+    const s = deck([HEDGE], [BLADDERWORT, BLADDERWORT, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+    installIceForTest(s, ICE, 'remote-1', true);
+    installCorpForTest(s, BLADDERWORT, 'remote-1', false);
+    const reaper = installCorpForTest(s, REAPER, 'remote-2', false);
+    beginCorpTurn(s);
+    s.corp.credits = 3;
+    s.runner.grip = s.runner.grip.slice(0, 1);
+    expect(engineOverrides(s, s, false)).toBe(true);
+    expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'REZ_CARD', cardInstanceId: reaper });
   });
   it('never in a prompt or a run', () => {
     const s = engine();

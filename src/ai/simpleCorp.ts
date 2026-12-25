@@ -596,6 +596,8 @@ export class SimpleCorpAI implements Agent {
   }
   private freeKey = '';
   private freeCount = 0;
+  /** Whether this decision's pick starts a line that wins this turn (winNow.ts): the engine play stands aside for it. */
+  private winning = false;
   /** Successful runs on HQ / R&D per Runner turn, newest last (rules 10.2: runs are public). */
   private hitLog: { turn: number; hq: number; rd: number }[] = [];
 
@@ -610,6 +612,7 @@ export class SimpleCorpAI implements Agent {
 
   chooseAction(state: GameState): GameAction {
     return agentDecision('corp', () => {
+      this.winning = false;
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.engine(state, view, this.played(state, triggerRez(state, action) ?? action));
@@ -622,11 +625,11 @@ export class SimpleCorpAI implements Agent {
 
   /**
    * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
-   * allows it. The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn
+   * allows it and never over a pick that starts a line winning this turn (its money or click may be the win's). The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn
    * follows a remembered step only at the board key it was planned for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
-    if (!engineOverrides(state, view, this.playout)) return own;
+    if (this.winning || !engineOverrides(state, view, this.playout)) return own;
     const mine = inDecision(view, 'corp', () => enginePlay(view, own));
     return mine && isLegalAction(state, mine) ? mine : own;
   }
@@ -669,10 +672,12 @@ export class SimpleCorpAI implements Agent {
     if (view.turnStep?.kind === 'corp_turn_start') {
       // A win that starts before the draw comes first: the ice's rez money is spent on it
       const win = winFromStartAction(view, this.playout);
-      return win && isLegalAction(state, win) ? win : turnStart(ctx);
+      this.winning = !!win && isLegalAction(state, win);
+      return win && this.winning ? win : turnStart(ctx);
     }
-    if (!this.search || SIMPLE.lookahead < 2) return mainCandidates(ctx, 1).actions[0];
-    const c = mainCandidates(ctx, SIMPLE.lookahead);
+    const c = mainCandidates(ctx, this.search && SIMPLE.lookahead >= 2 ? SIMPLE.lookahead : 1);
+    this.winning = !!c.wins;
+    if (!this.search || SIMPLE.lookahead < 2) return c.actions[0];
     const budget: SearchBudget = { left: NEXT_TURN_WIN.positions };
     if (!c.wins) addKillSetups(ctx, c, budget);
     if (c.reflex || c.actions.length < 2) return c.actions[0];
