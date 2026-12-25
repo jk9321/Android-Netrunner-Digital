@@ -1,7 +1,8 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
 import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
-import { memo, stateEntries } from './valueModel';
+import { memo, sideCards, stateEntries } from './valueModel';
+import { pricing } from './pricing';
 import { corpSeenGrip } from './oracle';
 
 /**
@@ -158,6 +159,7 @@ export interface ZoneOdds {
  * shuffle, at the same odds.
  */
 export function zoneAgendaOdds(state: GameState): ZoneOdds {
+  if (pricing().rootSide === 'corp') return oldZoneAgendaOdds(state);
   return memo(state, 'zoneAgendaOdds', () => {
     const pooled = centralOdds(onePool(state, 'runner')).odds;
     return { hq: pooled, rd: pooled };
@@ -396,3 +398,99 @@ const binomial = (k: number, i: number): number => {
   for (let t = 0; t < i; t++) c = (c * (k - t)) / (t + 1);
   return c;
 };
+
+// ------------------------------------------------------------------------------------------------ R-476 mixed arm (scratch, never merges)
+/** Today's (beta cf65a7fa) zone count, read only in the Corp's frames (pricing().rootSide === 'corp'). */
+export function oldZoneAgendaOdds(state: GameState): ZoneOdds {
+  return memo(state, 'zoneAgendaOdds:old', () => {
+    const z = oldZoneAgendas(state);
+    const near = (x: number): number => (Math.abs(x - z.pooled) < 1e-9 ? z.pooled : x);
+    return { hq: near(z.hqUnseen > 0 ? z.hq / z.hqUnseen : z.pooled), rd: near(z.rdUnseen > 0 ? Math.min(1, z.rd / z.rdUnseen) : z.pooled) };
+  });
+}
+
+/**
+ * The agendas the Runner expects among the cards it can't place, by zone (step 0 r-d/r308/step0.md), from open
+ * facts only: the Corp's decklist (N cards, A agendas; both lists are known, RULE-HIDDEN-INFO), R&D's size (rule 4.2.4,
+ * so K = N - |R&D| cards are out of R&D, whatever moved them), HQ's size (4.3.4), and the pool (onePool: the decklist less
+ * the public cards and the marks). The one assumption is the rules' own: R&D is shuffled (a random subset of the deck), so
+ * the K cards out of it hold a ~ HG(N, A, K) agendas, bounded by what is public: at least the agendas known out of R&D
+ * (A less the pool's and the seen cards' agendas: scored, stolen, faceup in Archives, known facedown, removed),
+ * at most those plus the hidden places out of R&D that can hold one (HQ's unseen cards, facedown roots that need not be an
+ * upgrade, facedown Archives cards not known). The cards the Runner saw in place by access (HQ's sure cards, R&D's
+ * marks) are a random sample, so they leave the count as themselves (10.2.2b, 1.12.3). The cards the Corp made public
+ * itself (played, installed, scored) were chosen, not sampled: they count at OLD_PLAYED_CARDS_WEIGHT of a random sample's
+ * evidence (drawnAgendas' `shown`), since the Corp plays its ice and operations and can hold its agendas.
+ * The hidden agendas out of R&D go to the facedown roots at their belief (rootAgendaBelief) and to facedown
+ * Archives at the Archives price (archivesAgendaShare: the pool's odds times the measured share); HQ takes the
+ * rest, within its unseen cards, count by count; R&D's unseen cards take the pool's agendas left. The zones sum to the
+ * pool's agendas.
+ * Named approximations: a search that pulls a card from R&D (8.7) and a shuffle of hidden HQ cards into R&D break the
+ * random subset; the root odds read here are the belief's (rootAgendaBelief).
+ */
+function oldZoneAgendas(state: GameState): { hq: number; hqUnseen: number; rd: number; rdUnseen: number; roots: number; archives: number; pooled: number } {
+  const corp = state.corp;
+  const p = onePool(state, 'runner');
+  const pooled = centralOdds(p).odds;
+  const deck = [...sideCards(state, 'corp'), ...state.removedFromGame.filter(c => getCardDefinition(c.cardCode).side_code === 'corp')];
+  const all = deck.length;
+  const agendas = deck.filter(c => isAgenda(c.cardCode)).length;
+  const marks = certainRdMarks(state);
+  const sure = sureHqCodes(state);
+  const hidden = poolAgendas(p).length;
+  // The cards the Runner saw where they are (HQ's sure cards, R&D's certain marks) were shown by a random access, not
+  // chosen by the Corp, so they condition as themselves: out of the deck the count draws from (and HQ's out of the draw)
+  const seenAgendas = sure.filter(isAgenda).length + marks.filter(e => isAgenda(e.code)).length;
+  const deckLeft = all - sure.length - marks.length;
+  const agendasLeft = agendas - seenAgendas;
+  const known = Math.max(0, agendasLeft - hidden);
+  const hqUnseen = hqKnown(state).unseen;
+  const roots = Object.values(corp.servers).flatMap(s => s.root.filter(c => hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly));
+  const archives = Math.max(0, corp.archives.faceDown.length - certainInArchives(state).reduce((n, [, k]) => n + k, 0));
+  const inRoots = roots.reduce((n, c) => n + rootAgendaBelief(state, p, c), 0);
+  const inArchives = archives * archivesAgendaShare(state);
+  // HQ's share of each possible count, within its unseen cards, averaged over the counts (not the share of the mean)
+  // The drawn cards the Corp made public (everything out of R&D but the hidden places; facedown ice counts by its place)
+  const drawn = all - corp.rd.length - sure.length;
+  const shown = { cards: drawn - hqUnseen - roots.length - archives, agendas: known };
+  const hq = oldDrawnAgendas(deckLeft, agendasLeft, drawn, known, known + hqUnseen + roots.length + archives, a => Math.min(hqUnseen, Math.max(0, a - known - inRoots - inArchives)), shown);
+  return { hq, hqUnseen, rd: Math.max(0, hidden - hq - inRoots - inArchives), rdUnseen: Math.max(0, corp.rd.length - marks.length), roots: inRoots, archives: inArchives, pooled };
+}
+
+/**
+ * How far the cards the Corp has made public out of its draws count as a random sample of them. 0: not at all
+ * (the Corp chose them, so they say nothing); 1: fully (L(x) as plain sampling odds). Measured on the hidden HQ cards'
+ * real agendas at the Runner's turn starts (450 self-play games, 5,655 rows; r-d/r333/fit-report.md): the least
+ * log-loss weight is 0.5 overall, 0.30 against a Corp that holds an agenda in HQ (an agenda seen there at 3+ turn
+ * starts), 1.0 against one that does not, and about 0.8 on Jeff's 45 games. 0.4 keeps the holding Corp's HQ read
+ * (0.330 v real 0.347; 0.5 reads 0.309) and cuts the overall over-read from +0.092 to +0.033.
+ */
+const OLD_PLAYED_CARDS_WEIGHT = 0.4;
+
+/**
+ * The mean of `f(x)` over x ~ HG(n, a, k) (agendas among k cards drawn from n holding a) given lo <= x <= hi; `f` at the
+ * bound nearest the plain mean if no count fits. `shown`: the drawn cards the Corp made public and the agendas among
+ * them, each count weighted by L(x)^OLD_PLAYED_CARDS_WEIGHT, L(x) = C(x, agendas) C(k - x, cards - agendas) / C(k, cards), the
+ * odds that a random `cards`-card subset of the draw holds exactly those agendas; the plain HG weights if no count fits it.
+ */
+function oldDrawnAgendas(n: number, a: number, k: number, lo: number, hi: number, f: (x: number) => number, shown?: { cards: number; agendas: number }): number {
+  const lnC = (x: number, y: number) => {
+    if (y < 0 || y > x) return -Infinity;
+    let v = 0;
+    for (let i = 0; i < y; i++) v += Math.log(x - i) - Math.log(i + 1);
+    return v;
+  };
+  const mean = (beta: number): number | null => {
+    let weight = 0;
+    let sum = 0;
+    for (let x = Math.max(lo, 0, k - (n - a)); x <= Math.min(hi, a, k); x++) {
+      const lnL = beta > 0 && shown ? beta * (lnC(x, shown.agendas) + lnC(k - x, shown.cards - shown.agendas)) : 0;
+      const w = Math.exp(lnC(a, x) + lnC(n - a, k - x) - lnC(n, k) + lnL);
+      weight += w;
+      sum += w * f(x);
+    }
+    return weight > 0 ? sum / weight : null;
+  };
+  return mean(OLD_PLAYED_CARDS_WEIGHT) ?? mean(0) ?? f(Math.round(Math.min(hi, Math.max(lo, n > 0 ? (a * k) / n : 0))));
+}
+
