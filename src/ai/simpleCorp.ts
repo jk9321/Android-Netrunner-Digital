@@ -354,10 +354,9 @@ export const engineDamageDeck = (s: GameState): boolean =>
   startingCorpCards(s).filter(c => engineCard(c) && CARDS[c.cardCode]?.corpTurnDamage !== undefined).length >= SIMPLE.wideCopies;
 /** Remotes holding an engine card in the root. */
 const engineHomes = (s: GameState): ServerState[] => remotes(s).filter(v => v.root.some(engineCard));
-// The engine plan's numbers, as the frozen script that was tested set them (next-gameplan-1224/script, au-co-plan/play.ts):
-// it stops placing engine cards at ENGINE_HOMES engine remotes and digs for them until ENGINE_DIG are out; it digs in place
-// of a credit only with DIG_CREDITS or more; and it installs ice whose rez cost is within its credits or DIG_CREDITS,
-// whichever is more (ice it can rez by its next turn's money)
+// The engine plan's numbers: it stops placing engine cards at ENGINE_HOMES engine remotes and digs for them until ENGINE_DIG
+// are out; it digs in place of a credit only with DIG_CREDITS or more; and it installs ice whose rez cost is within its
+// credits or DIG_CREDITS, whichever is more (ice it can rez by its next turn's money)
 const ENGINE_HOMES = 3;
 const ENGINE_DIG = 2;
 const DIG_CREDITS = 5;
@@ -381,7 +380,7 @@ const endsRun = (s: GameState, ice: CardInstance): boolean => plannedSubroutines
 
 /**
  * Whether the engine play may stand over the pick: an engine deck (engineDamageDeck), the Corp's own decision on its turn
- * (not a look-ahead playout, which plays today's Corp as the tested script's rollouts did), never in a prompt or a run.
+ * (not a look-ahead playout, which plays today's Corp), never in a prompt or a run.
  * Exported for tests.
  */
 export const engineOverrides = (state: GameState, view: GameState, playout: boolean): boolean =>
@@ -787,11 +786,9 @@ export class SimpleCorpAI implements Agent {
   }
 
   /**
-   * The engine deck's play (enginePlay) over the final pick, the look-ahead's included: the plan was tested as a script
-   * that overrode the final pick with no vote for the look-ahead (next-gameplan-1224/script), and its rules are what
-   * that test measured, so they stand over the look-ahead's leaf. Only where engineOverrides allows it. The look-ahead's
-   * remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a remembered step only
-   * at the board key it was planned for, and the replaced move leaves another board, so the line is dropped there.
+   * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
+   * allows it. The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn
+   * follows a remembered step only at the board key it was planned for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
     if (!engineOverrides(state, view, this.playout)) return own;

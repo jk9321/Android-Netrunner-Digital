@@ -3,8 +3,8 @@ import { GameAction, GameState, createCardInstance, executeAction, getLegalActio
 import { SimpleCorpAI, enginePlay, engineDamageDeck, engineOverrides } from '../src/ai/simpleCorp';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
-// The AU Co. engine plan (Jeff 12-25: "put the plan on beta"; the frozen script's rules, scripts/au-co-plan/built.ts):
-// a deck with 3+ copies of an engine card that damages on the Corp's own turn puts its engine cards behind ice.
+// The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with 3+ copies of an engine card that damages on the
+// Corp's own turn puts its engine cards behind ice.
 const BLADDERWORT = '33041'; // turn-start asset, damage on the Corp's turn
 const PHAT = '35051'; // discard-phase asset, damage on the Corp's turn
 const COHORT = '34108'; // turn-start asset, no damage
