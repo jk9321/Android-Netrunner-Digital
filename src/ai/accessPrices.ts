@@ -756,7 +756,7 @@ export function rootCardAccess(state: GameState, serverId: string, card: CardIns
   }
   // Where the agendas are (the belief): an agenda here is neither stolen nor trashed, so its chance only thins the trash
   const agenda = rootAgendaBelief(state, onePool(state, 'runner'), card);
-  const trapShare = rootTrapShare(state, card, agenda, 'belief');
+  const trapShare = rootTrapShare(state, card, agenda);
   return 1 - agenda - trapShare - trapShare * trapHit(state, card.advancementCounters, grip);
 }
 /** The lockstep scripts' tags (scripts/runner-rework/rd2a/lockstep.ts): what fired in one decision; counted only while a script turns it on. `instead`, an access answer on a run that breaches another server; `zone`, an accessed HQ or R&D card's trash priced by its zone (trashedWorth). */

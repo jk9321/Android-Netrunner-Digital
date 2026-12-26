@@ -332,7 +332,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       const agenda = remoteAgendaOdds(state, server, card);
       // Not an agenda: a trap (Urtica: 2 net damage plus its counters) or an asset to trash; none where the root
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
-      const trapShare = rootTrapShare(state, card, agenda, 'check');
+      const trapShare = rootTrapShare(state, card, agenda);
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
       const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled, card });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);

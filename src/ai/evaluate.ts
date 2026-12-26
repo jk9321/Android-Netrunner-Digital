@@ -19,7 +19,7 @@ import { corpRezzes, rezzableAside } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
-import { centralShare, onePool, rootAgendaBelief, rootCardOdds, setPlacesOnAny } from './hiddenPool';
+import { centralShare, onePool, rootAgendaBelief, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { breachChance, fixedAgendas, runRate } from './accessRisk';
 import { advanceClicks, allottedClicks, corpTurnIncome } from './nextTurnMoney';
@@ -365,8 +365,6 @@ export function hiddenCardOdds(state: GameState, viewer: SideCode = 'runner'): {
 // valueModel.ts boardNeed (the Runner's estimate of the Corp's need) reads where the Corp's agendas
 // are (hiddenPool.ts rootAgendaBelief) for a facedown root card through this port
 setRunnerAgendaBelief((state, _server, card) => rootAgendaBelief(state, onePool(state, 'runner'), card));
-// hiddenPool.ts anyPlacerSeen reads the card table's placesOn through this port
-setPlacesOnAny(code => CARDS[code]?.placesOn === 'any');
 
 /*
  * What a Corp click spent advancing could have built instead: the entry agendaClick (owner of a Corp click spent

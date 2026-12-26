@@ -1,7 +1,7 @@
 import { CardInstance, GameState, getCardDefinition, type RdKnownCard } from '../core';
 import { isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
-import { HiddenPool, anyPlacerSeen, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, rootCounts } from './hiddenPool';
+import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, rootCounts } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { accessDamage } from './effectValues';
 import { memo } from './valueModel';
@@ -81,12 +81,12 @@ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[]
  * can be advanced can carry advancement counters (rule 1.18.3), so the card is one of the pool's agendas (A) or its
  * advanceable non-agenda root codes, assets and upgrades, never ice (N): an agenda at A / (A + N) (hiddenPool.ts
  * rootCounts' check view), a trap at the advanceable traps over A + N (rootTrapShare's split). With neither in the pool
- * the card is an agenda. Counters an any-card placer put on a card that cannot be advanced (rule 1.18.2) move the BELIEF
- * only (rootCounts): the check keeps A / (A + N), so an advanced card stays worth checking. The engine's isAdvanceable is
- * the one owner of "can be advanced".
+ * the card is an agenda. The belief reads the same share (rootCounts' named approximation for counters an any-card
+ * placer put on a card that cannot be advanced, rule 1.18.2). The engine's isAdvanceable is the one owner of "can be
+ * advanced".
  */
 export function advancedShares(state: GameState): { agenda: number; trap: number } {
-  const agenda = rootCounts(state, onePool(state, 'runner')).advanced.check;
+  const agenda = rootCounts(state, onePool(state, 'runner')).advanced;
   return { agenda, trap: (1 - agenda) * trapSplit(state).advanced };
 }
 /**
@@ -94,8 +94,7 @@ export function advancedShares(state: GameState): { agenda: number; trap: number
  * hostile asset whose effect comes at another time, Clearinghouse's or Reaper Function's turn start, is in the rest, an
  * asset to trash, as trapHit prices only the access), one
  * denominator with its agenda share (rootCounts): an unadvanced card is any asset or upgrade of the pool, so traps over
- * the pool's assets and upgrades; an advanced one in the check view (and in the belief while no any-card placer is
- * seen) only an advanceable one, so the advanceable traps over the advanceable assets and upgrades. Memoised per position.
+ * the pool's assets and upgrades; an advanced one only an advanceable one, so the advanceable traps over the advanceable assets and upgrades. Memoised per position.
  */
 function trapSplit(state: GameState): { all: number; advanced: number } {
   return memo(state, 'trapSplit', () => {
@@ -107,15 +106,14 @@ function trapSplit(state: GameState): { all: number; advanced: number } {
   });
 }
 /**
- * A facedown remote root card's trap share, given its agenda share in `view` (the check: remoteAgendaOdds; the belief:
+ * A facedown remote root card's trap share, given its agenda share (the check: remoteAgendaOdds; the belief:
  * hiddenPool.ts rootAgendaBelief): the rest (1 - agenda) split by the kinds the card can be (trapSplit), so agenda,
  * trap and the rest come from one denominator. None where the root allows only an upgrade (runnerRootKinds).
  */
-export function rootTrapShare(state: GameState, card: CardInstance, agenda: number, view: 'check' | 'belief'): number {
+export function rootTrapShare(state: GameState, card: CardInstance, agenda: number): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
   const split = trapSplit(state);
-  const advanceable = card.advancementCounters > 0 && !(view === 'belief' && anyPlacerSeen(state));
-  return (1 - agenda) * (advanceable ? split.advanced : split.all);
+  return (1 - agenda) * (card.advancementCounters > 0 ? split.advanced : split.all);
 }
 /**
  * Whether the Corp could score an agenda from an unadvanced card on its next turn: the advances its next turn pays for

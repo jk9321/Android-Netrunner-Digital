@@ -215,43 +215,21 @@ export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
   Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
 
 /**
- * Whether a card places advancement counters on any installed card (CardAI placesOn 'any'). Filled by evaluate.ts as it
- * loads (hiddenPool.ts reads no card table directly: cards/ imports the files that import this one, and a direct import
- * grows their load cycle, tests/codeHealth.test.ts). Unset throws.
- */
-let placesOnAny: ((code: string) => boolean) | null = null;
-export const setPlacesOnAny = (fn: (code: string) => boolean): void => void (placesOnAny = fn);
-
-/**
- * Whether the Runner has seen a Corp card that places advancement counters on any installed card (CardAI placesOn 'any':
- * Seamless Launch, Mitosis, La Costa Grid, Akhet; rule 1.18.2) in use this game: faceup in Archives, removed from the
- * game, rezzed or faceup installed, or in the Corp's score area. Public cards only (RULE-HIDDEN-INFO). Where one is, the
- * counters on an advanced facedown card need not come from an advance (rule 1.18.3), so the belief reads that card at
- * the root kinds' share. A placer still unseen (in HQ or R&D) has not been used, so it placed none. Named
- * approximation: a use before the card was installed counts too. Owner of the read of public any-card placer uses.
- */
-export function anyPlacerSeen(state: GameState): boolean {
-  if (!placesOnAny) throw new Error('hiddenPool setPlacesOnAny is not registered: src/ai/evaluate.ts has not loaded');
-  const any = placesOnAny;
-  return memo(state, 'anyPlacerSeen', () => {
-    const installed = Object.values(state.corp.servers).flatMap(s => [...s.ice, ...s.root]).filter(c => c.isRezzed || c.faceUp);
-    return [...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.removedFromGame, ...installed].some(c => any(c.cardCode));
-  });
-}
-
-/**
  * The Runner's hidden-card pool by root kind (agendas, assets, upgrades; the assets and upgrades that can be advanced,
- * the engine's isAdvanceableCode, rule 1.18.3), and an advanced facedown root card's agenda share in both views: `check`
- * (the price of checking it, serverOdds.ts remoteAgendaOdds) the agendas over the agendas and the advanceable assets and
- * upgrades, never ice; `belief` the same, or over every root kind while an any-card placer is seen (anyPlacerSeen). The
- * kinds an unadvanced root reads are the pool's less what the advanced roots are expected to hold: each takes its
- * agenda share of an agenda and the rest of a non-agenda, split as the kinds it can be (the advanceable ones, or every
- * asset and upgrade while an any-card placer is seen), so the roots never hold more agendas than the pool. Memoised per
- * position and viewer; `p` must be the pool onePool returns for p.viewer.
+ * the engine's isAdvanceableCode, rule 1.18.3), and an advanced facedown root card's agenda share: the agendas over the
+ * agendas and the advanceable assets and upgrades, never ice, in both views. A click can advance only an agenda or a card
+ * that says it can be advanced (1.18.3), and so can every effect aimed at "a card you can advance". Named approximation:
+ * a card whose counters were all placed by an any-card placer (Seamless Launch, Mitosis, La Costa Grid; 1.18.2) may be
+ * neither, and reads as one too. Over replayed games such cards are rare and mostly agendas (Jeff's Corp games: 8 of 12;
+ * self-play: 14 of 16), while every clicked card was an agenda or an advanceable asset (56 + 3 of 59; 850 of 850), so this
+ * share stays nearer the truth than one over every root kind. The kinds an unadvanced root reads are the pool's less what
+ * the advanced roots are expected to hold: each takes its agenda share of an agenda and the rest of an advanceable asset
+ * or upgrade, so the roots never hold more agendas than the pool. Memoised per position and viewer; `p` must be the pool
+ * onePool returns for p.viewer.
  */
 export interface RootCounts {
-  /** An advanced card's agenda share, as checked and as believed. */
-  advanced: { belief: number; check: number };
+  /** An advanced card's agenda share (both views). */
+  advanced: number;
   /** The kinds an unadvanced root reads (the pool less the advanced roots' expected cards). */
   agendas: number;
   assets: number;
@@ -274,17 +252,15 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
         if (isAdvanceableCode(code)) advUpgrades++;
       }
     }
-    const any = anyPlacerSeen(state);
-    const [s, u] = any ? [assets, upgrades] : [advAssets, advUpgrades];
-    const share = (n: number) => (agendas + n > 0 ? agendas / (agendas + n) : 1);
-    const advanced = share(s + u);
+    const adv = advAssets + advUpgrades;
+    const advanced = agendas + adv > 0 ? agendas / (agendas + adv) : 1;
     const roots = Object.values(state.corp.servers).flatMap(sv => sv.root).filter(c => c.advancementCounters > 0 && hiddenFromRunner(c) && !runnerRootKinds(state, c)?.upgradeOnly).length;
     const rest = roots * (1 - advanced);
     return {
-      advanced: { belief: advanced, check: share(advAssets + advUpgrades) },
+      advanced,
       agendas: Math.max(0, agendas - roots * advanced),
-      assets: Math.max(0, assets - (s + u > 0 ? (rest * s) / (s + u) : 0)),
-      upgrades: Math.max(0, upgrades - (s + u > 0 ? (rest * u) / (s + u) : 0)),
+      assets: Math.max(0, assets - (adv > 0 ? (rest * advAssets) / adv : 0)),
+      upgrades: Math.max(0, upgrades - (adv > 0 ? (rest * advUpgrades) / adv : 0)),
       pool: { assets, upgrades, advAssets, advUpgrades },
     };
   });
@@ -293,8 +269,8 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
 /**
  * The one owner of "is this facedown remote root card an agenda", as the Runner reads it, in two views over one count
  * (rootCounts, rootAgendaOdds): none where the root allows only an upgrade (runnerRootKinds: 3.6.1, 3.2.1, 3.3.1); an
- * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades; in the belief,
- * over every root kind while an any-card placer is seen, rule 1.18.2); an unadvanced one at rootAgendaOdds, times
+ * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades, rule 1.18.3, in
+ * both views); an unadvanced one at rootAgendaOdds, times
  * BARE_REMOTE_AGENDA_SHARE in a remote with no ice and ICED_REMOTE_AGENDA_FACTOR behind ICED_REMOTE_MIN_ICE or more ice
  * (capped at 1). The views:
  * - 'belief' (where the agendas are: boardNeed, rootCardAccess, the Runner's dealt view; rootAgendaBelief);
@@ -305,7 +281,7 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
  */
 export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInstance, view: 'belief' | 'check', live = false): number {
   if (runnerRootKinds(state, card)?.upgradeOnly) return 0;
-  if (card.advancementCounters > 0) return rootCounts(state, p).advanced[view];
+  if (card.advancementCounters > 0) return rootCounts(state, p).advanced;
   const odds = rootAgendaOdds(state, p, card);
   if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
   // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)

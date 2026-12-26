@@ -3,13 +3,13 @@
  * netrunner-ai/runner-rework/r-d/agenda-chance-owner/step0-rev1.md): hiddenPool.ts rootCounts gives two views of the
  * same pool counts. The BELIEF (rootAgendaBelief: where the Corp's agendas are) is read by boardNeed, rootCardAccess and
  * the Runner's dealt view; the CHECK (serverOdds.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
- * Runner leaf. An advanced card's counters can come from an any-card placer (rule 1.18.2) only once the Runner has seen
- * one used, and that moves the belief, never the check (rule 1.18.3 keeps the check at the advanceable cards).
+ * Runner leaf. An advanced card reads the same share in both: the agendas over the agendas and the advanceable cards
+ * (rule 1.18.3), seen any-card placers or not (the owner's named approximation for placed counters, rule 1.18.2).
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, anyPlacerSeen, centralOdds, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, centralOdds, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { rootCardAccess } from '../src/ai/accessPrices';
 import { bareLiveThreat, remoteAgendaOdds, rootTrapShare } from '../src/ai/serverOdds';
@@ -50,28 +50,19 @@ const seamlessUsed = (s: GameState) => {
 };
 const POOL = [OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH, URTICA, DRAGO];
 
-describe('an advanced card: the belief reads seen any-card placers (1.18.2), the check never does (1.18.3)', () => {
-  it('no placer seen: belief and check are the agendas over the advanceable cards', () => {
+describe('an advanced card: belief and check are the agendas over the advanceable cards (1.18.3), placer seen or not', () => {
+  it('no placer seen', () => {
     const s = board(POOL, [{ adv: 2 }]);
-    expect(anyPlacerSeen(s)).toBe(false);
     // 3 Offworld Office (one the root card) against Urtica Cipher and Drago Ivanov: Byte! and Regolith cannot be advanced
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
     expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
   });
 
-  it('Seamless Launch faceup in Archives: the belief is the agendas over every root kind, the check unchanged', () => {
+  it('Seamless Launch faceup in Archives: the belief stays at the advanceable cards', () => {
     const s = board(POOL, [{ adv: 2 }]);
     seamlessUsed(s);
-    expect(anyPlacerSeen(s)).toBe(true);
-    // 3 agendas, 4 assets (Byte! x2, Regolith, Urtica), 1 upgrade (Drago)
-    expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 8);
-    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
-  });
-
-  it('a placer still unseen (in HQ) has placed nothing: the belief stays at the advanceable cards', () => {
-    const s = board([...POOL, SEAMLESS], [{ adv: 2 }]);
-    expect(anyPlacerSeen(s)).toBe(false);
     expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
   });
 });
 
@@ -121,14 +112,14 @@ describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
     const s = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
     const a1 = remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1));
     const a2 = remoteAgendaOdds(s, s.corp.servers['remote-2'], root(s, 2));
-    expect(rootTrapShare(s, root(s, 1), a1, 'check')).toBeCloseTo((1 - a1) * (3 / 5), 12);
-    expect(rootTrapShare(s, root(s, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
-    // With an any-card placer seen, the advanced card's belief splits over every asset and upgrade
+    expect(rootTrapShare(s, root(s, 1), a1)).toBeCloseTo((1 - a1) * (3 / 5), 12);
+    expect(rootTrapShare(s, root(s, 2), a2)).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    // With an any-card placer seen, the advanced card still splits over the advanceable assets and upgrades
     const t = structuredClone(s); // asked boards are frozen: edit a copy
     seamlessUsed(t);
     const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
-    expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
-    expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    expect(b2).toBe(a2);
+    expect(rootTrapShare(t, root(t, 2), b2)).toBeCloseTo((1 - b2) * (1 / 2), 12);
   });
 });
 

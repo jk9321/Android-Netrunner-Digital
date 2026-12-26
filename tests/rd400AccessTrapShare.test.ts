@@ -35,7 +35,7 @@ describe('R-400: the trap share is the access traps', () => {
     const card = s.corp.servers['remote-5'].root[0];
     const agenda = remoteAgendaOdds(structuredClone(s), s.corp.servers['remote-5'], card);
     // Advanceable root kinds: the agendas against the advanceable assets (3 Urtica, 2 Clearinghouse), so 3 of 5 of the rest
-    expect(rootTrapShare(structuredClone(s), card, agenda, 'check')).toBeCloseTo((1 - agenda) * 0.6, 9);
+    expect(rootTrapShare(structuredClone(s), card, agenda)).toBeCloseTo((1 - agenda) * 0.6, 9);
     expect(advancedShares(structuredClone(s)).trap).toBeCloseTo((1 - agenda) * 0.6, 9);
     // Each access trap left is an Urtica: 2 counters make 4 net damage, a flatline of the 3-card grip
     expect(trapHit(structuredClone(s), 2, s.runner.grip.length)).toBeGreaterThan(0);
@@ -45,7 +45,7 @@ describe('R-400: the trap share is the access traps', () => {
     const s = board();
     const card = s.corp.servers['remote-5'].root[0];
     const agenda = remoteAgendaOdds(structuredClone(s), s.corp.servers['remote-5'], card);
-    const share = rootTrapShare(structuredClone(s), card, agenda, 'check');
+    const share = rootTrapShare(structuredClone(s), card, agenda);
     const hit = trapHit(structuredClone(s), 2, s.runner.grip.length);
     // Before: share (1 - agenda) x 5/5 of traps at a hit averaged over 5 (Clearinghouse at 0): the same expected loss
     expect(share * hit).toBeCloseTo((1 - agenda) * 1 * ((hit * 3) / 5), 9);

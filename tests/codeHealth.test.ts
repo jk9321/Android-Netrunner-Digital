@@ -52,7 +52,6 @@ const MODULE_LETS: Record<string, string> = {
   'synergy:ownCache': 'deck profiles by table, side and position (a cache; clearOwnCache replaces it between training games)',
   'valueModel:deckCard': 'the deck-average hook handValues registers once (an import cycle otherwise)',
   'valueModel:agendaOdds': "the Runner's agenda-belief port evaluate.ts registers once (hiddenPool.ts rootAgendaBelief; an import cycle otherwise, ai-honest-runner-view)",
-  'hiddenPool:placesOnAny': "the card table's placesOn 'any' port evaluate.ts registers once (anyPlacerSeen; an import of cards/ grows the load cycle)",
   'valueModel:nextStateId': "guardLoop's id counter for positions",
 };
 
