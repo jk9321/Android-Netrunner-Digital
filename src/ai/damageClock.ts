@@ -431,12 +431,13 @@ export const ranSuccessfully = (state: GameState, server?: string): boolean => {
 /**
  * The damage a card can deal on the Corp's
  * own turn, from its card entry (CardAI corpTurnDamage: 0 for damage on access, rules 7.1.3 and 7.2.1, or during the
- * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text.
+ * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text. `card`: that installed
+ * copy's own (its counters), where the entry reads them.
  */
-export function ownTurnDamage(state: GameState, code: string): number {
+export function ownTurnDamage(state: GameState, code: string, card?: CardInstance): number {
   const own = CARDS[code]?.corpTurnDamage;
   if (own === undefined) return cardDamage(code);
-  return typeof own === 'function' ? own(state) : own;
+  return typeof own === 'function' ? own(state, card) : own;
 }
 
 /**
@@ -446,7 +447,7 @@ export function ownTurnDamage(state: GameState, code: string): number {
 function openScoreHits(state: GameState): { card: CardInstance; from?: string }[] {
   return memo(state, 'openScoreHits', () =>
     Object.values(state.corp.servers).flatMap(sv =>
-      sv.root.filter(c => openInstalled(c) && cardDef(c).type_code !== 'agenda' && onScoreCard(c.cardCode) && !CARDS[c.cardCode]?.boardDamage && ownTurnDamage(state, c.cardCode) > 0).map(card => ({ card, from: CARDS[card.cardCode]?.onScoreOwnServer ? sv.id : undefined }))
+      sv.root.filter(c => openInstalled(c) && cardDef(c).type_code !== 'agenda' && onScoreCard(c.cardCode) && !CARDS[c.cardCode]?.boardDamage && ownTurnDamage(state, c.cardCode, c) > 0).map(card => ({ card, from: CARDS[card.cardCode]?.onScoreOwnServer ? sv.id : undefined }))
     )
   );
 }
@@ -462,8 +463,8 @@ export const isOpenScoreHit = (state: GameState, card: CardInstance): boolean =>
  * On the Corp's turn (`corpTurn`, the board clock) two drawn hits count together as likely as the hand holds two threats
  * (handThreatCounts' `two`: two Measured Responses kill a grip of 5 that one does not); in both frames a hit the Runner
  * can pay off (unlessPays) lands only when its credits can't
- * (payOff). An open installed card that hits as the Corp scores (openScoreHits) comes off the grip at the chance the Corp
- * scores on that turn (scoreOdds), and the drawn hits are read on what each case leaves.
+ * (payOff). The open installed cards that hit as the Corp scores (openScoreHits) come off the grip together at the chance the
+ * Corp scores on that turn (scoreOdds), and the drawn hits are read on what each case leaves.
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
@@ -476,15 +477,25 @@ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, a
   const hit = certain.hit;
   // More damage than the grip (10.4.4), or core damage that takes the hand size below 0 (1.7.2b; coreLosesGame, coreStep's test)
   if (hit > 0 && (hit > grip || coreLosesGame(state, certain.core))) return 1;
-  const drawn = (g: number) => drawnOdds(state, g, corpTurn, at, certain.left);
-  let risk = drawn(grip - hit);
-  if (at.certain === false) return risk;
-  for (const { card, from } of openScoreHits(state)) {
-    const odds = scoreOdds(state, grip - hit, from);
-    const left = grip - hit - ownTurnDamage(taggedRead(state, at.tags), card.cardCode);
-    risk = odds * (left < 0 ? 1 : drawn(left)) + (1 - odds) * risk;
+  const left = grip - hit;
+  const riskAfter = (more: number) => (more > left ? 1 : drawnOdds(state, left - more, corpTurn, at, certain.left));
+  const hits = at.certain === false ? [] : openScoreHits(state);
+  if (!hits.length) return riskAfter(0);
+  // One score, one sum: every hit that any score sets off lands together; one that needs a score from its own server joins
+  // them on that server's share of the chance, the biggest first (no share twice)
+  const damage = (from?: string) => hits.filter(h => h.from === from).reduce((n, h) => n + ownTurnDamage(taggedRead(state, at.tags), h.card.cardCode, h.card), 0);
+  const always = damage();
+  const own = [...new Set(hits.flatMap(h => h.from ?? []))].map(from => ({ more: damage(from), odds: scoreOdds(state, left, from) })).sort((a, b) => b.more - a.more);
+  // A lone card of its own server needs no other chance
+  const any = !always && own.length === 1 ? own[0].odds : Math.max(scoreOdds(state, left), ...own.map(o => o.odds));
+  let risk = (1 - any) * riskAfter(0);
+  let rest = any;
+  for (const { more, odds } of own) {
+    const share = Math.min(rest, odds);
+    risk += share * riskAfter(always + more);
+    rest -= share;
   }
-  return risk;
+  return risk + rest * riskAfter(always);
 }
 
 /** flatlineOdds' part for the hits the Corp must hold: the chance they flatline a grip of `grip` cards, the Runner's pay-offs from `credits`. */
