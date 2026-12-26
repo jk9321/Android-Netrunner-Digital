@@ -310,7 +310,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V11. A Corp card's worth on the board
 - **Owner:** `corpCardValue` (`src/ai/evaluate.ts:284`) with its body `corpCardWorth` … [at `corpCardWorth` (`src/ai/evaluate.ts:286`); names `corpKeepValue`]
 - **Copies:** the loop fallback with no state, `corpKeepValue(card.cardCode)` (`src/ai/evaluate.ts:285`): the card's flat CARD_VALUES worth. Asks counted (site `corpCardValue flat (loop)`). Comparable: against `corpCardValue(card, state, viewer, left)`.
-- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:307`) (the worth, or inside a draw's average …) [at `corpCardValue` (`src/ai/evaluate.ts:598`), `corpCardValue` (`src/ai/accessPrices.ts:658`), `corpCardValue` (`src/ai/cardPlans.ts:145`); names `corpKeepValue`, `serverWorth`]
+- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:307`) (the worth, or inside a draw's average …) [at `corpCardValue` (`src/ai/evaluate.ts:598`), `corpCardValue` (`src/ai/accessPrices.ts:659`), `corpCardValue` (`src/ai/cardPlans.ts:145`); names `corpKeepValue`, `serverWorth`]
 - **Caches, context:** `guardLoop`'s key (title, instance, `left`). Context: `viewer`, `left`.
 
 ### V12. A Corp card's worth before it is installed
@@ -329,7 +329,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Owner:** the rows "Price of a game end" (Corp) and "A game end" (Runner) above: `flatlineWorth` … [at `flatlineWorth` (`src/ai/valueModel.ts:290`), `sampledEndWorth` (`src/ai/valueModel.ts:387`), `sampleWinner` (`src/ai/valueModel.ts:374`), `stealWins` (`src/ai/valueModel.ts:298`), `stealWinWorth` (`src/ai/valueModel.ts:356`)]
 - **The sure-win rule (R-D 2b item 6):** a breach's win chance comes back through `serverValueWin` … [at `runOutcome` (`src/ai/runner/read.ts:177`)]
 - **Copies:** `evaluate`'s +-1000 (`src/ai/evaluate.ts:789`) for a certain end on a line (not comparable: a sentinel that sorts a won line above every other, not a price). The dead flat `FLATLINE` was deleted in V-B B6.
-- **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:104`), `stealWorth` (`src/ai/accessPrices.ts:70`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:117`), `flatlineWorth` (`src/ai/evaluate.ts:630`), `sampledEndWorth` (`src/ai/runnerReply.ts:583`), `stealWinWorth` (`src/ai/accessPrices.ts:71`), `stealWins` (`src/ai/accessPrices.ts:457`), `stealWinWorth` (`src/ai/corp/pools.ts:178`), `stealSet` (`src/ai/corp/pools.ts:231`), `stealWins` (`src/ai/corp/pools.ts:245`); names `serverWorth`]
+- **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:104`), `stealWorth` (`src/ai/accessPrices.ts:70`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:117`), `flatlineWorth` (`src/ai/evaluate.ts:630`), `sampledEndWorth` (`src/ai/runnerReply.ts:583`), `stealWinWorth` (`src/ai/accessPrices.ts:71`), `stealWins` (`src/ai/accessPrices.ts:458`), `stealWinWorth` (`src/ai/corp/pools.ts:178`), `stealSet` (`src/ai/corp/pools.ts:231`), `stealWins` (`src/ai/corp/pools.ts:245`); names `serverWorth`]
 
 ### V14. Hosted credits on a Corp card
 - **Owner:** `countersWorth` (`src/ai/counterValues.ts:208`) with type credit (V9's owner per counter), read for a rezzed unprofiled card in `corpCardWorth` as `countersWorth(state, card, 'credit')` (`src/ai/evaluate.ts:325`).
@@ -470,7 +470,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 33615 |
+| lines of src/ai | 33616 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
