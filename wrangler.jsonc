@@ -49,7 +49,7 @@
   // makes the tables itself (worker/accounts/db.ts). Without ACCOUNTS_DB the live site shows no
   // sign-in; it is added when accounts go live.
   "d1_databases": [
-    { "binding": "ACCOUNTS_DB_STAGING", "database_name": "stackheap-accounts-beta", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "ACCOUNTS_DB_STAGING", "database_name": "stackheap-accounts-beta", "database_id": "cb4e83c8-f5d0-437d-aafc-1081b476abac" }
   ],
   // The accounts' daily clean-up (runs from the production deploy, for both databases)
   "triggers": { "crons": ["17 9 * * *"] },
