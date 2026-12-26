@@ -440,8 +440,8 @@ export interface IdentityFlipEvent {
 }
 
 export interface EmittedTableFx extends DetectedTableFx {
-  /** Delay before Beat 2 secondary sound (damage/tag) lands after a Beat 1 card spotlight; 0 when immediate. */
-  beat2Sound: 'damage' | 'tag' | null;
+  /** Delay before Beat 2 secondary sound (damage/tag/sabotage) lands after a Beat 1 play/spotlight; 0 when immediate. */
+  beat2Sound: 'damage' | 'tag' | 'sabotage' | null;
   beat2SoundDelayMs: number;
   /** How long GameOverModal holds so the final play choreography completes cleanly (0 when instant). */
   gameOverHoldMs: number;
@@ -3129,10 +3129,23 @@ export function emitTableFx(
     }
   }
 
-  const beat2Sound: 'damage' | 'tag' | null =
-    canAnimate && hasSpotlight ? (fx.damageHit ? 'damage' : fx.tagBeam ? 'tag' : null) : null;
+  const beat2Sound: 'damage' | 'tag' | 'sabotage' | null = !canAnimate
+    ? null
+    : hasSpotlight && fx.damageHit
+      ? 'damage'
+      : hasSpotlight && fx.tagBeam
+        ? 'tag'
+        : fx.sabotage
+          ? 'sabotage'
+          : null;
   const beat2SoundDelayMs =
-    beat2Sound === 'damage' ? damageImpactMs : beat2Sound === 'tag' ? tagStartMs + 180 : 0;
+    beat2Sound === 'damage'
+      ? damageImpactMs
+      : beat2Sound === 'tag'
+        ? tagStartMs + 180
+        : beat2Sound === 'sabotage'
+          ? SABOTAGE_BLAST_MS
+          : 0;
 
   return {
     ...fx,
