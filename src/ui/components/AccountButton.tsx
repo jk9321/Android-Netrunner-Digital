@@ -41,7 +41,7 @@ export function AccountButton({ className = '' }: { className?: string }) {
         type="button"
         onClick={() => setOpen(true)}
         data-testid="account-button"
-        title={signedIn ? label : 'Sign in to back up your decks (optional)'}
+        title={signedIn ? label : 'Sign in to save your decks across devices'}
         className={`${className} inline-flex items-center gap-1.5`}
       >
         {trouble ? <CloudOff className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" /> : <Cloud className={`w-3.5 h-3.5 ${signedIn ? 'text-emerald-400' : ''}`} aria-hidden="true" />}
@@ -75,7 +75,7 @@ function AccountDialog({ view, onClose }: { view: AccountView; onClose: () => vo
         <div className="flex items-center gap-2 px-4 py-2 border-b border-slate-800 bg-slate-900/80 text-cyan-300">
           <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
           <h2 id="account-title" className="font-cyber font-bold text-xs tracking-[0.2em]">
-            {signedIn ? 'YOUR ACCOUNT' : 'BACK UP YOUR DECKS'}
+            {signedIn ? 'YOUR ACCOUNT' : 'Log In'}
           </h2>
           <button type="button" onClick={onClose} className="ml-auto p-1 text-slate-400 hover:text-white" aria-label="Close">
             <X className="w-4 h-4" />
@@ -170,7 +170,7 @@ function SignIn({ turnstileKey }: { turnstileKey?: string }) {
   }
   return (
     <form onSubmit={send} className="space-y-3">
-      <p className="text-sm leading-relaxed">Sign in to keep your decks if this browser is cleared, and to use them on your other devices. It's free and optional, and there's no password.</p>
+      <p className="text-sm leading-relaxed">Sign in to save your decks across devices</p>
       <label htmlFor="account-email" className="block text-xs text-slate-300">
         Your email address
       </label>
