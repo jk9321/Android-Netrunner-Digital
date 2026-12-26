@@ -17,7 +17,7 @@ import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
 import { TabletopHoverContext } from './ui/tabletopHover';
 import { preloadCardImages } from './ui/components/CardArtImage';
-import { BoardEntranceOverlay, collectGameStartArtUrls } from './ui/components/BoardEntranceOverlay';
+import { BoardEntranceOverlay, collectGameStartArtUrls, shouldPlayBoardEntrance } from './ui/components/BoardEntranceOverlay';
 import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
@@ -367,8 +367,8 @@ function GameScreen({
       config ? [config.corpDeck, config.runnerDeck] : [myDeck],
     ),
   );
-  const [showEntrance, setShowEntrance] = useState<boolean>(
-    () => !resumedFromSave && gameState.turnNumber === 0 && !gameState.winner && !shouldReduceMotion(),
+  const [showEntrance, setShowEntrance] = useState<boolean>(() =>
+    shouldPlayBoardEntrance(gameState, resumedFromSave, shouldReduceMotion()),
   );
 
   // When the entrance overlay isn't running (resumed game or reduced motion), still warm the match decks once on mount
