@@ -8,11 +8,12 @@ import { newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 /**
- * Into the Depths (33023): "Run any server. If successful, resolve 1 of the following for each piece of ice you passed during
- * that run", so its bonus is one reward for each ice passed, up to its 3, and none on a server with no ice.
+ * Into the Depths (33023): "Run any server. If successful, for each time you passed ice this run, resolve 1 of the following
+ * that you have not yet resolved this run", so its bonus is one reward for each ice passed, up to its 3, and none on a server
+ * with no ice.
  */
 const DEPTHS = '33023';
-const ICE = '30074'; // Palisade
+const ICE = '30074'; // Whitespace
 const bonus = (s: GameState, server?: string): number => inDecision(s, 'runner', () => CARDS[DEPTHS].run!(s, server).successBonus!);
 /** The rewards R&D's run is priced at: over the price with no server named, one reward. */
 const rewards = (s: GameState): number => bonus(s, 'rd') / bonus(s);
