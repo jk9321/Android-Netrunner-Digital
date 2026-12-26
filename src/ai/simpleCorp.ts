@@ -53,6 +53,7 @@ import { WINNING_SCORE } from '../core/engine/helpers';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 import { type DeckPlan, deckPlan, scoresOffFullRemotes, startingCorpCards } from './corp/deckPlan';
 import { enginePlay } from './corp/enginePlan';
+import { stopperHome } from './corp/stopperHome';
 import { isAgenda, isIce, remotes, typeOf } from './corp/kinds';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
@@ -60,7 +61,8 @@ import './corpPortOwners';
 /**
  * Clean-sheet Corp: one readable gameplan, no valuation layer of its own.
  *
- *   Reflexes: win now, score now (winNow.ts), prompts (prompts.ts answerPrompt), trash a tagged Runner's resource.
+ *   Reflexes: win now, score now (winNow.ts), a run-stopper upgrade behind two ice as the turn's first click
+ *   (corp/stopperHome.ts), prompts (prompts.ts answerPrompt), trash a tagged Runner's resource.
  *   Then each click takes the first step that applies:
  *     1. Cover bare centrals (R&D first; HQ once it holds an agenda or from turn 2).
  *     2. Stay solvent: below the credit floor (the scoring remote's rez money + 3), make money.
@@ -283,6 +285,8 @@ interface Ctx {
   near: boolean;
   /** Successful Runner runs on HQ and R&D over its last two turns (what the Runner is hitting). */
   hits: { hq: number; rd: number };
+  /** The agent's own decision (not a playout's) with all of the turn's starting clicks unspent. */
+  firstClick?: boolean;
 }
 
 function find(ctx: Ctx, pred: (a: GameAction) => boolean): GameAction | undefined {
@@ -602,8 +606,22 @@ export class SimpleCorpAI implements Agent {
   }
   private freeKey = '';
   private freeCount = 0;
-  /** Whether this decision's pick starts a line that wins this turn (winNow.ts): the engine play stands aside for it. */
-  private winning = false;
+  /**
+   * Whether this decision's pick stands over the engine play: it starts a line that wins this turn (winNow.ts), or it is
+   * the run-stopper upgrade's install (corp/stopperHome.ts).
+   */
+  private firm = false;
+  /** This decision is the agent's own, with all of the turn's starting clicks unspent (untouchedTurn). */
+  private firstClick = false;
+  /** The turn whose starting clicks were read, and that count (read at its first main-phase decision). */
+  private turnClicks = { turn: -1, clicks: 0 };
+
+  /** Whether the Corp's turn has all its starting clicks unspent: its clicks now are those of its first main-phase decision. */
+  private untouchedTurn(state: GameState): boolean {
+    if (state.activePlayer !== 'corp' || state.turnStep || state.pendingPrompts.length || state.activeRun) return false;
+    if (state.turnNumber !== this.turnClicks.turn) this.turnClicks = { turn: state.turnNumber, clicks: state.corp.clicks };
+    return state.corp.clicks >= 1 && state.corp.clicks === this.turnClicks.clicks;
+  }
   /** Successful runs on HQ / R&D per Runner turn, newest last (rules 10.2: runs are public). */
   private hitLog: { turn: number; hq: number; rd: number }[] = [];
 
@@ -618,7 +636,8 @@ export class SimpleCorpAI implements Agent {
 
   chooseAction(state: GameState): GameAction {
     return agentDecision('corp', () => {
-      this.winning = false;
+      this.firm = false;
+      this.firstClick = !this.playout && this.untouchedTurn(state);
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.engine(state, view, this.played(state, triggerRez(state, action) ?? action));
@@ -631,12 +650,13 @@ export class SimpleCorpAI implements Agent {
 
   /**
    * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
-   * allows it and never over a pick that starts a line winning this turn (its money or click may be the win's). The
+   * allows it and never over a firm pick: one that starts a line winning this turn (its money or click may be the win's)
+   * or the run-stopper upgrade's install. The
    * look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a
    * remembered step only at the board key it was planned for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
-    if (this.winning || !engineOverrides(state, view, this.playout)) return own;
+    if (this.firm || !engineOverrides(state, view, this.playout)) return own;
     const mine = inDecision(view, 'corp', () => enginePlay(view, own));
     return mine && isLegalAction(state, mine) ? mine : own;
   }
@@ -675,15 +695,15 @@ export class SimpleCorpAI implements Agent {
     if (!legal.length) return fallback(state);
     const key = `${state.turnNumber}|${state.corp.clicks}`;
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
-    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state) };
+    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state), firstClick: this.firstClick };
     if (view.turnStep?.kind === 'corp_turn_start') {
       // A win that starts before the draw comes first: the ice's rez money is spent on it
       const win = winFromStartAction(view, this.playout);
-      this.winning = !!win && isLegalAction(state, win);
-      return win && this.winning ? win : turnStart(ctx);
+      this.firm = !!win && isLegalAction(state, win);
+      return win && this.firm ? win : turnStart(ctx);
     }
     const c = mainCandidates(ctx, this.search && SIMPLE.lookahead >= 2 ? SIMPLE.lookahead : 1);
-    this.winning = !!c.wins;
+    this.firm = !!c.wins || !!c.firm;
     if (!this.search || SIMPLE.lookahead < 2) return c.actions[0];
     const budget: SearchBudget = { left: NEXT_TURN_WIN.positions };
     if (!c.wins) addKillSetups(ctx, c, budget);
@@ -1238,11 +1258,15 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
   return [];
 }
 
-/** The main phase's candidates: `reflex`, the first is played unjudged; `wins`, it starts a line that wins this turn. */
+/**
+ * The main phase's candidates: `reflex`, the first is played unjudged; `wins`, it starts a line that wins this turn;
+ * `firm`, the engine play does not stand over it (the run-stopper upgrade's install).
+ */
 interface Candidates {
   actions: GameAction[];
   reflex: boolean;
   wins?: true;
+  firm?: true;
 }
 
 /**
@@ -1279,6 +1303,10 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
   if (scoreFirst) return one(scoreFirst);
+  // A run-stopper upgrade into a remote behind STOPPER_ICE or more ice as the turn's first click (corp/stopperHome.ts),
+  // on the agent's own decision, when the turn has no win or score
+  const stop = ctx.firstClick && !win && !score ? stopperHome(s) : undefined;
+  if (stop && isLegalAction(ctx.state, stop)) return { ...one(stop), firm: true };
   // A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: the
   // card rezzed first when it is not, then its use, the rules' first pick, the look-ahead judging it against the steps'
   // picks; a free action, so also with no click left, beside the turn's end
