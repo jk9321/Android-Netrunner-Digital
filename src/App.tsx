@@ -17,7 +17,12 @@ import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
 import { TabletopHoverContext } from './ui/tabletopHover';
 import { preloadCardImages } from './ui/components/CardArtImage';
-import { BoardEntranceOverlay, collectGameStartArtUrls, shouldPlayBoardEntrance } from './ui/components/BoardEntranceOverlay';
+import {
+  BoardBootStage,
+  BoardEntranceOverlay,
+  collectGameStartArtUrls,
+  shouldPlayBoardEntrance,
+} from './ui/components/BoardEntranceOverlay';
 import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
@@ -370,6 +375,7 @@ function GameScreen({
   const [showEntrance, setShowEntrance] = useState<boolean>(() =>
     shouldPlayBoardEntrance(gameState, resumedFromSave, shouldReduceMotion()),
   );
+  const [bootStage, setBootStage] = useState<BoardBootStage | null>(() => (showEntrance ? 'standby' : null));
 
   // When the entrance overlay isn't running (resumed game or reduced motion), still warm the match decks once on mount
   useEffect(() => {
@@ -669,6 +675,7 @@ function GameScreen({
           />
         ) : (
         <div
+          data-board-boot={showEntrance && tableAnimationsOn && bootStage ? bootStage : undefined}
           className="min-h-screen lg:h-screen lg:overflow-hidden text-slate-100 flex flex-col font-mono selection:bg-cyber-neonYellow selection:text-black"
         >
           <GameHeader
@@ -1011,9 +1018,14 @@ function GameScreen({
             runnerIdentity={runner.identity}
             corpDeckName={config?.corpDeck.name ?? (myDeck?.side === 'corp' ? myDeck.name : undefined)}
             runnerDeckName={config?.runnerDeck.name ?? (myDeck?.side === 'runner' ? myDeck.name : undefined)}
+            playerSide={chromeSide}
             corpOnBottom={corpOnBottom}
             preloadUrls={startPreloadUrls}
-            onDone={() => setShowEntrance(false)}
+            onBootStageChange={setBootStage}
+            onDone={() => {
+              setBootStage(null);
+              setShowEntrance(false);
+            }}
           />
         )}
       </SeatContext.Provider>
