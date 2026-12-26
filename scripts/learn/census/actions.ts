@@ -39,6 +39,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'cards/vantagePoint:VANTAGE_POINT': CARDS,
   'client:AIClient.pending': 'NONE: the web client\'s open questions to its worker (messages, no prices)',
   'client:AIClient.timings': 'NONE: the web client\'s beta timing readout numbers per answered ask (askTiming.ts; measurement, no prices)',
+  'corp/deckPlan:PLAN_ORDER': STATIC,
   'corp/hold:CHECK': 'NONE: a test-only budget shift (0 in play and training)',
   'corp/hold:corpReading': STATIC,
   'corp/hold:stopperReading': STATIC,
