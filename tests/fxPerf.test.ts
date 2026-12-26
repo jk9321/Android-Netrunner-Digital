@@ -21,8 +21,6 @@ const ALLOWED: Record<string, { props: string[]; why: string }> = {
   'fx-sub-gained': { props: ['border-color', 'background-color'], why: 'one subroutine row, one-shot' },
   'fx-remote-collapse-slot': { props: ['width', 'margin-left', 'border-color', 'border-width'], why: 'the emptied remote slot closes up (layout on purpose)' },
   'fx-remote-open': { props: ['clip-path'], why: 'a new remote unfolds, 360 ms once' },
-  'fx-gameover-aperture': { props: ['clip-path'], why: 'Game Over panel opens, once a game' },
-  'fx-gameover-banner-text': { props: ['letter-spacing'], why: 'Game Over banner text, once a game' },
   'fx-charge-badge-impact': { props: ['box-shadow', 'filter'], why: 'power-counter badge, 420 ms once' },
 };
 
