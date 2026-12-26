@@ -159,7 +159,7 @@ export interface ZoneOdds {
  * HQ card the Runner can't place is an agenda, and the same for an R&D card. Both are the pool's odds (centralOdds of
  * onePool: the Corp's decklist less the agendas the Runner has seen, over the cards it can't place; RULE-HIDDEN-INFO).
  * Every unseen central card is alike: the Runner can't tell how long the Corp has held a drawn card, and a read fitted on
- * our own Corp's habits lost to the pool on Jeff's games (r-d/r476/step2/offline.md). Every Runner-view reader of an HQ or
+ * our own Corp's habits lost to the pool on Jeff's games. Every Runner-view reader of an HQ or
  * R&D card's odds (breachWorth.ts serverWorth, serverOdds.ts hqAgendaOdds' unseen part, accessPrices.ts bestOfRdWorth,
  * effectValues.ts accessWorth by zone, placedCounters.ts) reads it; the sure cards (hqKnown, certainRdMarks) stay their
  * readers' own, and the Runner's dealt view (runnerReply.ts guessRunnerView) deals HQ, R&D and facedown Archives from one
@@ -207,7 +207,7 @@ export const BARE_REMOTE_AGENDA_SHARE = 0.09;
 /**
  * How often a facedown unadvanced card in a remote behind ICED_REMOTE_MIN_ICE or more pieces of ice is an agenda, against
  * the pool's share (rootAgendaOdds): a Corp that spends two ice on a remote puts its agendas there. Measured at Runner
- * turn starts (/mnt/project-files/netrunner-ai/runner-rework/r-d/r399/report.md and human-check.md): least squares
+ * turn starts: least squares
  * 1.68 in 663 g3 self-play games (1,451 card-turns), 1.58 in Jeff's Corp games and 1.58 in AI Corp games against human
  * Runners. Behind one ice the Corps differ (today's self-play Corp 1.38, Jeff 0.85, older AI Corps 0.57), so one ice
  * keeps the pool's share. Capped at 1. Read by both views (rootAgendaChance): the check under-read as much as the belief.
