@@ -29,6 +29,13 @@ async function signIn(page: Page, email: string) {
   await page.getByTestId('account-verify').click();
 }
 
+/** Signing in closed the window by itself; the account window says the decks are synced. */
+async function syncedAfterSignIn(page: Page) {
+  await expect(page.getByTestId('account-dialog')).toBeHidden();
+  await expect(page.getByTestId('account-button')).toHaveText('Decks synced');
+  await page.getByTestId('account-button').click();
+  await synced(page);
+}
 const synced = (page: Page) => expect(page.getByTestId('account-sync')).toContainText('Decks synced');
 /** What coming back to the tab does. */
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -36,7 +43,7 @@ const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new 
 test('decks follow the player between devices', async ({ browser }) => {
   const laptop = await device(browser, [deck('d1', 'First'), deck('d2', 'Second')]);
   await signIn(laptop.page, 'player@example.com');
-  await synced(laptop.page);
+  await syncedAfterSignIn(laptop.page);
   await laptop.page.keyboard.press('Escape');
 
   // One code a minute per address: the phone borrows the laptop's sign-in
@@ -77,7 +84,7 @@ test('decks follow the player between devices', async ({ browser }) => {
 test('another account is asked about, and deleting an account leaves the decks here', async ({ browser }) => {
   const { page } = await device(browser, [deck('d1', 'Mine')]);
   await signIn(page, 'one@example.com');
-  await synced(page);
+  await syncedAfterSignIn(page);
   await page.getByTestId('account-sign-out').click();
   await signIn(page, 'two@example.com');
   await expect(page.getByTestId('account-other')).toBeVisible();

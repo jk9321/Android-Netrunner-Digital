@@ -81,7 +81,7 @@ function AccountDialog({ view, onClose }: { view: AccountView; onClose: () => vo
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-4">{signedIn ? <Account view={view} onClose={onClose} /> : <SignIn turnstileKey={view.turnstileKey} />}</div>
+        <div className="px-5 py-4 space-y-4">{signedIn ? <Account view={view} onClose={onClose} /> : <SignIn turnstileKey={view.turnstileKey} onClose={onClose} />}</div>
       </div>
     </div>
   );
@@ -93,7 +93,7 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
   </p>
 );
 
-function SignIn({ turnstileKey }: { turnstileKey?: string }) {
+function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () => void }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -125,8 +125,11 @@ function SignIn({ turnstileKey }: { turnstileKey?: string }) {
     setBusy(true);
     setError(null);
     const res = await verifyCode(code);
-    // Signed in: the dialog now shows the account instead
-    if (res.ok) return;
+    if (res.ok) {
+      // Stays open only to ask about decks last synced with a different account
+      if (!accountView().otherAccount) onClose();
+      return;
+    }
     setBusy(false);
     setError(errorText(res.error));
   };

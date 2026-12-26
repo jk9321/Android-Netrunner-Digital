@@ -5,7 +5,8 @@ import { defineConfig } from '@playwright/test';
  * under `wrangler dev` with a local D1 database, driven by
  * e2e/accounts.workerd.ts as two devices. `npm run test:e2e:accounts`. Not in
  * CI, for the reason in online.config.ts. ACCOUNTS_LOCAL prints codes to the
- * log instead of emailing them; the Worker ignores it off localhost.
+ * log instead of emailing them; the Worker ignores it off localhost. An empty
+ * TURNSTILE_SITE_KEY leaves out the bot check.
  */
 const wrangler = process.env.WRANGLER ?? 'npx --yes wrangler@4.155.0';
 export const LOG = '/tmp/netrunner-accounts-dev.log';
@@ -17,7 +18,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://localhost:8788', viewport: { width: 1280, height: 850 }, actionTimeout: 10_000 },
   webServer: {
-    command: `npm run build && rm -rf .wrangler/accounts-test && ${wrangler} dev -c wrangler.jsonc -c wrangler.games.staging.jsonc --port 8788 --persist-to .wrangler/accounts-test --var ACCOUNTS_LOCAL:1 --var ACCOUNT_KEY:local-test-key > ${LOG} 2>&1`,
+    command: `npm run build && rm -rf .wrangler/accounts-test && ${wrangler} dev -c wrangler.jsonc -c wrangler.games.staging.jsonc --port 8788 --persist-to .wrangler/accounts-test --var ACCOUNTS_LOCAL:1 --var ACCOUNT_KEY:local-test-key --var TURNSTILE_SITE_KEY: > ${LOG} 2>&1`,
     cwd: '..',
     url: 'http://localhost:8788/',
     timeout: 240_000,
