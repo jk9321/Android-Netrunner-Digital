@@ -136,4 +136,21 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(certainHit(s, 0)).toEqual({ hit: 0, left: 0, core: 0 });
     });
   });
+
+  it.each([['remote-1', true], ['hq', false]])('a rezzed Djupstad in %s: a score from its server is possible: %s (agendas go in remote roots only, 3.2.1)', (server, can) => {
+    read(() => {
+      const b = runnerBoard(233, s => {
+        const from = Object.values(s.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102' && c.isRezzed))!;
+        if (server === from.id) return;
+        const [grid] = from.root.splice(from.root.findIndex(c => c.cardCode === '33102'), 1);
+        s.corp.servers[server].root = [grid];
+      });
+      expect(b.corp.servers[server].root.some(c => c.cardCode === '33102' && c.isRezzed)).toBe(true);
+      expect(anyAgendaScorable(b)).toBe(true);
+      expect(anyAgendaScorable(b, server)).toBe(can);
+      expect(scoreOdds(b, 0, { serverId: server }) > 0).toBe(can);
+      expect(certainHit(b, b.runner.credits).hit > 0).toBe(can);
+      expect(flatlineOdds(b, 5, true) > 0.5).toBe(can);
+    });
+  }, 60_000);
 });
