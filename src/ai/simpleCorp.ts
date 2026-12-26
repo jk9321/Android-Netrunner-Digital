@@ -1304,7 +1304,8 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   // A score-this-turn line that doesn't win: forced
   if (scoreFirst) return one(scoreFirst);
   // A run-stopper upgrade into a remote behind STOPPER_ICE or more ice as the turn's first click (corp/stopperHome.ts),
-  // on the agent's own decision, when the turn has no win or score
+  // on the agent's own decision, when the turn has no win or score. It isn't unjudged: a kill set-up the look-ahead
+  // finds (addKillSetups) joins it as a second candidate and the look-ahead then picks between the two
   const stop = ctx.firstClick && !win && !score ? stopperHome(s) : undefined;
   if (stop && isLegalAction(ctx.state, stop)) return { ...one(stop), firm: true };
   // A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: the
