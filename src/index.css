@@ -2617,6 +2617,125 @@
   animation: fx-entrance-dock-pulse 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Staggered "coming online" board reveal around the docking ID cards (GPU transform + opacity only, AutoFit-safe) */
+[data-board-boot='standby'] > header,
+[data-board-boot='standby'] #corp-board,
+[data-board-boot='standby'] #runner-board,
+[data-board-boot='standby'] [data-board-tab],
+[data-board-boot='standby'] [data-testid='centerline-hud'],
+[data-board-boot='standby'] [data-server-id],
+[data-board-boot='standby'] [data-rig-bucket],
+[data-board-boot='standby'] aside,
+[data-board-boot='standby'] .hand-dock,
+[data-board-boot='standby'] .hand-dock [data-hand-card] {
+  opacity: 0;
+  transition: none !important;
+}
+[data-board-boot='standby'] > header {
+  transform: translateY(-10px);
+}
+[data-board-boot='standby'] #corp-board,
+[data-board-boot='standby'] [data-board-tab='corp'] {
+  transform: translateY(-12px);
+}
+[data-board-boot='standby'] #runner-board,
+[data-board-boot='standby'] [data-board-tab='runner'],
+[data-board-boot='standby'] [data-testid='centerline-hud'],
+[data-board-boot='standby'] .hand-dock {
+  transform: translateY(12px);
+}
+/* Servers & rig buckets scale inward from left so they never expand scrollWidth/scrollHeight during AutoFit */
+[data-board-boot='standby'] [data-server-id],
+[data-board-boot='standby'] [data-rig-bucket] {
+  transform-origin: left center;
+  transform: scaleX(0.92);
+}
+[data-board-boot='standby'] aside {
+  transform: translateX(14px);
+}
+[data-board-boot='standby'] .hand-dock [data-hand-card] {
+  transform: translate(-18px, 12px) scale(0.9);
+}
+
+/* Hide live anchored IDs until the flying ID cards arrive at Beat 3 (dock) so there is zero double-vision */
+[data-board-boot='standby'] [data-testid='corp-identity'],
+[data-board-boot='standby'] [data-testid='runner-identity'],
+[data-board-boot='online'] [data-testid='corp-identity'],
+[data-board-boot='online'] [data-testid='runner-identity'] {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+[data-board-boot='dock'] [data-testid='corp-identity'],
+[data-board-boot='dock'] [data-testid='runner-identity'] {
+  opacity: 1;
+  transition: opacity 150ms ease-out;
+}
+
+/* Stage 'online' & 'dock': crisp staggered GPU reveal around the cards */
+[data-board-boot='online'] > header,
+[data-board-boot='dock'] > header,
+[data-board-boot='online'] #corp-board,
+[data-board-boot='dock'] #corp-board,
+[data-board-boot='online'] #runner-board,
+[data-board-boot='dock'] #runner-board,
+[data-board-boot='online'] [data-board-tab],
+[data-board-boot='dock'] [data-board-tab],
+[data-board-boot='online'] [data-testid='centerline-hud'],
+[data-board-boot='dock'] [data-testid='centerline-hud'],
+[data-board-boot='online'] [data-server-id],
+[data-board-boot='dock'] [data-server-id],
+[data-board-boot='online'] [data-rig-bucket],
+[data-board-boot='dock'] [data-rig-bucket],
+[data-board-boot='online'] aside,
+[data-board-boot='dock'] aside,
+[data-board-boot='online'] .hand-dock,
+[data-board-boot='dock'] .hand-dock,
+[data-board-boot='online'] .hand-dock [data-hand-card],
+[data-board-boot='dock'] .hand-dock [data-hand-card] {
+  opacity: 1;
+  transform: translate(0, 0) scale(1);
+  transition:
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-board-boot='online'] #corp-board,
+[data-board-boot='dock'] #corp-board,
+[data-board-boot='online'] [data-board-tab='corp'],
+[data-board-boot='dock'] [data-board-tab='corp'],
+[data-board-boot='online'] #runner-board,
+[data-board-boot='dock'] #runner-board,
+[data-board-boot='online'] [data-board-tab='runner'],
+[data-board-boot='dock'] [data-board-tab='runner'],
+[data-board-boot='online'] [data-testid='centerline-hud'],
+[data-board-boot='dock'] [data-testid='centerline-hud'] {
+  transition-delay: 40ms;
+}
+[data-board-boot='online'] [data-server-id],
+[data-board-boot='dock'] [data-server-id],
+[data-board-boot='online'] [data-rig-bucket],
+[data-board-boot='dock'] [data-rig-bucket] {
+  transform-origin: left center;
+  transition-delay: 110ms;
+}
+[data-board-boot='online'] aside,
+[data-board-boot='dock'] aside {
+  transition-delay: 150ms;
+}
+[data-board-boot='online'] .hand-dock,
+[data-board-boot='dock'] .hand-dock {
+  transition-delay: 200ms;
+}
+[data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(1),
+[data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(1) { transition-delay: 240ms; }
+[data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(2),
+[data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(2) { transition-delay: 280ms; }
+[data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(3),
+[data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(3) { transition-delay: 320ms; }
+[data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(4),
+[data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(4) { transition-delay: 360ms; }
+[data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(n+5),
+[data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(n+5) { transition-delay: 400ms; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mode-slide,
   .animate-opening-leave,
@@ -2625,8 +2744,9 @@
     animation: none;
   }
   .fx-entrance-curtain,
-  .fx-entrance-fly-card {
-    transition: none;
+  .fx-entrance-fly-card,
+  [data-board-boot] * {
+    transition: none !important;
   }
 }
 

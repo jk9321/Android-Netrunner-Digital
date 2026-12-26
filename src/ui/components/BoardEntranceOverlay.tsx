@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CardInstance, SideCode, cardDef } from '../../core';
+import { CardInstance, FactionCode, SideCode, cardDef } from '../../core';
 import { FLIP_CARDS, getCardBackUrl, getCardFaceImageUrl, getCardImageUrl } from '../../data/cards';
 import { DeckList, deckCodes } from '../../data/decks';
 import { FACTION_LABEL } from '../cardLabels';
@@ -50,15 +50,34 @@ export function shouldPlayBoardEntrance(
   return state.turnNumber <= 1 && state.pendingPrompts.some(p => p.kind === 'mulligan');
 }
 
+export type BoardBootStage = 'standby' | 'online' | 'dock';
+
+/** Solid faction-matched styling for the mini sync bar and status text (matches FACTION_COLOR in cardLabels.ts). */
+const FACTION_SYNC_THEME: Record<FactionCode, { bar: string; text: string; glow: string }> = {
+  'haas-bioroid': { bar: 'bg-violet-400', text: 'text-violet-300', glow: 'shadow-[0_0_10px_rgba(167,139,250,0.65)]' },
+  jinteki: { bar: 'bg-red-500', text: 'text-red-300', glow: 'shadow-[0_0_10px_rgba(239,68,68,0.65)]' },
+  nbn: { bar: 'bg-amber-400', text: 'text-amber-300', glow: 'shadow-[0_0_10px_rgba(251,191,36,0.65)]' },
+  'weyland-consortium': { bar: 'bg-emerald-400', text: 'text-emerald-300', glow: 'shadow-[0_0_10px_rgba(52,211,153,0.65)]' },
+  'neutral-corp': { bar: 'bg-sky-400', text: 'text-sky-300', glow: 'shadow-[0_0_10px_rgba(56,189,248,0.6)]' },
+  anarch: { bar: 'bg-orange-500', text: 'text-orange-300', glow: 'shadow-[0_0_10px_rgba(249,115,22,0.65)]' },
+  criminal: { bar: 'bg-blue-400', text: 'text-blue-300', glow: 'shadow-[0_0_10px_rgba(96,165,250,0.65)]' },
+  shaper: { bar: 'bg-lime-400', text: 'text-lime-300', glow: 'shadow-[0_0_10px_rgba(163,230,53,0.65)]' },
+  'neutral-runner': { bar: 'bg-pink-400', text: 'text-pink-300', glow: 'shadow-[0_0_10px_rgba(244,114,182,0.6)]' },
+};
+
 export interface BoardEntranceOverlayProps {
   corpIdentity: CardInstance;
   runnerIdentity: CardInstance;
   corpDeckName?: string;
   runnerDeckName?: string;
+  /** The side the local player is sitting in (determines the faction color of the mini sync bar). */
+  playerSide: SideCode;
   /** True when Corp sits on the bottom half of the tabletop (Corp POV): red/pink curtain top, blue curtain bottom. */
   corpOnBottom: boolean;
   /** Unique image URLs warmed in parallel right as the match boots. */
   preloadUrls: readonly string[];
+  /** Syncs the underlying board's "coming online" power-up stages around the docking cards. */
+  onBootStageChange?: (stage: BoardBootStage | null) => void;
   onDone: () => void;
 }
 
@@ -78,8 +97,9 @@ const CENTER_CARD_W = 112;
 const CENTER_CARD_H = 156;
 const CENTER_OFFSET_X = 88;
 const LOCK_DURATION_MS = 460;
+const BOARD_ONLINE_MS = 530;
 const DOCK_HANDOFF_MS = 860;
-const FINISH_MS = 1240;
+const FINISH_MS = 1360;
 
 function measureDockTarget(
   selector: string,
@@ -122,15 +142,18 @@ function measureDockTarget(
  * Top/bottom curtains always match the live board orientation:
  * - Runner POV (corpOnBottom=false): Corp blue top, Runner red/pink bottom.
  * - Corp POV   (corpOnBottom=true):  Runner red/pink top, Corp blue bottom.
- * Card art preloads in parallel during Beat 1 and never stalls or intercepts clicks.
+ * The mini loading bar matches the player's own faction, and the board powers online around the
+ * docking cards right as the curtains open. Card art preloads in parallel and never stalls clicks.
  */
 export const BoardEntranceOverlay: React.FC<BoardEntranceOverlayProps> = ({
   corpIdentity,
   runnerIdentity,
   corpDeckName,
   runnerDeckName,
+  playerSide,
   corpOnBottom,
   preloadUrls,
+  onBootStageChange,
   onDone,
 }) => {
   const [stage, setStage] = useState<EntranceStage>('lock');
@@ -145,7 +168,12 @@ export const BoardEntranceOverlay: React.FC<BoardEntranceOverlayProps> = ({
   const corpImg = getCardFaceImageUrl(corpIdentity);
   const runnerImg = getCardFaceImageUrl(runnerIdentity);
 
+  const playerFaction: FactionCode =
+    playerSide === 'corp' ? corpDef.faction_code : runnerDef.faction_code;
+  const syncTheme = FACTION_SYNC_THEME[playerFaction] ?? FACTION_SYNC_THEME['neutral-corp'];
+
   useEffect(() => {
+    onBootStageChange?.('standby');
     const cancelPreload = preloadCardImagesTracked(preloadUrls, (done, total) => {
       if (total > 0) setSyncRatio(prev => Math.max(prev, done / total));
     });
@@ -164,15 +192,24 @@ export const BoardEntranceOverlay: React.FC<BoardEntranceOverlayProps> = ({
       setStage('part');
     }, LOCK_DURATION_MS);
 
-    const tDock = window.setTimeout(() => setStage('dock'), DOCK_HANDOFF_MS);
-    const tDone = window.setTimeout(() => onDone(), FINISH_MS);
+    const tOnline = window.setTimeout(() => onBootStageChange?.('online'), BOARD_ONLINE_MS);
+    const tDock = window.setTimeout(() => {
+      setStage('dock');
+      onBootStageChange?.('dock');
+    }, DOCK_HANDOFF_MS);
+    const tDone = window.setTimeout(() => {
+      onBootStageChange?.(null);
+      onDone();
+    }, FINISH_MS);
 
     return () => {
       cancelPreload();
       window.clearTimeout(tFill);
       window.clearTimeout(tPart);
+      window.clearTimeout(tOnline);
       window.clearTimeout(tDock);
       window.clearTimeout(tDone);
+      onBootStageChange?.(null);
     };
     // Run once for this entrance mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -224,7 +261,7 @@ export const BoardEntranceOverlay: React.FC<BoardEntranceOverlayProps> = ({
         }`}
       />
 
-      {/* Center VS Divider & Hairline Sync Bar (Beat 1 only) */}
+      {/* Center VS Divider & Faction-Colored Hairline Sync Bar (Beat 1 only) */}
       <div
         className={`fixed inset-0 flex flex-col items-center justify-center transition-opacity duration-200 ${
           opening ? 'opacity-0' : 'opacity-100'
@@ -243,12 +280,14 @@ export const BoardEntranceOverlay: React.FC<BoardEntranceOverlayProps> = ({
           </div>
         </div>
         <div className="mt-4 w-56 text-center space-y-1.5">
-          <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-300/90">
+          <div className={`text-[10px] font-mono uppercase tracking-[0.2em] ${syncTheme.text}`}>
             {syncRatio >= 1 ? 'NETWORK LINKED' : 'SYNCING DECKS'}
           </div>
           <div className="h-[2.5px] w-full rounded-full bg-slate-800/90 overflow-hidden">
             <div
-              className="h-full origin-left bg-gradient-to-r from-sky-400 via-cyan-300 to-pink-500 transition-transform duration-300 ease-out"
+              data-testid="entrance-sync-bar"
+              data-faction={playerFaction}
+              className={`h-full origin-left ${syncTheme.bar} ${syncTheme.glow} transition-transform duration-300 ease-out`}
               style={{ transform: `scaleX(${Math.max(0.12, Math.min(1, syncRatio))})` }}
             />
           </div>
