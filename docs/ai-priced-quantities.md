@@ -175,7 +175,7 @@ How it is checked:
 | V16 | A Corp click spent advancing (what it could have built) | `K.agendaClick` | 0 | n/a | 1 |
 | V17 | Digging for an answer (a draw's extra worth; the Runner's half an L-48 debt since R-C2 Part 3 F6) | `digValue` | 0 (`needsBiggerHand`'s 1.5 deleted in R-C2 Part 3 F1; `digForBreakers`' 1.2 in F6) | 0 | 2 |
 | V18 | The Runner's standing flatline exposure (the board's damage clock) | `flatlineOdds` x `flatlineWorth` + `lifeCards` | 0 | n/a | 1 |
-| V19 | A hand slot lost to core damage | `coreSlotWorth` (`coreStep` for more) | 0 | n/a | 3 |
+| V19 | A hand slot lost to core damage | `coreSlotWorth`: `handSlotTurn` (its worth a turn) over `turnsLeft` (`coreStep` for more) | 0 | n/a | 3 |
 | V20 | The Corp's damage threat (biggest hit, share of damage cards) | `damageThreat` | 0 (`cardDamage` and `ownTurnDamage` are its two readings, by `plan.corpTurnDamageOwn`; win-now's …) | n/a | 2 |
 | V21 | A point on the clock | `pointValue`, `pointGain` | 0 (`pointsTerm` reads it) | n/a | ~55 |
 | V22 | Icebreaker coverage in the rig (an ice type broken) | `breakerTypeWorth` | 1 | 1 | 1 |
@@ -262,7 +262,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:398`), `serverHold` (`src/ai/corp/hold.ts:129`)]
 
 ### V7. A tag (the Corp's view and the Runner's)
-- **Owner:** `tagsWorth` (`src/ai/evaluate.ts:615`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:107`)]
+- **Owner:** `tagsWorth` (`src/ai/evaluate.ts:615`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:115`)]
 - **Copies:**
   - The flat `RATES.tagAgainstRunner` 3 a tag, twice inside the owner: while the tag clock prices the … [names `tagsWorth`]
   - Gone in V-B B5 (replayed on beta as ai-value-b5-retime): the flat 3 in six Runner formulas … [at `tagTaken` (`src/ai/evaluate.ts:682`), `tagRemoved` (`src/ai/evaluate.ts:683`), `cardTag` (`src/ai/evaluate.ts:688`), `optionalTerm` (`src/ai/effectValues.ts:122`)]
@@ -347,7 +347,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
 - **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:68`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:101`), `digValue` (`src/ai/runnerAI.ts:435`)]
 - **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … [at `flatlineOdds` (`src/ai/damageClock.ts:406`), `lifeGrip` (`src/ai/damageClock.ts:117`), `board clock` (`src/ai/evaluate.ts:909`), `damageClock` (`src/ai/evaluate.ts:631`), `handThreatOdds` (`src/ai/damageClock.ts:333`), `handThreatCounts` (`src/ai/damageClock.ts:343`), `payOff` (`src/ai/damageClock.ts:434`), `ranSuccessfully` (`src/ai/damageClock.ts:378`), `openedStep` (`src/ai/runner/walkWorth.ts:187`), `damageAfterClock` (`src/ai/damageClock.ts:51`), `damageCardsAfterClock` (`src/ai/damageClock.ts:70`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
-- **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:688`) … [at `coreStep` (`src/ai/damageClock.ts:703`); names `handValue`, `flatlineOdds`]
+- **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:697`) … [at `coreStep` (`src/ai/damageClock.ts:737`); names `handValue`, `flatlineOdds`; reader of the turn's worth alone `handSlotTurn`; readers of the slots a card adds `handSlotGain`, `slotsWonBack`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:183`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:208`), `cardDamage` (`src/ai/damageClock.ts:134`), `ownTurnDamage` (`src/ai/damageClock.ts:388`), `agendaScorable` (`src/ai/damageClock.ts:300`), `advanceReach` (`src/ai/serverOdds.ts:142`), `anyAgendaScorable` (`src/ai/damageClock.ts:282`), `threatReach` (`src/ai/damageClock.ts:664`), `ownStealOpen` (`src/ai/damageClock.ts:647`)]
 
 ### V21 to V25 (rows the V-A recount found missing, added in V-B B1; ruling 12)
@@ -401,7 +401,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V7 | Hannah "Wheels" Pilintra's flat tag | `cardTag` (`src/ai/cards/liberation.ts:121`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Arruaceiras Crew's flat tag | `cardTag` (`src/ai/cards/liberation.ts:580`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Friend of a Friend's flat tag | `cardTag` (`src/ai/cards/liberation.ts:595`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
-| V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:141`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
+| V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:149`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
 | V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:686`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
 | V9 | Cookbook's virus counters at the flat default | `K.virusCounter` (`src/ai/cards/systemGateway.ts:216`) | live | found by the recount of 2026-11-17 (VB-V9-COOKBOOK): every virus program in grip and stack at the … | Runner rework |
 | V10 | x a turn at the 0.06 guess | `perTurn` (`src/ai/effectValues.ts:129`) | live | owner has a bug for Corp assets (ruled correction, ruling 5): done in B3, the 18 asset formulas … [names `assetRisk`] | B3 (assets, done); V-C (the rest) |
@@ -420,7 +420,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V1 | run credits at face value | `payoff` (`src/ai/runner/walkWorth.ts:511`; runScore's copy deleted by untangle U1c) | closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) | recorded for the Runner cleanup; not ruled a copy (ruling 12) | Runner cleanup |
 | V3 | grip: digging for an answer | `digValue` (`src/ai/evaluate.ts:68`) | not comparable | V17's owner (a draw's extra); the Runner's read an L-48 debt since R-C2 Part 3 F6 | none |
 | V4 | a deck card from the top | `topDownWorth` | gone | deleted in V-B B6 (Jeff's yes, dead list) | done (B6) |
-| V4 | Vic's clear inside the tag owner | `tagClear` (`src/ai/cards/vantagePoint.ts:107`) | inside owner | part of V7's owner (ruling 12: B5) | B5 |
+| V4 | Vic's clear inside the tag owner | `tagClear` (`src/ai/cards/vantagePoint.ts:115`) | inside owner | part of V7's owner (ruling 12: B5) | B5 |
 | V7 | the Runner's move score | REMOVE_TAG's flat | debt | kept in R-C2 Part 3 F5 as the L-48 debt `plan.runnerDebts.tag` (its deletion lost people's clears) | the tag clock's clear price (F134, F166) |
 | V1 | the credit click with a money card in the hand | `moneyInstead` (`src/ai/runnerAI.ts:338`) | debt | swaps the pick, prices nothing: part of the L-48 debt `plan.runnerDebts.dominated` (R-467) and goes with it | a held money card's worth (`playedWorth`) |
 | V8 | the empty grip in a run's score | `flatlineOdds(state, 0)` (runScore's, deleted by untangle U1c commit 2) | not comparable | Runner row "Damage taken" (ruling 4e) | Runner cleanup |
@@ -465,12 +465,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1652 (1545 + 107) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1653 (1546 + 107) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 32990 |
+| lines of src/ai | 33032 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

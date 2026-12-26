@@ -220,6 +220,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // (report-99 only, at most 0.02%)
   // Ice the Runner's trashers take is no longer priced as a break (iceCosts.ts iceTrashOn: Arruaceiras Crew, Devil Charm): 6 of
   // 2,447 boards move (report-99 only, all up, at most 0.13%)
+  // A hand slot lost to core damage priced over the turns left, and Marrow's slots as the ones they win back (damageClock.ts
+  // handSlots): 92 of 2,915 boards move: report-112 and -138, whose Runner plays Marrow (at most 119%), and report-99 (at most 0.3%)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

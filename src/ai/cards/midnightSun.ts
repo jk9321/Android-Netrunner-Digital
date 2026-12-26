@@ -3,7 +3,7 @@ import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
-import { coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth } from '../damageClock';
+import { handSlotGain, damageAfterClock, damageEachTurn, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
 import { rootCardAccess } from '../accessPrices';
@@ -86,7 +86,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { denial: 0.5, draw: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => 3 * coreSlotWorth(state) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
+    runner: state => handSlotGain(state, 3) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
   },
   // Begemot (icebreaker): +1 strength for each core damage taken (the engine's strength)
   '33007': { synergy: { gives: { breakers: 1 }, wants: { damage: 0.5 } } },
