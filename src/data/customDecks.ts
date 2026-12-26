@@ -25,10 +25,16 @@ function isDeckList(value: unknown): value is DeckList {
   }
 }
 
-export function loadCustomDecks(): DeckList[] {
+/** Everything saved, including entries this version can't read (a deck with a card it doesn't know). */
+function storedEntries(): unknown[] {
   const parsed = readStorageJson<unknown>(STORAGE_KEY);
-  if (!Array.isArray(parsed)) return [];
-  return parsed
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+const entryId = (entry: unknown) => (entry as { id?: unknown } | null)?.id;
+
+export function loadCustomDecks(): DeckList[] {
+  return storedEntries()
     .filter(isDeckList)
     // A format this version doesn't know falls back to casual
     .map(d => ({
@@ -40,11 +46,31 @@ export function loadCustomDecks(): DeckList[] {
     }));
 }
 
-/** Returns false when the browser would not store the decks. */
-export function saveCustomDecks(decks: DeckList[]): boolean {
-  if (!writeStorageJson(STORAGE_KEY, decks)) return false;
-  if (decks.length > 0) requestPersistentStorage();
+/** `decks` with each of `changed` replacing the one with its id, or added at the end. */
+export function withDecks<T>(decks: T[], changed: T[]): T[] {
+  const byId = new Map(changed.map(d => [entryId(d), d]));
+  const kept = decks.map(d => {
+    const next = byId.get(entryId(d));
+    byId.delete(entryId(d));
+    return next ?? d;
+  });
+  return [...kept, ...byId.values()];
+}
+
+/**
+ * Saves these decks and leaves every other saved entry as it is: another tab
+ * may have added decks since this one loaded, and an entry this version can't
+ * read must survive. Returns false when the browser would not store them.
+ */
+export function storeCustomDecks(changed: DeckList[]): boolean {
+  if (!writeStorageJson(STORAGE_KEY, withDecks<unknown>(storedEntries(), changed))) return false;
+  requestPersistentStorage();
   return true;
+}
+
+/** Deletes one saved deck and nothing else. Returns false when the browser would not store the change. */
+export function removeCustomDeck(id: string): boolean {
+  return writeStorageJson(STORAGE_KEY, storedEntries().filter(e => entryId(e) !== id));
 }
 
 /**
@@ -68,8 +94,7 @@ export function requestPersistentStorage(): void {
 
 /** True when this browser has player-built decks saved. */
 export function hasSavedCustomDecks(): boolean {
-  const v = readStorageJson<unknown>(STORAGE_KEY);
-  return Array.isArray(v) && v.length > 0;
+  return storedEntries().length > 0;
 }
 
 export function newCustomDeckId(): string {
