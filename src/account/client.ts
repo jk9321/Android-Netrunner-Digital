@@ -1,0 +1,208 @@
+/**
+ * The page's side of the optional account: who is signed in, and keeping the
+ * saved decks in step with the account (merge.ts decides, this moves the
+ * bytes). One store for the whole page. The decks in localStorage stay the
+ * ones the game uses, so nothing here has to work for the game to be played.
+ */
+import { newCustomDeckId, storedEntries, subscribeCustomDecks, writeEntries } from '../data/customDecks';
+import { loadFavoriteDecks, saveFavoriteDecks } from '../data/deckPrefs';
+import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges } from './merge';
+import { AccountError, AccountInfo, SignInMethod, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
+import { clearSyncState, loadSyncState, saveSyncState } from './syncState';
+
+export interface AccountView {
+  /** 'off': this site has no accounts, or hasn't answered yet. */
+  phase: 'off' | 'out' | 'in';
+  turnstileKey?: string;
+  id?: string;
+  methods: SignInMethod[];
+  sync: 'idle' | 'syncing' | 'failed';
+  /** When the decks were last in step, this visit. */
+  syncedAt: number | null;
+  /** The decks here last synced with another account: nothing syncs until the player says to add them. */
+  otherAccount: boolean;
+  /** New decks the account has no room for. */
+  full: number;
+  /** Saved decks that can't be synced (far too large, or damaged). */
+  unsyncable: number;
+}
+
+const START: AccountView = { phase: 'off', methods: [], sync: 'idle', syncedAt: null, otherAccount: false, full: 0, unsyncable: 0 };
+
+let view = START;
+const listeners = new Set<() => void>();
+export const accountView = () => view;
+export function subscribeAccount(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function update(change: Partial<AccountView>) {
+  view = { ...view, ...change };
+  listeners.forEach(l => l());
+}
+
+type Answer<T> = { ok: true; value: T } | { ok: false; error: AccountError | 'offline' };
+
+async function call<T>(action: string, body?: unknown): Promise<Answer<T>> {
+  try {
+    const res = await fetch(`/api/account${action && `/${action}`}`, body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const value = (await res.json()) as T & { error?: AccountError };
+    return res.ok ? { ok: true, value } : { ok: false, error: value.error ?? 'server' };
+  } catch {
+    return { ok: false, error: 'offline' };
+  }
+}
+
+/** Asks the site who is signed in, then syncs. A site without accounts (or a local one with no Worker) leaves everything off. */
+export async function refreshAccount(): Promise<void> {
+  const res = await call<AccountInfo>('');
+  if (!res.ok || res.value.enabled !== true) return;
+  const { account, turnstileKey } = res.value;
+  if (!account) {
+    update({ ...START, phase: 'out', turnstileKey });
+    return;
+  }
+  const state = loadSyncState();
+  const otherAccount = !!state && state.account !== account.id && Object.keys(state.base).length > 0;
+  if (!otherAccount && state?.account !== account.id) saveSyncState(freshState(account.id));
+  update({ phase: 'in', turnstileKey, id: account.id, methods: account.methods, otherAccount });
+  await syncNow();
+}
+
+/** Rounds one sync may take: a big first upload goes in batches of MAX_CHANGES, and a conflict's copy goes up in a round of its own. */
+const MAX_ROUNDS = 12;
+
+async function syncRounds(account: string): Promise<boolean> {
+  const full = new Set<string>();
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const state = loadSyncState();
+    if (!state || state.account !== account) return false;
+    const entries = storedEntries();
+    const sent = nextChanges(entries, state, full);
+    const res = await call<SyncResponse>('sync', { account, since: needsFullPull(entries, state) ? 0 : Math.max(0, state.cursor), changes: sent } satisfies SyncRequest);
+    if (!res.ok) {
+      // Signed out elsewhere, or another tab signed in as someone else
+      if (res.error === 'signed-out' || res.error === 'account') update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+      return false;
+    }
+    res.value.full.forEach(id => full.add(id));
+    // Read again: a deck may have been saved or deleted here while the request was out
+    const now = loadSyncState();
+    if (!now || now.account !== account) return false;
+    const before = storedEntries();
+    const merged = applyResponse(before, now, sent, res.value, newCustomDeckId);
+    if (Object.keys(merged.replaced).length > 0) saveFavoriteDecks([...new Set(loadFavoriteDecks().map(id => merged.replaced[id] ?? id))]);
+    // The decks first: numbers without the decks they describe would look like decks someone lost
+    if (JSON.stringify(merged.entries) !== JSON.stringify(before) && !writeQuietly(merged.entries)) return false;
+    if (!saveSyncState(merged.state)) return false;
+    const left = pendingChanges(merged.entries, merged.state).filter(c => !full.has(c.id));
+    if (left.length === 0) {
+      update({ full: full.size, unsyncable: merged.entries.filter(e => !toSyncDeck(e)).length });
+      return true;
+    }
+  }
+  return false;
+}
+
+let writing = false;
+function writeQuietly(entries: unknown[]): boolean {
+  writing = true;
+  try {
+    return writeEntries(entries);
+  } finally {
+    writing = false;
+  }
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Brings the decks here and in the account in step. Calls made while one is running become one more run after it. */
+export function syncNow(): Promise<void> {
+  const account = view.id;
+  if (view.phase !== 'in' || view.otherAccount || !account) return Promise.resolve();
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    do {
+      again = false;
+      update({ sync: 'syncing' });
+      const rounds = () => syncRounds(account).catch(() => false);
+      // Two tabs syncing at once would each answer for the other's half-done work
+      const ok = await (typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('netrunner-deck-sync', rounds) : rounds());
+      if (view.phase === 'in') update(ok ? { sync: 'idle', syncedAt: Date.now() } : { sync: 'failed' });
+    } while (again && view.phase === 'in');
+  })().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+/** Starts the account for this page: now, when a deck is saved or deleted, and when the player comes back to the tab. Returns a stop. */
+export function startAccount(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopDecks = subscribeCustomDecks(() => {
+    if (writing) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void syncNow(), 800);
+  });
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') void (view.phase === 'in' ? syncNow() : refreshAccount());
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  void refreshAccount();
+  return () => {
+    clearTimeout(timer);
+    stopDecks();
+    document.removeEventListener('visibilitychange', onVisible);
+  };
+}
+
+export const requestCode = (email: string, robot: string | null) => call<{ ok: true }>('code', { email, robot });
+
+export async function verifyCode(code: string): Promise<Answer<{ ok: true }>> {
+  const res = await call<{ ok: true }>('verify', { code });
+  if (res.ok) await refreshAccount();
+  return res;
+}
+
+/** The player agreed to add this device's decks, last synced with another account, to this one. */
+export async function addDecksToThisAccount(): Promise<void> {
+  if (!view.id) return;
+  saveSyncState(freshState(view.id));
+  update({ otherAccount: false });
+  await syncNow();
+}
+
+/**
+ * Signs out. With `removeDecks`, takes the decks the account holds off this
+ * device; a deck the account doesn't have yet stays. Without it they stay, with
+ * their sync numbers, so signing in again picks up where it left off.
+ */
+export async function signOut(removeDecks: boolean): Promise<boolean> {
+  if (removeDecks) await syncNow();
+  const res = await call('sign-out', {});
+  if (!res.ok && res.error !== 'signed-out') return false;
+  const state = loadSyncState();
+  if (removeDecks && state && state.account === view.id) {
+    const unsent = new Set(pendingChanges(storedEntries(), state).map(c => c.id));
+    const held = (e: unknown) => {
+      const id = (e as { id?: string } | null)?.id;
+      return !!id && id in state.base && !unsent.has(id);
+    };
+    if (writeQuietly(storedEntries().filter(e => !held(e)))) clearSyncState();
+  }
+  update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+  return true;
+}
+
+/** Erases the account on the server. The decks on this device stay. */
+export async function deleteAccount(): Promise<boolean> {
+  const res = await call('delete', { account: view.id });
+  if (!res.ok) return false;
+  clearSyncState();
+  update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+  return true;
+}

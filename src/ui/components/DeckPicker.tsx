@@ -2,8 +2,10 @@ import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, use
 import { FileDown, Layers, Play, Volume2, VolumeX } from 'lucide-react';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
-import { loadCustomDecks, newCustomDeckId, removeCustomDeck, storeCustomDecks, withDecks } from '../../data/customDecks';
+import { loadCustomDecks, newCustomDeckId, removeCustomDeck, storeCustomDecks, subscribeCustomDecks, withDecks } from '../../data/customDecks';
 import { favoritesFirst, loadFavoriteDecks, loadHiddenDecks, loadRecentDecks, rememberPlayedDecks, saveFavoriteDecks, saveHiddenDecks, toggleId } from '../../data/deckPrefs';
+import { startAccount } from '../../account/client';
+import { copyName, deckHash } from '../../account/merge';
 import type { Difficulty } from '../../ai';
 import type { OnlineSession } from '../../net/client';
 import { playerId } from '../../net/client';
@@ -14,6 +16,7 @@ import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, setMusicEnabled } from '../music';
 import { shouldReduceMotion } from '../animations';
 import { showConfirm } from './Dialog';
+import { AccountButton } from './AccountButton';
 import { BugReportButton } from './BugReportButton';
 import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
@@ -122,8 +125,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     !hidden.includes(id)
       ? id
       : (favoritesFirst(summaries.filter(s => s.deck.side === side && !hidden.includes(s.deck.id)), favorites, s => s.deck.id)[0]?.deck.id ?? id);
-  const [corpId, setCorpId] = useState(() => startingDeck('corp', initialCorpDeckId));
-  const [runnerId, setRunnerId] = useState(() => startingDeck('runner', initialRunnerDeckId));
+  const [corpPick, setCorpId] = useState(() => startingDeck('corp', initialCorpDeckId));
+  const [runnerPick, setRunnerId] = useState(() => startingDeck('runner', initialRunnerDeckId));
+  // A picked deck can go away (deleted on another device or in another tab): back to the side's starter
+  const stillThere = (side: SideCode, id: string) => (summaries.some(s => s.deck.id === id) ? id : DECKS.find(d => d.side === side)!.id);
+  const corpId = stillThere('corp', corpPick);
+  const runnerId = stillThere('runner', runnerPick);
   const [opponent, setOpponent] = useState<Exclude<Opponent, 'people'>>(() => {
     const o = savedOpponent();
     return o === 'people' ? 'ai-corp' : o;
@@ -231,14 +238,23 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
 
   // Decks the browser refused to store: they last for the session, and each later save tries them again
   const unstored = useRef<DeckList[]>([]);
+  const refreshDecks = () => setCustomDecks(withDecks(loadCustomDecks(), unstored.current));
+  // Another tab, or syncing with an account, changed the saved decks
+  useEffect(
+    () =>
+      subscribeCustomDecks(() => {
+        refreshDecks();
+        setFavorites(loadFavoriteDecks());
+      }),
+    [],
+  );
+  useEffect(startAccount, []);
   const storeDecks = (changed: DeckList[]) => {
     unstored.current = withDecks(unstored.current, changed);
     const stored = storeCustomDecks(unstored.current);
     if (stored) unstored.current = [];
     setStorageFailed(!stored);
-    // Also brings in decks another tab has added
-    const saved = withDecks(loadCustomDecks(), unstored.current);
-    setCustomDecks(decks => withDecks(decks, saved));
+    refreshDecks();
   };
   const selectFor = (side: SideCode) => (side === 'corp' ? setCorpId : setRunnerId);
   const storeFavorites = (ids: string[]) => {
@@ -265,7 +281,11 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     if (next) selectFor(deck.side)(next.deck.id);
   };
 
-  const saveDeck = (deck: DeckList) => {
+  const saveDeck = (edited: DeckList) => {
+    // Another tab or device changed this deck while it was open in the deckbuilder: keep both
+    const now = customDecks.find(d => d.id === edited.id);
+    const changed = now && editing?.id === edited.id && deckHash(now) !== deckHash(editing) && deckHash(now) !== deckHash(edited);
+    const deck = changed ? { ...edited, id: newCustomDeckId(), name: copyName(edited.name) } : edited;
     storeDecks([deck]);
     selectFor(deck.side)(deck.id);
     setEditing(null);
@@ -411,6 +431,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           >
             <FileDown className="w-3.5 h-3.5" /> Import deck
           </button>
+          <AccountButton className={headerButton} />
           {BulkImportModal && (
             <button
               type="button"

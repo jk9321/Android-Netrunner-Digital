@@ -17,7 +17,11 @@
   // Where bug reports go. The token that posts them is the GITHUB_TOKEN
   // secret, added in the Cloudflare dashboard (never in this file).
   "vars": {
-    "BUG_REPORT_REPO": "jk9321/Android-Netrunner-Digital"
+    "BUG_REPORT_REPO": "jk9321/Android-Netrunner-Digital",
+    // Optional accounts (worker/accounts): who the sign-in codes come from. Its secrets are
+    // added in the Cloudflare dashboard: ACCOUNT_KEY, RESEND_API_KEY, TURNSTILE_SECRET_KEY.
+    // Until they and TURNSTILE_SITE_KEY exist the site shows no sign-in.
+    "ACCOUNT_EMAIL_FROM": "Stack Heap <login@stackheap.run>"
   },
   // A burst limit per reporter; the daily limits are in worker/bugReport.ts
   "ratelimits": [
@@ -25,7 +29,9 @@
       "name": "BUG_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 2, "period": 60 }
-    }
+    },
+    // Asking for sign-in codes, per connection; the daily limits are in worker/accounts
+    { "name": "ACCOUNT_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
   ],
   // The game Workers (multiplayer, server/forward.ts): production hosts use GAMES, previews GAMES_STAGING.
   // Both Workers must exist before the site deploys with these lines (docs/multiplayer-server.md).
@@ -38,6 +44,15 @@
   "r2_buckets": [
     { "binding": "CARD_ART", "bucket_name": "netrunner-card-art" }
   ],
+  // Accounts and their decks: the live site uses ACCOUNTS_DB, beta and every preview ACCOUNTS_DB_STAGING.
+  // Created by hand in the Cloudflare dashboard (an upload fails if one doesn't exist); the Worker
+  // makes the tables itself (worker/accounts/db.ts). Without ACCOUNTS_DB the live site shows no
+  // sign-in; it is added when accounts go live.
+  "d1_databases": [
+    { "binding": "ACCOUNTS_DB_STAGING", "database_name": "stackheap-accounts-beta", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  // The accounts' daily clean-up (runs from the production deploy, for both databases)
+  "triggers": { "crons": ["17 9 * * *"] },
   "observability": {
     "enabled": true
   },

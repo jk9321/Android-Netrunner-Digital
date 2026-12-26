@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#06090e" />
+    <title>What we store · STACK // HEAP</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body { margin: 0; background: #06090e; color: #e2e8f0; font: 16px/1.65 Inter, system-ui, sans-serif; }
+      main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+      h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 0.25rem; }
+      h2 { font-size: 1.15rem; margin: 2.25rem 0 0.5rem; color: #67e8f9; }
+      p, ul { margin: 0.5rem 0; }
+      li { margin: 0.4rem 0; }
+      a { color: #67e8f9; }
+      .date { color: #94a3b8; font-size: 0.9rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/">Back to the game</a></p>
+      <h1>What we store</h1>
+      <p class="date">Last changed 26 December 2026</p>
+      <p>You can play without an account. Your decks, settings and saved game then stay in your browser. This page is mostly about what changes if you sign in.</p>
+
+      <h2>If you sign in</h2>
+      <p>We keep:</p>
+      <ul>
+        <li><strong>Your decks:</strong> their names, cards and format. A deck you delete is erased from the account after 30 days. A marker with the deck's ID stays, so an old device can't bring it back.</li>
+        <li><strong>A scrambled form of your email address,</strong> so we can recognize it when you sign in again. We don't keep the address itself, and we can't read it back. Someone who had both our database and our secret key could test whether a particular address has an account.</li>
+        <li><strong>Your sign-ins:</strong> when each one was last used and when it ends. A sign-in ends 180 days after you last use it.</li>
+        <li><strong>Counts for our limits,</strong> such as how many codes were asked for from one internet connection. These use a scrambled form of the internet address and are erased within two days.</li>
+      </ul>
+      <p>We don't ask for your name, and we don't use your account for advertising or tracking.</p>
+
+      <h2>Who helps us run it</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> hosts the site and the database, and checks that a person is asking for a code. Like any web host, it handles your internet address.</li>
+        <li><strong>Resend</strong> sends the sign-in emails, so it sees your address and keeps its own records of sent emails for a limited time.</li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <p>We set one cookie to keep you signed in, and one for up to 10 minutes while you type your code. There are no advertising or tracking cookies.</p>
+
+      <h2>Deleting your account</h2>
+      <p>Open your account on the deck screen and choose “Delete account”. Your account, its decks and its sign-ins are erased at once. Cloudflare's automatic backups can hold them for up to 7 more days. Decks saved in your own browsers stay there until you delete them.</p>
+
+      <h2>Bug reports</h2>
+      <p>If you send a bug report, it is public. It includes what you write, your browser type and, from a game, the decks and the game's log. Please don't put personal details in one.</p>
+
+      <h2>Questions</h2>
+      <p>Write to <!-- CONTACT: Jeff is choosing the address --><strong>[contact address to come]</strong>.</p>
+    </main>
+  </body>
+</html>

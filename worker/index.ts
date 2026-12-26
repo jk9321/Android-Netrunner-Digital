@@ -5,9 +5,10 @@
  */
 import { handleBugReport } from './bugReport';
 import { ForwardEnv, forwardGames, isGamesPath } from '../server/forward';
+import { AccountsEnv, cleanUpAccounts, handleAccounts, isAccountsPath } from './accounts';
 import { CardArtEnv, handleCardArt, isArtPath } from './cardArt';
 
-interface Env extends ForwardEnv, CardArtEnv {
+interface Env extends ForwardEnv, CardArtEnv, AccountsEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -19,7 +20,13 @@ export default {
     if (isGamesPath(pathname)) return forwardGames(request, env);
     // Card art from the R2 cache (worker/cardArt.ts)
     if (isArtPath(pathname)) return handleCardArt(request, env, ctx);
+    // Optional accounts that keep saved decks (worker/accounts)
+    if (isAccountsPath(pathname)) return handleAccounts(request, env);
     if (pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     return env.ASSETS.fetch(request);
+  },
+  /** Once a day (wrangler.jsonc triggers). */
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
+    ctx.waitUntil(cleanUpAccounts(env));
   },
 };

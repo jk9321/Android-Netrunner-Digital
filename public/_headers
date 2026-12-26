@@ -1,9 +1,10 @@
 # Security headers for every page and file (Cloudflare Workers static assets
 # read this file from dist/). Card art comes from our own /api/art cache (NetrunnerDB
 # only as a fallback redirect), fonts from
-# Google Fonts, and deck import calls the NetrunnerDB API.
+# Google Fonts, and deck import calls the NetrunnerDB API. The sign-in form
+# loads Cloudflare's bot check (challenges.cloudflare.com) in a frame.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://card-images.netrunnerdb.com; connect-src 'self' https://netrunnerdb.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://card-images.netrunnerdb.com; connect-src 'self' https://netrunnerdb.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
