@@ -533,6 +533,8 @@ describe('UI component smoke renders', () => {
     const state = newGame();
     const unicedHtml = renderToStaticMarkup(<ServerColumn server={state.corp.servers.archives} activePlayer="runner" />);
     expect(unicedHtml).toContain('min-width:calc(var(--card-w) + 0.75rem)');
+    expect(unicedHtml).not.toContain('transition-all duration-200');
+    expect(unicedHtml).toContain('transition-[background-color,border-color,box-shadow,opacity,transform]');
 
     const ice = state.corp.hq.pop()!;
     state.corp.servers.hq.ice.push(ice);

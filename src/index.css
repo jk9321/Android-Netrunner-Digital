@@ -2392,10 +2392,18 @@
   initial-value: 126px;
 }
 .auto-fit-area {
-  transition: --card-w 0.25s ease-out, --card-h 0.25s ease-out;
+  transition: --card-w 0.22s cubic-bezier(0.22, 1, 0.36, 1), --card-h 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 :root[data-animations='off'] .auto-fit-area {
   transition: none;
+}
+/* Freeze all descendant transitions and exclude transient closing-remote ghosts during synchronous useAutoFit probing */
+.auto-fit-area[data-auto-fit-measuring],
+.auto-fit-area[data-auto-fit-measuring] * {
+  transition: none !important;
+}
+.auto-fit-area[data-auto-fit-measuring] .fx-remote-collapse-slot {
+  display: none !important;
 }
 /* Cards follow the area's animated size directly: a width transition of their own would lag it and skew the fit measurement */
 .auto-fit-area .card-fit,
