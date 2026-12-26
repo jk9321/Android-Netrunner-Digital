@@ -2579,11 +2579,55 @@
   animation: picker-enter 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Board Entrance (Aperture Split & Deal — GPU transform & opacity only) */
+.fx-entrance-curtain {
+  will-change: transform, opacity;
+  transform: translateY(0);
+  transition:
+    transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease-out;
+}
+.fx-entrance-curtain-top-open {
+  transform: translateY(-102%);
+  opacity: 0.92;
+}
+.fx-entrance-curtain-bot-open {
+  transform: translateY(102%);
+  opacity: 0.92;
+}
+.fx-entrance-fly-card {
+  will-change: transform, opacity;
+  transform-origin: center center;
+  transition:
+    transform 390ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease-out;
+}
+@keyframes fx-entrance-dock-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+.fx-entrance-dock-pulse {
+  will-change: transform, opacity;
+  animation: fx-entrance-dock-pulse 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mode-slide,
   .animate-opening-leave,
-  .animate-picker-enter {
+  .animate-picker-enter,
+  .fx-entrance-dock-pulse {
     animation: none;
   }
+  .fx-entrance-curtain,
+  .fx-entrance-fly-card {
+    transition: none;
+  }
 }
+
 

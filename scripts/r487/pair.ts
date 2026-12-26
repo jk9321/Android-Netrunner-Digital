@@ -1,7 +1,7 @@
 /**
  * R-487 pair: today's beta (srcbase/, its own engine and AI) and this tree on the same fresh deals, one JSON line a game.
  * Every Runner turn end is read by both trees' damage clocks, with whether the Corp's next turn killed. Measurement only.
- * arm=new plays this tree alone (a replay of the same deals against base games already played).
+ * corp=<id> plays that Corp list alone. arm=new plays this tree alone (a replay of the same deals against base games already played).
  *   ARGS="from=48300000" SHARD=0/256 bun scripts/r487/pair.ts
  */
 import type { GameAction, GameState } from '../../src/core';
@@ -26,7 +26,8 @@ const named = (id: string) => pool.find(d => d.id === id) ?? AU_CO_LISTS.find(d 
 const corps = [
   ...['std-ca-phe-trung', 'au-95510', 'au-99000', 'std-flower-in-a-hurricane'].map(id => ({ deck: named(id), per: 20 })),
   ...['std-efficiency-ob', 'std-i-ship-it-undefeated', 'std-reapality'].map(id => ({ deck: named(id), per: 10 })),
-];
+].filter(c => !arg('corp', '') || c.deck.id === arg('corp', ''));
+if (!corps.length) throw new Error('no such Corp list');
 // Lists held back from all reading: their games count in the totals only, with no deck name and no moves
 const HELD = new Set(['std-khusyum', 'std-up-in-arms', 'std-goodstuff-muslihat', 'std-blue-tsunami']);
 if ([...HELD].some(id => !runners.some(d => d.id === id))) throw new Error('held-back list missing');

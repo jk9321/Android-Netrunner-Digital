@@ -2,6 +2,7 @@ import { CardInstance, GameState, ServerState, advancementRequirement, cardDef, 
 import { getCardScript } from '../core/scripts';
 import { hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
+import { ownTurnDamage } from './damageClock';
 import { centralBase, centralShare, foundAtMost, hqKnown, onePool, rootAgendaBelief, sureHqCodes } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { advanceReach, eachRdPlace } from './serverOdds';
@@ -248,13 +249,14 @@ function workScoreOdds(state: GameState, needs: Map<string, number>, serverId: s
 /**
  * The unseen agendas (`agendas`, by copy) a hidden root card can still be: on the Runner's turn it sat through the end of the
  * Corp's turn with its counters, and a score costs no click (1.17.3a), so not one those counters already finish; all of
- * them if that leaves none, and on the Corp's turn, whose counters may be new. A requirement a script
- * changes (Blood in the Water: the grip) is left in: the grip then is not the one asked about. Named approximations: a counter placed on
+ * them if that leaves none, and on the Corp's turn, whose counters may be new. Left in: an agenda whose own score does
+ * damage (Fujii Asset Retrieval), the one a Corp has a reason to hold until its damage kills; and one whose requirement a script
+ * changes (Blood in the Water: the grip), which then is not the grip asked about. Named approximations: a counter placed on
  * the Runner's turn reads as one it sat with, and a score the Corp could not or chose not to take is not read.
  */
 function agendasLeft(state: GameState, agendas: readonly string[], needs: Map<string, number>, card: CardInstance): readonly string[] {
   if (state.activePlayer !== 'runner') return agendas;
-  const left = agendas.filter(code => (needs.get(code) ?? 0) > (card.advancementCounters ?? 0) || !!getCardScript(code)?.advancementRequirement);
+  const left = agendas.filter(code => (needs.get(code) ?? 0) > (card.advancementCounters ?? 0) || !!getCardScript(code)?.advancementRequirement || ownTurnDamage(state, code) > 0);
   return left.length ? left : agendas;
 }
 
