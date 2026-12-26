@@ -1,6 +1,7 @@
 /**
  * R-487 pair: today's beta (srcbase/, its own engine and AI) and this tree on the same fresh deals, one JSON line a game.
  * Every Runner turn end is read by both trees' damage clocks, with whether the Corp's next turn killed. Measurement only.
+ * arm=new plays this tree alone (a replay of the same deals against base games already played).
  *   ARGS="from=48300000" SHARD=0/256 bun scripts/r487/pair.ts
  */
 import type { GameAction, GameState } from '../../src/core';
@@ -10,6 +11,8 @@ const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const from = Number(arg('from', '48300000'));
 const max = Number(arg('max', '1000000'));
+const arms = arg('arm', 'base,new').split(',');
+if (arms.some(a => a !== 'base' && a !== 'new')) throw new Error(`no arm ${arms}`);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function load(at: string): Promise<any> {
@@ -51,7 +54,7 @@ function readings(before: GameState, after: GameState) {
 for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
   const { corp, runner } = deals[i];
   const held = HELD.has(runner.id);
-  for (const arm of ['base', 'new']) {
+  for (const arm of arms) {
     const T = trees[arm];
     const t0 = performance.now();
     const s0 = { ...T.core.createInitialGameState(T.decks.deckGameSetup(from + i, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };

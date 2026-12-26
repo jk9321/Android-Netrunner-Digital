@@ -10,7 +10,7 @@ import { cardSynergy } from './synergyTags';
 import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { handValue } from './evaluate';
 import { advanceReach } from './serverOdds';
-import { nextHandCounts, requirementAt, scoreOdds } from './scoreChance';
+import { agendaServers, nextHandCounts, requirementAt, scoreOdds } from './scoreChance';
 import { onePool } from './hiddenPool';
 import { P, pricing } from './pricing';
 import { K } from './params';
@@ -320,7 +320,9 @@ export function agendaScorable(state: GameState, code: string, serverId?: string
     const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
     // `serverId`: scored from that server's root only (Djupstad Grid's trigger). A fresh install there only while its
     // root holds nothing but open upgrades (a facedown card may be an asset or agenda), counters only on its root
-    const roots = card ? [card] : serverId ? (state.corp.servers[serverId]?.root ?? []) : Object.values(state.corp.servers).filter(sv => sv.isRemote).flatMap(sv => sv.root);
+    const servers = agendaServers(state, serverId);
+    if (serverId && !servers.length) return false;
+    const roots = card ? [card] : servers.flatMap(sv => sv.root);
     const room = !card && (!serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade'));
     if (room && turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
     const counters = roots

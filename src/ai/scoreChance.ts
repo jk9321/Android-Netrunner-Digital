@@ -1,4 +1,4 @@
-import { CardInstance, GameState, advancementRequirement, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, ServerState, advancementRequirement, cardDef, getCardDefinition } from '../core';
 import { getCardScript } from '../core/scripts';
 import { hiddenFromRunner, openInstalled } from '../core/engine/helpers';
 import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
@@ -41,6 +41,9 @@ export const requirementAt = (state: GameState, code: string, grip: number): num
   getCardScript(code)?.advancementRequirement
     ? advancementRequirement({ ...state, runner: { ...state.runner, grip: Array(Math.max(0, Math.round(grip))).fill(null) } } as GameState, { cardCode: code } as CardInstance)
     : (getCardDefinition(code).advancement_cost ?? 0);
+
+/** The servers an agenda can be scored from, or `serverId` alone if it is one: agendas are installed in remote roots only (rule 3.2.1). */
+export const agendaServers = (state: GameState, serverId?: string): ServerState[] => Object.values(state.corp.servers).filter(sv => sv.isRemote && (!serverId || sv.id === serverId));
 
 /** What scoreOdds reads besides the grip: `serverId`, scored from that server's root only (as agendaScorable reads it); `codes`, only those agendas; `spare`, the clicks and credits the turn spends on something else. */
 interface ScoreAt {
@@ -165,8 +168,9 @@ function workReaches(state: GameState, serverId: string | undefined, spare: { cl
   if (!turns.length) return undefined;
   const best = (reach: (t: CorpTurn) => number) => Math.max(...turns.map(reach));
   const pool = onePool(state, 'runner');
-  const remotes = Object.values(state.corp.servers).filter(sv => sv.isRemote);
-  const servers = serverId ? [state.corp.servers[serverId]] : remotes;
+  const servers = agendaServers(state, serverId);
+  if (serverId && !servers.length) return undefined;
+  const remotes = agendaServers(state);
   const trades = remotes.some(sv => sv.root.some(c => openInstalled(c) && agendaCountersOf(c.cardCode)));
   const placers = handPlacers(state);
 
