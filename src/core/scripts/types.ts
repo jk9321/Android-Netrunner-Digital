@@ -505,6 +505,8 @@ export interface IceScript {
    * subroutine except with killers). `breaker` null: a card ability, not an icebreaker.
    */
   breakRestriction?(state: GameState, ice: Card, breaker: Card | null, indices: number[]): string | null;
+  /** Credits the Runner loses for each printed subroutine they break (Gold Farmer; its trigger takes them). */
+  breakLoses?: number;
 }
 
 export type IceSubtype = 'barrier' | 'code gate' | 'sentry';
@@ -529,6 +531,8 @@ export interface BreakerScript {
   breakCounter?: CounterType;
   /** With breakCounter: the break ability may be paid by trashing this program instead (Revolver: "[trash] or hosted power counter"); used once no counter is left. */
   breakOrTrashSelf?: boolean;
+  /** How many times the break ability can be used in one encounter (Slap Vandal: 1); canInterface refuses the use after that. */
+  breakUsesPerEncounter?: number;
   /** The strength ability costs 1 hosted counter of this type instead of credits (Propeller). */
   boostCounter?: CounterType;
   /** The strength ability's credits can only come from stealth cards (Afterimage, Penrose). */
