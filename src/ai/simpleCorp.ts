@@ -18,7 +18,9 @@ import {
   iceStrength,
 } from '../core';
 import { runDestination } from '../core/engine/priority';
-import { trashCost } from '../core/engine/cardEffects';
+import { TurnFlag, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { enginePlay as enginePlayNew } from './corp/enginePlanNew';
+import { fx } from './corp/enginePlan';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { progress, stateEntries, stealWins } from './valueModel';
@@ -637,7 +639,9 @@ export class SimpleCorpAI implements Agent {
   chooseAction(state: GameState): GameAction {
     return agentDecision('corp', () => {
       this.firm = false;
+      if (!this.playout) (globalThis as any).__line = false;
       this.firstClick = !this.playout && this.untouchedTurn(state);
+      if ((globalThis as any).__fix) this.firstClick = this.firstClick && turnFlag(state, TurnFlag.actionsFinished) === 0;
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.engine(state, view, this.played(state, triggerRez(state, action) ?? action));
@@ -657,7 +661,17 @@ export class SimpleCorpAI implements Agent {
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
     if (this.firm || !engineOverrides(state, view, this.playout)) return own;
+    if ((globalThis as any).__fix) { const m = inDecision(view, 'corp', () => enginePlayNew(view, own)); return m && isLegalAction(state, m) ? m : own; }
     const mine = inDecision(view, 'corp', () => enginePlay(view, own));
+    const at = [state.turnNumber, state.corp.clicks, state.corp.credits];
+    const same = (a?: GameAction, b?: GameAction) => JSON.stringify(a) === JSON.stringify(b);
+    
+    if ((globalThis as any).__line && mine && !same(mine, own)) fx('score', [...at, own.type, mine.type]);
+    const next = inDecision(view, 'corp', () => enginePlayNew(view, own));
+    if (!same(next, mine)) fx('unique', [...at, own.type, mine?.type ?? 'none', next?.type ?? 'none']);
+    const free = inDecision(view, 'corp', () => enginePlay(view, own, 0));
+    if (!same(free, mine)) fx('kill', [...at, own.type, mine?.type ?? 'none', free?.type ?? 'none', (free as any)?.targetServerId ?? 'new', state.corp.archives.faceDown.length]);
+    if (view.turnStep && mine?.type === 'REZ_CARD') { fx('startRez'); if (inDecision(view, 'corp', () => rezCostsScore(view, mine, turnScore(view)))) fx('startRezCostsScore', at); }
     return mine && isLegalAction(state, mine) ? mine : own;
   }
 
@@ -1303,11 +1317,12 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   const score = scoreNowPlan(s, ctx.near);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
   // A score-this-turn line that doesn't win: forced
-  if (scoreFirst) return one(scoreFirst);
+  if (scoreFirst) { if (!ctx.near) (globalThis as any).__line = true; return (globalThis as any).__fix ? { ...one(scoreFirst), firm: true } : one(scoreFirst); }
   // A run-stopper upgrade into a remote behind STOPPER_ICE or more ice as the turn's first click (corp/stopperHome.ts),
   // on the agent's own decision, when the turn has no win or score. It isn't unjudged: a kill set-up the look-ahead
   // finds (addKillSetups) joins it as a second candidate and the look-ahead then picks between the two
   const stop = ctx.firstClick && !win && !score ? stopperHome(s) : undefined;
+  if (stop && turnFlag(ctx.state, TurnFlag.actionsFinished) > 0) fx('first', [s.turnNumber, s.corp.clicks]);
   if (stop && isLegalAction(ctx.state, stop)) return { ...one(stop), firm: true };
   // A card that trades agendas for advancement counters (CardAI agendaCounters: Moon Pool) is used only in its line: the
   // card rezzed first when it is not, then its use, the rules' first pick, the look-ahead judging it against the steps'

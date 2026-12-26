@@ -10,6 +10,7 @@ import { isAgenda, isIce, remotes, typeOf } from './kinds';
  * for engine cards. SimpleCorpAI (simpleCorp.ts) puts it over its own final pick.
  */
 
+export const fx = (k: string, info?: unknown): void => { const g = ((globalThis as any).__fx ??= {}); (g[k] ??= []).push(info ?? 1); };
 /** An engine card that acts as the Corp's discard phase ends (rezzed at the end of the Corp's turn), not as it begins. */
 const endsTurn = (c: CardInstance): boolean => !!getCardScript(c.cardCode)?.triggers?.discard_phase_ends;
 /** Remotes holding an engine card in the root. */
@@ -117,8 +118,8 @@ function engineDig({ s, legal, own }: EngineBoard): GameAction | undefined {
  * to put one behind, digging. Wins, scores, advances, operations, agenda installs, prompts and runs stay today's.
  * Undefined: today's pick. Exported for tests/simpleCorpEngine.test.ts.
  */
-export function enginePlay(s: GameState, own: GameAction): GameAction | undefined {
-  const b: EngineBoard = { s, legal: getLegalActions(s, 'corp'), keep: killMoney(s), own };
+export function enginePlay(s: GameState, own: GameAction, keep0?: number): GameAction | undefined {
+  const b: EngineBoard = { s, legal: getLegalActions(s, 'corp'), keep: keep0 ?? killMoney(s), own };
   const rez = engineRez(b);
   if (rez) return rez;
   if (s.turnStep || s.corp.clicks < 1) return undefined;
