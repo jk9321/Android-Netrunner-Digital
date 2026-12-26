@@ -15,6 +15,7 @@ import { CARDS } from '../../src/ai/cards';
 import { GameRunner } from '../../src/ai/playout';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { aiCacheClears } from '../cache-clears';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
@@ -46,20 +47,30 @@ function shuffled(count: number, seed: number): number[] {
   return order;
 }
 
-/** The Corp's agent asked with the stock facts off (arm runner), the facts back on after each answer. */
+/**
+ * The Corp's agent asked with the stock facts off (arm runner), the facts back on after each answer. Prices are cached per
+ * state object (valueModel memo, keyed by the deciding side's frame, and the module maps keyed by state), so the Corp is
+ * asked on a copy of the board: nothing it prices with the facts off is on the state the Runner is then asked about, and
+ * nothing the Runner priced is on the Corp's copy. check=clear (the smoke check) also empties the module maps
+ * (scripts/cache-clears.ts, all but the known hands) before every decision of either side; the games must come out the same.
+ */
+const variant = arg('check', 'copy');
+const clearMaps = () => { for (const [name, clear] of Object.entries(aiCacheClears)) if (name !== 'known') clear(); };
 function corpAgent(): Agent {
   const inner = createAgent('corp', 'normal');
   if (arm !== 'runner') return inner;
-  const off = <T>(fn: () => T): T => { setStock(false); try { return fn(); } finally { setStock(true); } };
+  const off = <T>(fn: () => T): T => { if (variant === 'clear') clearMaps(); setStock(false); try { return fn(); } finally { setStock(true); } };
+  const board = (s: GameState) => (variant === 'plain' ? s : structuredClone(s));
   return {
     side: 'corp',
-    chooseAction: (s: GameState) => off(() => inner.chooseAction(s)),
-    ...(inner.chooseRez && { chooseRez: (s: GameState, cards: Any) => off(() => inner.chooseRez!(s, cards)) }),
+    chooseAction: (s: GameState) => off(() => inner.chooseAction(board(s))),
+    ...(inner.chooseRez && { chooseRez: (s: GameState, cards: Any) => off(() => inner.chooseRez!(board(s), cards)) }),
   } as Agent;
 }
 
 setStock(arm !== 'off');
-for (const i of shuffled(n, from).filter((_, k) => k % shards === shard)) {
+const only = arg('only', '');
+for (const i of shuffled(n, from).filter((_, k) => k % shards === shard).filter(i => !only || from + i === Number(only))) {
   const corp = corps[i % corps.length], runner = runners[Math.floor(i / corps.length) % runners.length];
   const seed = from + i;
   const t0 = performance.now();
@@ -71,6 +82,7 @@ for (const i of shuffled(n, from).filter((_, k) => k % shards === shard)) {
   const runnerAgent: Agent = {
     side: 'runner',
     chooseAction: (s: GameState) => {
+      if (variant === 'clear') clearMaps();
       const a = r.chooseAction(s) as GameAction & Any;
       seen(a);
       if (a.type === 'INITIATE_RUN') tally.runs++;
@@ -89,7 +101,7 @@ for (const i of shuffled(n, from).filter((_, k) => k % shards === shard)) {
   for (let step = 0; step < 20000 && !g.state.winner && g.step(); step++);
   const s = g.state as Any;
   console.log(JSON.stringify({
-    seed, corp: corp.name, runner: runner.name, held_back: STANDARD_HELD_BACK.includes(runner.id) || STANDARD_HELD_BACK.includes(corp.id), arm,
+    seed, corp: corp.name, runner: runner.name, check: variant, held_back: STANDARD_HELD_BACK.includes(runner.id) || STANDARD_HELD_BACK.includes(corp.id), arm,
     won: s.winner === 'runner' ? 1 : 0, flatline: /flatline/i.test(s.winReason ?? '') ? 1 : 0, turns: s.turnNumber,
     rpts: s.runner.score, cpts: s.corp.score, ...tally, moves: hash, log: s.log.length, ms: Math.round(performance.now() - t0),
   }));
