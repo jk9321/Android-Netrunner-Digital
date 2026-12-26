@@ -225,7 +225,7 @@ function workScoreOdds(state: GameState, needs: Map<string, number>, serverId: s
   for (const { card, known, bare, more } of reaches.roots) {
     if (!within(Math.max(bare, ...more.map(m => m.to))).length) continue;
     const belief = known ? 1 : rootAgendaBelief(state, pool, card);
-    const kinds = known ? [] : agendas;
+    const kinds = known ? [] : agendasLeft(state, agendas, needs, card);
     const oddsAt = (counters: number) => {
       const done = within(counters);
       return known ? Number(done.includes(card.cardCode)) : (belief * kinds.filter(code => done.includes(code)).length) / kinds.length;
@@ -239,6 +239,19 @@ function workScoreOdds(state: GameState, needs: Map<string, number>, serverId: s
     miss *= 1 - odds;
   }
   return 1 - miss;
+}
+
+/**
+ * The unseen agendas (`agendas`, by copy) a hidden root card can still be: on the Runner's turn it sat through the end of the
+ * Corp's turn with its counters, and a score costs no click (1.17.3a), so not one those counters already finish; all of
+ * them if that leaves none, and on the Corp's turn, whose counters may be new. A requirement a script
+ * changes (Blood in the Water: the grip) is left in: the grip then is not the one asked about. Named approximations: a counter placed on
+ * the Runner's turn reads as one it sat with, and a score the Corp could not or chose not to take is not read.
+ */
+function agendasLeft(state: GameState, agendas: readonly string[], needs: Map<string, number>, card: CardInstance): readonly string[] {
+  if (state.activePlayer !== 'runner') return agendas;
+  const left = agendas.filter(code => (needs.get(code) ?? 0) > (card.advancementCounters ?? 0) || !!getCardScript(code)?.advancementRequirement);
+  return left.length ? left : agendas;
 }
 
 /** The chance the Corp's next-turn hand holds one of `codes`: surely with one the Runner knows is in HQ, else the unseen cards' (nextHandCounts). */

@@ -117,4 +117,16 @@ describe('the chance of a score counts the cards that place counters', () => {
     expect(chance(board({ up: [agenda, { code: LA_COSTA, server: 'remote-1' }] }))).toBe(1);
     expect(chance(board({ up: [agenda, { code: LA_COSTA, server: 'remote-2' }] }))).toBe(0);
   });
+
+  it('a hidden card left unscored at the end of the Corp turn is not an agenda its counters finish', () => {
+    // Half the unseen agendas are Azef (requirement 3), half Fujii (5): on 3 counters only Fujii is left, on 2 both are
+    const at = (counters: number, code: string) => {
+      const s = board({ rd: [AZEF, AZEF, FUJII, FUJII], up: [{ code: HEDGE_FUND, server: 'remote-1', counters }] });
+      Object.assign(s.corp.servers['remote-1'].root[0], { isRezzed: false, faceUp: false });
+      return inDecision(s, 'runner', () => scoreOdds(s, 5, { codes: [code] }));
+    };
+    expect(at(2, AZEF)).toBeCloseTo(at(2, FUJII));
+    expect(at(3, AZEF)).toBe(0);
+    expect(at(3, FUJII)).toBeCloseTo(2 * at(2, FUJII));
+  });
 });
