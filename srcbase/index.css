@@ -1,0 +1,2581 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Theme tokens. Everything colour-related in the UI resolves to these
+ * (tailwind.config.js maps slate/cyan/pink/amber and the cyber-* names onto
+ * them), so tweak the look here. Values are space-separated RGB channels so
+ * Tailwind's opacity modifiers (bg-pink-500/30) keep working.
+ *
+ * Palette: Night City yellow and red over phosphor-tinted gunmetal, with a
+ * cold cyan for the Corp and terminal green for the log.
+ */
+:root {
+  /* Base surfaces */
+  --bg: 6 8 9;
+  --bg-deep: 3 4 5;
+  --surface: 12 17 19;
+  --line: 34 46 50;
+  --terminal: 57 255 136;
+  --grid: 0 240 255;
+
+  /* Neutrals (Tailwind "slate"): gunmetal with a faint phosphor tint */
+  --neutral-50: 241 250 246;
+  --neutral-100: 226 240 235;
+  --neutral-300: 170 192 186;
+  --neutral-200: 204 222 216;
+  --neutral-400: 128 151 147;
+  --neutral-500: 100 122 120;
+  --neutral-600: 56 72 72;
+  --neutral-700: 34 46 48;
+  --neutral-800: 20 29 31;
+  --neutral-900: 11 17 19;
+  --neutral-950: 6 9 10;
+
+  /* Corp (Tailwind "cyan"): ice-blue neon */
+  --corp-50: 236 254 255;
+  --corp-100: 204 251 255;
+  --corp-200: 153 246 255;
+  --corp-300: 94 240 255;
+  --corp-400: 0 232 255;
+  --corp-500: 0 196 224;
+  --corp-600: 0 152 178;
+  --corp-700: 0 112 134;
+  --corp-800: 0 72 88;
+  --corp-900: 0 42 54;
+  --corp-950: 0 22 30;
+
+  /* Runner (Tailwind "pink"): hot signal red */
+  --runner-50: 255 240 243;
+  --runner-100: 255 214 223;
+  --runner-200: 255 173 192;
+  --runner-300: 255 117 150;
+  --runner-400: 255 61 104;
+  --runner-500: 255 0 60;
+  --runner-600: 214 0 51;
+  --runner-700: 163 0 42;
+  --runner-800: 110 0 29;
+  --runner-900: 66 0 18;
+  --runner-950: 36 0 10;
+
+  /* Signal (Tailwind "amber"): Night City yellow */
+  --signal-50: 255 253 230;
+  --signal-100: 255 251 194;
+  --signal-200: 255 247 133;
+  --signal-300: 254 242 71;
+  --signal-400: 252 238 10;
+  --signal-500: 224 208 0;
+  --signal-600: 179 165 0;
+  --signal-700: 133 122 0;
+  --signal-800: 87 79 0;
+  --signal-900: 46 42 0;
+  --signal-950: 26 23 0;
+
+  /* Shape and effects */
+  --chamfer: 10px;
+  --chamfer-sm: 6px;
+  --chamfer-btn: 5px;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    /* Plain background: no scanlines, stripes or dot grids (they cause eye strain on 1080p LCDs) */
+    background-color: #06090d;
+    color: rgb(var(--neutral-100));
+    font-family: 'JetBrains Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* Display type. No glow, scanlines or colour split anywhere: they blur and
+     shimmer on lower-resolution screens (Jeff's headaches, 2026-10-30). */
+  .font-cyber {
+    text-transform: uppercase;
+  }
+
+  ::selection {
+    background: rgb(var(--signal-400));
+    color: rgb(var(--bg-deep));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--signal-400));
+    outline-offset: 2px;
+  }
+
+  /* Inset focus rings for clipped containers */
+  .chamfer:focus-visible,
+  .chamfer-sm:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+@layer components {
+  /* Neutralized to clean precision hardware 2px borders (anti-AI-trope) */
+  .chamfer,
+  .chamfer-sm,
+  .chamfer-br {
+    clip-path: none;
+    border-radius: 2px;
+  }
+
+  /*
+   * HUD frame: bright corner brackets on the two corners .chamfer leaves square
+   * (top-right, bottom-left). Colour comes from --hud, default the text colour.
+   */
+  .hud-frame {
+    position: relative;
+  }
+  .hud-frame::before,
+  .hud-frame::after {
+    display: none;
+  }
+  .hud-corp { --hud: rgb(var(--corp-400)); }
+  .hud-runner { --hud: rgb(var(--runner-500)); }
+  .hud-signal { --hud: rgb(var(--signal-400)); }
+
+  /* Title in Night City yellow */
+  .glitch-title {
+    color: rgb(var(--signal-400));
+  }
+
+  /* Corp Obsidian Glass (Balanced Hybrid): dark enterprise glass that sits cleanly beside the Runner terminal */
+  .corp-glass-panel {
+    background: linear-gradient(180deg, #111824 0%, #0a0f17 100%);
+    border-color: rgba(135, 192, 238, 0.27);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .corp-server-card {
+    background: linear-gradient(180deg, rgba(25, 36, 54, 0.74) 0%, rgba(14, 21, 33, 0.84) 100%);
+    border-color: rgba(135, 192, 238, 0.21);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .corp-server-card:hover {
+    border-color: rgba(135, 192, 238, 0.38);
+  }
+  .corp-pill {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(148, 184, 218, 0.16);
+  }
+  .corp-pill-active {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.34);
+  }
+
+  /* Start screen & deck picker: subtle dual-console backdrop and tactile hardware surfaces (no scanlines/blur) */
+  .picker-split-ambient {
+    background:
+      radial-gradient(620px 340px at 22% 14%, rgba(56, 189, 248, 0.065), transparent 72%),
+      radial-gradient(620px 340px at 78% 14%, rgba(255, 0, 60, 0.06), transparent 72%),
+      #06090d;
+  }
+  .picker-console-card {
+    background: linear-gradient(180deg, #0e1520 0%, #080d14 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 4px 16px rgba(0, 0, 0, 0.28);
+  }
+  .picker-console-card:hover {
+    background: linear-gradient(180deg, #131d2c 0%, #0a1019 100%);
+  }
+  .picker-runner-slot {
+    position: relative;
+    background: linear-gradient(180deg, #110d14 0%, #090b10 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 61, 104, 0.08);
+  }
+  .picker-runner-slot::before,
+  .picker-runner-slot::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .picker-runner-slot::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid rgb(var(--runner-400));
+    border-left: 2px solid rgb(var(--runner-400));
+  }
+  .picker-runner-slot::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid rgb(var(--runner-400));
+    border-right: 2px solid rgb(var(--runner-400));
+  }
+  .picker-launch-btn {
+    background: linear-gradient(180deg, rgb(var(--signal-300)) 0%, rgb(var(--signal-400)) 52%, rgb(var(--signal-500)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 0 0 1px rgba(252, 238, 10, 0.35),
+      0 6px 20px rgba(252, 238, 10, 0.14);
+  }
+  .picker-launch-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(var(--signal-200)) 0%, rgb(var(--signal-300)) 55%, rgb(var(--signal-400)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      0 0 0 1px rgba(252, 238, 10, 0.55),
+      0 8px 24px rgba(252, 238, 10, 0.22);
+  }
+}
+
+/* Blinking block cursor at the end of the terminal log */
+@keyframes terminal-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.terminal-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  vertical-align: -0.15em;
+  background: rgb(var(--terminal));
+  box-shadow: 0 0 6px rgb(var(--terminal) / 0.6);
+  animation: terminal-blink 1.1s step-end infinite;
+}
+.terminal-text {
+  color: rgb(var(--terminal) / 0.9);
+}
+
+/* Custom Cyberpunk Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--bg-deep));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--neutral-700));
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--signal-400));
+}
+
+/* Neon glow helper classes */
+.glow-cyan {
+  box-shadow: 0 0 15px rgb(var(--corp-400) / 0.4);
+}
+.glow-pink {
+  box-shadow: 0 0 15px rgb(var(--runner-500) / 0.4);
+}
+.glow-yellow {
+  box-shadow: 0 0 15px rgb(var(--signal-400) / 0.4);
+}
+
+/* Rules keywords: hover for the glossary tooltip (see ui/glossary.ts) */
+.kw {
+  text-decoration: underline dotted rgb(var(--signal-400) / 0.7);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.kw-label {
+  cursor: help;
+}
+
+/* Run highlights: the targeted server pulses pink, the ice the Runner is at glows amber */
+/* Glows are drawn once (static box-shadow, often on ::after) and only their opacity/transform animates, so the
+   browser composites them instead of repainting the page every frame (UI lag on busy boards, 2026-12-04) */
+@keyframes fx-glow-breathe {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+.run-target,
+.run-ice {
+  position: relative;
+}
+.run-target {
+  box-shadow: 0 0 10px rgb(var(--runner-500) / 0.35) !important;
+}
+.run-ice {
+  box-shadow: 0 0 0 2px rgb(var(--signal-400) / 0.9), 0 0 12px rgb(var(--signal-400) / 0.4) !important;
+}
+.run-target::after,
+.run-ice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.run-target::after {
+  box-shadow: 0 0 26px rgb(var(--runner-500) / 0.55);
+  animation: fx-glow-breathe 1.6s ease-in-out infinite;
+}
+.run-ice::after {
+  box-shadow: 0 0 0 2px rgb(var(--signal-400)), 0 0 26px rgb(var(--signal-400) / 0.6);
+  animation: fx-glow-breathe 1.2s ease-in-out infinite;
+}
+/* Whose turn it is: clean, crisp edge rail with tactile hardware depth */
+.turn-active.hud-corp {
+  box-shadow: inset 3.5px 0 0 rgb(var(--corp-400)), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+.turn-active.hud-runner {
+  box-shadow: inset 3.5px 0 0 rgb(var(--runner-500)), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+
+
+/* Stat tumbler micro-slip for numerical counters */
+@keyframes tumbler-up {
+  0% {
+    transform: translateY(3px);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+}
+@keyframes tumbler-down {
+  0% {
+    transform: translateY(-3px);
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+}
+.tumbler-up {
+  display: inline-block;
+  animation: tumbler-up 110ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.tumbler-down {
+  display: inline-block;
+  animation: tumbler-down 110ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Out of clicks: the End Turn button flashes in the side's colour. Buttons are
+   clipped (chamfered corners), so the glow is drawn inside. It flashes even
+   with reduced motion on (Jeff's choice): it's the cue that the turn is over. */
+.end-turn-pulse:not(:disabled) {
+  position: relative;
+  box-shadow: inset 0 0 0 1px rgb(var(--pulse-glow) / 0.6);
+}
+.end-turn-pulse:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255), inset 0 0 22px rgb(255 255 255 / 0.7);
+  animation: fx-glow-breathe 1s ease-in-out infinite;
+}
+.end-turn-corp { --pulse-glow: var(--corp-300); }
+.end-turn-runner { --pulse-glow: var(--runner-400); }
+@keyframes popout-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.popout-enter {
+  animation: popout-enter 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.modal-enter {
+  animation: modal-enter 150ms ease-out both;
+}
+
+@keyframes corp-log-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+    background-color: rgba(56, 189, 248, 0.14);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: rgba(56, 189, 248, 0.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
+}
+.corp-log-enter {
+  animation: corp-log-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Phase 3: Crisp, eye-safe combat FX, stat callouts, sequential Last Acted & server redirects */
+@keyframes fx-hud-tag {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 5px);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+@keyframes fx-hud-tag-inline {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+.fx-hud-tag {
+  animation: fx-hud-tag 1600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-hud-tag.inline-callout {
+  animation: fx-hud-tag-inline 1600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-sub-toast {
+  0% {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  10% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  84% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+.fx-sub-toast {
+  animation: fx-sub-toast 2300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-last-acted-ring {
+  0% {
+    opacity: 1;
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fx-last-acted-corp {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85), 0 0 14px rgba(56, 189, 248, 0.35);
+}
+.fx-last-acted-runner {
+  box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.85), 0 0 14px rgba(244, 114, 182, 0.35);
+}
+.fx-last-acted-badge {
+  animation: fx-last-acted-ring 1650ms ease-out forwards;
+}
+
+/* Expanding ring: a static ring on ::after that grows and fades */
+@keyframes fx-ring-out {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(var(--ring-sx, 1.2), var(--ring-sy, 1.4)); }
+}
+.fx-score-cue,
+.fx-counter-pop,
+.fx-breach-wave,
+.fx-pill-credit-up,
+.fx-badpub-ring,
+.fx-mu-pulse {
+  position: relative;
+}
+.fx-score-cue::after,
+.fx-counter-pop::after,
+.fx-breach-wave::after,
+.fx-pill-credit-up::after,
+.fx-badpub-ring::after,
+.fx-mu-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.fx-score-cue::after {
+  --ring-sx: 1.17;
+  --ring-sy: 1.37;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.78), 0 0 16px rgba(251, 191, 36, 0.45);
+  animation: fx-ring-out 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Phase 3B/3C: Persistent Spliced Circuit Conduit, Jack-Out/ETR, Breach Wave, Combat, Flights, Bolts & Riffle */
+@keyframes fx-conduit-wire {
+  0% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 100;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes fx-conduit-retract {
+  0% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+}
+@keyframes fx-conduit-sever {
+  0% {
+    stroke: #fb7185;
+    stroke-width: 3;
+    opacity: 1;
+  }
+  45% {
+    stroke: #fb7185;
+    stroke-width: 4;
+    opacity: 0.9;
+  }
+  100% {
+    stroke: #fb7185;
+    stroke-width: 0.5;
+    opacity: 0;
+  }
+}
+@keyframes fx-conduit-beam {
+  0% {
+    stroke-dasharray: 28 100;
+    stroke-dashoffset: 100;
+    opacity: 0.15;
+  }
+  16% {
+    opacity: 1;
+  }
+  76% {
+    stroke-dasharray: 32 100;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes fx-conduit-glow {
+  0% { opacity: 0; }
+  22% { opacity: 0.65; }
+  75% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+@keyframes fx-conduit-dock {
+  0% { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+.fx-conduit-wire {
+  animation: fx-conduit-wire 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-conduit-retract {
+  animation: fx-conduit-retract 400ms ease-in forwards;
+}
+.fx-conduit-sever {
+  animation: fx-conduit-sever 420ms ease-out forwards;
+}
+.fx-conduit-beam {
+  animation: fx-conduit-beam 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-conduit-glow {
+  animation: fx-conduit-glow 620ms ease-out forwards;
+}
+.fx-conduit-dock {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fx-conduit-dock 420ms ease-out 220ms forwards;
+}
+
+@keyframes fx-trace-retract {
+  0% { transform: scaleY(1); opacity: 0.95; }
+  100% { transform: scaleY(0); opacity: 0; }
+}
+@keyframes fx-trace-sever {
+  0% { opacity: 1; }
+  45% { opacity: 0.95; transform: scaleX(1.8); }
+  100% { opacity: 0; transform: scaleY(0.18); }
+}
+.fx-trace-retract {
+  transform-origin: bottom center;
+  animation: fx-trace-retract 400ms ease-in forwards;
+}
+.fx-trace-sever {
+  box-shadow: 0 0 12px rgba(251, 113, 133, 0.95);
+  transform-origin: center;
+  animation: fx-trace-sever 420ms ease-out forwards;
+}
+
+/* In-board pulses stay within scale(1) and express their halo via static box-shadow, so they never expand
+   scrollWidth/scrollHeight inside overflow-auto AutoFit areas (issue #88). */
+@keyframes fx-card-pulse {
+  0% { transform: scale(0.95); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+.fx-breach-wave::after {
+  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.95), inset 0 0 16px 2px rgba(244, 114, 182, 0.32), 0 0 0 2px rgba(244, 114, 182, 0.55), 0 0 18px 2px rgba(244, 114, 182, 0.42);
+  animation: fx-card-pulse 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-boost-pulse {
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), 0 0 18px 3px rgba(34, 211, 238, 0.48), inset 0 0 14px rgba(34, 211, 238, 0.42);
+  animation: fx-card-pulse 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-mark-brackets {
+  0% { transform: scale(0.94); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes fx-mark-brackets-out {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.92); opacity: 0; }
+}
+.fx-mark-brackets {
+  animation: fx-mark-brackets 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mark-brackets-out {
+  animation: fx-mark-brackets-out 300ms cubic-bezier(0.32, 0, 0.28, 1) forwards;
+}
+.fx-mark-pulse {
+  border: 2px solid rgba(251, 146, 60, 0.95);
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.42), 0 0 20px 3px rgba(249, 115, 22, 0.48), inset 0 0 14px rgba(251, 146, 60, 0.28);
+  animation: fx-card-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mark-roulette {
+  border-color: rgba(251, 146, 60, 0.92) !important;
+  box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.55), 0 0 16px rgba(249, 115, 22, 0.38) !important;
+}
+
+@keyframes fx-fade-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-ice-crack {
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), 0 0 16px rgba(34, 211, 238, 0.55);
+  animation: fx-fade-out 440ms ease-out forwards;
+}
+
+@keyframes fx-sub-slash {
+  0% { transform: scaleX(0); opacity: 1; }
+  65% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0.45; }
+}
+@keyframes fx-sub-broken-flash {
+  0% { background-color: rgba(34, 211, 238, 0.24); }
+  100% { background-color: rgba(6, 78, 59, 0.4); }
+}
+.fx-sub-slash {
+  transform-origin: left center;
+  animation: fx-sub-slash 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-sub-broken-flash {
+  animation: fx-sub-broken-flash 440ms ease-out forwards;
+}
+
+@keyframes fx-counter-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.fx-counter-pop {
+  animation: fx-counter-pop 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-counter-pop::after {
+  --ring-sx: 1.4;
+  --ring-sy: 1.8;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85);
+  animation: fx-ring-out 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-card-fly {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.84) rotate(var(--r0, -5deg)); opacity: 0.96; }
+  74% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0.98; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-card-fly {
+  animation: fx-card-fly 460ms cubic-bezier(0.2, 0.88, 0.28, 1) both;
+}
+
+@keyframes fx-card-trash {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1) rotate(0deg); opacity: 0.96; }
+  45% { transform: translate(var(--mx), var(--my)) scale(0.92) rotate(var(--rot)); opacity: 0.94; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.76) rotate(var(--rot2)); opacity: 0; }
+}
+.fx-card-trash {
+  animation: fx-card-trash 520ms cubic-bezier(0.3, 0, 0.24, 1) both;
+}
+
+@keyframes fx-card-return {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.82) rotate(var(--rot)); opacity: 0.94; }
+  50% { transform: translate(var(--mx), var(--my)) scale(0.95) rotate(0deg); opacity: 0.96; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.82) rotate(0deg); opacity: 0; }
+}
+.fx-card-return {
+  animation: fx-card-return 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-card-play {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.62) rotate(-5deg); opacity: 0; }
+  18% { transform: translate(var(--mx), var(--my)) scale(1.04) rotate(0deg); opacity: 1; }
+  74% { transform: translate(var(--mx), var(--my)) scale(1.02) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.45) rotate(6deg); opacity: 0; }
+}
+.fx-card-play,
+.fx-card-score {
+  box-shadow: 0 0 22px var(--glow);
+}
+.fx-card-play {
+  animation: fx-card-play 1550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-card-score {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.68) rotate(-4deg); opacity: 0; }
+  20% { transform: translate(var(--mx), var(--my)) scale(1.06) rotate(0deg); opacity: 1; }
+  58% { transform: translate(var(--mx), var(--my)) scale(1.02) rotate(0deg); opacity: 1; }
+  90% { transform: translate(var(--tx), var(--ty)) scale(0.24) rotate(0deg); opacity: 0.95; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.16) rotate(0deg); opacity: 0; }
+}
+.fx-card-score {
+  animation: fx-card-score 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Damage hits (DamageHitFx.tsx): strike, then each lost card breaks in place. Transform and opacity only. */
+@keyframes fx-hit-thrust {
+  0% { transform: translate(0, 0); opacity: 0; }
+  30% { transform: translate(calc(var(--vx) * -0.1), calc(var(--vy) * -0.1)) scale(1.04); opacity: 1; }
+  55% { transform: translate(var(--vx), var(--vy)) rotate(var(--r)) scale(1.1); opacity: 1; }
+  88% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+.fx-hit-thrust {
+  opacity: 0;
+  animation: fx-hit-thrust 720ms cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+@keyframes fx-hit-ghost {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  20% { transform: translate(0, 0) scale(1.05); opacity: 0.85; }
+  92% { transform: translate(var(--gx), var(--gy)) scale(var(--gs)); opacity: 0.8; }
+  100% { transform: translate(var(--gx), var(--gy)) scale(calc(var(--gs) * 1.15)); opacity: 0; }
+}
+.fx-hit-ghost {
+  border: 2px solid;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: fx-hit-ghost 360ms cubic-bezier(0.6, 0, 0.9, 0.6) both;
+}
+.fx-hit-ghost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 3px var(--gc), inset 0 0 10px var(--gc);
+}
+@keyframes fx-hit-pop {
+  0% { transform: var(--p0); }
+  100% { transform: var(--p1); }
+}
+.fx-hit-pop {
+  animation: fx-hit-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-hit-glow {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-hit-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  opacity: 0;
+  animation: fx-hit-glow 420ms ease-out both;
+}
+.fx-hit-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 3px var(--gc), inset 0 0 10px var(--gc);
+}
+@keyframes fx-hit-tear {
+  0% { transform: none; opacity: 1; }
+  28% { transform: translate(calc(var(--d) * 12px), -4px) rotate(calc(var(--d) * 14deg)); opacity: 1; }
+  100% { transform: translate(var(--hx), var(--hy)) rotate(calc(var(--d) * 50deg)) scale(0.8); opacity: 0; }
+}
+.fx-hit-tear {
+  animation: fx-hit-tear 640ms cubic-bezier(0.55, 0, 0.85, 0.45) both;
+}
+@keyframes fx-hit-strip {
+  0% { transform: none; opacity: 1; }
+  6% { transform: translateX(calc(var(--d) * 6px)); opacity: 1; }
+  100% { transform: translateX(var(--sx)); opacity: 0; }
+}
+.fx-hit-strip {
+  animation: fx-hit-strip 440ms cubic-bezier(0.3, 0, 0.6, 1) both;
+}
+@keyframes fx-hit-hot {
+  0% { opacity: 0; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.2; }
+}
+.fx-hit-hot {
+  opacity: 0;
+  animation: fx-hit-hot 300ms ease-out both;
+}
+@keyframes fx-hit-char {
+  0% { opacity: 0; }
+  100% { opacity: 0.7; }
+}
+.fx-hit-char {
+  opacity: 0;
+  animation: fx-hit-char 300ms ease-out both;
+}
+@keyframes fx-hit-burn {
+  0% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0); opacity: 0.4; }
+}
+.fx-hit-burn {
+  transform-origin: 50% 100%;
+  animation: fx-hit-burn 420ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+@keyframes fx-hit-ash {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--ax), var(--ay)) rotate(90deg) scale(0.4); opacity: 0; }
+}
+.fx-hit-ash {
+  opacity: 0;
+  animation: fx-hit-ash 700ms ease-out both;
+}
+/* Core damage: the counter stamps in hard with a shockwave; a shutter slams across the max hand size */
+@keyframes fx-core-stamp {
+  0% { transform: scale(2.6); opacity: 0; }
+  55% { transform: scale(0.92); opacity: 1; }
+  80% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fx-core-stamp {
+  animation: fx-core-stamp 380ms cubic-bezier(0.7, 0, 0.9, 0.4) both;
+}
+@keyframes fx-core-ring {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.fx-core-ring {
+  opacity: 0;
+  animation: fx-core-ring 520ms ease-out 200ms both;
+}
+@keyframes fx-limit-shutter {
+  0% { transform: scaleX(0); opacity: 1; }
+  35% { transform: scaleX(1); opacity: 1; }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.fx-limit-shutter {
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: fx-limit-shutter 900ms cubic-bezier(0.8, 0, 0.6, 1) 260ms both;
+}
+/* The grip takes the hit: a short heavy recoil down and back */
+@keyframes fx-hand-recoil {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(6px); }
+  60% { transform: translateY(-2px); }
+}
+.fx-hand-recoil {
+  animation: fx-hand-recoil 260ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes fx-remote-collapse-slot {
+  0% { width: var(--collapse-w); margin-left: 0; opacity: 0.9; transform: scale(1); border-color: rgba(56, 189, 248, 0.65); }
+  36% { width: var(--collapse-w); margin-left: 0; opacity: 0.65; transform: scale(0.95); border-color: rgba(56, 189, 248, 0.55); }
+  100% { width: 0px; margin-left: -8px; opacity: 0; transform: scale(0.84); border-width: 0; border-color: rgba(56, 189, 248, 0); }
+}
+.fx-remote-collapse-slot {
+  width: var(--collapse-w);
+  animation: fx-remote-collapse-slot 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-remote-open {
+  0% { opacity: 0.12; clip-path: inset(0 86% 0 0 round 9px); }
+  55% { opacity: 0.94; clip-path: inset(0 0% 0 0 round 9px); }
+  100% { opacity: 1; clip-path: inset(0 0% 0 0 round 9px); }
+}
+@keyframes fx-remote-open-shell {
+  0% { opacity: 0.95; transform: scaleX(0.14) scaleY(0.88); }
+  55% { opacity: 0.72; transform: scaleX(1) scaleY(0.98); }
+  100% { opacity: 0; transform: scaleX(1) scaleY(1); }
+}
+.fx-remote-open {
+  animation: fx-remote-open 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-remote-open-shell {
+  transform-origin: left center;
+  animation: fx-remote-open-shell 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-riffle-l {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  20% { transform: translate(-5px, -1px) scale(0.95) rotate(-3deg); opacity: 0.9; }
+  55% { transform: translate(-3px, -1px) scale(0.96) rotate(-2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+}
+@keyframes fx-riffle-r {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+  25% { transform: translate(5px, 1px) scale(0.95) rotate(3deg); opacity: 0.9; }
+  60% { transform: translate(3px, 1px) scale(0.96) rotate(2deg); opacity: 0.85; }
+  85% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-riffle-l {
+  animation: fx-riffle-l 480ms ease-in-out forwards;
+}
+.fx-riffle-r {
+  animation: fx-riffle-r 480ms ease-in-out forwards;
+}
+
+/* Phase 3D: Unified Trashed -> Center Stamp -> Discard, Credit Streams, Tag Laser, Bad Pub, Purge, Clicks & Mulligan */
+@keyframes fx-trash-staged {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.62) rotate(0deg); opacity: 0.92; }
+  18% { transform: translate(var(--mx), var(--my)) scale(1.06) rotate(-2deg); opacity: 1; }
+  66% { transform: translate(var(--mx), var(--my)) scale(1.03) rotate(-2deg); opacity: 1; }
+  92% { transform: translate(var(--tx), var(--ty)) scale(0.42) rotate(var(--rot)); opacity: 0.9; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.32) rotate(var(--rot)); opacity: 0; }
+}
+/* The card drains to grey and dark: a grey saturation-blend layer and a black layer fade in over it */
+@keyframes fx-trash-drain-grey {
+  0%, 18% { opacity: 0; }
+  66% { opacity: 0.25; }
+  92% { opacity: 0.85; }
+  100% { opacity: 1; }
+}
+@keyframes fx-trash-drain-dark {
+  0%, 18% { opacity: 0; }
+  66% { opacity: 0.05; }
+  92% { opacity: 0.35; }
+  100% { opacity: 0.5; }
+}
+.fx-trash-staged {
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.4);
+}
+.fx-trash-staged::before,
+.fx-trash-staged::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+}
+.fx-trash-staged::before {
+  background: #000;
+  animation: fx-trash-drain-dark 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fx-trash-staged::after {
+  background: rgb(128 128 128);
+  mix-blend-mode: saturation;
+  animation: fx-trash-drain-grey 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-trash-stamp {
+  0%, 14% { opacity: 0; transform: translate(-50%, -50%) scale(2.1) rotate(-12deg); }
+  28% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+  72% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.85) rotate(-12deg); }
+}
+.fx-trash-staged {
+  animation: fx-trash-staged 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fx-trash-stamp {
+  animation: fx-trash-stamp 1350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fx-coin-arc {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.55); opacity: 0; }
+  16% { transform: translate(var(--mx), var(--my)) scale(1.12); opacity: 1; }
+  84% { transform: translate(var(--tx), var(--ty)) scale(0.96); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.45); opacity: 0; }
+}
+.fx-coin-arc {
+  animation: fx-coin-arc 560ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+
+.fx-pill-credit-up::after {
+  --ring-sx: 1.12;
+  --ring-sy: 1.55;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.85);
+  animation: fx-ring-out 520ms ease-out forwards;
+}
+
+@keyframes fx-tag-laser {
+  0% { stroke-dasharray: 18 100; stroke-dashoffset: 100; opacity: 0.25; }
+  18% { opacity: 1; }
+  72% { stroke-dasharray: 34 100; stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dasharray: 100 100; stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes fx-tag-bracket {
+  0% { transform: translate(var(--bx0), var(--by0)); opacity: 0; }
+  20% { transform: translate(var(--bx0), var(--by0)); opacity: 1; }
+  62% { transform: translate(calc(var(--bx) + var(--bo) * 10px), calc(var(--by) + var(--bp) * 10px)); opacity: 1; }
+  80% { transform: translate(calc(var(--bx) - var(--bo) * 2px), calc(var(--by) - var(--bp) * 2px)); opacity: 1; }
+  100% { transform: translate(calc(var(--bx) - var(--bo) * 2px), calc(var(--by) - var(--bp) * 2px)); opacity: 0; }
+}
+@keyframes fx-tag-lock {
+  0% { transform: scale(2.1) rotate(22deg); opacity: 0; }
+  28% { transform: scale(1.03) rotate(0deg); opacity: 1; }
+  72% { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.94) rotate(0deg); opacity: 0; }
+}
+@keyframes fx-tag-clear {
+  0% { opacity: 1; }
+  50% { opacity: 0.7; transform: scaleX(1.08); }
+  100% { opacity: 0; transform: scaleX(0.92); }
+}
+.fx-tag-laser {
+  animation: fx-tag-laser 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-tag-bracket {
+  opacity: 0;
+  animation: fx-tag-bracket 820ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.fx-tag-lock {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fx-tag-lock 880ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-tag-clear {
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85), 0 0 14px rgba(34, 211, 238, 0.45);
+  animation: fx-tag-clear 480ms ease-out forwards;
+}
+
+/* Psi Games and traces (ChallengeFx.tsx): panels, the psi edge ripple and chip reveal, the trace brackets */
+@keyframes fx-challenge-panel {
+  0% { transform: translate(-50%, 10px); opacity: 0; }
+  10% { transform: translate(-50%, 0); opacity: 1; }
+  86% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -4px); opacity: 0; }
+}
+.fx-challenge-panel {
+  transform: translateX(-50%);
+  animation: fx-challenge-panel var(--fx-dur, 1900ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-challenge-fade {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-challenge-fade {
+  animation: fx-challenge-fade var(--fx-dur, 1900ms) linear both;
+}
+@keyframes fx-challenge-result {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fx-challenge-result {
+  animation: fx-challenge-result 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-psi-edge {
+  0% { transform: translate(var(--ex, 0), var(--ey, 0)); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+.fx-psi-edge-t { --ey: -14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-b { --ey: 14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-l { --ex: -14px; animation: fx-psi-edge 620ms ease-out both; }
+.fx-psi-edge-r { --ex: 14px; animation: fx-psi-edge 620ms ease-out both; }
+@keyframes fx-psi-flip {
+  0% { transform: scaleX(1); }
+  50% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.fx-psi-flip {
+  display: inline-block;
+  animation: fx-psi-flip 260ms ease-in-out 120ms both;
+}
+@keyframes fx-psi-back {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes fx-psi-face {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+.fx-psi-back { animation: fx-psi-back 260ms linear 120ms both; }
+.fx-psi-face { animation: fx-psi-face 260ms linear 120ms both; }
+@keyframes fx-psi-meet-l {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(12px); }
+}
+@keyframes fx-psi-meet-r {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-12px); }
+}
+.fx-psi-meet-l { animation: fx-psi-flip 260ms ease-in-out 120ms both, fx-psi-meet-l 200ms cubic-bezier(0.7, 0, 0.9, 0.5) 420ms forwards; }
+.fx-psi-meet-r { animation: fx-psi-flip 260ms ease-in-out 120ms both, fx-psi-meet-r 200ms cubic-bezier(0.7, 0, 0.9, 0.5) 420ms forwards; }
+@keyframes fx-psi-ring {
+  0% { transform: scale(0.4); opacity: 0; }
+  12% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.fx-psi-ring {
+  opacity: 0;
+  animation: fx-psi-ring 560ms ease-out 600ms both;
+}
+@keyframes fx-psi-glitch {
+  0% { transform: translateX(0); opacity: 1; }
+  25% { transform: translateX(4px); opacity: 1; }
+  50% { transform: translateX(-4px); opacity: 1; }
+  75% { transform: translateX(2px); opacity: 1; }
+  100% { transform: translateX(0); opacity: 0; }
+}
+.fx-psi-glitch { animation: fx-psi-face 260ms linear 120ms both, fx-psi-glitch 180ms steps(4, end) 400ms forwards; }
+@keyframes fx-psi-split-l {
+  0% { transform: none; opacity: 1; }
+  100% { transform: translate(-18px, -6px) rotate(-25deg); opacity: 0; }
+}
+@keyframes fx-psi-split-r {
+  0% { transform: none; opacity: 1; }
+  100% { transform: translate(18px, 6px) rotate(25deg); opacity: 0; }
+}
+@keyframes fx-psi-ghost {
+  0% { opacity: 0; }
+  100% { opacity: 0.45; }
+}
+.fx-psi-ghost { opacity: 0; animation: fx-psi-ghost 320ms ease-out 980ms both; }
+.fx-psi-split-l { opacity: 0; animation: fx-psi-split-l 520ms cubic-bezier(0.3, 0, 0.6, 1) 580ms both; }
+.fx-psi-split-r { opacity: 0; animation: fx-psi-split-r 520ms cubic-bezier(0.3, 0, 0.6, 1) 580ms both; }
+@keyframes fx-trace-bracket-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.fx-trace-bracket { animation: fx-trace-bracket-in 320ms ease-out both; }
+@keyframes fx-trace-bracket-fade {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-trace-bracket-fade { animation: fx-trace-bracket-fade 1200ms linear both; }
+
+@keyframes fx-token-hop {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.65); opacity: 0; }
+  18% { transform: translate(var(--mx), var(--my)) scale(1.18); opacity: 1; }
+  84% { transform: translate(var(--tx), var(--ty)) scale(1.02); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.55); opacity: 0; }
+}
+.fx-token-hop {
+  animation: fx-token-hop 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Bad publicity gather (TableFxOverlay BadPubGather): minis rise and fuse; each big token forms, then plunks in */
+@keyframes fx-bp-mini {
+  0% { transform: translate(var(--sx), var(--sy)) scale(0.4); opacity: 0; }
+  30% { transform: translate(var(--ux), var(--uy)) scale(1); opacity: 1; }
+  42% { transform: translate(var(--ux), calc(var(--uy) - 4px)) scale(1); opacity: 1; }
+  90% { transform: translate(var(--gx), var(--gy)) scale(0.8); opacity: 1; }
+  100% { transform: translate(var(--gx), var(--gy)) scale(0.5); opacity: 0; }
+}
+.fx-bp-mini {
+  opacity: 0;
+  animation: fx-bp-mini 620ms cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+@keyframes fx-bp-form {
+  0% { transform: translate(var(--gx), var(--gy)) scale(0.3); opacity: 0; }
+  60% { transform: translate(var(--gx), var(--gy)) scale(1.3); opacity: 1; }
+  100% { transform: translate(var(--gx), var(--gy)) scale(1.15); opacity: 1; }
+}
+@keyframes fx-bp-plunk {
+  0% { transform: translate(var(--gx), var(--gy)) scale(1.15); opacity: 1; }
+  30% { transform: translate(var(--gx), calc(var(--gy) + var(--lift))) scale(1.2); opacity: 1; }
+  85% { transform: translate(var(--tx), var(--ty)) scale(0.9); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.5); opacity: 0; }
+}
+.fx-bp-big {
+  opacity: 0;
+  animation: fx-bp-form 220ms cubic-bezier(0.22, 1, 0.36, 1) both, fx-bp-plunk 340ms cubic-bezier(0.6, 0, 0.9, 0.6) forwards;
+}
+
+/* Sabotage: demolition charges fly to HQ / R&D, blink, go off; meat-damage orange (physical harm) */
+.fx-sab-charge {
+  border-radius: 2px;
+  background: #2a1200;
+  border: 2px solid #fb923c;
+  opacity: 0;
+  animation:
+    fx-sab-fly 420ms cubic-bezier(0.5, 0, 0.3, 1) both,
+    fx-sab-blink 180ms linear,
+    fx-sab-pop 160ms ease-out forwards;
+}
+.fx-sab-charge::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fb923c;
+}
+@keyframes fx-sab-fly {
+  0% { transform: translate(var(--sx), var(--sy)) scale(0.6); opacity: 0; }
+  10% { transform: translate(var(--sx), var(--sy)) scale(1); opacity: 1; }
+  75% { transform: translate(var(--tx), var(--ty)) scale(1.15); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 1; }
+}
+@keyframes fx-sab-blink {
+  0%, 50%, 100% { opacity: 1; }
+  25%, 75% { opacity: 0.25; }
+}
+@keyframes fx-sab-pop {
+  0% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(2); opacity: 0; }
+}
+.fx-sab-blast {
+  border: 2px solid #fb923c;
+  opacity: 0;
+  animation: fx-sab-blast 380ms ease-out both;
+}
+@keyframes fx-sab-blast {
+  0% { transform: translate(var(--bx), var(--by)) scale(0.3); opacity: 0; }
+  10% { transform: translate(var(--bx), var(--by)) scale(0.4); opacity: 1; }
+  100% { transform: translate(var(--bx), var(--by)) scale(1.5); opacity: 0; }
+}
+.fx-sab-flash {
+  background: rgba(251, 146, 60, 0.35);
+  opacity: 0;
+  animation: fx-sab-pulse 340ms ease-out both;
+}
+.fx-sab-source {
+  box-shadow: 0 0 14px 3px rgba(255, 0, 60, 0.55), inset 0 0 8px rgba(255, 0, 60, 0.55);
+  opacity: 0;
+  animation: fx-sab-pulse 420ms ease-out both;
+}
+@keyframes fx-sab-pulse {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-sab-callout {
+  opacity: 0;
+  animation: fx-sab-callout 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fx-sab-callout {
+  0% { transform: translateY(4px); opacity: 0; }
+  12% { transform: translateY(0); opacity: 1; }
+  85% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+
+/* Run panel SPENDABLE tally: each run credit source drops in as a chip */
+@keyframes fx-spend-chip-in {
+  0% { transform: translateY(-6px) scale(1.25); opacity: 0; }
+  60% { transform: translateY(1px) scale(0.96); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.fx-spend-chip {
+  animation: fx-spend-chip-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-badpub-ring::after {
+  --ring-sx: 1.14;
+  --ring-sy: 1.7;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.88), inset 0 0 12px rgba(251, 191, 36, 0.4);
+  animation: fx-ring-out 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-hit-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2.5px); }
+  45% { transform: translateX(2.5px); }
+  70% { transform: translateX(-1.5px); }
+}
+.fx-hit-shake {
+  animation: fx-hit-shake 280ms ease-out;
+}
+
+/* Opacity-only flashes on absolute overlays: each glow is a static box-shadow at its peak (12-04 perf rule);
+   opacity 0 at rest, so with animations off the overlay stays unseen as before */
+@keyframes fx-flash-in-out {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-click-gain-fill {
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 1), inset 0 0 18px rgba(34, 211, 238, 0.5), 0 0 18px rgba(34, 211, 238, 0.5);
+  animation: fx-flash-in-out 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-click-loss-fill {
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 1), inset 0 0 20px rgba(244, 63, 94, 0.6), 0 0 18px rgba(244, 63, 94, 0.52);
+  animation: fx-flash-in-out 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-hand-hit-flash {
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px rgba(253, 164, 175, 0.95), inset 0 0 28px rgba(244, 63, 94, 0.52);
+  animation: fx-flash-in-out 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-flatline-vignette {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  75% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+.fx-flatline-vignette {
+  box-shadow:
+    inset 0 0 88px 22px rgba(225, 29, 72, 0.56),
+    inset 0 0 0 2px rgba(251, 113, 133, 0.45);
+  animation: fx-flatline-vignette 1350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-reveal {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.fx-gameover-reveal {
+  animation: fx-gameover-reveal 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Dramatic Beat 3: Centered Signal Banner -> Splitting Laser Rails -> Aperture Modal Unfold */
+@keyframes fx-gameover-dim-hold {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.fx-gameover-dim-hold {
+  background: radial-gradient(circle at 50% 50%, rgba(4, 8, 16, 0.42) 0%, rgba(4, 8, 16, 0.80) 100%);
+  animation: fx-gameover-dim-hold 360ms ease-out forwards;
+}
+@keyframes fx-gameover-bespoke-stage {
+  0% { opacity: 0; transform: scale(0.96); }
+  16% { opacity: 1; transform: scale(1); }
+  74% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+.fx-gameover-bespoke-stage {
+  animation: fx-gameover-bespoke-stage 1080ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-rail-sweep {
+  0% { opacity: 0; transform: scaleX(0); }
+  20% { opacity: 1; transform: scaleX(1); }
+  78% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1.06); }
+}
+.fx-gameover-rail-sweep {
+  animation: fx-gameover-rail-sweep 1040ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-pip-lock {
+  0% { opacity: 0.15; transform: scale(0.55) rotate(45deg); }
+  55% { opacity: 1; transform: scale(1.22) rotate(45deg); }
+  100% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+.fx-gameover-pip-lock {
+  animation: fx-gameover-pip-lock 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes fx-gameover-shutter-top {
+  0% { opacity: 0; transform: translateY(-34px) scaleX(0.7); }
+  24% { opacity: 1; transform: translateY(0) scaleX(1); }
+  74% { opacity: 1; transform: translateY(0) scaleX(1); }
+  100% { opacity: 0; transform: translateY(-90px) scaleX(0.84); }
+}
+@keyframes fx-gameover-shutter-bottom {
+  0% { opacity: 0; transform: translateY(34px) scaleX(0.7); }
+  24% { opacity: 1; transform: translateY(0) scaleX(1); }
+  74% { opacity: 1; transform: translateY(0) scaleX(1); }
+  100% { opacity: 0; transform: translateY(90px) scaleX(0.84); }
+}
+.fx-gameover-shutter-top {
+  animation: fx-gameover-shutter-top 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-gameover-shutter-bottom {
+  animation: fx-gameover-shutter-bottom 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-gameover-corp-bar {
+  0% { opacity: 0.12; transform: scaleY(0.35); }
+  60% { opacity: 1; transform: scaleY(1.12); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+.fx-gameover-corp-bar {
+  animation: fx-gameover-corp-bar 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes fx-gameover-ecg-window {
+  0% { transform: translateX(-100%); opacity: 0.65; }
+  38% { transform: translateX(-26%); opacity: 1; }
+  68% { transform: translateX(0%); opacity: 1; }
+  100% { transform: translateX(0%); opacity: 0; }
+}
+@keyframes fx-gameover-ecg {
+  0% { transform: translateX(100%); }
+  38% { transform: translateX(26%); }
+  68% { transform: translateX(0%); }
+  100% { transform: translateX(0%); }
+}
+.fx-gameover-ecg-window {
+  animation: fx-gameover-ecg-window 1140ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+.fx-gameover-ecg {
+  animation: fx-gameover-ecg 1140ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+@keyframes fx-gameover-flatline-edge {
+  0% { opacity: 0; }
+  24% { opacity: 1; }
+  75% { opacity: 0.55; }
+  100% { opacity: 0.25; }
+}
+.fx-gameover-flatline-edge {
+  box-shadow: inset 0 0 110px 26px rgba(244, 63, 94, 0.45);
+  animation: fx-gameover-flatline-edge 1100ms ease-out forwards;
+}
+@keyframes fx-gameover-stack-bar {
+  0% { opacity: 0.9; transform: translateY(0) scaleX(1); }
+  65% { opacity: 0.35; transform: translateY(10px) scaleX(0.88); }
+  100% { opacity: 0; transform: translateY(18px) scaleX(0.7); }
+}
+.fx-gameover-stack-bar {
+  animation: fx-gameover-stack-bar 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes fx-gameover-zero-lock {
+  0% { opacity: 0; transform: scale(1.22); }
+  35% { opacity: 1; transform: scale(1); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+.fx-gameover-zero-lock {
+  animation: fx-gameover-zero-lock 1040ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+@keyframes fx-gameover-aperture {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.fx-gameover-aperture {
+  animation: fx-gameover-aperture 340ms cubic-bezier(0.16, 1, 0.3, 1) 820ms both;
+}
+@keyframes fx-gameover-stagger {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.fx-gameover-stagger-1 {
+  animation: fx-gameover-stagger 240ms cubic-bezier(0.16, 1, 0.3, 1) 900ms both;
+}
+.fx-gameover-stagger-2 {
+  animation: fx-gameover-stagger 240ms cubic-bezier(0.16, 1, 0.3, 1) 970ms both;
+}
+.fx-gameover-stagger-3 {
+  animation: fx-gameover-stagger 240ms cubic-bezier(0.16, 1, 0.3, 1) 1030ms both;
+}
+
+/* Active Lockdown slot unfold, dock lock-in pulse, and trigger alert pulse (opacity/transform only — RULE-FX-PERF) */
+@keyframes fx-lockdown-open {
+  0% { opacity: 0; transform: scaleX(0.2); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+.fx-lockdown-open {
+  animation: fx-lockdown-open 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fx-lockdown-pulse {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-lockdown-lock {
+  box-shadow:
+    inset 0 0 0 2px rgba(251, 191, 36, 0.95),
+    inset 0 0 22px rgba(251, 191, 36, 0.5),
+    0 0 18px rgba(251, 191, 36, 0.55);
+  animation: fx-lockdown-pulse 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-lockdown-trigger {
+  box-shadow:
+    inset 0 0 0 2px rgba(251, 113, 133, 0.95),
+    inset 0 0 24px rgba(244, 63, 94, 0.52),
+    0 0 22px rgba(244, 63, 94, 0.6);
+  animation: fx-lockdown-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Active run-event counter pop & strip flash (opacity/transform only — RULE-FX-PERF) */
+@keyframes fx-run-event-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.fx-run-event-pop {
+  animation: fx-run-event-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes fx-run-event-flash {
+  0% { opacity: 0.9; transform: scale(0.98); }
+  100% { opacity: 0; transform: scale(1.03); }
+}
+.fx-run-event-flash {
+  animation: fx-run-event-flash 420ms ease-out forwards;
+}
+
+/* Corp Run Panel chyron Split-Flap Roll + Run Panel Staggered Defense Cascade (GPU-composited: opacity + transform only) */
+@keyframes fx-corp-chyron-roll-out {
+  0% { opacity: 1; transform: translateY(0%); }
+  100% { opacity: 0; transform: translateY(-100%); }
+}
+@keyframes fx-corp-chyron-roll-in {
+  0% { opacity: 0; transform: translateY(100%); }
+  100% { opacity: 1; transform: translateY(0%); }
+}
+@keyframes fx-run-stage-enter {
+  0% { opacity: 0; transform: scale(0.96) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes fx-enc-header-in {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fx-enc-sub-in {
+  0% { opacity: 0; transform: translateY(7px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.fx-corp-chyron-roll-out {
+  animation: fx-corp-chyron-roll-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.fx-corp-chyron-roll-in {
+  animation: fx-corp-chyron-roll-in 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-run-stage-enter {
+  animation: fx-run-stage-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-enc-header-in {
+  animation: fx-enc-header-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-enc-sub-in {
+  animation: fx-enc-sub-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Runner Run Panel Terminal Line-Print header + Terminal Stdout Print interior (GPU-composited: opacity + transform only) */
+@keyframes fx-runner-phase-wipe {
+  0% { opacity: 0.85; transform: scaleX(0); }
+  45% { opacity: 0.8; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes fx-runner-phase-in {
+  0% { opacity: 0; transform: translateX(-6px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes fx-runner-phase-caret {
+  0%, 24% { opacity: 1; }
+  25%, 49% { opacity: 0; }
+  50%, 74% { opacity: 1; }
+  75%, 100% { opacity: 0; }
+}
+@keyframes fx-runner-stdout {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes fx-runner-stdout-tick {
+  0% { opacity: 1; transform: scaleY(1); }
+  70% { opacity: 1; transform: scaleY(1); }
+  100% { opacity: 0; transform: scaleY(0.4); }
+}
+.fx-runner-phase-wipe {
+  opacity: 0;
+  transform-origin: left center;
+  animation: fx-runner-phase-wipe 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-runner-phase-in {
+  animation: fx-runner-phase-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-runner-phase-caret {
+  opacity: 0;
+  animation: fx-runner-phase-caret 720ms steps(1, end) forwards;
+}
+.fx-runner-stdout {
+  animation: fx-runner-stdout 45ms steps(1, end) both;
+}
+.fx-runner-stdout-tick {
+  opacity: 0;
+  transform-origin: center;
+  animation: fx-runner-stdout-tick 190ms ease-out forwards;
+}
+
+/* Mobile UI minimalist micro-FX & compact chip slide flights (GPU-composited: opacity + transform only) */
+@keyframes fx-mobile-glide {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.74);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(calc(var(--fx) * 0.76 + var(--tx) * 0.24), calc(var(--fy) * 0.76 + var(--ty) * 0.24 - 8px)) scale(1.04);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(var(--tx), var(--ty)) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.7);
+  }
+}
+@keyframes fx-mobile-glide-staged {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(var(--mx), var(--my)) scale(1.06);
+  }
+  66% {
+    opacity: 1;
+    transform: translate(var(--mx), var(--my)) scale(1.03);
+  }
+  90% {
+    opacity: 0.95;
+    transform: translate(var(--tx), var(--ty)) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.58);
+  }
+}
+@keyframes fx-mobile-streak {
+  0% { opacity: 0; transform: scaleX(0); }
+  25% { opacity: 0.75; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes fx-mobile-tile-snap {
+  0% { opacity: 0.6; transform: scale(1.05); }
+  60% { opacity: 1; transform: scale(0.99); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes fx-mobile-flash {
+  0% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+@keyframes fx-mobile-flux {
+  0% { opacity: 0; transform: scale(1.36); }
+  28% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(0.88); }
+}
+@keyframes fx-mobile-counter-pop {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.85); }
+  20% { opacity: 1; transform: translate(-50%, -8px) scale(1.04); }
+  78% { opacity: 1; transform: translate(-50%, -13px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+}
+@keyframes fx-mobile-dmg-vignette {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes fx-mobile-dmg-badge {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px) scale(0.96); }
+}
+@keyframes fx-mobile-run-rail {
+  0% { opacity: 0.9; transform: scaleY(0); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+.fx-mobile-glide {
+  opacity: 0;
+  animation: fx-mobile-glide 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-glide-staged {
+  opacity: 0;
+  animation: fx-mobile-glide-staged 1080ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-streak {
+  opacity: 0;
+  transform-origin: left center;
+  animation: fx-mobile-streak 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-tile-snap {
+  animation: fx-mobile-tile-snap 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-mobile-flash {
+  opacity: 0;
+  animation: fx-mobile-flash 520ms ease-out forwards;
+}
+.fx-mobile-flux {
+  opacity: 0;
+  animation: fx-mobile-flux 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-mobile-counter-pop {
+  opacity: 0;
+  animation: fx-mobile-counter-pop 1150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-dmg-vignette {
+  opacity: 0;
+  animation: fx-mobile-dmg-vignette 780ms ease-out forwards;
+}
+.fx-mobile-dmg-badge {
+  opacity: 0;
+  animation: fx-mobile-dmg-badge 1350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-mobile-run-rail {
+  animation: fx-mobile-run-rail 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fx-click-halo {
+  --ring-sx: 1.15;
+  --ring-sy: 1.68;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9);
+  animation: fx-ring-out 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-click-loss-ring {
+  --ring-sx: 1.13;
+  --ring-sy: 1.58;
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.9);
+  animation: fx-ring-out 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-purge-sweep {
+  0% { transform: translateX(-105%); opacity: 0.2; }
+  20% { opacity: 1; }
+  80% { opacity: 0.95; }
+  100% { transform: translateX(105%); opacity: 0; }
+}
+.fx-purge-sweep {
+  animation: fx-purge-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-mulligan-out {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1) rotate(0deg); opacity: 1; }
+  80% { transform: translate(var(--tx), var(--ty)) scale(0.8) rotate(var(--r0, 4deg)); opacity: 0.96; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.74) rotate(var(--r0, 4deg)); opacity: 0; }
+}
+.fx-mulligan-out {
+  animation: fx-mulligan-out 300ms cubic-bezier(0.32, 0.04, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-in {
+  0% { transform: translate(var(--fx), var(--fy)) scale(0.8) rotate(var(--r0, -5deg)); opacity: 0; }
+  10% { transform: translate(var(--fx), var(--fy)) scale(0.86) rotate(var(--r0, -5deg)); opacity: 0.98; }
+  82% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(0deg); opacity: 0; }
+}
+.fx-mulligan-in {
+  opacity: 0;
+  animation: fx-mulligan-in 360ms cubic-bezier(0.18, 0.9, 0.28, 1) both;
+}
+
+@keyframes fx-mulligan-back-in {
+  0% { opacity: 0; }
+  45% { opacity: 1; }
+  100% { opacity: 1; }
+}
+.fx-mulligan-back-in {
+  animation: fx-mulligan-back-in 300ms ease-out both;
+}
+
+@keyframes fx-mulligan-back-out {
+  0% { opacity: 1; }
+  32% { opacity: 1; }
+  62% { opacity: 0; }
+  100% { opacity: 0; }
+}
+.fx-mulligan-back-out {
+  animation: fx-mulligan-back-out 360ms ease-out both;
+}
+
+@keyframes fx-id-pulse {
+  0% { transform: scale(0.94); opacity: 0.95; }
+  22% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.fx-id-pulse-corp {
+  border: 2px solid rgba(0, 232, 255, 0.95);
+  box-shadow: 0 0 0 2px rgba(0, 232, 255, 0.45), 0 0 22px 4px rgba(0, 232, 255, 0.55), inset 0 0 14px rgba(0, 232, 255, 0.35);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-pulse-runner {
+  border: 2px solid rgba(255, 61, 104, 0.95);
+  box-shadow: 0 0 0 2px rgba(255, 61, 104, 0.45), 0 0 22px 4px rgba(255, 61, 104, 0.55), inset 0 0 14px rgba(255, 61, 104, 0.35);
+  animation: fx-id-pulse 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Double-faced identity flip emphasis: GPU-composited (opacity + transform only) */
+@keyframes fx-id-flip-ring-1 {
+  0% { opacity: 0.95; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.48, 1.38); }
+}
+@keyframes fx-id-flip-ring-2 {
+  0% { opacity: 0; transform: scale(0.95); }
+  20% { opacity: 0.78; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.75, 1.58); }
+}
+@keyframes fx-id-flip-flash {
+  0% { opacity: 0; }
+  38% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+@keyframes fx-id-flip-tag {
+  0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+  14% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-5px) scale(0.97); }
+}
+.fx-id-flip-ring-1 {
+  animation: fx-id-flip-ring-1 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-flip-ring-2 {
+  animation: fx-id-flip-ring-2 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-flip-flash {
+  animation: fx-id-flip-flash 500ms ease-out forwards;
+}
+.fx-id-flip-tag {
+  animation: fx-id-flip-tag 1450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-flip-tone-violet {
+  box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.95), 0 0 18px rgba(192, 132, 252, 0.75);
+}
+.fx-id-flip-tone-corp {
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.95), 0 0 18px rgba(34, 211, 238, 0.75);
+}
+.fx-id-flip-tone-runner {
+  box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.95), 0 0 18px rgba(244, 114, 182, 0.75);
+}
+.fx-id-flip-inboard-violet {
+  border: 2px solid rgba(192, 132, 252, 0.95);
+  box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.45), 0 0 20px 3px rgba(192, 132, 252, 0.55), inset 0 0 14px rgba(192, 132, 252, 0.38);
+  animation: fx-id-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-flip-inboard-corp {
+  border: 2px solid rgba(34, 211, 238, 0.95);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.45), 0 0 20px 3px rgba(34, 211, 238, 0.55), inset 0 0 14px rgba(34, 211, 238, 0.38);
+  animation: fx-id-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-id-flip-inboard-runner {
+  border: 2px solid rgba(244, 114, 182, 0.95);
+  box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.45), 0 0 20px 3px rgba(244, 114, 182, 0.55), inset 0 0 14px rgba(244, 114, 182, 0.38);
+  animation: fx-id-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+
+@keyframes fx-counter-delta {
+  0% { transform: translateY(0) scale(0.84); opacity: 0; }
+  20% { transform: translateY(-4px) scale(1); opacity: 1; }
+  74% { transform: translateY(-14px) scale(1); opacity: 1; }
+  100% { transform: translateY(-22px) scale(0.94); opacity: 0; }
+}
+.fx-counter-delta {
+  animation: fx-counter-delta 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-charge-glow {
+  0% { opacity: 0; }
+  28% { opacity: 1; }
+  78% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+@keyframes fx-charge-ring {
+  0% { opacity: 0; transform: translate(50%, var(--charge-ty, 50%)) scale(1); }
+  18% { opacity: 0.95; }
+  88% { opacity: 1; transform: translate(50%, var(--charge-ty, 50%)) scale(0.08); }
+  100% { opacity: 0; transform: translate(50%, var(--charge-ty, 50%)) scale(0.02); }
+}
+@keyframes fx-charge-badge-impact {
+  0% { box-shadow: 0 0 0 0 rgba(221, 214, 254, 0.95), 0 0 0 0 rgba(139, 92, 246, 0.85); filter: brightness(1); }
+  28% { box-shadow: 0 0 0 3px rgba(245, 243, 255, 0.98), 0 0 16px 4px rgba(167, 139, 250, 0.95); filter: brightness(1.38); }
+  100% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(139, 92, 246, 0); filter: brightness(1); }
+}
+.fx-charge-glow {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(196, 181, 253, 0.9), inset 0 0 26px rgba(139, 92, 246, 0.55);
+  animation: fx-charge-glow 520ms ease-out forwards;
+}
+.fx-charge-ring {
+  position: absolute;
+  right: 16%;
+  bottom: 10%;
+  width: 260%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(196, 181, 253, 0.95);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.75), inset 0 0 18px rgba(167, 139, 250, 0.42);
+  pointer-events: none;
+  animation: fx-charge-ring 360ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+.fx-charge-ring-2 {
+  border-color: rgba(103, 232, 249, 0.72);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
+  animation-delay: 55ms;
+  animation-duration: 320ms;
+}
+.fx-charge-ring-sideways {
+  --charge-ty: -50%;
+  bottom: auto;
+  top: 16%;
+  right: 10%;
+}
+.fx-charge-badge-impact {
+  animation: fx-charge-badge-impact 420ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+}
+
+@keyframes fx-sub-gained {
+  0% { transform: translateX(-12px); opacity: 0; border-color: rgba(252, 238, 10, 0.85); background-color: rgba(252, 238, 10, 0.22); }
+  45% { transform: translateX(0); opacity: 1; border-color: rgba(252, 238, 10, 0.65); background-color: rgba(252, 238, 10, 0.14); }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.fx-sub-gained {
+  animation: fx-sub-gained 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.fx-sub-delta-badge {
+  animation: fx-hud-tag-inline 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-mu-pulse::after {
+  --ring-sx: 1.16;
+  --ring-sy: 1.7;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9), inset 0 0 10px rgba(34, 211, 238, 0.35);
+  animation: fx-ring-out 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fx-card-reveal {
+  0% { transform: translateY(10px) scale(0.76); opacity: 0; }
+  16% { transform: translateY(0) scale(1.04); opacity: 1; }
+  82% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(0.88); opacity: 0; }
+}
+.fx-card-reveal {
+  animation: fx-card-reveal 1460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-card-move {
+  0% { transform: translate(var(--fx), var(--fy)) scale(1); opacity: 0.98; }
+  48% { transform: translate(var(--mx), var(--my)) scale(1.06); opacity: 1; }
+  86% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0.98; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1); opacity: 0; }
+}
+.fx-card-move {
+  animation: fx-card-move 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fx-host-link-chip {
+  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; }
+  26% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  74% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(0.86); opacity: 0; }
+}
+.fx-host-link-chip {
+  animation: fx-host-link-chip 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-unlink-chip {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  30% { transform: translate(-50%, -56%) scale(1.08) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(-50%, -80%) scale(0.82) rotate(6deg); opacity: 0; }
+}
+.fx-host-unlink-chip {
+  animation: fx-host-unlink-chip 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fx-host-detach-line {
+  0% { opacity: 0.92; }
+  40% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+.fx-host-detach-line {
+  animation: fx-host-detach-line 520ms ease-out forwards;
+}
+.fx-host-endpoint {
+  animation: fx-fade-out 760ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-target,
+  .run-ice,
+  .terminal-cursor,
+  .tumbler-up,
+  .tumbler-down,
+  .popout-enter,
+  .modal-enter,
+  .corp-log-enter,
+  .fx-hud-tag,
+  .fx-sub-toast,
+  .fx-last-acted-badge,
+  .fx-score-cue,
+  .fx-conduit-wire,
+  .fx-conduit-retract,
+  .fx-conduit-sever,
+  .fx-conduit-beam,
+  .fx-conduit-glow,
+  .fx-conduit-dock,
+  .fx-trace-retract,
+  .fx-trace-sever,
+  .fx-breach-wave,
+  .fx-boost-pulse,
+  .fx-mark-brackets,
+  .fx-mark-brackets-out,
+  .fx-mark-pulse,
+  .fx-ice-crack,
+  .fx-sub-slash,
+  .fx-sub-broken-flash,
+  .fx-counter-pop,
+  .fx-card-fly,
+  .fx-card-trash,
+  .fx-card-return,
+  .fx-card-play,
+  .fx-card-score,
+  .fx-remote-collapse-slot,
+  .fx-remote-open,
+  .fx-remote-open-shell,
+  .fx-riffle-l,
+  .fx-riffle-r,
+  .fx-trash-staged,
+  .fx-trash-stamp,
+  .fx-coin-arc,
+  .fx-pill-credit-up,
+  .fx-tag-laser,
+  .fx-tag-bracket,
+  .fx-tag-lock,
+  .fx-challenge-fade,
+  .fx-challenge-result,
+  .fx-psi-edge-t,
+  .fx-psi-edge-b,
+  .fx-psi-edge-l,
+  .fx-psi-edge-r,
+  .fx-psi-flip,
+  .fx-psi-back,
+  .fx-psi-face,
+  .fx-psi-meet-l,
+  .fx-psi-meet-r,
+  .fx-psi-ring,
+  .fx-psi-glitch,
+  .fx-psi-split-l,
+  .fx-psi-split-r,
+  .fx-psi-ghost,
+  .fx-trace-bracket-fade,
+  .fx-tag-clear,
+  .fx-token-hop,
+  .fx-bp-mini,
+  .fx-bp-big,
+  .fx-spend-chip,
+  .fx-sab-charge,
+  .fx-sab-blast,
+  .fx-sab-flash,
+  .fx-sab-source,
+  .fx-sab-callout,
+  .fx-challenge-panel,
+  .fx-hud-tag.inline-callout,
+  .fx-badpub-ring,
+  .fx-hit-shake,
+  .fx-hand-recoil,
+  .fx-core-stamp,
+  .fx-core-ring,
+  .fx-limit-shutter,
+  .fx-click-halo,
+  .fx-click-gain-fill,
+  .fx-click-loss-fill,
+  .fx-click-loss-ring,
+  .fx-hand-hit-flash,
+  .fx-flatline-vignette,
+  .fx-gameover-reveal,
+  .fx-gameover-dim-hold,
+  .fx-gameover-bespoke-stage,
+  .fx-gameover-rail-sweep,
+  .fx-gameover-pip-lock,
+  .fx-gameover-shutter-top,
+  .fx-gameover-shutter-bottom,
+  .fx-gameover-corp-bar,
+  .fx-gameover-ecg-window,
+  .fx-gameover-ecg,
+  .fx-gameover-flatline-edge,
+  .fx-gameover-stack-bar,
+  .fx-gameover-zero-lock,
+  .fx-gameover-aperture,
+  .fx-gameover-stagger-1,
+  .fx-gameover-stagger-2,
+  .fx-gameover-stagger-3,
+  .fx-lockdown-open,
+  .fx-lockdown-lock,
+  .fx-lockdown-trigger,
+  .fx-run-event-pop,
+  .fx-run-event-flash,
+  .fx-corp-chyron-roll-out,
+  .fx-corp-chyron-roll-in,
+  .fx-run-stage-enter,
+  .fx-enc-header-in,
+  .fx-enc-sub-in,
+  .fx-runner-phase-wipe,
+  .fx-runner-phase-in,
+  .fx-runner-phase-caret,
+  .fx-runner-stdout,
+  .fx-runner-stdout-tick,
+  .fx-mobile-glide,
+  .fx-mobile-glide-staged,
+  .fx-mobile-streak,
+  .fx-mobile-tile-snap,
+  .fx-mobile-flash,
+  .fx-mobile-flux,
+  .fx-mobile-counter-pop,
+  .fx-mobile-dmg-vignette,
+  .fx-mobile-dmg-badge,
+  .fx-mobile-run-rail,
+  .fx-purge-sweep,
+  .fx-mulligan-out,
+  .fx-mulligan-in,
+  .fx-mulligan-back-in,
+  .fx-mulligan-back-out,
+  .fx-id-pulse-corp,
+  .fx-id-pulse-runner,
+  .fx-id-flip-ring-1,
+  .fx-id-flip-ring-2,
+  .fx-id-flip-flash,
+  .fx-id-flip-tag,
+  .fx-id-flip-inboard-violet,
+  .fx-id-flip-inboard-corp,
+  .fx-id-flip-inboard-runner,
+  .fx-counter-delta,
+  .fx-charge-glow,
+  .fx-charge-ring,
+  .fx-charge-badge-impact,
+  .fx-sub-gained,
+  .fx-sub-delta-badge,
+  .fx-mu-pulse,
+  .fx-card-reveal,
+  .fx-card-move,
+  .fx-host-link-chip,
+  .fx-host-unlink-chip,
+  .fx-host-detach-line,
+  .fx-host-endpoint,
+  .animate-pulse,
+  .animate-ping,
+  .run-target::after,
+  .run-ice::after,
+  .fx-score-cue::after,
+  .fx-counter-pop::after,
+  .fx-breach-wave::after,
+  .fx-pill-credit-up::after,
+  .fx-badpub-ring::after,
+  .fx-click-halo::after,
+  .fx-mu-pulse::after,
+  .fx-trash-staged::before,
+  .fx-trash-staged::after,
+  .animate-spin {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+:root[data-animations='off'] .run-target,
+:root[data-animations='off'] .run-ice,
+:root[data-animations='off'] .terminal-cursor,
+:root[data-animations='off'] .tumbler-up,
+:root[data-animations='off'] .tumbler-down,
+:root[data-animations='off'] .popout-enter,
+:root[data-animations='off'] .modal-enter,
+:root[data-animations='off'] .corp-log-enter,
+:root[data-animations='off'] .fx-hud-tag,
+:root[data-animations='off'] .fx-sub-toast,
+:root[data-animations='off'] .fx-last-acted-badge,
+:root[data-animations='off'] .fx-score-cue,
+:root[data-animations='off'] .fx-conduit-wire,
+:root[data-animations='off'] .fx-conduit-retract,
+:root[data-animations='off'] .fx-conduit-sever,
+:root[data-animations='off'] .fx-conduit-beam,
+:root[data-animations='off'] .fx-conduit-glow,
+:root[data-animations='off'] .fx-conduit-dock,
+:root[data-animations='off'] .fx-trace-retract,
+:root[data-animations='off'] .fx-trace-sever,
+:root[data-animations='off'] .fx-breach-wave,
+:root[data-animations='off'] .fx-boost-pulse,
+:root[data-animations='off'] .fx-mark-brackets,
+:root[data-animations='off'] .fx-mark-brackets-out,
+:root[data-animations='off'] .fx-mark-pulse,
+:root[data-animations='off'] .fx-ice-crack,
+:root[data-animations='off'] .fx-sub-slash,
+:root[data-animations='off'] .fx-sub-broken-flash,
+:root[data-animations='off'] .fx-counter-pop,
+:root[data-animations='off'] .fx-card-fly,
+:root[data-animations='off'] .fx-card-trash,
+:root[data-animations='off'] .fx-card-return,
+:root[data-animations='off'] .fx-card-play,
+:root[data-animations='off'] .fx-card-score,
+:root[data-animations='off'] .fx-remote-collapse-slot,
+:root[data-animations='off'] .fx-remote-open,
+:root[data-animations='off'] .fx-remote-open-shell,
+:root[data-animations='off'] .fx-riffle-l,
+:root[data-animations='off'] .fx-riffle-r,
+:root[data-animations='off'] .fx-trash-staged,
+:root[data-animations='off'] .fx-trash-stamp,
+:root[data-animations='off'] .fx-coin-arc,
+:root[data-animations='off'] .fx-pill-credit-up,
+:root[data-animations='off'] .fx-tag-laser,
+:root[data-animations='off'] .fx-tag-bracket,
+:root[data-animations='off'] .fx-bp-mini,
+:root[data-animations='off'] .fx-bp-big,
+:root[data-animations='off'] .fx-spend-chip,
+:root[data-animations='off'] .fx-sab-charge,
+:root[data-animations='off'] .fx-sab-blast,
+:root[data-animations='off'] .fx-sab-flash,
+:root[data-animations='off'] .fx-sab-source,
+:root[data-animations='off'] .fx-sab-callout,
+:root[data-animations='off'] .fx-challenge-panel,
+:root[data-animations='off'] .fx-hud-tag.inline-callout,
+:root[data-animations='off'] .fx-challenge-fade,
+:root[data-animations='off'] .fx-challenge-result,
+:root[data-animations='off'] .fx-psi-edge-t,
+:root[data-animations='off'] .fx-psi-edge-b,
+:root[data-animations='off'] .fx-psi-edge-l,
+:root[data-animations='off'] .fx-psi-edge-r,
+:root[data-animations='off'] .fx-psi-flip,
+:root[data-animations='off'] .fx-psi-back,
+:root[data-animations='off'] .fx-psi-face,
+:root[data-animations='off'] .fx-psi-meet-l,
+:root[data-animations='off'] .fx-psi-meet-r,
+:root[data-animations='off'] .fx-psi-ring,
+:root[data-animations='off'] .fx-psi-glitch,
+:root[data-animations='off'] .fx-psi-split-l,
+:root[data-animations='off'] .fx-psi-split-r,
+:root[data-animations='off'] .fx-psi-ghost,
+:root[data-animations='off'] .fx-trace-bracket-fade,
+:root[data-animations='off'] .fx-tag-lock,
+:root[data-animations='off'] .fx-tag-clear,
+:root[data-animations='off'] .fx-token-hop,
+:root[data-animations='off'] .fx-badpub-ring,
+:root[data-animations='off'] .fx-hit-shake,
+:root[data-animations='off'] .fx-hand-recoil,
+:root[data-animations='off'] .fx-core-stamp,
+:root[data-animations='off'] .fx-core-ring,
+:root[data-animations='off'] .fx-limit-shutter,
+:root[data-animations='off'] .fx-click-halo,
+:root[data-animations='off'] .fx-click-gain-fill,
+:root[data-animations='off'] .fx-click-loss-fill,
+:root[data-animations='off'] .fx-click-loss-ring,
+:root[data-animations='off'] .fx-hand-hit-flash,
+:root[data-animations='off'] .fx-flatline-vignette,
+:root[data-animations='off'] .fx-gameover-reveal,
+:root[data-animations='off'] .fx-gameover-dim-hold,
+:root[data-animations='off'] .fx-gameover-bespoke-stage,
+:root[data-animations='off'] .fx-gameover-rail-sweep,
+:root[data-animations='off'] .fx-gameover-pip-lock,
+:root[data-animations='off'] .fx-gameover-shutter-top,
+:root[data-animations='off'] .fx-gameover-shutter-bottom,
+:root[data-animations='off'] .fx-gameover-corp-bar,
+:root[data-animations='off'] .fx-gameover-ecg-window,
+:root[data-animations='off'] .fx-gameover-ecg,
+:root[data-animations='off'] .fx-gameover-flatline-edge,
+:root[data-animations='off'] .fx-gameover-stack-bar,
+:root[data-animations='off'] .fx-gameover-zero-lock,
+:root[data-animations='off'] .fx-gameover-aperture,
+:root[data-animations='off'] .fx-gameover-stagger-1,
+:root[data-animations='off'] .fx-gameover-stagger-2,
+:root[data-animations='off'] .fx-gameover-stagger-3,
+:root[data-animations='off'] .fx-lockdown-open,
+:root[data-animations='off'] .fx-lockdown-lock,
+:root[data-animations='off'] .fx-lockdown-trigger,
+:root[data-animations='off'] .fx-run-event-pop,
+:root[data-animations='off'] .fx-run-event-flash,
+:root[data-animations='off'] .fx-corp-chyron-roll-out,
+:root[data-animations='off'] .fx-corp-chyron-roll-in,
+:root[data-animations='off'] .fx-run-stage-enter,
+:root[data-animations='off'] .fx-enc-header-in,
+:root[data-animations='off'] .fx-enc-sub-in,
+:root[data-animations='off'] .fx-runner-phase-wipe,
+:root[data-animations='off'] .fx-runner-phase-in,
+:root[data-animations='off'] .fx-runner-phase-caret,
+:root[data-animations='off'] .fx-runner-stdout,
+:root[data-animations='off'] .fx-runner-stdout-tick,
+:root[data-animations='off'] .fx-mobile-glide,
+:root[data-animations='off'] .fx-mobile-glide-staged,
+:root[data-animations='off'] .fx-mobile-streak,
+:root[data-animations='off'] .fx-mobile-tile-snap,
+:root[data-animations='off'] .fx-mobile-flash,
+:root[data-animations='off'] .fx-mobile-flux,
+:root[data-animations='off'] .fx-mobile-counter-pop,
+:root[data-animations='off'] .fx-mobile-dmg-vignette,
+:root[data-animations='off'] .fx-mobile-dmg-badge,
+:root[data-animations='off'] .fx-mobile-run-rail,
+:root[data-animations='off'] .fx-purge-sweep,
+:root[data-animations='off'] .fx-mulligan-out,
+:root[data-animations='off'] .fx-mulligan-in,
+:root[data-animations='off'] .fx-mulligan-back-in,
+:root[data-animations='off'] .fx-mulligan-back-out,
+:root[data-animations='off'] .fx-id-pulse-corp,
+:root[data-animations='off'] .fx-id-pulse-runner,
+:root[data-animations='off'] .fx-id-flip-ring-1,
+:root[data-animations='off'] .fx-id-flip-ring-2,
+:root[data-animations='off'] .fx-id-flip-flash,
+:root[data-animations='off'] .fx-id-flip-tag,
+:root[data-animations='off'] .fx-id-flip-inboard-violet,
+:root[data-animations='off'] .fx-id-flip-inboard-corp,
+:root[data-animations='off'] .fx-id-flip-inboard-runner,
+:root[data-animations='off'] .fx-counter-delta,
+:root[data-animations='off'] .fx-charge-glow,
+:root[data-animations='off'] .fx-charge-ring,
+:root[data-animations='off'] .fx-charge-badge-impact,
+:root[data-animations='off'] .fx-sub-gained,
+:root[data-animations='off'] .fx-sub-delta-badge,
+:root[data-animations='off'] .fx-mu-pulse,
+:root[data-animations='off'] .fx-card-reveal,
+:root[data-animations='off'] .fx-card-move,
+:root[data-animations='off'] .fx-host-link-chip,
+:root[data-animations='off'] .fx-host-unlink-chip,
+:root[data-animations='off'] .fx-host-detach-line,
+:root[data-animations='off'] .fx-host-endpoint,
+:root[data-animations='off'] .animate-pulse,
+:root[data-animations='off'] .animate-ping,
+:root[data-animations='off'] .run-target::after,
+:root[data-animations='off'] .run-ice::after,
+:root[data-animations='off'] .fx-score-cue::after,
+:root[data-animations='off'] .fx-counter-pop::after,
+:root[data-animations='off'] .fx-breach-wave::after,
+:root[data-animations='off'] .fx-pill-credit-up::after,
+:root[data-animations='off'] .fx-badpub-ring::after,
+:root[data-animations='off'] .fx-click-halo::after,
+:root[data-animations='off'] .fx-mu-pulse::after,
+:root[data-animations='off'] .fx-trash-staged::before,
+:root[data-animations='off'] .fx-trash-staged::after,
+:root[data-animations='off'] .animate-spin {
+  animation: none !important;
+  transform: none !important;
+}
+
+/*
+ * Table sizing. Board cards scale from usable viewport height (total height minus
+ * ~260px of fixed header/strips/chrome) with a vw cap for narrow windows, so larger
+ * screens (1080p/1440p/4K) start with larger cards while small laptops stay comfortable.
+ * The header's Large button (data-card-size on <html>, src/ui/cardSize.ts) scales them up.
+ */
+/* Typed, so an auto fit area's card size can animate (useAutoFit.ts) */
+@property --card-w {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 90px;
+}
+@property --card-h {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 126px;
+}
+.auto-fit-area {
+  transition: --card-w 0.25s ease-out, --card-h 0.25s ease-out;
+}
+:root[data-animations='off'] .auto-fit-area {
+  transition: none;
+}
+/* Cards follow the area's animated size directly: a width transition of their own would lag it and skew the fit measurement */
+.auto-fit-area .card-fit,
+.auto-fit-area .card-fit-sm,
+.auto-fit-area .card-fit-xs,
+.auto-fit-area .card-sideways {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter !important;
+}
+/* --card-w-normal is the Normal size even while Large is on (useAutoFit.ts and the Runner's rig read it) */
+:root {
+  --card-w-normal: clamp(54px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
+  --card-w: var(--card-w-normal);
+  --card-h: calc(var(--card-w) * 1.4);
+}
+:root[data-card-size='large'] {
+  --card-w: clamp(68px, min(calc((100vh - 260px) * 0.195), 12.5vw), 240px);
+}
+/* Docked visible hand strip: slimmer than full board cards to preserve vertical room for ice stacks.
+ * Scales with Large only when Auto fit is off: under Auto fit a taller strip would take height from the board and shrink its cards */
+.hand-dock {
+  --card-w: clamp(50px, min(calc((100vh - 260px) * 0.12), 8vw), 150px);
+  --card-h: calc(var(--card-w) * 1.4);
+}
+:root[data-card-size='large'][data-auto-fit='off'] .hand-dock {
+  --card-w: clamp(62px, min(calc((100vh - 260px) * 0.155), 10vw), 190px);
+}
+/* The Runner's rig sets its own height and the Corp's servers get what is left, so it follows the same rule as the hand strip */
+:root[data-auto-fit='on'] #runner-board {
+  --card-w: var(--card-w-normal);
+  --card-h: calc(var(--card-w) * 1.4);
+}
+/* Floating prompt & zone-viewer cards: scale with viewport height and Large like the board, with a 112px floor for small laptops */
+.prompt-card-scope {
+  --card-w: clamp(112px, min(calc((100vh - 260px) * 0.155), 11vw), 190px);
+  --card-h: calc(var(--card-w) * 1.4);
+}
+:root[data-card-size='large'] .prompt-card-scope {
+  --card-w: clamp(128px, min(calc((100vh - 260px) * 0.195), 13.5vw), 240px);
+}
+@media (max-width: 640px) {
+  :root {
+    --card-w-normal: clamp(68px, 20vw, 96px);
+  }
+  :root[data-card-size='large'] {
+    --card-w: clamp(86px, 26vw, 120px);
+  }
+  .hand-dock {
+    --card-w: clamp(62px, 18vw, 88px);
+  }
+  :root[data-card-size='large'][data-auto-fit='off'] .hand-dock {
+    --card-w: clamp(78px, 24vw, 112px);
+  }
+  .prompt-card-scope {
+    --card-w: clamp(88px, 24vw, 112px);
+  }
+  :root[data-card-size='large'] .prompt-card-scope {
+    --card-w: clamp(96px, 28vw, 128px);
+  }
+}
+.card-fit {
+  width: var(--card-w);
+  height: var(--card-h);
+  font-size: 11px;
+}
+.card-fit-sm {
+  width: calc(var(--card-w) * 0.62);
+  height: calc(var(--card-h) * 0.62);
+  font-size: 10px;
+}
+/* Two hosted cards stacked in a 2-row grid beside their host match the host card's exact height */
+.card-fit-xs {
+  width: calc(var(--card-w) * 0.49);
+  height: calc(var(--card-h) * 0.49);
+  font-size: 9px;
+}
+/* A card lying sideways (ice): the box is the card turned 90 degrees */
+.card-sideways {
+  width: var(--card-h);
+  height: var(--card-w);
+}
+/* Hands fan out: each card overlaps the one before it */
+.hand-fan > * + * {
+  margin-left: calc(var(--card-w) * var(--hand-overlap, 0.42) * -1);
+}
+/* The zoom panel's card: as big as the side bar allows, never taller than 40% of the screen */
+.zoom-card {
+  width: min(100%, calc(40vh / 1.4));
+  aspect-ratio: 5 / 7;
+}
+/* A trojan and its host ice, outlined together while either is hovered */
+.host-link-lit {
+  box-shadow: 0 0 0 2px rgb(var(--runner-400)), 0 0 18px rgb(var(--runner-500) / 0.7);
+  z-index: 25;
+}
+/* A board card the prompt's hovered option points at, the options already picked, or eligible board targets */
+.prompt-target-hover {
+  box-shadow: 0 0 0 3px rgb(var(--signal-400)), 0 0 24px rgb(var(--signal-400) / 0.8);
+  position: relative;
+  z-index: 30;
+}
+.prompt-target-picked {
+  box-shadow: 0 0 0 2px rgb(var(--corp-400)), 0 0 14px rgb(var(--corp-400) / 0.7);
+  position: relative;
+  z-index: 25;
+}
+.prompt-target-eligible {
+  box-shadow: 0 0 0 2px rgb(var(--signal-400) / 0.7), 0 0 12px rgb(var(--signal-400) / 0.35);
+}
+.prompt-target-eligible:hover {
+  box-shadow: 0 0 0 3px rgb(var(--signal-400)), 0 0 20px rgb(var(--signal-400) / 0.7);
+  z-index: 28;
+}
+/* A server column whose install or prompt option is currently hovered or clickable */
+.prompt-server-target {
+  border-color: rgb(var(--signal-400)) !important;
+  box-shadow: 0 0 0 2px rgb(var(--signal-400)), 0 0 24px rgb(var(--signal-400) / 0.5) !important;
+  position: relative;
+  z-index: 20;
+}
+.prompt-server-eligible {
+  border-color: rgb(var(--signal-400) / 0.65) !important;
+  box-shadow: 0 0 0 1px rgb(var(--signal-400) / 0.45), 0 0 14px rgb(var(--signal-400) / 0.25) !important;
+}
+.prompt-server-eligible:hover {
+  border-color: rgb(var(--signal-400)) !important;
+  box-shadow: 0 0 0 2px rgb(var(--signal-400)), 0 0 24px rgb(var(--signal-400) / 0.5) !important;
+  z-index: 20;
+}
+
+/*
+ * A facedown Corp card the Runner remembers (CardView's seen): the card back's
+ * blue tint over its faded art, so it never reads as rezzed.
+ */
+.seen-veil {
+  background:
+    linear-gradient(160deg, rgb(8 47 73 / 0.55), rgb(2 6 23 / 0.6));
+}
+
+@keyframes mode-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mode-slide {
+  animation: mode-slide-in 160ms ease-out both;
+}
+
+/* The opening screen's choices slide up and away, then the deck picker comes up from below. No forwards fill on the
+   way in: a transform left on the picker would trap its fixed and sticky children. */
+@keyframes opening-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-160px);
+  }
+}
+@keyframes picker-enter {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}
+
+.animate-opening-leave {
+  animation: opening-leave 200ms ease-in forwards;
+}
+.animate-picker-enter {
+  animation: picker-enter 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mode-slide,
+  .animate-opening-leave,
+  .animate-picker-enter {
+    animation: none;
+  }
+}
+
