@@ -7,10 +7,9 @@ import type { CounterType } from './cards';
 import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH, FIRST_COUNTER } from './cards';
 import { unseenIcePool } from './iceCosts';
 import { hostedTrojans, plannedSubroutines } from './subroutineCosts';
-import { mean, memo } from './valueModel';
+import { lock, mean, memo, perTurn } from './valueModel';
 import { P } from './pricing';
 import { K } from './params';
-import { lock, perTurn } from './effectValues';
 
 /**
  * A counter is worth what it does on the card it sits on (Jeff's rule)

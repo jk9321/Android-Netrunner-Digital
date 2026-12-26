@@ -83,7 +83,8 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // The measured bare-asset risk in the Runner's frames (cardProfiles.ts bareAssetRisk, not this game's record, which counts
     // facedown assets): HQ 9.43336221320947 -> 10.0091, the rest unchanged. R-476 (the pool's odds for HQ and R&D,
     // hiddenPool.ts zoneAgendaOdds): HQ 10.009060287182876 -> 3.9794, R&D back to the pooled 3.4037 (was
-    // 3.0894631943388435). The truth here is all 4 HQ cards agendas (R&D 3 of 24): the old count read this board better
+    // 3.0894631943388435). The truth here is all 4 HQ cards agendas (R&D 3 of 24): the old count read this board better, and a
+    // higher HQ here is an improvement, not a failure
     // R-472 (every unseen facedown Archives card counts, at K.archivesOpenShare 0.10 with Archives open): archives 1.40002 -> 2.3334
     const beta: Record<string, number> = { hq: 3.9794268697437163, rd: 3.403728795770311, archives: 2.3334, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
@@ -185,7 +186,7 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     // played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ's odds 0.735 -> 0.703, the breach
     // 24.49 -> 23.42. R-476 (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds): HQ's odds 0.703 -> 0.25, the breach
     // 23.42 -> 8.33 (the shipped point steps' win at 0.25), the line still worth running. HQ's one card is in truth an
-    // agenda (Offworld Office, the win): the old count read this board better
+    // agenda (Offworld Office, the win): the old count read this board better, and a higher breach here is an improvement
     expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
