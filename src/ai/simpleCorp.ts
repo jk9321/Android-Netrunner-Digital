@@ -625,8 +625,9 @@ export class SimpleCorpAI implements Agent {
 
   /**
    * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
-   * allows it and never over a pick that starts a line winning this turn (its money or click may be the win's). The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn
-   * follows a remembered step only at the board key it was planned for, and the replaced move leaves another board.
+   * allows it and never over a pick that starts a line winning this turn (its money or click may be the win's). The
+   * look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a
+   * remembered step only at the board key it was planned for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
     if (this.winning || !engineOverrides(state, view, this.playout)) return own;
