@@ -75,7 +75,7 @@ function AccountDialog({ view, onClose }: { view: AccountView; onClose: () => vo
         <div className="flex items-center gap-2 px-4 py-2 border-b border-slate-800 bg-slate-900/80 text-cyan-300">
           <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
           <h2 id="account-title" className="font-cyber font-bold text-xs tracking-[0.2em]">
-            {signedIn ? 'YOUR ACCOUNT' : 'Log In'}
+            {signedIn ? 'YOUR ACCOUNT' : 'Sign In'}
           </h2>
           <button type="button" onClick={onClose} className="ml-auto p-1 text-slate-400 hover:text-white" aria-label="Close">
             <X className="w-4 h-4" />
