@@ -13,4 +13,5 @@ Signing in backs up a player's saved decks and keeps them the same on every devi
 The site shows no sign-in until all of these exist.
 - `wrangler.jsonc`: D1 binding `ACCOUNTS_DB_STAGING` (beta and previews), `ACCOUNTS_DB` (live site); vars `ACCOUNT_EMAIL_FROM`, `TURNSTILE_SITE_KEY`.
 - Secrets, added in the Cloudflare dashboard: `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `ACCOUNT_KEY`. Changing `ACCOUNT_KEY` locks everyone out of their account, so Jeff keeps a copy.
+- Saving a secret in the dashboard puts the newest uploaded version live, even when it is a beta or branch preview (seen 2026-12-26). Run Deploy for `main` straight after.
 - New tables are made on first use. A change to an existing table needs a migration step, which doesn't exist yet.
