@@ -7,6 +7,7 @@ import { activePrompt, actingSide, createInitialGameState, executeAction, getLeg
 import { TurnFlag } from '../src/core/engine/cardEffects';
 import { computerStops } from '../src/ai/playout';
 import { deckGameSetup } from '../src/data/decks';
+import { findCardByTitle } from '../src/data/deckImport';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { CannotTranslate, nothingCarried, toBoard } from '../src/datastream/board';
 import { Bridge } from '../src/datastream/bridge';
@@ -129,6 +130,19 @@ it('reads an access that names no card as the breached server\'s unseen card', (
   breach.view.prompt = { id: 'x', kind: 'access_choice', context: { server: 'hq' }, options: [{ id: 'random_hq', verb: 'random_hq', label: 'Access a random card from HQ (1 left)', category: 'choice' }] };
   const [asked] = toBoard(breach, shown('runner'), nothingCarried()).state.pendingPrompts;
   expect(asked).toMatchObject({ kind: 'access_order', options: [{ id: 'hq' }] });
+});
+
+it("takes a scored agenda's worth and turn from the page, also when it isn't the printed worth", () => {
+  const [{ page }] = [...pages('runner', 21, 60)].filter(p => onTurn(p.page));
+  const scored = structuredClone(page);
+  const printed = findCardByTitle('Next Big Thing')!.agenda_points!;
+  const agenda = (n: number, points: number, turn: number) => ({ oid: `scored.${n}`, faceup: true, title: 'Next Big Thing', points, scored_on: { how: 'scored' as const, turn, side: 'corp' as const } });
+  scored.view.corp.score_area = [agenda(1, printed, 3), agenda(2, -1, 5)];
+  scored.view.corp.agenda_points = printed - 1;
+  scored.view.corp.rd_count -= 2;
+  const { state, notes } = toBoard(scored, shown('runner'), nothingCarried());
+  expect(state.corp.scoreArea.map(c => [c.asAgendaPoints, c.scoredTurn])).toEqual([[undefined, '3-corp'], [-1, '5-corp']]);
+  expect(notes.filter(n => n.includes('score'))).toEqual([]);
 });
 
 describe('the safe answer', () => {

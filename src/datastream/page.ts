@@ -21,6 +21,12 @@ export interface DsCard {
   host?: string;
   /** Its strength now (ice and icebreakers). */
   strength?: number;
+  /** In a score area: what it is worth there now. */
+  points?: number;
+  /** In a score area: the turn it was scored or stolen; none for a card added as an agenda. */
+  scored_on?: { how: 'scored' | 'stolen'; turn: number; side: SideCode };
+  /** An installed agenda we know: its requirement now. */
+  advancement_requirement?: number;
 }
 
 export interface DsServer {

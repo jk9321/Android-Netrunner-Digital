@@ -32,7 +32,7 @@ import {
   type WindowStep,
 } from '../core';
 import { newRunState } from '../core/engine/actions/run';
-import { agendaPoints, memoryLimit, trashCost, TurnFlag } from '../core/engine/cardEffects';
+import { advancementRequirement, agendaPoints, memoryLimit, trashCost, TurnFlag } from '../core/engine/cardEffects';
 import { revealInHand } from '../core/engine/helpers';
 import { grantRunSubroutines, iceScript } from '../core/engine/ice';
 import { updateKnowledge } from '../core/engine/rdKnowledge';
@@ -395,8 +395,7 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   const hand = view.hand.map(c => shown(c));
   const corpScore = view.corp.score_area.map(card => {
     const c = shown(card);
-    since[card.oid] = before.since[card.oid] ?? (fromTheStart ? cameIn('corp') : '');
-    if (since[card.oid]) c.scoredTurn ??= since[card.oid];
+    if (card.scored_on) c.scoredTurn = `${card.scored_on.turn}-${card.scored_on.side}`;
     return c;
   });
   const runnerScore = view.runner.score_area.map(c => shown(c));
@@ -540,8 +539,8 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   // What each side has seen of the other's hidden cards, followed from our engine's last board to this one
   if (shadow) updateKnowledge(shadow, state);
   if (me === 'corp') sawInHq(state, log.filter(l => l.seq > before.seq));
-  scoredAs(state, view);
-  checkDerived(state, view, notes);
+  scoredAs(state, view, claims.ids);
+  checkDerived(state, view, claims.ids, notes);
   if (view.run) state.activeRun = toRun(state, view.run, claims.ids, step, sameTurn ? shadow : null, runEvent, notes);
   if (step) state.priority = recordedWindow(state, step, me);
   if (step === 'corp_draw') state.turnStep = { kind: 'corp_turn_start' };
@@ -574,14 +573,15 @@ function bareAssets(was: Carried['bare'], servers: ServerState[], facts: { now: 
   };
 }
 
-/** Cards in a score area worth something else there than printed: what the page's points say of the only card it can be. */
-function scoredAs(state: GameState, view: DsView): void {
+/** What each card in a score area is worth there now, which may not be its printed points. */
+function scoredAs(state: GameState, view: DsView, ids: Record<string, string>): void {
   for (const side of ['corp', 'runner'] as const) {
-    const cards = state[side].scoreArea;
-    const off = view[side].agenda_points - cards.reduce((n, c) => n + agendaPoints(c), 0);
-    const others = cards.filter(c => cardDef(c).type_code !== 'agenda');
-    const one = others.length === 1 ? others[0] : cards.length === 1 ? cards[0] : undefined;
-    if (off !== 0 && one) one.asAgendaPoints = agendaPoints(one) + off;
+    for (const { oid, points } of view[side].score_area) {
+      const card = state[side].scoreArea.find(c => c.instanceId === ids[oid]);
+      if (!card || points === undefined || points === agendaPoints(card)) continue;
+      if (points === (cardDef(card).agenda_points ?? 0)) delete card.asAgendaPoints;
+      else card.asAgendaPoints = points;
+    }
   }
 }
 
@@ -613,7 +613,7 @@ function recordedWindow(state: GameState, step: WindowStep, me: SideCode): Prior
 }
 
 /** What our engine works out for itself against what the page shows: a difference is a rule or effect we don't see. */
-function checkDerived(state: GameState, view: DsView, notes: string[]): void {
+function checkDerived(state: GameState, view: DsView, ids: Record<string, string>, notes: string[]): void {
   const compare = (what: string, ours: number, shown: number | undefined) => {
     if (shown !== undefined && shown !== ours) notes.push(`${what}: ${shown} on the page, ${ours} by our rules`);
   };
@@ -622,6 +622,10 @@ function checkDerived(state: GameState, view: DsView, notes: string[]): void {
   compare('memory', memoryLimit(state), view.runner.memory.limit);
   for (const side of ['corp', 'runner'] as const) {
     compare(`${side} score`, state[side].scoreArea.reduce((n, c) => n + agendaPoints(c), 0), view[side].agenda_points);
+  }
+  for (const card of view.servers.flatMap(s => s.root)) {
+    const ours = card.advancement_requirement === undefined ? undefined : findCardAnywhere(state, ids[card.oid]);
+    if (ours) compare(`${cardDef(ours).title}: advancement requirement`, advancementRequirement(state, ours), card.advancement_requirement);
   }
 }
 

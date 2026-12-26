@@ -129,6 +129,10 @@ export class Mirror {
     };
     const corpCard = (c: CardView) => card(c, c.isRezzed || !!c.faceUp);
     const cards = (list: CardView[]) => list.map(c => card(c));
+    const scored = (c: CardView): DsCard => {
+      const [turn, side] = c.scoredTurn?.split('-') ?? [];
+      return { ...card(c), points: c.asAgendaPoints ?? getCardDefinition(c.cardCode!).agenda_points ?? 0, ...(turn && { scored_on: { how: 'scored', turn: Number(turn), side: side as SideCode } }) };
+    };
     const { corp, runner } = view;
     // A run event is in the play area until its run ends (rules 8.6.5)
     const playing = state.activeRun?.finishesEvent && this.ids.view[state.activeRun.finishesEvent];
@@ -149,7 +153,7 @@ export class Mirror {
           hq_count: corp.hq.count,
           rd_count: corp.rd.count,
           identity: [card(corp.identity)],
-          score_area: cards(corp.scoreArea),
+          score_area: corp.scoreArea.map(scored),
         },
         runner: {
           credits: runner.credits,
@@ -164,7 +168,7 @@ export class Mirror {
           identity: [card(runner.identity)],
           rig: cards([...runner.rig.programs, ...runner.rig.hardware, ...runner.rig.resources]),
           heap: cards(runner.heap.filter(c => c.instanceId !== playing)),
-          score_area: cards(runner.scoreArea),
+          score_area: runner.scoreArea.map(scored),
         },
         servers: Object.values(corp.servers).map(s => ({ name: theirServer(s.id), ice: s.ice.map(corpCard), root: s.root.map(corpCard) })),
         archives: [
