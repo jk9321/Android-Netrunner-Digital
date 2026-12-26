@@ -39,7 +39,7 @@ import { RATES, cardRate, creditsLessCost, flatlineWorth, memo, stealWinWorth } 
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
 import { offeredValueWin, serverValue } from '../breachWorth';
-import { arrangeLineWorth, breachAccesses } from '../accessPrices';
+import { accessTrash, arrangeLineWorth, breachAccesses } from '../accessPrices';
 import { corpRezzes, creditNeeds, unknownRoutePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
@@ -461,8 +461,10 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     if (breachKey !== undefined && !e.noSteal) breaches!.set(breachKey, { breach, win, trashes, offClock });
   } else if (e.kind === 'breach') {
     // A run with no breach (noBreach) is still successful (6.9.5a, 6.9.5b): the riders alone
-    breach = successRiders(state, options);
-    if (options.successOffClock) offClock = [options.successOffClock];
+    // The bonus of a trash only where the line leaves the credits to pay it
+    const unpaid = options.successTrash && !accessTrash(state, options.successTrash, endPurse(state, first, e, new Set(e.gone.map(i => rig[i].instanceId)), e.pool + successGain(options, e)), e.grip);
+    breach = successRiders(state, unpaid ? { ...options, successBonus: 0 } : options);
+    if (options.successOffClock && !unpaid) offClock = [options.successOffClock];
   }
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
   // ice's guessed credits, in one call. The hosted and stealth credits the line spent are not on

@@ -1,4 +1,5 @@
 import { CardInstance, GameState, cardDef } from '../../core';
+import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
@@ -151,7 +152,9 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
       if (!state) return { noBreach: true, successBonus: 1 };
       const { value, card, server } = bestRootElsewhere(state, serverId);
       const trashed = card && value > 0 && isOpenScoreHit(state, card) ? trashNet(state, card, serverId ?? server!, undefined, state.runner.grip.length).lost : undefined;
-      return { noBreach: true, successBonus: value, ...(trashed !== undefined ? { successOffClock: { id: card!.instanceId, worth: trashed } } : {}) };
+      // A card the Runner knows is worth its trash here; one it doesn't know has no trash cost to ask the line's end for
+      const known = card && value > 0 && !hiddenFromRunner(card) ? { successTrash: card } : {};
+      return { noBreach: true, successBonus: value, ...known, ...(trashed !== undefined ? { successOffClock: { id: card!.instanceId, worth: trashed } } : {}) };
     },
     // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
     // Runner by then, accessPrices.ts accessCredits)

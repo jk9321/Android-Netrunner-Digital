@@ -1,4 +1,5 @@
 import { GameState } from '../../core';
+import { counters } from '../../core/engine/cardEffects';
 import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
@@ -215,7 +216,9 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 1 },
     // Its counters are the hand size (+1 each), priced on the board; the meat damage is paid as it installs
     runner: () => 0,
-    counters: { power: state => handSlotGain(state, 1) }, // A hand slot
+    // A hand slot each, priced together (the first ones win back core damage) and shared evenly, so all of them add up to
+    // the card's worth; the 2 it installs with while it holds none. One counter more or less reads the mean (approximation)
+    counters: { power: (state, card) => { const n = counters(card, 'power') || 2; return handSlotGain(state, n) / n; } },
   },
   // Basilar Synthgland 2KVJ
   '33086': {

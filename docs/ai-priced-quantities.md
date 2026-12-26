@@ -339,7 +339,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Owner:** `runnerCardValue` (`src/ai/cardValues.ts:77`): a profiled card's payouts (L-02 item 35) … [names `drawBonus`]
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:263`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:106`) (in the grip).
-- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:259`), `lostCards` (`src/ai/runner/walkWorth.ts:488`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
+- **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:259`), `lostCards` (`src/ai/runner/walkWorth.ts:490`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
 - **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1960`), `grainKeep` (`src/ai/walk/traversal.ts:1986`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 

@@ -7,7 +7,7 @@ import { trashClockStep } from '../src/ai/accessPrices';
 import { damageClock, evaluate } from '../src/ai/evaluate';
 import { agendaScorable, flatlineOdds, scoreOdds, threatDamage } from '../src/ai/damageClock';
 import { runOutcome } from '../src/ai/runner/read';
-import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
+import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 /**
@@ -19,6 +19,7 @@ const DJUPSTAD = '33102';
 const GIOAN = '35051';
 const BLOOD_IN_THE_WATER = '33039'; // its requirement is the number of cards in the grip
 const ORBITAL = '30068';
+const ATTINI = '34042';
 const HEDGE_FUND = '30075';
 const URTICA = '30045'; // Urtica Cipher, an asset the Corp can advance
 
@@ -185,5 +186,27 @@ describe('trashing a visible on-score hit takes it off the clock', () => {
     const phat = s.corp.servers['remote-9'].root[0].instanceId;
     expect(run(3).successOffClock?.id).toBe(phat);
     expect(run(2).successOffClock).toBeUndefined();
+  });
+
+  it('Pinhole Threading: a line that spends the trash money on ice gets neither the bonus nor the drop in the clock', () => {
+    // A rezzed Attini (three times 1 net damage unless the Runner pays 2) on Archives: Phật costs 3 to trash (rule 7.1.5)
+    const out = (credits: number) => {
+      const s = inReach();
+      installIceForTest(s, ATTINI, 'archives', true);
+      s.corp.credits = 0;
+      s.runner.grip.push(structuredClone(s.runner.grip[0]));
+      s.runner.credits = credits;
+      return ask(s, () => {
+        const options = CARDS['33013'].run!(s, 'archives');
+        const o = runOutcome(s, 'archives', options)!;
+        return { offered: options.successTrash?.cardCode === GIOAN, gone: o.after.corp.servers['remote-9'].root.length === 0, left: o.after.runner.credits };
+      });
+    };
+    for (const credits of [3, 4, 5, 6, 7, 8, 9, 10, 12]) {
+      const { offered, gone, left } = out(credits);
+      expect(gone, `${credits} credits, ${left} left`).toBe(offered && left >= 3);
+    }
+    expect(out(5).offered).toBe(true);
+    expect(out(12).gone).toBe(true);
   });
 });
