@@ -42,8 +42,8 @@ to find it quickly. A checked item with nothing found goes in the report's "Chec
 
 - **Plan switches** (`RULE-PLAN-SWITCHES`, `RULE-NUMBERS-SWITCHES`). From metrics `plan`: switches defined but never read (dead), folded names still read
   (should be zero), switches read once (candidate for folding). Each OFF switch has a reason in
-  `tests/codeHealth.test.ts` OFF_SWITCHES and a recent batch behind it; flag OFF switches with no batch in
-  `docs/ai-batch-log.md` for 2+ weeks. Folded names must THROW in `PLAN_OFF`/`planWith` (`src/ai/synergy.ts`).
+  `tests/codeHealth.test.ts` OFF_SWITCHES and a recent batch behind it; flag OFF switches with no run in
+  `docs/ai-batch-log.md` or `ci-queue/ran.md` (`RULE-PAIRED-BATCHES`) for 2+ weeks. Folded names must THROW in `PLAN_OFF`/`planWith` (`src/ai/synergy.ts`).
 - **One entry per card.** Per-card data lives in one entry in `src/ai/cards/<set>.ts`, joined in `index.ts`.
   Card codes in shared value files (metrics `cardCodeSpecialCases`, and the `CODES_IN_VALUE_FILES` list in
   `tests/codeHealth.test.ts`) may only shrink. Codes growing in `prompts.ts`/`runs.ts` are allowed (prompt
@@ -67,7 +67,7 @@ to find it quickly. A checked item with nothing found goes in the report's "Chec
 - **New cards in the AI.** Every card in a new set has an AI entry (values, synergy tags, profiles, effect
   formulas, counter worths as needed) and the older cards it interacts with were re-tagged. A new identity
   appears in a beta picker deck and in batch decks (`scripts/deck-playability.ts`).
-- **Balance claims** (`RULE-GOAL-WIN-RATE`). Win-rate claims cite a logged batch (`scripts/batch-log.mjs`) with games
+- **Balance claims** (`RULE-GOAL-WIN-RATE`). Win-rate claims cite a recorded run by its id (`RULE-PAIRED-BATCHES`) with games
   and SE. A merged switch with no paired batch is a finding.
 - **Speed.** Per-decision time at Hard (target ~1.0 s/decision) and per-game batch time; note regressions
   against the previous audit's numbers if they were recorded.
