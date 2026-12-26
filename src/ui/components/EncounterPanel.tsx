@@ -23,7 +23,7 @@ import { ClickIcon, Credits, SubroutineIcon } from './CreditIcon';
 import { Keyword } from './Keyword';
 import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { StatTumbler } from './StatTumbler';
-import { planBreakerEncounter } from '../encounterPlan';
+import { creditsForBreaker, planBreakerEncounter } from '../encounterPlan';
 import { useIceBroken, useSubroutineDelta } from '../tableFx';
 
 /** Retro terminal bracketed indicator: `[ ]` empty, `[■]` filled square when selected, `[×]` when broken. */
@@ -139,6 +139,18 @@ function chunkIndices(indices: number[], maxPerStep: number): number[][] {
   const out: number[][] = [];
   for (let i = 0; i < indices.length; i += size) out.push(indices.slice(i, i + size));
   return out;
+}
+
+/** What a plan's boosts and breaks cost together, hosted counters named beside the credits (Propeller: "2 power + 1c"). */
+function costOf(counters: { type: string; count: number } | null, credits: number, lost = 0): React.ReactNode {
+  return (
+    <>
+      {counters && `${counters.count} ${counters.type}`}
+      {counters && credits > 0 && ' + '}
+      {(!counters || credits > 0) && <Credits amount={credits} />}
+      {lost > 0 && <>, lose <Credits amount={lost} /></>}
+    </>
+  );
 }
 
 interface CommitPlan {
@@ -329,6 +341,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
     const fullPlan = planBreakerEncounter(state, ice, breaker, targetIndices);
     const breakMax = Math.max(1, script?.breakMax ?? 1);
+    const breakerCredits = creditsForBreaker(state, breaker);
 
     if (targetIndices.length === 0) {
       return {
@@ -375,6 +388,24 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       subroutineIndices: indices,
     }));
 
+    // It can't break them all this encounter, whatever is paid (a breaker that can't reach the strength says that instead)
+    if (fullPlan.breakLimit && Number.isFinite(fullPlan.boostsNeeded)) {
+      const { count, oncePerEncounter } = fullPlan.breakLimit;
+      return {
+        feasible: false,
+        needsBoost: strGap > 0,
+        actions: [],
+        pillCost: count > 0 ? `max ${count}` : '—',
+        costNode: 'Unavailable',
+        rankCost: Infinity,
+        breakMax,
+        disabledReason:
+          count > 0
+            ? `Select up to ${count} sub${count === 1 ? '' : 's'} (${oncePerEncounter ? 'one use' : 'limit'} per encounter)`
+            : seat.reason(breakActions[0]) ?? 'Unavailable',
+      };
+    }
+
     // Counter-spending breakers (Audrey v2, Revolver, etc.)
     if (script.breakCounter) {
       const cType = script.breakCounter;
@@ -395,7 +426,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
         const canBoostAndBreak =
           Number.isFinite(fullPlan.boostCredits) &&
           !!boostAction &&
-          runnerCredits >= fullPlan.boostCredits &&
+          breakerCredits >= fullPlan.boostCredits &&
           uses <= maxUses;
         if (canBoostAndBreak) {
           const boostActions: GameAction[] = Array.from({ length: fullPlan.boostsNeeded }, () => ({
@@ -422,7 +453,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
           costNode: `Needs +${strGap} str`,
           rankCost: Infinity,
           breakMax,
-          disabledReason: `Boost +${strGap} str first`,
+          disabledReason: fullPlan.boostBlocked ?? `Boost +${strGap} str first`,
         };
       }
 
@@ -460,7 +491,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       const canBoostAndBreak =
         Number.isFinite(fullPlan.totalCredits) &&
         !!boostAction &&
-        runnerCredits >= fullPlan.totalCredits &&
+        breakerCredits >= fullPlan.creditsNeeded &&
         breakActions.length > 0;
       if (canBoostAndBreak) {
         const boostActions: GameAction[] = Array.from({ length: fullPlan.boostsNeeded }, () => ({
@@ -472,8 +503,8 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
           feasible: true,
           needsBoost: true,
           actions: [...boostActions, ...breakActions],
-          pillCost: <Credits amount={fullPlan.totalCredits} />,
-          costNode: <Credits amount={fullPlan.totalCredits} />,
+          pillCost: costOf(fullPlan.boostCounters, fullPlan.totalCredits),
+          costNode: costOf(fullPlan.boostCounters, fullPlan.totalCredits, fullPlan.lostCredits),
           rankCost: fullPlan.totalCredits,
           breakMax,
           disabledReason: null,
@@ -483,22 +514,24 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       const canAffordOne =
         Number.isFinite(fullPlan.boostCredits) &&
         Number.isFinite(minBreakCost) &&
-        runnerCredits >= fullPlan.boostCredits + minBreakCost;
+        breakerCredits >= fullPlan.boostCredits + minBreakCost;
       const reason = Number.isFinite(fullPlan.totalCredits)
-        ? runnerCredits < fullPlan.totalCredits
+        ? breakerCredits < fullPlan.creditsNeeded
           ? selectedSubs.length === 0 && canAffordOne
-            ? `Tap subs to pick (need ${fullPlan.totalCredits}c for all, have ${runnerCredits}c)`
-            : `Need ${fullPlan.totalCredits}c (have ${runnerCredits}c)`
+            ? `Tap subs to pick (need ${fullPlan.creditsNeeded}c for all, have ${breakerCredits}c)`
+            : `Need ${fullPlan.creditsNeeded}c (have ${breakerCredits}c)`
           : `Needs +${strGap} str`
-        : row.own.length > 0
+        : fullPlan.boostBlocked
+          ? fullPlan.boostBlocked
+        : row.own.length > 0 && !Number.isFinite(fullPlan.boostsNeeded)
           ? `Boost with ${cardDef(breaker).title} ability first`
           : `Needs +${strGap} str`;
       return {
         feasible: false,
         needsBoost: true,
         actions: [],
-        pillCost: Number.isFinite(fullPlan.totalCredits) ? <Credits amount={fullPlan.totalCredits} /> : `-${strGap} str`,
-        costNode: Number.isFinite(fullPlan.totalCredits) ? <Credits amount={fullPlan.totalCredits} /> : `Needs +${strGap} str`,
+        pillCost: Number.isFinite(fullPlan.totalCredits) ? costOf(fullPlan.boostCounters, fullPlan.totalCredits) : `-${strGap} str`,
+        costNode: Number.isFinite(fullPlan.totalCredits) ? costOf(fullPlan.boostCounters, fullPlan.totalCredits) : `Needs +${strGap} str`,
         rankCost: Infinity,
         breakMax,
         disabledReason: reason,
@@ -507,14 +540,14 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
 
     // Already at strength: verify legality against engine legal actions (respects stealth credits & ice break restrictions)
     const firstLegal = breakActions.length > 0 && actions.some(a => sameEncounterAction(a, breakActions[0]));
-    const affordable = Number.isFinite(fullPlan.breakCredits) && runnerCredits >= fullPlan.breakCredits;
+    const affordable = Number.isFinite(fullPlan.breakCredits) && breakerCredits >= fullPlan.creditsNeeded;
     if (firstLegal && affordable) {
       return {
         feasible: true,
         needsBoost: false,
         actions: breakActions,
         pillCost: <Credits amount={fullPlan.breakCredits} />,
-        costNode: <Credits amount={fullPlan.breakCredits} />,
+        costNode: costOf(null, fullPlan.breakCredits, fullPlan.lostCredits),
         rankCost: fullPlan.breakCredits,
         breakMax,
         disabledReason: null,
@@ -525,10 +558,12 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
     const minBreakCost = breakUseCost(state, breaker, 1);
     const reason =
       !affordable && Number.isFinite(fullPlan.breakCredits)
-        ? selectedSubs.length === 0 && Number.isFinite(minBreakCost) && runnerCredits >= minBreakCost
-          ? `Tap subs to pick (need ${fullPlan.breakCredits}c for all, have ${runnerCredits}c)`
-          : `Need ${fullPlan.breakCredits}c (have ${runnerCredits}c)`
-        : firstReason ?? 'Unavailable';
+        ? selectedSubs.length === 0 && Number.isFinite(minBreakCost) && breakerCredits >= minBreakCost
+          ? `Tap subs to pick (need ${fullPlan.creditsNeeded}c for all, have ${breakerCredits}c)`
+          : `Need ${fullPlan.creditsNeeded}c (have ${breakerCredits}c)`
+        : script.breakMax < 1
+          ? `Break with ${cardDef(breaker).title}'s own ability`
+          : firstReason ?? 'Unavailable';
     return {
       feasible: false,
       needsBoost: false,
@@ -911,12 +946,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
       const boostCost = boostCostOf(state, breaker);
       const breakCost = script ? breakUseCost(state, breaker, 1) : Infinity;
       const plan = planBreakerEncounter(state, ice, breaker);
+      const breakerCredits = creditsForBreaker(state, breaker);
       const boostAction = actions.find(a => a.type === 'BOOST_BREAKER');
       const showBoostToMatch =
         !readOnly &&
         !!plan?.canBoostToMatch &&
         !!boostAction &&
-        runnerCredits >= plan.boostCredits;
+        breakerCredits >= plan.boostCredits;
       const showPassPill =
         !readOnly &&
         !allSubroutinesBroken &&
@@ -930,12 +966,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
         if (allSubroutinesBroken) return 'All broken';
         if (!matchesType) return 'Wrong type';
         if (!hasEnoughStrength) {
-          if (Number.isFinite(boostCost) && runnerCredits < boostCost) {
+          if (plan?.boostBlocked) return plan.boostBlocked;
+          if (Number.isFinite(boostCost) && breakerCredits < boostCost) {
             return `Needs +${strGap} str (need ${boostCost}c)`;
           }
           return `Needs +${strGap} str`;
         }
-        if (Number.isFinite(breakCost) && runnerCredits < breakCost) {
+        if (Number.isFinite(breakCost) && breakerCredits < breakCost) {
           return `Need ${breakCost}c to break`;
         }
         return activeTool.commit.disabledReason ?? 'Unavailable';
@@ -967,13 +1004,13 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
               <span
                 data-testid={`breaker-pass-cost-${breaker.instanceId}`}
                 className={`text-[10px] font-bold px-1.5 py-px rounded-[2px] border shrink-0 ${
-                  runnerCredits >= plan.totalCredits
+                  breakerCredits >= plan.creditsNeeded
                     ? 'bg-slate-900/90 border-slate-600/80 text-slate-200'
                     : 'bg-rose-950/60 border-rose-800/70 text-rose-300'
                 }`}
                 title={`Total cost to boost and break all remaining subroutines with ${cardDef(breaker).title}`}
               >
-                Pass: <Credits amount={plan.totalCredits} />
+                Pass: {costOf(plan.boostCounters, plan.totalCredits)}
               </span>
             )}
           </span>
@@ -1006,7 +1043,7 @@ export const EncounterPanel: React.FC<EncounterPanelProps> = ({
                 className={`${btn} bg-cyan-900/90 border-cyan-400 text-cyan-100 hover:bg-cyan-800`}
               >
                 <BoostIcon />
-                Boost to match (+{plan.boostStrGain} str, <Credits amount={plan.boostCredits} />)
+                Boost to match (+{plan.boostStrGain} str, {costOf(plan.boostCounters, plan.boostCredits)})
               </button>
             )}
             {actions.length === 0 && own.length === 0 && (

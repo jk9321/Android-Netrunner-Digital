@@ -180,7 +180,8 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // again (round 0's answer; round 1 declined it: clicks and access were worth less than draws); the yes line's shape
   // stays pinned. R-476 (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds, 0.30 a card): the yes line's breach
   // (2.80) no longer pays for its click (2.81), so the answer is no by 0.008; the line's shape is unchanged. In truth HQ
-  // holds 3 agendas in its 5 cards here (R&D 2 of 12)
+  // holds 3 agendas in its 5 cards here (R&D 2 of 12), so yes is the better answer, in 1 and in its twin 2: a change that
+  // brings it back is an improvement, not a failure
   it('1. aln815-T14 (Brân alone on HQ): no by a hair at the pool\'s odds, and the yes line is bypass, the Corp lets the run go (part 2), the breach', () => {
     const f = load<Hunt>('aln815-T14-n');
     expect(answer(f)).toBe('no');
@@ -216,7 +217,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // is to let the run go (as in 1), the line reaches, and the free run was declined. R-476 (HQ at the pool's odds,
   // hiddenPool.ts zoneAgendaOdds: 0.17 a card, 0.34 in the 2 unseen): the breach now prices above LEO's end, the Corp's
   // worst case for the Runner is LEO's stop (as in 4b), and the free run is taken (line 0.08). In truth HQ's 2 cards hold
-  // no agenda (R&D 4 of 25)
+  // no agenda (R&D 4 of 25), so no is the better answer: a change that brings it back is an improvement, not a failure
   // The control's board without its Docklands Pass: the bioroid price above is what it pins
   const withoutDocklands = (f: Hunt): Hunt => {
     const s = structuredClone(f.state);
