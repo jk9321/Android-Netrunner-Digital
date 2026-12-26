@@ -177,6 +177,7 @@ export const DeckSlot: React.FC<DeckSlotProps> = ({
         <img
           src={getCardImageUrl(s.identityCode)}
           alt=""
+          data-entrance-art={side}
           className={`w-full h-[72px] md:w-[196px] md:h-[146px] shrink-0 object-cover object-[50%_24%] bg-slate-900 border border-white/10 ${
             isCorp ? 'md:rounded-[6px]' : 'md:rounded-[2px]'
           }`}

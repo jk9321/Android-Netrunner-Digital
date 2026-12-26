@@ -17,7 +17,13 @@ import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
 import { TabletopHoverContext } from './ui/tabletopHover';
 import { preloadCardImages } from './ui/components/CardArtImage';
-import { BoardEntranceOverlay, collectGameStartArtUrls } from './ui/components/BoardEntranceOverlay';
+import {
+  BoardBootStage,
+  BoardEntranceOverlay,
+  EntranceOriginRects,
+  collectGameStartArtUrls,
+  shouldPlayBoardEntrance,
+} from './ui/components/BoardEntranceOverlay';
 import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
@@ -49,7 +55,7 @@ import { isMobileViewport, useIsTouchDevice, useViewportMode } from './ui/mobile
 /** What the app shows: the start screen (maybe joining from an invite link), a local game, or an online one. */
 type Screen =
   | { kind: 'start'; joinCode: string | null }
-  | { kind: 'local'; config: GameConfig }
+  | { kind: 'local'; config: GameConfig; entranceOrigins?: EntranceOriginRects }
   | { kind: 'online'; session: OnlineSession; myDeck?: DeckList };
 
 /**
@@ -122,11 +128,15 @@ export default function App() {
           joinCode={screen.joinCode}
           opening={firstLoad}
           onLeaveLink={homeAddress}
-          onStart={(corpDeck, runnerDeck, ai, difficulty) => {
+          onStart={(corpDeck, runnerDeck, ai, difficulty, entranceOrigins) => {
             const next = { corp: corpDeck.id, runner: runnerDeck.id };
             setLastDecks(next);
             saveLastDecks(next);
-            setScreen({ kind: 'local', config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty } });
+            setScreen({
+              kind: 'local',
+              config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty },
+              entranceOrigins,
+            });
           }}
           onOnline={(session, myDeck) => {
             saveSession(session);
@@ -159,6 +169,7 @@ export default function App() {
         key={config.seed}
         config={config}
         saved={start.saved?.config.seed === config.seed ? start.saved : null}
+        entranceOrigins={screen.entranceOrigins}
         onNewGame={() => {
           clearSavedGame();
           // Drop ?seed=... so a reload doesn't restart the old deal
@@ -189,12 +200,14 @@ export default function App() {
 function LocalGame({
   config,
   saved,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
 }: {
   config: GameConfig;
   saved: SavedGame | null;
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   onRematch: () => void;
   onSwapSides?: () => void;
@@ -205,6 +218,7 @@ function LocalGame({
       ctl={ctl}
       config={config}
       resumedFromSave={saved !== null}
+      entranceOrigins={entranceOrigins}
       onNewGame={onNewGame}
       onRematch={onRematch}
       onSwapSides={onSwapSides}
@@ -308,6 +322,7 @@ function GameScreen({
   config,
   myDeck,
   resumedFromSave = false,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
@@ -319,6 +334,8 @@ function GameScreen({
   myDeck?: DeckList;
   /** True when resuming a saved local game on page reload (skips start-of-game entrance). */
   resumedFromSave?: boolean;
+  /** Viewport rects of the Deck Picker's two chosen deck cards for the seamless picker -> aperture glide. */
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   /** Local games only. */
   onRematch?: () => void;
@@ -367,9 +384,10 @@ function GameScreen({
       config ? [config.corpDeck, config.runnerDeck] : [myDeck],
     ),
   );
-  const [showEntrance, setShowEntrance] = useState<boolean>(
-    () => !resumedFromSave && gameState.turnNumber === 0 && !gameState.winner && !shouldReduceMotion(),
+  const [showEntrance, setShowEntrance] = useState<boolean>(() =>
+    shouldPlayBoardEntrance(gameState, resumedFromSave, shouldReduceMotion()),
   );
+  const [bootStage, setBootStage] = useState<BoardBootStage | null>(() => (showEntrance ? 'standby' : null));
 
   // When the entrance overlay isn't running (resumed game or reduced motion), still warm the match decks once on mount
   useEffect(() => {
@@ -669,6 +687,7 @@ function GameScreen({
           />
         ) : (
         <div
+          data-board-boot={showEntrance && tableAnimationsOn && bootStage ? bootStage : undefined}
           className="min-h-screen lg:h-screen lg:overflow-hidden text-slate-100 flex flex-col font-mono selection:bg-cyber-neonYellow selection:text-black"
         >
           <GameHeader
@@ -1011,9 +1030,15 @@ function GameScreen({
             runnerIdentity={runner.identity}
             corpDeckName={config?.corpDeck.name ?? (myDeck?.side === 'corp' ? myDeck.name : undefined)}
             runnerDeckName={config?.runnerDeck.name ?? (myDeck?.side === 'runner' ? myDeck.name : undefined)}
+            playerSide={chromeSide}
             corpOnBottom={corpOnBottom}
             preloadUrls={startPreloadUrls}
-            onDone={() => setShowEntrance(false)}
+            originRects={entranceOrigins}
+            onBootStageChange={setBootStage}
+            onDone={() => {
+              setBootStage(null);
+              setShowEntrance(false);
+            }}
           />
         )}
       </SeatContext.Provider>

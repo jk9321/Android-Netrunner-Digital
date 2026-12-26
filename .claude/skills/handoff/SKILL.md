@@ -73,7 +73,7 @@ list and what was done (updated / left, why / tracker row), plus any reader you 
 Test name -> what it pins (one line each). For rules changes, the rule number it cites (`RULE-CITE-RULES-PDF`). For AI changes, the scenario test that pins the hole.
 
 ## Batches / measurements (AI work only)
-Run ids, base_run pairing, games, result vs gate, `scripts/batch-log.mjs` entry. "n/a" otherwise.
+Run ids, base_run pairing, games, result vs gate, where the run is recorded (`RULE-PAIRED-BATCHES`). "n/a" otherwise.
 
 ## Not checked / known gaps
 What you did not verify (e.g. "didn't run e2e locally", "only tested Normal difficulty"). A quiet area is not
