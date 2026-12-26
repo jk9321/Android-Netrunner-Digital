@@ -135,6 +135,12 @@ export const SIMPLE = {
    * front of each remote whose root holds a non-agenda card and no ice (the wide step).
    */
   wideCopies: 3,
+  /**
+   * The engine plan (corp/deckPlan.ts): a deck whose starting decklist holds this many damage engine cards (Bladderwort,
+   * Phật Gioan Baotixita) plays it. Five, not the trait rule's three: of 106 published AU Co. lists, 71 hold six and 16
+   * five, while the lists with three hold one kind only, and the plan lost wins on one of those.
+   */
+  engineCopies: 5,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
   planSteps: [] as string[],
   /**
@@ -303,8 +309,8 @@ export const deckCountsIcedRoots = (s: GameState): boolean => startingCorpCards(
 /** The iced-root payoff that pays out (Fully Operational), not the one that places counters (Flood the Market). */
 const icedRootsPayoff = (code: string): boolean => countsIcedRootsOf(code) && !placesCountersOf(code);
 
-/** This deck's plan (corp/deckPlan.ts deckPlan, the plan traits' one reader) at SIMPLE.wideCopies copies. */
-const planOf = (s: GameState): DeckPlan => deckPlan(s, SIMPLE.wideCopies);
+/** This deck's plan (corp/deckPlan.ts deckPlan, the plan traits' one reader) at SIMPLE.engineCopies and SIMPLE.wideCopies copies. */
+const planOf = (s: GameState): DeckPlan => deckPlan(s, { engine: SIMPLE.engineCopies, wide: SIMPLE.wideCopies });
 
 /**
  * Whether the engine play may stand over the pick: an engine deck (planOf 'engine'), the Corp's own decision on its turn

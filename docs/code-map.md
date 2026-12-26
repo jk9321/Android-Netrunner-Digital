@@ -52,7 +52,7 @@ goes in the shared files.
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
-| A Corp deck's one plan (engine, wide or none; first trait in order), the only reader of the plan traits | `corp/deckPlan.ts` (`deckPlan`) |
+| A Corp deck's one plan (engine, wide or none; first trait in order, each at its own copies: `SIMPLE.engineCopies`, `SIMPLE.wideCopies`), the only reader of the plan traits | `corp/deckPlan.ts` (`deckPlan`) |
 | The engine plan over the Corp's final pick: engine cards behind ice, rezzed at their window, Archives guarded, digging | `corp/enginePlan.ts` (`enginePlay`); the gate `simpleCorp.ts` `engineOverrides` |
 | The Corp's shared owners: hold walk, pools, rez money, legal list, stopper readings and the let-in | `corp/` (`hold.ts`, `pools.ts`, `rezMoney.ts`, `legal.ts`, `rez.ts`) |
 | Ice against the Runner's rig: remote locked, ice fits, the runner-turn hold count, the central ice order | `iceFit.ts` (`remoteLocked`, `iceFitsRig`, `runnerTurnHold`, `thinnestCentrals`) |

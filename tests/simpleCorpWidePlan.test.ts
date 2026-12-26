@@ -26,7 +26,7 @@ function game(corp: string): GameState {
 }
 
 /** The wide plan trait, through the one reader of the plan traits. */
-const widePlanDeck = (s: GameState) => deckPlan(s, SIMPLE.wideCopies) === 'wide';
+const widePlanDeck = (s: GameState) => deckPlan(s, { engine: SIMPLE.engineCopies, wide: SIMPLE.wideCopies }) === 'wide';
 
 describe('the wide plan trait reads both facts in the starting decklist (deckPlan)', () => {
   it('High Speed Rail and butts in seats play the plan; decks without both facts do not', () => {

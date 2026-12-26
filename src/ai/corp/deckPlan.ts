@@ -41,29 +41,31 @@ export const engineCard = (c: CardInstance): boolean => {
   return typeOf(c) === 'asset' && !isTrap(c.cardCode) && !!(on?.turn_begins || on?.discard_phase_ends);
 };
 /**
- * The engine deck's trait (Jeff's deck trait rule, read from the starting decklist like every trait): `copies`
- * copies of an engine card that damages the Runner on the Corp's own turn (its CardAI corpTurnDamage, the damage clock's
- * fact). On for the AU Co. lists that build around Bladderwort and Phật behind ice (and a Hyoubu list with three
- * Bladderwort, the same plan); a turn-start asset alone is too wide (most Corps run one) and the damage fact alone takes
- * in a paid ability (Reaper Function).
+ * The engine deck's trait (read from the starting decklist like every trait, at its own number of copies,
+ * SIMPLE.engineCopies): `copies` copies of an engine card that damages the Runner on the Corp's own turn (its CardAI
+ * corpTurnDamage, the damage clock's fact), combined across the cards. On for the AU Co. lists that build around both
+ * Bladderwort and Phật behind ice; a turn-start asset alone is too wide (most Corps run one) and the damage fact alone
+ * takes in a paid ability (Reaper Function).
  */
 const engineDamageDeck = (s: GameState, copies: number): boolean =>
   startingCorpCards(s).filter(c => engineCard(c) && CARDS[c.cardCode]?.corpTurnDamage !== undefined).length >= copies;
 
 /** A deck's plan: the engine plan (enginePlan.ts), the wide plan (simpleCorp.ts's plan steps), or neither. */
 export type DeckPlan = 'engine' | 'wide' | 'none';
+/** The copies each plan's trait needs in the starting decklist. */
+export type PlanCopies = Record<Exclude<DeckPlan, 'none'>, number>;
 
 /**
  * The plans in the order they are tried: a deck takes the first whose trait it has, so two plans never both act. No list
  * in the Standard pool has both traits, so the order is untested.
  */
-const PLAN_ORDER: [DeckPlan, (s: GameState, copies: number) => boolean][] = [
+const PLAN_ORDER: [Exclude<DeckPlan, 'none'>, (s: GameState, copies: number) => boolean][] = [
   ['engine', engineDamageDeck],
   ['wide', widePlanDeck],
 ];
 
 /**
- * The Corp deck's plan, the one reader of the plan traits, each on at `copies` copies in the starting decklist
- * (simpleCorp.ts SIMPLE.wideCopies). It never changes mid-game.
+ * The Corp deck's plan, the one reader of the plan traits, each on at its own number of copies in the starting decklist
+ * (simpleCorp.ts SIMPLE.engineCopies, SIMPLE.wideCopies). It never changes mid-game.
  */
-export const deckPlan = (s: GameState, copies: number): DeckPlan => PLAN_ORDER.find(([, has]) => has(s, copies))?.[0] ?? 'none';
+export const deckPlan = (s: GameState, copies: PlanCopies): DeckPlan => PLAN_ORDER.find(([plan, has]) => has(s, copies[plan]))?.[0] ?? 'none';

@@ -6,7 +6,7 @@ import { deckPlan } from '../src/ai/corp/deckPlan';
 import { enginePlay } from '../src/ai/corp/enginePlan';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
-// The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with 3+ copies of an engine card that damages on the
+// The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with SIMPLE.engineCopies (5) copies of engine cards that damages on the
 // Corp's own turn puts its engine cards behind ice.
 const BLADDERWORT = '33041'; // turn-start asset, damage on the Corp's turn
 const PHAT = '35051'; // discard-phase asset, damage on the Corp's turn
@@ -26,16 +26,19 @@ function deck(hq: string[], rd: string[]): GameState {
   s.corp.credits = 6;
   return s;
 }
-/** An engine deck (three Bladderwort in R&D besides `rd`) in its action phase. */
-const engineDeck = (hq: string[], rd: string[] = []) => deck(hq, [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+/** An engine deck (three Bladderwort and three Phật in R&D besides `rd`) in its action phase. */
+const ENGINE = [BLADDERWORT, BLADDERWORT, BLADDERWORT, PHAT, PHAT, PHAT];
+const engineDeck = (hq: string[], rd: string[] = []) => deck(hq, [...ENGINE, ...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
 const credit: GameAction = { type: 'GAIN_CREDIT', player: 'corp' };
 /** The engine deck trait, through the one reader of the plan traits. */
-const engineDamageDeck = (s: GameState) => deckPlan(s, SIMPLE.wideCopies) === 'engine';
+const copies = () => ({ engine: SIMPLE.engineCopies, wide: SIMPLE.wideCopies });
+const engineDamageDeck = (s: GameState) => deckPlan(s, copies()) === 'engine';
 
 describe('the engine deck trait counts damage engine cards in the starting decklist (engineDamageDeck)', () => {
-  it('3 copies combined across the cards switch it on, 2 do not', () => {
-    expect(engineDamageDeck(deck([PHAT], [BLADDERWORT, BLADDERWORT, HEDGE]))).toBe(true);
-    expect(engineDamageDeck(deck([PHAT], [BLADDERWORT, HEDGE, HEDGE]))).toBe(false);
+  it('6 copies combined across the cards (the published AU Co. lists) switch it on, 3 of one kind do not', () => {
+    expect(engineDamageDeck(deck([PHAT], [BLADDERWORT, BLADDERWORT, BLADDERWORT, PHAT, PHAT, HEDGE]))).toBe(true);
+    expect(engineDamageDeck(deck([PHAT], [PHAT, PHAT, HEDGE]))).toBe(false);
+    expect(engineDamageDeck(deck([], [BLADDERWORT, BLADDERWORT, BLADDERWORT, HEDGE]))).toBe(false);
   });
   it('a turn-start asset with no damage (Cohort) or a paid damage asset with no turn trigger (Reaper Function) does not count', () => {
     expect(engineDamageDeck(deck([], [COHORT, COHORT, COHORT, HEDGE]))).toBe(false);
@@ -48,9 +51,9 @@ describe("a deck's one plan (deckPlan)", () => {
   const THREE_POINTS = '30069'; // Send a Message: three scores win
   it('a deck with both plan traits plays the first in order, the engine plan', () => {
     const wide = [FLOOD, FLOOD, FLOOD, THREE_POINTS, THREE_POINTS, THREE_POINTS];
-    expect(deckPlan(deck([], wide), SIMPLE.wideCopies)).toBe('wide');
-    expect(deckPlan(deck([], [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...wide]), SIMPLE.wideCopies)).toBe('engine');
-    expect(deckPlan(deck([], [HEDGE, HEDGE, HEDGE]), SIMPLE.wideCopies)).toBe('none');
+    expect(deckPlan(deck([], wide), copies())).toBe('wide');
+    expect(deckPlan(deck([], [...ENGINE, ...wide]), copies())).toBe('engine');
+    expect(deckPlan(deck([], [HEDGE, HEDGE, HEDGE]), copies())).toBe('none');
   });
 });
 
@@ -100,7 +103,7 @@ describe('where the engine play may stand (engineOverrides) and the agent', () =
     installIceForTest(s, ICE, 'remote-1', false);
     return s;
   };
-  const engine = () => board([BLADDERWORT, BLADDERWORT, BLADDERWORT]);
+  const engine = () => board([BLADDERWORT, BLADDERWORT, BLADDERWORT, PHAT, PHAT]);
   it("an engine deck's agent puts the engine card behind the open iced remote", () => {
     const s = engine();
     expect(engineOverrides(s, s, false)).toBe(true);
@@ -119,7 +122,7 @@ describe('where the engine play may stand (engineOverrides) and the agent', () =
   it('a pick that starts a win this turn stands: the kill\'s rez at the turn start, not the engine card\'s', () => {
     // Rule 5.6.1: non-ice cards are rezzed in the window before the turn begins. With 3 credits and one card in the grip,
     // Reaper Function's rez is the kill (2 net damage as the turn begins); Bladderwort's rez first would leave 2 credits
-    const s = deck([HEDGE], [BLADDERWORT, BLADDERWORT, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+    const s = deck([HEDGE], [BLADDERWORT, BLADDERWORT, PHAT, PHAT, PHAT, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
     installIceForTest(s, ICE, 'remote-1', true);
     installCorpForTest(s, BLADDERWORT, 'remote-1', false);
     const reaper = installCorpForTest(s, REAPER, 'remote-2', false);
