@@ -20,6 +20,7 @@ import { preloadCardImages } from './ui/components/CardArtImage';
 import {
   BoardBootStage,
   BoardEntranceOverlay,
+  EntranceOriginRects,
   collectGameStartArtUrls,
   shouldPlayBoardEntrance,
 } from './ui/components/BoardEntranceOverlay';
@@ -54,7 +55,7 @@ import { isMobileViewport, useIsTouchDevice, useViewportMode } from './ui/mobile
 /** What the app shows: the start screen (maybe joining from an invite link), a local game, or an online one. */
 type Screen =
   | { kind: 'start'; joinCode: string | null }
-  | { kind: 'local'; config: GameConfig }
+  | { kind: 'local'; config: GameConfig; entranceOrigins?: EntranceOriginRects }
   | { kind: 'online'; session: OnlineSession; myDeck?: DeckList };
 
 /**
@@ -127,11 +128,15 @@ export default function App() {
           joinCode={screen.joinCode}
           opening={firstLoad}
           onLeaveLink={homeAddress}
-          onStart={(corpDeck, runnerDeck, ai, difficulty) => {
+          onStart={(corpDeck, runnerDeck, ai, difficulty, entranceOrigins) => {
             const next = { corp: corpDeck.id, runner: runnerDeck.id };
             setLastDecks(next);
             saveLastDecks(next);
-            setScreen({ kind: 'local', config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty } });
+            setScreen({
+              kind: 'local',
+              config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty },
+              entranceOrigins,
+            });
           }}
           onOnline={(session, myDeck) => {
             saveSession(session);
@@ -164,6 +169,7 @@ export default function App() {
         key={config.seed}
         config={config}
         saved={start.saved?.config.seed === config.seed ? start.saved : null}
+        entranceOrigins={screen.entranceOrigins}
         onNewGame={() => {
           clearSavedGame();
           // Drop ?seed=... so a reload doesn't restart the old deal
@@ -194,12 +200,14 @@ export default function App() {
 function LocalGame({
   config,
   saved,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
 }: {
   config: GameConfig;
   saved: SavedGame | null;
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   onRematch: () => void;
   onSwapSides?: () => void;
@@ -210,6 +218,7 @@ function LocalGame({
       ctl={ctl}
       config={config}
       resumedFromSave={saved !== null}
+      entranceOrigins={entranceOrigins}
       onNewGame={onNewGame}
       onRematch={onRematch}
       onSwapSides={onSwapSides}
@@ -313,6 +322,7 @@ function GameScreen({
   config,
   myDeck,
   resumedFromSave = false,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
@@ -324,6 +334,8 @@ function GameScreen({
   myDeck?: DeckList;
   /** True when resuming a saved local game on page reload (skips start-of-game entrance). */
   resumedFromSave?: boolean;
+  /** Viewport rects of the Deck Picker's two chosen deck cards for the seamless picker -> aperture glide. */
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   /** Local games only. */
   onRematch?: () => void;
@@ -1021,6 +1033,7 @@ function GameScreen({
             playerSide={chromeSide}
             corpOnBottom={corpOnBottom}
             preloadUrls={startPreloadUrls}
+            originRects={entranceOrigins}
             onBootStageChange={setBootStage}
             onDone={() => {
               setBootStage(null);

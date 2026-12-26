@@ -63,6 +63,29 @@ describe('BoardEntranceOverlay (Aperture Split & Deal)', () => {
     expect(html).toContain('data-testid="entrance-curtain-top" data-side="runner"');
     expect(html).toContain('data-testid="entrance-curtain-bottom" data-side="corp"');
     expect(html).toContain('data-testid="entrance-sync-bar" data-faction="neutral-corp"');
+    expect(html).toContain('data-entrance-stage="lock"');
+  });
+
+  it('starts in gather stage at Deck Picker coordinates and keeps Runner on the left when Runner deck was on the left', () => {
+    const state = newGame();
+    const html = renderToStaticMarkup(
+      <BoardEntranceOverlay
+        corpIdentity={state.corp.identity}
+        runnerIdentity={state.runner.identity}
+        playerSide="runner"
+        corpOnBottom={false}
+        preloadUrls={[]}
+        originRects={{
+          runner: { cx: 300, cy: 220, width: 196, height: 146 },
+          corp: { cx: 980, cy: 220, width: 196, height: 146 },
+        }}
+        onDone={() => {}}
+      />,
+    );
+
+    expect(html).toContain('data-entrance-stage="gather"');
+    expect(html).toContain('data-corp-on-left="false"');
+    expect(html).toContain('fx-entrance-no-transition');
   });
 });
 

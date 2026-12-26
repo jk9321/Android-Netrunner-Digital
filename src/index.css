@@ -2599,8 +2599,11 @@
   will-change: transform, opacity;
   transform-origin: center center;
   transition:
-    transform 390ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 180ms ease-out;
+}
+.fx-entrance-no-transition {
+  transition: none !important;
 }
 @keyframes fx-entrance-dock-pulse {
   0% {

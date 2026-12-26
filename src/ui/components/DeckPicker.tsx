@@ -19,6 +19,7 @@ import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
 import { DeckListColumn } from './DeckListColumn';
 import { DeckSlot } from './DeckSlot';
+import { captureDeckPickerOrigins } from './BoardEntranceOverlay';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import { OpeningChoices } from './OpeningChoices';
 import {
@@ -64,7 +65,13 @@ interface DeckPickerProps {
   initialRunnerDeckId: string;
   /** The site's first screen: only the ways to play, and the decks once one is picked. */
   opening?: boolean;
-  onStart: (corpDeck: DeckList, runnerDeck: DeckList, ai: SideCode | null, difficulty: Difficulty) => void;
+  onStart: (
+    corpDeck: DeckList,
+    runnerDeck: DeckList,
+    ai: SideCode | null,
+    difficulty: Difficulty,
+    originRects?: import('./BoardEntranceOverlay').EntranceOriginRects,
+  ) => void;
   /** Hosted or joined an online game: the session to play it with (plus the player's own deck for start-of-game art warming). */
   onOnline?: (session: OnlineSession, myDeck?: DeckList) => void;
   /** Opened from an invite link (/play/K7QM-2X): Join, with this code filled in and looked up. */
@@ -392,8 +399,15 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     go();
   };
   const startLocal = () => {
+    const origins = captureDeckPickerOrigins();
     rememberPlayedDecks([corpId, runnerId]);
-    onStart(deckById(corpId)!, deckById(runnerId)!, mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null, AI_DIFFICULTY);
+    onStart(
+      deckById(corpId)!,
+      deckById(runnerId)!,
+      mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null,
+      AI_DIFFICULTY,
+      origins,
+    );
   };
 
   return (
