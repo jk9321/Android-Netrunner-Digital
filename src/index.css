@@ -1433,15 +1433,22 @@
 .fx-gameover-corp-bar {
   animation: fx-gameover-corp-bar 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+@keyframes fx-gameover-ecg-window {
+  0% { transform: translateX(-100%); opacity: 0.65; }
+  38% { transform: translateX(-26%); opacity: 1; }
+  68% { transform: translateX(0%); opacity: 1; }
+  100% { transform: translateX(0%); opacity: 0; }
+}
 @keyframes fx-gameover-ecg {
-  0% { stroke-dashoffset: 680; opacity: 0.6; }
-  38% { stroke-dashoffset: 180; opacity: 1; }
-  68% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
+  0% { transform: translateX(100%); }
+  38% { transform: translateX(26%); }
+  68% { transform: translateX(0%); }
+  100% { transform: translateX(0%); }
+}
+.fx-gameover-ecg-window {
+  animation: fx-gameover-ecg-window 1140ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 .fx-gameover-ecg {
-  stroke-dasharray: 680;
-  stroke-dashoffset: 680;
   animation: fx-gameover-ecg 1140ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 @keyframes fx-gameover-flatline-edge {
@@ -2113,6 +2120,7 @@
   .fx-gameover-shutter-top,
   .fx-gameover-shutter-bottom,
   .fx-gameover-corp-bar,
+  .fx-gameover-ecg-window,
   .fx-gameover-ecg,
   .fx-gameover-flatline-edge,
   .fx-gameover-stack-bar,
@@ -2287,6 +2295,7 @@
 :root[data-animations='off'] .fx-gameover-shutter-top,
 :root[data-animations='off'] .fx-gameover-shutter-bottom,
 :root[data-animations='off'] .fx-gameover-corp-bar,
+:root[data-animations='off'] .fx-gameover-ecg-window,
 :root[data-animations='off'] .fx-gameover-ecg,
 :root[data-animations='off'] .fx-gameover-flatline-edge,
 :root[data-animations='off'] .fx-gameover-stack-bar,

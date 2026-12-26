@@ -271,17 +271,20 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.34em] text-rose-300/90 mb-2">
                 {bannerEyebrow}
               </div>
-              <svg className="w-full h-16 mx-auto overflow-visible" viewBox="0 0 640 72" fill="none">
-                <path
-                  className="fx-gameover-ecg"
-                  d="M 0 36 L 140 36 L 158 36 L 170 10 L 184 64 L 198 6 L 212 52 L 224 36 L 640 36"
-                  stroke="#fb7185"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ filter: 'drop-shadow(0 0 8px rgba(244,63,94,0.85))' }}
-                />
-              </svg>
+              <div className="w-full h-16 mx-auto overflow-hidden">
+                <div className="fx-gameover-ecg-window w-full h-full overflow-hidden">
+                  <svg className="fx-gameover-ecg w-full h-full" viewBox="0 0 640 72" fill="none">
+                    <path
+                      d="M 0 36 L 140 36 L 158 36 L 170 10 L 184 64 L 198 6 L 212 52 L 224 36 L 640 36"
+                      stroke="#fb7185"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ filter: 'drop-shadow(0 0 8px rgba(244,63,94,0.85))' }}
+                    />
+                  </svg>
+                </div>
+              </div>
               <div className="font-cyber font-black text-4xl sm:text-5xl text-rose-100 tracking-[0.18em] mt-1 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
                 {bannerHeadline}
               </div>
