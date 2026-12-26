@@ -222,6 +222,7 @@ const goldFarmerSub: Subroutine = {
   },
 };
 
+const GOLD_FARMER_LOSS = 1;
 const goldFarmer: CardScript = {
   triggers: {
     subroutines_broken: (ctx, e) => {
@@ -229,11 +230,11 @@ const goldFarmer: CardScript = {
       const printed = printedIndex(ctx.state, ctx.card, 2);
       const n = e.indices.filter(printed).length;
       if (n === 0) return;
-      const lost = loseCredits(ctx.state, 'runner', n);
+      const lost = loseCredits(ctx.state, 'runner', n * GOLD_FARMER_LOSS);
       addLog(ctx.state, 'corp', `The Runner lost ${lost} [credit] (Gold Farmer).`);
     },
   },
-  ice: { subroutines: [goldFarmerSub, goldFarmerSub] },
+  ice: { breakLoses: GOLD_FARMER_LOSS, subroutines: [goldFarmerSub, goldFarmerSub] },
   ...goldFarmerFlow.script,
 };
 

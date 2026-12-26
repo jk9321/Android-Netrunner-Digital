@@ -5,13 +5,19 @@ import {
   breakerStrength,
   breakUseCost,
   cardDef,
+  grantedBefore,
+  iceScript,
   iceStrength,
   iceSubroutines,
   iceSubtypes,
   installedIcebreakers,
 } from '../core';
+import { abilityPurpose, counters, stealthCredits } from '../core/engine/cardEffects';
+import { breakableTogether } from '../core/engine/ice';
+import { activeIceScript } from '../core/engine/lostAbilities';
 import type { CardInstance } from '../core/types/card';
 import type { GameState, ServerState } from '../core/types/state';
+import type { CounterType } from '../core/scripts/types';
 import { scriptBreakerTypes } from './components/IceTypeIcons';
 
 interface BreakerEncounterPlan {
@@ -22,22 +28,35 @@ interface BreakerEncounterPlan {
   boostCost: number;
   boostsNeeded: number;
   boostStrGain: number;
+  /** Credits for those boosts; Infinity when the breaker can't reach the strength (see boostBlocked). */
   boostCredits: number;
+  /** Hosted counters those boosts spend instead of credits (Propeller), or null. */
+  boostCounters: { type: CounterType; count: number } | null;
+  /** Why the boosts can't be paid with what they may be paid from (too few hosted counters or stealth credits), or null. */
+  boostBlocked: string | null;
+  /**
+   * Set when the breaker can't break all the asked subroutines in this encounter, whatever the credits: how many it can
+   * (Slap Vandal's one use an encounter; the ice's own limit: Akhet, Hammer).
+   */
+  breakLimit: { count: number; oncePerEncounter: boolean } | null;
   breakSteps: number[][];
   breakCost: number;
   breakCredits: number;
   totalCredits: number;
-  /** True when the breaker needs 2+ credit boosts to match strength and uses credits (not discard). */
+  /** Credits the Runner loses for breaking them (Gold Farmer). */
+  lostCredits: number;
+  /** Credits to hold before starting: the total, plus what is lost before the last break is paid. */
+  creditsNeeded: number;
+  /** True when the breaker needs 2+ boosts to match strength and can pay for them in credits or counters (not discard). */
   canBoostToMatch: boolean;
-  /** True when the breaker already matches strength, needs 2+ break actions, and uses credits (not counters). */
-  canBreakAll: boolean;
 }
 
 /**
  * Pure encounter cost planner for one installed icebreaker against one piece of ice.
  * Computes exact credit boosts needed to match strength and minimum BREAK_SUBROUTINE calls
  * (respecting `breakMax`) so EncounterPanel can offer one-click "Boost to match", "Break all",
- * and a total "Pass: Zc" cost pill.
+ * and a total "Pass: Zc" cost pill. The plan is a sequence of actions, so every limit that a later step could hit counts
+ * here, not only the first step's legality: hosted counters, stealth credits, uses per encounter, the ice's break limits.
  */
 export function planBreakerEncounter(
   state: GameState,
@@ -65,11 +84,23 @@ export function planBreakerEncounter(
   let boostsNeeded = 0;
   let boostCredits = 0;
   let boostStrGain = 0;
+  let boostCounters: BreakerEncounterPlan['boostCounters'] = null;
+  let boostBlocked: string | null = null;
   if (strGap > 0) {
     if (creditBoostable) {
       boostsNeeded = Math.ceil(strGap / boostAmount);
       boostCredits = boostsNeeded * boostCost;
       boostStrGain = boostsNeeded * boostAmount;
+      if (script.boostCounter) {
+        boostCounters = { type: script.boostCounter, count: boostsNeeded };
+        const left = counters(breaker, script.boostCounter);
+        if (left < boostsNeeded) boostBlocked = `Needs ${boostsNeeded} ${script.boostCounter} for +${strGap} str (${left} left)`;
+      } else if (script.boostStealthOnly && state.activeRun) {
+        // Before a run the stealth cards that pay only during runs are not counted yet, so nothing is refused then
+        const stealth = stealthCredits(state, breaker);
+        if (stealth < boostCredits) boostBlocked = `Needs ${boostCredits}c from stealth cards (have ${stealth}c)`;
+      }
+      if (boostBlocked) boostCredits = Infinity;
     } else {
       boostsNeeded = Infinity;
       boostCredits = Infinity;
@@ -97,29 +128,36 @@ export function planBreakerEncounter(
   const altSteps = alt && alt.max > 0 ? stepsOf(alt.max) : null;
   const breakSteps = altSteps && stepsCost(altSteps) < stepsCost(printedSteps) ? altSteps : printedSteps;
 
+  const perEncounter = script.breakUsesPerEncounter;
+  const allowedByUses = perEncounter === undefined ? Infinity : perEncounter * script.breakMax;
+  const breakable = Math.min(allowedByUses, breakableTogether(state, ice, breaker, unbroken).length);
+  const breakLimit = breakable < unbroken.length ? { count: breakable, oncePerEncounter: perEncounter === 1 && breakable === allowedByUses } : null;
+
+  const lossPerSub = activeIceScript(state, ice)?.breakLoses ?? 0;
+  const firstPrinted = lossPerSub ? grantedBefore(state, ice) : 0;
+  const printedCount = lossPerSub ? iceScript(ice)?.subroutines.length ?? 0 : 0;
+  const lossOf = (indices: number[]) => lossPerSub * indices.filter(i => i >= firstPrinted && i < firstPrinted + printedCount).length;
+  const lostCredits = lossOf(breakSteps.flat());
+  const lostBeforeLast = lossOf(breakSteps.slice(0, -1).flat());
+
   const breakCost = breakUseCost(state, breaker, 1);
-  const creditBreakable = !script.breakCounter && Number.isFinite(script.breakCost(state, breaker));
+  // breakMax 0: it breaks with a card ability of its own, not this action (Matryoshka)
+  const creditBreakable = !script.breakCounter && script.breakMax > 0 && Number.isFinite(script.breakCost(state, breaker));
   const breakCredits =
     breakSteps.length === 0 ? 0 : creditBreakable ? stepsCost(breakSteps) : Infinity;
 
   const totalCredits =
-    matchesType && !interfaceBlocked && Number.isFinite(boostCredits) && Number.isFinite(breakCredits)
+    matchesType && !interfaceBlocked && !breakLimit && Number.isFinite(boostCredits) && Number.isFinite(breakCredits)
       ? boostCredits + breakCredits
       : Infinity;
 
   const canBoostToMatch =
     matchesType &&
     !interfaceBlocked &&
+    !boostBlocked &&
     Number.isFinite(boostsNeeded) &&
     boostsNeeded > 1 &&
     creditBoostable;
-
-  const canBreakAll =
-    matchesType &&
-    !interfaceBlocked &&
-    strGap === 0 &&
-    breakSteps.length > 1 &&
-    creditBreakable;
 
   return {
     matchesType,
@@ -130,14 +168,22 @@ export function planBreakerEncounter(
     boostsNeeded,
     boostStrGain,
     boostCredits,
+    boostCounters,
+    boostBlocked,
+    breakLimit,
     breakSteps,
     breakCost,
     breakCredits,
     totalCredits,
+    lostCredits,
+    creditsNeeded: totalCredits + lostBeforeLast,
     canBoostToMatch,
-    canBreakAll,
   };
 }
+
+/** Credits the Runner can spend on this breaker's abilities now, with those only programs may use (Mantle). */
+export const creditsForBreaker = (state: GameState, breaker: CardInstance): number =>
+  availableCredits(state, 'runner', abilityPurpose(breaker));
 
 /**
  * Viewer-safe hover summary for a server's Run button: counts protecting ice and summarizes
@@ -190,30 +236,40 @@ export function serverRunPreview(
   const credits = availableCredits(state, 'runner');
   let knownTotal = 0;
   let allRezzedBreakable = true;
+  /** Hosted counters the best breakers spend on boosts across this server's ice, by breaker. */
+  const countersSpent = new Map<CardInstance, number>();
+  let countersShort = false;
 
   for (const ice of rezzedIce) {
     const def = cardDef(ice);
     const str = iceStrength(state, ice);
     const subsCount = iceSubroutines(state, ice).length;
     const allSubs = Array.from({ length: subsCount }, (_, idx) => idx);
-    let best: { title: string; cost: number } | null = null;
+    let best: { breaker: CardInstance; cost: number; counters: BreakerEncounterPlan['boostCounters'] } | null = null;
     for (const breaker of breakers) {
       const plan = planBreakerEncounter(state, ice, breaker, allSubs);
       if (!plan || !Number.isFinite(plan.totalCredits)) continue;
       if (!best || plan.totalCredits < best.cost) {
-        best = { title: cardDef(breaker).title, cost: plan.totalCredits };
+        best = { breaker, cost: plan.totalCredits, counters: plan.boostCounters };
       }
     }
     if (best) {
       knownTotal += best.cost;
-      parts.push(`${def.title} (STR ${str}): ${best.title} ${best.cost}c`);
+      parts.push(`${def.title} (STR ${str}): ${cardDef(best.breaker).title} ${best.counters ? `${best.counters.count} ${best.counters.type} + ` : ''}${best.cost}c`);
+      if (best.counters) {
+        const spent = (countersSpent.get(best.breaker) ?? 0) + best.counters.count;
+        countersSpent.set(best.breaker, spent);
+        if (spent > counters(best.breaker, best.counters.type)) countersShort = true;
+      }
     } else {
       allRezzedBreakable = false;
       parts.push(`${def.title} (STR ${str}): no breaker`);
     }
   }
 
-  if (rezzedIce.length > 1 && allRezzedBreakable) {
+  if (countersShort) {
+    parts.push('Not enough hosted counters for all of it');
+  } else if (rezzedIce.length > 1 && allRezzedBreakable) {
     parts.push(
       knownTotal <= credits
         ? `Rezzed total: ${knownTotal}c (have ${credits}c)`

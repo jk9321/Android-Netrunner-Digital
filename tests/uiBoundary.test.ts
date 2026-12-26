@@ -59,11 +59,11 @@ describe('UI boundary: only the table runs the engine', () => {
     // Adding a name: check it reads only what the view carries, then list it.
     const ALLOWED_CORE = [
       'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP', 'TRACE_FLIP_STEP',
-      'actingSide', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakUseCost', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
+      'abilityPurpose', 'actingSide', 'activeIceScript', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakUseCost', 'breakableTogether', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'defSubtypes', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'grantedBefore', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
       'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isPsiStep', 'isTraceStep', 'isInCardPool', 'isRestricted', 'knownInHandMarked', 'knownInRd', 'linkValue', 'locateCorpCard', 'namesRepeat', 'newSignals', 'openInstalled',
-      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'subtypes', 'trashableFirst',
+      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'stealthCredits', 'subtypes', 'trashableFirst',
       'validateDeck', 'virusCountersInPlay',
     ];
     const imported = new Map<string, string>();
