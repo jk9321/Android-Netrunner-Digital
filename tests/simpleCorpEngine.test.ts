@@ -84,6 +84,20 @@ describe("the engine play's rules over today's pick (enginePlay)", () => {
     const s = engineDeck([PHAT, ICE]);
     expect(enginePlay(s, credit)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[1].instanceId, asNewRemote: true });
   });
+  it('a second copy of the unique Phật waits: Bladderwort takes the open remote, and alone it opens none', () => {
+    const s = engineDeck([PHAT, BLADDERWORT, ICE]);
+    installIceForTest(s, ICE, 'remote-1', true);
+    installCorpForTest(s, PHAT, 'remote-1', true);
+    installIceForTest(s, ICE, 'remote-2', true);
+    installCorpForTest(s, BLADDERWORT, 'remote-2', true);
+    installIceForTest(s, ICE, 'remote-3', true);
+    expect(enginePlay(s, credit)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: s.corp.hq[1].instanceId, targetServerId: 'remote-3' });
+    // Phật alone in HQ beside the ice, one engine card out: a draw for the next engine card, no ice on a new remote
+    const alone = engineDeck([PHAT, ICE]);
+    installIceForTest(alone, ICE, 'remote-1', true);
+    installCorpForTest(alone, PHAT, 'remote-1', true);
+    expect(enginePlay(alone, credit)).toMatchObject({ type: 'DRAW_CARD' });
+  });
   it('dig: with no engine card in HQ, a draw in place of a credit only with 5 credits or more', () => {
     const s = engineDeck([HEDGE]);
     expect(enginePlay(s, credit)).toMatchObject({ type: 'DRAW_CARD' });

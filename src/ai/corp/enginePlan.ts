@@ -14,6 +14,13 @@ import { isAgenda, isIce, remotes, typeOf } from './kinds';
 const endsTurn = (c: CardInstance): boolean => !!getCardScript(c.cardCode)?.triggers?.discard_phase_ends;
 /** Remotes holding an engine card in the root. */
 const engineHomes = (s: GameState): ServerState[] => remotes(s).filter(v => v.root.some(engineCard));
+/** The titles of the engine cards in a remote's root, rezzed or not. */
+const titlesOut = (s: GameState): Set<string> => new Set(engineHomes(s).flatMap(v => v.root).map(c => cardDef(c).title));
+/** The engine cards in HQ worth a home: not another copy of a unique card (Phật) that is out already. */
+const placeable = (s: GameState): CardInstance[] => {
+  const out = titlesOut(s);
+  return s.corp.hq.filter(c => engineCard(c) && !(cardDef(c).uniqueness && out.has(cardDef(c).title)));
+};
 // The engine plan's numbers: it stops placing engine cards at ENGINE_HOMES engine remotes and digs for them until ENGINE_DIG
 // are out; it digs in place of a credit only with DIG_CREDITS or more; and it installs ice whose rez cost is within its
 // credits or DIG_CREDITS, whichever is more (ice it can rez by its next turn's money)
@@ -81,20 +88,19 @@ function guardArchives(b: EngineBoard): GameAction | undefined {
 }
 
 /**
- * The engine card's home: into the open iced remote the rig breaks least (a discard-phase card first, it grows each turn,
- * and never a second copy of a unique card out already); with no open iced remote, ice on a new remote first, unless HQ
- * has no ice and two agendas (today's pick then stands).
+ * The home of one of `cards` (placeable): into the open iced remote the rig breaks least (a card not out already first,
+ * then a discard-phase card, it grows each turn); with no open iced remote, ice on a new remote first, unless HQ has no
+ * ice and two agendas (today's pick then stands).
  */
-function engineHome(b: EngineBoard): GameAction | undefined {
+function engineHome(b: EngineBoard, cards: CardInstance[]): GameAction | undefined {
   const { s } = b;
-  const cards = s.corp.hq.filter(engineCard);
   const open = remotes(s).filter(v => v.ice.length && !v.root.length);
   if (open.length) {
-    const up = new Set(engineHomes(s).flatMap(v => v.root).map(c => cardDef(c).title));
+    const up = titlesOut(s);
     const card = [...cards].sort((x, y) => Number(up.has(cardDef(x).title)) - Number(up.has(cardDef(y).title)) || Number(endsTurn(y)) - Number(endsTurn(x)))[0];
     const fits = (v: ServerState) => v.ice.filter(i => iceFitsRig(s, i, null)).length;
     const home = [...open].sort((x, y) => fits(y) - fits(x) || y.ice.length - x.ice.length)[0];
-    return cardDef(card).uniqueness && up.has(cardDef(card).title) ? undefined : installOf(b, card, home.id);
+    return installOf(b, card, home.id);
   }
   const ice = s.corp.servers.hq.ice.length || s.corp.hq.filter(isAgenda).length < 2 ? engineIce(b, null) : undefined;
   return ice && installOf(b, ice, null);
@@ -113,8 +119,8 @@ function engineDig({ s, legal, own }: EngineBoard): GameAction | undefined {
 /**
  * The engine deck's play (engineDamageDeck) on the Corp's view, over today's final pick `own`: the engine card's rez at
  * its window first; then, only in place of a click today's Corp spends on a credit, a draw or an install that is no
- * agenda: Archives guarded, the engine card's home (up to ENGINE_HOMES engine remotes), and with no engine card or no ice
- * to put one behind, digging. Wins, scores, advances, operations, agenda installs, prompts and runs stay today's.
+ * agenda: Archives guarded, the engine card's home (up to ENGINE_HOMES engine remotes), and with no engine card to place or
+ * no ice to put one behind, digging. Wins, scores, advances, operations, agenda installs, prompts and runs stay today's.
  * Undefined: today's pick. Exported for tests/simpleCorpEngine.test.ts.
  */
 export function enginePlay(s: GameState, own: GameAction): GameAction | undefined {
@@ -127,6 +133,7 @@ export function enginePlay(s: GameState, own: GameAction): GameAction | undefine
   const guard = guardArchives(b);
   if (guard) return guard;
   if (engineHomes(s).length >= ENGINE_HOMES) return undefined;
-  if (!s.corp.hq.some(engineCard)) return engineDig(b);
-  return engineHome(b) ?? (s.corp.hq.some(isIce) || remotes(s).some(v => v.ice.length && !v.root.length) ? undefined : engineDig(b));
+  const cards = placeable(s);
+  if (!cards.length) return engineDig(b);
+  return engineHome(b, cards) ?? (s.corp.hq.some(isIce) || remotes(s).some(v => v.ice.length && !v.root.length) ? undefined : engineDig(b));
 }
