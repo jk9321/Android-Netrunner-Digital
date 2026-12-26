@@ -691,7 +691,7 @@ export const ELEVATION: Record<string, CardAI> = {
     placesOn: 'advanceable',
     // "When the Runner encounters this ice, if it has 3 or more hosted advancement counters, you may place 1"; its first subroutine places 1
     placesAdvancement: { when: 'encounter', credits: 0, minHosted: 3, subroutine: true },
-    counterBonus: true,
+    counterBonus: 3,
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
     thresholdWorth: state => perTurn(state, 0.3 * (P(K.click) + 1), 'corp'),

@@ -228,7 +228,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:170`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:51`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:347`), `drawMoney` (`src/ai/handValues.ts:339`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:397`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:1235`), `placedIceWorth` (`src/ai/iceValues.ts:238`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:462`), `drawWorth` (`src/ai/handValues.ts:347`), `drawMoney` (`src/ai/handValues.ts:339`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:397`), `deckPlayedWorth` (`src/ai/handValues.ts:187`), `placedIce` (`src/ai/handValues.ts:120`), `rulesIceServers` (`src/ai/simpleCorp.ts:1235`), `placedIceWorth` (`src/ai/iceValues.ts:237`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:469`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -255,7 +255,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V6. An installed agenda
 - **Owner:** `agendaWorth` (`src/ai/evaluate.ts:384`): its points on the clock if it stands through …
 - **Copies:** none since V-B B6: `placedCounterWorth`'s agenda share … [at `placedCounterWorth` (`src/ai/effectValues.ts:775`); names `agendaWorth`]
-- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:316`), `plannedStake` (`src/ai/iceValues.ts:346`), `openAgendaLoss` (`src/ai/runnerReply.ts:501`)]
+- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:315`), `plannedStake` (`src/ai/iceValues.ts:345`), `openAgendaLoss` (`src/ai/runnerReply.ts:501`)]
 - **Readers:** `agendaWorth` (`src/ai/evaluate.ts:595`), `agendaWorth` (`src/ai/evaluate.ts:595`), `agendaWorth` (`src/ai/handValues.ts:50`).
 - **Caches, context:** none of its own; reads `stealOdds` and `runSuccess` (`memo`). Context: `plan.openSteal`, `plan.oracle.safestRemote`, `K.corpPoints`.
 - **The open-remote rule (Jeff 2026-10-29, `plan.openSteal`): one rule, two readers.** An agenda in a … [names `stealOdds`, `agendaWorth`]
@@ -352,11 +352,11 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V21 to V25 (rows the V-A recount found missing, added in V-B B1; ruling 12)
 - **V21, a point on the clock:** `pointValue` (`src/ai/valueModel.ts:89`) (the sum of the point steps) [at `pointGain` (`src/ai/valueModel.ts:269`), `pointsTerm` (`src/ai/valueModel.ts:364`)]
-- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:534`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:208`); names `coverageWorth`]
-- **V23, an agenda lost to Archives:** `archivedAgendaLoss` (`src/ai/evaluate.ts:462`): in the Corp's … [at `archivedAgendaLoss` (`src/ai/evaluate.ts:936`), `archivedAgendaLoss` (`src/ai/cards/systemGateway.ts:535`), `archivedAgendaLoss` (`src/ai/iceValues.ts:329`)]
+- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:533`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:208`); names `coverageWorth`]
+- **V23, an agenda lost to Archives:** `archivedAgendaLoss` (`src/ai/evaluate.ts:462`): in the Corp's … [at `archivedAgendaLoss` (`src/ai/evaluate.ts:936`), `archivedAgendaLoss` (`src/ai/cards/systemGateway.ts:535`), `archivedAgendaLoss` (`src/ai/iceValues.ts:328`)]
 - **V24, a memory unit:** `muWorth` (`src/ai/effectValues.ts:110`): `MU`, doubled while the programs …
 - **V25, advancement counters on ice (K3, ai-corp-ice-counters; folded 2026-12-15):** owner … [names `placedIceWorth`, `advanceTempo`]
-- **V27, an agenda lost to an HQ access (F262, brief netrunner-ai/hq-exposure/brief.md rev 1; folded …**) [at `hqAgendasExposure` (`src/ai/evaluate.ts:498`), `hqRunStake` (`src/ai/iceValues.ts:384`), `corpBoardValue` (`src/ai/evaluate.ts:583`), `stolenAgendaCost` (`src/ai/valueModel.ts:281`), `loss` (`src/ai/corp/pools.ts:255`); names `heldWorth`, `runSuccess`, `plannedStake`, `agendaWorth`]
+- **V27, an agenda lost to an HQ access (F262, brief netrunner-ai/hq-exposure/brief.md rev 1; folded …**) [at `hqAgendasExposure` (`src/ai/evaluate.ts:498`), `hqRunStake` (`src/ai/iceValues.ts:383`), `corpBoardValue` (`src/ai/evaluate.ts:583`), `stolenAgendaCost` (`src/ai/valueModel.ts:281`), `loss` (`src/ai/corp/pools.ts:255`); names `heldWorth`, `runSuccess`, `plannedStake`, `agendaWorth`]
 - **V28, an agenda lost from a remote on the Runner's next turn (F265 2b, Corp frames only; the floor …**) [at `remoteAgendasExposure` (`src/ai/evaluate.ts:524`), `breachChance` (`src/ai/accessRisk.ts:107`); names `agendaWorth`]
 - **V26, a card the Corp loses to sabotage (rules 10.12):** `sabotageWorth` … [at `sabotageWorth` (`src/ai/effectValues.ts:568`)]
 - **A side's progress to its win (F201, brief netrunner-ai/fixes/f201-f202 rev 1):** `progress` … [at `progress` (`src/ai/valueModel.ts:82`); names `pointsTerm`]
@@ -410,7 +410,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V12 | the econ install score | `isEconAsset` (`src/ai/cardValues.ts:59`) | gone | deleted in B2: the price was never read, only whether it existed; | B2 (done) |
 | V12 | an upgrade by kind of server | `upgradeValue` (`src/ai/cardValues.ts:64`) | live | not the same quantity (ruling 15) | none |
 | V12 | the worth once rezzed less the cost | `rezzedWorth` (`src/ai/effectValues.ts:702`) | live | generic branch: owner is right already; the two instance rules: not the same quantity (ruling 4) | none |
-| V12 | the stateless CARD_VALUES keep | `corpKeepValue(card.cardCode))` (`src/ai/iceValues.ts:339`) | live | loop guard; its two no-state readers: `serverStake` (cuts the stake > keep > stake loop, on …) | B2 (list), done |
+| V12 | the stateless CARD_VALUES keep | `corpKeepValue(card.cardCode))` (`src/ai/iceValues.ts:338`) | live | loop guard; its two no-state readers: `serverStake` (cuts the stake > keep > stake loop, on …) | B2 (list), done |
 | V14 | hosted credits with no state | `K.hostedCreditCounter` (`src/ai/evaluate.ts:325`) | dead | unreachable (recount 2026-11-17, VB-V14-NOSTATE-DEAD): every caller of `corpCardValue` passes a … | next valuation commit |
 | V15 | the flat rig worth | `runnerCardValue flat` (`src/ai/cardValues.ts:84`) | live | loop guard and no-formula path (B6 labels file) | none |
 | V15 | a profiled rig card by its payouts | `payoutWorth` (in the owner since L-02 item 35) | gone | dropped from B6 (ruling 22:32Z): Runner-side ground (Jeff 19:51Z); routed through the owner it … | done (L-02 item 35) |
@@ -465,12 +465,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1655 (1547 + 108) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1659 (1551 + 108) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 33354 |
+| lines of src/ai | 33346 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
+import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
 import { iceFinish } from '../src/ai/corp/iceFinish';
+import { CARDS } from '../src/ai/cards';
+import { readFileSync } from 'node:fs';
+import { createInitialGameState } from '../src/core';
+import { deckGameSetup } from '../src/data/decks';
 import { installIceForTest, installProgramForTest, newGame } from './helpers';
 
 // The ice counter rule (Jeff: "there is no sense being one credit below the breakpoint and not taking the extra power it
@@ -43,14 +48,16 @@ describe('which ice the rule finishes (iceFinish)', () => {
     s.corp.credits = 8;
     expect(iceFinish(s)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: id });
   });
-  it('not when the credit would pay for a rez the advance leaves out of reach', () => {
+  it('even when the credit would have paid for a rez on the Runner\'s next turn (the bonus stays for the game)', () => {
     const s = board(2);
     const id = installIceForTest(s, PHAROS, 'remote-1', true);
     ice(s, id).advancementCounters = 2;
-    installIceForTest(s, TATU, 'hq', false); // rez 2: payable now and with the credit, not after the advance
-    expect(iceFinish(s)).toBeUndefined();
-    s.corp.credits = 4;
+    installIceForTest(s, TATU, 'hq', false); // rez 2: payable with the credit, not after the advance
     expect(iceFinish(s)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: id });
+  });
+  it('each ice reads the threshold its entry prints', () => {
+    for (const code of [PHAROS, COLOSSUS, '26123', '35076']) expect(CARDS[code]?.counterBonus, code).toBe(3);
+    expect(CARDS[COLOSSUS]?.counterBonus).toBe(CARDS[COLOSSUS]?.subroutinesAtCounters?.atLeast);
   });
   it('of two, the one whose bonus adds more break cost', () => {
     const s = board();
@@ -85,5 +92,13 @@ describe('the agent plays it in place of a credit', () => {
       };
       expect(ai.chooseAction(structuredClone(s))).toMatchObject(firm ? { type: 'GAIN_CREDIT' } : { type: 'ADVANCE_CARD', cardInstanceId: id });
     }
+  });
+  it('Jeff\'s game #143, move 264: Pharos at 2 of 3 on the last click takes its third counter', () => {
+    const r = JSON.parse(readFileSync('tests/fixtures/human-games/report-143.json', 'utf8'));
+    let x: GameState = { ...createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck)), stops: r.startStops };
+    for (const m of r.moves.slice(0, 264)) x = executeAction(x, m);
+    const pharos = x.corp.servers['remote-1'].ice.find(c => c.cardCode === PHAROS)!;
+    expect(pharos.advancementCounters).toBe(2);
+    expect(new SimpleCorpAI().chooseAction(x)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: pharos.instanceId });
   });
 });

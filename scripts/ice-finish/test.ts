@@ -5,7 +5,7 @@
  * Standard Runners; held-back Runners are left out.
  *   SHARD=0/4 ARGS="n=1080 base=341000 arms=built,own lists=a,b,c" bun scripts/ice-finish/test.ts
  */
-import { CardInstance, GameState, createInitialGameState, rezCostOf } from '../../src/core';
+import { GameState, cardDef, createInitialGameState, rezCostOf } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
 import { STARTUP_HELD_BACK, STARTUP_POOL_DECKS } from '../../src/data/testDecks/startupPool';
@@ -19,7 +19,6 @@ import { createHash } from 'node:crypto';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
-const iceOf = (s: GameState, id: string): CardInstance | undefined => Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.instanceId === id);
 
 const ARGS = process.env.ARGS ?? '';
 const arg = (k: string, d: string) => ARGS.match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
@@ -38,9 +37,9 @@ const startupRunners = STARTUP_POOL_DECKS.filter(d => d.side === 'runner' && !ST
 
 function play(seed: number, corpDeck: Any, runnerDeck: Any, arm: string) {
   const corp = new SimpleCorpAI();
-  // fired: the rule's swaps; bonus: 1 if an ice with a printed counter bonus ever held its threshold; missed: on the Runner's
-  // turn after a swap, an unrezzed ice approached and passed unrezzed whose rez the credit would have paid (cost above the
-  // credits, within 2)
+  // fired: the rule's advances; bonus: 1 if an ice with a printed counter bonus ever held its threshold; missed: of the
+  // advances, those where on the Runner's next turn a run's server held an unrezzed card the Corp could have rezzed with 2
+  // more credits (rez cost above its credits, within 2)
   const fire = { fired: 0, bonus: 0, missed: 0 };
   let watch = false;
   const own = (corp as Any).finish?.bind(corp);
@@ -86,13 +85,16 @@ function play(seed: number, corpDeck: Any, runnerDeck: Any, arm: string) {
     digest.update(JSON.stringify(act));
     if (!fire.bonus && Object.values(gr.state.corp.servers).some(v => v.ice.some(c => CARDS[c.cardCode]?.counterBonus && c.advancementCounters >= counterThreshold(c)))) fire.bonus = 1;
     const run = s.activeRun;
-    if (watch && s.activePlayer === 'runner' && run?.phase === 'approach_ice') {
-      const c = s.corp.servers[run.server]?.ice[run.icePosition];
-      const next = gr.state.activeRun;
-      const after = c && iceOf(gr.state, c.instanceId);
-      if (c && !c.isRezzed && after && !after.isRezzed && (!next || next.icePosition !== run.icePosition || next.phase !== 'approach_ice')) {
+    if (watch && s.activePlayer === 'runner' && run) {
+      const server = s.corp.servers[run.server];
+      const short = server && [...server.ice, ...server.root].some(c => {
+        if (c.isRezzed || cardDef(c).type_code === 'agenda') return false;
         const cost = rezCostOf(s, c);
-        if (cost > s.corp.credits && cost <= s.corp.credits + 2) fire.missed++;
+        return cost > s.corp.credits && cost <= s.corp.credits + 2;
+      });
+      if (short) {
+        fire.missed++;
+        watch = false;
       }
     }
   }

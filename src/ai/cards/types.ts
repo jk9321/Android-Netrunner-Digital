@@ -451,11 +451,11 @@ export interface CardAI {
    */
   subroutinesAtCounters?: { atLeast: number; labels: string[] };
   /**
-   * Advanceable ice that prints a bonus once it hosts its threshold of advancement counters (iceValues.ts
-   * counterThreshold: subroutinesAtCounters.atLeast, else ICE_COUNTER_THRESHOLD). Ice that grows a counter at a time
-   * (Tree Line, Logjam) has none. Read by corp/iceFinish.ts.
+   * Advanceable ice that prints a bonus once it hosts this many advancement counters (Pharos: "+5 strength while it has 3
+   * or more hosted advancement counters"), read through iceValues.ts counterThreshold. Ice that grows a counter at a time
+   * (Tree Line, Logjam) has none.
    */
-  counterBonus?: true;
+  counterBonus?: number;
   /** Corp card whose damage can't all land on the Corp's own turn (damageClock.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
   corpTurnDamage?: number | ((state: GameState, card?: CardInstance) => number);
