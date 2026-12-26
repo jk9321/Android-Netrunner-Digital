@@ -527,6 +527,18 @@ export function decisionSeedFor(state: GameState, side: SideCode): number {
   return (turnSeed(state) ^ Math.imul(clicksOf(state, side) + 1, 0x85ebca6b)) >>> 0;
 }
 
+/** The seed of the j-th further deal a decision seeded `seed` draws (runner/stealLine.ts boards, runnerDeal). */
+export const dealSeed = (seed: number, j: number): number => (Math.imul(seed ^ (j * 0x9e3779b9), 0x85ebca6b) ^ (j * 0xc2b2ae35)) >>> 0;
+
+/**
+ * The deciding Runner's j-th further deal of `state` (j from 1; runnerDecisionView is its first): its guess of the cards
+ * it can't see, from its own view (rule 10.2.2a), on seed dealSeed(decision seed, 100 + j), as stealLine.ts deals its boards.
+ */
+export function runnerDeal(state: GameState, j: number, memory?: RunnerMemory): GameState {
+  const seed = decisionSeedFor(freezeAsked(state), 'runner');
+  return freezeAsked(withPricing({ decisionSeed: dealSeed(seed, 100 + j) }, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, memory)));
+}
+
 /**
  * The Runner's own view of `state` for this decision (plan.hiddenDraws; rule 10.2.2a): the same deal its planner's
  * playouts start from, so the rule ranking that picks the planner's candidates scores a draw on the same guessed stack

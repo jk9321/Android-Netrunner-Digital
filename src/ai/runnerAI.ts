@@ -5,7 +5,7 @@ import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent'
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions } from './prompts';
 import { simulate } from './promptOutcome';
-import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
+import { PlanMemory, planTurn, plannerOn, runnerDeal, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { abilityBreachWorth } from './breachWorth';
@@ -18,7 +18,7 @@ import { clickOrder, withClicks } from './bestClick';
 import { honestPromptAnswer } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
-import { heldStealAnswer, stealLines } from './runner/stealLine';
+import { STEAL, heldStealAnswer, stealLines } from './runner/stealLine';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
 import { K } from './params';
@@ -256,7 +256,13 @@ export class HeuristicRunnerAI implements Agent {
   private promptAnswer(state: GameState): GameAction {
     const view = this.ownView(state);
     if (view === state) return answerPrompt(state, 'runner', this.memory);
-    const ports = { view, slots: (s: GameState) => runnerUnknownSlots(s, this.memory), memory: this.memory, answer: (s: GameState) => answerPrompt(s, 'runner', this.memory) };
+    const ports = {
+      view,
+      slots: (s: GameState) => runnerUnknownSlots(s, this.memory),
+      memory: this.memory,
+      answer: (s: GameState) => answerPrompt(s, 'runner', this.memory),
+      deals: { count: STEAL.judged, deal: (j: number) => runnerDeal(state, j, this.memory) },
+    };
     return honestPromptAnswer(state, ports).action;
   }
 

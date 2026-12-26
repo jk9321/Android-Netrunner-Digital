@@ -1,6 +1,6 @@
 import { CardInstance, GameAction, GameState, activePrompt, findCardAnywhere, getLegalActions, isLegalAction } from '../../core';
 import type { RunnerMemory } from '../runs';
-import { promptAnswers } from '../prompts';
+import { promptAnswers, withAnswerDeals } from '../prompts';
 import { scoreAnswer, withChainWork } from '../promptChain';
 import { promptInPlaceIds, shownByPrompt, simulate } from '../promptOutcome';
 import { freezeAsked } from '../valueModel';
@@ -38,6 +38,8 @@ export interface PromptViewPorts {
   memory?: RunnerMemory;
   /** prompts.ts answerPrompt for the Runner, on a state. */
   answer: (state: GameState) => GameAction;
+  /** The deciding Runner's further deals of the state (turnPlanner.ts runnerDeal) and how many deals in all, with the view. */
+  deals?: { count: number; deal: (j: number) => GameState };
 }
 
 /**
@@ -141,7 +143,11 @@ export function honestPromptView(state: GameState, ports: PromptViewPorts): { vi
 export function honestPromptAnswer(state: GameState, ports: PromptViewPorts): { action: GameAction; path: PromptPath } {
   if (todayPathKind(state)) return { action: todaysAnswer(state, ports), path: 'today' };
   const { view } = honestPromptView(state, ports);
-  const action = ports.answer(view);
+  // The choice of the next card to access is scored on every deal, each made honest as the view is (prompts.ts dealtAnswer)
+  const deals = ports.deals && activePrompt(state)?.kind === 'access_order' ? ports.deals : undefined;
+  const action = deals
+    ? withAnswerDeals({ view, count: deals.count, deal: j => honestPromptView(state, { ...ports, view: deals.deal(j) }).view }, () => ports.answer(view))
+    : ports.answer(view);
   if (isLegalAction(state, action)) return { action, path: 'view' };
   // The view's answer is not one the real prompt allows: the best on the view among those it allows, each scored by
   // prompts.ts's one-answer scorer (its chain and answer frame, the Runner read: no copy of it here)

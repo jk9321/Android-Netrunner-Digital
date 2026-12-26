@@ -441,8 +441,65 @@ export function aimedAtSeen(state: GameState, side: SideCode, prompt: Prompt, me
 }
 
 /**
+ * The deciding Runner's further deals of the view it answers a prompt on (runner/prompt.ts honestPromptAnswer): `count`
+ * deals in all, deal 0 being `view` itself, deal j (from 1) its honest view of turnPlanner.ts runnerDeal j.
+ */
+export interface AnswerDeals {
+  view: GameState;
+  count: number;
+  deal: (j: number) => GameState;
+}
+// Set only while the deciding Runner answers on `view` (withAnswerDeals); read by scoredAnswer for that view alone
+let answerDeals: AnswerDeals | null = null;
+
+/** `fn` with `deals` offered to the generic answer of the prompt on `deals.view`. */
+export function withAnswerDeals<T>(deals: AnswerDeals, fn: () => T): T {
+  const was = answerDeals;
+  answerDeals = deals;
+  try {
+    return fn();
+  } finally {
+    answerDeals = was;
+  }
+}
+
+/**
+ * The deciding Runner's choice of the next candidate to access (rules 7.5.4) on what is likely rather than on one guess:
+ * each answer's mean score over the deals of the cards it can't see, every deal scored as scoredAnswer scores deal 0
+ * (answerBoard, scoreAnswer; a chain budget of its own). Two deals that score every answer alike keep the deal-0 answer;
+ * otherwise an answer whose mean is strictly higher replaces it (a tie keeps it).
+ */
+function dealtAnswer(prompt: Prompt, options: GameAction[], first: number[], best: GameAction, deals: AnswerDeals, memory: RunnerMemory | undefined): GameAction {
+  const on = (j: number): number[] | null => {
+    const view = deals.deal(j);
+    const asked = activePrompt(view);
+    if (asked?.id !== prompt.id) return null;
+    return withChainWork(view, at =>
+      options.map(a => {
+        const after = answerBoard(view, a);
+        return after ? scoreAnswer(view, asked, a, after, 'runner', memory, at) : NaN;
+      })
+    );
+  };
+  const second = on(1);
+  if (!second || first.every((x, i) => Object.is(x, second[i]))) return best;
+  const sum = first.map((x, i) => x + second[i]);
+  for (let j = 2; j < deals.count; j++) {
+    const scores = on(j);
+    if (!scores) return best;
+    scores.forEach((x, i) => (sum[i] += x));
+  }
+  let pick = options.indexOf(best);
+  sum.forEach((x, i) => {
+    if (x > sum[pick]) pick = i;
+  });
+  return options[pick];
+}
+
+/**
  * The generic answer: try each legal answer (promptAnswers) and keep the best outcome; the first legal answer when none
- * scores (every simulation refused); undefined when the prompt has no legal answer at all.
+ * scores (every simulation refused); undefined when the prompt has no legal answer at all. The deciding Runner's choice
+ * of the next card to access is the mean over its deals (dealtAnswer) when it offers them (withAnswerDeals).
  */
 function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: RunnerMemory | undefined, at: ChainAt, allowed?: (a: GameAction) => boolean): GameAction | undefined {
   const options = allowed ? promptAnswers(state, side).filter(allowed) : promptAnswers(state, side);
@@ -497,6 +554,8 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
       best = action;
     }
   }
+  const deals = answerDeals?.view === state && side === 'runner' && prompt.kind === 'access_order' && at.depth === 0 && best ? answerDeals : null;
+  if (deals) best = dealtAnswer(prompt, options, options.map((_, i) => scored(i)), best!, deals, memory);
   // The on-hit audit (tests and fuzzer, frameChecks): every collapsed copy scores as the play it was folded into, up
   // to float rounding (sums over the stack run in its order, so alike copies in other places can differ in the last bits)
   if (plays && frameChecks.on) {

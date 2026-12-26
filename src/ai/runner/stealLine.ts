@@ -11,7 +11,7 @@ import { guessRunnerView, replyAgents } from '../runnerReply';
 import type { RunnerMemory } from '../runs';
 import { unseenTraps } from '../serverOdds';
 import { noteSwallowed } from '../stepCounts';
-import { decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
+import { dealSeed, decisionSeedFor, decisionWork, HIDDEN_DRAW_SAMPLE, type PlanMemory } from '../turnPlanner';
 import { progress, stealWins } from '../valueModel';
 import { simulate } from '../promptOutcome';
 import { stealEnd } from './read';
@@ -87,7 +87,6 @@ const runOn = (s: GameState, id: string): GameAction | undefined => getLegalActi
 const isAgenda = (c: CardInstance) => cardDef(c).type_code === 'agenda';
 /** The first of the fresh deals a line is judged on (the ones it is looked for on come before). */
 const FRESH = 20;
-const mix = (seed: number, j: number) => (Math.imul(seed ^ (j * 0x9e3779b9), 0x85ebca6b) ^ (j * 0xc2b2ae35)) >>> 0;
 const turnOf = (state: GameState) => `${state.id}|${state.turnNumber}`;
 /** The Runner's action phase with nothing under way. */
 const atMain = (s: GameState) => s.activePlayer === 'runner' && s.runner.clicks > 0 && !s.activeRun && !activePrompt(s) && !s.winner;
@@ -182,7 +181,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const spend = () => {
     if (work() >= STEAL.workCap) throw new OverWork();
   };
-  const as = <T>(j: number, fn: () => T): T => withPricing({ frozen: true, decisionSeed: mix(seed, 100 + j) }, fn);
+  const as = <T>(j: number, fn: () => T): T => withPricing({ frozen: true, decisionSeed: dealSeed(seed, 100 + j) }, fn);
   const dealt = new Map<number, GameState>();
   const board = (j: number): GameState => {
     let b = dealt.get(j);
